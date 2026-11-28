@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { env as publicEnv } from '$env/dynamic/public';
 import { aiPlayersEnabled } from '$lib/play/server/aiPlayers';
+import { isDroppedRoute } from '$lib/server/droppedRoutes';
 
 /**
  * Public client bootstrap config for cookieless native clients (Godot).
@@ -26,7 +27,11 @@ export const GET: RequestHandler = async () => {
 			supabaseAnonKey,
 			wsUrl: publicEnv.PUBLIC_WS_SERVER_URL ?? '',
 			// The room lobby offers "+ Add AI" only when the AI worker key is configured.
-			aiPlayers: aiPlayersEnabled()
+			aiPlayers: aiPlayersEnabled(),
+			// Invitation links (the only way into a private room) exist only where the social
+			// routes are served: the same test as the dropped-routes guard in hooks.server.ts.
+			invitations:
+				publicEnv.PUBLIC_ARC_LOCAL_EXPLORER === '1' || !isDroppedRoute('/api/play/social')
 		},
 		{ headers: { 'cache-control': 'public, max-age=300' } }
 	);

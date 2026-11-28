@@ -15,6 +15,7 @@
 	import { formatRelative } from '$lib/features/stats/format';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { apiUrl } from '$lib/play/apiBase';
 	import ScreenScaffold from './ScreenScaffold.svelte';
 	import StateMessage from './StateMessage.svelte';
 
@@ -55,6 +56,10 @@
 	let sheetBots = $state(0);
 	let sheetInvite = $state(false);
 	let sheetPrivate = $state(false);
+	// A private room is entered only by an invitation link. Where the site serves no
+	// invitations (`invitations` in /api/play/config) nobody could ever join one, so the
+	// switch is not offered.
+	let invitations = $state(false);
 	let sheetNameInput = $state<HTMLInputElement | null>(null);
 	const MAX_SHEET_BOTS = 5;
 
@@ -142,7 +147,7 @@
 			if (unmount.signal.aborted) return; // left the page — never install/goto
 			const view = await createPlayRoom(player, {
 				signal: unmount.signal,
-				visibility: sheetPrivate ? 'private' : 'public'
+				visibility: sheetPrivate && invitations ? 'private' : 'public'
 			});
 			const code = view.projection.roomCode;
 			// Apply the sheet's config as host commands before entering the lobby.
@@ -249,6 +254,12 @@
 		// restore their last-typed name.
 		if (browser && !accountName) name = localStorage.getItem(NAME_KEY) ?? '';
 		void refresh();
+		void fetch(apiUrl('/api/play/config'))
+			.then((res) => (res.ok ? res.json() : null))
+			.then((config: { invitations?: unknown } | null) => {
+				invitations = config?.invitations === true;
+			})
+			.catch(() => {});
 		const timer = setInterval(() => {
 			// Don't thrash the list mid-navigation.
 			if (!busy) void refresh();
@@ -604,11 +615,13 @@
 				<span class="toggle-lbl">Show the invite link when the room opens</span>
 			</label>
 
-			<label class="toggle-row">
-				<input type="checkbox" bind:checked={sheetPrivate} data-testid="create-private-room" />
-				<span class="toggle-ui" aria-hidden="true"></span>
-				<span class="toggle-lbl">Private room · invitation required</span>
-			</label>
+			{#if invitations}
+				<label class="toggle-row">
+					<input type="checkbox" bind:checked={sheetPrivate} data-testid="create-private-room" />
+					<span class="toggle-ui" aria-hidden="true"></span>
+					<span class="toggle-lbl">Private room · invitation required</span>
+				</label>
+			{/if}
 
 			<div class="sheet-foot">
 				<button class="sheet-cancel" type="button" onclick={closeSheet}>Cancel</button>

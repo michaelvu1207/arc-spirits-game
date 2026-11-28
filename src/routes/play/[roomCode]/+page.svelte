@@ -218,6 +218,10 @@
 	// people outside it, so its address is useless to a friend: the link for a private room is
 	// an invitation the server makes, and each one lets one player in.
 	const isPrivateRoom = $derived(room?.visibility === 'private');
+	/** The site serves invitation links (`invitations` in /api/play/config). */
+	let invitations = $state(false);
+	/** This room can be handed to a friend: a private room needs an invitation link. */
+	const canInvite = $derived(!isPrivateRoom || invitations);
 	let privateInvite = $state<string | null>(null);
 	let privateInviteBusy = false;
 	async function makePrivateInvite(): Promise<string | null> {
@@ -242,7 +246,8 @@
 	let privateInviteWanted = $state(0);
 	$effect(() => {
 		void privateInviteWanted;
-		if (!browser || !isLobby || !isPrivateRoom || !isMember || privateInvite !== null) return;
+		if (!browser || !isLobby || !isPrivateRoom || !invitations || !isMember) return;
+		if (privateInvite !== null) return;
 		// Untracked: the room changes on every update, and that must not make a new invitation.
 		untrack(() => void makePrivateInvite());
 	});
@@ -503,8 +508,9 @@
 
 		void fetch(apiUrl('/api/play/config'))
 			.then((res) => (res.ok ? res.json() : null))
-			.then((config: { aiPlayers?: unknown } | null) => {
+			.then((config: { aiPlayers?: unknown; invitations?: unknown } | null) => {
 				aiPlayers = config?.aiPlayers === true;
+				invitations = config?.invitations === true;
 			})
 			.catch(() => {});
 
@@ -741,16 +747,20 @@
 						</span>
 						<div class="code-row">
 							<h1 class="code brand-flame-text" data-testid="room-code">{room.roomCode}</h1>
-							<button
-								type="button"
-								class="chip copy-chip"
-								class:done={copied}
-								onclick={copyInvite}
-								title="Copy the invite link"
-							>
-								{copied ? '✓ Copied' : 'Copy link'}
-							</button>
-							{#if canShare}
+							{#if canInvite}
+								<button
+									type="button"
+									class="chip copy-chip"
+									class:done={copied}
+									onclick={copyInvite}
+									title="Copy the invite link"
+								>
+									{copied ? '✓ Copied' : 'Copy link'}
+								</button>
+							{:else}
+								<span class="chip" data-testid="room-closed-to-links">Private · no invite link</span>
+							{/if}
+							{#if canShare && canInvite}
 								<button
 									type="button"
 									class="chip"
@@ -839,13 +849,19 @@
 									type="button"
 									class="frame vacant"
 									data-testid={!mySeat && seat === openSeats[0] ? 'take-seat' : undefined}
-									onclick={() => (!mySeat ? takeSeat(seat) : (inviteOpen = true))}
-									disabled={pendingAction !== null}
+									onclick={() => (!mySeat ? takeSeat(seat) : (inviteOpen = canInvite))}
+									disabled={pendingAction !== null || (mySeat !== null && !canInvite)}
 									aria-label={!mySeat ? `Sit at the ${seat} seat` : 'Invite a player'}
 								>
 									<span class="vac-plus" aria-hidden="true">＋</span>
 									<span class="vac-label">
-										{!mySeat ? (pendingAction === 'claim' ? 'Seating…' : 'Tap to sit') : 'Invite'}
+										{!mySeat
+											? pendingAction === 'claim'
+												? 'Seating…'
+												: 'Tap to sit'
+											: canInvite
+												? 'Invite'
+												: 'Empty'}
 									</span>
 									<span class="vac-seat">{seat}</span>
 								</button>
@@ -958,7 +974,7 @@
 				</div>
 			</div>
 
-			{#if inviteOpen}
+			{#if inviteOpen && canInvite}
 				<div class="invite-layer">
 					<button
 						type="button"
