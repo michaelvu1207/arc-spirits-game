@@ -39,8 +39,8 @@ describe('Nomad (onNavigate → +1 locationInteraction allowance, all rows twice
 	});
 
 	it('exposes a declarative onNavigate breakpoint ability granting locationInteraction', () => {
-		// The second ability (awakeningPhase rune) acts only under the sunRework rule.
-		expect(ability.map((a) => a.on)).toEqual(['onNavigate', 'awakeningPhase']);
+		// The only ability: the Awakening Phase rune was removed on 2026-11-28.
+		expect(ability.map((a) => a.on)).toEqual(['onNavigate']);
 		expect(ability[0].on).toBe('onNavigate');
 		expect(ability[0].breakpoints).toBeDefined();
 		const bp = ability[0].breakpoints![0];

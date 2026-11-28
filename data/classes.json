@@ -412,7 +412,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "You may do ALL location interactions up to two times. In the Awakening Phase, gain 1 Any basic Rune."
+            "description": "You may do ALL location interactions up to two times."
           }
         ]
       }

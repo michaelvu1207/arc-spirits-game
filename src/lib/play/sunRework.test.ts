@@ -14,7 +14,6 @@ import { fightMonster, pvpVpForAttack, takeDamage } from './combat';
 import { applyTrigger } from './effects/apply';
 import { buildEffectContext } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { WILDCARD_MAT_IDS } from './awakenConditions';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { loadFrozenCatalog } from './agents/catalog';
 import { labelFor } from './agents/labels';
@@ -105,11 +104,9 @@ describe('Shieldbearer', () => {
 
 describe('Nomad', () => {
 	const nomad = () => makePlayer({ spirits: [spirit(1, { Nomad: 1 })] });
-	it('1 Any Rune in the Awakening Phase; the extra location use is unchanged', () => {
+	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use is unchanged', () => {
 		const p = fire(nomad(), 'awakeningPhase').player;
-		expect(p.mats).toEqual([
-			{ slotIndex: 1, hasRune: true, id: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', type: 'rune' }
-		]);
+		expect(p.mats).toEqual([]);
 		expect(fire(nomad(), 'onNavigate').player.extraActions.locationInteraction).toBe(1);
 	});
 });
@@ -311,7 +308,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		Mage: "On this spirit's Awakening, gain 3 Arcane Attack Dice.",
 		Chorus: 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
 		Shieldbearer: 'When you take damage, if your Barrier is full, take 5 less.',
-		Nomad: 'You may do ALL location interactions up to two times. In the Awakening Phase, gain 1 Any basic Rune.',
+		Nomad: 'You may do ALL location interactions up to two times.',
 		Gardener: 'In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
 		Cleric: "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 2.",
 		Bastion: "If the opponent's side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."
