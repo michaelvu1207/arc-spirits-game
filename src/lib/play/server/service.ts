@@ -43,7 +43,7 @@ import {
 	type RoomCloseReason,
 	type RoomLiveness
 } from '../roomLifecycle';
-import { DEFAULT_BOT_PROFILE_KEY, isAiBotProfile } from '../bots/contract';
+import { DEFAULT_BOT_PROFILE_KEY, aiModelId, isAiBotProfile } from '../bots/contract';
 import { aiPlayersEnabled } from './aiPlayers';
 import { loadPlayCatalog } from './catalog';
 import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
@@ -2633,24 +2633,35 @@ export interface AiRoom {
 	state: PublicGameState;
 	/** AI seats → their bot member id. */
 	aiSeats: Map<SeatColor, string>;
+	/** AI seats whose host chose a model → the proxy model id (absent: the worker's default). */
+	aiModels: Map<SeatColor, string>;
 }
 
-async function aiRoomFrom(session: PlaySessionRow, aiMembers: Set<string>): Promise<AiRoom> {
+async function aiRoomFrom(
+	session: PlaySessionRow,
+	aiMembers: Set<string>,
+	members: PresenceMember[] = []
+): Promise<AiRoom> {
 	const state = asState(session);
 	if (state.phase === 'awakening' || state.phase === 'cleanup') {
 		recomputeAwakenEligibility(state, await loadPlayCatalog());
 	}
 	const aiSeats = new Map<SeatColor, string>();
+	const aiModels = new Map<SeatColor, string>();
 	for (const seat of SEAT_COLORS) {
 		const memberId = state.seats[seat]?.memberId;
-		if (memberId && aiMembers.has(memberId)) aiSeats.set(seat, memberId);
+		if (!memberId || !aiMembers.has(memberId)) continue;
+		aiSeats.set(seat, memberId);
+		const model = aiModelId(members.find((m) => m.id === memberId)?.bot_profile);
+		if (model) aiModels.set(seat, model);
 	}
 	return {
 		sessionId: session.id,
 		roomCode: session.room_code,
 		revision: session.revision,
 		state,
-		aiSeats
+		aiSeats,
+		aiModels
 	};
 }
 
@@ -2735,7 +2746,7 @@ export async function listActiveAiRooms(limit: number): Promise<AiRoom[]> {
 		const roomMembers = members.get(loaded.id) ?? [];
 		const row = await closeIfNoHumanPlayers(loaded, roomMembers);
 		if (row.status !== 'active') continue;
-		out.push(await aiRoomFrom(row, aiMemberSet(roomMembers)));
+		out.push(await aiRoomFrom(row, aiMemberSet(roomMembers), roomMembers));
 	}
 	return out;
 }
@@ -2747,5 +2758,5 @@ export async function loadAiRoom(roomCode: string): Promise<AiRoom | null> {
 	if (!loaded) return null;
 	const members = (await presenceMembers([loaded.id])).get(loaded.id) ?? [];
 	const session = await closeIfNoHumanPlayers(loaded, members);
-	return aiRoomFrom(session, aiMemberSet(members));
+	return aiRoomFrom(session, aiMemberSet(members), members);
 }

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, test } from 'vitest';
-import { callGateway, createWorker, loadConfig, pickAction, proxyModel, proxySession } from './worker.mjs';
+import { callGateway, createWorker, loadConfig, modelName, pickAction, proxyModel, proxySession, seatModel } from './worker.mjs';
 
 /** A tiny local HTTP stub: `routes[method path](body, req)` → [status, json]. */
 async function stub(routes) {
@@ -39,7 +39,7 @@ afterEach(async () => {
 	while (servers.length) await servers.pop().close();
 });
 
-async function setup({ answers, pendingItems = [ITEM], actStatus = 200 }) {
+async function setup({ answers, pendingItems = [ITEM], actStatus = 200, cfg: extra = {} }) {
 	const gateway = await stub({
 		'POST /v1/chat/completions': () => {
 			const text = answers.shift() ?? '';
@@ -57,7 +57,8 @@ async function setup({ answers, pendingItems = [ITEM], actStatus = 200 }) {
 		gatewayUrl: `${gateway.url}/v1`,
 		token: 'gateway-token',
 		model: 'anthropic/claude-opus-5-5',
-		effort: 'medium'
+		effort: 'medium',
+		...extra
 	};
 	const lines = [];
 	const worker = createWorker(cfg, { log: (line) => lines.push(line) });
@@ -183,6 +184,34 @@ describe('ai worker', () => {
 		statuses.push(400);
 		await expect(callGateway(cfg, [], fetch, 'arc-ai-R', sleep)).rejects.toThrow('gateway 400');
 		expect(gateway.calls).toHaveLength(4);
+	});
+
+	test('a seat with a model of its own is answered by that model, on a session of its own', async () => {
+		const { gateway, worker, lines } = await setup({
+			answers: ['{"action":"a1"}', '{"action":"a2"}'],
+			pendingItems: [
+				{ ...ITEM, seat: 'Blue', model: 'claude-fable-5-2' },
+				{ ...ITEM, seat: 'Green' }
+			],
+			cfg: { proxy: true }
+		});
+		const { started } = await worker.poll();
+		await Promise.all(started);
+		const bySession = Object.fromEntries(gateway.calls.map((c) => [c.headers['x-session-id'], c.body.model]));
+		expect(bySession).toEqual({ 'arc-ai-ROOM01-fable': 'claude-fable-5-2', 'arc-ai-ROOM01': 'claude-opus-5-5' });
+		expect(lines.join('\n')).toMatch(/ROOM01 Blue → .* \(fable, /);
+		expect(lines.join('\n')).toMatch(/ROOM01 Green → .* \(opus, /);
+	});
+
+	test('seatModel keeps the provider and group prefix, and refuses a strange id', () => {
+		const cfg = { model: 'anthropic/soon/claude-opus-5-5' };
+		expect(seatModel(cfg, { model: 'claude-fable-5-2' })).toBe('anthropic/soon/claude-fable-5-2');
+		expect(seatModel(cfg, {})).toBeNull();
+		expect(seatModel(cfg, { model: 'gpt-6.1-sol' })).toBeNull();
+		expect(seatModel(cfg, { model: 'claude-x/../../y' })).toBeNull();
+		expect(modelName('anthropic/claude-fable-5-2')).toBe('fable');
+		expect(modelName('claude-opus-5-5')).toBe('opus');
+		expect(proxySession('ROOM01', 'anthropic/claude-fable-5-2')).toBe('arc-ai-ROOM01-fable');
 	});
 
 	test('pickAction accepts only offered ids', () => {

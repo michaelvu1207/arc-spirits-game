@@ -66,6 +66,7 @@ function gameState(): PublicGameState {
 
 let state: PublicGameState;
 let seats: SeatColor[];
+let models: Map<SeatColor, string>;
 
 function room() {
 	return {
@@ -73,12 +74,14 @@ function room() {
 		roomCode: ROOM,
 		revision: state.revision,
 		state,
-		aiSeats: new Map(seats.map((seat) => [seat, agentMemberId(seat)]))
+		aiSeats: new Map(seats.map((seat) => [seat, agentMemberId(seat)])),
+		aiModels: models
 	};
 }
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	models = new Map();
 	state = gameState();
 	seats = state.activeSeats;
 	mocks.listActiveAiRooms.mockImplementation(async () => [room()]);
@@ -115,6 +118,13 @@ describe('GET /api/ai/pending items', () => {
 		expect(item.prompt).toContain('{"action": "<id>", "reason"');
 		expect(item.actions.length).toBeGreaterThan(1);
 		expect(item.actions[0]).toEqual({ id: 'a1', label: expect.any(String) });
+	});
+
+	test('an item names the model the host chose for the seat, and nothing without a choice', async () => {
+		const blue = seats[1];
+		expect((await listPendingAiDecisions(NOW))[0]).not.toHaveProperty('model');
+		models.set(blue, 'claude-fable-5-2');
+		expect((await listPendingAiDecisions(NOW))[0].model).toBe('claude-fable-5-2');
 	});
 
 	test('no AI rooms → no items and no catalog work', async () => {

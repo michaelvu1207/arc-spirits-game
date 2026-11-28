@@ -98,6 +98,9 @@ export interface AiPendingItem {
 	system: string;
 	prompt: string;
 	actions: { id: string; label: string }[];
+	/** The model the host chose for this seat (a proxy model id, for example
+	 *  "claude-fable-5-2"); absent when the seat has no choice: the worker uses its default. */
+	model?: string;
 	/** Milliseconds since the room's last committed change. */
 	waitingMs: number;
 }
@@ -128,6 +131,7 @@ export async function listPendingAiDecisions(now = Date.now()): Promise<AiPendin
 				system,
 				prompt,
 				actions: built.request.actions.map(({ id, label }) => ({ id, label })),
+				...(room.aiModels.get(seat) ? { model: room.aiModels.get(seat) } : {}),
 				waitingMs
 			});
 		}

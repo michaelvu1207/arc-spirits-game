@@ -33,14 +33,14 @@ import { loadPlayCatalog } from './catalog';
 import { SEAT_COLORS, type SeatColor, type PublicGameState, type GameCommand } from '../types';
 import { BOT_NAME_PREFIX } from '../roomLifecycle';
 import {
-	AI_BOT_PROFILE_KEY,
+	aiBotProfile,
 	DEFAULT_BOT_PROFILE_KEY,
 	EXPERT_BOT_PROFILE_KEY,
 	ML_BOT_PROFILE_KEY,
 	isAiBotProfile,
 	normalizeBotProfileKey
 } from '../bots/contract';
-import { AI_DISPLAY_NAME, aiPlayersEnabled, aiSeatTimeoutMs } from './aiPlayers';
+import { aiDisplayName, aiPlayersEnabled, aiSeatTimeoutMs } from './aiPlayers';
 import {
 	getNeuralPolicy,
 	planNeuralPhaseActions,
@@ -270,7 +270,7 @@ async function seatOneBot(
 	difficulty: string = DEFAULT_BOT_PROFILE_KEY,
 	opts?: { userId?: string | null; displayName?: string }
 ): Promise<string> {
-	const profile = isAiBotProfile(difficulty) ? AI_BOT_PROFILE_KEY : normalizeDifficulty(difficulty);
+	const profile = isAiBotProfile(difficulty) ? aiBotProfile(difficulty) : normalizeDifficulty(difficulty);
 	const displayName = opts?.displayName ?? botDisplayNameFor(seat, difficulty);
 	const { memberId: botMemberId } = await joinRoom(roomCode, displayName, opts?.userId ?? null, {
 		isBot: true,
@@ -348,8 +348,9 @@ export async function addBot(
 	const seat = opts.seat && open.includes(opts.seat) ? opts.seat : open[0];
 
 	if (ai) {
-		await seatOneBot(roomCode, seat, opts.guardianName, AI_BOT_PROFILE_KEY, {
-			displayName: AI_DISPLAY_NAME
+		// The seat keeps its model choice in bot_profile ("ai:fable") and shows it in its name.
+		await seatOneBot(roomCode, seat, opts.guardianName, aiBotProfile(opts.difficulty), {
+			displayName: aiDisplayName(opts.difficulty)
 		});
 	} else {
 		await seatOneBot(roomCode, seat, opts.guardianName, opts.difficulty ?? DEFAULT_BOT_PROFILE_KEY);

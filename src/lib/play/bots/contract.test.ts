@@ -4,7 +4,11 @@ import {
 	BOT_CONTRACT_VERSION,
 	DEFAULT_BOT_PROFILE_KEY,
 	actionIdForCommand,
+	aiBotProfile,
+	aiModelId,
+	aiModelKey,
 	buildBotObservation,
+	isAiBotProfile,
 	commandForDecision,
 	normalizeBotProfileKey
 } from './contract';
@@ -15,6 +19,23 @@ describe('bot contract', () => {
 		expect(normalizeBotProfileKey('fast')).toBe(DEFAULT_BOT_PROFILE_KEY);
 		expect(normalizeBotProfileKey('pvphunter')).toBe(DEFAULT_BOT_PROFILE_KEY);
 		expect(normalizeBotProfileKey(null)).toBe(DEFAULT_BOT_PROFILE_KEY);
+	});
+
+	test('an AI seat keeps its model choice in its profile', () => {
+		expect(aiBotProfile('fable')).toBe('ai:fable');
+		expect(aiBotProfile('ai:OPUS')).toBe('ai:opus');
+		// No choice, or a model the site does not offer: the worker's own default.
+		expect(aiBotProfile(undefined)).toBe('ai');
+		expect(aiBotProfile('haiku')).toBe('ai');
+		expect(aiBotProfile('ai')).toBe('ai');
+		for (const profile of ['ai', 'AI', 'ai:opus', 'ai:fable']) expect(isAiBotProfile(profile)).toBe(true);
+		for (const profile of ['neural', 'aim', 'expert', null]) expect(isAiBotProfile(profile)).toBe(false);
+		expect(aiModelKey('ai:fable')).toBe('fable');
+		expect(aiModelId('ai:fable')).toBe('claude-fable-5-2');
+		expect(aiModelId('ai:opus')).toBe('claude-opus-5-5');
+		expect(aiModelId('ai')).toBeNull();
+		// Paths that do not know about AI seats still fall back to the built-in policy.
+		expect(normalizeBotProfileKey('ai:fable')).toBe(DEFAULT_BOT_PROFILE_KEY);
 	});
 
 	test('builds stable action ids from canonical command JSON', () => {

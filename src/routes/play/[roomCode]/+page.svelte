@@ -36,6 +36,7 @@
 	import { auth } from '$lib/auth/auth.svelte';
 	import type { RoomView } from '$lib/play/server/service';
 	import type { SeatColor } from '$lib/play/types';
+	import { AI_MODELS, DEFAULT_AI_MODEL_KEY, aiModelKey } from '$lib/play/bots/contract';
 	import { SEAT_COLORS, NAVIGATION_TIMER_OPTIONS } from '$lib/play/types';
 
 	interface Props {
@@ -610,7 +611,27 @@
 	// trained ML policy (badged "ML Bot" on the seat frame); old heuristic difficulty
 	// names normalize to this server-side.
 	const addBotAction = () => runAction('add-bot', () => postBots('add', { difficulty: 'neural' }));
-	const addAiAction = () => runAction('add-ai', () => postBots('add', { difficulty: 'ai' }));
+	// The Claude model of the next AI seat (Opus or Fable); the choice is remembered on this device.
+	const AI_MODEL_KEY = 'arc-ai-model';
+	let aiModel = $state<string>(DEFAULT_AI_MODEL_KEY);
+	onMount(() => {
+		try {
+			aiModel = aiModelKey(localStorage.getItem(AI_MODEL_KEY)) ?? DEFAULT_AI_MODEL_KEY;
+		} catch {
+			/* storage blocked */
+		}
+	});
+	function setAiModel(value: string) {
+		aiModel = aiModelKey(value) ?? DEFAULT_AI_MODEL_KEY;
+		try {
+			localStorage.setItem(AI_MODEL_KEY, aiModel);
+		} catch {
+			/* storage blocked */
+		}
+	}
+	const aiModelLabel = $derived(AI_MODELS.find((m) => m.key === aiModel)?.label ?? 'Opus');
+	const addAiAction = () =>
+		runAction('add-ai', () => postBots('add', { difficulty: 'ai', model: aiModel }));
 	// Navigation timer (host-only, lobby-only). The <select> works in strings, so "none"
 	// is the sentinel for the no-limit (null) preset.
 	const navTimerDuration = $derived(room?.navigationDurationMs ?? null);
@@ -923,12 +944,27 @@
 								</button>
 							{/if}
 							{#if aiPlayers}
+								<label class="setting" data-testid="ai-model-field">
+									<span class="setting-label">AI model</span>
+									<select
+										class="ctl"
+										data-testid="ai-model"
+										value={aiModel}
+										onchange={(e) => setAiModel((e.currentTarget as HTMLSelectElement).value)}
+										disabled={pendingAction !== null}
+										aria-label="Claude model of the next AI player"
+									>
+										{#each AI_MODELS as m (m.key)}
+											<option value={m.key}>{m.label}</option>
+										{/each}
+									</select>
+								</label>
 								<button
 									class="ctl btn"
 									data-testid="add-ai"
 									onclick={addAiAction}
 									disabled={pendingAction !== null || openSeats.length === 0}
-									title="Add an AI player (Claude)"
+									title="Add an AI player (Claude {aiModelLabel})"
 								>
 									{pendingAction === 'add-ai' ? 'Summoning…' : '+ Add AI'}
 								</button>

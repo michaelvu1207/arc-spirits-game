@@ -8,6 +8,8 @@
  * Settings (all optional):
  *   ARC_AI_MODEL    anthropic/claude-opus-5-5 (default) or anthropic/claude-fable-5-2. A proxy
  *                   account group is named by its prefix: anthropic/<prefix>/claude-opus-5-5.
+ *                   A seat whose host chose a model in the lobby (the item's `model`) is
+ *                   answered by that model; ARC_AI_MODEL is for the seats without a choice.
  *   ARC_AI_EFFORT   reasoning effort (default medium).
  *   ARC_AI_GATEWAY_URL        default http://127.0.0.1:8317/v1.
  *   ARC_AI_PROXY_KEY_COMMAND  the command that prints the proxy key (default `~/.local/bin/ccc proxy key`;
@@ -160,8 +162,25 @@ function repairMessage(error, actions) {
 
 /** The model id the proxy knows: without the provider ("anthropic/claude-opus-5-5" → "claude-opus-5-5"). */
 export const proxyModel = (model) => model.replace(/^anthropic\//, '');
-/** The `X-Session-ID` of a room at the proxy: one id = one real account, so the room's seats share its prompt cache. */
-export const proxySession = (roomCode) => `arc-ai-${String(roomCode ?? 'room').replace(/[^A-Za-z0-9_-]/g, '')}`;
+/**
+ * The `X-Session-ID` of a room at the proxy: one id = one real account, so the room's seats share
+ * its prompt cache. Seats with a model of their own get an id of their own (`…-fable`): a cache
+ * belongs to one model, and an account without that model must not move the other seats.
+ */
+export const proxySession = (roomCode, model = null) =>
+	`arc-ai-${String(roomCode ?? 'room').replace(/[^A-Za-z0-9_-]/g, '')}${model ? `-${modelName(model)}` : ''}`;
+/** The short name of a model id for logs and session ids: "anthropic/claude-fable-5-2" → "fable". */
+export const modelName = (model) =>
+	String(model).replace(/^.*\//, '').replace(/^claude-/, '').replace(/-[\d-]+$/, '').replace(/[^A-Za-z0-9]/g, '') || 'model';
+/**
+ * The model of one decision: the model the host chose for the seat (the item's `model`, a bare
+ * id such as "claude-fable-5-2"), else ARC_AI_MODEL. The provider and an account-group prefix
+ * of ARC_AI_MODEL are kept. Null ⇒ the seat has no choice of its own.
+ */
+export function seatModel(cfg, item) {
+	const chosen = typeof item?.model === 'string' && /^claude-[a-z0-9-]{3,40}$/.test(item.model) ? item.model : null;
+	return chosen ? cfg.model.replace(/[^/]+$/, chosen) : null;
+}
 
 /**
  * One chat-completions call, in the harness `gw` provider's request shape. `session` (the proxy
@@ -241,6 +260,10 @@ export function createWorker(cfg, deps = {}) {
 		const started = now();
 		const label = (id) => item.actions.find((a) => a.id === id)?.label ?? id;
 		const tag = `${item.roomCode} ${item.seat}`;
+		const chosen = seatModel(cfg, item);
+		const callCfg = chosen ? { ...cfg, model: chosen } : cfg;
+		const session = proxySession(item.roomCode, chosen);
+		const model = modelName(callCfg.model);
 		if (item.actions.length === 1) {
 			const r = await act(item, item.actions[0].id, 'only legal action');
 			if (r.status === 200) log(`[ai] ${tag} → ${label(item.actions[0].id)} (forced)`);
@@ -254,7 +277,7 @@ export function createWorker(cfg, deps = {}) {
 		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
 			let text;
 			try {
-				text = await callGateway(cfg, messages, fetchImpl, proxySession(item.roomCode), sleep);
+				text = await callGateway(callCfg, messages, fetchImpl, session, sleep);
 			} catch (err) {
 				log(`[ai] ${tag}: ${err instanceof Error ? err.message : String(err)}`);
 				return false; // gateway down/busy: the site's timeout covers this decision
@@ -268,11 +291,11 @@ export function createWorker(cfg, deps = {}) {
 			const r = await act(item, pick.id, pick.reason);
 			const secs = ((now() - started) / 1000).toFixed(1);
 			if (r.status === 200) {
-				log(`[ai] ${tag} → ${label(pick.id)} (${secs}s)`);
+				log(`[ai] ${tag} → ${label(pick.id)} (${model}, ${secs}s)`);
 				return true;
 			}
 			if (r.status === 409) {
-				log(`[ai] ${tag}: the decision changed before the answer (${secs}s)`);
+				log(`[ai] ${tag}: the decision changed before the answer (${model}, ${secs}s)`);
 				return true;
 			}
 			log(`[ai] ${tag}: act ${r.status} ${String(r.body?.message ?? '').slice(0, 120)}`);

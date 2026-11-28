@@ -9,9 +9,17 @@
  * themselves are built in aiSeats.ts.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { AI_MODELS, aiModelKey } from '../bots/contract';
 
 /** Display name of an AI seat (the seat is labelled "AI" in the UI as well). */
 export const AI_DISPLAY_NAME = 'Claude';
+
+/** The seat's name with its chosen model: "Claude Opus", "Claude Fable"; "Claude" without one. */
+export function aiDisplayName(profile: unknown): string {
+	const key = aiModelKey(profile);
+	const label = AI_MODELS.find((m) => m.key === key)?.label;
+	return label ? `${AI_DISPLAY_NAME} ${label}` : AI_DISPLAY_NAME;
+}
 
 /** Default wait before the bundled policy plays an AI seat (ms since the room's last commit). */
 export const DEFAULT_AI_SEAT_TIMEOUT_MS = 90_000;
