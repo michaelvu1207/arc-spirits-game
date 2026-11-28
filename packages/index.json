@@ -1,5 +1,5 @@
 {
-	"live": "0.3.1",
+	"live": "0.3.2",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -384,6 +384,36 @@
 				"relics": 5,
 				"rules": 0,
 				"mat_items": 12,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.2",
+			"createdAt": "2026-11-28T22:42:38.050Z",
+			"parent": "0.3.1",
+			"notes": "Cultivate with 3 or more Sun spirits gives a Sun Rune; with 3 or more Moon spirits a Moon Rune. Both are basic runes (they pay any-rune costs).",
+			"sha256": "d758f1dbb392791461116ea776a0880cc83b277caaa129c472eda96dd98aca93",
+			"rulesHash": "9d62f7067abe6a53caf4bb7f0c3dec2d3a7fa353725bdd044fc642856f278c86",
+			"art": {
+				"id": "1bfb23eae1b51ebe",
+				"files": 526
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 109,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 10,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
 				"reward_row_assignments": 1
 			}
 		}
