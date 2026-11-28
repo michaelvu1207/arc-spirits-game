@@ -3,7 +3,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import GameBoard2D from '$lib/components/play2d/GameBoard2D.svelte';
 	import AssetLoadingScreen from '$lib/components/play2d/AssetLoadingScreen.svelte';
 	import MenuShell from '$lib/components/play2d/MenuShell.svelte';
@@ -24,6 +24,7 @@
 		claimSeat,
 		getPlayState,
 		hydratePlayRoom,
+		joinPlayRoom,
 		loadPlayRoom,
 		postPlayJson,
 		retargetPlayRoom,
@@ -32,6 +33,7 @@
 		startPlayGame
 	} from '$lib/stores/playStore.svelte';
 	import { apiUrl } from '$lib/play/apiBase';
+	import { auth } from '$lib/auth/auth.svelte';
 	import type { RoomView } from '$lib/play/server/service';
 	import type { SeatColor } from '$lib/play/types';
 	import { SEAT_COLORS, NAVIGATION_TIMER_OPTIONS } from '$lib/play/types';
@@ -141,8 +143,12 @@
 	const ticksBots = () => BOTS_ENABLED || hasAiSeats;
 
 	// ── Party derivations ────────────────────────────────────────────────────
+	/** In the room (joined), as opposed to a visitor who only opened the link. */
+	const isMember = $derived(member?.id != null);
 	const mySeat = $derived(
-		room && member ? (SEAT_COLORS.find((s) => room.seats[s]?.memberId === member.id) ?? null) : null
+		room && member?.id
+			? (SEAT_COLORS.find((s) => room.seats[s]?.memberId === member.id) ?? null)
+			: null
 	);
 	const occupiedSeats = $derived(room ? SEAT_COLORS.filter((s) => room.seats[s]?.memberId) : []);
 	const openSeats = $derived(room ? SEAT_COLORS.filter((s) => !room.seats[s]?.memberId) : []);
@@ -208,24 +214,157 @@
 	// ── Invite ───────────────────────────────────────────────────────────────
 	let inviteOpen = $state(false);
 	let copied = $state(false);
+	// A public room is entered with its plain address. A private room does not exist for
+	// people outside it, so its address is useless to a friend: the link for a private room is
+	// an invitation the server makes, and each one lets one player in.
+	const isPrivateRoom = $derived(room?.visibility === 'private');
+	let privateInvite = $state<string | null>(null);
+	let privateInviteBusy = false;
+	async function makePrivateInvite(): Promise<string | null> {
+		if (!room || privateInviteBusy) return privateInvite;
+		privateInviteBusy = true;
+		try {
+			const invite = await postPlayJson<{ url: string }>('/api/play/social/invites', {
+				kind: 'room',
+				roomCode: room.roomCode
+			});
+			privateInvite = new URL(invite.url, location.origin).toString();
+		} catch (err) {
+			privateInvite = null;
+			actionError = err instanceof Error ? err.message : 'Could not make an invite link.';
+		} finally {
+			privateInviteBusy = false;
+		}
+		return privateInvite;
+	}
+	// Keep one invitation ready, so "Copy link" copies at once (a browser refuses to copy
+	// after a wait).
+	let privateInviteWanted = $state(0);
+	$effect(() => {
+		void privateInviteWanted;
+		if (!browser || !isLobby || !isPrivateRoom || !isMember || privateInvite !== null) return;
+		// Untracked: the room changes on every update, and that must not make a new invitation.
+		untrack(() => void makePrivateInvite());
+	});
 	const inviteUrl = $derived(
-		room ? (browser ? `${location.origin}/play/${room.roomCode}` : `/play/${room.roomCode}`) : ''
+		!room
+			? ''
+			: isPrivateRoom
+				? (privateInvite ?? '')
+				: browser
+					? `${location.origin}/play/${room.roomCode}`
+					: `/play/${room.roomCode}`
 	);
+	/** A private invitation is spent once it is handed out: have the next one ready. */
+	function inviteHandedOut() {
+		if (!isPrivateRoom) return;
+		setTimeout(() => {
+			privateInvite = null;
+			privateInviteWanted += 1;
+		}, 1600);
+	}
 	const canShare = $derived(browser && typeof navigator.share === 'function');
 	async function copyInvite() {
 		try {
-			await navigator.clipboard.writeText(inviteUrl);
+			const url = inviteUrl || (isPrivateRoom ? await makePrivateInvite() : '');
+			if (!url) return;
+			await navigator.clipboard.writeText(url);
 			copied = true;
 			setTimeout(() => (copied = false), 1600);
+			inviteHandedOut();
 		} catch {
 			/* clipboard blocked — the field is selectable as a fallback */
 		}
 	}
 	async function shareInvite() {
 		try {
-			await navigator.share({ title: 'Arc Spirits', text: 'Join my room!', url: inviteUrl });
+			const url = inviteUrl || (isPrivateRoom ? await makePrivateInvite() : '');
+			if (!url) return;
+			await navigator.share({ title: 'Arc Spirits', text: 'Join my room!', url });
+			inviteHandedOut();
 		} catch {
 			/* user dismissed the share sheet */
+		}
+	}
+
+	// ── Joining from the invite link ─────────────────────────────────────────
+	// A friend who opens the link is only looking at the room. Tapping a seat asks for a
+	// name, makes the guest identity, joins the room and takes that seat.
+	const NAME_KEY = 'arc-player-name';
+	// A full account plays under its own name; a guest types one.
+	const accountName = $derived(auth.isPermanent ? (auth.displayName ?? '') : null);
+	let joinSeat = $state<SeatColor | null>(null);
+	let joinName = $state('');
+	let joinError = $state<string | null>(null);
+	function openJoin(seat: SeatColor) {
+		let saved = '';
+		try {
+			saved = localStorage.getItem(NAME_KEY) ?? '';
+		} catch {
+			/* storage blocked */
+		}
+		joinName = accountName ?? auth.displayName ?? saved;
+		joinError = null;
+		joinSeat = seat;
+	}
+	function closeJoin() {
+		if (pendingAction === 'claim') return;
+		joinSeat = null;
+		joinError = null;
+	}
+	const NOT_APPLIED = /nothing was applied/i;
+	const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+	async function confirmJoin() {
+		const seat = joinSeat;
+		const code = room?.roomCode;
+		if (!seat || !code || pendingAction !== null) return;
+		const typed = (accountName ?? joinName).trim();
+		if (!typed) {
+			joinError = 'Enter a name first.';
+			return;
+		}
+		pendingAction = 'claim';
+		joinError = null;
+		try {
+			const player = await auth.resolvePlayIdentity(typed);
+			if (!auth.isPermanent) {
+				try {
+					localStorage.setItem(NAME_KEY, typed);
+				} catch {
+					/* storage blocked */
+				}
+			}
+			// A first visit has just made a guest account, and the page loads the room again
+			// under it. A request that crosses that reload is dropped on this side ("nothing was
+			// applied"), so let the reload start first, and repeat a dropped request: joining and
+			// taking a seat are both safe to repeat.
+			await tick();
+			await pause(0);
+			for (let attempt = 0; ; attempt++) {
+				try {
+					await joinPlayRoom(code, player);
+					break;
+				} catch (err) {
+					if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
+					await pause(400);
+				}
+			}
+			for (let attempt = 0; mySeat !== seat; attempt++) {
+				try {
+					await claimSeat(seat);
+					break;
+				} catch (err) {
+					if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
+					await pause(400);
+				}
+			}
+			joinSeat = null;
+			pickerSeat = seat;
+			pickerIsBot = false;
+		} catch (err) {
+			joinError = err instanceof Error ? err.message : 'Could not join the room.';
+		} finally {
+			pendingAction = null;
 		}
 	}
 
@@ -240,7 +379,10 @@
 	// otherwise paint over the overlay's own close button).
 	$effect(() => {
 		if (!browser) return;
-		document.body.classList.toggle('pregame-overlay-open', chatOpen || inviteOpen);
+		document.body.classList.toggle(
+			'pregame-overlay-open',
+			chatOpen || inviteOpen || joinSeat !== null
+		);
 		return () => document.body.classList.remove('pregame-overlay-open');
 	});
 
@@ -447,6 +589,11 @@
 	async function takeSeat(seat?: SeatColor) {
 		const target = seat ?? openSeats[0];
 		if (!target) return;
+		// Not in the room yet (came by the invite link): name, join, then sit.
+		if (!isMember) {
+			openJoin(target);
+			return;
+		}
 		const seated = await runAction('claim', () => claimSeat(target));
 		if (!seated) return;
 		// Seated — open the character picker straight away.
@@ -804,7 +951,9 @@
 							</button>
 						</div>
 					{:else}
-						<span class="wait-chip">Waiting for the host…</span>
+						<span class="wait-chip" data-testid="lobby-wait"
+							>{mySeat ? 'Waiting for the host…' : openSeats.length ? 'Tap a seat to join' : 'The room is full'}</span
+						>
 					{/if}
 				</div>
 			</div>
@@ -819,7 +968,11 @@
 					></button>
 					<div class="invite-sheet reveal" role="dialog" aria-label="Invite players">
 						<span class="ieyebrow">Invite players</span>
-						<p class="ihint">Anyone with this link lands straight in this room.</p>
+						<p class="ihint" data-testid="invite-hint">
+							{isPrivateRoom
+								? 'This room is private. Each link lets one player in: copy a new link for each friend.'
+								: 'Anyone with this link lands straight in this room.'}
+						</p>
 						<div class="irow">
 							<input
 								readonly
@@ -833,6 +986,55 @@
 						</div>
 						<button class="chip idone" onclick={() => (inviteOpen = false)}>Done</button>
 					</div>
+				</div>
+			{/if}
+
+			{#if joinSeat}
+				<div class="invite-layer">
+					<button type="button" class="invite-backdrop" aria-label="Close" onclick={closeJoin}
+					></button>
+					<form
+						class="invite-sheet reveal"
+						data-testid="join-sheet"
+						aria-label="Join this room"
+						onsubmit={(e) => {
+							e.preventDefault();
+							void confirmJoin();
+						}}
+					>
+						<span class="ieyebrow">Join this room</span>
+						<p class="ihint">
+							{accountName
+								? `You will play as ${accountName}.`
+								: 'Choose the name the other players will see.'}
+						</p>
+						<div class="irow">
+							{#if accountName === null}
+								<!-- svelte-ignore a11y_autofocus -->
+								<input
+									class="join-name"
+									data-testid="join-name"
+									bind:value={joinName}
+									maxlength="40"
+									placeholder="Your name"
+									autocomplete="nickname"
+									autofocus
+								/>
+							{/if}
+							<button
+								class="chip"
+								type="submit"
+								data-testid="join-confirm"
+								disabled={pendingAction !== null}
+							>
+								{pendingAction === 'claim' ? 'Joining…' : `Sit at ${joinSeat}`}
+							</button>
+						</div>
+						{#if joinError}
+							<p class="ihint join-error" role="alert" data-testid="join-error">{joinError}</p>
+						{/if}
+						<button type="button" class="chip idone" onclick={closeJoin}>Cancel</button>
+					</form>
 				</div>
 			{/if}
 
@@ -1633,6 +1835,13 @@
 	.idone {
 		align-self: flex-end;
 		margin-top: 4px;
+	}
+	.irow input.join-name {
+		font-family: var(--font-body);
+		font-size: 1rem;
+	}
+	.join-error {
+		color: var(--brand-magenta, #ff2bc7);
 	}
 
 	/* ── Reveal ───────────────────────────────────────────────── */
