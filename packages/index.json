@@ -1,5 +1,5 @@
 {
-	"live": "0.3.2",
+	"live": "0.3.3",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -396,6 +396,36 @@
 			"rulesHash": "9d62f7067abe6a53caf4bb7f0c3dec2d3a7fa353725bdd044fc642856f278c86",
 			"art": {
 				"id": "1bfb23eae1b51ebe",
+				"files": 526
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 109,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 10,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.3",
+			"createdAt": "2026-11-28T23:26:06.318Z",
+			"parent": "0.3.2",
+			"notes": "Nomad no longer gains a rune in the Awakening Phase (it still does every location interaction two times).",
+			"sha256": "e3eaf8ee0fed20e5330896d76bb282a3ddf04f46c8ab1137f3f2faea08f917ea",
+			"rulesHash": "af1a4cec7e94309c92f19ff3616984284cc157f94f160bccf6ccba9f0d0409f1",
+			"art": {
+				"id": "f63b1121343474d7",
 				"files": 526
 			},
 			"counts": {
