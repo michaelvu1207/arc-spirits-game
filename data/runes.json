@@ -40,6 +40,26 @@
   "source_emoji": "\ud83d\udca7"
  },
  {
+  "id": "3547273a-079a-476e-a619-48780c681a8c",
+  "name": "Sun Rune",
+  "kind": "basic",
+  "owner": "Sun",
+  "icon": "d825a04b-5bfd-4cdb-8824-e25e7535ad20",
+  "description": "Gained by a Cultivate with 3 or more Sun spirits. A basic rune: it pays an \"Any Rune\" cost.",
+  "source_icon": null,
+  "source_emoji": "\u2600\ufe0f"
+ },
+ {
+  "id": "1834defc-5e10-4f4e-9171-8120d548adba",
+  "name": "Moon Rune",
+  "kind": "basic",
+  "owner": "Moon",
+  "icon": "4c58c52d-20d3-4eb7-8654-23488d67acb7",
+  "description": "Gained by a Cultivate with 3 or more Moon spirits. A basic rune: it pays an \"Any Rune\" cost.",
+  "source_icon": null,
+  "source_emoji": "\ud83c\udf19"
+ },
+ {
   "id": "7ca279f0-1ca8-484a-a86e-0a87aaa7b312",
   "name": "Any basic rune",
   "kind": "wildcard",

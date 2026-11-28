@@ -18,6 +18,16 @@ export const BASE_RUNES: Record<string, { name: string; originId: string }> = {
 	'5eba8681-16b8-4563-b017-22c80a84b35b': {
 		name: 'Water Rune',
 		originId: '294cee31-a7ac-4292-9b61-d4293c05c146'
+	},
+	// Sun and Moon runes (Michael, 2026-11-28): basic runes like the four above (they pay an
+	// "Any Rune" cost), gained only by a Cultivate with 3+ Sun or 3+ Moon spirits.
+	'3547273a-079a-476e-a619-48780c681a8c': {
+		name: 'Sun Rune',
+		originId: '1c54a70b-5ab2-4fca-b8b9-6e0cce2fefdc'
+	},
+	'1834defc-5e10-4f4e-9171-8120d548adba': {
+		name: 'Moon Rune',
+		originId: '03c098a9-ff2e-46a7-8405-09aa8ece70b3'
 	}
 };
 export const RELIC_TO_RUNE: Record<string, string> = {
@@ -78,7 +88,7 @@ export function migrateNormalizedAwaken(
 	return { ...awaken, mats: [...grouped.values()] };
 }
 
-/** Four elemental currencies only. Legacy name-only saves remain readable. */
+/** The basic runes only (the four land runes, Sun and Moon). Legacy name-only saves remain readable. */
 export function baseRuneIdForSlot(
 	slot: Pick<MatSlotSnapshot, 'id' | 'name' | 'originId' | 'classId' | 'type'>
 ): string | null {
@@ -101,7 +111,9 @@ export function baseRuneIdForSlot(
 		'cyber city': 'Mountain Rune',
 		water: 'Water Rune',
 		'tidal tribe': 'Water Rune',
-		'moon tide': 'Water Rune'
+		'moon tide': 'Water Rune',
+		sun: 'Sun Rune',
+		moon: 'Moon Rune'
 	};
 	return Object.entries(BASE_RUNES).find(([, rune]) => rune.name === aliases[name])?.[0] ?? null;
 }

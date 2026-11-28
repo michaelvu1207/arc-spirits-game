@@ -27,7 +27,7 @@ import {
 } from '../bags';
 import { DICE_TIER_FACES, pvpVpPerCorrupted } from '../combat';
 import { navigationPowerPool } from '../navigationPowers';
-import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, relicToolText, relicToolVp } from '../effects/relicTools';
+import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
 import { buildMonsterRewards } from '../monsterRewards';
 import {
@@ -106,7 +106,7 @@ function coreRules(catalog: PlayCatalog): string {
 			ORIGIN_REWARDS
 		)
 			.map(([origin, r]) => `${origin}: ${RELIC_TOOLS[r.relicId]?.name ?? 'relic'}`)
-			.join(', ')}); other origins give nothing. Cultivate also fires On Cultivate class effects and does nothing else: it never adds spirits; only summoning raises an origin count.`,
+			.join(', ')}). ${Object.keys(RUNE_ONLY_ORIGINS).join(' and ')} have a rune and no relic: ${Object.values(RUNE_ONLY_ORIGINS)[0].runeAt}+ spirits → 1 rune of that origin (a Sun Rune or Moon Rune is a basic rune: it pays any "Any Rune" cost; it is never a choice of an "Any basic rune" gain). Other origins give nothing. Cultivate also fires On Cultivate class effects and does nothing else: it never adds spirits; only summoning raises an origin count.`,
 		'- A Spirit Augment adds one class trait to a spirit (you choose the class when you place it; 1 augment per spirit). Augments not placed by the end of the round are lost.',
 		`- Full board: when all ${MAX_SPIRITS} of your slots hold spirits, a summon may replace one of your spirits (your choice). The replaced spirit is discarded: it goes back to its bag, its augment is lost and its discard effects fire.`,
 		''

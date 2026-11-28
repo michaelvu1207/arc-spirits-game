@@ -53,7 +53,16 @@ export type RewardIconMeaning =
 	| { kind: 'action'; action: RewardActionKind; label: string }
 	| { kind: 'gainMaxBarrier'; label: string }
 	| { kind: 'restoreBarrier'; label: string }
-	| { kind: 'originRune'; runeId: string; originId: string; originName: string; runeName: string; label: string }
+	| {
+			kind: 'originRune';
+			runeId: string;
+			originId: string;
+			originName: string;
+			runeName: string;
+			label: string;
+			/** Gained only by a Cultivate (Sun, Moon): not an option of an "Any basic rune" gain. */
+			cultivateOnly?: boolean;
+	  }
 	| { kind: 'specialRune'; runeId: string; classId: string | null; runeName: string; label: string }
 	/** Wildcard for "any one relic": a cost in trades (pay any held relic), a gain
 	 *  in monster rewards (choose any one relic). Relic-only — runes/augments never match. */
@@ -176,6 +185,26 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 		runeName: 'Water Region',
 		label: 'Water Region rune'
 	},
+	// Sun and Moon runes (Michael, 2026-11-28): a Cultivate with 3+ Sun or 3+ Moon spirits
+	// gives one. Basic runes for every cost; not among the choices of an "Any basic rune" gain.
+	'd825a04b-5bfd-4cdb-8824-e25e7535ad20': {
+		kind: 'originRune',
+		runeId: '3547273a-079a-476e-a619-48780c681a8c',
+		originId: '1c54a70b-5ab2-4fca-b8b9-6e0cce2fefdc',
+		originName: 'Sun',
+		runeName: 'Sun',
+		label: 'Sun rune',
+		cultivateOnly: true
+	},
+	'4c58c52d-20d3-4eb7-8654-23488d67acb7': {
+		kind: 'originRune',
+		runeId: '1834defc-5e10-4f4e-9171-8120d548adba',
+		originId: '03c098a9-ff2e-46a7-8405-09aa8ece70b3',
+		originName: 'Moon',
+		runeName: 'Moon',
+		label: 'Moon rune',
+		cultivateOnly: true
+	},
 
 	// Special (class) runes — class-linked.
 	'40934631-35fc-4936-943a-c607a9c607be': {
@@ -257,10 +286,11 @@ export function meaningFor(iconId: string): RewardIconMeaning | null {
 	return REWARD_ICON_SEMANTICS[iconId] ?? null;
 }
 
-/** The four basic origin runes — the options for an "Any basic rune" wildcard gain. */
+/** The four land runes — the options for an "Any basic rune" wildcard gain (the Sun and Moon
+ *  runes come only from a Cultivate). */
 export function originRuneOptions(): ResolvedRune[] {
 	return Object.values(REWARD_ICON_SEMANTICS)
-		.filter((m) => m.kind === 'originRune')
+		.filter((m) => m.kind === 'originRune' && !m.cultivateOnly)
 		.map(toResolvedRune)
 		.filter((r): r is ResolvedRune => r !== null);
 }
@@ -291,8 +321,8 @@ export function relicOptions(): ResolvedRune[] {
 
 /**
  * The basic origin rune (if any) for an origin display name — the key used in
- * `spirit.origins` (e.g. "Forest Region", "Mountain Region"). Only the FOUR core origins
- * with a rune (Mountain Region / Forest Region / Fire Region / Water Region) resolve; every
+ * `spirit.origins` (e.g. "Forest Region", "Mountain Region", "Sun"). Only the origins with a
+ * rune (Mountain Region / Forest Region / Fire Region / Water Region / Sun / Moon) resolve; every
  * other origin (Royal Family, Human Enclave, Abyss, …) returns null. The Cultivate
  * action uses this to grant origin runes per the player's spirit origins.
  */

@@ -10,7 +10,7 @@ import { navigationPowerById } from '../navigationPowers';
 import { MONSTER_DECK_NAMES } from '../runtime';
 import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
-import { ORIGIN_REWARDS, spiritsByOrigin } from '../effects/relicTools';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { pvpVpPerCorrupted } from '../combat';
 import { CURSED_SPIRIT_DICE_TIER } from '../rules';
 
@@ -160,6 +160,9 @@ function matItemsGained(
 			const c = counts[origin] ?? 0;
 			if (c >= r.runeAt) n += mult;
 		}
+		for (const [origin, r] of Object.entries(RUNE_ONLY_ORIGINS)) {
+			if ((counts[origin] ?? 0) >= r.runeAt) n += mult;
+		}
 		return n;
 	}
 	return 0;
@@ -176,6 +179,9 @@ function cultivateLabel(me: SeatPlayer | undefined, catalog?: PlayCatalog): stri
 		const runes = mult === 2 ? `2 ${origin} runes` : `${origin} rune`;
 		const relicOpen = c >= r.relicAt && !(me.originRelicsGained ?? []).includes(origin);
 		if (c >= r.runeAt) parts.push(relicOpen ? `${runes} or the ${origin} relic (you choose one)` : runes);
+	}
+	for (const [origin, r] of Object.entries(RUNE_ONLY_ORIGINS)) {
+		if ((counts[origin] ?? 0) >= r.runeAt) parts.push(mult === 2 ? `2 ${origin} runes` : `${origin} rune`);
 	}
 	return `Cultivate (now: ${parts.join(' + ') || 'no origin reward'}, plus On Cultivate class effects; adds no spirits)`;
 }

@@ -108,6 +108,16 @@ export const ORIGIN_REWARDS: Record<string, { runeAt: number; relicAt: number; r
 	'Water Region': { runeAt: 3, relicAt: 5, relicId: CLEANSING_TEAPOT_ID }
 };
 
+/**
+ * Origins whose Cultivate reward is a rune and nothing else (Michael, 2026-11-28): 3+ Sun
+ * spirits → 1 Sun Rune, 3+ Moon spirits → 1 Moon Rune. They have no relic, so they are not in
+ * ORIGIN_REWARDS (every user of that table reads a relic).
+ */
+export const RUNE_ONLY_ORIGINS: Record<string, { runeAt: number }> = {
+	Sun: { runeAt: 3 },
+	Moon: { runeAt: 3 }
+};
+
 /** Number of SPIRITS (not traits) per origin, awakened or not. */
 export function spiritsByOrigin(spirits: Pick<PlaySpirit, 'origins'>[]): Record<string, number> {
 	const counts: Record<string, number> = {};

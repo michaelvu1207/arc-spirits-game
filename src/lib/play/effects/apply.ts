@@ -17,7 +17,7 @@ import { runAction } from './actions';
 import { runClassHandler } from './handlers';
 import { recordCultivateAwakenProgress } from './awakenHandlers';
 import { augmentContributions } from '../augments';
-import { ORIGIN_REWARDS, spiritsByOrigin } from './relicTools';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from './relicTools';
 import { restBarrier } from '../rules';
 import { gainOriginRunes, offerOriginCultivateChoice } from './originCultivate';
 
@@ -233,6 +233,10 @@ export function applyCultivate(
 			spirits >= reward.relicAt && !(player.originRelicsGained ?? []).includes(origin);
 		if (relicOpen) offerOriginCultivateChoice(state, player, origin, runeMult, log);
 		else gainOriginRunes(player, origin, runeMult, log);
+	}
+	// Sun and Moon: 3+ spirits → 1 rune of the origin (doubled like the others); no relic.
+	for (const [origin, reward] of Object.entries(RUNE_ONLY_ORIGINS)) {
+		if ((bySpirit[origin] ?? 0) >= reward.runeAt) gainOriginRunes(player, origin, runeMult, log);
 	}
 	// Class-hook dispatch: fire onCultivate class effects for the acting seat.
 	applyTrigger(state, seat, 'onCultivate', log, opts);

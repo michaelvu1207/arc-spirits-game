@@ -443,7 +443,7 @@
 			{
 				id: '60e40dd5-c3cc-4f26-9aa3-2043b4106ade',
 				label: 'Cultivate',
-				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin. With 5 or more, take that rune or the origin's relic instead (the relic one time). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
+				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). With 5 or more, take that rune or the origin's relic instead (the relic one time; Sun and Moon have no relic). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
 			},
 			{
 				id: 'bdded3f5-e405-4b68-b63a-9f5c2139beea',

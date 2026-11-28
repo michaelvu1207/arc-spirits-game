@@ -5,6 +5,10 @@ import { DECISION_RESOLVERS } from './decisions';
 import { buildEffectContext } from './context';
 import { createRng } from '../rng';
 import type { PlaySpirit, PrivatePlayerState, PublicGameState } from '../types';
+import { matchMatCost, spendableMats } from './matMatch';
+import { WILDCARD_MAT_IDS } from '../awakenConditions';
+import { isNavigationPowerRune } from '../navigationPowers';
+import { originRuneForName, originRuneOptions } from '../locationInteractions';
 
 function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerState {
 	return {
@@ -209,7 +213,7 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 	// Origin keys are the engine origin names (e.g. "Forest Region", regions.ts); the rune
 	// slot carries the BASE_RUNES name ("Forest Rune"). Calling card (origins.json):
 	// 3 spirits → "On Cultivate: 1 <origin> Rune"; 5 → "On Cultivate: <relic> (one time)".
-	it('Sun and Moon (origins with no reward) give nothing: 3 or 5 spirits, no rune, no relic', () => {
+	it('Sun and Moon give their rune and no relic: 3 or 5 spirits → 1 rune, no relic card', () => {
 		for (const origin of ['Sun', 'Moon']) {
 			for (const n of [3, 5]) {
 				const p = makePlayer({
@@ -217,12 +221,16 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 				});
 				const log: string[] = [];
 				expect(() => applyCultivate(makeState(p), 'Red', log)).not.toThrow();
-				expect(p.mats).toHaveLength(0);
+				expect(p.mats.map((r) => r.name)).toEqual([`${origin} Rune`]);
+				expect(p.pendingDecisions).toHaveLength(0);
 				expect(p.relics ?? 0).toBe(0);
 				expect(p.originRelicsGained ?? []).toHaveLength(0);
 			}
 		}
-		// Mixed with a region: only the region pays (3 Forest + 5 Sun → 1 Forest Rune).
+		// Two spirits are not enough; mixed with a region both pay (3 Forest + 5 Sun → one rune each).
+		const two = makePlayer({ spirits: [spirit(1, 'A', {}, { Sun: 1 }), spirit(2, 'B', {}, { Sun: 1 })] });
+		applyCultivate(makeState(two), 'Red', []);
+		expect(two.mats).toHaveLength(0);
 		const mixed = makePlayer({
 			spirits: [
 				...Array.from({ length: 3 }, (_, i) => spirit(i + 1, `F${i}`, {}, { 'Forest Region': 1 })),
@@ -230,7 +238,7 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 			]
 		});
 		applyCultivate(makeState(mixed), 'Red', []);
-		expect(mixed.mats.map((m) => m.name)).toEqual(['Forest Rune']);
+		expect(mixed.mats.map((r) => r.name).sort()).toEqual(['Forest Rune', 'Sun Rune']);
 	});
 
 	it('grants 1 origin rune without restoring barriers', () => {
@@ -320,6 +328,23 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 		applyCultivate(makeState(p), 'Red', []);
 		expect(p.mats.filter((r) => r.name === 'Forest Rune')).toHaveLength(1);
 		expect(p.mats.filter((r) => r.name === 'Fire Rune')).toHaveLength(1);
+	});
+
+	it('a Sun or Moon rune is a basic rune: it pays an "Any Rune" cost, and is no choice of an "Any basic rune" gain', () => {
+		const p = makePlayer({ spirits: [1, 2, 3].map((n) => spirit(n, `S${n}`, {}, { Sun: 1 })) });
+		applyCultivate(makeState(p), 'Red', []);
+		const anyRune = { runeId: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', count: 1, kind: 'rune' as const, wildcard: true };
+		expect(matchMatCost([anyRune], spendableMats(p.mats)).ok).toBe(true);
+		// A location trade ("Any basic rune" → a Power) takes it as well.
+		expect(isNavigationPowerRune(p.mats[0])).toBe(true);
+		// It never pays a named land rune.
+		const fire = { runeId: '480cd5f7-adea-481d-8ea9-aad776599d7b', name: 'Fire Rune', count: 1, kind: 'rune' as const, wildcard: false };
+		expect(matchMatCost([fire], spendableMats(p.mats)).ok).toBe(false);
+		expect(p.mats[0]).toMatchObject({ type: 'rune', hasRune: true, originId: '1c54a70b-5ab2-4fca-b8b9-6e0cce2fefdc' });
+		expect(originRuneOptions().map((r) => r.name)).toHaveLength(4);
+		expect(originRuneOptions().some((r) => /Sun|Moon/.test(r.name))).toBe(false);
+		expect(originRuneForName('Sun')?.name).toBe('Sun Rune');
+		expect(originRuneForName('Moon')?.name).toBe('Moon Rune');
 	});
 
 	it('counts face-down (unawakened) spirits — origin is always active', () => {
