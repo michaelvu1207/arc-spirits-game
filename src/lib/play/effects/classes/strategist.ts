@@ -1,4 +1,5 @@
 import { isEvilAlignment, type PrivatePlayerState } from '../../types';
+import { augmentContributions } from '../../augments';
 import { runAction } from '../actions';
 import type { ClassAbility } from './types';
 
@@ -6,11 +7,14 @@ import type { ClassAbility } from './types';
 export const MONK_DAMAGE_REDUCTION = 2;
 
 /**
- * "Have a Cursed Spirit": any owned spirit — face-down included — whose OWN card has the
- * Cursed Spirit class. A Cursed Spirit augment does not make its host a Cursed Spirit.
+ * "Have a Cursed Spirit": any owned spirit — face-down included — that has the Cursed Spirit
+ * class, on its own card or through a Cursed Spirit augment placed on it (Michael, 2026-11-28:
+ * "make sure the monk counts for the cursed spirit augments"). An augment still in the to-place
+ * pouch is on no spirit and does not count.
  */
 export function hasCursedSpirit(player: PrivatePlayerState): boolean {
-	return (player.spirits ?? []).some((s) => (s.classes?.['Cursed Spirit'] ?? 0) > 0);
+	if ((player.spirits ?? []).some((s) => (s.classes?.['Cursed Spirit'] ?? 0) > 0)) return true;
+	return augmentContributions(player).some((a) => a.className === 'Cursed Spirit');
 }
 
 // Monk — "While you are not Evil and have no Cursed Spirits, take 2 less damage." Checked each

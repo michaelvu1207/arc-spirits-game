@@ -35,7 +35,7 @@ describe('Monk', () => {
 		expect(player.damageReduction).toBe(0);
 	});
 
-	it('one Cursed Spirit (face-down too): nothing; a Cursed Spirit augment does not count', () => {
+	it('one Cursed Spirit (face-down too): nothing; a placed Cursed Spirit augment counts as well', () => {
 		const faceDownCursed = makePlayer({
 			spirits: [spirit(1, { Monk: 1 }), spirit(2, { 'Cursed Spirit': 1 }, { faceDown: true })]
 		});
@@ -49,7 +49,32 @@ describe('Monk', () => {
 			]
 		});
 		startCombat(cursedAugment);
-		expect(cursedAugment.damageReduction).toBe(2);
+		expect(cursedAugment.damageReduction).toBe(0);
+
+		// On the Monk itself, and on a face-down host: the spirit is a Cursed Spirit all the same.
+		const onMonk = makePlayer({
+			spirits: [spirit(1, { Monk: 1 })],
+			spiritAugmentAttachments: [{ runeId: 'a', spiritId: 's1', spiritSlotIndex: 1, className: 'Cursed Spirit' }]
+		});
+		startCombat(onMonk);
+		expect(onMonk.damageReduction).toBe(0);
+		const onFaceDown = makePlayer({
+			spirits: [spirit(1, { Monk: 1 }), spirit(2, { Fighter: 1 }, { faceDown: true })],
+			spiritAugmentAttachments: [{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Cursed Spirit' }]
+		});
+		startCombat(onFaceDown);
+		expect(onFaceDown.damageReduction).toBe(0);
+
+		// Another augment, or an augment whose host is gone, changes nothing.
+		const otherAugment = makePlayer({
+			spirits: [spirit(1, { Monk: 1 }), spirit(2, { Fighter: 1 })],
+			spiritAugmentAttachments: [
+				{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter' },
+				{ runeId: 'b', spiritId: 's9', spiritSlotIndex: 9, className: 'Cursed Spirit' }
+			]
+		});
+		startCombat(otherAugment);
+		expect(otherAugment.damageReduction).toBe(2);
 	});
 
 	it('the condition is checked again at each combat', () => {
