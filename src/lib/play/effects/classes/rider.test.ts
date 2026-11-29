@@ -57,10 +57,10 @@ describe('Rider', () => {
 		expect(nearCap.attackDice).toHaveLength(10);
 	});
 
-	it('the dice go through the normal gain path (Wildling adds 1 Exalted)', () => {
+	it('the dice go through the normal gain path (Wildling adds no die any more)', () => {
 		const player = makePlayer({ spirits: [spirit(1, { Rider: 1 }), spirit(2, { Wildling: 1 })] });
 		choose(player, 'dice');
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic', 'basic', 'exalted']);
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic', 'basic']);
 	});
 
 	it('other locations: no card', () => {

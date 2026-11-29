@@ -1571,7 +1571,7 @@
     "position": 53,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains an Exalted Attack Dice when you gain attack dice.",
+    "description": "Has an extra battle action once a round when you defeat a monster.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1580,7 +1580,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain an attack dice, gain 1 Exalted Attack Dice."
+            "description": "Once a round, when you defeat a monster, you have 1 extra battle action."
           }
         ]
       }

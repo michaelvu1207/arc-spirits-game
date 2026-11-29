@@ -175,6 +175,7 @@ function beginNavigation(state: PublicGameState): void {
 			// Nomad's doubled location interactions) are re-granted each
 			// round by onNavigate, so clear last round's allowance here first.
 			player.extraActions = {};
+			player.wildlingActionUsed = false;
 			// Compact rune slots for the new round: drop spent/discarded slots,
 			// re-index, and enforce the carry limit (a host force-advance can bypass
 			// the cleanup discard, so trim here as a backstop).

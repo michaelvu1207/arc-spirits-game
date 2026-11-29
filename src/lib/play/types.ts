@@ -1123,6 +1123,8 @@ export interface PrivatePlayerState {
 	relics: number;
 	/** Extra actions granted this round, keyed by action type. */
 	extraActions: Record<string, number>;
+	/** Wildling: its extra battle action was given this round (once a round; cleared with the round). */
+	wildlingActionUsed?: boolean;
 
 	// ── P4 per-combat flags (reset at the START of each combat ⇒ no leakage) ────
 	/**

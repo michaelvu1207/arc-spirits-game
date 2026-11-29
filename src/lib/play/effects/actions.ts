@@ -179,18 +179,11 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 			if (added > 0) {
 				log.push(`Gained ${added} ${action.tier} attack dice.`);
 				// Exalted dice gained so far in this gain (Druid gives one more for each).
-				let exaltedGained = action.tier === 'exalted' ? added : 0;
-				// Wildling: "When you gain an attack dice, gain 1 Exalted Attack Dice." One extra die
-				// per gain, within the cap. It is pushed directly, so it does not trigger Wildling again.
-				if (hasAwakenedClass(player, 'Wildling') && player.attackDice.length < cap) {
-					player.attackDice.push({ instanceId: nextId(state.rng, 'die'), tier: 'exalted' });
-					log.push('Wildling: gained 1 exalted attack dice.');
-					exaltedGained += 1;
-				}
+				const exaltedGained = action.tier === 'exalted' ? added : 0;
 				// Druid: "When you gain an Exalted Attack Dice, you may gain 1 more. The extra dice does
 				// not cause this ability again." One more Exalted die for each Exalted die gained above
-				// (the source's and Wildling's), within the cap, taken automatically. Druid dice are
-				// pushed directly: they trigger neither Druid nor Wildling, so the two cannot loop.
+				// within the cap, taken automatically. Druid dice are pushed directly, so they do not
+				// trigger Druid again.
 				if (exaltedGained > 0 && hasAwakenedClass(player, 'Druid')) {
 					let extra = 0;
 					for (let i = 0; i < exaltedGained && player.attackDice.length < cap; i += 1) {
@@ -216,7 +209,7 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 			break;
 		}
 		case 'upgradeDice': {
-			// An upgrade is not a gain: it triggers neither Wildling nor Druid.
+			// An upgrade is not a gain: it does not trigger Druid.
 			upgradeDice(player, scaled(action.times), log, action.from, action.to);
 			break;
 		}

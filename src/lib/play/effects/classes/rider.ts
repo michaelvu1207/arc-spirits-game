@@ -13,7 +13,7 @@ import type { ClassAbility, ClassDecisions } from './types';
 // counts; staying at the Mountain Region gives nothing (Michael, 2026-11-12). The card stays open through
 // the Encounter and Location Phases. "Choose one" is not optional: an unanswered card (bots
 // never answer) expires when the Benefits step starts and the engine applies `auto`.
-// The dice go through the normal gain path (cap, Wildling, Druid); new Max Barrier arrives
+// The dice go through the normal gain path (cap, Druid); new Max Barrier arrives
 // intact (`gainMaxBarrier` raises the current barrier by the same amount).
 
 export const RIDER_DESTINATION = 'Mountain Region';

@@ -617,7 +617,7 @@ function applyRewardGain(
 			break;
 		}
 		case 'attackDice': {
-			// The engine's one dice-gain path: the cap of 10 and Wildling apply as for any gain.
+			// The engine's one dice-gain path: the cap of 10 and Druid apply as for any gain.
 			const ctx = buildEffectContext({
 				state,
 				seat,

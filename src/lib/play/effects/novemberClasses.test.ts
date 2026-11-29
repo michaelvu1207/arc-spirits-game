@@ -358,17 +358,42 @@ describe('Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier."', 
 	});
 });
 
-describe('Wildling — "When you gain an attack dice, gain 1 Exalted Attack Dice."', () => {
-	it('each gain of attack dice adds one Exalted die (not one per die, not recursive)', () => {
+describe('Wildling — "Once a round, when you defeat a monster, you have 1 extra battle action."', () => {
+	// Titan: 6 damage with no dice, so a monster with 5 Barrier is defeated and one with 50 is not.
+	const hunter = (patch: Partial<PrivatePlayerState> = {}) =>
+		makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Wildling: 1 }), spirit(2, { Titan: 1 })], monsterHand: [monster(0, 5)], ...patch });
+
+	it('defeats a monster: 1 extra battle action', () => {
+		const player = hunter();
+		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
+		expect(result.killed).toBe(true);
+		expect(player.extraActions.combat).toBe(1);
+		expect(result.log).toContain('Wildling: defeated a monster — 1 extra battle action this round.');
+	});
+	it('once a round: a second monster defeated in the round gives no more', () => {
+		const player = hunter();
+		const state = makeState(player);
+		fightMonster(state, 'Red', undefined, 0);
+		player.monsterHand = [monster(0, 5)];
+		const second = fightMonster(state, 'Red', undefined, 0)!;
+		expect(second.killed).toBe(true);
+		expect(player.extraActions.combat).toBe(1);
+		expect(second.log.some((l) => l.startsWith('Wildling:'))).toBe(false);
+	});
+	it('the monster is not defeated, or the Wildling is face-down: no extra action', () => {
+		const alive = hunter({ monsterHand: [monster(0, 50)] });
+		expect(fightMonster(makeState(alive), 'Red', undefined, 0)!.killed).toBe(false);
+		expect(alive.extraActions.combat ?? 0).toBe(0);
+		expect(alive.wildlingActionUsed ?? false).toBe(false);
+		const down = hunter({ spirits: [spirit(1, { Wildling: 1 }, { faceDown: true }), spirit(2, { Titan: 1 })] });
+		expect(fightMonster(makeState(down), 'Red', undefined, 0)!.killed).toBe(true);
+		expect(down.extraActions.combat ?? 0).toBe(0);
+	});
+	it('the old rule is gone: a gain of attack dice adds no Exalted die', () => {
 		const player = makePlayer({ spirits: [spirit(1, { Wildling: 1 }), spirit(2, { Fighter: 3 })] });
 		applyTrigger(makeState(player), 'Red', 'onRest', []);
-		// Fighter ×3 → 2 basic; Wildling → +1 exalted.
-		expect(player.attackDice.map((d) => d.tier).sort()).toEqual(['basic', 'basic', 'exalted']);
-	});
-	it('without Wildling there is no extra die', () => {
-		const player = makePlayer({ spirits: [spirit(2, { Fighter: 3 })] });
-		applyTrigger(makeState(player), 'Red', 'onRest', []);
-		expect(player.attackDice).toHaveLength(2);
+		// Fighter ×3 → 2 basic.
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
 	});
 });
 

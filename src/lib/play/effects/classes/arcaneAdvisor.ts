@@ -4,7 +4,7 @@ import type { ClassAbility } from './types';
 
 // Sorcerer — "In the Awakening Phase, if you are Evil, gain 1 Enchanted Attack Dice." Fires with
 // the other Awakening-Phase effects (the Benefits step). The die goes through the normal gain path
-// (cap 10, Wildling, Druid). The old Exalted → Arcane upgrade card is gone.
+// (cap 10, Druid). The old Exalted → Arcane upgrade card is gone.
 export const ability: ClassAbility[] = [
 	{
 		on: 'awakeningPhase',

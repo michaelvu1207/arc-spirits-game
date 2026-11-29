@@ -296,6 +296,19 @@ describe('P5 onNavigate fires on reveal', () => {
 	});
 });
 
+describe('Wildling: "once a round"', () => {
+	test('the mark is cleared when the next round starts', () => {
+		let state = startedGame();
+		state = lockBoth(state);
+		state.players.Red!.wildlingActionUsed = true;
+		state.players.Red!.extraActions = { combat: 1 };
+		state = toCleanup(state);
+		expect(state.round).toBe(2);
+		expect(state.players.Red!.wildlingActionUsed).toBe(false);
+		expect(state.players.Red!.extraActions.combat ?? 0).toBe(0);
+	});
+});
+
 describe('Witch: nothing at Navigation Reveal (the follow of 2026-11-28 is gone)', () => {
 	test('no card at Navigation Reveal, and no VP is taken off when the round closes', () => {
 		let state = startedGame();
