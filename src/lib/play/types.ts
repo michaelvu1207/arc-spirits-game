@@ -664,6 +664,8 @@ export interface CombatSide {
 	initiativeDiceHit?: number;
 	rolled: boolean;
 	damageDealt: number;
+	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
+	attackedFirst?: boolean;
 	/** Which side of a group Encounter (PvP) this combatant fought on. */
 	side?: 'evil' | 'good';
 	/** Knocked out of the exchange (zero barrier / corrupted, not stun-immune). */

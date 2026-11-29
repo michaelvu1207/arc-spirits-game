@@ -1285,7 +1285,7 @@ export function monsterCardFromCatalog(
 		livesTotal: 1,
 		ladderIndex: monster.order,
 		ladderMax: 0,
-		// A monster has no initiative number: it always has the initiative.
+		// A monster's initiative is not on the card: every monster has 1 (combat.ts MONSTER_INITIATIVE).
 		...(monster.permanent ? { permanent: true } : {}),
 		// The ability of a Difficulty 3 card that is not the permanent monster: Barrier restored after a fight it survives.
 		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {})
@@ -3472,7 +3472,8 @@ function reduceCommand(
 				sides: [
 					{
 						seat: active.seatColor,
-						initiative: 0,
+						initiative: result.initiative,
+						...(result.attackedFirst ? { attackedFirst: true } : {}),
 						rolled: true,
 						damageDealt: result.playerDamage,
 						// The fight screen reads this, not the log text (the status name "Corrupt" is in the

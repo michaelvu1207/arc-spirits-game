@@ -84,8 +84,8 @@
 	);
 	/** A kill of this card gives ONE of its rewards (the Lurker): show "A or B", not both. */
 	const chooseOne = $derived(!!card && rewardChoiceOf(card));
-	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. A monster
-	 *  always has the initiative, so the card shows no initiative number. */
+	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. Every monster
+	 *  has 1 initiative, so the card shows no initiative number. */
 	const restores = $derived(card?.restoreAfterCombat ?? 0);
 	const name = $derived(card ? displayName(card.name) : '');
 	/** The label describes what shows: the printed card can carry another name than the

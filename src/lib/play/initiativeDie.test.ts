@@ -149,8 +149,8 @@ describe('initiative: what the players read', () => {
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('Every player has ONE initiative die with 12 sides. The only way to get more: when a Paladin spirit awakens, its owner gains 1 more initiative die for the rest of the game.');
 		expect(brief).toContain('Pure 4 of 12 (33 %), Tainted 6 of 12 (50 %), Corrupt 7 of 12 (58 %), Fallen 8 of 12 (67 %)');
-		expect(brief).toContain('Monsters always have the initiative: against a monster one die that hits is enough');
-		expect(brief).toContain('The monster always has the initiative, so you never attack before it');
+		expect(brief).toContain('A monster always has 1 initiative, and the same rule holds against it: with 2 or more initiative');
+		expect(brief).toContain('With MORE initiative than the monster (2 or more) you attack first');
 		expect(brief).not.toMatch(/strike first|strikes first/);
 	});
 });
@@ -376,20 +376,26 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(Math.abs(n.zero / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
 		expect(n.goodFirst).toBeGreaterThan(100);
 	});
-	it('two initiative dice against a monster: one hit is enough to attack at the same time, never before it', () => {
-		let same = 0;
+	it('two initiative dice against a monster (it has 1): two hits attack first, one hit at the same time, none after it', () => {
+		// Michael, 2026-11-29: "monsters have 1 initiative, a player with 2 initiative can attack first".
+		let same = 0, first = 0;
 		for (const seed of SEEDS.slice(0, 300)) {
 			const p = at(0, { extraInitiativeDice: 1, monsterHand: [monster(40, 1)] } as never);
 			const res = fightMonster(makeState(p, {}, seed), 'Red', frozen, 0)!;
-			const hit = p.initiativeRolls!.some((x) => x <= 4);
+			const hits = p.initiativeRolls!.filter((x) => x <= 4).length;
 			expect(p.initiativeRolls).toHaveLength(2);
 			const log = res.log.join(' / ');
-			expect(log.includes('Test Monster has the initiative too — you attack at the same time.')).toBe(hit);
-			expect(log.includes('Test Monster has the initiative and attacks first.')).toBe(!hit);
-			if (hit) same += 1;
+			expect(res.initiative).toBe(hits);
+			expect(res.attackedFirst).toBe(hits === 2);
+			expect(log.includes('You have more initiative than Test Monster (2 against 1) — you attack first.')).toBe(hits === 2);
+			expect(log.includes('Test Monster has the initiative too — you attack at the same time.')).toBe(hits === 1);
+			expect(log.includes('Test Monster has the initiative and attacks first.')).toBe(hits === 0);
+			if (hits === 1) same += 1;
+			if (hits === 2) first += 1;
 		}
-		// 1 - (8/12)^2 = 5/9 of the fights.
-		expect(Math.abs(same / 300 - 5 / 9)).toBeLessThan(0.08);
+		// 2 x (4/12)(8/12) = 4/9 of the fights with one hit, (4/12)^2 = 1/9 with two.
+		expect(Math.abs(same / 300 - 4 / 9)).toBeLessThan(0.08);
+		expect(Math.abs(first / 300 - 1 / 9)).toBeLessThan(0.06);
 	});
 	it('Bastion halves when the other side has more initiative; Prince gains when its side has more', () => {
 		let halved = 0, twoOne = 0;

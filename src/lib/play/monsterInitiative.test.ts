@@ -1,33 +1,153 @@
+/**
+ * A monster has 1 initiative and the side with more initiative attacks first (Michael, 2026-11-29:
+ * "monsters have 1 initiative, a player with 2 initiative can attack first").
+ */
 import { describe, expect, it } from 'vitest';
+import { fightMonster, MONSTER_INITIATIVE } from './combat';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
-import { fightMonster } from './combat';
-import type { MonsterState } from './types';
+import type { DiceTier, MonsterState, PrivatePlayerState } from './types';
 
-/** A monster with Barrier 5 that hits for 10, optionally with an initiative number. */
-function monster(initiative?: number): MonsterState {
-	return {
-		id: 'm', name: 'Test Monster', hp: 5, maxHp: 5, damage: 10, rewardTrack: [], chooseAmount: 0,
-		livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1,
-		...(initiative === undefined ? {} : { initiative })
-	} as MonsterState;
+const SEEDS = Array.from({ length: 400 }, (_, i) => i + 1);
+
+function fight(
+	seed: number,
+	classes: Record<string, number>,
+	monster: Partial<MonsterState>,
+	patch: Partial<PrivatePlayerState> = {},
+	tiers: DiceTier[] = ['exalted', 'exalted', 'exalted', 'exalted']
+) {
+	const player = makePlayer({
+		spirits: Object.entries(classes).map(([cls, n], i) => spirit(i, { [cls]: n })),
+		attackDice: tiers.map((tier, i) => ({ instanceId: `d${i}`, tier })),
+		barrier: 5,
+		maxBarrier: 5,
+		statusLevel: 3,
+		statusToken: 'Fallen',
+		...patch
+	});
+	player.monsterHand = [
+		{ id: 'm', name: 'Test Monster', hp: 30, maxHp: 30, damage: 9, difficulty: 2, ...monster } as MonsterState
+	];
+	const state = makeState(player, {}, seed);
+	const result = fightMonster(state, 'Red')!;
+	return { player, result, log: result.log.join('\n') };
 }
-// Hunter deals 5 more damage to a monster: enough to kill this one.
-const fight = (m: MonsterState, strikeFirstCharges = 0) => {
-	const player = makePlayer({ barrier: 4, maxBarrier: 4, spirits: [spirit(1, { Fairy: 1 }), spirit(2, { Hunter: 1 })], monsterHand: [m], strikeFirstCharges });
-	return fightMonster(makeState(player), 'Red', undefined, 0)!;
-};
 
-describe('a monster always has the initiative', () => {
-	it('its hit lands whatever initiative number the card prints', () => {
-		for (const initiative of [undefined, 0, 2, 3]) {
-			const r = fight(monster(initiative));
-			expect(r.corrupted).toBe(true);
-			expect(r.barrierLost).toBeGreaterThan(0);
+describe('monster initiative', () => {
+	it('a monster has 1 initiative', () => {
+		expect(MONSTER_INITIATIVE).toBe(1);
+	});
+
+	it('one die never gives more than 1: the player does not attack first', () => {
+		for (const seed of SEEDS) {
+			const { result } = fight(seed, {}, {});
+			expect(result.initiative).toBeLessThanOrEqual(1);
+			expect(result.attackedFirst).toBe(false);
 		}
 	});
-	it('a player who has the initiative attacks at the same time: the kill still takes the hit', () => {
-		const r = fight(monster(2), 1); // a Firecracker charge gives the initiative if the die misses
-		expect(r.killed).toBe(true);
-		expect(r.corrupted).toBe(true);
+
+	it('2 initiative: the player attacks first and a monster defeated by that attack deals no damage', () => {
+		let first = 0;
+		for (const seed of SEEDS) {
+			// 4 Exalted dice deal at least 4; the monster has 4 Barrier left.
+			const { player, result, log } = fight(seed, {}, { hp: 4 }, { extraInitiativeDice: 1 });
+			if (result.initiative < 2) {
+				expect(result.attackedFirst).toBe(false);
+				continue;
+			}
+			first += 1;
+			expect(result.attackedFirst).toBe(true);
+			expect(result.killed).toBe(true);
+			expect(result.barrierLost).toBe(0);
+			expect(result.corrupted).toBe(false);
+			expect(player.barrier).toBe(5);
+			expect(player.statusLevel).toBe(3);
+			expect(log).toContain('you attack first');
+			expect(log).toContain('is defeated before it attacks');
+			expect(log).not.toContain('attacks for 9');
+		}
+		expect(first).toBeGreaterThan(50);
+	});
+
+	it('2 initiative, monster survives: the player has attacked before the hit that corrupts', () => {
+		let first = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, {}, { hp: 30 }, { extraInitiativeDice: 1 });
+			if (!result.attackedFirst) continue;
+			first += 1;
+			expect(result.playerDamage).toBeGreaterThanOrEqual(4);
+			expect(result.killed).toBe(false);
+			expect(result.corrupted).toBe(true); // 9 damage against 5 Barrier
+			expect(result.fought?.hp).toBe(30 - result.playerDamage);
+			expect(log.indexOf('You attack first')).toBeLessThan(log.indexOf('attacks for 9'));
+		}
+		expect(first).toBeGreaterThan(50);
+	});
+
+	it('1 initiative with two dice: at the same time, as before', () => {
+		let same = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, {}, { hp: 30 }, { extraInitiativeDice: 1 });
+			if (result.initiative !== 1) continue;
+			same += 1;
+			expect(result.attackedFirst).toBe(false);
+			expect(log).toContain('you attack at the same time');
+			expect(result.corrupted).toBe(true);
+			expect(result.playerDamage).toBeGreaterThanOrEqual(4);
+		}
+		expect(same).toBeGreaterThan(50);
+	});
+
+	it('no initiative: the monster attacks first and a corrupted player does not strike back', () => {
+		let none = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, {}, { hp: 30 });
+			if (result.initiative !== 0) continue;
+			none += 1;
+			expect(log).toContain('has the initiative and attacks first');
+			expect(result.playerDamage).toBe(0);
+		}
+		expect(none).toBeGreaterThan(50);
+	});
+
+	it('Prince deals 3 more only with more initiative than the monster', () => {
+		let first = 0;
+		let other = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, { Prince: 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
+			if (result.attackedFirst) {
+				first += 1;
+				expect(result.playerDamage).toBe(3);
+				expect(log).toContain('Prince: you have more initiative');
+			} else {
+				other += 1;
+				expect(result.playerDamage).toBe(0);
+			}
+		}
+		expect(first).toBeGreaterThan(50);
+		expect(other).toBeGreaterThan(50);
+	});
+
+	it('Mystic (2) with one die rolls nothing and has 1; with two dice it rolls and can attack first', () => {
+		for (const seed of SEEDS.slice(0, 40)) {
+			const { result, log } = fight(seed, { Mystic: 2 }, {});
+			expect(result.initiative).toBe(1);
+			expect(log).toContain('No initiative die is rolled');
+		}
+		const seen = new Set<number>();
+		for (const seed of SEEDS) {
+			const { result } = fight(seed, { Mystic: 2 }, {}, { extraInitiativeDice: 1 });
+			expect(result.initiative).toBeGreaterThanOrEqual(1);
+			seen.add(result.initiative);
+		}
+		expect([...seen].sort()).toEqual([1, 2]);
+	});
+
+	it('Spellblade makes 0 into 1, never into 2', () => {
+		for (const seed of SEEDS) {
+			const { result } = fight(seed, { Spellblade: 1 }, {});
+			expect(result.initiative).toBe(1);
+			expect(result.attackedFirst).toBe(false);
+		}
 	});
 });

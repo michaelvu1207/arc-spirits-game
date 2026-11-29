@@ -227,6 +227,10 @@ export interface FightResult {
 	barrierLost: number;
 	corrupted: boolean;
 	killed: boolean;
+	/** The player's initiative in this fight; the monster has {@link MONSTER_INITIATIVE}. */
+	initiative: number;
+	/** True when the player had more initiative than the monster and attacked before it. */
+	attackedFirst: boolean;
 	/**
 	 * VP granted directly by the fight. Always 0 now — defeating a monster opens a
 	 * reward selection (`pendingReward`) where the player claims VP and other
@@ -817,11 +821,16 @@ export function monsterBarrierLeft(monster: Pick<MonsterState, 'hp'>): number {
 	return Math.max(0, monster.hp);
 }
 
+/** A monster's initiative in every fight (Michael, 2026-11-29: "monsters have 1 initiative, a player
+ *  with 2 initiative can attack first"). */
+export const MONSTER_INITIATIVE = 1;
+
 /**
- * Resolve one full monster fight for `seat`. A monster always has the initiative. The player
- * rolls the one initiative die: with the initiative the player attacks at the same time as the
- * monster, without it the monster attacks first; the player never attacks before the monster. A
- * corrupted player cannot strike back unless they attack at the same time. The monster card in
+ * Resolve one full monster fight for `seat`. A monster has 1 initiative. The player rolls the
+ * initiative dice and each die that hits is 1 initiative: with more than the monster the player
+ * attacks first (a monster defeated by that attack does not attack), with the same the player
+ * attacks at the same time, with less the monster attacks first. A player corrupted before
+ * attacking cannot strike back unless they attack at the same time. The monster card in
  * the player's hand is PERSISTENT: damage lowers its Barrier and nothing resets between
  * combats, so the player can wear it down across fights and visits. On a kill
  * the player gains a reward pick and the card leaves the game at the round boundary.
@@ -848,65 +857,97 @@ export function fightMonster(
 	beforeNavigationPowerCombat(state, seat, false);
 	useStrikeFirstCharge(player, log, undefined, catalog);
 	useSentinelDiscard(player, log, undefined, catalog);
-	let hasInitiative: boolean;
-	if (hasMysticInitiative(player)) {
-		// No die: the log used to show a missed roll ("no initiative … attacks first") and then the
-		// player's attack landing (Michael, 2026-11-28: "i have 2 mystics, but it said i failed").
-		hasInitiative = true;
+	let initiative: number;
+	if (hasMysticInitiative(player) && initiativeDiceOf(player) === 1) {
+		// No die: with one die the result is 1 either way, and the log used to show a missed roll
+		// ("no initiative … attacks first") and then the player's attack landing (Michael, 2026-11-28:
+		// "i have 2 mystics, but it said i failed").
+		initiative = 1;
 		delete player.initiativeRoll;
 		player.initiativeRolls = [];
 		log.push('Mystic (2): you have the initiative against a monster. No initiative die is rolled.');
 	} else {
-		hasInitiative = rollInitiativeDie(state, player, catalog, log, 'You roll');
-		if (!hasInitiative && player.alwaysAttackFirst) {
-			hasInitiative = true;
+		initiative = rollInitiativeDice(state, player, catalog, log, 'You roll');
+		if (initiative === 0 && hasMysticInitiative(player)) {
+			initiative = 1;
+			log.push('Mystic (2): you have the initiative against a monster.');
+		} else if (initiative === 0 && player.alwaysAttackFirst) {
+			initiative = 1;
 			log.push('You gain the initiative through an ability.');
 		}
 	}
-	player.initiative = hasInitiative ? 1 : 0;
+	player.initiative = initiative;
+	const hasInitiative = initiative >= MONSTER_INITIATIVE;
+	/** More initiative than the monster: the player attacks before it. */
+	const attacksFirst = initiative > MONSTER_INITIATIVE;
 	// Sharpshooter attacks at the same time as the enemy whatever the die shows (see
 	// `simultaneous` below): say so right after a die that missed.
 	const sharpshooter = !hasInitiative && hasSimultaneousAttack(player);
 	if (sharpshooter) log.push('Sharpshooter: you attack at the same time as the monster anyway.');
 	log.push(
-		hasInitiative || sharpshooter
-			? `${monster.name} has the initiative too — you attack at the same time.`
-			: `${monster.name} has the initiative and attacks first.`
+		attacksFirst
+			? `You have more initiative than ${monster.name} (${initiative} against ${MONSTER_INITIATIVE}) — you attack first.`
+			: hasInitiative || sharpshooter
+				? `${monster.name} has the initiative too — you attack at the same time.`
+				: `${monster.name} has the initiative and attacks first.`
 	);
 	// Lock the combat value before damage.
-	const rolledDamage = rollAttack(state, player, catalog);
+	let rolledDamage = rollAttack(state, player, catalog);
+	// Prince: "When your side has more initiative than the enemy, deal 3 more damage."
+	const princeBonus = attacksFirst ? strikeFirstDamageBonus(player) : 0;
+	if (princeBonus > 0) {
+		rolledDamage += princeBonus;
+		log.push(`Prince: you have more initiative — you deal ${princeBonus} more damage.`);
+	}
 
-	// 1. The monster attacks. The take-damage context lets onTakeDamage class effects
-	//    (Aquamaiden/Firekeeper/Guardian) fire before the hit is applied. Bastion halves every
-	//    monster hit (`vsMonster`).
-	const damageResult = takeDamage(
-		player,
-		monster.damage,
-		{ state, seat, catalog, opponentInitiative: 1, vsMonster: true },
-		log
-	);
-	const { corrupted, barrierLost, discarded, deflected } = damageResult;
-	log.push(`${monster.name} attacks for ${monster.damage} (${barrierLost} barrier lost).`);
-	if (deflected > 0) log.push(`Deflected ${deflected} damage back at ${monster.name}.`);
-	if (corrupted) log.push(`You were corrupted — status is now ${player.statusToken}.`);
-	if (discarded > 0) log.push(`Discarded ${discarded} spirit(s) to meet the new limit.`);
-
-	// 2. Player counter-attacks against the monster's CURRENT Barrier + HP (both persist between
-	//    combats). Normally a corrupted player cannot strike back — but a player with "attack at the
-	//    same time as the enemy" (Sharpshooter / Mystic ≥2) strikes SIMULTANEOUSLY, so even a
-	//    corrupting hit still lands their damage (and can kill).
-	let playerDamage = 0;
 	const hpBeforeStrike = monsterBarrierLeft(monster);
-	const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
-	if (!corrupted || simultaneous) {
-		playerDamage = rolledDamage;
-		log.push(
-			corrupted
-				? `You attack at the same time as the monster for ${playerDamage} damage (despite corruption).`
-				: `You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`
+	let corrupted = false;
+	let barrierLost = 0;
+	let discarded = 0;
+	let deflected = 0;
+	/** The monster's attack. The take-damage context lets onTakeDamage class effects (Warden,
+	 *  Shieldbearer, Cleric, Relic Sentinel) fire before the hit is applied. Bastion halves every
+	 *  monster hit (`vsMonster`). */
+	const monsterAttacks = (): void => {
+		const hit = takeDamage(
+			player,
+			monster.damage,
+			{ state, seat, catalog, opponentInitiative: MONSTER_INITIATIVE, vsMonster: true },
+			log
 		);
+		({ corrupted, barrierLost, discarded, deflected } = hit);
+		log.push(`${monster.name} attacks for ${monster.damage} (${barrierLost} barrier lost).`);
+		if (deflected > 0) log.push(`Deflected ${deflected} damage back at ${monster.name}.`);
+		if (corrupted) log.push(`You were corrupted — status is now ${player.statusToken}.`);
+		if (discarded > 0) log.push(`Discarded ${discarded} spirit(s) to meet the new limit.`);
+	};
+
+	let playerDamage = 0;
+	if (attacksFirst) {
+		// 1. More initiative than the monster: the player's attack lands before the monster's. A
+		//    monster that this attack defeats does not attack at all.
+		playerDamage = rolledDamage;
+		log.push(`You attack first. You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`);
+		if (playerDamage >= hpBeforeStrike) log.push(`${monster.name} is defeated before it attacks.`);
+		else monsterAttacks();
 	} else {
-		log.push(`Corrupted players cannot strike back this combat.`);
+		// 1. The monster attacks, first or at the same time.
+		monsterAttacks();
+		// 2. The player attacks the monster's CURRENT Barrier (it persists between combats). A player
+		//    corrupted by a monster that attacked first cannot strike back; with the same initiative
+		//    (or Sharpshooter) the attacks are at the same time, so even a corrupting hit still lands
+		//    the player's damage (and can kill).
+		const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
+		if (!corrupted || simultaneous) {
+			playerDamage = rolledDamage;
+			log.push(
+				corrupted
+					? `You attack at the same time as the monster for ${playerDamage} damage (despite corruption).`
+					: `You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`
+			);
+		} else {
+			log.push(`Corrupted players cannot strike back this combat.`);
+		}
 	}
 
 	// 3. Resolve the outcome: damage removes the monster's Barrier, which never recovers. DEFLECTED
@@ -968,7 +1009,9 @@ export function fightMonster(
 		killed,
 		vpGained,
 		log,
-		fought
+		fought,
+		initiative,
+		attackedFirst: attacksFirst
 	};
 }
 

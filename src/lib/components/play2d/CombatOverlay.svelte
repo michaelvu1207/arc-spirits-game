@@ -66,7 +66,7 @@
 		if (myCombat?.kind !== 'monster') return null;
 		const log = myCombat.log ?? [];
 		if (log.some((line) => /^Mystic \(2\): you have the initiative/.test(line)))
-			return 'Mystic (2): you have the initiative against a monster, no die needed. You attack at the same time';
+			return 'Mystic (2): you have at least 1 initiative against a monster. You attack at the same time';
 		if (dieRolls.some((d) => d.mine && d.hit)) return null;
 		if (log.some((line) => /^Sharpshooter: you attack at the same time/.test(line)))
 			return 'The die missed, but Sharpshooter lets you attack at the same time';
@@ -79,11 +79,18 @@
 			? dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
 			: dieRule && (mySide?.initiative ?? 0) > 0
 	);
+	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
+	const attackedFirst = $derived(myCombat?.kind === 'monster' && mySide?.attackedFirst === true);
+	/** The monster fell to that first attack, so it never attacked. */
+	const noMonsterAttack = $derived(
+		attackedFirst && (myCombat?.log ?? []).some((line) => / is defeated before it attacks\.$/.test(line))
+	);
 	/** What the monster fight came to, in one line. */
 	const monsterVerdict = $derived.by(() => {
 		if (!myCombat?.monster) return '';
-		if (myCombat.killed) return 'Defeated!';
+		if (myCombat.killed) return noMonsterAttack ? 'Defeated before it could attack!' : 'Defeated!';
 		if (!corruptionMoment) return 'Not defeated yet';
+		if (attackedFirst) return 'You attacked first, then it corrupted you';
 		// With the initiative the player attacks at the same time, so the damage landed anyway.
 		return hadInitiative
 			? 'It corrupted you, but you attacked at the same time'
@@ -219,10 +226,12 @@
 				{/each}
 				{#if myCombat.monster}
 					<span class="die-note">
-						{abilityNote ??
-							(hadInitiative
-								? 'You have the initiative: you attack at the same time'
-								: 'No initiative: the monster attacks first')}
+						{attackedFirst
+							? `You have ${mySide?.initiative ?? 2} initiative, the monster has 1: you attack first`
+							: (abilityNote ??
+								(hadInitiative
+									? 'You have 1 initiative, the same as the monster: you attack at the same time'
+									: 'No initiative, the monster has 1: the monster attacks first'))}
 					</span>
 				{/if}
 			</div>
