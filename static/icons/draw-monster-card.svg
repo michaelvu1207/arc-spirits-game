@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Draw a monster card">
+ <rect x="8" y="8" width="40" height="48" rx="7" fill="#1c0b14" stroke="#b1304a" stroke-width="3" transform="rotate(-10 28 32)"/>
+ <rect x="16" y="6" width="40" height="50" rx="7" fill="#3a0f1e" stroke="#ff6b5e" stroke-width="3"/>
+ <g transform="translate(36 33) scale(1.05)">
+  <path d="M-9-7C-16-9-19-15-17-21c2 5 6 7 11 8ZM9-7c7-2 10-8 8-14-2 5-6 7-11 8Z" fill="#ffe2d6"/>
+  <path d="M0-12c9 0 14 6 14 13 0 5-3 8-5 9v6q-9 3-18 0V10c-2-1-5-4-5-9 0-7 5-13 14-13Z" fill="#ffe2d6"/>
+  <path d="M-10-1-2 2-3 7-9 6ZM10-1 2 2 3 7 9 6Z" fill="#3a0f1e"/>
+  <path d="M-4 12v5M0 12.5v5M4 12v5" stroke="#3a0f1e" stroke-width="1.6" stroke-linecap="round"/></g>
+</svg>

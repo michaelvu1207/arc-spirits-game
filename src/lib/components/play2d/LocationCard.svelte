@@ -68,14 +68,16 @@
 	const iconTip = (row: (typeof rewardRows)[number], side: 'gain' | 'cost', token: number, option: number) =>
 		tipAttr({ place: config.name, kind: 'icon', row: rewardRows.indexOf(row), side, token, option });
 
-	// The Arcane Abyss hub's own icons (icon_pool.json): draw a monster card, then spend the
-	// battle action on a fight or on the Arcane Abyss Summon.
-	const HUB_ICON_ID: Record<HubIcon, string> = {
-		draw: '37277a41-5d84-45b9-b299-29a268321f6c',
-		fight: '9cae5d49-2b0d-49b4-90fb-03eb072cf6e4',
-		summon: '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e'
-	};
-	const hubIconUrl = (icon: HubIcon) => storageUrl(iconPool.get(HUB_ICON_ID[icon])?.file_path ?? null);
+	// The Arcane Abyss hub's own icons: draw a monster card, then spend the battle action on a
+	// fight or on the Arcane Abyss Summon. Draw and fight are free-form drawings in
+	// static/icons (like the Power icons); the Summon is the game's own action icon.
+	const ABYSS_SUMMON_ICON_ID = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
+	const hubIconUrl = (icon: HubIcon) =>
+		icon === 'draw'
+			? '/icons/draw-monster-card.svg'
+			: icon === 'fight'
+				? '/icons/fight-monster.svg'
+				: storageUrl(iconPool.get(ABYSS_SUMMON_ICON_ID)?.file_path ?? null);
 	const hubTip = (icon: HubIcon) => tipAttr({ place: config.name, kind: 'hubIcon', icon });
 
 	function tokenIcons(token: RewardIconToken): { id: string; url: string | null }[] {
@@ -340,9 +342,14 @@
 	.abyss-rows .row {
 		padding: 4px 8px;
 	}
-	/* The Abyss icons are landscape hexagon plates, so their box is wider than tall.
-	   (.loc.abyss outweighs the carousel's 32px card icons in SpiritWorldBoard.) */
+	/* Draw and fight are square drawings; the Abyss Summon is a landscape hexagon plate, so
+	   its box is wider than tall. (.loc.abyss outweighs the carousel's 32px card icons in
+	   SpiritWorldBoard.) */
 	.loc.abyss .abyss-rows .ico {
+		width: 44px;
+		height: 44px;
+	}
+	.loc.abyss .abyss-rows .ico[data-hub-icon='summon'] {
 		width: 58px;
 		height: 40px;
 	}
@@ -367,8 +374,12 @@
 		margin: 0 -1px;
 	}
 	.loc.hub.abyss .abyss-rows .ico {
-		width: clamp(26px, 30cqw, 46px);
-		height: clamp(18px, 21cqw, 31px);
+		width: clamp(22px, 25cqw, 38px);
+		height: clamp(22px, 25cqw, 38px);
+	}
+	.loc.hub.abyss .abyss-rows .ico[data-hub-icon='summon'] {
+		width: clamp(28px, 32cqw, 49px);
+		height: clamp(19px, 22cqw, 33px);
 	}
 	.empty {
 		font-size: 1rem;

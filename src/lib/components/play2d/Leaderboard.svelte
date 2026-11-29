@@ -330,7 +330,8 @@
 		flex: 0 0 auto;
 		width: var(--lb-boss-avatar, 56px);
 		height: var(--lb-boss-avatar, 56px);
-		margin-right: 2px; /* centre the sigil on the spine lane (≈30px from the right) */
+		/* centre the sigil on the spine lane */
+		margin-right: calc(var(--lb-lane, 30px) - var(--lb-boss-avatar, 56px) / 2);
 		display: grid;
 		place-items: center;
 	}
@@ -430,7 +431,7 @@
 	.leaderboard::before {
 		content: '';
 		position: absolute;
-		right: 29px;
+		right: calc(var(--lb-lane, 30px) - 1px);
 		top: 30px;
 		bottom: 30px;
 		width: 2px;
@@ -598,7 +599,8 @@
 		flex: 0 0 auto;
 		width: var(--lb-avatar, 46px);
 		height: var(--lb-avatar, 46px);
-		margin-right: 7px; /* centre the avatar on the spine lane (≈30px from the right) */
+		/* centre the avatar on the spine lane */
+		margin-right: calc(var(--lb-lane, 30px) - var(--lb-avatar, 46px) / 2);
 		border-radius: 50%;
 		overflow: hidden;
 		background: var(--color-crypt, #1a1029);
@@ -632,36 +634,51 @@
 		place-items: center;
 	}
 
-	/* The current player reads larger, with a bright ring and points-only pill. */
+	/* The current player's whole row reads larger than every other row at every size:
+	   avatar, points, attack and Barrier pips. The avatar may reach a few px past the
+	   column so its centre stays on the spine lane. */
 	.lb-row.me .av {
-		width: var(--lb-me-avatar, 60px);
-		height: var(--lb-me-avatar, 60px);
-		margin-right: 0; /* the 60px avatar already centres on the lane */
+		width: var(--lb-me-avatar, 68px);
+		height: var(--lb-me-avatar, 68px);
+		margin-right: calc(var(--lb-lane, 30px) - var(--lb-me-avatar, 68px) / 2);
 		box-shadow:
 			0 0 0 3px var(--ring),
 			0 0 16px color-mix(in srgb, var(--ring) 50%, transparent);
 	}
 	.lb-row.me .pts {
-		font-size: var(--lb-me-pts-size, 1.5rem);
+		font-size: var(--lb-me-pts-size, 1.75rem);
 		color: #fff;
+	}
+	.lb-row.me .atk {
+		font-size: var(--lb-me-chip-size, 1.12rem);
+	}
+	.lb-row.me .pot {
+		width: var(--lb-me-pip-size, 18px);
+		height: var(--lb-me-pip-size, 18px);
+	}
+	.lb-row.me .potential {
+		max-width: calc(var(--lb-potential-w, 9rem) * 1.3);
+	}
+	.lb-row.me .meta {
+		gap: 5px;
 	}
 
 	@media (max-width: 600px) {
 		.leaderboard {
 			--lb-gap: 24px;
+			--lb-lane: 25px;
 			--lb-avatar: 38px;
-			--lb-me-avatar: 46px;
+			--lb-me-avatar: 50px;
 			--lb-boss-avatar: 46px;
 			--lb-name-size: 0.8rem;
 			--lb-name-w: 5.5rem;
 			--lb-pts-size: 0.95rem;
-			--lb-me-pts-size: 1.1rem;
+			--lb-me-pts-size: 1.3rem;
+			--lb-me-chip-size: 1.05rem;
 			--lb-pip-size: 11px;
+			--lb-me-pip-size: 14px;
 			--lb-potential-w: 6rem;
 			--lb-bounty-size: 18px;
-		}
-		.av {
-			margin-right: 4px;
 		}
 		.boss-name {
 			font-size: var(--lb-chip-size, 0.82rem);
