@@ -1,0 +1,36 @@
+{
+	"version": "0.3.5",
+	"createdAt": "2026-11-29T05:29:36.934Z",
+	"parent": "0.3.4",
+	"notes": "Moon Cultist: no spirit sacrifice when corrupted. Veiled Acolyte: reduce incoming damage by the damage you deal. Night Witch: at Navigation Reveal you may move to the location of the player with the most VP; that player gains 1 less VP this round. Traveling Trader: in the Awakening Phase, discard 1 Rune for 2 Max Barrier or 3 Basic Attack Dice. Hero Ironmane: the extra battle action only while you have the least VP. A player holds 1 monster card. The Lurker is one card: taken by one player, it leaves the pool until it is defeated or given up. Held monster cards are visible to every player.",
+	"sha256": "245fc8210c1163354bd39a4c655d38730f03d8faa62379e829c7a007b7db0bc6",
+	"rulesHash": "96d1607e7e2dc67cb406b2bb7df20fb104df68137facbb98484e038a992d17f8",
+	"art": {
+		"id": "4f37221a15a22609",
+		"files": 526,
+		"fromExports": 431,
+		"fromOldBucket": 95,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 64,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 109,
+		"icon_pool": 149,
+		"game_locations": 5,
+		"guardians": 10,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 14,
+		"monster_pools": 15,
+		"relics": 5,
+		"rules": 0,
+		"mat_items": 14,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-release/data"
+}
