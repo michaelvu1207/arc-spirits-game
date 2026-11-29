@@ -37,7 +37,9 @@ it('gains 1 Initiative Die for good at its own awakening, and nothing in combat'
  expect(player.extraInitiativeDice ?? 0).toBe(0); // another spirit awakened
  applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:1} as never});
  expect(player.extraInitiativeDice).toBe(1);
- expect(log).toEqual(['Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).']);
+ expect(log[0]).toBe('Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).');
+ // Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice".
+ expect(player.attackDice.map((d)=>d.tier)).toEqual(['arcane','arcane']);
  for(let fight=0;fight<2;fight++) {
   resetCombatFlags(player);
   const fightLog: string[] = [];

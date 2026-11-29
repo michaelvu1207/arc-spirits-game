@@ -110,7 +110,7 @@ export function useStrikeFirstCharge(
 	player.strikeFirstCharges = (player.strikeFirstCharges ?? 0) - 1;
 	player.alwaysAttackFirst = true;
 	log.push(
-		`${seat ? `${seat} ` : ''}Firecracker: gains the initiative in this combat if the die misses.`
+		`${seat ? `${seat} ` : ''}Firecracker: at least 1 initiative in this combat.`
 	);
 }
 
@@ -145,7 +145,7 @@ export function rollInitiativeDice(
 		const hits = roll <= needs;
 		if (hits) hit += 1;
 		log.push(
-			`${who} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} needs ${needs} or less of ${INITIATIVE_DIE_SIDES}) — ${hits ? 'gains the initiative' : 'no initiative'}.`
+			`${who} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} needs ${needs} or less of ${INITIATIVE_DIE_SIDES}) — ${hits ? 'hit, 1 initiative' : 'miss'}.`
 		);
 	}
 	player.initiativeRoll = rolls[0];
@@ -263,8 +263,9 @@ export function takeDamage(
 	log?: string[],
 	/** Catalog for the corruption effects when `ctx` has none. */
 	rulesCatalog?: unknown,
-	/** `sacrificeCap`: a corruption from this hit owes at most this. */
-	opts?: { sacrificeCap?: number }
+	/** `sacrificeCap`: a corruption from this hit owes at most this. `unreducible`: nothing reduces,
+	 *  halves, deflects or prevents it (no `onTakeDamage` trigger); it still corrupts at 0 Barrier. */
+	opts?: { sacrificeCap?: number; unreducible?: boolean }
 ): { corrupted: boolean; barrierLost: number; discarded: number; deflected: number } {
 	// Fire the onTakeDamage trigger BEFORE applying, so class effects (Aquamaiden,
 	// Firekeeper, Bastion, Guardian) can set reductions / halve / skip flags for
@@ -273,7 +274,8 @@ export function takeDamage(
 	// Reductions that onTakeDamage effects add (Warden, Shieldbearer) are for THIS hit only:
 	// the combat-wide reduction (inCombat: Titan, Monk, …) is restored after the hit.
 	const combatReduction = player.damageReduction ?? 0;
-	if (ctx) {
+	const unreducible = opts?.unreducible === true;
+	if (ctx && !unreducible) {
 		const combat: EffectCombatInfo = {
 			dealt: amount,
 			overkill: 0,
@@ -290,7 +292,7 @@ export function takeDamage(
 	}
 
 	// Guardian: skip the take-damage step entirely (it would have corrupted).
-	if (player.skipTakeDamage) {
+	if (!unreducible && player.skipTakeDamage) {
 		player.damageReduction = combatReduction;
 		return { corrupted: false, barrierLost: 0, discarded: 0, deflected: 0 };
 	}
@@ -301,21 +303,21 @@ export function takeDamage(
 	// (fightMonster counts it as damage dealt to the monster this combat; the PvP
 	// strike hits the attacking side's representative). Reduction soaks first; only
 	// damage that would have landed can be deflected.
-	const deflected = Math.min(
-		player.deflect ?? 0,
-		Math.max(0, amount - (player.damageReduction ?? 0))
-	);
-	const mitigation = (player.damageReduction ?? 0) + (player.deflect ?? 0);
+	const deflected = unreducible
+		? 0
+		: Math.min(player.deflect ?? 0, Math.max(0, amount - (player.damageReduction ?? 0)));
+	const mitigation = unreducible ? 0 : (player.damageReduction ?? 0) + (player.deflect ?? 0);
 	player.damageReduction = combatReduction;
 	amount = Math.max(0, amount - mitigation);
 	// 'Bastion': halve the (post-reduction) incoming damage, rounding up.
-	if (player.halveIncoming) amount = Math.ceil(amount / 2);
+	if (!unreducible && player.halveIncoming) amount = Math.ceil(amount / 2);
 	if (amount <= 0) return { corrupted: false, barrierLost: 0, discarded: 0, deflected };
 	// Relic Sentinel: "When you Take Damage, you may choose to take 0 damage if you discard a
 	// relic." Combat does not pause between hits, so the owner's guard rule (set on the Relic
 	// Sentinel decision card) decides: 'lethal' = only a hit that would corrupt (empty the
 	// barrier), 'everyHit' = every hit. ('never' does not arm the guard.)
 	const guardThisHit =
+		!unreducible &&
 		player.relicGuard &&
 		((player.relicGuardMode ?? 'lethal') === 'everyHit' || amount >= player.barrier);
 	if (guardThisHit) {
@@ -600,7 +602,7 @@ export function resolveEncounterCombat(
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
-	// (Feral, Spellblade, Firecracker, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
+	// (Feral, Firecracker, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
 	// none have 1. The side with more attacks first.
 	const diceHit = new Map<SeatColor, number>();
 	const sideInitiative = (group: EncounterCombatant[], label: string): number => {
@@ -612,7 +614,7 @@ export function resolveEncounterCombat(
 		}
 		if (hits === 0 && group.some(({ player }) => player.alwaysAttackFirst)) {
 			hits = 1;
-			log.push(`${label} gains the initiative through an ability.`);
+			log.push(`${label} has 1 initiative through an ability.`);
 		}
 		for (const { player } of group) player.initiative = hits;
 		if (group.length > 1) log.push(`${label} has ${hits} initiative in all.`);
@@ -706,9 +708,9 @@ export function resolveEncounterCombat(
 				if (corrupted) log.push(`${seat} is corrupted; its attack at the same time still lands.`);
 			} else if ((corrupted || player.barrier === 0) && !attacksSimultaneously) {
 				player.stunned = true;
-				log.push(`${seat} is stunned and cannot strike back.`);
+				log.push(`${seat} is corrupted before attacking and does not attack.`);
 			} else if (corrupted) {
-				log.push(`${seat} attacks at the same time despite corruption.`);
+				log.push(`${seat} is corrupted but still attacks at the same time.`);
 			}
 		}
 		return maxLost;
@@ -755,7 +757,7 @@ export function resolveEncounterCombat(
 				strike(first, rollSide(retaliators), secondRep, secondInit, secondLabel, firstLabel)
 			);
 		} else {
-			log.push(`${secondLabel} is fully stunned — no retaliation.`);
+			log.push(`Nobody on the ${secondLabel} side can attack.`);
 		}
 	}
 
@@ -821,6 +823,30 @@ export function monsterBarrierLeft(monster: Pick<MonsterState, 'hp'>): number {
 	return Math.max(0, monster.hp);
 }
 
+/**
+ * Flip `amount` of a player's Barrier tokens outside a combat (Spellblade at Navigation Reveal:
+ * Michael, 2026-11-29: "flip 2 barriers of all players in your location (this doesn't count as
+ * damage)" … "by this doesn't count as damage i mean it cannot be reduced"). Nothing reduces it;
+ * a player whose last Barrier is flipped is corrupted as by any hit.
+ */
+export function flipBarriers(
+	state: PublicGameState,
+	seat: SeatColor,
+	amount: number,
+	catalog: PlayCatalog | undefined,
+	log: string[]
+): { corrupted: boolean; barrierLost: number } {
+	const player = state.players[seat];
+	if (!player || amount <= 0) return { corrupted: false, barrierLost: 0 };
+	const { corrupted, barrierLost } = takeDamage(player, amount, { state, seat, catalog }, log, undefined, {
+		unreducible: true
+	});
+	return { corrupted, barrierLost };
+}
+
+/** The fight log line of a player whom the monster corrupted before the player's attack (read by agents/preview.ts). */
+export const LOG_CORRUPTED_BEFORE_ATTACK = 'You were corrupted before attacking, so you do not attack.';
+
 /** A monster's initiative in every fight (Michael, 2026-11-29: "monsters have 1 initiative, a player
  *  with 2 initiative can attack first"). */
 export const MONSTER_INITIATIVE = 1;
@@ -865,15 +891,15 @@ export function fightMonster(
 		initiative = 1;
 		delete player.initiativeRoll;
 		player.initiativeRolls = [];
-		log.push('Mystic (2): you have the initiative against a monster. No initiative die is rolled.');
+		log.push('Mystic (2): you have 1 initiative against a monster. No initiative die is rolled.');
 	} else {
 		initiative = rollInitiativeDice(state, player, catalog, log, 'You roll');
 		if (initiative === 0 && hasMysticInitiative(player)) {
 			initiative = 1;
-			log.push('Mystic (2): you have the initiative against a monster.');
+			log.push('Mystic (2): you have 1 initiative against a monster.');
 		} else if (initiative === 0 && player.alwaysAttackFirst) {
 			initiative = 1;
-			log.push('You gain the initiative through an ability.');
+			log.push('You have 1 initiative through an ability.');
 		}
 	}
 	player.initiative = initiative;
@@ -883,13 +909,16 @@ export function fightMonster(
 	// Sharpshooter attacks at the same time as the enemy whatever the die shows (see
 	// `simultaneous` below): say so right after a die that missed.
 	const sharpshooter = !hasInitiative && hasSimultaneousAttack(player);
-	if (sharpshooter) log.push('Sharpshooter: you attack at the same time as the monster anyway.');
+	// One line says the order, in the three words of the rules: first, at the same time, or after.
 	log.push(
 		attacksFirst
 			? `You have more initiative than ${monster.name} (${initiative} against ${MONSTER_INITIATIVE}) — you attack first.`
-			: hasInitiative || sharpshooter
-				? `${monster.name} has the initiative too — you attack at the same time.`
-				: `${monster.name} has the initiative and attacks first.`
+			: hasInitiative
+				? `You and ${monster.name} have the same initiative (${initiative} against ${MONSTER_INITIATIVE}) — you attack at the same time.`
+				: sharpshooter
+					? // One line, so the log never says "attacks first" for a fight that is at the same time.
+						`${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}), but Sharpshooter lets you attack at the same time.`
+					: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
 	);
 	// Lock the combat value before damage.
 	let rolledDamage = rollAttack(state, player, catalog);
@@ -946,7 +975,7 @@ export function fightMonster(
 					: `You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`
 			);
 		} else {
-			log.push(`Corrupted players cannot strike back this combat.`);
+			log.push(LOG_CORRUPTED_BEFORE_ATTACK);
 		}
 	}
 

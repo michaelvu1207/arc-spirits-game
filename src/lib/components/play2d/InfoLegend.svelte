@@ -48,7 +48,7 @@
 	const winPoints = VP_TO_WIN;
 	/** Sides of the 12-sided initiative die that hit at Pure / Tainted / Corrupt / Fallen. */
 	const dieHits = [0, 1, 2, 3].map((level) => initiativeHits(level));
-	const dieText = `one ${INITIATIVE_DIE_SIDES}-sided initiative die: ${dieHits.join(' / ')} of its sides give the initiative at Pure / Tainted / Corrupt / Fallen`;
+	const dieText = `one ${INITIATIVE_DIE_SIDES}-sided initiative die: ${dieHits.join(' / ')} of its sides hit at Pure / Tainted / Corrupt / Fallen`;
 	/** Barrier a Rest restores at Pure / Tainted / Corrupt / Fallen. */
 	const restByLevel = [0, 1, 2, 3].map((level) => restBarrier(level));
 	const restText = restByLevel.every((n) => n === restByLevel[0])
@@ -206,7 +206,7 @@
 			tips: [
 				'Attack dice tiers get stronger from Basic to Arcane.',
 				`Each player in a fight rolls ${dieText}. Every die that hits is 1 initiative. A monster always has 1 initiative.`,
-				'The side with more initiative attacks first; with the same number both attack at the same time. Against players a side adds up its players\' initiative. A monster that is defeated before it attacks deals no damage.',
+				'The side with more initiative attacks first; with the same number both attack at the same time. Against players a side adds up its players\' initiative. A player who is corrupted before attacking does not attack, and a monster that is defeated before it attacks deals no damage.',
 				'Max Barrier absorbs incoming damage before corruption applies.',
 				'Combat can produce pending rewards or forced spirit discards.'
 			]

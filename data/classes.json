@@ -16,7 +16,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If the opponent's side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."
+            "description": "Halve incoming damage (rounding up) from a monster, and from a player whose side has more initiative than yours."
           }
         ]
       }
@@ -495,7 +495,7 @@
     "position": 45,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Can redirect navigation and gains the initiative in combat.",
+    "description": "Flips 2 Barriers of the other players at your location on Navigation Reveal, and can redirect navigation.",
     "footer": "",
     "created_at": "2026-05-16T22:32:43.379382+00:00",
     "updated_at": "2026-10-16T04:45:17.897065+00:00",
@@ -509,7 +509,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On Navigation Reveal, you may change your destination. In combat, gain the initiative if your side does not have it."
+            "description": "On Navigation Reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination."
           }
         ]
       }
@@ -528,7 +528,7 @@
     "position": 6,
     "icon_emoji": "🌀",
     "color": "#6b7280",
-    "description": "Reshapes spirit summons and unlocks doubled Cultivate runes, simultaneous attacks, and additional augment placement.",
+    "description": "Reshapes spirit summons and unlocks doubled Cultivate runes, 1 initiative against monsters, and additional augment placement.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:14.06095+00:00",
@@ -566,7 +566,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In combat with a monster, gain the initiative (you attack at the same time as the monster). In addition to (1)."
+            "description": "In combat with a monster, you have at least 1 initiative. In addition to (1)."
           }
         ]
       }
@@ -1200,7 +1200,7 @@
     "position": 43,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains 1 Initiative Die for the rest of the game when it awakens.",
+    "description": "Gains 1 Initiative Die for the rest of the game and 2 Arcane Attack Dice when it awakens.",
     "footer": "",
     "created_at": "2026-05-03T08:21:14.854497+00:00",
     "updated_at": "2026-10-16T04:45:17.586769+00:00",
@@ -1213,7 +1213,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On this spirit's Awakening, gain 1 Initiative Die permanently."
+            "description": "On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack Dice."
           }
         ]
       }
@@ -1283,7 +1283,7 @@
     "position": 20,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Lets your side attack simultaneously with the enemy; grants an Enchanted Attack when discarded.",
+    "description": "Attacks at the same time when the enemy would attack first; grants an Enchanted Attack when discarded.",
     "footer": "",
     "created_at": "2026-03-20T00:48:28.111082+00:00",
     "updated_at": "2026-10-16T04:45:15.246926+00:00",
@@ -1294,7 +1294,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Your side may always attack at the same time as the enemy. When discarded, gain 1 Enchanted Attack."
+            "description": "If the enemy attacks first, you attack at the same time. When discarded, gain 1 Enchanted Attack."
           }
         ]
       }
@@ -1487,7 +1487,7 @@
     "position": 50,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains the initiative and deals more damage when an Evil player or a monster attacks you.",
+    "description": "Has at least 1 initiative when a monster or an Evil player attacks you.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1496,7 +1496,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When an Evil player or a monster attacks you, your side gains the initiative if it does not have it."
+            "description": "When a monster or an Evil player attacks you, your side has at least 1 initiative."
           }
         ]
       }

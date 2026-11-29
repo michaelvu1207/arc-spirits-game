@@ -19,7 +19,7 @@
 
 import { applyTrigger } from '../effects/apply';
 import { resolveNavigationPowerReveal } from '../navigationPowerEffects';
-import { fightMonster } from '../combat';
+import { fightMonster, LOG_CORRUPTED_BEFORE_ATTACK } from '../combat';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
@@ -267,8 +267,8 @@ function fightStats(
 		const res = fightMonster(copy, seat, catalog, index);
 		if (!res) return null;
 		if (res.corrupted) corrupted += 1;
-		// The engine's own line for a corrupted seat that cannot strike back.
-		if (res.log.includes('Corrupted players cannot strike back this combat.')) silenced += 1;
+		// The engine's own line for a seat that was corrupted before its attack.
+		if (res.log.includes(LOG_CORRUPTED_BEFORE_ATTACK)) silenced += 1;
 		if (res.killed) kills += 1;
 		lost += res.barrierLost;
 		dealt += res.playerDamage;
@@ -276,15 +276,15 @@ function fightStats(
 	const barrier = s.players[seat]!.barrier;
 	if (silenced === trials)
 		return {
-			text: `its hit vs your Barrier ${barrier}: you are corrupted before you strike (you cannot strike back) in all ${trials} trials; you defeat it in ${kills}/${trials}`
+			text: `its hit vs your Barrier ${barrier}: you are corrupted before you attack (so you do not attack) in all ${trials} trials; you defeat it in ${kills}/${trials}`
 		};
 	const avg = (n: number) => (n / trials).toFixed(1);
 	if (corrupted === 0)
 		return {
-			text: `its hit vs your Barrier ${barrier}: you survive (lose ${avg(lost)} Barrier on average) and strike back; you defeat it in ${kills}/${trials} trials (average damage ${avg(dealt)})`
+			text: `its hit vs your Barrier ${barrier}: you survive (lose ${avg(lost)} Barrier on average) and attack; you defeat it in ${kills}/${trials} trials (average damage ${avg(dealt)})`
 		};
 	return {
-		text: `its hit vs your Barrier ${barrier}: you are corrupted in ${corrupted}/${trials} trials (striking back in ${corrupted - silenced} of them); you defeat it in ${kills}/${trials} trials (average damage ${avg(dealt)})`
+		text: `its hit vs your Barrier ${barrier}: you are corrupted in ${corrupted}/${trials} trials (still attacking in ${corrupted - silenced} of them); you defeat it in ${kills}/${trials} trials (average damage ${avg(dealt)})`
 	};
 }
 

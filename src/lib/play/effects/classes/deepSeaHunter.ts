@@ -3,8 +3,10 @@ import type { NavigationDestination, SeatColor } from '../../types';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Spellblade — "On Navigation Reveal, you may change your destination. In combat, gain the
-// initiative if your side does not have it."
+// Spellblade — "On Navigation Reveal, flip 2 Barriers of all other players at your location (this
+// cannot be reduced). Then you may change your destination." The Barrier flip is in phases.ts
+// (`spellbladeBarrierFlip`, right after this trigger); this file holds the change of destination.
+// Spellblade gives no initiative (it did until 2026-11-29).
 export const ability: ClassAbility[] = [
 	{
 		on: 'onNavigate',
@@ -28,13 +30,6 @@ export const ability: ClassAbility[] = [
 				]
 			}
 		]
-	},
-	{
-		on: 'inCombat',
-		run(ctx) {
-			ctx.player.alwaysAttackFirst = true;
-			ctx.log.push('Spellblade: gains the initiative if the die misses.');
-		}
 	}
 ];
 

@@ -48,10 +48,10 @@
 		// "You roll another initiative die: …" for a Paladin's extra die): each die with its own result.
 		const fromLog: { key: string; seat: string; roll: number; mine: boolean; hit: boolean }[] = [];
 		for (const line of myCombat.log ?? []) {
-			const m = /^(\w+) rolls? (?:the|another) initiative die: (\d+) .*— (gains the initiative|no initiative)/.exec(line);
+			const m = /^(\w+) rolls? (?:the|another) initiative die: (\d+) .*— (gains the initiative|no initiative|hit, 1 initiative|miss)/.exec(line);
 			if (!m) continue;
 			const seat = m[1] === 'You' ? (mySeat as string) : m[1];
-			fromLog.push({ key: `${seat}-${fromLog.length}`, seat, roll: Number(m[2]), mine: seat === mySeat, hit: m[3] === 'gains the initiative' });
+			fromLog.push({ key: `${seat}-${fromLog.length}`, seat, roll: Number(m[2]), mine: seat === mySeat, hit: m[3] === 'gains the initiative' || m[3] === 'hit, 1 initiative' });
 		}
 		if (fromLog.length > 0) return fromLog;
 		return myCombat.sides
@@ -65,13 +65,13 @@
 	const abilityNote = $derived.by(() => {
 		if (myCombat?.kind !== 'monster') return null;
 		const log = myCombat.log ?? [];
-		if (log.some((line) => /^Mystic \(2\): you have the initiative/.test(line)))
+		if (log.some((line) => /^Mystic \(2\): you have (the|1) initiative/.test(line)))
 			return 'Mystic (2): you have at least 1 initiative against a monster. You attack at the same time';
 		if (dieRolls.some((d) => d.mine && d.hit)) return null;
-		if (log.some((line) => /^Sharpshooter: you attack at the same time/.test(line)))
+		if (log.some((line) => /^Sharpshooter: you attack at the same time|Sharpshooter lets you attack at the same time/.test(line)))
 			return 'The die missed, but Sharpshooter lets you attack at the same time';
-		if (log.some((line) => /gain the initiative through an ability/.test(line)))
-			return 'The die missed, but an ability gives you the initiative: you attack at the same time';
+		if (log.some((line) => /(gain the initiative|have 1 initiative) through an ability/.test(line)))
+			return 'The die missed, but an ability gives you 1 initiative: you attack at the same time';
 		return null;
 	});
 	const hadInitiative = $derived(
@@ -94,9 +94,7 @@
 		// With the initiative the player attacks at the same time, so the damage landed anyway.
 		return hadInitiative
 			? 'It corrupted you, but you attacked at the same time'
-			: dieRule
-				? 'It attacked first and corrupted you, so you could not strike back'
-				: 'Its first hit corrupted you, so you could not strike back';
+			: 'It attacked first and corrupted you, so you did not attack';
 	});
 
 	type LineKind = 'upgrade' | 'ward' | 'gain' | 'strike' | 'harm' | 'cost' | 'neutral';
@@ -118,7 +116,7 @@
 			return 'ward';
 		if (/(upgraded|combat damage|gained \d+ potential|gained \+|initiative|extra .* action|augment|are doubled|redraw|gained [^.]*attack dice)/.test(l))
 			return 'upgrade';
-		if (/(attacks for|were corrupted|cannot strike back|flipped [^.]*broken barrier|barrier lost|^corrupted)/.test(l))
+		if (/(attacks for|were corrupted|cannot strike back|does not attack|do not attack|flipped [^.]*broken barrier|barrier lost|^corrupted)/.test(l))
 			return 'harm';
 		if (/(you roll [^.]*damage|defeated|horde is exhausted)/.test(l)) return 'strike';
 		if (/(gained|restored|purified|cultivated|\brested\b|victory point|\bvp\b|claim)/.test(l)) return 'gain';

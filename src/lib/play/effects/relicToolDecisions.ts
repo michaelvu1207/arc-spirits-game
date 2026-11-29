@@ -37,9 +37,9 @@ export const decisions: ClassDecisions = {
 		switch (tool.effect) {
 			case 'strikeFirst':
 				ctx.player.strikeFirstCharges = (ctx.player.strikeFirstCharges ?? 0) + 1;
-				// Shown at once: the next combat gains the initiative (resetCombatFlags keeps it while armed).
+				// Shown at once: at least 1 initiative in the next combat (resetCombatFlags keeps it while armed).
 				ctx.player.alwaysAttackFirst = true;
-				ctx.log.push(`${tool.name}: in your next combat you gain the initiative if your side does not have it.`);
+				ctx.log.push(`${tool.name}: in your next combat your side has at least 1 initiative.`);
 				break;
 			case 'fullBarrier': {
 				const restored = ctx.player.maxBarrier - ctx.player.barrier;

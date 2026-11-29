@@ -73,7 +73,7 @@ describe('rules.ts', () => {
 	});
 });
 
-describe('Feral: "When an Evil player or a monster attacks you, your side gains the initiative if it does not have it."', () => {
+describe('Feral: "When a monster or an Evil player attacks you, your side has at least 1 initiative."', () => {
 	const feralPlayer = () => makePlayer({ spirits: [spirit(1, { Feral: 1 })] });
 
 	it('against a monster: the initiative, no extra damage', () => {

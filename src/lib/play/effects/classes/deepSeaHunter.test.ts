@@ -8,8 +8,8 @@ describe('Spellblade', () => {
 		expect(player.initiative).toBe(0);
 	});
 
-	it('sets attack-first priority in combat', () => {
+	it('gives no initiative in combat (it did until 2026-11-29)', () => {
 		const { player } = fire({ 'Spellblade': 1 }, 'inCombat');
-		expect(player.alwaysAttackFirst).toBe(true);
+		expect(player.alwaysAttackFirst ?? false).toBe(false);
 	});
 });

@@ -223,7 +223,7 @@ describe('powerRework: niche Powers', () => {
 	});
 	it('Sudden Strike: you gain the initiative, so you attack at the same time as the monster', () => {
 		expect(navigationPowerById('sudden-strike')?.text).toBe(
-			'In your battles this round, gain the initiative if your side does not have it.'
+			'In your battles this round, your side has at least 1 initiative.'
 		);
 		const fight = (power: NavigationPowerId | null) => {
 			const { state, p } = setup(power ?? 'battle-guard', 'Arcane Abyss', {

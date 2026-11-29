@@ -323,7 +323,7 @@ export function labelFor(
 		}
 		case 'startCombat': {
 			const card = me?.monsterHand?.[cmd.handIndex];
-			return `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has the initiative; you roll your initiative die: a hit means you attack at the same time, a miss means it attacks first${battleActionNote(me, catalog, false) ? `; ${battleActionNote(me, catalog, false)}` : ''})`;
+			return `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${battleActionNote(me, catalog, false) ? `; ${battleActionNote(me, catalog, false)}` : ''})`;
 		}
 		case 'resolveMonsterReward': {
 			const options = me?.pendingReward ? buildMonsterRewards(me.pendingReward.rewardTrack) : [];

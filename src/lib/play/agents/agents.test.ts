@@ -535,7 +535,7 @@ describe('decision points the bots skip reach the agent', () => {
 			.map((a) => a.label);
 		expect(labels.some((l) => l.includes('Keep Firecracker'))).toBe(true);
 		expect(labels.some((l) => /\bVP\b/.test(l))).toBe(false);
-		expect(labels.some((l) => l.includes('gain the initiative if your side does not have it'))).toBe(
+		expect(labels.some((l) => l.includes('your side has at least 1 initiative'))).toBe(
 			true
 		);
 	});

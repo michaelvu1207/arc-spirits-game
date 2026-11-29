@@ -104,7 +104,7 @@ describe('monster initiative', () => {
 			const { result, log } = fight(seed, {}, { hp: 30 });
 			if (result.initiative !== 0) continue;
 			none += 1;
-			expect(log).toContain('has the initiative and attacks first');
+			expect(log).toContain('has more initiative (1 against 0) — it attacks first');
 			expect(result.playerDamage).toBe(0);
 		}
 		expect(none).toBeGreaterThan(50);
@@ -143,9 +143,9 @@ describe('monster initiative', () => {
 		expect([...seen].sort()).toEqual([1, 2]);
 	});
 
-	it('Spellblade makes 0 into 1, never into 2', () => {
+	it('Feral makes 0 into 1, never into 2', () => {
 		for (const seed of SEEDS) {
-			const { result } = fight(seed, { Spellblade: 1 }, {});
+			const { result } = fight(seed, { Feral: 1 }, {});
 			expect(result.initiative).toBe(1);
 			expect(result.attackedFirst).toBe(false);
 		}

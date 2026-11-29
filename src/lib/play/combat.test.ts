@@ -623,8 +623,8 @@ describe('fightMonster', () => {
 		expect(p.initiative).toBe(1);
 		expect(p.initiativeRoll).toBeUndefined();
 		expect(log).not.toContain('initiative die:');
-		expect(log).toContain('Mystic (2): you have the initiative against a monster. No initiative die is rolled.');
-		expect(log).toContain('has the initiative too — you attack at the same time.');
+		expect(log).toContain('Mystic (2): you have 1 initiative against a monster. No initiative die is rolled.');
+		expect(log).toContain('have the same initiative (1 against 1) — you attack at the same time.');
 		expect(log).not.toContain('attacks first');
 		expect(result!.corrupted).toBe(true);
 		expect(result!.playerDamage).toBeGreaterThan(0); // the attack lands with the corrupting hit
@@ -639,15 +639,15 @@ describe('fightMonster', () => {
 	it('Sharpshooter with a missed die: the log says the attack is at the same time anyway', () => {
 		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2), spirits: [spirit(1, { 'Sharpshooter': 1 })] });
 		const log = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red')!.log.join('\n');
-		expect(log).toContain('— no initiative.');
-		expect(log).toContain('Sharpshooter: you attack at the same time as the monster anyway.');
+		expect(log).toContain('— miss.');
+		expect(log).toContain('has more initiative (1 against 0), but Sharpshooter lets you attack at the same time.');
 		expect(log).not.toContain('attacks first');
 	});
 
 	it('without such an ability a missed die still reads "attacks first"', () => {
 		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2) });
 		const result = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red');
-		expect(result!.log.join('\n')).toContain('has the initiative and attacks first.');
+		expect(result!.log.join('\n')).toContain('has more initiative (1 against 0) — it attacks first.');
 		expect(result!.log.join('\n')).not.toContain('at the same time');
 	});
 });

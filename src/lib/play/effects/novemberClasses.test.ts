@@ -193,7 +193,7 @@ describe('Princess — "In the Awakening Phase, if you are not Evil and all your
 	});
 });
 
-describe('Feral — "When an Evil player or a monster attacks you, your side gains the initiative if it does not have it."', () => {
+describe('Feral — "When a monster or an Evil player attacks you, your side has at least 1 initiative."', () => {
 	it('the Good Feral side has the initiative against an Evil attacker and deals no extra damage', () => {
 		const { state } = pvp({ spirits: [spirit(1, { Feral: 1 })] }, { spirits: [spirit(1, { Assassin: 1 })] });
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
@@ -208,7 +208,7 @@ describe('Feral — "When an Evil player or a monster attacks you, your side gai
 		const fighter = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Feral: 1 })], monsterHand: [monster(2, 3)] });
 		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
 		expect(fighter.initiative).toBe(1);
-		expect(result.log).toContain('Test Monster has the initiative too — you attack at the same time.');
+		expect(result.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
 		expect(result.playerDamage).toBe(0);
 		expect(fighter.barrier).toBe(8); // the monster still hits
 	});
@@ -590,9 +590,9 @@ describe('Relic tools — "You may <effect>, then discard this." (no VP side)', 
 		resetCombatFlags(player);
 		expect(player.alwaysAttackFirst).toBe(true);
 		const first = fightMonster(state, 'Red', undefined, 0)!;
-		expect(first.log).toContain('Firecracker: gains the initiative in this combat if the die misses.');
+		expect(first.log).toContain('Firecracker: at least 1 initiative in this combat.');
 		expect(player.initiative).toBe(1);
-		expect(first.log).toContain('Test Monster has the initiative too — you attack at the same time.');
+		expect(first.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
 		expect(player.strikeFirstCharges).toBe(0);
 		expect(player.alwaysAttackFirst).toBe(true); // what that combat did
 		const second = fightMonster(state, 'Red', undefined, 0)!;

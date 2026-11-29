@@ -257,8 +257,8 @@ export function navigationPowerPool(
 	return V2_DEFS.map((p) => ruleWording(p));
 }
 
-/** Sudden Strike in the wording of the initiative die ("gain the initiative", never "strike first"). */
-const SUDDEN_STRIKE_DIE_TEXT = 'In your battles this round, gain the initiative if your side does not have it.';
+/** Sudden Strike in the wording of the rules: it makes a side with 0 initiative have 1 (never "strike first"). */
+const SUDDEN_STRIKE_DIE_TEXT = 'In your battles this round, your side has at least 1 initiative.';
 const initiativeDieWording = (power: NavigationPowerDef): NavigationPowerDef =>
 	power.id === 'sudden-strike' ? { ...power, text: SUDDEN_STRIKE_DIE_TEXT } : power;
 /** Abyssal Execution uses a battle action (Michael, 2026-11-27: "worded as using a battle action"). */

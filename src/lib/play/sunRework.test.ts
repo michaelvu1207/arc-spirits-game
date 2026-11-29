@@ -311,7 +311,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		Nomad: 'You may do ALL location interactions up to two times.',
 		Gardener: 'In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
 		Cleric: "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 2.",
-		Bastion: "If the opponent's side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."
+		Bastion: "Halve incoming damage (rounding up) from a monster, and from a player whose side has more initiative than yours."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);
@@ -334,7 +334,7 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 	const pvpLog = () => pvpExchange(slowMystic).combats.find((c) => c.kind === 'pvp')!.log.join('\n');
 	it('against players it is stunned like anyone else', () => {
 		const log = pvpLog();
-		expect(log).toContain('Red is stunned and cannot strike back.');
+		expect(log).toContain('Red is corrupted before attacking and does not attack.');
 		expect(log).not.toContain('Red attacks at the same time');
 	});
 	it('against a monster it still strikes back when corrupted', () => {

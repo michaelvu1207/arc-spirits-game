@@ -50,7 +50,7 @@ describe('mysticSwap23: Mystic (2) attacks at the same time, Mystic (3) doubles 
 		expect([mult(2), mult(3)]).toEqual([1, 2]);
 	});
 	it('the printed texts in the game data', () => {
-		expect(classText('Mystic', 2)).toContain('attack at the same time');
+		expect(classText('Mystic', 2)).toContain('you have at least 1 initiative');
 		expect(classText('Mystic', 3)).toContain('twice as many runes');
 	});
 });

@@ -51,14 +51,9 @@ export function relicToolText(tool: RelicTool, vp: number, catalog?: unknown): s
 	return `You may ${vp > 0 ? `gain ${vp} VP or ` : ''}${relicToolWording(tool, catalog).ability}, then discard this.`;
 }
 
-/** Firecracker in the wording of the initiative die ("gain the initiative", never "strike first"). */
+/** A relic tool in the wording of the rules (the texts in RELIC_TOOLS are that wording). */
 export function relicToolWording(tool: RelicTool, catalog?: unknown): RelicTool {
-	if (tool.effect !== 'strikeFirst') return tool;
-	return {
-		...tool,
-		ability: 'gain the initiative in one combat if your side does not have it',
-		effectLabel: 'In your next combat, gain the initiative if your side does not have it'
-	};
+	return tool;
 }
 
 /** relics.json ability texts → the VP value ("gain N VP or" → N; no VP clause → 0; no text → null). */
@@ -77,8 +72,9 @@ export const RELIC_TOOLS: Record<string, RelicTool> = {
 	[FIRECRACKER_ID]: {
 		name: 'Firecracker',
 		effect: 'strikeFirst',
-		ability: 'strike first in one combat',
-		effectLabel: 'Strike first in your next combat'
+		// The effect id is older than the wording: it makes a side with 0 initiative have 1.
+		ability: 'give your side at least 1 initiative in one combat',
+		effectLabel: 'In your next combat, your side has at least 1 initiative'
 	},
 	[FLOWER_ID]: {
 		name: 'Flower',

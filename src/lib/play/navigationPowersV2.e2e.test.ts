@@ -190,7 +190,7 @@ describe('powerRework through the reducer', () => {
 		t = reveal(t, 'sudden-strike', 'Arcane Abyss');
 		t = run(t, 'Red', { type: 'startCombat', handIndex: 0 });
 		expect(t.players.Red!.monsterHand).toHaveLength(0);
-		// A monster always has the initiative; Sudden Strike gives Red the initiative too.
-		expect(t.combats.at(-1)?.log.join(' ')).toMatch(/has the initiative too — you attack at the same time/);
+		// A monster has 1 initiative; Sudden Strike makes Red have at least 1 too.
+		expect(t.combats.at(-1)?.log.join(' ')).toContain('have the same initiative (1 against 1) — you attack at the same time');
 	});
 });

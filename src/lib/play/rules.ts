@@ -26,7 +26,11 @@ export function restBarrier(statusLevel: number): number {
 /** Prince: extra damage when its side has more initiative than the enemy. */
 export const PRINCE_DAMAGE = 3;
 /** Paladin: initiative dice gained for good when the spirit awakens. */
+/** Spellblade: Barriers flipped on every other player at its owner's location at Navigation Reveal. */
+export const SPELLBLADE_BARRIER_FLIP = 2;
 export const PALADIN_INITIATIVE_DICE = 1;
+/** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
+export const PALADIN_AWAKEN_ARCANE_DICE = 2;
 
 /** Attack dice upgrades for each Cultivate at 2, 3, 4 and 5 Elementalists (5: with a relic). */
 export const ELEMENTALIST_UPGRADES: readonly [number, number, number, number] = [1, 2, 3, 5];

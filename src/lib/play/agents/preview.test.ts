@@ -146,7 +146,7 @@ describe('destination preview (navigation)', () => {
 });
 
 describe('monster facts', () => {
-	it('a hit at least as large as your Barrier corrupts you (you strike back only with the initiative); a guard Power changes it', () => {
+	it('a hit at least as large as your Barrier corrupts you (you attack only with at least 1 initiative); a guard Power changes it', () => {
 		const state = redWithMonster(4);
 		const red = state.players.Red!;
 		red.barrier = 4;
@@ -155,7 +155,7 @@ describe('monster facts', () => {
 		const lines = monsterFactLines(state, 'Red', catalog);
 		// The monster always has the initiative; a player whose initiative die hits attacks at the same time.
 		expect(lines[0]).toMatch(
-			/hit 4\): its hit vs your Barrier 4: you are corrupted in 12\/12 trials \(striking back in \d+ of them\)/
+			/hit 4\): its hit vs your Barrier 4: you are corrupted in 12\/12 trials \(still attacking in \d+ of them\)/
 		);
 		// In navigation (before the reveal) the held Power is tried as committed.
 		const nav = structuredClone(state);
@@ -193,10 +193,10 @@ describe('monster facts', () => {
 		expect(lines.join('\n')).toContain('monster draw: possible from Difficulty 1 (your hand 0/1)');
 	});
 
-	it('a small hit is survived and the seat strikes back', () => {
+	it('a small hit is survived and the seat attacks', () => {
 		const state = redWithMonster(1);
 		state.players.Red!.barrier = 4;
-		expect(monsterFactLines(state, 'Red', catalog)[0]).toMatch(/you survive .* and strike back/);
+		expect(monsterFactLines(state, 'Red', catalog)[0]).toMatch(/you survive .* and attack;/);
 	});
 
 	it('location prompts at the Abyss carry the monster hand facts', () => {

@@ -73,7 +73,7 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 				expect(res.corrupted).toBe(true);
 				expect(res.playerDamage > 0).toBe(hit);
 				expect(log.includes('You attack at the same time as the monster')).toBe(hit);
-				expect(log.includes('Corrupted players cannot strike back this combat.')).toBe(!hit);
+				expect(log.includes('You were corrupted before attacking, so you do not attack.')).toBe(!hit);
 				expect(log).not.toContain('You attack first');
 			}
 			expect(Math.abs(hits / SEEDS.length - initiativeHits(status) / 12)).toBeLessThan(0.07);
@@ -87,8 +87,8 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 			expect(res.barrierLost).toBe(2);
 		}
 	});
-	it('Feral and Spellblade gain the initiative when the die misses (same time, never first)', () => {
-		for (const cls of ['Feral', 'Spellblade']) {
+	it('Feral has at least 1 initiative when the die misses (same time, never first)', () => {
+		for (const cls of ['Feral']) {
 			let covered = 0;
 			for (const seed of SEEDS.slice(0, 200)) {
 				const { res, roll, log } = corruptingFight(0, seed, [spirit(1, { [cls]: 1 })]);
@@ -96,7 +96,7 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 				expect(res.barrierLost).toBeGreaterThan(0);
 				if (roll! > initiativeHits(0)) {
 					covered += 1;
-					expect(log).toContain('You gain the initiative through an ability.');
+					expect(log).toContain('You have 1 initiative through an ability.');
 				}
 				expect(log).not.toMatch(/strike first|strikes first|attacks first\.|attack first/);
 			}
@@ -115,19 +115,21 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 			const res = fightMonster(makeState(p, {}, seed), 'Red', frozen, 0)!;
 			const hit = p.initiativeRoll! <= 6;
 			expect(p.initiative).toBe(hit ? 1 : 0);
-			expect(res.log.join(' / ')).toContain(hit ? 'Test Monster has the initiative too — you attack at the same time.' : 'Test Monster has the initiative and attacks first.');
+			expect(res.log.join(' / ')).toContain(hit ? 'You and Test Monster have the same initiative (1 against 1) — you attack at the same time.' : 'Test Monster has more initiative (1 against 0) — it attacks first.');
 		}
 	});
 });
 
 describe('initiative: what the players read', () => {
-	it('no class text names an initiative number or "strike first"', () => {
+	it('class texts use the words of the rules: no "strike first", "gain the initiative" or "simultaneous"', () => {
 		expect(CLASSES.length).toBeGreaterThan(40);
 		for (const c of CLASSES) {
 			for (const tier of c.effect_schema) {
 				const t = (tier.effects ?? []).map((e) => e.description).join(' ');
-				// (Paladin's "gain 1 Initiative Die" is a die, not an initiative number.)
-				expect(t, c.name).not.toMatch(/\d+ (combat )?initiative(?! die)|strikes? first|attack first/i);
+				// Michael, 2026-11-29: "initiative boils down to who attacks first or do we attack at the same
+				// time. mechanics should be reworded to be as simple as possible". The only initiative number a
+				// card names is "at least 1 initiative".
+				expect(t, c.name).not.toMatch(/strikes? first|gains? the initiative|simultaneous|[02-9] (combat )?initiative(?! di)/i);
 				expect(t.trim(), c.name).not.toBe('');
 			}
 		}
@@ -140,10 +142,10 @@ describe('initiative: what the players read', () => {
 		expect(classText('Huntress')).toBe("On this spirit's Awakening, gain 3 Arcane Attack Dice.");
 		expect(classText('Titan')).toBe('When you take damage, take 6 less. Gain 6 damage.');
 		expect(classText('Corruptor')).not.toMatch(/initiative/i);
-		expect(classText('Spellblade')).toBe('On Navigation Reveal, you may change your destination. In combat, gain the initiative if your side does not have it.');
+		expect(classText('Spellblade')).toBe('On Navigation Reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination.');
 		expect(classText('Assassin')).toBe('In combat with a player who has more attack dice than you, deal 3 more damage.');
-		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, gain the initiative if your side does not have it.');
-		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('gain the initiative');
+		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, your side has at least 1 initiative.');
+		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
 	it('the rules text explains the die and the chances by status', () => {
 		const brief = buildRulesBrief(frozen);
@@ -272,21 +274,21 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(side(slower)).toMatchObject({ corrupted: true, stunned: true, rolled: false, damageDealt: 0 });
 			expect(side(faster)).toMatchObject({ corrupted: false, stunned: false });
 			expect(side(faster).damageDealt).toBeGreaterThan(0);
-			expect(log).toContain(`${slower} is stunned and cannot strike back.`);
+			expect(log).toContain(`${slower} is corrupted before attacking and does not attack.`);
 			expect((o === 'evil' ? r : b).corruptionCount ?? 0).toBe(0);
 		}
 		expect(n.evil).toBeGreaterThan(50);
 		expect(n.good).toBeGreaterThan(10);
 	});
-	it('Feral and Spellblade on the defender: its side always has initiative, so the attacker is never first', () => {
-		for (const cls of ['Feral', 'Spellblade']) {
+	it('Feral on the defender: its side always has initiative, so the attacker is never first', () => {
+		for (const cls of ['Feral']) {
 			const seen = new Set<string>();
 			for (const seed of SEEDS.slice(0, 300)) {
 				const { b, log } = fight(seed, { blue: { spirits: [spirit(1, { [cls]: 1 })] } });
 				const o = first(log);
 				seen.add(o);
 				expect(['good', 'same']).toContain(o);
-				if (b.initiativeRoll! > 4) expect(log).toContain('Good gains the initiative through an ability.');
+				if (b.initiativeRoll! > 4) expect(log).toContain('Good has 1 initiative through an ability.');
 			}
 			expect([...seen].sort()).toEqual(['good', 'same']);
 		}
@@ -295,7 +297,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		for (const seed of SEEDS.slice(0, 200)) {
 			const { b, log } = fight(seed, { blue: { strikeFirstCharges: 1 } as never });
 			expect(['good', 'same']).toContain(first(log));
-			expect(log).toContain('Blue Firecracker: gains the initiative in this combat if the die misses.');
+			expect(log).toContain('Blue Firecracker: at least 1 initiative in this combat.');
 			expect(b.strikeFirstCharges).toBe(0);
 		}
 	});
@@ -311,14 +313,14 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		}
 		expect(seen.has('good')).toBe(true);
 	});
-	it('"gain the initiative if your side does not have it" makes 0 into 1, never more', () => {
+	it('"your side has at least 1 initiative" (here: an armed Firecracker) makes 0 into 1, never more', () => {
 		let covered = 0, beaten = 0;
 		for (const seed of SEEDS) {
-			const { r, b, g, log, combat } = fight(seed, { red: { spirits: [spirit(1, { Spellblade: 1 })] }, green: {} });
+			const { r, b, g, log, combat } = fight(seed, { red: { strikeFirstCharges: 1 } as never, green: {} });
 			const rolled = r.initiativeRoll! <= 8 ? 1 : 0;
 			const good = (b.initiativeRoll! <= 4 ? 1 : 0) + (g!.initiativeRoll! <= 4 ? 1 : 0);
 			expect(combat.sides[0].initiative).toBe(1);
-			if (!rolled) { covered += 1; expect(log).toContain('Evil gains the initiative through an ability.'); }
+			if (!rolled) { covered += 1; expect(log).toContain('Evil has 1 initiative through an ability.'); }
 			if (good === 2) { beaten += 1; expect(first(log)).toBe('good'); }
 		}
 		expect(covered).toBeGreaterThan(100);
@@ -345,7 +347,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			applyTrigger(makeState(p), 'Red', 'awakening', log, { command: { type: 'awakenSpirit', slotIndex } as never });
 			return { dice: initiativeDiceOf(p), log: log.join(' / ') };
 		};
-		expect(awaken(1)).toEqual({ dice: 2, log: 'Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).' });
+		expect(awaken(1).dice).toBe(2);
+		expect(awaken(1).log).toContain('Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).');
 		expect(awaken(2).dice).toBe(1);
 		// In a fight no flag is set and nothing is gained again.
 		const inFight = at(0, { spirits: [spirit(1, { Paladin: 1 })] });
@@ -388,8 +391,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(res.initiative).toBe(hits);
 			expect(res.attackedFirst).toBe(hits === 2);
 			expect(log.includes('You have more initiative than Test Monster (2 against 1) — you attack first.')).toBe(hits === 2);
-			expect(log.includes('Test Monster has the initiative too — you attack at the same time.')).toBe(hits === 1);
-			expect(log.includes('Test Monster has the initiative and attacks first.')).toBe(hits === 0);
+			expect(log.includes('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.')).toBe(hits === 1);
+			expect(log.includes('Test Monster has more initiative (1 against 0) — it attacks first.')).toBe(hits === 0);
 			if (hits === 1) same += 1;
 			if (hits === 2) first += 1;
 		}
@@ -413,10 +416,10 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(twoOne).toBeGreaterThan(20);
 	});
 	it('the cards and the rules text in the words of the sum', () => {
-		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently.");
+		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
 		expect(classText('Prince')).toBe('When your side has more initiative than the enemy, deal 3 more damage.');
-		expect(classText('Bastion')).toBe("If the opponent's side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up).");
-		expect(classText('Feral')).toBe('When an Evil player or a monster attacks you, your side gains the initiative if it does not have it.');
+		expect(classText('Bastion')).toBe("Halve incoming damage (rounding up) from a monster, and from a player whose side has more initiative than yours.");
+		expect(classText('Feral')).toBe('When a monster or an Evil player attacks you, your side has at least 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side who both hit have 2');
 		expect(brief).toContain('The side with MORE initiative attacks first');

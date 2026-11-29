@@ -247,7 +247,7 @@ describe('named relic tokens give the relic (owner rule, 2026-11-12)', () => {
 		const firecracker = cards.find((d) => d.prompt.startsWith('Firecracker'));
 		expect(firecracker?.options.map((o) => o.label)).toEqual([
 			'Keep Firecracker for later',
-			'In your next combat, gain the initiative if your side does not have it, then discard Firecracker'
+			'In your next combat, your side has at least 1 initiative, then discard Firecracker'
 		]);
 		expect(cards.some((d) => d.prompt.startsWith('Cleansing Teapot'))).toBe(true);
 	});
