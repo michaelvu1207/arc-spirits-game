@@ -1201,9 +1201,11 @@
 						onHold={onPass}
 					/>
 				{:else if myReady}
-					<div class="waiting" data-testid="stage-waiting">Waiting for other players…</div>
+					<!-- The large title already says "Waiting for Players."; say it once. -->
+					<span class="stage-mark" data-testid="stage-waiting" aria-hidden="true"></span>
 				{:else}
-					<div class="waiting">Resolving encounters…</div>
+					<!-- The large title already says "Resolving Encounters."; say it once. -->
+					<span class="stage-mark" aria-hidden="true"></span>
 				{/if}
 			{:else if room.phase === 'location'}
 				{#if pendingDraw}
@@ -1244,7 +1246,8 @@
 				{:else if activeAction === 'rest' || activeAction === 'cultivate' || activeAction === 'reward'}
 					<ActionResult result={myPlayer?.lastAction ?? null} {onContinue} />
 				{:else if myReady}
-					<div class="waiting" data-testid="stage-waiting">Waiting for other players…</div>
+					<!-- The large title already says "Waiting for Players."; say it once. -->
+					<span class="stage-mark" data-testid="stage-waiting" aria-hidden="true"></span>
 				{:else if myLocationConfig?.combatOnly && !abyssMenuOpen}
 					<!-- The Arcane Abyss: draw a monster card, or fight one from the hand. -->
 					<AbyssStage
@@ -2752,12 +2755,11 @@
 		flex: 1 1 auto;
 		align-self: stretch;
 	}
-	.waiting {
-		font-family: var(--font-display);
-		font-size: clamp(1.4rem, 2.4vw, 2rem);
-		letter-spacing: 0.06em;
-		color: var(--brand-cyan, #5cdfff);
-		text-align: center;
+	/* An empty marker for a stage whose only message is the large title (kept for tests). */
+	.stage-mark {
+		display: block;
+		width: 1px;
+		height: 1px;
 	}
 	.summon-stage {
 		width: 100%;
@@ -2831,9 +2833,6 @@
 		}
 		.location-action-body {
 			gap: 0.45rem;
-		}
-		.waiting {
-			font-size: 1rem;
 		}
 		/* Augment placement must keep the hex board alive at ~390px height: compress
 		   the icon row + prompts so the board owns the remaining space. */

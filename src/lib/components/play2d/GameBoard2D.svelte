@@ -1596,7 +1596,7 @@
 							<span class="pass-blocked-reason">{passBlockedReason}</span>
 						</span>
 					{:else if !viewingProfile && mySeat && room.status === 'active' && myPlayer?.phaseReady && room.phase !== 'navigation'}
-						<span class="pass-waiting" data-testid="pass-waiting">Ready ✓ — waiting…</span>
+						<span class="pass-waiting" data-testid="pass-waiting">Ready ✓</span>
 					{/if}
 				</div>
 			</div>
