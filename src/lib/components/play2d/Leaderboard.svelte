@@ -149,8 +149,10 @@
 			data-testid="lb-row-{row.seat}"
 			onclick={() => onSelectSeat?.(row.seat)}
 		>
+			{#if row.seat === mySeat}<span class="me-halo" aria-hidden="true"></span>{/if}
 			<span class="meta">
-				{#if row.seat !== mySeat}<span class="name" title={row.name}>{row.name}</span>{/if}
+				{#if row.seat === mySeat}<span class="you-tag" data-testid="lb-you">You</span
+					>{:else}<span class="name" title={row.name}>{row.name}</span>{/if}
 				<span class="meta-row">
 					<span class="pts" class:self-score={row.seat === mySeat} data-testid="lb-vp-{row.seat}">
 						{#if row.seat === mySeat}
@@ -217,7 +219,7 @@
 		align-items: flex-end;
 		gap: var(--lb-gap, 40px);
 		/* The column clips at its edge: keep the avatar rings a few px inside it. */
-		padding-right: var(--lb-edge, 5px);
+		padding-right: var(--lb-edge, 11px);
 		/* Rows are scout buttons — stay clickable even if the float lets clicks pass. */
 		pointer-events: auto;
 	}
@@ -428,7 +430,7 @@
 	.leaderboard::before {
 		content: '';
 		position: absolute;
-		right: calc(var(--lb-lane, 34px) + var(--lb-edge, 5px) - 1px);
+		right: calc(var(--lb-lane, 34px) + var(--lb-edge, 11px) - 1px);
 		top: 30px;
 		bottom: 30px;
 		width: 2px;
@@ -658,6 +660,76 @@
 	}
 	.lb-row.me .meta {
 		gap: 5px;
+	}
+
+	/* ── "You" stands out by design, not only by size ──────────────────────────────
+	   Three marks no other row has, all in the row's status colour (--ring):
+	   a banner of light that runs from the portrait to the left, a slow orbit of light
+	   around the portrait, and a small "YOU" pennant where the others carry a name. */
+	.lb-row.me::after {
+		content: '';
+		position: absolute;
+		inset: -8px calc(var(--lb-me-avatar, 68px) / 2) -8px -14px;
+		z-index: -2;
+		pointer-events: none;
+		/* A beam, not a box: it fades out to the left, so it has no edge to be cut off. */
+		-webkit-mask: linear-gradient(90deg, transparent, #000 42%);
+		mask: linear-gradient(90deg, transparent, #000 42%);
+		background:
+			linear-gradient(color-mix(in srgb, var(--ring) 75%, #fff), color-mix(in srgb, var(--ring) 75%, #fff)) top / 100% 1.5px no-repeat,
+			linear-gradient(color-mix(in srgb, var(--ring) 75%, #fff), color-mix(in srgb, var(--ring) 75%, #fff)) bottom / 100% 1.5px no-repeat,
+			linear-gradient(90deg, color-mix(in srgb, var(--ring) 10%, rgba(10, 6, 22, 0.55)), color-mix(in srgb, var(--ring) 36%, rgba(10, 6, 22, 0.7)));
+	}
+	.me-halo {
+		position: absolute;
+		top: 50%;
+		right: calc(var(--lb-lane, 34px) - var(--lb-me-avatar, 68px) / 2 - 8px);
+		width: calc(var(--lb-me-avatar, 68px) + 16px);
+		height: calc(var(--lb-me-avatar, 68px) + 16px);
+		transform: translateY(-50%);
+		border-radius: 50%;
+		pointer-events: none;
+		z-index: 0;
+		/* Two comets of light chasing each other around the portrait. */
+		background: conic-gradient(
+			from 0deg,
+			transparent 0deg,
+			color-mix(in srgb, var(--ring) 70%, #fff) 70deg,
+			#fff 88deg,
+			transparent 92deg,
+			transparent 180deg,
+			color-mix(in srgb, var(--ring) 70%, #fff) 250deg,
+			#fff 268deg,
+			transparent 272deg
+		);
+		-webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 3.5px), #000 calc(100% - 0.5px), transparent 100%);
+		mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 3.5px), #000 calc(100% - 0.5px), transparent 100%);
+		filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ring) 80%, transparent));
+		animation: me-orbit 7s linear infinite;
+	}
+	@keyframes me-orbit {
+		to {
+			transform: translateY(-50%) rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.me-halo {
+			animation: none;
+		}
+	}
+	.you-tag {
+		align-self: flex-end;
+		padding: 2px 9px 1px 12px;
+		font-family: var(--font-display);
+		font-size: var(--lb-you-size, 0.72rem);
+		line-height: 1.15;
+		letter-spacing: 0.22em;
+		text-transform: uppercase;
+		color: #0c0518;
+		background: color-mix(in srgb, var(--ring) 30%, #fff);
+		/* A small pennant, notched on the left. */
+		clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 6px 50%);
+		box-shadow: 0 0 12px color-mix(in srgb, var(--ring) 60%, transparent);
 	}
 
 	@media (max-width: 600px) {
