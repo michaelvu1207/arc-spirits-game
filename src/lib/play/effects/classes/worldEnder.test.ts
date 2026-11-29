@@ -138,10 +138,10 @@ describe('Captain discard clause', () => {
 });
 
 describe('Feral deals no extra damage', () => {
-	it('against a monster: the initiative flag only, no extra damage', () => {
+	it('against a monster: 1 initiative, no extra damage', () => {
 		const p = makePlayer({ spirits: [spirit(1, { Feral: 1 })] });
 		applyTrigger(makeState(p), 'Red', 'inCombat', []);
-		expect([p.combatDamageBonus, p.alwaysAttackFirst]).toEqual([0, true]);
+		expect([p.combatDamageBonus, p.combatInitiativeBonus]).toEqual([0, 1]);
 	});
 });
 

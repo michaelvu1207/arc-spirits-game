@@ -87,20 +87,30 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 			expect(res.barrierLost).toBe(2);
 		}
 	});
-	it('Feral has at least 1 initiative when the die misses (same time, never first)', () => {
+	it('Feral gains 1 initiative against a monster: a missed die is the same time, a die that hits attacks first', () => {
+		// Michael, 2026-11-29: "rework feral to say you gain 1 initiative".
 		for (const cls of ['Feral']) {
-			let covered = 0;
+			let covered = 0, first = 0;
 			for (const seed of SEEDS.slice(0, 200)) {
 				const { res, roll, log } = corruptingFight(0, seed, [spirit(1, { [cls]: 1 })]);
 				expect(res.playerDamage).toBeGreaterThan(0);
-				expect(res.barrierLost).toBeGreaterThan(0);
+				expect(log).toContain('Feral: a monster attacks — you gain 1 initiative.');
 				if (roll! > initiativeHits(0)) {
 					covered += 1;
-					expect(log).toContain('You have 1 initiative through an ability.');
+					expect(res.initiative).toBe(1);
+					expect(res.barrierLost).toBeGreaterThan(0);
+					expect(log).toContain('You gain 1 initiative from an ability: 1 in all.');
+					expect(log).toContain('have the same initiative (1 against 1) — you attack at the same time.');
+				} else {
+					first += 1;
+					expect(res.initiative).toBe(2);
+					expect(res.attackedFirst).toBe(true);
+					expect(log).toContain('You gain 1 initiative from an ability: 2 in all.');
 				}
-				expect(log).not.toMatch(/strike first|strikes first|attacks first\.|attack first/);
+				expect(log).not.toMatch(/strike first|strikes first|it attacks first/);
 			}
 			expect(covered).toBeGreaterThan(100);
+			expect(first).toBeGreaterThan(30);
 		}
 	});
 	it('no class gives an initiative number', () => {
@@ -280,7 +290,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(n.evil).toBeGreaterThan(50);
 		expect(n.good).toBeGreaterThan(10);
 	});
-	it('Feral on the defender: its side always has initiative, so the attacker is never first', () => {
+	it('Feral on the defender: it adds 1 to its side, so the attacker is never first', () => {
 		for (const cls of ['Feral']) {
 			const seen = new Set<string>();
 			for (const seed of SEEDS.slice(0, 300)) {
@@ -288,7 +298,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 				const o = first(log);
 				seen.add(o);
 				expect(['good', 'same']).toContain(o);
-				if (b.initiativeRoll! > 4) expect(log).toContain('Good has 1 initiative through an ability.');
+				expect(log).toContain(`Blue gains 1 initiative from an ability: ${b.initiativeRoll! > 4 ? 1 : 2} in all.`);
 			}
 			expect([...seen].sort()).toEqual(['good', 'same']);
 		}
@@ -419,7 +429,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
 		expect(classText('Prince')).toBe('When your side has more initiative than the enemy, deal 3 more damage.');
 		expect(classText('Bastion')).toBe("Halve incoming damage (round up) from a monster, or from a side with more initiative.");
-		expect(classText('Feral')).toBe('When a monster or an Evil player attacks you, your side has at least 1 initiative.');
+		expect(classText('Feral')).toBe('When a monster or an Evil player attacks you, gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side who both hit have 2');
 		expect(brief).toContain('The side with MORE initiative attacks first');

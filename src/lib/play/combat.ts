@@ -37,6 +37,7 @@ import {
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
 	SACRIFICE_MAX,
+	SHARPSHOOTER_POWER_DAMAGE,
 	SENTINEL_DAMAGE_PER_DIE
 } from './rules';
 
@@ -57,6 +58,7 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	// An armed Firecracker ("strike first in one combat") keeps the flag on until the combat
 	// that spends it (useStrikeFirstCharge), so the player view shows what that combat does.
 	player.alwaysAttackFirst = (player.strikeFirstCharges ?? 0) > 0;
+	player.combatInitiativeBonus = 0;
 	player.discardDamageBonus = 0;
 	player.rerollZeroDice = false;
 	player.relicGuard = false;
@@ -71,13 +73,10 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 }
 
 /**
- * "Your side may always attack at the same time as the enemy." Granted by an awakened
- * Sharpshooter (count ≥1), or Mystic (count ≥2) in fights with monsters only (Michael,
- * 2026-11-21: against players a corrupted Mystic holder is stunned like anyone else). A player with this strikes
- * SIMULTANEOUSLY — a corrupting/zero-barrier hit cannot suppress their attack — so they
- * still roll and deal (and can kill with) their damage. Detected from awakened class counts
- * rather than the per-combat `stunImmune` flag, because Mystic grants it on rest and
- * `resetCombatFlags` would otherwise wipe that grant before the fight resolves.
+ * A player who attacks at the same time as an enemy that would attack first: Mystic (count ≥2) in
+ * fights with monsters only (Michael, 2026-11-21: against players a corrupted Mystic holder does not
+ * attack, like anyone else). Since Mystic (2) also has at least 1 initiative against a monster, this
+ * only repeats what the initiative already gives. (Sharpshooter had this until 2026-11-29.)
  */
 function hasSimultaneousAttack(
 	player: PrivatePlayerState,
@@ -85,7 +84,7 @@ function hasSimultaneousAttack(
 ): boolean {
 	const c = awakenedClassCounts(player);
 	const mystic = (c['Mystic'] ?? 0) >= 2 && against !== 'player';
-	return (c['Sharpshooter'] ?? 0) >= 1 || mystic;
+	return mystic;
 }
 
 /** Mystic (2): "In combat with a monster, gain the initiative." The player ALWAYS has the
@@ -492,8 +491,12 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 			Math.min(Math.max(0, (player.maxBarrier ?? 0) - (player.barrier ?? 0)), WOUNDREAVER_MAX_DAMAGE)
 		);
 	add('Battle Fury', furyDice * arcaneMean);
+	// Sharpshooter: 2 more damage in a round when a Power is used (it is in play now, or not).
+	if (has('Sharpshooter') && player.navigationPower) add('Sharpshooter', SHARPSHOOTER_POWER_DAMAGE);
 
 	const situational: AttackPart[] = [];
+	if (has('Sharpshooter') && !player.navigationPower)
+		situational.push({ source: 'Sharpshooter', amount: SHARPSHOOTER_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
 	if (has('Hunter'))
 		situational.push({ source: 'Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Prince'))
@@ -610,7 +613,10 @@ export function resolveEncounterCombat(
 		for (const { seat, player } of group) {
 			const own = rollInitiativeDice(state, player, catalog, log, `${seat} rolls`);
 			diceHit.set(seat, own);
-			hits += own;
+			// "Gain 1 initiative" (Feral) adds to what the dice gave.
+			const more = player.combatInitiativeBonus ?? 0;
+			if (more > 0) log.push(`${seat} gains ${more} initiative from an ability: ${own + more} in all.`);
+			hits += own + more;
 		}
 		if (hits === 0 && group.some(({ player }) => player.alwaysAttackFirst)) {
 			hits = 1;
@@ -884,7 +890,9 @@ export function fightMonster(
 	useStrikeFirstCharge(player, log, undefined, catalog);
 	useSentinelDiscard(player, log, undefined, catalog);
 	let initiative: number;
-	if (hasMysticInitiative(player) && initiativeDiceOf(player) === 1) {
+	/** "Gain 1 initiative" (Feral): added to what the dice give. */
+	const moreInitiative = player.combatInitiativeBonus ?? 0;
+	if (hasMysticInitiative(player) && initiativeDiceOf(player) === 1 && moreInitiative === 0) {
 		// No die: with one die the result is 1 either way, and the log used to show a missed roll
 		// ("no initiative … attacks first") and then the player's attack landing (Michael, 2026-11-28:
 		// "i have 2 mystics, but it said i failed").
@@ -893,7 +901,8 @@ export function fightMonster(
 		player.initiativeRolls = [];
 		log.push('Mystic (2): you have 1 initiative against a monster. No initiative die is rolled.');
 	} else {
-		initiative = rollInitiativeDice(state, player, catalog, log, 'You roll');
+		initiative = rollInitiativeDice(state, player, catalog, log, 'You roll') + moreInitiative;
+		if (moreInitiative > 0) log.push(`You gain ${moreInitiative} initiative from an ability: ${initiative} in all.`);
 		if (initiative === 0 && hasMysticInitiative(player)) {
 			initiative = 1;
 			log.push('Mystic (2): you have 1 initiative against a monster.');
@@ -906,19 +915,13 @@ export function fightMonster(
 	const hasInitiative = initiative >= MONSTER_INITIATIVE;
 	/** More initiative than the monster: the player attacks before it. */
 	const attacksFirst = initiative > MONSTER_INITIATIVE;
-	// Sharpshooter attacks at the same time as the enemy whatever the die shows (see
-	// `simultaneous` below): say so right after a die that missed.
-	const sharpshooter = !hasInitiative && hasSimultaneousAttack(player);
 	// One line says the order, in the three words of the rules: first, at the same time, or after.
 	log.push(
 		attacksFirst
 			? `You have more initiative than ${monster.name} (${initiative} against ${MONSTER_INITIATIVE}) — you attack first.`
 			: hasInitiative
 				? `You and ${monster.name} have the same initiative (${initiative} against ${MONSTER_INITIATIVE}) — you attack at the same time.`
-				: sharpshooter
-					? // One line, so the log never says "attacks first" for a fight that is at the same time.
-						`${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}), but Sharpshooter lets you attack at the same time.`
-					: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
+				: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
 	);
 	// Lock the combat value before damage.
 	let rolledDamage = rollAttack(state, player, catalog);
@@ -964,7 +967,7 @@ export function fightMonster(
 		monsterAttacks();
 		// 2. The player attacks the monster's CURRENT Barrier (it persists between combats). A player
 		//    corrupted by a monster that attacked first cannot strike back; with the same initiative
-		//    (or Sharpshooter) the attacks are at the same time, so even a corrupting hit still lands
+		//    the attacks are at the same time, so even a corrupting hit still lands
 		//    the player's damage (and can kill).
 		const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
 		if (!corrupted || simultaneous) {

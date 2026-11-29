@@ -1097,7 +1097,7 @@
     "position": 41,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Has 1 extra battle action each round while you have the fewest Victory Points.",
+    "description": "Has 1 extra battle action in a round when you use a Power.",
     "footer": "",
     "created_at": "2026-05-02T04:35:18.613747+00:00",
     "updated_at": "2026-10-16T04:45:17.184471+00:00",
@@ -1108,7 +1108,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "While you have the fewest Victory Points, you have 1 extra battle action each round."
+            "description": "When you use a Power, you have 1 extra battle action this round."
           }
         ]
       }
@@ -1283,7 +1283,7 @@
     "position": 20,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Attacks at the same time when the enemy would attack first; grants an Enchanted Attack when discarded.",
+    "description": "Deals more damage in a round when you use a Power; grants an Enchanted Attack when discarded.",
     "footer": "",
     "created_at": "2026-03-20T00:48:28.111082+00:00",
     "updated_at": "2026-10-16T04:45:15.246926+00:00",
@@ -1294,7 +1294,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If the enemy attacks first, you attack at the same time. When discarded, gain 1 Enchanted Attack."
+            "description": "When you use a Power, deal 2 more damage this round. When discarded, gain 1 Enchanted Attack."
           }
         ]
       }
@@ -1487,7 +1487,7 @@
     "position": 50,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Has at least 1 initiative when a monster or an Evil player attacks you.",
+    "description": "Gains 1 initiative when a monster or an Evil player attacks you.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1496,7 +1496,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When a monster or an Evil player attacks you, your side has at least 1 initiative."
+            "description": "When a monster or an Evil player attacks you, gain 1 initiative."
           }
         ]
       }

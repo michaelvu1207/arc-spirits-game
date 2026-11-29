@@ -143,9 +143,19 @@ describe('monster initiative', () => {
 		expect([...seen].sort()).toEqual([1, 2]);
 	});
 
-	it('Feral makes 0 into 1, never into 2', () => {
+	it('Feral gains 1 initiative: 1 with a missed die (same time), 2 with a die that hits (attacks first)', () => {
+		const seen = new Set<number>();
 		for (const seed of SEEDS) {
 			const { result } = fight(seed, { Feral: 1 }, {});
+			seen.add(result.initiative);
+			expect(result.attackedFirst).toBe(result.initiative === 2);
+		}
+		expect([...seen].sort()).toEqual([1, 2]);
+	});
+
+	it('an armed Firecracker makes 0 into 1, never into 2', () => {
+		for (const seed of SEEDS) {
+			const { result } = fight(seed, {}, {}, { strikeFirstCharges: 1 } as never);
 			expect(result.initiative).toBe(1);
 			expect(result.attackedFirst).toBe(false);
 		}

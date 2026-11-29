@@ -29,6 +29,10 @@ export const PRINCE_DAMAGE = 3;
 /** Spellblade: Barriers flipped on every other player at its owner's location at Navigation Reveal. */
 export const SPELLBLADE_BARRIER_FLIP = 2;
 export const PALADIN_INITIATIVE_DICE = 1;
+/** Sharpshooter: more damage in a round when its owner uses a Power (Michael, 2026-11-29). */
+export const SHARPSHOOTER_POWER_DAMAGE = 2;
+/** Feral: initiative gained when a monster or an Evil player attacks its owner. */
+export const FERAL_INITIATIVE = 1;
 /** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
 export const PALADIN_AWAKEN_ARCANE_DICE = 2;
 

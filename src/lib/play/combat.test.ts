@@ -581,19 +581,32 @@ describe('fightMonster', () => {
 		expect(monster.hp).toBe(10); // untouched
 	});
 
-	it('"attack at the same time" (Sharpshooter) lets a corrupted player still strike — and kill', () => {
-		// Same corrupting setup, but the player holds a Sharpshooter (simultaneous attack).
-		const p = makePlayer({
-			barrier: 1,
-			attackDice: dice('arcane', 5),
-			spirits: [spirit(1, { 'Sharpshooter': 1 })]
-		});
-		const monster = makeMonster({ hp: 3, maxHp: 3, damage: 5 }); // 5 > 1 barrier → corrupt; arcane×5 ≥ 3 hp
-		const state = makeState(p, monster, 2);
-		const result = fightMonster(state, 'Red');
-		expect(result!.corrupted).toBe(true); // still corrupts (status drops; barrier instantly heals)
-		expect(result!.playerDamage).toBeGreaterThan(0); // but strikes simultaneously
-		expect(result!.killed).toBe(true); // and can kill through the corruption
+	it('Sharpshooter no longer attacks at the same time: corrupted first, the player does not attack', () => {
+		// Michael, 2026-11-29: "rework hero ivern to give you +2 damage for this turn if you use a power this turn".
+		let silenced = 0;
+		for (let seed = 1; seed <= 40; seed++) {
+			const p = makePlayer({ barrier: 1, attackDice: dice('arcane', 5), spirits: [spirit(1, { 'Sharpshooter': 1 })] });
+			const result = fightMonster(makeState(p, makeMonster({ hp: 3, maxHp: 3, damage: 5 }), seed), 'Red')!;
+			expect(result.corrupted).toBe(true);
+			if (result.initiative === 0) {
+				silenced += 1;
+				expect(result.playerDamage).toBe(0);
+				expect(result.killed).toBe(false);
+			}
+		}
+		expect(silenced).toBeGreaterThan(10);
+	});
+
+	it('Sharpshooter: 2 more damage in a round when its owner uses a Power, none without one', () => {
+		const damage = (power: string | null, cls = 'Sharpshooter') => {
+			const p = makePlayer({ barrier: 9, attackDice: [], spirits: [spirit(1, { [cls]: 1 })], navigationPower: power } as never);
+			const result = fightMonster(makeState(p, makeMonster({ hp: 30, maxHp: 30, damage: 1 }), 2), 'Red')!;
+			return { dealt: result.playerDamage, log: result.log.join(' / ') };
+		};
+		expect(damage('ember-charge-2').dealt).toBe(2);
+		expect(damage('ember-charge-2').log).toContain('Sharpshooter: you used a Power this round — 2 more damage.');
+		expect(damage(null).dealt).toBe(0);
+		expect(damage('ember-charge-2', 'Fighter').dealt).toBe(0);
 	});
 
 	it('Mystic ≥3 also grants simultaneous attack through corruption', () => {
@@ -634,14 +647,6 @@ describe('fightMonster', () => {
 		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2), spirits: [spirit(1, { 'Mystic': 1 })] });
 		const result = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red');
 		expect(result!.log.join('\n')).toContain('initiative die:');
-	});
-
-	it('Sharpshooter with a missed die: the log says the attack is at the same time anyway', () => {
-		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2), spirits: [spirit(1, { 'Sharpshooter': 1 })] });
-		const log = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red')!.log.join('\n');
-		expect(log).toContain('— miss.');
-		expect(log).toContain('has more initiative (1 against 0), but Sharpshooter lets you attack at the same time.');
-		expect(log).not.toContain('attacks first');
 	});
 
 	it('without such an ability a missed die still reads "attacks first"', () => {

@@ -1063,6 +1063,8 @@ export interface PrivatePlayerState {
 	combatValueThisFight?: number;
 	/** Spellblade priority for the current combat; reset with other combat flags. */
 	alwaysAttackFirst?: boolean;
+	/** Initiative added to this player's dice in the current combat (Feral: 1); reset with the other combat flags. */
+	combatInitiativeBonus?: number;
 	/**
 	 * Initiative dice gained for good, on top of the one every player has (Paladin: "On this
 	 * spirit's Awakening, gain 1 Initiative Die permanently."). Never reset; each die is rolled in

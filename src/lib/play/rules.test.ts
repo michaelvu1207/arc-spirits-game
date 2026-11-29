@@ -73,23 +73,23 @@ describe('rules.ts', () => {
 	});
 });
 
-describe('Feral: "When a monster or an Evil player attacks you, your side has at least 1 initiative."', () => {
+describe('Feral: "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
 	const feralPlayer = () => makePlayer({ spirits: [spirit(1, { Feral: 1 })] });
 
-	it('against a monster: the initiative, no extra damage', () => {
+	it('against a monster: 1 initiative, no extra damage', () => {
 		const player = feralPlayer();
 		resetCombatFlags(player);
 		applyTrigger(makeState(player), 'Red', 'inCombat', []);
-		expect(player.alwaysAttackFirst).toBe(true);
+		expect(player.combatInitiativeBonus).toBe(1);
 		expect(player.combatDamageBonus).toBe(0);
 	});
 
-	it('when an Evil player attacks: the initiative, no extra damage', () => {
+	it('when an Evil player attacks: 1 initiative, no extra damage', () => {
 		const player = feralPlayer();
 		const evil = makePlayer({ playerColor: 'Blue', statusLevel: 3, statusToken: 'Fallen' });
 		resetCombatFlags(player);
 		applyTrigger(makeState(player, { Blue: evil }), 'Red', 'inCombat', [], { opponent: 'Blue' });
-		expect(player.alwaysAttackFirst).toBe(true);
+		expect(player.combatInitiativeBonus).toBe(1);
 		expect(player.combatDamageBonus).toBe(0);
 	});
 });

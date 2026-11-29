@@ -193,21 +193,22 @@ describe('Princess — "In the Awakening Phase, if you are not Evil and all your
 	});
 });
 
-describe('Feral — "When a monster or an Evil player attacks you, your side has at least 1 initiative."', () => {
-	it('the Good Feral side has the initiative against an Evil attacker and deals no extra damage', () => {
+describe('Feral — "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
+	it('the Good Feral side gains 1 initiative against an Evil attacker and deals no extra damage', () => {
 		const { state } = pvp({ spirits: [spirit(1, { Feral: 1 })] }, { spirits: [spirit(1, { Assassin: 1 })] });
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		const red = combat.sides.find((s) => s.seat === 'Red')!;
-		expect(red.initiative).toBe(1); // the die, or Feral when it misses
+		expect([1, 2]).toContain(red.initiative); // Feral's 1, and 1 more when the die hits
 		expect(red.damageDealt).toBe(0); // no dice and no bonus
 	});
-	it('a monster fight: the initiative (attack at the same time as the monster), no extra damage', () => {
+	it('a monster fight: 1 initiative more than the dice give, no extra damage', () => {
 		const { player } = fire({ Feral: 1 }, 'inCombat');
-		expect(player.alwaysAttackFirst).toBe(true);
+		expect(player.combatInitiativeBonus).toBe(1);
+		expect(player.alwaysAttackFirst).toBeFalsy();
 		expect(player.combatDamageBonus).toBe(0);
 		const fighter = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Feral: 1 })], monsterHand: [monster(2, 3)] });
 		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
-		expect(fighter.initiative).toBe(1);
+		expect(fighter.initiative).toBe(1); // this seed: the die misses
 		expect(result.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
 		expect(result.playerDamage).toBe(0);
 		expect(fighter.barrier).toBe(8); // the monster still hits
@@ -220,7 +221,7 @@ describe('Feral — "When a monster or an Evil player attacks you, your side has
 			monsterHand: [monster(2, 3)]
 		});
 		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
-		expect(fighter.alwaysAttackFirst).toBeFalsy();
+		expect(fighter.combatInitiativeBonus ?? 0).toBe(0);
 		expect(result.playerDamage).toBe(0);
 		expect(fighter.barrier).toBe(8);
 	});
@@ -239,7 +240,7 @@ describe('Feral — "When a monster or an Evil player attacks you, your side has
 		const { state, red } = pvp({ spirits: [spirit(1, { Feral: 1 })] }, { statusLevel: 0, statusToken: 'Pure' });
 		resetCombatFlags(red);
 		applyTrigger(state, 'Red', 'inCombat', [], { opponent: 'Blue' });
-		expect(red.alwaysAttackFirst).toBeFalsy();
+		expect(red.combatInitiativeBonus ?? 0).toBe(0);
 		expect(red.combatDamageBonus).toBe(0);
 	});
 });

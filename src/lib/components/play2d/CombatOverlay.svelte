@@ -76,7 +76,8 @@
 	});
 	const hadInitiative = $derived(
 		myCombat?.kind === 'monster'
-			? dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
+			? // The record holds the real initiative (dice and "gain 1 initiative"); older records hold 0.
+				(mySide?.initiative ?? 0) >= 1 || dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
 			: dieRule && (mySide?.initiative ?? 0) > 0
 	);
 	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */

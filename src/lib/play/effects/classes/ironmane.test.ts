@@ -3,49 +3,43 @@ import { ability } from './ironmane';
 import { fire, makePlayer } from './testHelpers';
 
 /**
- * Monster Hunter (Hero Ironmane) — "While you have the fewest Victory Points, you have 1 extra
- * battle action each round." (Michael, 2026-11-28: "for hero ironmane, their ability only applies
- * if they have the least victory points".)
+ * Monster Hunter (Hero Ironmane) — "When you use a Power, you have 1 extra battle action this
+ * round." (Michael, 2026-11-29: "rework monster hunter such that if you use a power this turn, then
+ * you can attack again".)
  *
- * An `onNavigate` handler: when no other player has fewer Victory Points, it grants
+ * An `onNavigate` handler: when the owner's Power of the round is in `navigationPower`, it grants
  * `extraAction combat +1`. The runtime reads `combatAllowance = 1 + extraActions.combat`, and
  * `phases.ts` clears `extraActions` each round and fires `onNavigate` again, so the condition is
  * checked once a round and the allowance never goes above +1.
  */
 const other = (victoryPoints: number) => makePlayer({ playerColor: 'Blue', victoryPoints });
 
-describe('Monster Hunter: 1 extra battle action only with the fewest Victory Points', () => {
-	it('alone in the game: the extra battle action (nobody has fewer)', () => {
-		const { player, log } = fire({ 'Monster Hunter': 1 }, 'onNavigate');
+describe('Monster Hunter: 1 extra battle action in a round when its owner uses a Power', () => {
+	it('a Power used this round: the extra battle action', () => {
+		const { player, log } = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
+			player: { navigationPower: 'ember-charge-2' } as never
+		});
 		expect(player.extraActions.combat).toBe(1);
 		expect(log.some((l) => /extra combat action/i.test(l))).toBe(true);
 	});
 
-	it('fewest Victory Points: the extra battle action', () => {
-		const { player } = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
-			player: { victoryPoints: 3 },
-			extra: { Blue: other(4) }
-		});
-		expect(player.extraActions.combat).toBe(1);
+	it('no Power this round: no extra battle action, and the log says why', () => {
+		const { player, log } = fire({ 'Monster Hunter': 1 }, 'onNavigate');
+		expect(player.extraActions.combat ?? 0).toBe(0);
+		expect(log).toContain('Monster Hunter: no Power used this round — no extra battle action.');
 	});
 
-	it('a tie for the fewest counts', () => {
-		const { player } = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
-			player: { victoryPoints: 3 },
-			extra: { Blue: other(3), Green: makePlayer({ playerColor: 'Green', victoryPoints: 9 }) }
-		});
-		expect(player.extraActions.combat).toBe(1);
-	});
-
-	it('another player has fewer: no extra battle action, and the log says why', () => {
-		const { player, log } = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
-			player: { victoryPoints: 3 },
+	it('Victory Points no longer matter', () => {
+		const most = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
+			player: { victoryPoints: 9, navigationPower: 'ember-charge-2' } as never,
 			extra: { Blue: other(2) }
 		});
-		expect(player.extraActions.combat ?? 0).toBe(0);
-		expect(log).toContain(
-			'Monster Hunter: another player has fewer Victory Points — no extra battle action this round.'
-		);
+		expect(most.player.extraActions.combat).toBe(1);
+		const fewest = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
+			player: { victoryPoints: 1 },
+			extra: { Blue: other(8) }
+		});
+		expect(fewest.player.extraActions.combat ?? 0).toBe(0);
 	});
 
 	it('does not grant the allowance on an unrelated trigger', () => {
