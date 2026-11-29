@@ -418,7 +418,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
 		expect(classText('Prince')).toBe('When your side has more initiative than the enemy, deal 3 more damage.');
-		expect(classText('Bastion')).toBe("Halve incoming damage (rounding up) from a monster, and from a player whose side has more initiative than yours.");
+		expect(classText('Bastion')).toBe("Halve incoming damage (round up) from a monster, or from a side with more initiative.");
 		expect(classText('Feral')).toBe('When a monster or an Evil player attacks you, your side has at least 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side who both hit have 2');

@@ -311,7 +311,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		Nomad: 'You may do ALL location interactions up to two times.',
 		Gardener: 'In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
 		Cleric: "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 2.",
-		Bastion: "Halve incoming damage (rounding up) from a monster, and from a player whose side has more initiative than yours."
+		Bastion: "Halve incoming damage (round up) from a monster, or from a side with more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);

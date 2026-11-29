@@ -16,7 +16,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Halve incoming damage (rounding up) from a monster, and from a player whose side has more initiative than yours."
+            "description": "Halve incoming damage (round up) from a monster, or from a side with more initiative."
           }
         ]
       }
