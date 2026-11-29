@@ -527,7 +527,8 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 			const old = actor?.spirits.find((s) => s.slotIndex === cmd.replaceSlotIndex);
 			return `${seat} summoned a spirit, replacing ${old?.name ?? 'one of theirs'}.`;
 		}
-		// Monster hands and reveals are private in the projection (deck counts stay public).
+		// A reveal is private in the projection (a held card and the deck counts are public); the
+		// draw itself is not told as an event.
 		case 'drawMonsterCards':
 		case 'keepMonsterCard':
 			return null;

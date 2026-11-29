@@ -3734,7 +3734,9 @@ export function buildSessionProjection(
 			...player,
 			handDraws: isOwner ? player.handDraws : [],
 			pendingDraw: isOwner ? player.pendingDraw : null,
-			monsterHand: isOwner ? (player.monsterHand ?? []) : [],
+			// The monster card a player holds is public (Michael, 2026-11-28: "other players, monster
+			// cards should be visible"). A revealed card that is not kept yet stays with its owner.
+			monsterHand: player.monsterHand ?? [],
 			pendingMonsterDraw: isOwner ? (player.pendingMonsterDraw ?? null) : null,
 			pendingReward: isOwner ? player.pendingReward : null,
 			pendingAwakenReward: isOwner ? player.pendingAwakenReward : null,

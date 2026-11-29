@@ -413,8 +413,8 @@ describe('startCombat: fight a monster card from your hand', () => {
 			['Red', redCard.id],
 			['Blue', blueCard.id]
 		]);
-		// The other player's projection never shows the card that was fought.
-		expect(JSON.stringify(buildSessionProjection(s, BLUE_VIEW).players.Red!.monsterHand)).toBe('[]');
+		// The other player's projection shows the held card as its owner has it (held cards are public).
+		expect(buildSessionProjection(s, BLUE_VIEW).players.Red!.monsterHand).toEqual(seat(s, 'Red').monsterHand ?? []);
 	});
 
 	test('rejects an empty hand or an invalid handIndex, and canApply agrees', () => {
@@ -551,7 +551,7 @@ describe('a reveal left open when the Location phase ends', () => {
 });
 
 describe('monster card projections', () => {
-	test("other viewers never see a player's monster hand or pending reveal", () => {
+	test("other viewers never see a pending reveal; the card a player holds is public", () => {
 		let s = toLocation(started());
 		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 3 });
 		const revealedIds = seat(s, 'Red').pendingMonsterDraw!.cards.map((c) => c.id);
@@ -565,13 +565,14 @@ describe('monster card projections', () => {
 			for (const id of revealedIds) expect(JSON.stringify(view)).not.toContain(id);
 		}
 
+		// Kept: the card is in Red's hand, and every viewer sees it with its Barrier left
+		// (Michael, 2026-11-28: "other players, monster cards should be visible").
 		s = run(s, RED, { type: 'keepMonsterCard', index: 0 });
-		const keptId = seat(s, 'Red').monsterHand![0].id;
-		expect(buildSessionProjection(s, RED_VIEW).players.Red!.monsterHand!.map((c) => c.id)).toEqual([keptId]);
-		for (const viewer of [BLUE_VIEW, SPECTATOR_VIEW]) {
+		const kept = seat(s, 'Red').monsterHand![0];
+		kept.hp = kept.maxHp - 1;
+		for (const viewer of [RED_VIEW, BLUE_VIEW, SPECTATOR_VIEW]) {
 			const view = buildSessionProjection(s, viewer);
-			expect(view.players.Red!.monsterHand).toEqual([]);
-			expect(JSON.stringify(view)).not.toContain(keptId);
+			expect(view.players.Red!.monsterHand!.map((c) => [c.id, c.hp, c.maxHp])).toEqual([[kept.id, kept.maxHp - 1, kept.maxHp]]);
 		}
 	});
 
