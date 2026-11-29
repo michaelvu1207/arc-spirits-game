@@ -607,6 +607,49 @@ describe('fightMonster', () => {
 		expect(result!.corrupted).toBe(true);
 		expect(result!.playerDamage).toBeGreaterThan(0);
 	});
+
+	it('Mystic (2) always has the initiative against a monster: no die is rolled', () => {
+		// Michael, 2026-11-28: "i have 2 mystics, but it said i failed" / "mystic 2 should always
+		// grant initiative against monster". Same seed as the "cannot strike back" case above,
+		// where a die would miss.
+		const p = makePlayer({
+			barrier: 1,
+			attackDice: dice('arcane', 5),
+			spirits: [spirit(1, { 'Mystic': 2 })]
+		});
+		const monster = makeMonster({ hp: 10, maxHp: 10, damage: 5 });
+		const result = fightMonster(makeState(p, monster, 2), 'Red');
+		const log = result!.log.join('\n');
+		expect(p.initiative).toBe(1);
+		expect(p.initiativeRoll).toBeUndefined();
+		expect(log).not.toContain('initiative die:');
+		expect(log).toContain('Mystic (2): you have the initiative against a monster. No initiative die is rolled.');
+		expect(log).toContain('has the initiative too — you attack at the same time.');
+		expect(log).not.toContain('attacks first');
+		expect(result!.corrupted).toBe(true);
+		expect(result!.playerDamage).toBeGreaterThan(0); // the attack lands with the corrupting hit
+	});
+
+	it('one Mystic rolls the die like everyone else', () => {
+		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2), spirits: [spirit(1, { 'Mystic': 1 })] });
+		const result = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red');
+		expect(result!.log.join('\n')).toContain('initiative die:');
+	});
+
+	it('Sharpshooter with a missed die: the log says the attack is at the same time anyway', () => {
+		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2), spirits: [spirit(1, { 'Sharpshooter': 1 })] });
+		const log = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red')!.log.join('\n');
+		expect(log).toContain('— no initiative.');
+		expect(log).toContain('Sharpshooter: you attack at the same time as the monster anyway.');
+		expect(log).not.toContain('attacks first');
+	});
+
+	it('without such an ability a missed die still reads "attacks first"', () => {
+		const p = makePlayer({ barrier: 4, attackDice: dice('arcane', 2) });
+		const result = fightMonster(makeState(p, makeMonster({ hp: 10, maxHp: 10, damage: 1 }), 2), 'Red');
+		expect(result!.log.join('\n')).toContain('has the initiative and attacks first.');
+		expect(result!.log.join('\n')).not.toContain('at the same time');
+	});
 });
 
 // ── P4: inCombat / onTakeDamage class coverage (through fightMonster) ──────────

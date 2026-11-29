@@ -47,13 +47,25 @@
 			.map((s) => ({ key: s.seat as string, seat: s.seat as string, roll: s.initiativeRoll as number, mine: s.seat === mySeat, hit: (s.initiative ?? 0) > 0 }));
 	});
 	const dieRule = $derived(dieRolls.length > 0);
+	/** In a monster fight: what an ability did about the initiative, in the words of the note under
+	 *  the title. Mystic (2) has the initiative with no die at all; Sharpshooter and "gain the
+	 *  initiative" abilities cover a die that missed. Null when only the die decided. */
+	const abilityNote = $derived.by(() => {
+		if (myCombat?.kind !== 'monster') return null;
+		const log = myCombat.log ?? [];
+		if (log.some((line) => /^Mystic \(2\): you have the initiative/.test(line)))
+			return 'Mystic (2): you have the initiative against a monster, no die needed. You attack at the same time';
+		if (dieRolls.some((d) => d.mine && d.hit)) return null;
+		if (log.some((line) => /^Sharpshooter: you attack at the same time/.test(line)))
+			return 'The die missed, but Sharpshooter lets you attack at the same time';
+		if (log.some((line) => /gain the initiative through an ability/.test(line)))
+			return 'The die missed, but an ability gives you the initiative: you attack at the same time';
+		return null;
+	});
 	const hadInitiative = $derived(
-		dieRule &&
-			(myCombat?.kind === 'monster'
-				? // The die, or an ability that covers a miss ("You gain the initiative through an ability.").
-					dieRolls.some((d) => d.mine && d.hit) ||
-					(myCombat.log ?? []).some((line) => /gain the initiative through an ability/.test(line))
-				: (mySide?.initiative ?? 0) > 0)
+		myCombat?.kind === 'monster'
+			? dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
+			: dieRule && (mySide?.initiative ?? 0) > 0
 	);
 	/** What the monster fight came to, in one line. */
 	const monsterVerdict = $derived.by(() => {
@@ -182,8 +194,8 @@
 				{/if}
 			</div>
 		{/if}
-		{#if dieRule}
-			<!-- The initiative die of each player in the fight. -->
+		{#if dieRule || abilityNote}
+			<!-- The initiative die of each player in the fight (none for Mystic (2) against a monster). -->
 			<div class="dice-row" data-testid="combat-initiative-dice">
 				{#each dieRolls as die (die.key)}
 					<span class="init-die" class:hit={die.hit} title="Initiative die (12 sides)">
@@ -195,7 +207,10 @@
 				{/each}
 				{#if myCombat.monster}
 					<span class="die-note">
-						{hadInitiative ? 'You have the initiative: you attack at the same time' : 'No initiative: the monster attacks first'}
+						{abilityNote ??
+							(hadInitiative
+								? 'You have the initiative: you attack at the same time'
+								: 'No initiative: the monster attacks first')}
 					</span>
 				{/if}
 			</div>

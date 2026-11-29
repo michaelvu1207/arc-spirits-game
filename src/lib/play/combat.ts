@@ -82,6 +82,13 @@ function hasSimultaneousAttack(
 	return (c['Sharpshooter'] ?? 0) >= 1 || mystic;
 }
 
+/** Mystic (2): "In combat with a monster, gain the initiative." The player ALWAYS has the
+ *  initiative against a monster, so no initiative die is rolled for that fight (Michael,
+ *  2026-11-28: "mystic 2 should always grant initiative against monster"). */
+export function hasMysticInitiative(player: PrivatePlayerState): boolean {
+	return (awakenedClassCounts(player)['Mystic'] ?? 0) >= 2;
+}
+
 /**
  * Spend one armed Firecracker use ("gain the initiative in one combat if your side does not have
  * it") on THIS combat. Called after
@@ -731,14 +738,28 @@ export function fightMonster(
 	beforeNavigationPowerCombat(state, seat, false);
 	useStrikeFirstCharge(player, log, undefined, catalog);
 	useSentinelDiscard(player, log, undefined, catalog);
-	let hasInitiative = rollInitiativeDie(state, player, catalog, log, 'You roll');
-	if (!hasInitiative && player.alwaysAttackFirst) {
+	let hasInitiative: boolean;
+	if (hasMysticInitiative(player)) {
+		// No die: the log used to show a missed roll ("no initiative … attacks first") and then the
+		// player's attack landing (Michael, 2026-11-28: "i have 2 mystics, but it said i failed").
 		hasInitiative = true;
-		log.push('You gain the initiative through an ability.');
+		delete player.initiativeRoll;
+		player.initiativeRolls = [];
+		log.push('Mystic (2): you have the initiative against a monster. No initiative die is rolled.');
+	} else {
+		hasInitiative = rollInitiativeDie(state, player, catalog, log, 'You roll');
+		if (!hasInitiative && player.alwaysAttackFirst) {
+			hasInitiative = true;
+			log.push('You gain the initiative through an ability.');
+		}
 	}
 	player.initiative = hasInitiative ? 1 : 0;
+	// Sharpshooter attacks at the same time as the enemy whatever the die shows (see
+	// `simultaneous` below): say so right after a die that missed.
+	const sharpshooter = !hasInitiative && hasSimultaneousAttack(player);
+	if (sharpshooter) log.push('Sharpshooter: you attack at the same time as the monster anyway.');
 	log.push(
-		hasInitiative
+		hasInitiative || sharpshooter
 			? `${monster.name} has the initiative too — you attack at the same time.`
 			: `${monster.name} has the initiative and attacks first.`
 	);
