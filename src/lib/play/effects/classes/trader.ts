@@ -35,7 +35,7 @@ export const ability: ClassAbility[] = [
 				source: 'class',
 				kind: TRADER_KIND,
 				sourceLabel: 'Trader',
-				prompt: `Trader: you may discard 1 Rune to gain ${TRADER_MAX_BARRIER} Max Barrier or ${TRADER_BASIC_DICE} Basic Attack Dice.`,
+				prompt: `In the Awakening Phase, you may discard 1 Rune to gain ${TRADER_MAX_BARRIER} Max Barrier or ${TRADER_BASIC_DICE} Basic Attack Dice.`,
 				options: [
 					{ id: 'keep', label: 'Keep my runes' },
 					...names.flatMap((name) => [
@@ -44,7 +44,7 @@ export const ability: ClassAbility[] = [
 					])
 				]
 			});
-			ctx.log.push('Decision: Trader — discard 1 Rune for Max Barrier or Basic Attack Dice.');
+			ctx.log.push('Decision: discard 1 Rune for Max Barrier or Basic Attack Dice.');
 		}
 	}
 ];
