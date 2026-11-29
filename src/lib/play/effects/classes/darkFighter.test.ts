@@ -5,8 +5,8 @@ import { fightMonster, resetCombatFlags, resolveEncounterCombat } from '../../co
 import { ASSASSIN_POWER_DAMAGE } from './darkFighter';
 import type { MonsterState, PrivatePlayerState } from '../../types';
 
-/** Assassin (Moonrend) — "When you use a Power, deal 5 more damage this round. When you defeat a
- *  monster or corrupt a player, gain 1 random Power." (Michael, 2026-11-29.) */
+/** Assassin (Moonrend) — "When you use a Power, deal 5 more damage this round. When you defeat an
+ *  enemy, gain 1 random Power." An enemy: a monster defeated, or a player corrupted. (Michael, 2026-11-29.) */
 
 function inCombat(me: Partial<PrivatePlayerState>) {
 	const red = makePlayer({ spirits: [spirit(1, { Assassin: 1 })], ...me });

@@ -1412,7 +1412,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you use a Power, deal 5 more damage this round. When you defeat a monster or corrupt a player, gain 1 random Power."
+            "description": "When you use a Power, deal 5 more damage this round. When you defeat an enemy, gain 1 random Power."
           }
         ]
       }

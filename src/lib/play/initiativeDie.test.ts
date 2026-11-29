@@ -153,7 +153,7 @@ describe('initiative: what the players read', () => {
 		expect(classText('Titan')).toBe('When you take damage, take 6 less. Gain 6 damage.');
 		expect(classText('Corruptor')).not.toMatch(/initiative/i);
 		expect(classText('Spellblade')).toBe('On Navigation Reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination.');
-		expect(classText('Assassin')).toBe('When you use a Power, deal 5 more damage this round. When you defeat a monster or corrupt a player, gain 1 random Power.');
+		expect(classText('Assassin')).toBe('When you use a Power, deal 5 more damage this round. When you defeat an enemy, gain 1 random Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
