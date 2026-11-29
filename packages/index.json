@@ -1,5 +1,5 @@
 {
-	"live": "0.3.9",
+	"live": "0.3.10",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -606,6 +606,36 @@
 			"rulesHash": "85eb05600fe4f449eb9f76784d1cb923070271b76b054039865211f6dd2cbba5",
 			"art": {
 				"id": "7575feae2b2cfcf3",
+				"files": 526
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 109,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 10,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.10",
+			"createdAt": "2026-11-29T22:02:48.792Z",
+			"parent": "0.3.9",
+			"notes": "Moonrend (Assassin): 5 more damage in a round when you use a Power; 1 random Power when you defeat a monster or corrupt a player. Night Witch (Witch): when you Cultivate, you may restore 4 Barrier of another player's monster, and if you do, restore 4 Barrier. Moonrend, The Argent Loom, Vespera, Night Witch, Moon Cultist and Veiled Acolyte awaken the same way: navigate to the Arcane Abyss while Fallen, but don't fight the monster. New printed backs for these six cards and for Feral Beast, Hero Ivern and Hero Ironmane.",
+			"sha256": "194317f0bb2a3febab9266672c27aad7c602f1d6ec8b3df5c768cb5a28dccec0",
+			"rulesHash": "19fc5846ec7b8d1e1b8946079048eccce70d8ed99a9574840a34057f325d27a2",
+			"art": {
+				"id": "32d0c10fe3d8220a",
 				"files": 526
 			},
 			"counts": {
