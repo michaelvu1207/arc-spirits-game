@@ -1,5 +1,5 @@
 {
-	"live": "0.3.6",
+	"live": "0.3.7",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -516,6 +516,36 @@
 			"rulesHash": "96d1607e7e2dc67cb406b2bb7df20fb104df68137facbb98484e038a992d17f8",
 			"art": {
 				"id": "d399297c934b866b",
+				"files": 526
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 109,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 10,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.7",
+			"createdAt": "2026-11-29T18:56:39.913Z",
+			"parent": "0.3.6",
+			"notes": "Initiative texts reworded (more initiative attacks first, the same attacks at the same time): Feral, Mystic (2), Sharpshooter, Bastion, Firecracker. Paladin also gains 2 Arcane Attack Dice on its awakening. Spellblade (Storm King) gives no initiative: at Navigation Reveal it flips 2 Barriers of all other players at its location, which cannot be reduced.",
+			"sha256": "27255baf8cb18b2bfc9a7116a93274d15c6eea803d3b531fb522f4dd8c68f716",
+			"rulesHash": "29fa532c813390136a66427077b1c84bcfdc0cc310b5b0475222518077dcadfa",
+			"art": {
+				"id": "7575feae2b2cfcf3",
 				"files": 526
 			},
 			"counts": {
