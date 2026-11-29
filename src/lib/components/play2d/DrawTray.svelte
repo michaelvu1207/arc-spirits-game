@@ -6,9 +6,15 @@
 	import { getSpiritAsset } from '$lib/stores/assetStore.svelte';
 	import { spiritBackImageUrl } from './helpers';
 
-	// Heroes are the Human Enclave faction (origin always active — see captain.ts).
+	// A hero is a spirit with a hero class (`class_type: 'human'`; the heroes have had no origin
+	// since November 2026) or the old Human Enclave origin. Same rule as effects/heroes.ts.
 	function isHero(id: string): boolean {
-		return !!getSpiritAsset(id)?.traits.origins.some((o) => o.name === 'Human Enclave');
+		const traits = getSpiritAsset(id)?.traits;
+		if (!traits) return false;
+		return (
+			traits.classes.some((c) => c.class_type === 'human') ||
+			traits.origins.some((o) => o.name === 'Human Enclave')
+		);
 	}
 
 	interface Props {
