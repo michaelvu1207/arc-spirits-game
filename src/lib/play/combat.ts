@@ -25,7 +25,14 @@ import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS, AWAKEN_SPIRIT_IDS, isFallen, recordAwakenProgress } from './effects/awakenHandlers';
-import { INITIATIVE_DIE_SIDES, initiativeHits, PRINCE_DAMAGE, SACRIFICE_MAX, SENTINEL_DAMAGE_PER_DIE } from './rules';
+import {
+	INITIATIVE_DIE_SIDES,
+	initiativeHits,
+	MONSTER_HAND_LIMIT,
+	PRINCE_DAMAGE,
+	SACRIFICE_MAX,
+	SENTINEL_DAMAGE_PER_DIE
+} from './rules';
 
 /**
  * Per-combat effect flags that class effects (`inCombat`/`onTakeDamage`) set and
@@ -536,11 +543,23 @@ export function resolveEncounterCombat(
 		log.push(`${attackerLabel} deals ${dmg} to each ${defenderLabel} player.`);
 		let maxLost = 0;
 		for (const { seat, player } of defenders) {
+			// Acolyte: "When you deal damage to a player, reduce incoming damage by the same quantity."
+			// The quantity is what this player deals in the exchange: already dealt when its side
+			// attacked first, else its locked roll.
+			let incoming = dmg;
+			if ((awakenedClassCounts(player)['Acolyte'] ?? 0) > 0) {
+				const own = dealt.get(seat) ?? lockedRolls.get(seat) ?? 0;
+				const cut = Math.min(dmg, Math.max(0, own));
+				if (cut > 0) {
+					incoming = dmg - cut;
+					log.push(`${seat} Acolyte: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
+				}
+			}
 			// opponentInitiative = the attacking SIDE's pooled total, so Bastion judges
 			// against the whole side (not just the representative seat).
 			const { corrupted, deflected, barrierLost } = takeDamage(
 				player,
-				dmg,
+				incoming,
 				{ state, seat, catalog, opponent: attackerRep, opponentInitiative: attackerInit },
 				log,
 				undefined
@@ -574,7 +593,7 @@ export function resolveEncounterCombat(
 		return maxLost;
 	};
 
-	/** After a strike that made a player lose Barrier: Acolyte restores, Veiled Acolyte's awaken. */
+	/** After a strike that made a player lose Barrier: Veiled Acolyte's awaken. */
 	const afterStrike = (attackers: EncounterCombatant[], lost: number): void => {
 		if (lost <= 0) return;
 		for (const { seat, player } of attackers) {
@@ -583,11 +602,6 @@ export function resolveEncounterCombat(
 			if (isFallen(player)) {
 				recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.veiledAcolyte, AWAKEN_PROGRESS_KEYS.veiledAcolyte);
 			}
-			if ((awakenedClassCounts(player)['Acolyte'] ?? 0) <= 0) continue;
-			const before = player.barrier;
-			player.barrier = Math.min(player.maxBarrier, player.barrier + Math.min(lost, own));
-			player.brokenBarrier = Math.max(0, player.maxBarrier - player.barrier);
-			if (player.barrier > before) log.push(`${seat} Acolyte: restores ${player.barrier - before} Barrier.`);
 		}
 	};
 	// The same initiative (0 and 0 too): at the same time. No class breaks a tie (Paladin did until
@@ -885,7 +899,7 @@ export function returnOpenMonsterReveals(state: PublicGameState, catalog?: PlayC
 		const cards = player?.pendingMonsterDraw?.cards ?? [];
 		if (!player || cards.length === 0) continue;
 		player.monsterHand ??= [];
-		const keepFirst = player.monsterHand.length < 3;
+		const keepFirst = player.monsterHand.length < MONSTER_HAND_LIMIT;
 		if (keepFirst) player.monsterHand.push(cards[0]);
 		for (const [index, card] of cards.entries()) {
 			if (keepFirst && index === 0) continue;

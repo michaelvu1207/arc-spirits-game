@@ -1,7 +1,69 @@
-import type { ClassAbility } from './types';
+import { nextId } from '../../rng';
+import type { PrivatePlayerState } from '../../types';
+import { runAction } from '../actions';
+import type { ClassAbility, ClassDecisions } from './types';
 
-// Trader (was Wayfinder; same class id) — "You may pay your runes as runes of any type."
-// Engine-handled in the awakening payment: `spendableMats` (effects/matMatch.ts) marks every
-// held rune as a wild rune for a player with an awakened Trader (see `runesAreWild`), so any
-// rune can pay any named rune cost. Relics are not runes. Nothing fires on a trigger.
-export const ability: ClassAbility[] = [];
+// Trader (was Wayfinder; same class id) — "In the Awakening Phase, you may discard 1 Rune to gain
+// 2 Max Barrier or 3 Basic Attack Dice." (Michael, 2026-11-28: "for the trader, change their
+// ability such that you can pay 1 rune to gain 2 max barrier" "or 3 basic attack dice". The old
+// text, paying runes as runes of any type, is gone.)
+//  - One card each round, made when the Awakening Phase effects fire (the Benefits step), when
+//    the player holds a rune. A relic is not a rune.
+//  - An unanswered card is dropped at Cleanup: nothing is discarded.
+
+export const TRADER_KIND = 'traderExchange';
+export const TRADER_MAX_BARRIER = 2;
+export const TRADER_BASIC_DICE = 3;
+
+type Slot = PrivatePlayerState['mats'][number];
+/** A held rune (an origin rune or the Any Rune), not a relic and not an augment. */
+const isRune = (slot: Slot): boolean =>
+	slot.hasRune && !slot.classId && slot.type !== 'relic' && slot.type !== 'augment' && (slot.type === 'rune' || !!slot.originId);
+
+export const ability: ClassAbility[] = [
+	{
+		on: 'awakeningPhase',
+		run(ctx) {
+			const { player, state } = ctx;
+			if (state.phase === 'cleanup') return; // the final-scoring pass of a finished game
+			if ((player.pendingDecisions ?? []).some((d) => d.kind === TRADER_KIND)) return;
+			const names = [...new Set(player.mats.filter(isRune).map((slot) => slot.name ?? 'Rune'))];
+			if (names.length === 0) return;
+			player.pendingDecisions = player.pendingDecisions ?? [];
+			player.pendingDecisions.push({
+				id: nextId(state.rng, 'dec'),
+				source: 'class',
+				kind: TRADER_KIND,
+				sourceLabel: 'Trader',
+				prompt: `Trader: you may discard 1 Rune to gain ${TRADER_MAX_BARRIER} Max Barrier or ${TRADER_BASIC_DICE} Basic Attack Dice.`,
+				options: [
+					{ id: 'keep', label: 'Keep my runes' },
+					...names.flatMap((name) => [
+						{ id: `barrier|${name}`, label: `Discard 1 ${name}: gain ${TRADER_MAX_BARRIER} Max Barrier` },
+						{ id: `dice|${name}`, label: `Discard 1 ${name}: gain ${TRADER_BASIC_DICE} Basic Attack Dice` }
+					])
+				]
+			});
+			ctx.log.push('Decision: Trader — discard 1 Rune for Max Barrier or Basic Attack Dice.');
+		}
+	}
+];
+
+export const decisions: ClassDecisions = {
+	traderExchange(ctx, optionId) {
+		const at = optionId.indexOf('|');
+		if (at < 0) return; // keep
+		const what = optionId.slice(0, at);
+		const name = optionId.slice(at + 1);
+		if (what !== 'barrier' && what !== 'dice') return;
+		const slot = ctx.player.mats.find((s) => isRune(s) && (s.name ?? 'Rune') === name);
+		if (!slot) {
+			ctx.log.push(`Trader: no ${name} to discard.`);
+			return;
+		}
+		slot.hasRune = false;
+		ctx.log.push(`Trader: discarded 1 ${name}.`);
+		if (what === 'barrier') runAction(ctx, { kind: 'gainMaxBarrier', amount: TRADER_MAX_BARRIER });
+		else runAction(ctx, { kind: 'gainAttackDice', tier: 'basic', amount: TRADER_BASIC_DICE });
+	}
+};

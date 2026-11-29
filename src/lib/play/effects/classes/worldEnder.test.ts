@@ -76,7 +76,7 @@ describe('Cultist: no point when corrupted', () => {
 		const log: string[] = [];
 		applyCorruptionEffects(p, log);
 		expect(p.victoryPoints).toBe(0);
-		expect(log).toContain('Cultist: corrupted — sacrifice 1 fewer spirit.');
+		expect(log).toContain('Cultist: corrupted — no spirits are sacrificed.');
 	});
 });
 

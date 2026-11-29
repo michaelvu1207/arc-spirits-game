@@ -127,11 +127,13 @@ describe('monsterDrawOne: replacing a card you hold', () => {
 		expect(card.hp).toBe(card.maxHp);
 	});
 
-	it('a plain keep leaves the held card and its damage alone', () => {
-		const { s: s0, heldId } = redHoldsDamaged();
-		const s = ok(s0, CATALOG, ACTORS.Red, KEEP);
+	it('a plain keep is refused while a card is held (the hand holds 1); the held card and its damage stay', () => {
+		const { s, heldId } = redHoldsDamaged();
+		const res = apply(s, CATALOG, ACTORS.Red, KEEP);
+		expect(res.ok).toBe(false);
+		if (!res.ok) expect(res.error.code).toBe('monster_hand_full');
 		const held = s.players.Red!.monsterHand!.find((c) => c.id === heldId)!;
-		expect(s.players.Red!.monsterHand).toHaveLength(2);
+		expect(s.players.Red!.monsterHand).toHaveLength(1);
 		expect(held.hp).toBe(held.maxHp - 3);
 	});
 
@@ -204,7 +206,13 @@ describe('monsterDrawOne: a full hand', () => {
 });
 
 describe('monsterDrawOne: what a player is offered and told', () => {
-	it('with room in the hand: keep, swap for each held card, or put back', () => {
+	it('an empty hand: keep or put back; a held card: swap it or put the drawn card back', () => {
+		const empty = ok(atAbyss(CATALOG), CATALOG, ACTORS.Red, DRAW1);
+		expect(agentLegalCommands(empty, 'Red', CATALOG).commands.filter((x) => x.type === 'keepMonsterCard')).toEqual([
+			{ type: 'keepMonsterCard', index: 0 },
+			{ type: 'keepMonsterCard', index: 0, returnToDeck: true }
+		]);
+		expect(labelFor({ type: 'keepMonsterCard', index: 0 }, empty, 'Red', CATALOG)).toMatch(/^Keep /);
 		let s = ok(ok(atAbyss(CATALOG), CATALOG, ACTORS.Red, DRAW2), CATALOG, ACTORS.Red, KEEP);
 		s = structuredClone(s);
 		s.players.Red!.monsterHand![0].hp -= 2;
@@ -212,14 +220,12 @@ describe('monsterDrawOne: what a player is offered and told', () => {
 		s = ok(s, CATALOG, ACTORS.Red, DRAW1);
 		const offered = agentLegalCommands(s, 'Red', CATALOG).commands.filter((x) => x.type === 'keepMonsterCard');
 		expect(offered).toEqual([
-			{ type: 'keepMonsterCard', index: 0 },
 			{ type: 'keepMonsterCard', index: 0, replaceHandIndex: 0 },
 			{ type: 'keepMonsterCard', index: 0, returnToDeck: true }
 		]);
 		const labels = offered.map((cmd) => labelFor(cmd, s, 'Red', CATALOG));
-		expect(labels[0]).toMatch(/^Keep /);
-		expect(labels[1]).toMatch(/goes back on top of its deck at full Barrier \(the 2 damage you did to it is lost\)/);
-		expect(labels[2]).toMatch(/back on top of its deck/);
+		expect(labels[0]).toMatch(/goes back on top of its deck at full Barrier \(the 2 damage you did to it is lost\)/);
+		expect(labels[1]).toMatch(/back on top of its deck/);
 	});
 
 	it('the rules text describes the one-card draw', () => {

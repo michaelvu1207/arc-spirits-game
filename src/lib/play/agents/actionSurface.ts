@@ -38,6 +38,7 @@ import { enumerateCandidates } from '../ml/actions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { isNavigationPowerRune } from '../navigationPowers';
 import { getPowerAutoCommand } from '../navigationPowerProgress';
+import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from '../rules';
 import { applyGameCommand } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
 import {
@@ -266,15 +267,15 @@ function monsterCardCommands(state: PublicGameState, seat: SeatColor): GameComma
 	if (reveal.length > 0 && me.pendingMonsterDraw?.maxCards === 1) {
 		const hand = me.monsterHand ?? [];
 		return [
-			...(hand.length < 3 ? [{ type: 'keepMonsterCard', index: 0 } as GameCommand] : []),
+			...(hand.length < MONSTER_HAND_LIMIT ? [{ type: 'keepMonsterCard', index: 0 } as GameCommand] : []),
 			...hand.map((_, replaceHandIndex): GameCommand => ({ type: 'keepMonsterCard', index: 0, replaceHandIndex })),
 			{ type: 'keepMonsterCard', index: 0, returnToDeck: true }
 		];
 	}
 	if (reveal.length > 0) return reveal.map((_, index) => ({ type: 'keepMonsterCard', index }));
 	const draws: GameCommand[] = ([1, 2, 3] as const).map((difficulty) => ({ type: 'drawMonsterCards', difficulty }));
-	// The permanent monster (when the game has one): take a copy instead of drawing from a deck.
-	if (state.permanentMonster) draws.push({ type: 'drawMonsterCards', difficulty: 1, permanent: true });
+	// The permanent monster (when the game has one and nobody holds it): take it instead of drawing from a deck.
+	if (state.permanentMonster && !permanentMonsterHolder(state)) draws.push({ type: 'drawMonsterCards', difficulty: 1, permanent: true });
 	return draws;
 }
 

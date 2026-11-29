@@ -1283,11 +1283,11 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 		expect(handler.check(handlerCtx(later, sp)).ok).toBe(false);
 	});
 
-	it('Keeper of the Twin Pyres: Water Runes pay as Fire Runes with an awakened Trader', () => {
+	it('Keeper of the Twin Pyres: Water Runes do not pay as Fire Runes, with or without a Trader (its old text is gone)', () => {
 		const sp = spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres');
 		const wayfinder = { ...spirit(2, 'wf', 'Trader', false), classes: { Trader: 1 } };
 		const player = makePlayer({ spirits: [sp, wayfinder], mats: [rune(1, { id: WATER_RUNE }), rune(2, { id: FIRE_RUNE })] });
-		expect(AWAKEN_HANDLERS[IDS.twinPyres].check(handlerCtx(player, sp)).ok).toBe(true);
+		expect(AWAKEN_HANDLERS[IDS.twinPyres].check(handlerCtx(player, sp)).ok).toBe(false);
 		const without = makePlayer({ spirits: [sp], mats: [rune(1, { id: WATER_RUNE }), rune(2, { id: FIRE_RUNE })] });
 		expect(AWAKEN_HANDLERS[IDS.twinPyres].check(handlerCtx(without, sp)).ok).toBe(false);
 	});
@@ -1846,8 +1846,8 @@ describe('Phase 6 coverage closure', () => {
 	});
 
 	it('the Phase-6 interaction classes are all accounted for', () => {
-		// Monster Hunter is encoded (extraAction); Mage gains its dice on its own awakening.
-		expect(CLASS_EFFECTS['Monster Hunter']).toBeDefined();
+		// Monster Hunter is a handler (extraAction only with the fewest VP); Mage gains its dice on its own awakening.
+		expect(HANDLER_CLASSES.has('Monster Hunter')).toBe(true);
 		expect(CLASS_EFFECTS['Nomad']).toBeDefined();
 		expect(MANUAL_CLASSES.has('Nomad')).toBe(false);
 		expect(HANDLER_CLASSES.has('Mage')).toBe(true);

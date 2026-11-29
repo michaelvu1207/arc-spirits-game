@@ -5,7 +5,7 @@
  * reducer.
  */
 import { describe, expect, it } from 'vitest';
-import { applyGameCommand, createLobbyState } from './runtime';
+import { applyGameCommand, buildSessionProjection, createLobbyState } from './runtime';
 import { advanceMonsterIfDefeated } from './combat';
 import { canApply } from './legality';
 import { agentLegalCommands } from './agents/actionSurface';
@@ -63,6 +63,10 @@ function atAbyss(catalog: PlayCatalog): PublicGameState {
 	return s;
 }
 const TAKE: GameCommand = { type: 'drawMonsterCards', difficulty: 1, permanent: true };
+/** Who holds the permanent monster, as every viewer of the room is told (a spectator here). */
+const heldBy = (s: PublicGameState) =>
+	buildSessionProjection(s, { displayName: 'Watcher', role: 'spectator', seatColor: null })
+		.permanentMonsterHeldBy;
 
 describe('permanent monster', () => {
 	const cat = catalogWith(true);
@@ -76,7 +80,7 @@ describe('permanent monster', () => {
 		expect((s.monsterDecks ?? []).map((d) => d.total)).toEqual([2, 1, 1]);
 	});
 
-	it('taking it puts a copy in the hand, uses the draw of the visit, and takes nothing from a deck', () => {
+	it('taking it puts the card in the hand, uses the draw of the visit, and takes nothing from a deck; it is one card', () => {
 		let s = atAbyss(cat);
 		s = ok(s, cat, ACTORS.Red, TAKE);
 		const red = s.players.Red!;
@@ -86,9 +90,40 @@ describe('permanent monster', () => {
 		// One draw per visit: neither a deck nor a second copy.
 		expect(apply(s, cat, ACTORS.Red, TAKE).ok).toBe(false);
 		expect(apply(s, cat, ACTORS.Red, { type: 'drawMonsterCards', difficulty: 1 }).ok).toBe(false);
-		// The other player can take a copy too.
+		// It is ONE card (Michael, 2026-11-28): while Red holds it, nobody else can take it.
+		const blue = apply(s, cat, ACTORS.Blue, TAKE);
+		expect(blue.ok).toBe(false);
+		if (!blue.ok) expect(blue.error.code).toBe('permanent_monster_taken');
+		expect(canApply(s, ACTORS.Blue as never, TAKE, cat)).toBe(false);
+		expect(agentLegalCommands(s, 'Blue', cat).commands).not.toContainEqual(TAKE);
+		expect(heldBy(s)).toBe('Red');
+	});
+
+	it('once the holder defeats it, it is back in the pool for the others', () => {
+		let s = atAbyss(cat);
+		expect(heldBy(s)).toBeUndefined();
+		s = ok(s, cat, ACTORS.Red, TAKE);
+		const red = s.players.Red!;
+		red.barrier = 10;
+		red.maxBarrier = 10;
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		s = ok(s, cat, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
+		expect(s.players.Red!.monsterHand).toHaveLength(0);
+		expect(heldBy(s)).toBeUndefined();
 		s = ok(s, cat, ACTORS.Blue, TAKE);
 		expect(s.players.Blue!.monsterHand?.map((c) => c.id)).toEqual(['perm']);
+		expect(s.players.Blue!.monsterHand![0].hp).toBe(s.players.Blue!.monsterHand![0].maxHp);
+	});
+
+	it('given up for a drawn card, it is back in the pool at once', () => {
+		let s = atAbyss(cat);
+		s = ok(s, cat, ACTORS.Red, TAKE);
+		s.players.Red!.monsterDrawRound = s.round - 1; // a later visit
+		s = ok(s, cat, ACTORS.Red, { type: 'drawMonsterCards', difficulty: 1 });
+		s = ok(s, cat, ACTORS.Red, { type: 'keepMonsterCard', index: 0, replaceHandIndex: 0 });
+		expect(s.players.Red!.monsterHand!.some((c) => c.permanent)).toBe(false);
+		expect(heldBy(s)).toBeUndefined();
+		expect(canApply(s, ACTORS.Blue as never, TAKE, cat)).not.toBe(false);
 	});
 
 	it('defeating it gives its reward; it is there again next time', () => {
@@ -112,11 +147,14 @@ describe('permanent monster', () => {
 		expect(canApply(s, ACTORS.Red as never, TAKE, cat)).not.toBe(false);
 	});
 
-	it('the hand limit of 3 applies', () => {
-		const s = atAbyss(cat);
-		const card = s.permanentMonster!;
-		s.players.Red!.monsterHand = [card, card, card].map((c) => ({ ...c }));
-		expect(apply(s, cat, ACTORS.Red, TAKE).ok).toBe(false);
+	it('the hand limit of 1 applies: a player who holds a deck card cannot take it', () => {
+		let s = atAbyss(cat);
+		s = ok(s, cat, ACTORS.Red, { type: 'drawMonsterCards', difficulty: 1 });
+		s = ok(s, cat, ACTORS.Red, { type: 'keepMonsterCard', index: 0 });
+		s.players.Red!.monsterDrawRound = s.round - 1; // a later visit
+		const res = apply(s, cat, ACTORS.Red, TAKE);
+		expect(res.ok).toBe(false);
+		if (!res.ok) expect(res.error.code).toBe('monster_hand_full');
 	});
 
 	it('empty decks do not end the game while there is a permanent monster', () => {

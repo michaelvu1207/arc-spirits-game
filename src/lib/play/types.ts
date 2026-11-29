@@ -252,14 +252,15 @@ export function spiritLimitFor(_statusLevel?: number): number {
  * negative (a seat at 0 VP pays too).
  * `opts.maxOwed`: caps what THIS corruption owes.
  * `opts.maxCount` (`SACRIFICE_MAX`, 4): the cost stops growing there, so the 5th and later
- * corruptions cost 4 like the 4th (Cultist's "1 fewer" comes off after that).
+ * corruptions cost 4 like the 4th (an awakened Cultist owes nothing at all).
  */
 export function setCorruptionDiscardObligation(
 	player: PrivatePlayerState,
 	reason?: string,
 	opts?: { wasFallen?: boolean; vpBelowZero?: boolean; maxOwed?: number; maxCount?: number }
 ): number {
-	// Cultist: "When you become Corrupted, sacrifice 1 fewer spirit …" (awakened Cultist only).
+	// Cultist: "When you become Corrupted, you sacrifice no spirits." (awakened Cultist only;
+	// Michael, 2026-11-28: no discard, and so no points lost for spirits that are missing).
 	const cultist = (player.spirits ?? []).some(
 		(spirit) => !spirit.isFaceDown && (spirit.classes?.['Cultist'] ?? 0) > 0
 	);
@@ -275,7 +276,7 @@ export function setCorruptionDiscardObligation(
 		}
 	}
 	const counted = Math.min(player.corruptionCount ?? 0, opts?.maxCount ?? Infinity);
-	let owed = Math.max(0, counted - (cultist ? 1 : 0));
+	let owed = cultist ? 0 : Math.max(0, counted);
 	// This corruption owes at most `maxOwed`.
 	if (opts?.maxOwed != null) owed = Math.min(owed, opts.maxOwed);
 	if (owed <= 0) return 0;
@@ -1064,6 +1065,12 @@ export interface PrivatePlayerState {
 	 * every combat and each one that hits is 1 initiative.
 	 */
 	extraInitiativeDice?: number;
+	/**
+	 * Witch: Victory Points taken off what this player gains this round (1 for each Witch that
+	 * followed it at Navigation Reveal). Applied when the round closes, never below the VP the
+	 * player had at the start of the round; cleared with the round.
+	 */
+	vpGainReductionThisRound?: number;
 	/** The side of the initiative die this player rolled in the last combat (1 to 12). */
 	initiativeRoll?: number;
 	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */
@@ -1315,6 +1322,9 @@ export interface SpectatorProjection {
 	monsterDecks?: MonsterDeckSummary[];
 	/** The permanent monster a player may take at the Abyss (absent when the game has none). */
 	permanentMonster?: MonsterState;
+	/** The seat that holds the permanent monster now: it is one card, so nobody else can take it
+	 *  until that player defeats it or gives it up (absent while it is in the pool). */
+	permanentMonsterHeldBy?: SeatColor;
 	combats: CombatState[];
 	winnerSeat: SeatColor | null;
 	/**
@@ -1492,7 +1502,7 @@ export type GameCommand =
 	// ── Combat: fight one monster card from your own hand ─────────────────
 	| { type: 'startCombat'; handIndex: number }
 	/** Draw (reveal) the top monster card of an Abyss difficulty deck. */
-	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take a copy of the permanent monster instead (difficulty is ignored). */ permanent?: boolean }
+	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean }
 	/**
 	 * Keep the revealed card (one card is revealed). `returnToDeck` puts the revealed card back on top
 	 * of its deck instead of keeping it; `replaceHandIndex` keeps it and puts that held card back on

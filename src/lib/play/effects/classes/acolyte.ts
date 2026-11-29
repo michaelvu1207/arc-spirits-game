@@ -1,8 +1,7 @@
 import type { ClassAbility } from './types';
 
-// Acolyte — "When you deal damage to a player, restore the same quantity of Barrier."
-// Engine-handled in the PvP exchange (`combat.ts` resolveEncounterCombat → afterStrike): after
-// each strike of this player's side, an awakened Acolyte who rolled damage restores the Barrier
-// the hit player lost (the largest loss among the hit players, at most the Acolyte's own rolled
-// damage), up to its Max Barrier. Monster combat is not affected.
+// Acolyte — "When you deal damage to a player, reduce incoming damage by the same quantity."
+// (Michael, 2026-11-28; it restored that much Barrier before.) Engine-handled in the PvP exchange
+// (`combat.ts` resolveEncounterCombat → strike): the hit on an awakened Acolyte's owner is reduced
+// by the damage that player deals in the exchange (its locked roll). Monster combat is not affected.
 export const ability: ClassAbility[] = [];

@@ -39,6 +39,7 @@ import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
 import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
+import { TRADER_KIND } from './effects/classes/trader';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
 import { advanceMonsterIfDefeated } from './combat';
 import {
@@ -166,6 +167,7 @@ function beginNavigation(state: PublicGameState): void {
 			// round's Awakening-Phase grants.
 			player.doubleRunes = false;
 			player.redrawAvailable = false;
+			player.vpGainReductionThisRound = 0;
 			player.becameTaintedThisRound = false;
 			player.becameCorruptThisRound = false;
 			player.becameFallenThisRound = false;
@@ -508,6 +510,9 @@ export function enterCleanup(state: PublicGameState, catalog?: PlayCatalog): voi
 		const player = state.players[seat];
 		if (!player) continue;
 		keepUnansweredRelicTools(player, []);
+		// Trader: an unanswered card discards nothing and is not carried into the next round.
+		if ((player.pendingDecisions ?? []).some((d) => d.kind === TRADER_KIND))
+			player.pendingDecisions = player.pendingDecisions.filter((d) => d.kind !== TRADER_KIND);
 		// A Cultivate card made after the Location step (rules `cultivateRuneOrRelic`,
 		// `masterBarrierChoice`) is not carried into the next round: unanswered, it gives its
 		// default reward now.
@@ -608,6 +613,14 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	for (const seat of state.activeSeats) {
 		const p = state.players[seat];
 		if (!p) continue;
+		// Witch: the player it followed gains 1 less VP this round (only out of VP gained this
+		// round; the last vpHistory point is the VP at the start of the round).
+		const tax = p.vpGainReductionThisRound ?? 0;
+		if (tax > 0) {
+			const gained = p.victoryPoints - ((p.vpHistory ?? []).at(-1) ?? 0);
+			p.victoryPoints -= Math.min(tax, Math.max(0, gained));
+			p.vpGainReductionThisRound = 0;
+		}
 		p.vpHistory = [...(p.vpHistory ?? []), p.victoryPoints];
 		// Spirit Augments are a place-this-round benefit; any still unplaced at the round
 		// boundary are forfeited so the placement prompt never carries into the next round.

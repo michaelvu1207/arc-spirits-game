@@ -20,13 +20,14 @@ import { applyGameCommand, monsterCardFromCatalog } from '../runtime';
 import { monsterBarrierLeft } from '../combat';
 import { canApply } from '../legality';
 import { buildMonsterRewards } from '../monsterRewards';
+import { MONSTER_HAND_LIMIT } from '../rules';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import type { GameCommand, MonsterState, PlayCatalog, PublicGameState, RuntimeBagEntry, SeatColor } from '../types';
 
 /** A drawn card must be at least this likely a kill before the bot reaches for a harder deck. */
 const LIKELY_KILL = 0.5;
 /** A player holds at most this many monster cards. */
-const MAX_HAND = 3;
+const MAX_HAND = MONSTER_HAND_LIMIT;
 /** draw → keep is two steps; the cap only guards against a reducer surprise. */
 const MAX_CARD_STEPS = 4;
 
@@ -200,13 +201,31 @@ export function nextMonsterCardCommand(
 
 	const reveal = player.pendingMonsterDraw?.cards ?? [];
 	if (reveal.length > 0) {
-		const keep: GameCommand = { type: 'keepMonsterCard', index: bestMonsterCardIndex(state, seat, catalog, reveal) };
-		return legal(keep) ? keep : null;
+		const index = bestMonsterCardIndex(state, seat, catalog, reveal);
+		const keep: GameCommand = { type: 'keepMonsterCard', index };
+		if (legal(keep)) return keep;
+		// A full hand: the revealed card takes the place of the held card it beats (the damage on
+		// that card is lost; its score is of the Barrier it has left), else it goes back on its deck.
+		const revealedScore = scoreCard(state, seat, catalog, reveal[index]);
+		const held = player.monsterHand ?? [];
+		let worst: { handIndex: number; score: CardScore } | null = null;
+		for (let handIndex = 0; handIndex < held.length; handIndex++) {
+			if (!isLiveMonster(held[handIndex])) continue;
+			const score = scoreCard(state, seat, catalog, held[handIndex]);
+			if (!worst || compareScores(score, worst.score) > 0) worst = { handIndex, score };
+		}
+		if (worst && compareScores(revealedScore, worst.score) < 0) {
+			const swap: GameCommand = { type: 'keepMonsterCard', index, replaceHandIndex: worst.handIndex };
+			if (legal(swap)) return swap;
+		}
+		const back: GameCommand = { type: 'keepMonsterCard', index, returnToDeck: true };
+		return legal(back) ? back : null;
 	}
 
-	// Draw only while the hand has room and holds no likely kill (an empty hand always draws).
+	// Draw only while the hand holds no likely kill (an empty hand always draws). A full hand
+	// (MAX_HAND cards) may still draw from a deck: the drawn card can take a held card's place.
 	const hand = player.monsterHand ?? [];
-	if (hand.length >= MAX_HAND) return null;
+	if (hand.length > MAX_HAND) return null;
 	if ((bestHandMonster(state, seat, catalog)?.score.killProbability ?? 0) >= LIKELY_KILL) return null;
 
 	const drawable = ([1, 2, 3] as const).filter((difficulty) =>

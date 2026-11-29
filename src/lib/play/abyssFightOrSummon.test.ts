@@ -163,7 +163,10 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).toContain('without battling it. This uses a battle action.');
 		expect(brief).not.toContain('ONLY a monster reward');
 		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
-		expect(brief).toContain('You have 1 extra battle action each round.');
+		// Since 2026-11-28 only while it has the fewest Victory Points (Michael: "their ability only
+		// applies if they have the least victory points").
+		expect(brief).toContain('While you have the fewest Victory Points, you have 1 extra battle action each round.');
+		expect(brief).toContain('in a round where no other player has fewer Victory Points at Navigation Reveal');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});
 });

@@ -36,6 +36,7 @@ import type {
 } from './types';
 import { ABYSS_SUMMON_USED, buildLocationInteractions, isAbyssSummonRow, matchRewardCost, monsterFightsLeft } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
+import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { navigationPowerBlockers } from './navigationPowerEffects';
 
@@ -210,10 +211,10 @@ export function canApply(
 				me.navigationDestination === 'Arcane Abyss' &&
 				!me.pendingMonsterDraw?.cards.length &&
 				// A full hand may still draw from a deck (the card can replace a held one).
-				((me.monsterHand?.length ?? 0) < 3 || !command.permanent) &&
+				((me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT || !command.permanent) &&
 				me.monsterDrawRound !== state.round &&
 				(command.permanent
-					? (catalog?.monsters ?? []).some((m) => m.permanent)
+					? (catalog?.monsters ?? []).some((m) => m.permanent) && !permanentMonsterHolder(state)
 					: state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty) &&
 						!(actor.seatColor && abyssDrawBlockedBy(catalog, state, actor.seatColor)))
 			);
@@ -224,7 +225,7 @@ export function canApply(
 			if (!me || me.navigationDestination !== 'Arcane Abyss' || !me.pendingMonsterDraw || !Number.isInteger(command.index) || command.index < 0 || command.index >= me.pendingMonsterDraw.cards.length) return false;
 			if (command.returnToDeck) return true;
 			if (command.replaceHandIndex !== undefined) return Number.isInteger(command.replaceHandIndex) && !!me.monsterHand?.[command.replaceHandIndex];
-			return (me.monsterHand?.length ?? 0) < 3;
+			return (me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT;
 		}
 		case 'resolveMonsterReward': {
 			if (!active || state.phase !== 'location') return false;

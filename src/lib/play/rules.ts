@@ -6,7 +6,7 @@
  * full and only game"). A rule is changed by changing the code and the game data. How the rules of
  * November 2026 came about, switch by switch, is kept in docs/rules-history-2026-11.md.
  */
-import { VP_TO_WIN, type DiceTier } from './types';
+import { VP_TO_WIN, type DiceTier, type SeatColor } from './types';
 
 /** Victory Points that win the game. */
 export { VP_TO_WIN };
@@ -60,4 +60,27 @@ export function difficulty3Restore(difficulty: number | undefined): number {
 /** Whether an Evil player may attack Good players at this destination: at every location, the Arcane Abyss too. */
 export function pvpAllowedAt(dest: string | null | undefined): boolean {
 	return !!dest;
+}
+
+/**
+ * Monster cards a player may hold (Michael, 2026-11-28: "the amount of monsters a player can hold
+ * should be 1 monster only"; it was 3). A player who holds a card may still draw from a deck: the
+ * drawn card can take the held card's place, or go back on top of its deck.
+ */
+export const MONSTER_HAND_LIMIT = 1;
+
+/**
+ * The permanent monster (the Abyss Lurker) is ONE card (Michael, 2026-11-28: "the lurker should be
+ * 1 monster card that once taken by one player, its gone from the pool. then one the player kills
+ * it, it can go back"). The seat that holds it now, or null when it is in the pool. It is back in
+ * the pool as soon as it leaves that hand: defeated, or given up for a drawn card.
+ */
+export function permanentMonsterHolder(state: {
+	activeSeats?: readonly SeatColor[];
+	players: Partial<Record<SeatColor, { monsterHand?: { permanent?: boolean }[] } | undefined>>;
+}): SeatColor | null {
+	for (const seat of state.activeSeats ?? []) {
+		if (state.players[seat]?.monsterHand?.some((card) => card.permanent === true)) return seat;
+	}
+	return null;
 }

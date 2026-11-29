@@ -184,7 +184,7 @@ describe('monster-card autopilot', () => {
 		expect(planMonsterCardCommands(navigating, 'Red', CATALOG)).toEqual([]);
 	});
 
-	it('draws only while the hand has room and holds no likely kill', () => {
+	it('draws only while the hand holds no likely kill; the one held card can be swapped', () => {
 		// A likely kill in hand → fight it, no draw.
 		const holding = redAt('Arcane Abyss');
 		holding.players.Red!.monsterHand = [card(MONSTERS.d1Weak)];
@@ -197,7 +197,23 @@ describe('monster-card autopilot', () => {
 		stuck.players.Red!.actionsUsedThisRound = ['combat'];
 		expect(nextMonsterCardCommand(stuck, 'Red', CATALOG)).toEqual({ type: 'drawMonsterCards', difficulty: 1 });
 
-		// A full hand (3 cards) never draws.
+		// The hand holds 1 card (rules.ts MONSTER_HAND_LIMIT), so the drawn card can only take the
+		// held card's place: a likelier kill is swapped in (the old card goes back on its deck).
+		expect(planMonsterCardCommands(stuck, 'Red', CATALOG).slice(0, 2)).toEqual([
+			{ type: 'drawMonsterCards', difficulty: 1 },
+			{ type: 'keepMonsterCard', index: 0, replaceHandIndex: 0 }
+		]);
+		// A drawn card that is no better goes back on top of its deck.
+		const worse = redAt('Arcane Abyss');
+		setDeck(worse, [MONSTERS.d3]);
+		worse.players.Red!.monsterHand = [card(MONSTERS.d3)];
+		worse.players.Red!.monsterHand[0].hp = 5;
+		worse.players.Red!.actionsUsedThisRound = ['combat'];
+		expect(planMonsterCardCommands(worse, 'Red', CATALOG)).toEqual([
+			{ type: 'drawMonsterCards', difficulty: 3 },
+			{ type: 'keepMonsterCard', index: 0, returnToDeck: true }
+		]);
+		// A hand above the limit (a game that started under the old rule) does not draw.
 		const full = redAt('Arcane Abyss');
 		full.players.Red!.monsterHand = [card(MONSTERS.d3), card(MONSTERS.d3), card(MONSTERS.d3)];
 		expect(planMonsterCardCommands(full, 'Red', CATALOG)).toEqual([]);

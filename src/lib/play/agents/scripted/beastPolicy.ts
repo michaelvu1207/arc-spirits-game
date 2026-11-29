@@ -435,7 +435,7 @@ export function beastSituation(
 		overkillMaxBarrier: (counts['Battle Adept'] ?? 0) * overkill.amount,
 		overkillAt: overkill.at,
 		deckTypes,
-		lurker: view.permanentMonster
+		lurker: view.permanentMonster && !view.permanentMonsterHeldBy
 			? planCard({ ...view.permanentMonster, hp: view.permanentMonster.maxHp }, reduction, params)
 			: null,
 		summonBeast: summonBeast(view, catalog, sizes.draw - 1, sizes.pick),
@@ -823,10 +823,26 @@ function scoreAction(
 		case 'keepMonsterCard': {
 			const card = s.me.pendingMonsterDraw?.cards?.[c.index];
 			if (!card) return { score: 1, why: 'keep' };
-			const st = cloneState(s.state);
-			applyAbyss(st, s.rules, planCard(card, 0, s.params), currentMods(s));
-			const v = after(s, st);
-			return { score: 1000 + v, why: `keep ${card.name} (${(v - baseValue(s)).toFixed(2)})` };
+			const worth = (m: MonsterState) => {
+				const st = cloneState(s.state);
+				applyAbyss(st, s.rules, planCard(m, 0, s.params), currentMods(s));
+				return after(s, st);
+			};
+			const v = worth(card);
+			// The hand holds 1 card (rules.ts MONSTER_HAND_LIMIT): with a held card the drawn card
+			// either takes its place (the held card and the damage on it are lost) or goes back.
+			const held = s.me.monsterHand ?? [];
+			if (c.returnToDeck) {
+				const keepHand = held.length > 0 ? Math.max(...held.map(worth)) : baseValue(s);
+				return { score: 1000 + keepHand + 0.001, why: `put ${card.name} back (${(keepHand - baseValue(s)).toFixed(2)} in hand)` };
+			}
+			if (c.replaceHandIndex !== undefined) {
+				const old = held[c.replaceHandIndex];
+				const others = held.filter((m) => m !== old).map(worth);
+				const swapped = Math.max(v, ...others);
+				return { score: 1000 + swapped, why: `swap ${old?.name ?? 'a card'} for ${card.name} (${(swapped - baseValue(s)).toFixed(2)})` };
+			}
+			return { score: 1000 + v + 0.002, why: `keep ${card.name} (${(v - baseValue(s)).toFixed(2)})` };
 		}
 		case 'startCombat':
 			return scoreFight(s, c.handIndex);

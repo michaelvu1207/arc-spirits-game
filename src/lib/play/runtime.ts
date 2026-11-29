@@ -12,7 +12,14 @@ import { SEAT_COLORS, SPIRIT_WORLD_LOCATIONS, ALL_DESTINATIONS, RUNE_CARRY_LIMIT
 import { createRng, hashString, nextId, nextInt, type RngState } from './rng';
 import { applySpiritWorldReward, rewardEntries, type SpiritWorldRewardId } from './spiritWorldRewards';
 import { hashGameState } from './stateHash';
-import { CURSED_SPIRIT_DICE_TIER, difficulty3Restore, pvpAllowedAt, SACRIFICE_MAX } from './rules';
+import {
+	CURSED_SPIRIT_DICE_TIER,
+	difficulty3Restore,
+	MONSTER_HAND_LIMIT,
+	permanentMonsterHolder,
+	pvpAllowedAt,
+	SACRIFICE_MAX
+} from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
 import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
@@ -3367,13 +3374,16 @@ function reduceCommand(
 			if (active.player.pendingMonsterDraw?.cards.length) return failure('monster_draw_pending', 'Keep one of the revealed monster cards first.');
 			// A full hand may still draw from a deck (the card can replace a held one).
 			const swapDraw = !command.permanent;
-			if ((active.player.monsterHand?.length ?? 0) >= 3 && !swapDraw) return failure('monster_hand_full', 'Your hand is full (3/3). Defeat a monster card before you draw again.');
+			if ((active.player.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT && !swapDraw) return failure('monster_hand_full', `Your hand is full (${active.player.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT}). Defeat your monster card first.`);
 			if (active.player.monsterDrawRound === state.round) return failure('monster_draw_used', 'You already drew monster cards this visit.');
 			if (command.permanent) {
-				// The permanent monster: a copy goes straight into the hand (no reveal, nothing leaves
-				// a deck). It is the draw of this visit.
+				// The permanent monster is ONE card: it goes straight into the hand (no reveal, nothing
+				// leaves a deck) and nobody else can take it until it leaves that hand (rules.ts
+				// permanentMonsterHolder). It is the draw of this visit.
 				const permanent = permanentMonsterOf(catalog);
 				if (!permanent) return failure('no_permanent_monster', 'This game has no permanent monster.');
+				const holder = permanentMonsterHolder(state);
+				if (holder) return failure('permanent_monster_taken', `${permanent.name} is in ${holder}'s hand. It comes back when ${holder} defeats it.`);
 				active.player.monsterHand ??= [];
 				active.player.monsterHand.push(monsterCardFromCatalog(permanent, catalog));
 				state.permanentMonster ??= monsterCardFromCatalog(permanent, catalog);
@@ -3406,9 +3416,9 @@ function reduceCommand(
 				const old = active.player.monsterHand[command.replaceHandIndex];
 				if (!Number.isInteger(command.replaceHandIndex) || !old) return failure('monster_card_invalid', 'Choose one of the monster cards you hold to put back.');
 				active.player.monsterHand = active.player.monsterHand.filter((card) => card !== old);
-				// The held card goes back on top of its own deck with all damage gone; a copy of the permanent monster just leaves.
+				// The held card goes back on top of its own deck with all damage gone; the permanent monster goes back to the pool.
 				if (!old.permanent) returnMonsterCardToTop(state, old);
-			} else if (active.player.monsterHand.length >= 3) return failure('monster_hand_full', 'Your monster hand is full: put one of your cards back, or put the revealed card back.');
+			} else if (active.player.monsterHand.length >= MONSTER_HAND_LIMIT) return failure('monster_hand_full', 'Your monster hand is full: put one of your cards back, or put the revealed card back.');
 			active.player.monsterHand.push(revealed);
 			for (const [index, card] of pending.cards.entries()) if (index !== command.index) returnMonsterCardToTop(state, card);
 			active.player.pendingMonsterDraw = null;
@@ -3784,6 +3794,7 @@ export function buildSessionProjection(
 			count: state.bags.monsters.contents.filter((entry) => entry.difficulty === deck.difficulty).length
 		})),
 		...(state.permanentMonster ? { permanentMonster: structuredClone(state.permanentMonster) } : {}),
+		...(permanentMonsterHolder(state) ? { permanentMonsterHeldBy: permanentMonsterHolder(state)! } : {}),
 		combats: structuredClone(state.combats),
 		winnerSeat: state.winnerSeat,
 		...(startGate

@@ -53,12 +53,13 @@ export interface MatMatchResult {
 }
 
 /**
- * Trader: "You may pay your runes as runes of any type." True when the player has an
- * awakened Trader; every held rune (each base rune, any origin) then pays like a wild rune.
- * Relics stay relics.
+ * "You may pay your runes as runes of any type": every held rune then pays like a wild rune.
+ * It was the Trader's text until 2026-11-28 (the Trader now trades a rune for Max Barrier or
+ * Basic Attack Dice), and no class gives it any more, so this is always false. The `runesWild`
+ * option of the cost matchers is kept for a later text of this kind.
  */
-export function runesAreWild(player: { spirits?: { isFaceDown?: boolean; classes?: Record<string, number> }[] }): boolean {
-	return (player.spirits ?? []).some((s) => !s.isFaceDown && (s.classes?.['Trader'] ?? 0) > 0);
+export function runesAreWild(_player: { spirits?: { isFaceDown?: boolean; classes?: Record<string, number> }[] }): boolean {
+	return false;
 }
 
 /** A mat slot is spendable iff it actually holds a mat. */

@@ -86,9 +86,11 @@ describe('the players at the Abyss draw fewest points first', () => {
 		let s = atAbyss(CATALOG);
 		s = ok(s, CATALOG, ACTORS.Blue, LURK);
 		expect(s.players.Blue!.monsterHand?.map((c) => c.name)).toEqual(['Abyss Lurker']);
-		// Red takes it too: Red has used the draw of the visit and no longer holds anyone back.
-		s = ok(s, CATALOG, ACTORS.Red, LURK);
-		expect(abyssDrawBlockedBy(CATALOG, s, 'Blue')).toBeNull();
+		// It is one card: Red cannot take it while Blue holds it, and still draws from the decks first.
+		const again = apply(s, CATALOG, ACTORS.Red, LURK);
+		expect(again.ok).toBe(false);
+		if (!again.ok) expect(again.error.code).toBe('permanent_monster_taken');
+		expect(apply(s, CATALOG, ACTORS.Red, DRAW).ok).toBe(true);
 	});
 	it('fewer points at the start of the round draws first; a later round starts the tie one seat on', () => {
 		const s = atAbyss(CATALOG);

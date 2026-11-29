@@ -296,6 +296,83 @@ describe('P5 onNavigate fires on reveal', () => {
 	});
 });
 
+describe('Witch: follow the player with the most VP (Michael, 2026-11-28)', () => {
+	const follow = (state: PublicGameState): PublicGameState => {
+		const card = state.players.Red!.pendingDecisions.find((d) => d.kind === 'witchFollow')!;
+		return apply(state, RED, { type: 'resolveDecision', decisionId: card.id, optionId: 'follow|Blue' });
+	};
+
+	test('the card comes at Navigation Reveal; following moves the owner and takes 1 VP off the round of that player', () => {
+		let state = startedGame();
+		giveSpirit(state, 'Red', { Witch: 1 });
+		state.players.Blue!.victoryPoints = 2;
+		state = lockBoth(state);
+		const blueAt = state.players.Blue!.navigationDestination;
+		expect(state.players.Red!.navigationDestination).not.toBe(blueAt);
+		state = follow(state);
+		expect(state.players.Red!.navigationDestination).toBe(blueAt);
+		// Blue gains 3 VP during the round: 1 of them is taken off when the round closes.
+		state.players.Blue!.victoryPoints += 3;
+		state = toCleanup(state);
+		expect(state.round).toBe(2);
+		expect(state.players.Blue!.victoryPoints).toBe(4);
+		expect(state.players.Blue!.vpHistory.at(-1)).toBe(4);
+		expect(state.players.Blue!.vpGainReductionThisRound ?? 0).toBe(0);
+	});
+
+	test('a player who gains no VP that round loses none', () => {
+		let state = startedGame();
+		giveSpirit(state, 'Red', { Witch: 1 });
+		state.players.Blue!.victoryPoints = 2;
+		state.players.Blue!.vpHistory = [2];
+		state = lockBoth(state);
+		state = follow(state);
+		state = toCleanup(state);
+		expect(state.players.Blue!.victoryPoints).toBe(2);
+	});
+
+	test('an unanswered card ends at the Benefits step: no move, no VP taken', () => {
+		let state = startedGame();
+		giveSpirit(state, 'Red', { Witch: 1 });
+		state.players.Blue!.victoryPoints = 2;
+		state = lockBoth(state);
+		state.players.Blue!.victoryPoints += 3;
+		state = toCleanup(state);
+		expect(state.round).toBe(2);
+		expect(state.players.Blue!.victoryPoints).toBe(5);
+		expect(state.players.Red!.pendingDecisions.some((d) => d.kind === 'witchFollow')).toBe(false);
+	});
+});
+
+describe('Trader: the Awakening Phase card (Michael, 2026-11-28)', () => {
+	test('the card holds the Awakening step; unanswered at Cleanup it is dropped and no rune is discarded', () => {
+		let state = startedGame();
+		giveSpirit(state, 'Red', { Trader: 1 });
+		state.players.Red!.mats = [{ slotIndex: 1, hasRune: true, id: 'r', name: 'Fire Rune', type: 'rune', originId: 'o1' }];
+		state = lockBoth(state);
+		state = toCleanup(state);
+		expect(state.phase).toBe('awakening');
+		const card = state.players.Red!.pendingDecisions.find((d) => d.kind === 'traderExchange')!;
+		expect(card.options.map((o) => o.id)).toEqual(['keep', 'barrier|Fire Rune', 'dice|Fire Rune']);
+		const before = state.players.Red!.maxBarrier;
+		state = apply(state, RED, { type: 'resolveDecision', decisionId: card.id, optionId: 'barrier|Fire Rune' });
+		expect(state.players.Red!.maxBarrier).toBe(before + 2);
+		expect(state.players.Red!.mats.filter((m) => m.hasRune)).toHaveLength(0);
+	});
+
+	test('a forced advance drops the unanswered card at Cleanup', () => {
+		let state = startedGame();
+		giveSpirit(state, 'Red', { Trader: 1 });
+		state.players.Red!.mats = [{ slotIndex: 1, hasRune: true, id: 'r', name: 'Fire Rune', type: 'rune', originId: 'o1' }];
+		state = lockBoth(state);
+		state = toCleanup(state);
+		expect(state.phase).toBe('awakening');
+		state = apply(state, RED, { type: 'forceAdvancePhase' });
+		expect(state.players.Red!.pendingDecisions.some((d) => d.kind === 'traderExchange')).toBe(false);
+		expect(state.players.Red!.mats.filter((m) => m.hasRune)).toHaveLength(1);
+	});
+});
+
 describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 	test('Relic Sentinel has no Benefits VP claim (November 2026 text: relic guard only)', () => {
 		let state = startedGame();

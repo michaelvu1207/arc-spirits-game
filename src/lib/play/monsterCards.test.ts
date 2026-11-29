@@ -284,22 +284,19 @@ describe('keepMonsterCard', () => {
 		expect(rejectCode(s, RED, { type: 'keepMonsterCard', index: -1 })).toBe('monster_card_invalid');
 	});
 
-	test('the hand holds at most 3 cards: with a full hand the revealed card replaces a held one', () => {
+	test('the hand holds 1 card: with a held card the revealed card can only replace it', () => {
 		let s = toLocation(started(), 'Arcane Abyss', 'Mountain Region');
-		for (let round = 0; round < 3; round++) {
-			s = run(s, RED, { type: 'drawMonsterCards', difficulty: 1 });
-			s = run(s, RED, { type: 'keepMonsterCard', index: 0 });
-			s = toLocation(finishRound(s), 'Arcane Abyss', 'Mountain Region');
-		}
-		expect(hand(s, 'Red')).toHaveLength(3);
-		// A full hand may still draw, but the card only goes in the hand in place of a held one.
+		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 1 });
+		s = run(s, RED, { type: 'keepMonsterCard', index: 0 });
+		s = toLocation(finishRound(s), 'Arcane Abyss', 'Mountain Region');
+		expect(hand(s, 'Red')).toHaveLength(1);
+		// A full hand may still draw, but the card only goes in the hand in place of the held one.
 		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 2 });
 		const [revealed] = seat(s, 'Red').pendingMonsterDraw!.cards;
 		expect(rejectCode(s, RED, { type: 'keepMonsterCard', index: 0 })).toBe('monster_hand_full');
-		const before = hand(s, 'Red').map((c) => c.id);
 		const replaced = hand(s, 'Red')[0];
 		s = run(s, RED, { type: 'keepMonsterCard', index: 0, replaceHandIndex: 0 });
-		expect(hand(s, 'Red').map((c) => c.id)).toEqual([...before.slice(1), revealed.id]);
+		expect(hand(s, 'Red').map((c) => c.id)).toEqual([revealed.id]);
 		// The replaced card goes back on top of its own deck at full Barrier.
 		expect(s.bags.monsters.contents[0]).toMatchObject({ id: replaced.id, difficulty: 1, barrier: replaced.maxHp });
 	});
@@ -315,10 +312,13 @@ describe('keepMonsterCard', () => {
 describe('startCombat: fight a monster card from your hand', () => {
 	test('fights the card at handIndex; a non-kill leaves the damage on that card, and it stays in the hand', () => {
 		let s = toLocation(started());
-		// Red already holds d3-b from an earlier visit, then draws a Difficulty 2 card this visit.
-		const held = dealTestMonster(s, 'Red', CATALOG, { catalogId: 'd3-b' });
+		// Red draws a Difficulty 2 card this visit and also holds d3-b (two cards: a hand from a game
+		// that started before the limit of 1; the fight is by hand index either way).
 		s = drawMonsterViaCommands(s, RED, CATALOG, { difficulty: 2 });
-		const drawnId = hand(s, 'Red')[1].id;
+		const drawn = hand(s, 'Red')[0];
+		const held = dealTestMonster(s, 'Red', CATALOG, { catalogId: 'd3-b' });
+		s.players.Red!.monsterHand = [held, drawn];
+		const drawnId = drawn.id;
 		expect(hand(s, 'Red').map((c) => c.id)).toEqual(['d3-b', drawnId]);
 
 		s.players.Red!.attackDice = exaltedDice(1); // 1–2 damage: never defeats a Barrier 4+ card
@@ -356,8 +356,9 @@ describe('startCombat: fight a monster card from your hand', () => {
 		expect(hand(s, 'Red')[0].hp).toBe(Math.min(drawn.maxHp, drawn.maxHp - 6 - dealt + 5));
 		// A Difficulty 1 or 2 card has no such ability.
 		s = toLocation(finishRound(s), 'Arcane Abyss', 'Mountain Region');
+		s.players.Red!.monsterHand = [];
 		s = drawMonsterViaCommands(s, RED, CATALOG, { difficulty: 2 });
-		expect(hand(s, 'Red')[1].restoreAfterCombat).toBeUndefined();
+		expect(hand(s, 'Red')[0].restoreAfterCombat).toBeUndefined();
 	});
 
 	test('a kill removes the card from the hand and opens a claim of every reward on it', () => {
@@ -465,8 +466,11 @@ describe('startCombat: fight a monster card from your hand', () => {
 		dealTestMonster(s, 'Red', CATALOG, { catalogId: 'd3-b' });
 		s.players.Red!.attackDice = arcaneDice(1);
 		s = run(s, RED, { type: 'startCombat', handIndex: 0 });
-		s = drawMonsterViaCommands(s, RED, CATALOG, { difficulty: 1 });
-		expect(hand(s, 'Red')).toHaveLength(2);
+		// The hand holds 1 card, so the drawn card takes the place of the card just fought.
+		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 1 });
+		const [revealed] = seat(s, 'Red').pendingMonsterDraw!.cards;
+		s = run(s, RED, { type: 'keepMonsterCard', index: 0, replaceHandIndex: 0 });
+		expect(hand(s, 'Red').map((c) => c.id)).toEqual([revealed.id]);
 		expect(seat(s, 'Red').monsterDrawRound).toBe(s.round);
 	});
 });

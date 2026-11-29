@@ -3,8 +3,8 @@
  * status step up). Called at both corruption sites (`combat.ts` takeDamage and the runtime
  * `adjustStatus`), right after the corruption count goes up. A corruption while already Fallen
  * counts too.
- *  - Cultist: "When you become Corrupted, sacrifice 1 fewer spirit." No point (Michael,
- *    2026-11-18). The log line is here; the smaller sacrifice is in
+ *  - Cultist: "When you become Corrupted, you sacrifice no spirits." (Michael, 2026-11-28; it was
+ *    1 fewer.) The log line is here; the sacrifice itself is skipped in
  *    `setCorruptionDiscardObligation` (types.ts).
  *  - Night Witch awaken ("Become Corrupted while Fallen."): progress flag when the player was
  *    already Fallen before this corruption (`wasFallen`).
@@ -19,7 +19,7 @@ export function applyCorruptionEffects(
 	opts: { wasFallen?: boolean; catalog?: unknown } = {}
 ): void {
 	if (hasAwakenedClass(player, 'Cultist')) {
-		log?.push('Cultist: corrupted — sacrifice 1 fewer spirit.');
+		log?.push('Cultist: corrupted — no spirits are sacrificed.');
 	}
 	if (opts.wasFallen) {
 		recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.nightWitch, AWAKEN_PROGRESS_KEYS.nightWitch);

@@ -244,7 +244,7 @@ describe('Feral — "When an Evil player or a monster attacks you, your side gai
 	});
 });
 
-describe('Trader — "You may pay your runes as runes of any type."', () => {
+describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."', () => {
 	const catalog: PlayCatalog = {
 		guardians: [],
 		classes: [],
@@ -274,18 +274,65 @@ describe('Trader — "You may pay your runes as runes of any type."', () => {
 		const ctx = buildEffectContext({ state: makeState(player), seat: 'Red', player, trigger: 'awakening', log: [], traitCount: 0, catalog });
 		return checkAwakenCondition(ctx, { spirit: target }).ok;
 	};
-	it('a Water Rune pays a Fire Rune cost with an awakened Trader', () => {
-		expect(check({ Trader: 1 })).toBe(true);
-	});
-	it('without Trader the Water Rune does not pay it', () => {
+	it('the old text is gone: a Water or Mountain Rune does not pay a Fire Rune cost, with or without Trader', () => {
+		expect(check({ Trader: 1 })).toBe(false);
 		expect(check({ Fighter: 1 })).toBe(false);
-	});
-	it('any rune pays now, not only Water Runes (a Mountain Rune pays a Fire Rune cost)', () => {
 		const mountain = rune(2, MOUNTAIN_RUNE, 'Mountain Rune', MOUNTAIN_ORIGIN);
-		expect(check({ Trader: 1 }, mountain)).toBe(true);
-		expect(check({ Fighter: 1 }, mountain)).toBe(false);
+		expect(check({ Trader: 1 }, mountain)).toBe(false);
 	});
-	it('a relic tool (a named relic) does not pay a rune cost with Trader', () => {
+	const holding = (...mats: MatSlotSnapshot[]) => fire({ Trader: 1 }, 'awakeningPhase', { player: { mats, maxBarrier: 4, barrier: 4 } });
+	const trade = (state: PublicGameState, player: PrivatePlayerState, optionId: string) => {
+		const log: string[] = [];
+		const ctx = buildEffectContext({ state, seat: 'Red', player, trigger: 'awakeningPhase', log, traitCount: 0 });
+		DECISION_RESOLVERS.traderExchange(ctx, optionId);
+		return log;
+	};
+	it('the Awakening Phase makes one card: keep, or discard a held rune for either reward', () => {
+		const { player } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN), rune(2, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN), rune(3, WATER_RUNE, 'Water Rune', WATER_ORIGIN));
+		expect(player.pendingDecisions).toHaveLength(1);
+		const card = player.pendingDecisions[0];
+		expect(card.kind).toBe('traderExchange');
+		expect(card.options).toEqual([
+			{ id: 'keep', label: 'Keep my runes' },
+			{ id: 'barrier|Fire Rune', label: 'Discard 1 Fire Rune: gain 2 Max Barrier' },
+			{ id: 'dice|Fire Rune', label: 'Discard 1 Fire Rune: gain 3 Basic Attack Dice' },
+			{ id: 'barrier|Water Rune', label: 'Discard 1 Water Rune: gain 2 Max Barrier' },
+			{ id: 'dice|Water Rune', label: 'Discard 1 Water Rune: gain 3 Basic Attack Dice' }
+		]);
+	});
+	it('1 rune for 2 Max Barrier', () => {
+		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN), rune(2, WATER_RUNE, 'Water Rune', WATER_ORIGIN));
+		const log = trade(state, player, 'barrier|Water Rune');
+		expect(player.maxBarrier).toBe(6);
+		expect(player.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Fire Rune']);
+		expect(player.attackDice).toHaveLength(0);
+		expect(log[0]).toBe('Trader: discarded 1 Water Rune.');
+	});
+	it('1 rune for 3 Basic Attack Dice', () => {
+		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN));
+		trade(state, player, 'dice|Fire Rune');
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic', 'basic']);
+		expect(player.maxBarrier).toBe(4);
+		expect(player.mats.filter((m) => m.hasRune)).toHaveLength(0);
+	});
+	it('"keep" discards nothing; one rune is discarded, not every rune of that name', () => {
+		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN), rune(2, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN));
+		trade(state, player, 'keep');
+		expect(player.mats.filter((m) => m.hasRune)).toHaveLength(2);
+		trade(state, player, 'barrier|Fire Rune');
+		expect(player.mats.filter((m) => m.hasRune)).toHaveLength(1);
+	});
+	it('no card without a rune (a relic is not a rune), with a face-down Trader, or twice in a round', () => {
+		expect(holding().player.pendingDecisions).toEqual([]);
+		expect(holding(relicTool(1, 'relic-x', 'Some Relic')).player.pendingDecisions).toEqual([]);
+		const down = makePlayer({ spirits: [spirit(1, { Trader: 1 }, { faceDown: true })], mats: [rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN)] });
+		applyTrigger(makeState(down), 'Red', 'awakeningPhase', []);
+		expect(down.pendingDecisions).toEqual([]);
+		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN));
+		applyTrigger(state, 'Red', 'awakeningPhase', []);
+		expect(player.pendingDecisions).toHaveLength(1);
+	});
+	it('a relic tool (a named relic) does not pay a rune cost', () => {
 		expect(check({ Trader: 1 }, relicTool(2, 'relic-x', 'Some Relic'))).toBe(false);
 	});
 	it('trades: any held basic rune pays a rune-of-an-origin cost; an exact rune is spent first', () => {

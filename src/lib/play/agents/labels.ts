@@ -300,7 +300,7 @@ export function labelFor(
 		case 'drawMonsterCards': {
 			if (cmd.permanent) {
 				const card = state.permanentMonster;
-				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (always available; this is your draw of this visit)`;
+				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (one card: nobody else can take it until you defeat it; this is your draw of this visit)`;
 			}
 			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);
 			const band = deck

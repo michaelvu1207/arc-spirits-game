@@ -19,7 +19,7 @@ import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from '../../effec
 import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/relicTools';
 import { isRelic, meaningFor } from '../../locationInteractions';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { restBarrier } from '../../rules';
+import { MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
 import type {
 	AttackDie,
 	DiceTier,
@@ -660,13 +660,13 @@ export function bestAbyssFight(
 		const v = worth(fightValue(s, card, setup));
 		if (v > best.value) best = { value: v, target: card.name };
 	}
-	if (canDraw && (s.me.monsterHand?.length ?? 0) < 3) {
+	if (canDraw && (s.me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT) {
 		for (const d of [1, 2, 3] as const) {
 			if (deckLeft(s, d) < 1) continue;
 			const v = worth(drawFightValue(s, d, setup));
 			if (v > best.value) best = { value: v, target: `new Difficulty ${d} card` };
 		}
-		if (s.view.permanentMonster) {
+		if (s.view.permanentMonster && !s.view.permanentMonsterHeldBy) {
 			const v = worth(
 				fightValue(s, { ...s.view.permanentMonster, hp: s.view.permanentMonster.maxHp }, setup)
 			);
@@ -1226,8 +1226,23 @@ function scoreAction(
 		case 'keepMonsterCard': {
 			const card = s.me.pendingMonsterDraw?.cards?.[c.index];
 			if (!card) return { score: 1, why: 'keep' };
-			const v = Math.max(fightValue(s, card, currentFightSetup(s)), holdValue(s, card));
-			return { score: 5 + v, why: `keep ${card.name} (${v.toFixed(2)})` };
+			const setup = currentFightSetup(s);
+			const worth = (m: MonsterState) => Math.max(fightValue(s, m, setup), holdValue(s, m));
+			const v = worth(card);
+			// The hand holds 1 card (rules.ts MONSTER_HAND_LIMIT): with a held card the drawn card
+			// either takes its place (the held card and the damage on it are lost) or goes back.
+			const held = s.me.monsterHand ?? [];
+			if (c.returnToDeck) {
+				const keepHand = Math.max(0, ...held.map(worth));
+				return { score: 5 + keepHand + 0.001, why: `put ${card.name} back (${keepHand.toFixed(2)} in hand)` };
+			}
+			if (c.replaceHandIndex !== undefined) {
+				const old = held[c.replaceHandIndex];
+				const others = Math.max(0, ...held.filter((m) => m !== old).map(worth));
+				const swapped = Math.max(v, others);
+				return { score: 5 + swapped, why: `swap ${old?.name ?? 'a card'} for ${card.name} (${swapped.toFixed(2)})` };
+			}
+			return { score: 5 + v + 0.002, why: `keep ${card.name} (${v.toFixed(2)})` };
 		}
 		case 'startCombat': {
 			const card = s.me.monsterHand?.[c.handIndex];

@@ -1097,7 +1097,7 @@
     "position": 41,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Has 1 extra battle action each round.",
+    "description": "Has 1 extra battle action each round while you have the fewest Victory Points.",
     "footer": "",
     "created_at": "2026-05-02T04:35:18.613747+00:00",
     "updated_at": "2026-10-16T04:45:17.184471+00:00",
@@ -1108,7 +1108,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "You have 1 extra battle action each round."
+            "description": "While you have the fewest Victory Points, you have 1 extra battle action each round."
           }
         ]
       }
@@ -1515,7 +1515,7 @@
     "position": 51,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Your runes can pay as runes of any type.",
+    "description": "Trades a rune for Max Barrier or Basic Attack Dice.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1524,7 +1524,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "You may pay your runes as runes of any type."
+            "description": "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."
           }
         ]
       }
@@ -1795,7 +1795,7 @@
     "position": 61,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Takes the best attack dice of a player for one combat.",
+    "description": "Follows the player with the most VP and reduces the VP they gain.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1804,7 +1804,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "At the start of combat with a player, take the best attack dice of that player for this combat."
+            "description": "On Navigation Reveal, you may move to the location of the player with the most VP. If you do, that player gains 1 less VP this round."
           }
         ]
       }
@@ -1824,7 +1824,7 @@
     "position": 63,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Sacrifices fewer spirits and gains VP on corruption.",
+    "description": "Sacrifices no spirits when you become Corrupted.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1833,7 +1833,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you become Corrupted, sacrifice 1 fewer spirit."
+            "description": "When you become Corrupted, you sacrifice no spirits."
           }
         ]
       }
@@ -1853,7 +1853,7 @@
     "position": 64,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Restores Barrier when you deal damage to a player.",
+    "description": "Reduces incoming damage by the damage you deal to a player.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1862,7 +1862,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you deal damage to a player, restore the same quantity of Barrier."
+            "description": "When you deal damage to a player, reduce incoming damage by the same quantity."
           }
         ]
       }
