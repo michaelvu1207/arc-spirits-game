@@ -1,5 +1,5 @@
 {
-	"live": "0.3.8",
+	"live": "0.3.9",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -574,6 +574,36 @@
 			"notes": "Feral gains 1 initiative when a monster or an Evil player attacks (it was: at least 1). Sharpshooter (Hero Ivern): 2 more damage in a round when you use a Power; it no longer attacks at the same time. Monster Hunter (Hero Ironmane): 1 extra battle action in a round when you use a Power (it was: with the fewest Victory Points). The printed backs of Feral Beast, Hero Ivern and Hero Ironmane still show the texts of 0.3.7: the art could not be uploaded.",
 			"sha256": "a711b346f364a3c9bde596c00e043fe2a1da8c3b8646e4606d58d96cb6cd7693",
 			"rulesHash": "c0b3a38bcd973bfa51aa2300def1c236dca25c5086bc20673da45cd60c8356ec",
+			"art": {
+				"id": "7575feae2b2cfcf3",
+				"files": 526
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 109,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 10,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.9",
+			"createdAt": "2026-11-29T20:46:13.574Z",
+			"parent": "0.3.8",
+			"notes": "Sharpshooter (Hero Ivern): the reward when discarded is removed. The class now reads: When you use a Power, deal 2 more damage this round. The printed backs of Feral Beast, Hero Ivern and Hero Ironmane still show the texts of 0.3.7: the art could not be uploaded.",
+			"sha256": "564b9d0ad16a73c1fd5fe8fb04f8fe6f193454345b1f0fbbf07db955066e748b",
+			"rulesHash": "85eb05600fe4f449eb9f76784d1cb923070271b76b054039865211f6dd2cbba5",
 			"art": {
 				"id": "7575feae2b2cfcf3",
 				"files": 526
