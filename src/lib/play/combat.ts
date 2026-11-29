@@ -24,9 +24,9 @@ import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
 import type { EffectCombatInfo } from './effects/context';
-import { AWAKEN_PROGRESS_KEYS, AWAKEN_SPIRIT_IDS, isFallen, recordAwakenProgress } from './effects/awakenHandlers';
+import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
-import { ASSASSIN_DAMAGE } from './effects/classes/darkFighter';
+import { ASSASSIN_POWER_DAMAGE } from './effects/classes/darkFighter';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
@@ -456,7 +456,7 @@ export interface AttackAverage {
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
- * (a player with more attack dice). Sentinel's discard is a choice and is not listed.
+ * (a round when a Power is used). Sentinel's discard is a choice and is not listed.
  */
 export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const counts = awakenedClassCounts(player);
@@ -493,6 +493,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	add('Battle Fury', furyDice * arcaneMean);
 	// Sharpshooter: 2 more damage in a round when a Power is used (it is in play now, or not).
 	if (has('Sharpshooter') && player.navigationPower) add('Sharpshooter', SHARPSHOOTER_POWER_DAMAGE);
+	// Assassin: 5 more damage in a round when a Power is used.
+	if (has('Assassin') && player.navigationPower) add('Assassin', ASSASSIN_POWER_DAMAGE);
 
 	const situational: AttackPart[] = [];
 	if (has('Sharpshooter') && !player.navigationPower)
@@ -503,8 +505,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		situational.push({ source: 'Prince', amount: PRINCE_DAMAGE, when: 'with more initiative than the enemy', short: 'with initiative' });
 	if (has('Firetail'))
 		situational.push({ source: 'Firetail', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Assassin'))
-		situational.push({ source: 'Assassin', amount: ASSASSIN_DAMAGE, when: 'against a player with more attack dice', short: 'vs more dice' });
+	if (has('Assassin') && !player.navigationPower)
+		situational.push({ source: 'Assassin', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -722,17 +724,6 @@ export function resolveEncounterCombat(
 		return maxLost;
 	};
 
-	/** After a strike that made a player lose Barrier: Veiled Acolyte's awaken. */
-	const afterStrike = (attackers: EncounterCombatant[], lost: number): void => {
-		if (lost <= 0) return;
-		for (const { seat, player } of attackers) {
-			const own = dealt.get(seat) ?? 0;
-			if (own <= 0) continue;
-			if (isFallen(player)) {
-				recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.veiledAcolyte, AWAKEN_PROGRESS_KEYS.veiledAcolyte);
-			}
-		}
-	};
 	// The same initiative (0 and 0 too): at the same time. No class breaks a tie (Paladin did until
 	// 2026-11-28; it gives its owner another initiative die now).
 	const tied = initE === initG;
@@ -741,8 +732,8 @@ export function resolveEncounterCombat(
 		const dmgE = rollSide(evil);
 		const dmgG = rollSide(good);
 		log.push(`Both sides have ${initE} initiative — they attack at the same time.`);
-		afterStrike(evil, strike(good, dmgE, repEvil, initE, 'Evil', 'Good', false));
-		afterStrike(good, strike(evil, dmgG, repGood, initG, 'Good', 'Evil', false));
+		strike(good, dmgE, repEvil, initE, 'Evil', 'Good', false);
+		strike(evil, dmgG, repGood, initG, 'Good', 'Evil', false);
 	} else {
 		const evilFaster = initE > initG;
 		const first = evilFaster ? evil : good;
@@ -754,14 +745,11 @@ export function resolveEncounterCombat(
 		const firstLabel = evilFaster ? 'Evil' : 'Good';
 		const secondLabel = evilFaster ? 'Good' : 'Evil';
 		log.push(`${firstLabel} has more initiative (${firstInit} against ${secondInit}) and attacks first.`);
-		afterStrike(first, strike(second, rollSide(first, true), firstRep, firstInit, firstLabel, secondLabel));
+		strike(second, rollSide(first, true), firstRep, firstInit, firstLabel, secondLabel);
 		// Only un-stunned members of the slower side strike back.
 		const retaliators = second.filter(({ player }) => !player.stunned);
 		if (retaliators.length > 0) {
-			afterStrike(
-				retaliators,
-				strike(first, rollSide(retaliators), secondRep, secondInit, secondLabel, firstLabel)
-			);
+			strike(first, rollSide(retaliators), secondRep, secondInit, secondLabel, firstLabel);
 		} else {
 			log.push(`Nobody on the ${secondLabel} side can attack.`);
 		}
@@ -778,9 +766,14 @@ export function resolveEncounterCombat(
 		}
 		player.witchBorrowedDice = [];
 	}
-	// Moonrend's awaken ("While Fallen, attack another player."): the Evil side is the attacking side.
-	for (const { player } of evil) {
-		if (isFallen(player)) recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.moonrend, AWAKEN_PROGRESS_KEYS.moonrend);
+	// Assassin: "When you ... corrupt a player, gain 1 random Power." One event for each player of
+	// the other side who was corrupted in this combat, for every player who attacked.
+	for (const [attackers, defenders] of [[evil, good], [good, evil]] as const) {
+		const corruptedCount = defenders.filter((x) => corruptedSeats.has(x.seat)).length;
+		for (const { seat } of attackers) {
+			if (!rolledSeats.has(seat)) continue;
+			for (let n = 0; n < corruptedCount; n++) applyTrigger(state, seat, 'onPlayerCorrupt', log, { catalog });
+		}
 	}
 
 	for (const { seat } of evil)

@@ -26,7 +26,7 @@ import {
 	AWAKEN_HANDLERS,
 	AWAKEN_PROGRESS_KEYS,
 	AWAKEN_SPIRIT_IDS,
-	MANUAL_AWAKEN, parseHaveOriginOrDiscard } from './awakenHandlers';
+	MANUAL_AWAKEN, parseHaveOriginOrDiscard, recordAbyssVisitAwakenProgress } from './awakenHandlers';
 import { applyCultivate } from './apply';
 import { createRng } from '../rng';
 import type {
@@ -1129,14 +1129,19 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 });
 
 describe('AWAKEN_HANDLERS discard-at-location', () => {
-	it('The Argent Loom: "Be Fallen in the Awakening Phase." (checked when it awakens; nothing paid)', () => {
+	it('The Argent Loom: the Abyss visit while Fallen, and Fallen at the moment of awakening', () => {
 		const sp = { ...spirit(1, IDS.argentLoom, 'The Argent Loom'), cost: 7 };
 		const handler = AWAKEN_HANDLERS[IDS.argentLoom];
-		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 3 }), sp)).ok).toBe(true);
-		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 2 }), sp))).toEqual({
+		// Fallen alone is not enough any more.
+		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 3 }), sp))).toEqual({
 			ok: false,
-			reason: 'fallen_required'
+			reason: 'abyss_while_fallen_required'
 		});
+		const visited = makePlayer({ spirits: [sp], statusLevel: 3 });
+		visited.awakenProgress = { [AWAKEN_PROGRESS_KEYS.argentLoom]: true };
+		expect(handler.check(handlerCtx(visited, sp)).ok).toBe(true);
+		visited.statusLevel = 2;
+		expect(handler.check(handlerCtx(visited, sp))).toEqual({ ok: false, reason: 'fallen_required' });
 	});
 
 	it('Keeper of the Twin Pyres: 2 Fire Runes OR 5 attack dice; a selection picks the branch', () => {
@@ -1298,33 +1303,39 @@ describe('AWAKEN_HANDLERS alignment + cultivate (Vespera, Contessa id)', () => {
 	const cultivateState = (actor: PrivatePlayerState) =>
 		({ rng: createRng(1), players: { Red: actor }, activeSeats: ['Red'] as SeatColor[] }) as unknown as PublicGameState;
 
-	it('Vespera: "Cultivate while Fallen." sets the flag → satisfiable while Fallen', () => {
+	it('Vespera: cultivating while Fallen sets no flag any more; the Abyss visit does', () => {
 		const contessa = spirit(1, IDS.contessa, 'Vespera');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa] });
 
-		// Before cultivate: not satisfiable.
+		applyCultivate(cultivateState(actor), 'Red', []);
+		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(handlerCtx(actor, contessa))).toEqual({
 			ok: false,
-			reason: 'cultivate_while_fallen_required'
+			reason: 'abyss_while_fallen_required'
 		});
 
-		applyCultivate(cultivateState(actor), 'Red', []);
+		// The Arcane Abyss, without fighting the monster, while Fallen.
+		actor.navigationDestination = 'Arcane Abyss';
+		recordAbyssVisitAwakenProgress(actor);
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBe(true);
 
-		// After cultivate: satisfiable; pay consumes the flag.
+		// Satisfiable; pay consumes the flag.
 		const ctx = handlerCtx(actor, contessa);
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(ctx).ok).toBe(true);
 		AWAKEN_HANDLERS[IDS.contessa].pay(ctx);
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
-	it('Vespera: cultivating while not Fallen does NOT set the flag', () => {
+	it('Vespera: the Abyss visit while not Fallen, or with a fight, does NOT set the flag', () => {
 		const contessa = spirit(1, IDS.contessa, 'Vespera');
 		for (const statusLevel of [0, 2]) {
-			const actor = makePlayer({ playerColor: 'Red', statusLevel, spirits: [contessa] });
-			applyCultivate(cultivateState(actor), 'Red', []);
+			const actor = makePlayer({ playerColor: 'Red', statusLevel, spirits: [contessa], navigationDestination: 'Arcane Abyss' });
+			recordAbyssVisitAwakenProgress(actor);
 			expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 		}
+		const fought = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa], navigationDestination: 'Arcane Abyss', actionsUsedThisRound: ['combat'] });
+		recordAbyssVisitAwakenProgress(fought);
+		expect(fought.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
 	it('Vespera: the owner must be Fallen at the moment of awakening', () => {

@@ -78,7 +78,7 @@ describe('average attack', () => {
 		expect(average.situational.map((part) => `${part.source} +${part.amount} ${part.when}`)).toEqual([
 			'Hunter +5 against a monster',
 			'Prince +3 with more initiative than the enemy',
-			'Assassin +3 against a player with more attack dice'
+			'Assassin +5 in a round when you use a Power'
 		]);
 	});
 

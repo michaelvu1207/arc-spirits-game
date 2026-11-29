@@ -1071,12 +1071,6 @@ export interface PrivatePlayerState {
 	 * every combat and each one that hits is 1 initiative.
 	 */
 	extraInitiativeDice?: number;
-	/**
-	 * Witch: Victory Points taken off what this player gains this round (1 for each Witch that
-	 * followed it at Navigation Reveal). Applied when the round closes, never below the VP the
-	 * player had at the start of the round; cleared with the round.
-	 */
-	vpGainReductionThisRound?: number;
 	/** The side of the initiative die this player rolled in the last combat (1 to 12). */
 	initiativeRoll?: number;
 	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */

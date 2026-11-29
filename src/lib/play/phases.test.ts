@@ -296,51 +296,17 @@ describe('P5 onNavigate fires on reveal', () => {
 	});
 });
 
-describe('Witch: follow the player with the most VP (Michael, 2026-11-28)', () => {
-	const follow = (state: PublicGameState): PublicGameState => {
-		const card = state.players.Red!.pendingDecisions.find((d) => d.kind === 'witchFollow')!;
-		return apply(state, RED, { type: 'resolveDecision', decisionId: card.id, optionId: 'follow|Blue' });
-	};
-
-	test('the card comes at Navigation Reveal; following moves the owner and takes 1 VP off the round of that player', () => {
+describe('Witch: nothing at Navigation Reveal (the follow of 2026-11-28 is gone)', () => {
+	test('no card at Navigation Reveal, and no VP is taken off when the round closes', () => {
 		let state = startedGame();
 		giveSpirit(state, 'Red', { Witch: 1 });
 		state.players.Blue!.victoryPoints = 2;
 		state = lockBoth(state);
-		const blueAt = state.players.Blue!.navigationDestination;
-		expect(state.players.Red!.navigationDestination).not.toBe(blueAt);
-		state = follow(state);
-		expect(state.players.Red!.navigationDestination).toBe(blueAt);
-		// Blue gains 3 VP during the round: 1 of them is taken off when the round closes.
-		state.players.Blue!.victoryPoints += 3;
-		state = toCleanup(state);
-		expect(state.round).toBe(2);
-		expect(state.players.Blue!.victoryPoints).toBe(4);
-		expect(state.players.Blue!.vpHistory.at(-1)).toBe(4);
-		expect(state.players.Blue!.vpGainReductionThisRound ?? 0).toBe(0);
-	});
-
-	test('a player who gains no VP that round loses none', () => {
-		let state = startedGame();
-		giveSpirit(state, 'Red', { Witch: 1 });
-		state.players.Blue!.victoryPoints = 2;
-		state.players.Blue!.vpHistory = [2];
-		state = lockBoth(state);
-		state = follow(state);
-		state = toCleanup(state);
-		expect(state.players.Blue!.victoryPoints).toBe(2);
-	});
-
-	test('an unanswered card ends at the Benefits step: no move, no VP taken', () => {
-		let state = startedGame();
-		giveSpirit(state, 'Red', { Witch: 1 });
-		state.players.Blue!.victoryPoints = 2;
-		state = lockBoth(state);
+		expect(state.players.Red!.pendingDecisions.some((d) => d.sourceLabel === 'Witch')).toBe(false);
 		state.players.Blue!.victoryPoints += 3;
 		state = toCleanup(state);
 		expect(state.round).toBe(2);
 		expect(state.players.Blue!.victoryPoints).toBe(5);
-		expect(state.players.Red!.pendingDecisions.some((d) => d.kind === 'witchFollow')).toBe(false);
 	});
 });
 

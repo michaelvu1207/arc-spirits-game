@@ -1398,7 +1398,7 @@
     "position": 37,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Deals more damage to a player who has more attack dice.",
+    "description": "Deals 5 more damage in a round when you use a Power; gains a random Power when you defeat a monster or corrupt a player.",
     "footer": "",
     "created_at": "2026-04-22T18:02:02.553787+00:00",
     "updated_at": "2026-10-16T04:45:16.940438+00:00",
@@ -1412,7 +1412,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In combat with a player who has more attack dice than you, deal 3 more damage."
+            "description": "When you use a Power, deal 5 more damage this round. When you defeat a monster or corrupt a player, gain 1 random Power."
           }
         ]
       }
@@ -1795,7 +1795,7 @@
     "position": 61,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Follows the player with the most VP and reduces the VP they gain.",
+    "description": "Restores Barrier of another player's monster when you Cultivate, and then your own.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1804,7 +1804,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On Navigation Reveal, you may move to the location of the player with the most VP. If you do, that player gains 1 less VP this round."
+            "description": "When you Cultivate, you may restore 4 Barrier of another player's monster. If you do, restore 4 Barrier."
           }
         ]
       }

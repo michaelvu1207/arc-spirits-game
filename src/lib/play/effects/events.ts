@@ -43,6 +43,9 @@ export type GameEvent =
 	| 'onTakeDamage'
 	/** A combat killed its target (Battle Adept). */
 	| 'onMonsterKill'
+	/** A player attacked in a combat between players and a player of the other side was corrupted
+	 *  in it (Assassin). Fires once for each corrupted player. */
+	| 'onPlayerCorrupt'
 	// ── Awakening & Cleanup Phase ─────────────────────────────────────────────
 	/** A single spirit awakens (Fairy, Huntress, Firekeeper, Herder). */
 	| 'awakening'
@@ -73,6 +76,7 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onTakeDamage',
 	'onStatusChange',
 	'onMonsterKill',
+	'onPlayerCorrupt',
 	'awakening',
 	'awakeningPhase'
 ];

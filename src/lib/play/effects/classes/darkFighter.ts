@@ -1,22 +1,43 @@
-import type { ClassAbility } from './types';
+import { navigationPowerPool } from '../../navigationPowers';
+import { nextInt } from '../../rng';
+import type { ClassAbility, ClassHandler } from './types';
 
-/** Assassin's extra damage against a player with more attack dice. */
-export const ASSASSIN_DAMAGE = 3;
+/** Assassin's extra damage in a round when its owner uses a Power. */
+export const ASSASSIN_POWER_DAMAGE = 5;
 
-// Assassin — "In combat with a player who has more attack dice than you, deal 3 more damage."
-// PvP only (`inCombat` carries the opposing seat): when that player (the combat's representative
-// seat) has MORE attack dice than this player — counted after a Witch's take, and an equal count
-// gives nothing — this player deals 3 more damage. Assassin does not strike first (Michael,
-// 2026-11-26: "remove the strike first from assasin").
+// Assassin (Moonrend) — "When you use a Power, deal 5 more damage this round. When you defeat a
+// monster or corrupt a player, gain 1 random Power." (Michael, 2026-11-29: "rework moonrend, his
+// ability should be when you use a power, gain 5 damage. when you kill an enemy, gain 1 power.")
+//  - A Power is used when it is played with the destination and revealed: `navigationPower` holds
+//    it for the round (the same rule as Sharpshooter and Monster Hunter).
+//  - The Power gained is random, from the same pool as Captain's and the Forest Region's.
+//  - A player is "killed" when they are corrupted in a combat in which this player attacked.
+// Until 2026-11-29 the class dealt 3 more damage to a player with more attack dice; that is gone.
+const gainRandomPower = (reason: string): ClassHandler => (ctx) => {
+	const powers = navigationPowerPool(ctx.catalog);
+	if (powers.length === 0) return;
+	const power = powers[nextInt(ctx.state.rng, powers.length)];
+	(ctx.player.powerInventory ??= []).push(power.id);
+	ctx.log.push(`Assassin: ${reason} — gained 1 random Power: ${power.name}.`);
+};
+
+const onMonsterDefeated = gainRandomPower('defeated a monster');
+const onPlayerCorrupted = gainRandomPower('corrupted a player');
+
 export const ability: ClassAbility[] = [
 	{
 		on: 'inCombat',
 		run(ctx) {
-			const opponent = ctx.opponent ? ctx.state.players[ctx.opponent] : undefined;
-			if (!opponent) return;
-			if (opponent.attackDice.length <= ctx.player.attackDice.length) return;
-			ctx.player.combatDamageBonus += ASSASSIN_DAMAGE;
-			ctx.log.push(`Assassin: ${ctx.opponent} has more attack dice — deal ${ASSASSIN_DAMAGE} more.`);
+			if (!ctx.player.navigationPower) return;
+			ctx.player.combatDamageBonus += ASSASSIN_POWER_DAMAGE;
+			ctx.log.push(`Assassin: you used a Power this round — ${ASSASSIN_POWER_DAMAGE} more damage.`);
 		}
-	}
+	},
+	{
+		on: 'onMonsterKill',
+		run(ctx) {
+			if (ctx.combat?.killed) onMonsterDefeated(ctx);
+		}
+	},
+	{ on: 'onPlayerCorrupt', run: onPlayerCorrupted }
 ];

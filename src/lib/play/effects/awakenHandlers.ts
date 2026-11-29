@@ -126,11 +126,13 @@ export const AWAKEN_SPIRIT_IDS = {
  * the producer and consumer never drift.
  */
 export const AWAKEN_PROGRESS_KEYS = {
-	/** Vespera (Contessa id): cultivated while Fallen. */
+	/** Vespera (Contessa id): visited the Arcane Abyss without fighting while Fallen. */
 	contessa: 'awaken:contessa',
+	/** The Argent Loom: visited the Arcane Abyss without fighting while Fallen. */
+	argentLoom: 'awaken:argentLoom',
 	/** Cosmic Guardian: became corrupted during combat. */
 	cosmicGuardian: 'awaken:cosmicGuardian',
-	/** Nhal (Shadowtaker id): visited the Arcane Abyss without fighting (no Fallen needed). */
+	/** Nhal (Shadowtaker id): visited the Arcane Abyss without fighting while Corrupt or Fallen. */
 	shadowtaker: 'awaken:shadowtaker',
 	/** Arcane Huntress: cultivated while Fallen with ≥10 max barrier. */
 	arcaneHuntress: 'awaken:arcaneHuntress',
@@ -143,13 +145,11 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Moonrend: was on the attacking (Evil) side of a PvP combat while Fallen. */
+	/** Moonrend, Night Witch, Moon Cultist, Veiled Acolyte: visited the Arcane Abyss without
+	 *  fighting while Fallen (one flag for each spirit). */
 	moonrend: 'awaken:moonrend',
-	/** Night Witch: became Corrupted while already Fallen. */
 	nightWitch: 'awaken:nightWitch',
-	/** Moon Cultist: sacrificed a spirit while Fallen (a discard that pays a corruption sacrifice). */
 	moonCultist: 'awaken:moonCultist',
-	/** Veiled Acolyte: while Fallen, dealt damage (the target lost Barrier) to another player in PvP. */
 	veiledAcolyte: 'awaken:veiledAcolyte'
 } as const;
 
@@ -183,6 +183,34 @@ export function recordAwakenProgress(player: PrivatePlayerState, spiritId: strin
  *  interactions. */
 export function didLocationInteraction(player: PrivatePlayerState): boolean {
 	return (player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:'));
+}
+
+/**
+ * The Abyss visit of the Moon spirits. Nhal: "Navigate to the Arcane Abyss while Corrupt or Fallen,
+ * but don't fight the monster." The six other Moon spirits (Michael, 2026-11-29: "the awakening
+ * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
+ * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
+ */
+const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean }[] = [
+	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, fallen: false },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, fallen: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, fallen: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, fallen: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, fallen: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, fallen: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: true }
+];
+
+/** Called when a player ends the Location step: the destination was the Arcane Abyss and the
+ *  player did not fight the monster. The flag is kept until the spirit awakens. */
+export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void {
+	if (player.navigationDestination !== 'Arcane Abyss') return;
+	if ((player.actionsUsedThisRound ?? []).includes('combat')) return;
+	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
+		// Nhal: Corrupt or Fallen. The others: Fallen.
+		if (fallen ? !isFallen(player) : (player.statusLevel ?? 0) < 2) continue;
+		recordAwakenProgress(player, spiritId, key);
+	}
 }
 
 /**
@@ -452,15 +480,6 @@ function progressFlagHandler(key: string, reason: string): AwakenHandler {
 
 // ── Combat / PvP event handlers ───────────────────────────────────────────────
 
-/** The Argent Loom — "Be Fallen in the Awakening Phase.": checked when it awakens (awakening is
- *  only possible in the Awakening Phase), so no flag is kept. Nothing is paid. */
-const argentLoomHandler: AwakenHandler = {
-	check(ctx) {
-		return isFallen(ctx.player) ? { ok: true } : { ok: false, reason: 'fallen_required' };
-	},
-	pay() {}
-};
-
 const FIRE_RUNE_ID = '480cd5f7-adea-481d-8ea9-aad776599d7b';
 const TWIN_PYRES_RUNES = 2;
 const TWIN_PYRES_DICE = 5;
@@ -702,19 +721,22 @@ const KEYS = AWAKEN_PROGRESS_KEYS;
  */
 export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// ── Category 1: state checks ──────────────────────────────────────────────
-	// "Be Fallen in the Awakening Phase." (The Argent Loom; was "Discard 2 Arcane Abyss Spirits.")
-	[IDS.argentLoom]: argentLoomHandler,
 	// (Astrobiologist, Cosmic Guardian and the text cost of Arcane Huntress are not in the
 	// November 2026 catalog: the first two spirits are gone, Tide Huntress (cafb6cfb) now has
 	// a rune cost. Their ids/keys stay above for old replays only.)
 
 	// ── Category 2: event progress flags ──────────────────────────────────────
-	// "Cultivate while Evil."
-	// Moon (2026-11-12): "Cultivate while Fallen." (Vespera): the action while Fallen, and Fallen to
-	// awaken. Nhal is the exception (Michael: "Oh except Nhal"): "Navigate to the Arcane Abyss, but
-	// don't fight the monster." needs no Fallen, so the Corruptor's status drop on awaken still works.
-	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'cultivate_while_fallen_required')),
+	// Moon (2026-11-29): Nhal — "Navigate to the Arcane Abyss while Corrupt or Fallen, but don't
+	// fight the monster." The six other Moon spirits — "Navigate to the Arcane Abyss while Fallen,
+	// but don't fight the monster.", and the owner must be Fallen at the moment of awakening too
+	// (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken them", Nhal excepted).
 	[IDS.shadowtaker]: progressFlagHandler(KEYS.shadowtaker, 'abyss_without_combat_required'),
+	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'abyss_while_fallen_required')),
+	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'abyss_while_fallen_required')),
+	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
+	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
+	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'abyss_while_fallen_required')),
+	[IDS.veiledAcolyte]: fallenToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_fallen_required')),
 	// "Cultivate." (the three Fairies)
 	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),
 	[IDS.lanternFairy]: progressFlagHandler(KEYS.lanternFairy, 'cultivate_required'),
@@ -723,16 +745,6 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// ── Category 3: combat / pvp event ────────────────────────────────────────
 	// (Hollow Eyes / The Threefold Watcher, 70ed3fcd, is not in the design data since
 	// 2026-11-11 22:53. Its id and progress key stay above for old replays only.)
-	// Moon rework (2026-11-12): event flags recorded only while Fallen, kept until the spirit
-	// awakens, and the owner must be Fallen to awaken.
-	// "While Fallen, attack another player." (Moonrend; was "Discard 4 of any attack dice.")
-	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'attack_another_player_required')),
-	// "Become Corrupted while Fallen."
-	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'become_corrupted_required')),
-	// "While Fallen, sacrifice a spirit."
-	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'sacrifice_a_spirit_required')),
-	// "While Fallen, deal damage to another player."
-	[IDS.veiledAcolyte]: fallenToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'deal_damage_to_a_player_required')),
 
 	// ── Category 4: origin count OR Abyss discard ─────────────────────────────
 	[IDS.caldera]: haveOriginOrDiscardAbyss('Fire Region', 7, 3),
@@ -775,10 +787,6 @@ export function recordCultivateAwakenProgress(
 	player.awakenProgress ??= {};
 	const holds = (spiritId: string) => player.spirits.some((s) => s.id === spiritId && s.isFaceDown);
 
-	// Vespera (Contessa id): "Cultivate while Fallen."
-	if (holds(IDS.contessa) && isFallen(player)) {
-		player.awakenProgress[KEYS.contessa] = true;
-	}
 	// The three Fairies: "Cultivate." (November 2026 — no origin-count gate; the Fairy's
 	// ability scales with the origin count instead.)
 	if (holds(IDS.floralFairy)) player.awakenProgress[KEYS.floralFairy] = true;

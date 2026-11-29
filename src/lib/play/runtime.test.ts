@@ -2104,24 +2104,47 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(busy.players.Red!.awakenProgress['awaken:travelingTrader']).toBeUndefined();
 	});
 
-	test('Moon Cultist awaken: "While Fallen, sacrifice a spirit." — a corruption-sacrifice discard while Fallen', () => {
-		const MOON_CULTIST = '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2';
-		const sacrifice = (statusLevel: number, owed: boolean) => {
+	test('the six other Moon spirits awaken: "Navigate to the Arcane Abyss while Fallen, but don\'t fight the monster."', () => {
+		const MOON: Record<string, string> = {
+			'awaken:moonrend': 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
+			'awaken:argentLoom': 'e75cb10c-fee4-488b-a213-e663c0fecae7',
+			'awaken:contessa': 'e4822f18-98f0-44fd-8711-756f946f6cd5',
+			'awaken:nightWitch': 'f5b691f1-f0e7-411c-adda-8c724d7c1a36',
+			'awaken:moonCultist': '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2',
+			'awaken:veiledAcolyte': '1dbf151e-6c27-470c-b3fe-e32a6f735b93'
+		};
+		const endAt = (destination: NavigationDestination, statusLevel: number, actions: string[]) => {
 			const state = started();
+			state.phase = 'location';
 			const p = state.players.Red!;
 			p.statusLevel = statusLevel;
-			p.spirits = [{ ...classSpirit(1, {}), id: MOON_CULTIST, isFaceDown: true }, classSpirit(2, { Fighter: 1 })];
+			p.spirits = Object.values(MOON).map((id, i) => ({ ...classSpirit(i + 1, {}), id, isFaceDown: true }));
+			p.navigationDestination = destination;
+			p.actionsUsedThisRound = actions;
 			p.awakenProgress = {};
-			p.pendingCorruptionDiscard = owed ? { count: 1, reason: 'corruption' } : null;
-			const res = applyGameCommand(state, red, { type: 'discardSpirit', slotIndex: 2 }, CATALOG);
+			const res = applyGameCommand(state, red, { type: 'endLocationActions' }, CATALOG);
 			if (!res.ok) throw new Error(res.error.message);
-			return res.state.players.Red!.awakenProgress['awaken:moonCultist'];
+			return Object.keys(res.state.players.Red!.awakenProgress).sort();
 		};
-		expect(sacrifice(3, true)).toBe(true);
-		// Not Fallen: the sacrifice does not count.
-		expect(sacrifice(2, true)).toBeUndefined();
-		// A voluntary discard (no sacrifice owed) does not count, also while Fallen.
-		expect(sacrifice(3, false)).toBeUndefined();
+		// Fallen, at the Abyss, no fight: every one of the six.
+		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).sort());
+		// Corrupt is not enough for these (it is for Nhal).
+		expect(endAt('Arcane Abyss', 2, [])).toEqual([]);
+		expect(endAt('Arcane Abyss', 3, ['combat'])).toEqual([]); // fought the monster
+		expect(endAt('Forest Region', 3, [])).toEqual([]); // not at the Abyss
+	});
+
+	test('the old Moon awaken events do nothing: a sacrifice while Fallen sets no flag', () => {
+		const MOON_CULTIST = '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2';
+		const state = started();
+		const p = state.players.Red!;
+		p.statusLevel = 3;
+		p.spirits = [{ ...classSpirit(1, {}), id: MOON_CULTIST, isFaceDown: true }, classSpirit(2, { Fighter: 1 })];
+		p.awakenProgress = {};
+		p.pendingCorruptionDiscard = { count: 1, reason: 'corruption' };
+		const res = applyGameCommand(state, red, { type: 'discardSpirit', slotIndex: 2 }, CATALOG);
+		if (!res.ok) throw new Error(res.error.message);
+		expect(res.state.players.Red!.awakenProgress).toEqual({});
 	});
 
 	test('Nhal awaken: "Navigate to the Arcane Abyss while Corrupt or Fallen, but don\'t fight the monster."', () => {

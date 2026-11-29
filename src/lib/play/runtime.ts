@@ -38,8 +38,8 @@ import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
-import { applyCorruptionEffects, recordSacrifice } from './effects/corruption';
-import { AWAKEN_PROGRESS_KEYS, AWAKEN_SPIRIT_IDS } from './effects/awakenHandlers';
+import { applyCorruptionEffects } from './effects/corruption';
+import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress } from './effects/awakenHandlers';
 import { STATUS_LADDER, isEvilAlignment, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
 
 const DICE_GRID_START_X = -0.5;
@@ -872,7 +872,6 @@ function autoResolveCorruptionDiscard(
 		});
 		shuffleBag(runtimeBag.contents, state.rng);
 		runtimeBag.count = runtimeBag.contents.length;
-		recordSacrifice(player); // Moon Cultist awaken: "Sacrifice a spirit."
 		if (!victim.isFaceDown) {
 			const discardLog: string[] = [];
 			applyTrigger(state, seat, 'onSpiritDiscard', discardLog, {
@@ -2364,7 +2363,6 @@ function reduceCommand(
 			// (Voluntary discards with no obligation are a no-op.)
 			const obligation = player.pendingCorruptionDiscard;
 			if (obligation && obligation.count > 0) {
-				recordSacrifice(player); // Moon Cultist awaken: "Sacrifice a spirit."
 				obligation.count -= 1;
 				if (obligation.count <= 0) player.pendingCorruptionDiscard = null;
 				// Out of spirits with debt remaining: the unpayable part converts to VP
@@ -2604,17 +2602,8 @@ function reduceCommand(
 			if (!active.player.phaseReady) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog });
 			}
-			// Nhal: "Navigate to the Arcane Abyss, but don't fight the monster." (no Fallen needed)
-			if (
-				active.player.navigationDestination === 'Arcane Abyss' &&
-				!active.player.actionsUsedThisRound.includes('combat') &&
-				// The visit counts only while Corrupt or Fallen.
-				(active.player.statusLevel ?? 0) >= 2 &&
-				active.player.spirits.some((s) => s.id === AWAKEN_SPIRIT_IDS.shadowtaker && s.isFaceDown)
-			) {
-				active.player.awakenProgress ??= {};
-				active.player.awakenProgress[AWAKEN_PROGRESS_KEYS.shadowtaker] = true;
-			}
+			// The Moon spirits' awaken: the Arcane Abyss without fighting the monster.
+			recordAbyssVisitAwakenProgress(active.player);
 			active.player.phaseReady = true;
 			tryAdvanceFromLocation(state, catalog);
 			return success(state);

@@ -1,90 +1,92 @@
 import { nextId } from '../../rng';
-import type { NavigationDestination, SeatColor } from '../../types';
+import type { MonsterState, SeatColor } from '../../types';
+import { runAction } from '../actions';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Witch — "On Navigation Reveal, you may move to the location of the player with the most VP.
-// If you do, that player gains 1 less VP this round." (Michael, 2026-11-28: "for night witch, on
-// navigation reveal, you may move to the location that the player with most VP navigated to, and
-// reduce their VP gained by their turn by 1". The old text, taking a player's best attack die
-// for a combat, is gone.)
-//  - The player with the most VP: every other player who has the highest VP in the game. When the
-//    Witch's owner alone has the most, there is nobody to follow and no card is made.
-//  - The card is made at Navigation Reveal and ends when the Benefits step starts.
-//  - The point comes off when the round closes (phases.ts tryAdvanceFromCleanup), only from VP the
-//    player gained this round.
+// Witch (Night Witch) — "When you Cultivate, you may restore 4 Barrier of another player's
+// monster. If you do, restore 4 Barrier." (Michael, 2026-11-29: "for the character Night Witch,
+// when you cultivate, you may restore 4 barriers for another player's monster and restore 4
+// barriers for yourself", and "you have to restore another monster's barrier in order to restore
+// your barriers".)
+//  - Another player's monster: a monster card in another player's hand. Only a card that has lost
+//    Barrier can be restored, so with no such card the Witch gives nothing and no card is made.
+//  - The monster gets up to 4 (never above its printed Barrier). The owner then restores 4.
+//  - The card is made when the owner Cultivates and ends unanswered when the Benefits step starts.
+// The text of 2026-11-28 (follow the player with the most VP at Navigation Reveal) is gone.
 
-export const WITCH_FOLLOW_KIND = 'witchFollow';
+export const WITCH_RESTORE_KIND = 'witchRestore';
+export const WITCH_RESTORE = 4;
 
-/** The other players who have the most VP in the game (none when `seat` alone leads). */
-export function witchTargets(ctx: Pick<EffectContext, 'state' | 'seat'>): SeatColor[] {
-	const seats = ctx.state.activeSeats.filter((s) => ctx.state.players[s]);
-	const most = Math.max(...seats.map((s) => ctx.state.players[s]!.victoryPoints ?? 0));
-	return seats.filter(
-		(s) =>
-			s !== ctx.seat &&
-			(ctx.state.players[s]!.victoryPoints ?? 0) === most &&
-			!!ctx.state.players[s]!.navigationDestination
-	);
+/** Monster cards of the other players that have lost Barrier. */
+export function witchMonsterTargets(
+	ctx: Pick<EffectContext, 'state' | 'seat'>
+): { seat: SeatColor; index: number; monster: MonsterState }[] {
+	const out: { seat: SeatColor; index: number; monster: MonsterState }[] = [];
+	for (const seat of ctx.state.activeSeats) {
+		if (seat === ctx.seat) continue;
+		(ctx.state.players[seat]?.monsterHand ?? []).forEach((monster, index) => {
+			if (monster.hp < monster.maxHp) out.push({ seat, index, monster });
+		});
+	}
+	return out;
 }
 
 export const ability: ClassAbility[] = [
 	{
-		on: 'onNavigate',
+		on: 'onCultivate',
 		run(ctx) {
-			const targets = witchTargets(ctx);
-			if (targets.length === 0) return;
 			const { player, state } = ctx;
-			if ((player.pendingDecisions ?? []).some((d) => d.kind === WITCH_FOLLOW_KIND)) return;
+			const targets = witchMonsterTargets(ctx);
+			if (targets.length === 0) {
+				ctx.log.push('Witch: no other player has a monster that lost Barrier — nothing to restore.');
+				return;
+			}
+			if ((player.pendingDecisions ?? []).some((d) => d.kind === WITCH_RESTORE_KIND)) return;
 			player.pendingDecisions = player.pendingDecisions ?? [];
 			player.pendingDecisions.push({
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
-				kind: WITCH_FOLLOW_KIND,
+				kind: WITCH_RESTORE_KIND,
 				sourceLabel: 'Witch',
-				prompt: 'On Navigation Reveal, you may move to the location of the player with the most VP. That player then gains 1 less VP this round.',
+				prompt: `Witch: you Cultivated. You may restore ${WITCH_RESTORE} Barrier of another player's monster. If you do, restore ${WITCH_RESTORE} Barrier.`,
 				options: [
-					{ id: 'keep', label: 'Keep my destination' },
-					...targets.map((seat) => {
-						const dest = state.players[seat]!.navigationDestination;
-						const there = dest === player.navigationDestination;
+					{ id: 'skip', label: 'Restore nothing' },
+					...targets.map(({ seat, index, monster }) => {
+						const after = Math.min(monster.maxHp, monster.hp + WITCH_RESTORE);
 						return {
-							id: `follow|${seat}`,
-							label: `${there ? `Stay at ${dest} with ${seat}` : `Move to ${dest}, where ${seat} went`}: ${seat} gains 1 less VP this round`
+							id: `restore|${seat}|${index}`,
+							label: `${seat}'s ${monster.name}: Barrier ${monster.hp} → ${after} of ${monster.maxHp}. You restore ${WITCH_RESTORE} Barrier.`
 						};
 					})
 				],
 				expiresAt: 'benefits'
 			});
-			ctx.log.push('Decision: follow the player with the most VP.');
+			ctx.log.push("Decision: restore Barrier of another player's monster.");
 		}
 	}
 ];
 
 export const decisions: ClassDecisions = {
-	witchFollow(ctx, optionId) {
-		const [what, seat] = optionId.split('|') as [string, SeatColor];
-		if (what !== 'follow') return;
+	[WITCH_RESTORE_KIND](ctx, optionId) {
+		const [what, seat, index] = optionId.split('|') as [string, SeatColor, string];
+		if (what !== 'restore' || seat === ctx.seat) return;
 		const target = ctx.state.players[seat];
-		const dest = target?.navigationDestination as NavigationDestination | null | undefined;
-		if (!target || !dest || seat === ctx.seat) return;
-		// Only before the Witch's owner has acted at its location this round.
-		if ((ctx.player.actionsUsedThisRound ?? []).length > 0) {
-			ctx.log.push('Witch: too late to move this round.');
+		const monster = target?.monsterHand?.[Number(index)];
+		if (!target || !monster) return;
+		const restored = Math.min(WITCH_RESTORE, monster.maxHp - monster.hp);
+		// The owner restores Barrier only when the monster did.
+		if (restored <= 0) {
+			ctx.log.push(`Witch: ${seat}'s ${monster.name} has all its Barrier — nothing is restored.`);
 			return;
 		}
-		if (ctx.player.navigationDestination !== dest) {
-			ctx.player.navigationDestination = dest;
-			ctx.player.pendingDestination = dest;
-			const occ: Partial<Record<NavigationDestination, SeatColor[]>> = {};
-			for (const s of ctx.state.activeSeats) {
-				const d = ctx.state.players[s]?.navigationDestination as NavigationDestination | null;
-				if (d) (occ[d] ??= []).push(s);
-			}
-			ctx.state.locationOccupancy = occ;
-			ctx.log.push(`Witch: moved to ${dest}, where ${seat} went.`);
-		}
-		target.vpGainReductionThisRound = (target.vpGainReductionThisRound ?? 0) + 1;
-		ctx.log.push(`Witch: ${seat} gains 1 less VP this round.`);
+		monster.hp += restored;
+		ctx.log.push(`Witch: restored ${restored} Barrier of ${seat}'s ${monster.name} (${monster.hp} of ${monster.maxHp}).`);
+		target.lastAction = {
+			key: 'class:Witch',
+			label: 'Witch',
+			log: [`${ctx.seat}'s Witch restored ${restored} Barrier of your ${monster.name} (${monster.hp} of ${monster.maxHp}).`]
+		};
+		runAction(ctx, { kind: 'restoreBarrier', amount: WITCH_RESTORE });
 	}
 };

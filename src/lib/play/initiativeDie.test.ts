@@ -153,7 +153,7 @@ describe('initiative: what the players read', () => {
 		expect(classText('Titan')).toBe('When you take damage, take 6 less. Gain 6 damage.');
 		expect(classText('Corruptor')).not.toMatch(/initiative/i);
 		expect(classText('Spellblade')).toBe('On Navigation Reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination.');
-		expect(classText('Assassin')).toBe('In combat with a player who has more attack dice than you, deal 3 more damage.');
+		expect(classText('Assassin')).toBe('When you use a Power, deal 5 more damage this round. When you defeat a monster or corrupt a player, gain 1 random Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
@@ -311,12 +311,12 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(b.strikeFirstCharges).toBe(0);
 		}
 	});
-	it('Assassin: 3 more damage against a player with more attack dice, and no strike first', () => {
+	it('Assassin: no strike first (its damage needs a Power; see darkFighter.test.ts)', () => {
 		const seen = new Set<string>();
 		for (const seed of SEEDS.slice(0, 300)) {
 			const { r, b, log } = fight(seed, { red: { attackDice: dice(1), spirits: [spirit(1, { Assassin: 1 })] }, blue: { attackDice: dice(5) } });
 			const e = r.initiativeRoll! <= 8 ? 1 : 0, g = b.initiativeRoll! <= 4 ? 1 : 0;
-			expect(log).toContain('Assassin: Blue has more attack dice — deal 3 more.');
+			expect(log).not.toContain('Assassin:');
 			expect(log).not.toContain('strike first');
 			expect(first(log)).toBe(e > g ? 'evil' : g > e ? 'good' : 'same');
 			seen.add(first(log));
