@@ -447,6 +447,7 @@
 		<div
 			class="board-row"
 			class:with-hand={monsterHand.length > 0}
+			class:single-card={monsterHand.length === 1}
 			style="--n: {Math.max(1, monsterHand.length)}; --rows: {Math.min(2, Math.max(1, monsterHand.length))}; --cols: {Math.max(1, Math.ceil(monsterHand.length / 2))}"
 		>
 			<div class="hex-wrap" data-testid="scout-hexes">
@@ -1063,6 +1064,22 @@
 	.board-row.with-hand .hex-wrap {
 		width: min(calc(100cqw - var(--hand-w) - 1.2rem), 100cqh, clamp(300px, 82vmin, 720px));
 	}
+	/* One card (the hand limit): the card column is as tall as the hex board beside it.
+	   Board side B and card width w solve  B = 100cqw - w - gap  and  w = 0.6 * (B - e),
+	   where e is the title and the Barrier strip around the card (card is 3 : 5). */
+	.board-row.with-hand.single-card {
+		--mh-extra: calc(1.6rem + var(--mh-strip));
+		--board: min(
+			calc((100cqw - 1.2rem + 0.6 * var(--mh-extra)) / 1.6),
+			100cqh,
+			clamp(300px, 82vmin, 720px)
+		);
+		--card-w: calc((var(--board) - var(--mh-extra)) * 0.6);
+		--hand-w: var(--card-w);
+	}
+	.board-row.with-hand.single-card .hex-wrap {
+		width: var(--board);
+	}
 	.monster-hand {
 		flex: 0 0 auto;
 		display: flex;
@@ -1163,7 +1180,8 @@
 
 	/* Narrow (portrait) box: the cards go under the board, side by side. */
 	@container (max-aspect-ratio: 1 / 1) {
-		.board-row.with-hand {
+		.board-row.with-hand,
+		.board-row.with-hand.single-card {
 			flex-direction: column;
 			gap: 0.6rem;
 			--card-w: min(
@@ -1173,7 +1191,8 @@
 			);
 			--hand-w: calc(var(--n) * var(--card-w) + (var(--n) - 1) * var(--mh-gap));
 		}
-		.board-row.with-hand .hex-wrap {
+		.board-row.with-hand .hex-wrap,
+		.board-row.with-hand.single-card .hex-wrap {
 			width: min(
 				100cqw,
 				calc(100cqh - var(--card-w) * 5 / 3 - var(--mh-strip) - 2.4rem),
