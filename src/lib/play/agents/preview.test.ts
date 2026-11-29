@@ -190,7 +190,7 @@ describe('monster facts', () => {
 		);
 		expect(open).toEqual([1]);
 		const lines = facts(state).facts!;
-		expect(lines.join('\n')).toContain('monster draw: possible from Difficulty 1 (your hand 0/3)');
+		expect(lines.join('\n')).toContain('monster draw: possible from Difficulty 1 (your hand 0/1)');
 	});
 
 	it('a small hit is survived and the seat strikes back', () => {

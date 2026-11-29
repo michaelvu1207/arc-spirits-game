@@ -9,7 +9,7 @@ import { classCountsLine, monsterLine, spiritLine, type SeatPlayer } from './lab
 import { buildSessionProjection } from '../runtime';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
-import { INITIATIVE_DIE_SIDES, initiativeHits, VP_TO_WIN } from '../rules';
+import { INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 import { expectedAttack } from '../combat';
 import { awakenedClassCounts } from '../effects/apply';
 import {
@@ -134,7 +134,7 @@ function ownSection(
 		`  Navigation Powers held: ${powers.join(', ') || 'none'}${me.pendingNavigationPower ? `; committed this round: ${navigationPowerById(me.pendingNavigationPower)?.name}` : ''}${me.navigationPower ? `; active this round: ${navigationPowerById(me.navigationPower)?.name}` : ''}`
 	);
 	const hand = me.monsterHand ?? [];
-	lines.push(`  Monster hand (${hand.length}/3): ${hand.length ? '' : 'empty'}`);
+	lines.push(`  Monster hand (${hand.length}/${MONSTER_HAND_LIMIT}): ${hand.length ? '' : 'empty'}`);
 	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}`));
 	if (me.pendingMonsterDraw?.cards.length) {
 		lines.push('  Revealed monster cards (keep one):');

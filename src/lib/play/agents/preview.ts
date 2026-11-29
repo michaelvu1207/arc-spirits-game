@@ -41,7 +41,7 @@ import {
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
 import { interactionSummary, itemName } from './labels';
-import { VP_TO_WIN } from '../rules';
+import { MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
 
@@ -398,7 +398,7 @@ export function destinationPreviewLines(
 			const open = draws.filter((d) => !d.error).map((d) => d.difficulty);
 			out.push(
 				open.length
-					? `    monster draw: possible from Difficulty ${open.join('/')} (your hand ${me.monsterHand?.length ?? 0}/3)`
+					? `    monster draw: possible from Difficulty ${open.join('/')} (your hand ${me.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT})`
 					: `    monster draw: NOT POSSIBLE now — ${[...new Set(draws.map((d) => d.error))].join('; ')}`
 			);
 			const facts = monsterFactLines(state, seat, catalog, { destination, heldPowers: true });
