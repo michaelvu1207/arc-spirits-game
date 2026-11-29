@@ -1516,7 +1516,7 @@ describe('P5 onSpiritSummon wiring', () => {
 	const SHARP = { id: 'spirit-sharp', name: 'Sniper', cost: 2, classes: { 'Sharpshooter': 1 }, origins: {} };
 	const sharpCatalog: PlayCatalog = { ...CATALOG, spirits: [...CATALOG.spirits, SHARP] };
 
-	test('summoning Sharpshooter does not grant its discard-only reward', () => {
+	test('summoning Sharpshooter grants no reward', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, sharpCatalog);
 		if (!started.ok) throw new Error(started.error.message);
