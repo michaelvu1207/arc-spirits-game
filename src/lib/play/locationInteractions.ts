@@ -1,3 +1,4 @@
+import { isWildRune } from './awakenConditions';
 import { BASE_RUNES } from './baseRunes';
 import { isNavigationPowerRune } from './navigationPowers';
 import { POWER_ICON, REPLACE_POWER_ICON, regionRewardRows } from './regionRules';
@@ -537,6 +538,8 @@ export function slotSatisfies(slot: MatSlotSnapshot, req: CostRequirement, opts?
 	switch (req.match) {
 		case 'origin':
 			if (slot.originId === req.originId || slot.name === `${req.originName} Rune`) return true;
+			// A held Any Rune (the star) stands in for a rune of any origin.
+			if (isWildRune(slot)) return true;
 			return opts?.runesWild === true && isNavigationPowerRune(slot);
 		case 'specialRune':
 			return slot.id === req.runeId || slot.name === req.runeName;

@@ -104,7 +104,11 @@ function namedMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
  * rune cost. An unrecognized wildcard id matches NOTHING (returns false).
  */
 function wildcardMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
-	if (req.runeId === WILDCARD_MAT_IDS.anyRune) return mat.kind === 'rune' && baseRuneIdForSlot(mat) !== null;
+	// A held Any Rune (the star) is a rune of any type, so it pays an "any rune" cost too. It was
+	// refused here: a player with the star and three basic runes could not pay the King's four
+	// (Michael, 2026-11-28: "how come this person can't awaken the king?").
+	if (req.runeId === WILDCARD_MAT_IDS.anyRune)
+		return mat.kind === 'rune' && (mat.wildRune === true || baseRuneIdForSlot(mat) !== null);
 	if (req.runeId === WILDCARD_MAT_IDS.anyRelic) return mat.kind === 'relic';
 	return false;
 }
