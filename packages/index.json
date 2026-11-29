@@ -1,5 +1,5 @@
 {
-	"live": "0.3.7",
+	"live": "0.3.8",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -544,6 +544,36 @@
 			"notes": "Initiative texts reworded (more initiative attacks first, the same attacks at the same time): Feral, Mystic (2), Sharpshooter, Bastion, Firecracker. Paladin also gains 2 Arcane Attack Dice on its awakening. Spellblade (Storm King) gives no initiative: at Navigation Reveal it flips 2 Barriers of all other players at its location, which cannot be reduced.",
 			"sha256": "27255baf8cb18b2bfc9a7116a93274d15c6eea803d3b531fb522f4dd8c68f716",
 			"rulesHash": "29fa532c813390136a66427077b1c84bcfdc0cc310b5b0475222518077dcadfa",
+			"art": {
+				"id": "7575feae2b2cfcf3",
+				"files": 526
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 109,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 10,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.8",
+			"createdAt": "2026-11-29T19:18:31.503Z",
+			"parent": "0.3.7",
+			"notes": "Feral gains 1 initiative when a monster or an Evil player attacks (it was: at least 1). Sharpshooter (Hero Ivern): 2 more damage in a round when you use a Power; it no longer attacks at the same time. Monster Hunter (Hero Ironmane): 1 extra battle action in a round when you use a Power (it was: with the fewest Victory Points). The printed backs of Feral Beast, Hero Ivern and Hero Ironmane still show the texts of 0.3.7: the art could not be uploaded.",
+			"sha256": "a711b346f364a3c9bde596c00e043fe2a1da8c3b8646e4606d58d96cb6cd7693",
+			"rulesHash": "c0b3a38bcd973bfa51aa2300def1c236dca25c5086bc20673da45cd60c8356ec",
 			"art": {
 				"id": "7575feae2b2cfcf3",
 				"files": 526
