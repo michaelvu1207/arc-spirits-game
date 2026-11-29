@@ -34,6 +34,8 @@ import type {
 	PublicGameState
 } from '../src/lib/play/types';
 import { SEAT_COLORS } from '../src/lib/play/types';
+import { isReasoningPresenceCommand, recordBotReasoning } from '../src/lib/play/botReasoning';
+import { labelFor } from '../src/lib/play/agents/labels';
 import {
 	commandFingerprint,
 	commitRoomMutation,
@@ -377,8 +379,11 @@ export class RoomHost {
 			}
 			const prev = this.state;
 			const next = result.state;
-			stampPhaseDeadline(next);
-			applyNavLockDeadline(next);
+			// Reading a bot's reasoning is not a game action: no deadline moves for it.
+			if (!isReasoningPresenceCommand(command)) {
+				stampPhaseDeadline(next);
+				applyNavLockDeadline(next);
+			}
 
 			if (this.persistDisabled) {
 				this.state = next;
@@ -643,6 +648,16 @@ export class RoomHost {
 						const result = applyGameCommand(work, actor, command, this.catalog);
 						if (!result.ok) return Promise.resolve({ ok: false });
 						if (command.type === 'commitRound') preCommitRoundStates.push(work);
+						if (actor.seatColor) {
+							// The bot seat's reasoning log, in this same tick commit (botReasoning.ts).
+							let label: string;
+							try {
+								label = labelFor(command, work, actor.seatColor, this.catalog);
+							} catch {
+								label = command.type;
+							}
+							recordBotReasoning(result.state, work, actor.seatColor, { label, commandType: command.type });
+						}
 						work = result.state;
 						stampPhaseDeadline(work);
 						applyNavLockDeadline(work);

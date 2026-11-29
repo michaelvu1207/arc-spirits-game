@@ -491,7 +491,8 @@
 		gap: var(--trait-gap, 0.82rem);
 		padding: var(--trait-row-pad, 8px 9px);
 		border-radius: 6px;
-		background: color-mix(in srgb, var(--c) 14%, transparent);
+		/* No colored fill behind a row (Michael, 2026-11-28): the trait color stays on the left edge. */
+		background: transparent;
 		border-left: 4px solid var(--c);
 		/* Re-enable hit testing (the float container is click-through). */
 		pointer-events: auto;

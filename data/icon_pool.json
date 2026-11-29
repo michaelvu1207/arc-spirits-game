@@ -3911,5 +3911,27 @@
    "icon"
   ],
   "description": "The Moon Rune: the Moon symbol on the rune background."
+ },
+ {
+  "id": "37277a41-5d84-45b9-b299-29a268321f6c",
+  "name": "Draw Monster Card",
+  "source_type": "local",
+  "file_path": null,
+  "tags": [
+   "icon",
+   "action"
+  ],
+  "description": "Arcane Abyss action: draw a monster card. A deck, an arrow and a monster card with a horned skull, on the Abyss Summon hexagon plate."
+ },
+ {
+  "id": "9cae5d49-2b0d-49b4-90fb-03eb072cf6e4",
+  "name": "Fight Monster",
+  "source_type": "local",
+  "file_path": null,
+  "tags": [
+   "icon",
+   "action"
+  ],
+  "description": "Arcane Abyss action: fight the monster card in your hand (uses your battle action). A sword across claw slashes, on the Abyss Summon hexagon plate."
  }
 ]

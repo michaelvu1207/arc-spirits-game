@@ -864,6 +864,20 @@
 
 	// Spectators always see the read-only destination board.
 	const showNavBoard = $derived(room.phase === 'navigation' || !mySeat);
+	// The play area's real size, so the summon tray can choose the card layout that gives
+	// the biggest cards (one row vs 2 x 2 …) from the space it truly has.
+	let viewWidth = $state(0);
+	let viewHeight = $state(0);
+	let instructionHeight = $state(0);
+	const drawTrayFit = $derived(
+		viewWidth > 0 && viewHeight > 0
+			? {
+					width: viewWidth,
+					// Minus the title and the spacing above / under it (top row + body gap).
+					height: Math.max(0, viewHeight - instructionHeight - 28)
+				}
+			: null
+	);
 
 	const myDestination = $derived(myPlayer?.navigationDestination ?? null);
 	const amEvil = $derived(myPlayer ? isEvilAlignment(myPlayer.statusLevel) : false);
@@ -951,7 +965,9 @@
 			return 'Resolving Encounters.';
 		}
 		if (room.phase === 'location') {
-			if (pendingDraw) return 'Choose a Spirit.';
+			// No large title over a spirit draw (Michael, 2026-11-28): the tray names the bag and
+			// says "Choose a spirit — N picks left" itself.
+			if (pendingDraw) return '';
 			if (activeAction === 'combat') return pendingReward ? 'Claim Rewards.' : 'Resolve Combat.';
 			if (pendingReward) return 'Claim Rewards.';
 			if (activeAction === 'rest' || activeAction === 'cultivate' || activeAction === 'reward') {
@@ -986,8 +1002,19 @@
 
 <div class="stage" class:realm={inRealm} data-testid="main-stage" data-phase={room.phase}>
 	{#if inRealm}<div class="realm-veil" aria-hidden="true"></div>{/if}
-	<div class="view">
-		<div class="main-instruction" data-testid="main-scene-instruction" aria-live="polite">
+	<div
+		class="view"
+		class:centered={!showNavBoard && !holdRealmEntry}
+		bind:clientWidth={viewWidth}
+		bind:clientHeight={viewHeight}
+	>
+		<div
+			class="main-instruction"
+			class:blank={!mainInstruction}
+			bind:offsetHeight={instructionHeight}
+			data-testid="main-scene-instruction"
+			aria-live="polite"
+		>
 			{mainInstruction}
 		</div>
 		<div class="view-body">
@@ -1182,6 +1209,7 @@
 					<div class="summon-stage">
 						<DrawTray
 							player={myPlayer}
+							fit={drawTrayFit}
 							{spiritImages}
 							disabled={busy}
 							replace={summonReplace}
@@ -1223,6 +1251,11 @@
 						pending={myPlayer?.pendingMonsterDraw}
 						decks={room.monsterDecks ?? []}
 						permanent={room.permanentMonster ?? null}
+						permanentHeldBy={room.permanentMonsterHeldBy
+							? room.permanentMonsterHeldBy === mySeat
+								? 'your'
+								: (room.seats[room.permanentMonsterHeldBy]?.displayName ?? room.permanentMonsterHeldBy)
+							: null}
 						drawUsed={myPlayer?.monsterDrawRound === room.round}
 						battle={abyssBattle}
 						draw={abyssDraw}
@@ -1713,6 +1746,79 @@
 		gap: var(--stage-view-gap, 1rem);
 		overflow: hidden;
 		padding-top: var(--stage-content-top-inset);
+	}
+	/* Content-sized stages (location action cards, draw tray, combat, results, decision
+	   cards, offers, waiting text …): the title and the content sit together as ONE block
+	   in the vertical middle of the play area. The title joins the grid flow, the content
+	   row is only as tall as its content (minmax(0, max-content)), and two equal 1fr
+	   rows above and below absorb the spare height. Content taller than the area gets the
+	   whole remaining row and scrolls inside its own scroll region from the top, so
+	   nothing is ever cut off above the scroll origin.
+	   Stages that are laid out to FILL the area keep the top-pinned title: the
+	   navigation board, takeovers (rack centered inside + commit bar at the bottom), the
+	   Abyss scene (sized from its container), the hex-board decisions, the benefits claim
+	   and the rune discard (both center their own list above a pinned commit bar). */
+	.view.centered:not(
+			:has(
+				:global(
+					.takeover,
+					.board-decision,
+					[data-testid='abyss-stage'],
+					[data-testid='awaken-claim'],
+					[data-testid='rune-discard']
+				)
+			)
+		) {
+		grid-template-rows:
+			minmax(var(--stage-instruction-top, 0.75rem), 1fr) auto minmax(0, max-content)
+			minmax(0, 1fr);
+	}
+	.view.centered:not(
+			:has(
+				:global(
+					.takeover,
+					.board-decision,
+					[data-testid='abyss-stage'],
+					[data-testid='awaken-claim'],
+					[data-testid='rune-discard']
+				)
+			)
+		)
+		> .main-instruction {
+		position: relative;
+		inset: auto;
+		grid-row: 2;
+		box-sizing: border-box;
+		width: 100%;
+	}
+	.view.centered:not(
+			:has(
+				:global(
+					.takeover,
+					.board-decision,
+					[data-testid='abyss-stage'],
+					[data-testid='awaken-claim'],
+					[data-testid='rune-discard']
+				)
+			)
+		)
+		> .main-instruction.blank {
+		height: 0;
+	}
+	.view.centered:not(
+			:has(
+				:global(
+					.takeover,
+					.board-decision,
+					[data-testid='abyss-stage'],
+					[data-testid='awaken-claim'],
+					[data-testid='rune-discard']
+				)
+			)
+		)
+		> .view-body {
+		grid-row: 3;
+		padding-top: var(--stage-view-gap, 1rem);
 	}
 	/* Inside the realm the splat is sharp and full behind the HUD — a soft pool of
 	   shade under the centered content keeps it legible against the live world

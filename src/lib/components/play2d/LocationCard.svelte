@@ -4,6 +4,7 @@
 	import { LOCATION_ACCENT, type LocationConfig } from '$lib/play/locations';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
 	import { seatAccent, storageUrl } from './helpers';
+	import { tipAttr, type HubIcon } from './locationIconTips';
 
 	interface Props {
 		config: LocationConfig;
@@ -63,6 +64,20 @@
 		onSelect?.(config.name);
 	}
 
+	// Hover-box keys (locationIconTips.ts); rows are keyed by their index in reward_rows.
+	const iconTip = (row: (typeof rewardRows)[number], side: 'gain' | 'cost', token: number, option: number) =>
+		tipAttr({ place: config.name, kind: 'icon', row: rewardRows.indexOf(row), side, token, option });
+
+	// The Arcane Abyss hub's own icons (icon_pool.json): draw a monster card, then spend the
+	// battle action on a fight or on the Arcane Abyss Summon.
+	const HUB_ICON_ID: Record<HubIcon, string> = {
+		draw: '37277a41-5d84-45b9-b299-29a268321f6c',
+		fight: '9cae5d49-2b0d-49b4-90fb-03eb072cf6e4',
+		summon: '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e'
+	};
+	const hubIconUrl = (icon: HubIcon) => storageUrl(iconPool.get(HUB_ICON_ID[icon])?.file_path ?? null);
+	const hubTip = (icon: HubIcon) => tipAttr({ place: config.name, kind: 'hubIcon', icon });
+
 	function tokenIcons(token: RewardIconToken): { id: string; url: string | null }[] {
 		const ids = typeof token === 'string' ? [token] : token.icon_ids;
 		return ids.map((id) => ({ id, url: powerIconUrl(id) ?? storageUrl(iconPool.get(id)?.file_path ?? null) }));
@@ -79,6 +94,7 @@
 	class:tap-focused={tapFocused}
 	class:hub
 	class:abyss={config.combatOnly}
+	data-tip={config.combatOnly ? tipAttr({ place: config.name, kind: 'hub' }) : undefined}
 	style="--accent: {accent}"
 	disabled={!selectable}
 	onclick={handleClick}
@@ -90,9 +106,24 @@
 	<span class="name">{config.name}</span>
 
 	{#if config.combatOnly}
-		<!-- Monster cards are private to each player, so the Abyss core only names what
-		     you can do there. -->
-		<span class="abyss-cta">Draw a monster card · fight from your hand</span>
+		<!-- Monster cards are private to each player, so the Abyss core only shows what you can
+		     do there: draw a monster card; then fight it OR take the Arcane Abyss Summon (one
+		     battle action). The words are for screen readers; the icons are clicks on the card. -->
+		<span class="sr-only">Draw a monster card, then fight it or take the Arcane Abyss Summon</span>
+		<ul class="rows abyss-rows" aria-hidden="true">
+			<li class="row">
+				<span class="icons">
+					{@render hubIco('draw')}
+				</span>
+			</li>
+			<li class="row">
+				<span class="icons">
+					{@render hubIco('fight')}
+					<span class="or">/</span>
+					{@render hubIco('summon')}
+				</span>
+			</li>
+		</ul>
 	{:else if orderedRows.length > 0}
 		<ul class="rows">
 			{#each orderedRows as row, i (i)}
@@ -104,7 +135,7 @@
 							{#each row.gain_icon_ids as token, ti (ti)}
 								{#each tokenIcons(token) as ic, k (ic.id + k)}
 									{#if k > 0}<span class="or">/</span>{/if}
-									<span class="ico">{#if ic.url}<img src={ic.url} alt="" loading="lazy" />{:else}<span class="ico-fb" aria-hidden="true">✦</span>{/if}</span>
+									<span class="ico" data-tip={iconTip(row, 'gain', ti, k)}>{#if ic.url}<img src={ic.url} alt="" loading="lazy" />{:else}<span class="ico-fb" aria-hidden="true">✦</span>{/if}</span>
 								{/each}
 							{/each}
 						</span>
@@ -113,12 +144,12 @@
 							{#each row.cost_icon_ids as token, ti (ti)}
 								{#each tokenIcons(token) as ic, k (ic.id + k)}
 									{#if k > 0}<span class="or">/</span>{/if}
-									<span class="ico">{#if ic.url}<img src={ic.url} alt="" loading="lazy" />{:else}<span class="ico-fb" aria-hidden="true">✦</span>{/if}</span>
+									<span class="ico" data-tip={iconTip(row, 'cost', ti, k)}>{#if ic.url}<img src={ic.url} alt="" loading="lazy" />{:else}<span class="ico-fb" aria-hidden="true">✦</span>{/if}</span>
 								{/each}
 							{/each}
 						</span>
 						<!-- Trades are repeatable: the loop above the arrow marks "as often as you can pay". -->
-						<span class="arrow-wrap" title="Repeatable — trade as often as you can pay">
+						<span class="arrow-wrap" data-tip={tipAttr({ place: config.name, kind: 'arrow', row: rewardRows.indexOf(row) })}>
 							<span class="repeat" aria-label="Repeatable">↻</span>
 							<span class="arrow">→</span>
 						</span>
@@ -126,7 +157,7 @@
 							{#each row.gain_icon_ids as token, ti (ti)}
 								{#each tokenIcons(token) as ic, k (ic.id + k)}
 									{#if k > 0}<span class="or">/</span>{/if}
-									<span class="ico">{#if ic.url}<img src={ic.url} alt="" loading="lazy" />{:else}<span class="ico-fb" aria-hidden="true">✦</span>{/if}</span>
+									<span class="ico" data-tip={iconTip(row, 'gain', ti, k)}>{#if ic.url}<img src={ic.url} alt="" loading="lazy" />{:else}<span class="ico-fb" aria-hidden="true">✦</span>{/if}</span>
 								{/each}
 							{/each}
 						</span>
@@ -151,6 +182,13 @@
 		</span>
 	{/if}
 </button>
+
+{#snippet hubIco(icon: HubIcon)}
+	{@const url = hubIconUrl(icon)}
+	<span class="ico" data-tip={hubTip(icon)} data-hub-icon={icon}>
+		{#if url}<img src={url} alt="" loading="lazy" />{:else}<span class="ico-fb">✦</span>{/if}
+	</span>
+{/snippet}
 
 <style>
 	/* A location node: name + reward rows. Used both as a compass arm (cardinal) and,
@@ -283,18 +321,54 @@
 		line-height: 1.2;
 	}
 
-	/* Abyss core call-to-action: what a player can do with the monster decks there. */
-	.abyss-cta {
-		font-family: var(--font-display);
-		font-size: clamp(0.78rem, 1vw, 0.98rem);
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: #fff;
-		text-align: center;
-		line-height: 1.15;
-		text-shadow:
-			0 1px 8px rgba(0, 0, 0, 0.85),
-			0 0 14px color-mix(in srgb, var(--accent) 60%, transparent);
+	/* Abyss core: what a player can do there, as icons (the words are visually hidden). */
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
+	}
+	.abyss-rows {
+		width: auto;
+		margin: 0;
+	}
+	.abyss-rows .row {
+		padding: 4px 8px;
+	}
+	/* The Abyss icons are landscape hexagon plates, so their box is wider than tall.
+	   (.loc.abyss outweighs the carousel's 32px card icons in SpiritWorldBoard.) */
+	.loc.abyss .abyss-rows .ico {
+		width: 58px;
+		height: 40px;
+	}
+	.loc.abyss .abyss-rows .ico img {
+		width: 100%;
+		height: 100%;
+	}
+	/* In the round hub the icons scale with the hub (container units), so the core stays a
+	   circle from 1280x720 up. */
+	.loc.hub.abyss {
+		container-type: inline-size;
+		gap: 0.15rem;
+		padding: 0.35rem 0.5rem;
+	}
+	.loc.hub .abyss-rows .row {
+		padding: 1px 4px;
+	}
+	.loc.hub .abyss-rows .icons {
+		gap: 4px;
+	}
+	.loc.hub .abyss-rows .or {
+		margin: 0 -1px;
+	}
+	.loc.hub.abyss .abyss-rows .ico {
+		width: clamp(26px, 30cqw, 46px);
+		height: clamp(18px, 21cqw, 31px);
 	}
 	.empty {
 		font-size: 1rem;

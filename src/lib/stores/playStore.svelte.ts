@@ -4,6 +4,7 @@ import { env } from '$env/dynamic/public';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '$lib/supabase';
 import type { RoomView } from '$lib/play/server/service';
+import type { SeatReasoning } from '$lib/play/botReasoning';
 import { isStaleRoomUpdate } from '$lib/play/roomView';
 import { reconcile } from '$lib/play/reconcile';
 import { apiUrl, isCrossOrigin } from '$lib/play/apiBase';
@@ -1195,6 +1196,57 @@ export async function sendPlayCommand(command: GameCommand): Promise<RoomView> {
 	if (staleRoomOp(token)) throw supersededError();
 	setRoomView(view);
 	return view;
+}
+
+/**
+ * One bot seat's reasoning log (newest first; secret Navigation entries withheld by the
+ * server until the reveal). Read-only: never touches the room store.
+ */
+export async function fetchSeatReasoning(
+	roomCode: string,
+	seat: SeatColor,
+	opts: { signal?: AbortSignal } = {}
+): Promise<SeatReasoning> {
+	const response = await fetch(
+		apiUrl(
+			`/api/play/sessions/${encodeURIComponent(roomCode)}/reasoning?seat=${encodeURIComponent(seat)}`
+		),
+		{
+			headers: playGetHeaders(roomCode),
+			credentials: isCrossOrigin ? 'include' : 'same-origin',
+			signal: opts.signal
+		}
+	);
+	const payload = (await response.json().catch(() => null)) as
+		| SeatReasoning
+		| { message?: string }
+		| null;
+	if (!response.ok || !payload || !('entries' in payload)) {
+		const message = payload && 'message' in payload ? payload.message : null;
+		throw new Error(message || `Failed to load the reasoning (status ${response.status})`);
+	}
+	return payload;
+}
+
+/**
+ * Fire-and-forget command that survives the page going away (`keepalive`): used to say
+ * "I stopped reading this bot's reasoning" on close, hide and leave. The view it returns is
+ * not applied; the next room poll carries the change.
+ */
+export function sendPlayCommandKeepalive(roomCode: string, command: GameCommand): void {
+	if (!browser) return;
+	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+	if (isCrossOrigin) {
+		const token = auth.session?.access_token;
+		if (token) headers['Authorization'] = `Bearer ${token}`;
+	}
+	void fetch(apiUrl(`/api/play/sessions/${encodeURIComponent(roomCode)}/commands`), {
+		method: 'POST',
+		headers,
+		credentials: isCrossOrigin ? 'include' : 'same-origin',
+		body: JSON.stringify({ expectedRevision: null, command, cmdId: nextCommandId() }),
+		keepalive: true
+	}).catch(() => {});
 }
 
 export function getPlayState() {

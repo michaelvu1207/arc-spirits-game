@@ -96,7 +96,10 @@ export const PLAYER_COMMANDS: ReadonlySet<string> = new Set([
 	'discardRune',
 	'infiltratorSwap',
 	'placeAugmentOnSpirit',
-	'discardUnplacedAugments'
+	'discardUnplacedAugments',
+	// Public "I am reading this bot's reasoning" marks: no game effect (botReasoning.ts).
+	'openReasoning',
+	'closeReasoning'
 ]);
 
 /** Casual lobby assembly. Ranked lobbies are server-assembled: none of these admit. */

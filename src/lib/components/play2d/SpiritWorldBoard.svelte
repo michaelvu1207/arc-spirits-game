@@ -12,6 +12,8 @@
 	import LocationCard from './LocationCard.svelte';
 	import RewardArc from './RewardArc.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
+	import LocationIconTip from './LocationIconTip.svelte';
+	import { parseTipAttr, resolveTip } from './locationIconTips';
 
 	interface Props {
 		room: SpectatorProjection;
@@ -498,18 +500,57 @@
 		return () => onSceneControls?.(null);
 	});
 
+	// ── Icon hover box ───────────────────────────────────────────────────────
+	// Pointing at a location icon (or the trade arrow, or the Abyss hub) shows what it does in
+	// a box in the bottom-right corner (LocationIconTip). Mouse and pen only: touch keeps its tap
+	// behaviour. The compass icons are drawn by RewardArc with pointer-events: none so the
+	// quadrant buttons below keep every click; they are found here by their rectangles instead,
+	// which leaves the click path untouched.
+	let tipKey = $state<string | null>(null);
+	function tipAt(event: PointerEvent): string | null {
+		const target = event.target as Element | null;
+		const direct = target?.closest?.('[data-tip]')?.getAttribute('data-tip');
+		if (direct) return direct;
+		// Compass icons, and carousel icons (the 3D-tilted slide, not its card, is what the
+		// browser reports under the pointer there). Icons first; a whole Abyss card last, and
+		// only in the carousel, where its rectangle is the card itself.
+		const { clientX: x, clientY: y } = event;
+		const hit = (selector: string) => {
+			for (const el of boardEl?.querySelectorAll<HTMLElement>(selector) ?? []) {
+				const r = el.getBoundingClientRect();
+				if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el.getAttribute('data-tip');
+			}
+			return null;
+		};
+		return hit('.arc-layer [data-tip], .nav-carousel [data-tip]:not(.loc)') ?? hit('.nav-carousel .loc[data-tip]');
+	}
+	function onTipMove(event: PointerEvent) {
+		const next = event.pointerType === 'mouse' || event.pointerType === 'pen' ? tipAt(event) : null;
+		if (next !== tipKey) tipKey = next;
+	}
+	const tip = $derived.by(() => {
+		const key = parseTipAttr(tipKey);
+		if (!key) return null;
+		return resolveTip(key, gameLocations.get(key.place)?.reward_rows ?? [], iconPool);
+	});
+	const tipAccent = $derived(tip ? ((LOCATION_ACCENT as Record<string, string>)[tip.place] ?? '#5cdfff') : '#5cdfff');
+
 	function selectCarouselDestination(destination: NavigationDestination) {
 		if (carouselDragged || carouselSelectBlocked) return;
 		onSelect?.(destination);
 	}
 </script>
 
+<!-- Pointer moves only drive the hover box (LocationIconTip); clicks stay on the buttons inside. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="board"
 	bind:this={boardEl}
 	bind:clientWidth={boardW}
 	bind:clientHeight={boardH}
 	use:carouselSurfaceGestures
+	onpointermove={onTipMove}
+	onpointerleave={() => (tipKey = null)}
 >
 	{#if useCards}
 		<!-- Mobile: one readable location at a time, with native horizontal free-drag. -->
@@ -606,6 +647,8 @@
 		</div>
 	{/if}
 </div>
+
+<LocationIconTip {tip} accent={tipAccent} />
 
 <style>
 	.board {

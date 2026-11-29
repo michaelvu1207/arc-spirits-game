@@ -31,6 +31,7 @@
 	import { spiritImageMap, seatAccent, storageUrl } from './helpers';
 	import RoundBanner from './RoundBanner.svelte';
 	import PhaseBar from './PhaseBar.svelte';
+	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 	import InfoLegend from './InfoLegend.svelte';
 	import type { InfoContextKey } from './InfoLegend.svelte';
 	import Leaderboard from './Leaderboard.svelte';
@@ -838,7 +839,7 @@
 		if (busy) return;
 		try {
 			playSfx('ui-click');
-			// `permanent`: take a copy of the permanent monster instead of drawing from a deck.
+			// `permanent`: take the permanent monster (one card) instead of drawing from a deck.
 			await sendPlayCommand({
 				type: 'drawMonsterCards',
 				difficulty,
@@ -1206,8 +1207,8 @@
 			// place (one-card draws); the permanent monster always needs room in the hand.
 			const canDraw =
 				myPlayer.monsterDrawRound !== room.round &&
-				((decksLeft && (hand.length < 3 || !!myAbyss?.canReturnDraw)) ||
-					(!!room.permanentMonster && hand.length < 3));
+				((decksLeft && (hand.length < MONSTER_HAND_LIMIT || !!myAbyss?.canReturnDraw)) ||
+					(!!room.permanentMonster && !room.permanentMonsterHeldBy && hand.length < MONSTER_HAND_LIMIT));
 			const canFight = !myCombatUsed && hand.some((card) => card.hp > 0);
 			// The Abyss's own location action (the Arcane Abyss Summon), while it is unused and,
 			// where it uses a battle action, while one is left.
@@ -1679,6 +1680,7 @@
 		<DestinationReveal
 			{room}
 			{assets}
+			{mySeat}
 			occupancy={forceDestinationReveal ? room.locationOccupancy : revealOccupancy}
 			autoCloseMs={forceDestinationReveal ? 0 : 4500}
 			onClose={closeReveal}

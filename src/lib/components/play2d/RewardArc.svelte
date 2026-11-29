@@ -8,6 +8,7 @@
 		RewardIconToken
 	} from '$lib/types';
 	import { storageUrl, seatAccent } from './helpers';
+	import { tipAttr } from './locationIconTips';
 
 	type Pos = 'tl' | 'tr' | 'bl' | 'br';
 	interface Quad {
@@ -51,10 +52,11 @@
 	const RAD = Math.PI / 180;
 	const WEIGHT: Record<string, number> = { icon: 1, or: 0.5, arrow: 0.85, text: 2 };
 
+	// `tip`: the hover-box key of an icon / arrow (locationIconTips.ts), read by SpiritWorldBoard.
 	type Item =
-		| { kind: 'icon'; url: string | null; id: string }
+		| { kind: 'icon'; url: string | null; id: string; tip: string }
 		| { kind: 'or' }
-		| { kind: 'arrow' }
+		| { kind: 'arrow'; tip: string }
 		| { kind: 'text'; text: string };
 
 	function tokenIcons(token: RewardIconToken): { id: string; url: string | null }[] {
@@ -62,25 +64,26 @@
 		return ids.map((id) => ({ id, url: powerIconUrl(id) ?? storageUrl(iconPool.get(id)?.file_path ?? null) }));
 	}
 
-	function pushGroup(out: Item[], tokens: RewardIconToken[]) {
-		for (const token of tokens) {
+	function pushGroup(out: Item[], tokens: RewardIconToken[], place: string, row: number, side: 'gain' | 'cost') {
+		tokens.forEach((token, ti) => {
 			tokenIcons(token).forEach((ic, k) => {
 				if (k > 0) out.push({ kind: 'or' });
-				out.push({ kind: 'icon', url: ic.url, id: ic.id });
+				const tip = tipAttr({ place, kind: 'icon', row, side, token: ti, option: k });
+				out.push({ kind: 'icon', url: ic.url, id: ic.id, tip });
 			});
-		}
+		});
 	}
 
-	function buildItems(row: GameLocationRewardRow): Item[] {
+	function buildItems(row: GameLocationRewardRow, place: string, index: number): Item[] {
 		if (row.type === 'text') return [{ kind: 'text', text: row.text }];
 		const out: Item[] = [];
 		if (row.type === 'gain') {
-			pushGroup(out, row.gain_icon_ids);
+			pushGroup(out, row.gain_icon_ids, place, index, 'gain');
 			return out;
 		}
-		pushGroup(out, row.cost_icon_ids);
-		out.push({ kind: 'arrow' });
-		pushGroup(out, row.gain_icon_ids);
+		pushGroup(out, row.cost_icon_ids, place, index, 'cost');
+		out.push({ kind: 'arrow', tip: tipAttr({ place, kind: 'arrow', row: index }) });
+		pushGroup(out, row.gain_icon_ids, place, index, 'gain');
 		return out;
 	}
 
@@ -124,7 +127,7 @@
 			// Longest rows go on the outermost (roomiest) shells so nothing gets crammed
 			// onto a tight inner arc; ties keep their original order (stable sort).
 			const rows = (q.location?.reward_rows ?? [])
-				.map((row) => ({ row, items: buildItems(row) }))
+				.map((row, index) => ({ row, items: buildItems(row, q.name, index) }))
 				.sort((a, b) => b.items.length - a.items.length);
 			// Spread the shells across the whole inner disc: outermost row hugs the rim,
 			// innermost sits just off the hub, the rest evenly between (a lone row centres).
@@ -243,11 +246,11 @@
 							: atArc(p.theta, row.R)}
 					>
 						{#if p.item.kind === 'icon'}
-							<span class="ico">{#if p.item.url}<img src={p.item.url} alt="" loading="lazy" />{/if}</span>
+							<span class="ico" data-tip={p.item.tip}>{#if p.item.url}<img src={p.item.url} alt="" loading="lazy" />{/if}</span>
 						{:else if p.item.kind === 'or'}
 							<span class="or">/</span>
 						{:else if p.item.kind === 'arrow'}
-							<span class="arrow">→</span>
+							<span class="arrow" data-tip={p.item.tip}>→</span>
 						{:else}
 							<span class="row-text">{p.item.text}</span>
 						{/if}

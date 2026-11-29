@@ -1,4 +1,5 @@
 import { BASE_RUNES, RELIC_TO_RUNE, upgradeRelicRuneSlots } from './baseRunes';
+import { activeReaders, applyReasoningPresence, isReasoningPresenceCommand } from './botReasoning';
 import { REGION_ACTIONS_VERSION, upgradeRegionActionUses } from './regionRules';
 import { regionText } from './regions';
 import { WILDCARD_MAT_IDS } from './awakenConditions';
@@ -1495,6 +1496,9 @@ export function applyGameCommand(
 		? ensureStateShape(currentState)
 		: ensureStateShape(cloneState(currentState));
 
+	// Saying who reads a bot's reasoning is not a game action: no rule, readiness or phase
+	// hook runs for it (see botReasoning.ts).
+	if (isReasoningPresenceCommand(command)) return applyReasoningPresence(state, actor, command);
 	if ('destination' in command && typeof command.destination === 'string') {
 		command = { ...command, destination: regionText(command.destination) } as GameCommand;
 	}
@@ -3723,6 +3727,8 @@ export function buildSessionProjection(
 
 	// Host-only lobby start-gate (fixes S4). Absent for players/spectators + started games.
 	const startGate = viewer.role === 'host' && state.status === 'lobby' ? canStartGame(state) : null;
+	// Public: who reads which bot's reasoning (the log itself is served by its own route).
+	const readers = activeReaders(state);
 
 	for (const seatColor of state.activeSeats) {
 		const player = state.players[seatColor];
@@ -3801,7 +3807,8 @@ export function buildSessionProjection(
 		winnerSeat: state.winnerSeat,
 		...(startGate
 			? { canStart: startGate.ok ? { ok: true } : { ok: false, reason: startGate.reason } }
-			: {})
+			: {}),
+		...(Object.keys(readers).length ? { reasoningReaders: readers } : {})
 	};
 }
 

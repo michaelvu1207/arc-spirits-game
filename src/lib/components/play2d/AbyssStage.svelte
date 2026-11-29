@@ -65,6 +65,7 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import type { MonsterDeckSummary, MonsterDrawState, MonsterState } from '$lib/play/types';
+	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -85,8 +86,10 @@
 		pending: MonsterDrawState | null | undefined;
 		/** Difficulty decks with cards-left counts (room projection). */
 		decks: MonsterDeckSummary[];
-		/** The permanent monster (always available; a copy goes straight to the hand), if any. */
+		/** The permanent monster (one card; it goes straight to the hand), if any. */
 		permanent?: MonsterState | null;
+		/** Who holds the permanent monster now (a name to show), or null while it is in the pool. */
+		permanentHeldBy?: string | null;
 		/** The player already drew a monster card this visit. */
 		drawUsed: boolean;
 		/** Battle actions this round (a fight uses one). */
@@ -113,6 +116,7 @@
 		pending,
 		decks,
 		permanent = null,
+		permanentHeldBy = null,
 		drawUsed,
 		battle,
 		draw: drawRules = { reveals: 2, canReturn: false, waitsOn: null },
@@ -127,7 +131,7 @@
 		onViewChange
 	}: Props = $props();
 
-	const HAND_LIMIT = 3;
+	const HAND_LIMIT = MONSTER_HAND_LIMIT;
 	const DIFFICULTIES = [1, 2, 3] as const;
 	const assets = getAssetState();
 	const vpIcon = $derived(iconPoolUrl(assets.iconPool, RESOURCE_ICON_IDS.vp));
@@ -247,14 +251,14 @@
 	const waitsOn = $derived(drawUsed ? null : drawRules.waitsOn);
 	/** A deck may be drawn from: a full hand too, when the drawn card can take a held card's place. */
 	const deckDrawOpen = $derived(anyCardsLeft && !waitsOn && (!handFull || drawRules.canReturn));
-	const permanentOpen = $derived(!!permanent && !handFull);
+	const permanentOpen = $derived(!!permanent && !handFull && !permanentHeldBy);
 	const drawBlocked = $derived(
 		drawUsed
 			? 'Drawn this visit'
 			: deckDrawOpen || permanentOpen
 				? null
 				: handFull
-					? 'Hand full · fight one first'
+					? 'You hold a monster card · defeat it first'
 					: waitsOn
 						? `${waitsOn} draws first`
 						: 'All decks are empty'
@@ -289,7 +293,7 @@
 					? 'Reveal the top card of a deck: keep it or put it back'
 					: 'Reveal 2 from a deck and keep 1';
 			const wait = waitsOn ? `${waitsOn} draws from the decks first` : how;
-			return permanent ? `${wait} · or take ${permanent.name}` : wait;
+			return permanent && !permanentHeldBy ? `${wait} · or take ${permanent.name}` : wait;
 		}
 		if (view === 'reveal' && revealDeck) {
 			const deck = `Deck ${MONSTER_NUMERAL[revealDeck]}`;
@@ -328,10 +332,10 @@
 		// Rejected (no reveal came back): return to the deck picker.
 		if (!pending?.cards.length) chosen = null;
 	}
-	/** Take a copy of the permanent monster: it goes straight into the hand (no reveal). */
+	/** Take the permanent monster (one card): it goes straight into the hand (no reveal). */
 	let takingPermanent = $state(false);
 	async function takePermanent() {
-		if (busy || chosen !== null || takingPermanent || !permanent || handFull) return;
+		if (busy || chosen !== null || takingPermanent || !permanent || handFull || permanentHeldBy) return;
 		takingPermanent = true;
 		const before = hand.length;
 		try {
@@ -620,14 +624,18 @@
 						</button>
 					{/each}
 					{#if permanent}
-						<!-- The permanent monster: face up, never runs out, goes straight to the hand. -->
+						<!-- The permanent monster: face up, ONE card, goes straight to the hand; while a
+						     player holds it nobody else can take it. -->
 						<button
 							type="button"
 							class="obj deck permanent"
 							style="--c: var(--brand-amber, #ffba3d)"
 							data-testid="monster-permanent"
-							disabled={busy || takingPermanent || handFull}
-							aria-label={`${permanent.name}, always available: ${permanentRewards(permanent)}. Tap to add it to your hand.`}
+							class:taken={!!permanentHeldBy}
+							disabled={busy || takingPermanent || handFull || !!permanentHeldBy}
+							aria-label={permanentHeldBy
+								? `${permanent.name} is in ${permanentHeldBy === 'your' ? 'your' : `${permanentHeldBy}'s`} hand. It comes back when it is defeated.`
+								: `${permanent.name}: ${permanentRewards(permanent)}. Tap to add it to your hand.`}
 							onclick={takePermanent}
 						>
 							<span class="floater" style="--i: 3">
@@ -636,7 +644,13 @@
 							<span class="info" in:label|global={{ intro: true }} out:label|global>
 								<b>{permanent.name}</b>
 								<span>{permanentRewards(permanent)}</span>
-								<span class="left">{handFull ? 'Hand full' : 'Always here · Tap to take'}</span>
+								<span class="left" data-testid="monster-permanent-state"
+									>{permanentHeldBy
+										? `In ${permanentHeldBy === 'your' ? 'your' : `${permanentHeldBy}'s`} hand`
+										: handFull
+											? 'You hold a card'
+											: 'One card · Tap to take'}</span
+								>
 							</span>
 						</button>
 					{/if}

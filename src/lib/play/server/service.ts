@@ -66,6 +66,8 @@ import {
 	type RoomVisibility
 } from './roomAdmission';
 import { admitCommand, httpIntegrityToolsAllowed } from './commandPolicy';
+import { isReasoningPresenceCommand, recordBotReasoning, visibleReasoning, type SeatReasoning } from '../botReasoning';
+import { labelFor } from '../agents/labels';
 import { createWsTicket, sweepWsTickets, type WsTicketRole } from './wsTickets';
 
 const HISTORY_SCHEMA = 'arc_spirits_game';
@@ -2063,6 +2065,30 @@ export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): P
 	};
 }
 
+/**
+ * One seat's bot reasoning as anyone who may view the room may read it now (members and,
+ * for a public room, spectators). Read-only and light: no deadline or close hooks (the room
+ * view poll runs those). Secret Navigation entries are withheld here, on the server.
+ */
+export async function loadSeatReasoning(
+	roomCode: string,
+	seat: SeatColor,
+	viewer: RoomViewer = {}
+): Promise<SeatReasoning> {
+	const session = await getSessionByRoomCode(roomCode);
+	if (!session) throw kitError(404, 'Room not found.');
+	const rawMember = viewer.trustedMemberId
+		? await getMemberById(viewer.trustedMemberId)
+		: viewer.userId
+			? await getViewerMemberBySessionAndUser(session.id, viewer.userId)
+			: null;
+	const member = rawMember && rawMember.session_id === session.id ? rawMember : null;
+	if (!canViewRoom(admissionFacts(session), member != null)) {
+		throw kitError(404, 'Room not found.');
+	}
+	return visibleReasoning(asState(session), seat);
+}
+
 function normalizeChatBody(body: unknown): string {
 	if (typeof body !== 'string') {
 		throw kitError(400, 'Message body is required.');
@@ -2393,6 +2419,13 @@ export async function runRoomCommand(params: {
 	 * retry of an already-committed answer still succeeds.
 	 */
 	requireRevision?: number | null;
+	/**
+	 * Server-internal (bot driver, /api/ai/act): record this command in the acting seat's
+	 * reasoning log (botReasoning.ts) inside the SAME commit — no second write, no extra
+	 * revision. `label` defaults to labelFor (the seat's own wording); `reason` is the AI
+	 * seat's untrusted text (cleaned and capped); `auto` marks a built-in fallback move.
+	 */
+	reasoning?: { label?: string; reason?: unknown; auto?: boolean } | null;
 }): Promise<RoomView> {
 	const roomCode = normalizeRoomCode(params.roomCode);
 	// Wire callers (userId) pass through the deny-by-default admission policy below;
@@ -2527,15 +2560,36 @@ export async function runRoomCommand(params: {
 		// cross multiple phase entries (e.g. commitCleanup → next round's navigation), so
 		// we stamp the FINAL phase here after the whole command resolves.
 		const next = commandResult.state;
-		stampPhaseDeadline(next);
-		// A successful player action that opens/leaves a real choice pending (monster
-		// reward, summon draw, Benefits claim, etc.) earns a fresh phase window. Otherwise
-		// a long fight can consume the Location phase's entire grace budget and the next
-		// poll force-passes a just-opened Arcane Summon before its owner can click it.
-		if (actor.seatColor) refreshActiveChoiceDeadline(next, actor.seatColor, Date.now());
-		// Early-finish grace: collapse the deadline to ~5s once everyone has locked
-		// (restored if a seat backs out). Drives the navigation reveal via enforcement.
-		applyNavLockDeadline(next);
+		// Opening or closing a bot's reasoning is not a game action: it must not move or
+		// refresh any deadline (the nav-lock grace would otherwise restart on every open).
+		if (!isReasoningPresenceCommand(params.command)) {
+			stampPhaseDeadline(next);
+			// A successful player action that opens/leaves a real choice pending (monster
+			// reward, summon draw, Benefits claim, etc.) earns a fresh phase window. Otherwise
+			// a long fight can consume the Location phase's entire grace budget and the next
+			// poll force-passes a just-opened Arcane Summon before its owner can click it.
+			if (actor.seatColor) refreshActiveChoiceDeadline(next, actor.seatColor, Date.now());
+			// Early-finish grace: collapse the deadline to ~5s once everyone has locked
+			// (restored if a seat backs out). Drives the navigation reveal via enforcement.
+			applyNavLockDeadline(next);
+		}
+		if (params.reasoning && !isWire && actor.seatColor) {
+			const seat = actor.seatColor;
+			let label = params.reasoning.label;
+			if (!label) {
+				try {
+					label = labelFor(params.command, state, seat, catalog);
+				} catch {
+					label = params.command.type;
+				}
+			}
+			recordBotReasoning(next, state, seat, {
+				label,
+				reason: params.reasoning.reason,
+				auto: params.reasoning.auto,
+				commandType: params.command.type
+			});
+		}
 
 		const persisted = await persistSessionUpdate({
 			session,

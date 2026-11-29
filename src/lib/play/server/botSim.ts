@@ -620,7 +620,10 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 					roomCode,
 					trustedMemberId: botMemberId,
 					expectedRevision: null,
-					command
+					command,
+					// Logged in the seat's reasoning (no written reason; an AI seat's move made by
+					// the built-in bot after the AI timed out is marked as such).
+					reasoning: { auto: isAiBotProfile(botMembers.get(botMemberId)) }
 				});
 				commandsIssued += 1;
 			} catch {

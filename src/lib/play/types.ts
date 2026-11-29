@@ -1253,6 +1253,39 @@ export interface PublicGameState {
 	monsterDecks?: MonsterDeckSummary[];
 	/** The catalog's permanent monster as a card (written only when the catalog has one). */
 	permanentMonster?: MonsterState;
+	/** What each bot seat did, newest last, at most {@link BOT_REASONING_CAP} per seat
+	 *  (see botReasoning.ts). Never in the room projection: served by the reasoning route,
+	 *  with secret Navigation entries held back until the reveal. Absent in older games. */
+	botReasoning?: Partial<Record<SeatColor, BotReasoningEntry[]>>;
+	/** "Reader seat is reading target seat's reasoning" marks (one per reader). A mark counts
+	 *  only in the round it was made and while the game is active (see botReasoning.ts). */
+	reasoningReaders?: Partial<Record<SeatColor, ReasoningReadMark>>;
+}
+
+/** One action a bot seat took, as recorded with the commit that applied it. */
+export interface BotReasoningEntry {
+	round: number;
+	phase: GamePhase;
+	/** The action in the game's words (the AI seat's offered label, or labelFor). */
+	label: string;
+	/** The AI seat's own reason (plain text, at most 400 characters); absent for built-in bots. */
+	reason?: string;
+	/** The room revision the action was applied at. */
+	revision: number;
+	/** Made during a secret Navigation choice: hidden until that round's reveal. */
+	secret?: true;
+	/** A choice about the seat's private Navigation Powers (kept, offered, traded): its label
+	 *  and reason are withheld until the game ends (the cards are private in the projection). */
+	private?: true;
+	/** Set only in what is served: this entry's label and reason are withheld for now. */
+	redacted?: true;
+	/** An AI seat played by the built-in bot because the AI did not answer in time. */
+	auto?: true;
+}
+
+export interface ReasoningReadMark {
+	target: SeatColor;
+	round: number;
 }
 
 export interface PlayerProjection extends Omit<PrivatePlayerState, 'displayName'> {
@@ -1334,6 +1367,9 @@ export interface SpectatorProjection {
 	 * Engine-computed from the same rule the `startGame` reducer enforces.
 	 */
 	canStart?: LobbyStartGate;
+	/** Who is reading whose bot reasoning now: reader seat → bot seat (public; absent when
+	 *  nobody is). Stale marks (an earlier round, a finished game, an empty seat) are dropped. */
+	reasoningReaders?: Partial<Record<SeatColor, SeatColor>>;
 }
 
 /** The host's lobby start-gate: can the game start, and if not, why. */
@@ -1440,6 +1476,10 @@ export type GameCommand =
 			relicPicks?: number[];
 	  }
 	| { type: 'forceAdvancePhase' }
+	/** Say that this seat now reads `seatColor`'s bot reasoning (public; no game effect). */
+	| { type: 'openReasoning'; seatColor: SeatColor }
+	/** Say that this seat stopped reading bot reasoning (no game effect). */
+	| { type: 'closeReasoning' }
 	| { type: 'dismissManualPrompt'; id: string }
 	/**
 	 * Resolve a pending class decision. `selectedInstanceIds` is an optional payload

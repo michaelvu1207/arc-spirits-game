@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { PrivatePlayerState, SeatColor, SpectatorProjection } from '$lib/play/types';
 	import { expectedAttack } from '$lib/play/combat';
@@ -48,7 +49,11 @@
 					ready:
 						room.phase === 'navigation'
 							? (room.navigation[seat]?.locked ?? false)
-							: (player?.phaseReady ?? false)
+							: (player?.phaseReady ?? false),
+					// Seated players reading this bot's reasoning now (public marks).
+					readers: (Object.entries(room.reasoningReaders ?? {}) as [SeatColor, SeatColor][])
+						.filter(([, target]) => target === seat)
+						.map(([reader]) => (reader === mySeat ? 'You' : (room.seats[reader]?.displayName ?? reader)))
 				};
 			})
 			// Sort by victory points, highest first; tie-break on seat order.
@@ -61,7 +66,7 @@
 	// the one I am fighting (the card from my latest Abyss fight while it is still in my
 	// hand, else the first damaged card). Monster cards are private, so spectators and
 	// other seats see nothing here.
-	const HAND_LIMIT = 3;
+	const HAND_LIMIT = MONSTER_HAND_LIMIT;
 	const myHand = $derived(mySeat ? (room.players[mySeat]?.monsterHand ?? []) : []);
 	const underAttack = $derived.by(() => {
 		if (!mySeat || myHand.length === 0) return null;
@@ -171,6 +176,12 @@
 							<span class="atk-glyph" aria-hidden="true">⚔️</span><span class="atk-num"
 								>{row.atk.toFixed(1)}</span
 							>
+						</span>
+					{/if}
+					{#if row.readers.length > 0}
+						{@const readingTitle = `${row.readers.join(', ')} ${row.readers.length === 1 && row.readers[0] !== 'You' ? 'is' : 'are'} reading this bot's reasoning`}
+						<span class="lb-eye" data-testid="lb-reading-{row.seat}" title={readingTitle} aria-label={readingTitle}>
+							<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"/></svg>{#if row.readers.length > 1}<span class="lb-eye-n">{row.readers.length}</span>{/if}
 						</span>
 					{/if}
 				</span>
@@ -517,6 +528,19 @@
 	}
 	.pot.dot.arcane {
 		background: var(--color-blood, #b1304a);
+	}
+	/* Someone is reading this bot's reasoning (public). */
+	.lb-eye {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.1rem;
+		margin-left: 0.3rem;
+		color: #ffd27a;
+		filter: drop-shadow(0 0 4px rgba(255, 210, 122, 0.55));
+	}
+	.lb-eye-n {
+		font-size: 0.65rem;
+		font-variant-numeric: tabular-nums;
 	}
 	.name {
 		font-family: var(--font-display);

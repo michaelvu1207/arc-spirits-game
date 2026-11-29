@@ -24,6 +24,12 @@
 		onSummon?: (guid: string, replaceSlotIndex?: number) => void;
 		onDiscard?: () => void;
 		onRedraw?: () => void;
+		/**
+		 * The box (px) the tray may use in the play area. With it the cards take the layout
+		 * that makes them biggest: one row on wide screens, 2 x 2 (or 3 + 2 …) when that
+		 * gives larger cards. Null: the plain one-row layout.
+		 */
+		fit?: { width: number; height: number } | null;
 	}
 
 	let {
@@ -33,7 +39,8 @@
 		replace = null,
 		onSummon,
 		onDiscard,
-		onRedraw
+		onRedraw,
+		fit = null
 	}: Props = $props();
 
 	const draws = $derived(player?.handDraws ?? []);
@@ -43,6 +50,45 @@
 	);
 	// Mystic: while a redraw is armed, offer to put these back and draw again.
 	const canRedraw = $derived(!!player?.redrawAvailable && draws.length > 0);
+
+	// ── Card layout: pick the column count that gives the biggest card ──────────────────
+	/** Largest card width (17rem): beyond it a card is big enough on any screen. */
+	const CARD_MAX_W = 272;
+	/** Smallest card width the layout aims for; below it the tray scrolls instead. */
+	const CARD_MIN_W = 72;
+	let trayEl = $state<HTMLElement | null>(null);
+	let headHeight = $state(0);
+	let actionsHeight = $state(0);
+	/** Card height / width, from the first card art that loads (hex prints are ~0.88). */
+	let cardRatio = $state(0.88);
+	function noteRatio(event: Event) {
+		const img = event.currentTarget as HTMLImageElement;
+		if (img.naturalWidth > 0 && img.naturalHeight > 0) cardRatio = img.naturalHeight / img.naturalWidth;
+	}
+	const cardLayout = $derived.by(() => {
+		const n = draws.length;
+		if (!fit || n === 0 || !trayEl || headHeight === 0) return null;
+		const rowGap = parseFloat(getComputedStyle(trayEl).rowGap) || 0;
+		// Small play areas get less air above / under the cards (the float + aura need some).
+		const padY = fit.height < 560 ? 12 : 32;
+		const gap = fit.width < 700 || fit.height < 560 ? 10 : 22;
+		const chrome = headHeight + actionsHeight + rowGap * 2 + padY * 2;
+		const availW = fit.width - 2;
+		const availH = Math.max(0, fit.height - chrome);
+		let best = { cols: n, width: 0 };
+		// One row, two rows, …: each with its most balanced split (4 → 2 x 2, 5 → 3 + 2,
+		// 3 → 2 + 1). Keep a layout with more rows only when it gives a bigger card.
+		for (let rows = 1; rows <= n; rows++) {
+			const cols = Math.ceil(n / rows);
+			if (Math.ceil(n / cols) !== rows) continue;
+			const byWidth = (availW - (cols - 1) * gap) / cols;
+			const byHeight = (availH - (rows - 1) * gap) / rows / cardRatio;
+			const width = Math.min(CARD_MAX_W, byWidth, byHeight);
+			if (width > best.width + 1) best = { cols, width };
+		}
+		const width = Math.floor(Math.max(CARD_MIN_W, Math.min(best.width, (availW - (best.cols - 1) * gap) / best.cols)));
+		return { cols: best.cols, width, gap, padY };
+	});
 
 	// Cards materialising into the tray → one-shot summon shimmer.
 	let summonAnnounced = false;
@@ -175,8 +221,13 @@
 </script>
 
 {#if draws.length > 0 && pending}
-	<section class="tray" data-testid="draw-tray">
-		<header class="head">
+	<section
+		class="tray"
+		class:compact={!!fit && fit.height < 460}
+		data-testid="draw-tray"
+		bind:this={trayEl}
+	>
+		<header class="head" bind:offsetHeight={headHeight}>
 			<span class="title">{pending.sourceBag}</span>
 			<span class="sub" data-testid="picks-left"
 				>Choose a spirit — {picksLeft} pick{picksLeft === 1 ? '' : 's'} left</span
@@ -219,7 +270,13 @@
 				>
 			</div>
 		{:else}
-		<div class="cards">
+		<div
+			class="cards"
+			class:fitted={!!cardLayout}
+			style={cardLayout
+				? `--card-w: ${cardLayout.width}px; --cols: ${cardLayout.cols}; --cards-gap: ${cardLayout.gap}px; --cards-pad-y: ${cardLayout.padY}px;`
+				: undefined}
+		>
 			{#each draws as draw, i (draw.guid)}
 				<button
 					data-testid="draw-card"
@@ -237,7 +294,12 @@
 						<span class="tiltable">
 							<span class="aura" aria-hidden="true"></span>
 							{#if preview(draw)}
-								<img src={preview(draw)} alt={draw.name ?? 'Spirit'} loading="lazy" />
+								<img
+									src={preview(draw)}
+									alt={draw.name ?? 'Spirit'}
+									loading="lazy"
+									onload={i === 0 ? noteRatio : undefined}
+								/>
 							{:else if draw.rewardId}
 								<span class="reward-fallback"><strong>SPIRIT WORLD REWARD</strong><span>{draw.rewardLabel ?? draw.name}</span></span>
 							{:else}
@@ -249,7 +311,7 @@
 				</button>
 			{/each}
 		</div>
-		<div class="tray-actions">
+		<div class="tray-actions" bind:offsetHeight={actionsHeight}>
 			{#if canRedraw}
 				<button
 					type="button"
@@ -389,6 +451,39 @@
 		padding: 2.5rem 0;
 		perspective: 1200px;
 		perspective-origin: 50% 40%;
+	}
+	/* A short play area: a smaller tray header leaves the height to the cards. */
+	.tray.compact {
+		gap: 0.5rem;
+	}
+	.tray.compact .head {
+		gap: 0.1rem;
+	}
+	.tray.compact .title {
+		font-size: clamp(1rem, 5vh, 1.35rem);
+		line-height: 1;
+	}
+	.tray.compact .sub {
+		font-size: 0.72rem;
+		line-height: 1.1;
+	}
+	.tray.compact .discard,
+	.tray.compact .redraw {
+		padding: 6px 16px;
+		font-size: 0.7rem;
+	}
+	/* Sized by the layout pick above: exactly --cols cards per row, each --card-w wide,
+	   a short last row centered. Beats the media-query fallbacks below on specificity. */
+	.cards.fitted {
+		flex-wrap: wrap;
+		gap: var(--cards-gap);
+		max-width: calc(var(--cols) * var(--card-w) + (var(--cols) - 1) * var(--cards-gap));
+		padding: var(--cards-pad-y) 0;
+	}
+	.cards.fitted .card {
+		flex: 0 0 var(--card-w);
+		width: var(--card-w);
+		max-width: var(--card-w);
 	}
 	.card {
 		display: block;
