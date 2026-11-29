@@ -1,0 +1,31 @@
+{
+	"version": "0.3.11",
+	"createdAt": "2026-11-29T22:10:57.732Z",
+	"parent": "0.3.10",
+	"notes": "Wildling (Jungle Girl): once a round, when you defeat a monster, you have 1 extra battle action. It no longer gives an Exalted Attack Dice when you gain attack dice. New printed back for Jungle Girl.",
+	"sha256": "02407177a2061a107a90798dda4a9c1d534094059920029dab7205b84acc193e",
+	"rulesHash": "b9df3c7a19279013bb6880be3cd71f9c5868208cd1b45e3cc549ac21c9ff7ca9",
+	"art": {
+		"id": "2a71f0b3c409a450",
+		"files": 526
+	},
+	"counts": {
+		"hex_spirits": 64,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 109,
+		"icon_pool": 149,
+		"game_locations": 5,
+		"guardians": 10,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 14,
+		"monster_pools": 15,
+		"relics": 5,
+		"rules": 0,
+		"mat_items": 14,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-release/data"
+}
