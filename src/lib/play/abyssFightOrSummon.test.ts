@@ -170,3 +170,61 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});
 });
+
+// Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as location
+// interaction ... powers and some spirit abilities may be able to trigger this location
+// interaction twice" (his choice: double both). `extraActions.locationInteraction` is what Nomad
+// and an active Tidal Tempo grant.
+describe('abyssFightOrSummon: one more use of location interactions doubles the Abyss draw and the battle action', () => {
+	const twice = (s: PublicGameState): PublicGameState => {
+		s.players.Red!.extraActions = { ...(s.players.Red!.extraActions ?? {}), locationInteraction: 1 };
+		return s;
+	};
+	const DRAW: GameCommand = { type: 'drawMonsterCards', difficulty: 1 };
+	const PUT_BACK: GameCommand = { type: 'keepMonsterCard', index: 0, returnToDeck: true };
+
+	it('without it: one draw a visit, one battle action', () => {
+		let s = atAbyss(CATALOG);
+		expect(fails(s, CATALOG, DRAW)).toMatch(/already drew/i);
+		s = ok(s, CATALOG, ACTORS.Red, FIGHT);
+		expect(fails(s, CATALOG, FIGHT)).toMatch(/no monster-combat actions left/i);
+	});
+
+	it('with it: a second monster draw in the same visit, never a third', () => {
+		let s = twice(atAbyss(CATALOG));
+		expect(can(s, CATALOG, DRAW)).toBe(true);
+		s = ok(s, CATALOG, ACTORS.Red, DRAW);
+		s = ok(s, CATALOG, ACTORS.Red, PUT_BACK);
+		expect(s.players.Red!.monsterDrawCount).toBe(2);
+		expect(can(s, CATALOG, DRAW)).toBe(false);
+		expect(fails(s, CATALOG, DRAW)).toMatch(/no monster draw left/i);
+	});
+
+	it('with it: two fights in one round, never a third', () => {
+		let s = twice(atAbyss(CATALOG));
+		s = ok(s, CATALOG, ACTORS.Red, FIGHT);
+		expect(can(s, CATALOG, FIGHT)).toBe(true);
+		s = ok(s, CATALOG, ACTORS.Red, FIGHT);
+		expect(can(s, CATALOG, FIGHT)).toBe(false);
+		expect(can(s, CATALOG, SUMMON)).toBe(false);
+	});
+
+	it('with it: a fight and the Arcane Abyss Summon in one round, then nothing', () => {
+		let s = twice(atAbyss(CATALOG));
+		s = ok(s, CATALOG, ACTORS.Red, FIGHT);
+		expect(can(s, CATALOG, SUMMON)).toBe(true);
+		s = closeDraw(ok(s, CATALOG, ACTORS.Red, SUMMON), CATALOG);
+		expect(can(s, CATALOG, FIGHT)).toBe(false);
+		expect(can(s, CATALOG, SUMMON)).toBe(false);
+	});
+
+	it('with it: the Arcane Abyss Summon twice uses both battle actions', () => {
+		let s = twice(atAbyss(CATALOG));
+		s = closeDraw(ok(s, CATALOG, ACTORS.Red, SUMMON), CATALOG);
+		expect(can(s, CATALOG, SUMMON)).toBe(true);
+		s = closeDraw(ok(s, CATALOG, ACTORS.Red, SUMMON), CATALOG);
+		expect(can(s, CATALOG, SUMMON)).toBe(false);
+		expect(can(s, CATALOG, FIGHT)).toBe(false);
+		expect(fails(s, CATALOG, FIGHT)).toMatch(/no battle action left/i);
+	});
+});

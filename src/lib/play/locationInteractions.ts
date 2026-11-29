@@ -35,17 +35,48 @@ export const isAbyssSummonRow = (interaction: { gains: { type: string; action?: 
 /** The `actionsUsedThisRound` entry of the Arcane Abyss Summon action taken at the Arcane Abyss. */
 export const ABYSS_SUMMON_USED = 'abyssSummonAction';
 /**
- * Fights a player may still start this round. One fight a round, plus a class's extra fights (Monster Hunter:
- * `extraActions.combat`). `summonCounts` (the game always passes true): the Arcane Abyss Summon action, once taken,
- * holds one of those places, so a Monster Hunter still has a fight after it and a player without one has none.
+ * The Arcane Abyss has two location interactions: drawing a monster card, and the battle action
+ * (a fight or the Arcane Abyss Summon). An effect that lets a player do location interactions
+ * one more time (`extraActions.locationInteraction`: Nomad, an active Tidal Tempo) gives one more
+ * of each (Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as
+ * location interaction ... powers and some spirit abilities may be able to trigger this location
+ * interaction twice"; his choice: double both).
  */
-export function monsterFightsLeft(
-	player: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number> },
-	summonCounts: boolean
-): number {
+type AbyssActor = {
+	actionsUsedThisRound?: string[];
+	extraActions?: Record<string, number>;
+	monsterDrawRound?: number;
+	monsterDrawCount?: number;
+};
+const extraLocationUses = (player: AbyssActor): number => Math.max(0, player.extraActions?.locationInteraction ?? 0);
+
+/** Battle actions a player has each round: 1, plus a class's extra ones (Monster Hunter:
+ *  `extraActions.combat`), plus one for each extra use of location interactions. */
+export function battleActionsOf(player: AbyssActor): number {
+	return 1 + Math.max(0, player.extraActions?.combat ?? 0) + extraLocationUses(player);
+}
+/**
+ * Battle actions a player has left this round. A fight uses one, and so does every Arcane Abyss
+ * Summon action (`summonCounts`: the game always passes true).
+ */
+export function monsterFightsLeft(player: AbyssActor, summonCounts: boolean): number {
 	const used = player.actionsUsedThisRound ?? [];
-	const summon = summonCounts && used.includes(ABYSS_SUMMON_USED) ? 1 : 0;
-	return 1 + (player.extraActions?.combat ?? 0) - used.filter((a) => a === 'combat').length - summon;
+	const summons = summonCounts ? used.filter((a) => a === ABYSS_SUMMON_USED).length : 0;
+	return battleActionsOf(player) - used.filter((a) => a === 'combat').length - summons;
+}
+/** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses. */
+export function monsterDrawsAllowed(player: AbyssActor): number {
+	return 1 + extraLocationUses(player);
+}
+/** Monster draws the player has left in round `round`. */
+export function monsterDrawsLeft(player: AbyssActor, round: number): number {
+	const used = player.monsterDrawRound === round ? Math.max(1, player.monsterDrawCount ?? 1) : 0;
+	return Math.max(0, monsterDrawsAllowed(player) - used);
+}
+/** Record one monster draw (or taking the permanent monster) in round `round`. */
+export function countMonsterDraw(player: AbyssActor, round: number): void {
+	player.monsterDrawCount = player.monsterDrawRound === round ? Math.max(1, player.monsterDrawCount ?? 1) + 1 : 1;
+	player.monsterDrawRound = round;
 }
 
 /** What a single reward-row icon means, once resolved against the catalog. */

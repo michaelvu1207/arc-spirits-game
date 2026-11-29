@@ -28,7 +28,7 @@ import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCor
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
-import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow } from './locationInteractions';
+import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw } from './locationInteractions';
 import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext } from './effects/context';
@@ -3187,7 +3187,7 @@ function reduceCommand(
 			}
 			// A round at the Arcane Abyss is a fight OR the Arcane Abyss Summon action (one battle action).
 			const abyssChoice = destination === 'Arcane Abyss' && isAbyssSummonRow(interaction);
-			if (abyssChoice && !player.actionsUsedThisRound.includes(ABYSS_SUMMON_USED) && monsterFightsLeft(player, true) <= 0) {
+			if (abyssChoice && monsterFightsLeft(player, true) <= 0) {
 				return failure('action_used', 'You have no battle action left this round: the Arcane Abyss Summon action uses a battle action.');
 			}
 
@@ -3372,7 +3372,7 @@ function reduceCommand(
 			// A full hand may still draw from a deck (the card can replace a held one).
 			const swapDraw = !command.permanent;
 			if ((active.player.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT && !swapDraw) return failure('monster_hand_full', `Your hand is full (${active.player.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT}). Defeat your monster card first.`);
-			if (active.player.monsterDrawRound === state.round) return failure('monster_draw_used', 'You already drew monster cards this visit.');
+			if (monsterDrawsLeft(active.player, state.round) <= 0) return failure('monster_draw_used', monsterDrawsAllowed(active.player) > 1 ? 'You have no monster draw left this visit.' : 'You already drew monster cards this visit.');
 			if (command.permanent) {
 				// The permanent monster is ONE card: it goes straight into the hand (no reveal, nothing
 				// leaves a deck) and nobody else can take it until it leaves that hand (rules.ts
@@ -3384,14 +3384,14 @@ function reduceCommand(
 				active.player.monsterHand ??= [];
 				active.player.monsterHand.push(monsterCardFromCatalog(permanent, catalog));
 				state.permanentMonster ??= monsterCardFromCatalog(permanent, catalog);
-				active.player.monsterDrawRound = state.round;
+				countMonsterDraw(active.player, state.round);
 				return success(state);
 			}
 			// The players at the Abyss draw from the decks fewest points first.
 			const ahead = abyssDrawBlockedBy(catalog, state, active.seatColor);
 			if (ahead) return failure('abyss_draw_wait', `${ahead} had fewer points when the round began and draws before you.`);
 			if (!drawMonsterCardsForPlayer(state, active.player, command.difficulty, catalog)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
-			active.player.monsterDrawRound = state.round;
+			countMonsterDraw(active.player, state.round);
 			return success(state);
 		}
 

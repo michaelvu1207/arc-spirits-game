@@ -11,6 +11,7 @@
  *   needs no turn and counts as that player's draw of the visit.
  */
 import type { PublicGameState, SeatColor } from './types';
+import { monsterDrawsLeft } from './locationInteractions';
 
 /** The players at the Arcane Abyss this round in drawing order (fewest points at the start of the round first). */
 export function abyssDrawOrder(state: Pick<PublicGameState, 'activeSeats' | 'players' | 'round'>): SeatColor[] {
@@ -41,7 +42,7 @@ export function abyssDrawBlockedBy(
 		if (!p || p.phaseReady === true) continue;
 		const revealed = (p.pendingMonsterDraw?.cards.length ?? 0) > 0;
 		// A full hand may still draw (the card can replace a held one).
-		const mayStillDraw = p.monsterDrawRound !== state.round;
+		const mayStillDraw = monsterDrawsLeft(p, state.round) > 0;
 		if (revealed || mayStillDraw) return other;
 	}
 	return null;

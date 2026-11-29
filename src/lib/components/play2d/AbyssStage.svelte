@@ -20,6 +20,10 @@
 		/** The revealed card may go back on top of its deck, a kept card may take the place of a
 		 *  held one, and a full hand may still draw. */
 		canReturn: boolean;
+		/** Draws of this visit: 1, or 2 with Nomad or an active Tidal Tempo. */
+		total?: number;
+		/** Draws left in this visit. */
+		left?: number;
 		/** The player who draws from the decks before this one, while this one has to wait. */
 		waitsOn: string | null;
 	}
@@ -528,7 +532,11 @@
 							{:else}
 								<span class="cta"
 									>Tap to draw<span class="cta-soft"
-										>{handFull ? 'swap one of your cards' : '1 per visit'}</span
+										>{(drawRules.total ?? 1) > 1
+											? `${drawRules.left ?? 0} of ${drawRules.total} draws left`
+											: handFull
+												? 'swap one of your cards'
+												: '1 per visit'}</span
 									></span
 								>
 							{/if}

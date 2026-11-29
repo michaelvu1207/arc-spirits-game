@@ -14,7 +14,7 @@
 	} from '$lib/play/types';
 	import { GAME_PHASES, RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
 	import { PHASE_LABELS } from '$lib/play/viewV2';
-	import { buildLocationInteractions, isAbyssSummonRow } from '$lib/play/locationInteractions';
+	import { battleActionsOf, buildLocationInteractions, isAbyssSummonRow, monsterDrawsLeft } from '$lib/play/locationInteractions';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
 	import type { NavigationPowerId } from '$lib/play/navigationPowers';
@@ -1178,7 +1178,7 @@
 	const myCombatUsed = $derived.by(() => {
 		if (myAbyss) return myAbyss.battleActionsLeft <= 0;
 		const used = (myPlayer?.actionsUsedThisRound ?? []).filter((a) => a === 'combat').length;
-		return used >= 1 + (myPlayer?.extraActions?.combat ?? 0);
+		return used >= (myPlayer ? battleActionsOf(myPlayer) : 1);
 	});
 	// True while the player's location still has SOMETHING to show — any unused, non-text
 	// interaction row (affordable or NOT), a pending draw/reward, or an unfought monster.
@@ -1206,7 +1206,7 @@
 			// A full hand may still draw from a deck when the drawn card can take a held card's
 			// place (one-card draws); the permanent monster always needs room in the hand.
 			const canDraw =
-				myPlayer.monsterDrawRound !== room.round &&
+				monsterDrawsLeft(myPlayer, room.round) > 0 &&
 				((decksLeft && (hand.length < MONSTER_HAND_LIMIT || !!myAbyss?.canReturnDraw)) ||
 					(!!room.permanentMonster && !room.permanentMonsterHeldBy && hand.length < MONSTER_HAND_LIMIT));
 			const canFight = !myCombatUsed && hand.some((card) => card.hp > 0);

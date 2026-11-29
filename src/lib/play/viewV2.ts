@@ -45,7 +45,6 @@ import {
 import { decisionPickerSpec, type DecisionPickerSpec } from './decisionPicker';
 import { runesAreWild } from './effects/matMatch';
 import {
-	ABYSS_SUMMON_USED,
 	autoPickCostSlots,
 	buildLocationInteractions,
 	canAfford,
@@ -718,7 +717,6 @@ export function computeLocationInteractions(
 	// (the same gate as `resolveLocationInteraction` in legality.ts).
 	const summonNeedsBattleAction =
 		destination === 'Arcane Abyss' &&
-		!(player.actionsUsedThisRound ?? []).includes(ABYSS_SUMMON_USED) &&
 		monsterFightsLeft(player, true) <= 0;
 
 	return interactions.map((interaction) => {

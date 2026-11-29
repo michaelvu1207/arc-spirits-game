@@ -686,6 +686,9 @@
 	const abyssDraw = $derived({
 		reveals: abyss?.drawReveals ?? 2,
 		canReturn: abyss?.canReturnDraw ?? false,
+		// Draws of this visit: 1, or 2 with Nomad or an active Tidal Tempo.
+		total: abyss?.draws ?? 1,
+		left: abyss?.drawsLeft ?? 0,
 		waitsOn: abyss?.drawWaitsOn
 			? (room.seats[abyss.drawWaitsOn]?.displayName ?? abyss.drawWaitsOn)
 			: null
@@ -1260,7 +1263,7 @@
 								? 'your'
 								: (room.seats[room.permanentMonsterHeldBy]?.displayName ?? room.permanentMonsterHeldBy)
 							: null}
-						drawUsed={myPlayer?.monsterDrawRound === room.round}
+						drawUsed={abyss ? abyss.drawsLeft <= 0 : myPlayer?.monsterDrawRound === room.round}
 						battle={abyssBattle}
 						draw={abyssDraw}
 						initiative={myInitiative}

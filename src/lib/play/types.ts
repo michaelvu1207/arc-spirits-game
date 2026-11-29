@@ -970,8 +970,10 @@ export interface PrivatePlayerState {
 	monsterHand?: MonsterState[];
 	/** Current two-card Abyss reveal awaiting a keep choice. */
 	pendingMonsterDraw?: MonsterDrawState | null;
-	/** Round of this player's last monster-deck draw (one draw per Abyss visit). */
+	/** Round of this player's last monster-deck draw. */
 	monsterDrawRound?: number;
+	/** Draws made in `monsterDrawRound` (one a visit; two with Nomad or an active Tidal Tempo). */
+	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];
 	handDraws: HandDrawSnapshot[];
 	pendingDraw: PendingDrawState | null;

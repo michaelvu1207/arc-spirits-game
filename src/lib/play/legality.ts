@@ -34,7 +34,7 @@ import type {
 	PrivatePlayerState,
 	PublicGameState
 } from './types';
-import { ABYSS_SUMMON_USED, buildLocationInteractions, isAbyssSummonRow, matchRewardCost, monsterFightsLeft } from './locationInteractions';
+import { buildLocationInteractions, isAbyssSummonRow, matchRewardCost, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
@@ -212,7 +212,7 @@ export function canApply(
 				!me.pendingMonsterDraw?.cards.length &&
 				// A full hand may still draw from a deck (the card can replace a held one).
 				((me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT || !command.permanent) &&
-				me.monsterDrawRound !== state.round &&
+				monsterDrawsLeft(me, state.round) > 0 &&
 				(command.permanent
 					? (catalog?.monsters ?? []).some((m) => m.permanent) && !permanentMonsterHolder(state)
 					: state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty) &&
@@ -268,7 +268,6 @@ export function canApply(
 			if (
 				me.navigationDestination === 'Arcane Abyss' &&
 				isAbyssSummonRow(interaction) &&
-				!(me.actionsUsedThisRound ?? []).includes(ABYSS_SUMMON_USED) &&
 				monsterFightsLeft(me, true) <= 0
 			)
 				return false;
