@@ -1,0 +1,36 @@
+{
+	"version": "0.3.4",
+	"createdAt": "2026-11-29T00:25:18.562Z",
+	"parent": "0.3.3",
+	"notes": "Prince deals 3 more damage. Paladin gives 1 Initiative Die for the rest of the game when it awakens, and costs 4 Fire Runes. Fire Fox costs 2 Fire Runes and gives 4 more damage. Summoner needs 7 Forest spirits. Battle Adept: overkill by 1. Mountain Goat costs 4 Mountain Runes.",
+	"sha256": "ba8e1853522488df8a8fa33f181a8d923e706ff16f5062a20f8c1258c6214342",
+	"rulesHash": "a3da8e44784a0c7652afa20a3fb16b91eedfa98b3c5b18d12e819dc1fe65684a",
+	"art": {
+		"id": "263fb099aeb27bd8",
+		"files": 526,
+		"fromExports": 431,
+		"fromOldBucket": 95,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 64,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 109,
+		"icon_pool": 149,
+		"game_locations": 5,
+		"guardians": 10,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 14,
+		"monster_pools": 15,
+		"relics": 5,
+		"rules": 0,
+		"mat_items": 14,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-release/data"
+}
