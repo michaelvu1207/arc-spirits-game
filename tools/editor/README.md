@@ -76,6 +76,8 @@ The arcane and non-arcane hex spirits use the design made in Figma (file "ARC SP
 - Sun and Moon are origins of their own (data and folders `assets/spirits/Sun`, `assets/spirits/Moon`, since 2026-11-11); the card look follows the origin.
 - A design change in Figma (not a data change) needs a new template kit: export the layers again (see hex_generate.py's header).
 - The heroes still use the old frame (tools/hex_render.py and the canvas icon placer).
+  To change only the TEXT of a hero back (class name, ability) use `tools/hero_back_text.py`: it erases the printed
+  text of the existing image and paints the new text with the generator's text painter. `cards:remake --check` does not look at the heroes.
 - Backup of the files before these changes: `_backup_2026-11-11_before-figma-hexes/`.
 
 ## Monster cards: the merged Figma card, made by the generator (since 2026-11-11)
