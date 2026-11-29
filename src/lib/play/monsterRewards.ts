@@ -111,3 +111,13 @@ export function buildMonsterRewards(
 export function rewardClaimCount(rewardTrack: string[] | null | undefined): number {
 	return buildMonsterRewards(rewardTrack).length;
 }
+
+/** The claim of this kill gives one reward of the card, the player's choice: a kill of the
+ *  permanent monster whose card has more than one reward (Michael, 2026-11-21). Every place
+ *  that shows such a card's rewards writes them as "A or B", never as a list of both. */
+export function rewardChoiceOf(
+	monster: { permanent?: boolean; rewardTrack: string[] },
+	_catalog?: unknown
+): boolean {
+	return monster.permanent === true && rewardClaimCount(monster.rewardTrack) > 1;
+}

@@ -3,7 +3,7 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { PrivatePlayerState, SeatColor, SpectatorProjection } from '$lib/play/types';
 	import { expectedAttack } from '$lib/play/combat';
-	import { buildMonsterRewards } from '$lib/play/monsterRewards';
+	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import {
 		displayName,
 		statusAccent,
@@ -115,10 +115,12 @@
 						</span>
 					</span>
 					{#if monsterRewards.length > 0}
-						<span class="bounty" title="Defeat it to gain every reward shown">
+						{@const oneOf = rewardChoiceOf(underAttack)}
+						<span class="bounty" title={oneOf ? 'Defeat it to gain one of these rewards, your choice' : 'Defeat it to gain every reward shown'}>
 							<span class="bounty-label">Bounty</span>
 							<span class="bounty-icons">
-								{#each monsterRewards as r (r.index)}
+								{#each monsterRewards as r, ri (r.index)}
+									{#if oneOf && ri > 0}<span class="bounty-or">or</span>{/if}
 									<span class="bounty-ic"
 										><img src={r.url} alt={r.label} title={r.label} loading="lazy" /></span
 									>
@@ -300,6 +302,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
+	}
+	.bounty-or {
+		font-family: var(--font-display);
+		font-size: 0.6rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: #ffd27a;
 	}
 	.bounty-ic {
 		width: var(--lb-bounty-size, 21px);

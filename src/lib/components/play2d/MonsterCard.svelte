@@ -10,7 +10,7 @@
 	 * the decks, the reveal and the combat screen.
 	 */
 	import type { MonsterState } from '$lib/play/types';
-	import { buildMonsterRewards } from '$lib/play/monsterRewards';
+	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import { originalImageUrl } from '$lib/storageImages';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
 	import {
@@ -82,6 +82,8 @@
 				}))
 			: []
 	);
+	/** A kill of this card gives ONE of its rewards (the Lurker): show "A or B", not both. */
+	const chooseOne = $derived(!!card && rewardChoiceOf(card));
 	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. A monster
 	 *  always has the initiative, so the card shows no initiative number. */
 	const restores = $derived(card?.restoreAfterCombat ?? 0);
@@ -92,7 +94,11 @@
 	const label = $derived(
 		card && showFront
 			? `${shownName}: Barrier ${damaged ? `${card.hp} of ${card.maxHp}` : card.maxHp}, hits for ${card.damage}${restores > 0 ? `, restores ${restores} Barrier after a fight it survives` : ''}${
-					rewards.length ? `. Rewards: ${rewards.map((r) => r.label).join(', ')}` : ''
+					rewards.length
+						? chooseOne
+							? `. Reward, one of your choice: ${rewards.map((r) => r.label).join(' or ')}`
+							: `. Rewards: ${rewards.map((r) => r.label).join(', ')}`
+						: ''
 				}`
 			: `Difficulty ${MONSTER_NUMERAL[deck]} monster card, face down`
 	);
@@ -164,8 +170,9 @@
 						</div>
 					{/if}
 					{#if rewards.length > 0}
-						<div class="rewards">
-							{#each rewards as reward (reward.index)}
+						<div class="rewards" class:choose-one={chooseOne} data-testid={chooseOne ? 'monster-card-choose-one' : undefined}>
+							{#each rewards as reward, ri (reward.index)}
+								{#if chooseOne && ri > 0}<span class="rw-or">or</span>{/if}
 								{#if reward.url}
 									<img src={reward.url} alt="" title={reward.label} draggable="false" />
 								{:else}
@@ -340,6 +347,15 @@
 		object-fit: contain;
 		filter: drop-shadow(0 1cqi 2cqi rgba(0, 0, 0, 0.6));
 		pointer-events: none;
+	}
+	/* One reward, your choice: the word between the icons carries the rule. */
+	.rw-or {
+		font-family: var(--font-display);
+		font-size: max(7px, 7.5cqi);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: #ffd27a;
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 	}
 	.rw-text {
 		font-size: max(7px, 6.5cqi);

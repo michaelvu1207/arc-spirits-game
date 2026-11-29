@@ -29,7 +29,7 @@ import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
 import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow } from './locationInteractions';
-import { buildMonsterRewards, rewardClaimCount } from './monsterRewards';
+import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
@@ -501,14 +501,7 @@ function startDraw(
 	return true;
 }
 
-/** The claim of this kill gives one reward of the card, the player's choice: a kill of the
- *  permanent monster whose card has more than one reward (Michael, 2026-11-21). */
-export function rewardChoiceOf(
-	monster: { permanent?: boolean; rewardTrack: string[] },
-	catalog?: unknown
-): boolean {
-	return monster.permanent === true && rewardClaimCount(monster.rewardTrack) > 1;
-}
+export { rewardChoiceOf };
 
 /** Begin a reward-granted draw now, or queue it behind the active one. */
 function queueOrBeginDraw(

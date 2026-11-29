@@ -67,7 +67,7 @@
 	import type { MonsterDeckSummary, MonsterDrawState, MonsterState } from '$lib/play/types';
 	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
-	import { buildMonsterRewards } from '$lib/play/monsterRewards';
+	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
 	import TakeoverStage from './takeover/TakeoverStage.svelte';
 	import MonsterCard from './MonsterCard.svelte';
@@ -354,7 +354,8 @@
 		).length;
 		const gains = [vp ? `${vp} VP` : '', summons ? `${summons === 1 ? '' : `${summons} `}Abyss Summon${summons === 1 ? '' : 's'}` : '']
 			.filter(Boolean)
-			.join(' + ');
+			// The Lurker gives one of its rewards, the player's choice: "or", never "+".
+			.join(rewardChoiceOf(card) ? ' or ' : ' + ');
 		return `Barrier ${card.maxHp} · ${card.damage} damage${gains ? ` · ${gains}` : ''}`;
 	}
 	/** Slide a revealed card (the one not kept) back under the deck. */
