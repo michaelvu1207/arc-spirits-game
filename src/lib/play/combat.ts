@@ -25,6 +25,12 @@ import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS, AWAKEN_SPIRIT_IDS, isFallen, recordAwakenProgress } from './effects/awakenHandlers';
+import { placedAugmentTotal } from './augments';
+import { ASSASSIN_DAMAGE } from './effects/classes/darkFighter';
+import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
+import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
+import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
+import { WOUNDREAVER_MAX_DAMAGE } from './effects/classes/bloodHunter';
 import {
 	INITIATIVE_DIE_SIDES,
 	initiativeHits,
@@ -408,21 +414,125 @@ export function rollAttack(
 	return value + (player.discardDamageBonus ?? 0);
 }
 
+/** One part of a player's average attack: a class or power and what it adds. */
+export interface AttackPart {
+	/** The class or power that gives it. */
+	source: string;
+	amount: number;
+	/** Only for a part that is not in the total: when it applies. */
+	when?: string;
+	/** `when` in two or three words, for the info row ("vs a monster"). */
+	short?: string;
+}
+
+/** A player's average attack and where it comes from. See {@link attackAverage}. */
+export interface AttackAverage {
+	/** Mean of the attack dice alone. */
+	dice: number;
+	/** What classes and powers add in every combat; all of it is in `total`. */
+	parts: AttackPart[];
+	/** 2 while Guardians' Accord is in use this round, else 1. */
+	multiplier: number;
+	/** Average damage of one attack in any combat: (dice + parts) x multiplier. */
+	total: number;
+	/** More damage that needs a condition (a monster, the initiative, …); not in `total`. */
+	situational: AttackPart[];
+}
+
 /**
- * Expected (average) total damage of a player's attack roll AT REST: the mean of
- * each attack die's faces, plus the flat Beast bonus (+1 per awakened
- * Beast trait — its `inCombat` combatBonus, which only goes live mid-fight).
- * Situational modifiers (Woundreaver, Paladin) are excluded. Shared by the
- * scout dice-pool readout and the leaderboard so they always agree.
+ * The average damage of one attack by this player as the board stands now, with every class that
+ * adds damage in every combat (Michael, 2026-11-28: "make sure the titan class or any damage
+ * increasing class properly shows in the avg damage"). It follows `rollAttack` and the `inCombat`
+ * handlers:
+ *  - the mean of each attack die;
+ *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
+ *  - Titan +6, Beast +1 for each Beast trait, Ram +1 for each placed Spirit Augment, Woundreaver
+ *    +1 for each Barrier that is broken now (at most 4);
+ *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
+ * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
+ * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
+ * (a player with more attack dice). Sentinel's discard is a choice and is not listed.
+ */
+export function attackAverage(player: PrivatePlayerState): AttackAverage {
+	const counts = awakenedClassCounts(player);
+	const has = (cls: string) => (counts[cls] ?? 0) >= 1;
+	const tiers: DiceTier[] = (player.attackDice ?? []).map((die) => die.tier);
+	const power = player.navigationPowerCombatEnabled ? player.navigationPower : undefined;
+	// Battle Fury adds its two Arcane dice when the fight starts; count them before that.
+	const furyDice = power === 'battle-fury' && !player.navigationPowerTemporaryDice?.length ? 2 : 0;
+	let dice = 0;
+	let reroll = 0;
+	for (const tier of tiers) {
+		const faces = DICE_TIER_FACES[tier];
+		const mean = faces.reduce((a, b) => a + b, 0) / faces.length;
+		dice += mean;
+		reroll += (faces.filter((face) => face === 0).length / faces.length) * mean;
+	}
+	const arcane = DICE_TIER_FACES.arcane;
+	const arcaneMean = arcane.reduce((a, b) => a + b, 0) / arcane.length;
+	const arcaneReroll = (arcane.filter((face) => face === 0).length / arcane.length) * arcaneMean;
+
+	const parts: AttackPart[] = [];
+	const add = (source: string, amount: number) => {
+		if (amount > 0) parts.push({ source, amount });
+	};
+	if (has('Salamander')) add('Salamander', reroll + furyDice * arcaneReroll);
+	if (has('Titan')) add('Titan', TITAN_DAMAGE);
+	add('Beast', counts['Beast'] ?? 0);
+	if (has('Ram')) add('Ram', placedAugmentTotal(player));
+	if (has('Woundreaver'))
+		add(
+			'Woundreaver',
+			Math.min(Math.max(0, (player.maxBarrier ?? 0) - (player.barrier ?? 0)), WOUNDREAVER_MAX_DAMAGE)
+		);
+	add('Battle Fury', furyDice * arcaneMean);
+
+	const situational: AttackPart[] = [];
+	if (has('Hunter'))
+		situational.push({ source: 'Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
+	if (has('Prince'))
+		situational.push({ source: 'Prince', amount: PRINCE_DAMAGE, when: 'with more initiative than the enemy', short: 'with initiative' });
+	if (has('Firetail'))
+		situational.push({ source: 'Firetail', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
+	if (has('Assassin'))
+		situational.push({ source: 'Assassin', amount: ASSASSIN_DAMAGE, when: 'against a player with more attack dice', short: 'vs more dice' });
+
+	const multiplier = power === 'guardians-accord' ? 2 : 1;
+	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
+	return { dice, parts, multiplier, total, situational };
+}
+
+/** {@link attackAverage} as "Titan +6, Beast +1" and "Hunter +5 against a monster" for a tooltip. */
+export function attackAverageText(average: AttackAverage): { included: string; situational: string } {
+	const amount = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+	return {
+		included: [
+			...average.parts.map((part) => `${part.source} +${amount(part.amount)}`),
+			...(average.multiplier !== 1 ? [`Guardians' Accord x${average.multiplier}`] : [])
+		].join(', '),
+		situational: average.situational
+			.map((part) => `${part.source} +${amount(part.amount)} ${part.when}`)
+			.join(', ')
+	};
+}
+
+/** {@link attackAverage} as one sentence for a tooltip or a screen reader. */
+export function attackAverageTitle(average: AttackAverage): string {
+	const text = attackAverageText(average);
+	return (
+		`Average attack ${average.total.toFixed(1)}: dice ${average.dice.toFixed(1)}` +
+		(text.included ? `, ${text.included}` : '') +
+		'.' +
+		(text.situational ? ` Not included: ${text.situational}.` : '')
+	);
+}
+
+/**
+ * Expected (average) total damage of a player's attack roll: {@link attackAverage}'s total. The
+ * info row, the player list, the end screen and the AI seats' view all show this one number.
  */
 export function expectedAttack(player: PrivatePlayerState, catalog?: unknown): number {
-	let dice = 0;
-	const tiers = DICE_TIER_FACES;
-	for (const die of player.attackDice) {
-		const faces = tiers[die.tier];
-		dice += faces.reduce((a, b) => a + b, 0) / faces.length;
-	}
-	return dice + (awakenedClassCounts(player)['Beast'] ?? 0);
+	return attackAverage(player).total;
 }
 
 type EncounterCombatant = { seat: SeatColor; player: PrivatePlayerState };

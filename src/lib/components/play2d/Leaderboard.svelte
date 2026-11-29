@@ -2,7 +2,7 @@
 	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { PrivatePlayerState, SeatColor, SpectatorProjection } from '$lib/play/types';
-	import { expectedAttack } from '$lib/play/combat';
+	import { attackAverage, attackAverageTitle } from '$lib/play/combat';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import {
 		displayName,
@@ -34,13 +34,15 @@
 				const player = room.players[seat];
 				const guardian = player?.selectedGuardian ?? room.seats[seat]?.selectedGuardian ?? '';
 				const statusToken = player?.statusToken ?? 'Pure';
+				const attack = player ? attackAverage(player as unknown as PrivatePlayerState) : null;
 				return {
 					seat,
 					name: room.seats[seat]?.displayName ?? seat,
 					vp: player?.victoryPoints ?? 0,
-					// Resting average attack of a roll (dice-tier averages + Beast
-					// bonus) — same number as the scout dice-pool readout.
-					atk: player ? expectedAttack(player as unknown as PrivatePlayerState) : 0,
+					// Average damage of one attack (dice plus what the classes add in every
+					// combat) — same number as the scout dice-pool readout.
+					atk: attack?.total ?? 0,
+					atkTitle: attack ? attackAverageTitle(attack) : '',
 					barrierFull: Math.max(0, player?.barrier ?? 0),
 					barrierMax: Math.max(Math.max(0, player?.barrier ?? 0), player?.maxBarrier ?? 0),
 					icon: storageUrl(assets.guardianAssets.get(guardian)?.icon_image_path ?? null),
@@ -170,7 +172,7 @@
 						<span
 							class="atk"
 							data-testid="lb-atk-{row.seat}"
-							title="Avg attack: {row.atk.toFixed(1)}"
+							title={row.atkTitle}
 						>
 							<span class="atk-glyph" aria-hidden="true">⚔️</span><span class="atk-num"
 								>{row.atk.toFixed(1)}</span

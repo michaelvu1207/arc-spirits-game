@@ -10,8 +10,7 @@ import { buildSessionProjection } from '../runtime';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
 import { INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
-import { expectedAttack } from '../combat';
-import { awakenedClassCounts } from '../effects/apply';
+import { attackAverage, attackAverageText, expectedAttack } from '../combat';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
@@ -42,16 +41,19 @@ function diceLine(player: SeatPlayer): string {
 	return `${player.attackDice?.length ?? 0}/${MAX_ATTACK_DICE}${parts.length ? ` (${parts.join(', ')})` : ''}`;
 }
 
-/** Average damage of one attack (engine `expectedAttack`): dice average plus flat Beast damage. */
+/** Average damage of one attack (engine `attackAverage`): the dice, what classes add in every combat, and what needs a condition. */
 export function attackLine(me: SeatPlayer, catalog?: Parameters<typeof expectedAttack>[1]): string {
 	const player = me as Parameters<typeof expectedAttack>[0];
 	if (!Array.isArray(player.attackDice)) return 'Attack: unknown';
-	const total = expectedAttack(player, catalog);
-	const flat = awakenedClassCounts(player)['Beast'] ?? 0;
-	const dice = total - flat;
-	const parts = [`dice ${dice.toFixed(1)}`];
-	if (flat) parts.push(`flat ${flat} from awake Beast, which needs no dice`);
-	return `Attack: average ${total.toFixed(1)} damage per fight (${parts.join(' + ')}). Situational combat bonuses are not in this number; the trial fights include them.`;
+	void catalog;
+	const average = attackAverage(player);
+	const text = attackAverageText(average);
+	const parts = [`dice ${average.dice.toFixed(1)}`];
+	if (text.included) parts.push(`${text.included}, which need no dice`);
+	const situational = text.situational
+		? ` Not in this number: ${text.situational}.`
+		: '';
+	return `Attack: average ${average.total.toFixed(1)} damage per fight (${parts.join(' + ')}).${situational} The trial fights include every bonus.`;
 }
 
 /** The status with its alignment. */

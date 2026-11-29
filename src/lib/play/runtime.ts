@@ -3470,7 +3470,15 @@ function reduceCommand(
 				step: 'resolved',
 				killed: result.killed,
 				sides: [
-					{ seat: active.seatColor, initiative: 0, rolled: true, damageDealt: result.playerDamage }
+					{
+						seat: active.seatColor,
+						initiative: 0,
+						rolled: true,
+						damageDealt: result.playerDamage,
+						// The fight screen reads this, not the log text (the status name "Corrupt" is in the
+						// initiative line of every fight by a Corrupt player).
+						corrupted: result.corrupted
+					}
 				],
 				// The card as fought (a kill has already removed it from the hand).
 				monster: result.fought ?? null,

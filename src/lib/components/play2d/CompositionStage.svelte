@@ -11,7 +11,7 @@
 	import { statusAccent, storageUrl, spiritBackImageUrl, augmentIconForClass, iconPoolUrl } from './helpers';
 	import { REWARD_ICON_SEMANTICS } from '$lib/play/locationInteractions';
 	import { restPreview } from '$lib/play/restPreview';
-	import { DICE_TIER_FACES, expectedAttack } from '$lib/play/combat';
+	import { DICE_TIER_FACES, attackAverage, attackAverageTitle } from '$lib/play/combat';
 	import { INITIATIVE_DIE_SIDES, MONSTER_HAND_LIMIT, initiativeHits } from '$lib/play/rules';
 	import { TIER_COLOR } from './takeover/DieGem.svelte';
 	import HexGrid from '$lib/components/HexGrid.svelte';
@@ -72,11 +72,14 @@
 	);
 
 	// ── Combat readout ──────────────────────────────────────────────────────────
-	// The scouted player's attack-dice pool and the expected total damage of a roll —
-	// dice-tier averages + the flat Beast bonus (see expectedAttack). Shared
-	// with the leaderboard so the two readouts always show the same number.
+	// The scouted player's attack-dice pool and the average damage of one attack: the dice plus
+	// what the player's classes add in every combat (Titan, Beast, Ram, …; see attackAverage).
+	// Damage that needs a condition (Hunter against a monster, …) is listed under the number.
+	// Shared with the leaderboard so the two readouts always show the same number.
 	const attackDice = $derived(player?.attackDice ?? []);
-	const avgAttack = $derived(player ? expectedAttack(player as unknown as PrivatePlayerState) : 0);
+	const attackAvg = $derived(player ? attackAverage(player as unknown as PrivatePlayerState) : null);
+	const avgAttack = $derived(attackAvg?.total ?? 0);
+	const avgAttackTitle = $derived(attackAvg ? attackAverageTitle(attackAvg) : '');
 
 	// The four attack tiers map 1:1 to the "… Attack" custom dice, so we borrow each
 	// die's rendered art for the pool row. Matched by name — the engine's dice are
@@ -593,9 +596,12 @@
 							</span>
 						{/each}
 					</div>
-					<span class="dp-avg">
+					<span class="dp-avg" title={avgAttackTitle} aria-label={avgAttackTitle}>
 						<span class="dp-avg-val" data-testid="scout-avg-attack">{avgAttack.toFixed(1)}</span>
 						<span class="dp-avg-label">avg attack</span>
+						{#each attackAvg?.situational ?? [] as extra (extra.source)}
+							<span class="dp-avg-extra" data-testid="scout-attack-extra-{extra.source}">+{extra.amount} {extra.short ?? extra.when}</span>
+						{/each}
 					</span>
 					<span class="dp-stat">
 						<span class="dp-stat-val" data-testid="profile-initiative">{initiative}</span>
@@ -1096,6 +1102,13 @@
 		font-weight: 700;
 		line-height: 1;
 		color: #fff;
+	}
+	/* More damage that needs a condition ("+5 vs a monster"): not in the number above. */
+	.dp-avg-extra {
+		white-space: nowrap;
+		font-size: clamp(0.56rem, 1.7vh, 0.74rem);
+		line-height: 1.1;
+		color: color-mix(in srgb, var(--accent) 55%, #fff);
 	}
 	.dp-avg-label {
 		white-space: nowrap;

@@ -23,7 +23,19 @@
 	const combatId = $derived(myCombat?.id ?? null);
 	// Collapse consecutive same-source buff lines into one summed sentence (cosmetic).
 	const lines = $derived(mergeCombatLog(myCombat?.log ?? []));
-	const corruptionMoment = $derived(lines.some((line) => /corrupt/i.test(line)));
+	// Was this player corrupted in the fight? The fight records it on the player's side. Never
+	// search the log for the word: "Corrupt" is also a status name, so the initiative line of a
+	// Corrupt player ("Corrupt needs 7 or less of 12") made every fight read as a corruption
+	// (Michael, 2026-11-28: "i'm supposed to reduce incoming damage and not corrupt but the fight
+	// says i did"). The two exact sentences cover a fight recorded before the side carried it.
+	const corruptionMoment = $derived.by(() => {
+		if (!myCombat || !mySeat) return false;
+		const side = myCombat.sides.find((s) => s.seat === mySeat);
+		if (typeof side?.corrupted === 'boolean') return side.corrupted;
+		return (myCombat.log ?? []).some(
+			(line) => /^You were corrupted\b/.test(line) || line.includes(`${mySeat} is corrupted`)
+		);
+	});
 
 	// Each player in the fight rolled the one 12-sided initiative die.
 	// A player fight carries each roll on its side (`initiativeRoll`; the side's `initiative` is the
