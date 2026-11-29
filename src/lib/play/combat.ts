@@ -25,7 +25,7 @@ import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS, AWAKEN_SPIRIT_IDS, isFallen, recordAwakenProgress } from './effects/awakenHandlers';
-import { INITIATIVE_DIE_SIDES, initiativeHits, SACRIFICE_MAX, SENTINEL_DAMAGE_PER_DIE } from './rules';
+import { INITIATIVE_DIE_SIDES, initiativeHits, PRINCE_DAMAGE, SACRIFICE_MAX, SENTINEL_DAMAGE_PER_DIE } from './rules';
 
 /**
  * Per-combat effect flags that class effects (`inCombat`/`onTakeDamage`) set and
@@ -44,7 +44,6 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	// An armed Firecracker ("strike first in one combat") keeps the flag on until the combat
 	// that spends it (useStrikeFirstCharge), so the player view shows what that combat does.
 	player.alwaysAttackFirst = (player.strikeFirstCharges ?? 0) > 0;
-	player.winsInitiativeTies = false;
 	player.discardDamageBonus = 0;
 	player.rerollZeroDice = false;
 	player.relicGuard = false;
@@ -95,12 +94,46 @@ export function useStrikeFirstCharge(
 	);
 }
 
+/** Initiative dice this player rolls in a combat: the one every player has, plus the ones gained for good. */
+export function initiativeDiceOf(player: Pick<PrivatePlayerState, 'extraInitiativeDice'>): number {
+	return 1 + Math.max(0, Math.floor(player.extraInitiativeDice ?? 0));
+}
+
 /**
- * Roll this player's ONE initiative die (Michael, 2026-11-26). It has 12 sides; how many of them give the
- * initiative depends on the status at the start of the combat (`initiativeHits`: Pure 4, Tainted 6, Corrupt 7,
- * Fallen 8). A roll of that number or less hits. The side rolled stays on the player for the records.
- * `who` starts the log line ("You roll" / "Red rolls").
+ * Roll this player's initiative dice and return how many of them hit. Every player has ONE die
+ * (Michael, 2026-11-26); a Paladin's owner has more (Michael, 2026-11-28: "paladin should gain 1
+ * initiative dice permanently when awakened"). A die has 12 sides; how many of them give the
+ * initiative depends on the status at the start of the combat (`initiativeHits`: Pure 4, Tainted 6,
+ * Corrupt 7, Fallen 8). A roll of that number or less hits, and each die that hits is 1 initiative.
+ * The sides rolled stay on the player for the records. `who` starts the log line ("You roll" /
+ * "Red rolls"); the line of the first die keeps its wording, a further die says "another".
  */
+export function rollInitiativeDice(
+	state: PublicGameState,
+	player: PrivatePlayerState,
+	catalog: unknown,
+	log: string[],
+	who: string
+): number {
+	const needs = initiativeHits(player.statusLevel ?? 0);
+	const status = STATUS_LADDER[Math.min(3, Math.max(0, player.statusLevel ?? 0))];
+	const rolls: number[] = [];
+	let hit = 0;
+	for (let die = 0; die < initiativeDiceOf(player); die += 1) {
+		const roll = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
+		rolls.push(roll);
+		const hits = roll <= needs;
+		if (hits) hit += 1;
+		log.push(
+			`${who} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} needs ${needs} or less of ${INITIATIVE_DIE_SIDES}) — ${hits ? 'gains the initiative' : 'no initiative'}.`
+		);
+	}
+	player.initiativeRoll = rolls[0];
+	player.initiativeRolls = rolls;
+	return hit;
+}
+
+/** One player's initiative dice: true when at least one of them hit. See {@link rollInitiativeDice}. */
 export function rollInitiativeDie(
 	state: PublicGameState,
 	player: PrivatePlayerState,
@@ -108,14 +141,7 @@ export function rollInitiativeDie(
 	log: string[],
 	who: string
 ): boolean {
-	const roll = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
-	const hits = initiativeHits(player.statusLevel ?? 0);
-	player.initiativeRoll = roll;
-	const hit = roll <= hits;
-	log.push(
-		`${who} the initiative die: ${roll} (${STATUS_LADDER[Math.min(3, Math.max(0, player.statusLevel ?? 0))]} needs ${hits} or less of ${INITIATIVE_DIE_SIDES}) — ${hit ? 'gains the initiative' : 'no initiative'}.`
-	);
-	return hit;
+	return rollInitiativeDice(state, player, catalog, log, who) > 0;
 }
 
 /**
@@ -144,9 +170,9 @@ export function useSentinelDiscard(
 	);
 }
 
-/** Prince: "When you strike first, deal 2 more damage." 0 when the class is not awakened. */
+/** Prince: "When your side has more initiative than the enemy, deal 3 more damage." 0 when the class is not awakened. */
 export function strikeFirstDamageBonus(player: PrivatePlayerState): number {
-	return (awakenedClassCounts(player)['Prince'] ?? 0) >= 1 ? 2 : 0;
+	return (awakenedClassCounts(player)['Prince'] ?? 0) >= 1 ? PRINCE_DAMAGE : 0;
 }
 
 /**
@@ -443,15 +469,18 @@ export function resolveEncounterCombat(
 	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
 	for (const { seat, player } of [...evil, ...good]) useStrikeFirstCharge(player, log, seat, catalog);
 	for (const { seat, player } of [...evil, ...good]) useSentinelDiscard(player, log, seat, catalog);
-	// Every player rolls the one initiative die; every die that hits is 1 initiative and a side's
+	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
 	// (Feral, Spellblade, Firecracker, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
 	// none have 1. The side with more attacks first.
+	const diceHit = new Map<SeatColor, number>();
 	const sideInitiative = (group: EncounterCombatant[], label: string): number => {
 		let hits = 0;
 		for (const { seat, player } of group) {
-			if (rollInitiativeDie(state, player, catalog, log, `${seat} rolls`)) hits += 1;
+			const own = rollInitiativeDice(state, player, catalog, log, `${seat} rolls`);
+			diceHit.set(seat, own);
+			hits += own;
 		}
 		if (hits === 0 && group.some(({ player }) => player.alwaysAttackFirst)) {
 			hits = 1;
@@ -478,7 +507,7 @@ export function resolveEncounterCombat(
 		let total = 0;
 		for (const { seat, player } of group) {
 			let r = lockedRolls.get(seat) ?? rollAttack(state, player, catalog);
-			// Prince: +2 damage for each striker on the side that strikes first.
+			// Prince: more damage for each of its owners on the side that has more initiative.
 			const princeBonus = strikesFirst ? strikeFirstDamageBonus(player) : 0;
 			if (princeBonus > 0) {
 				r += princeBonus;
@@ -561,13 +590,10 @@ export function resolveEncounterCombat(
 			if (player.barrier > before) log.push(`${seat} Acolyte: restores ${player.barrier - before} Barrier.`);
 		}
 	};
-	// Paladin: "If both sides have the same initiative (1 or more), your side attacks first." Both
-	// sides with a Paladin stay tied; 0 against 0 is always at the same time.
+	// The same initiative (0 and 0 too): at the same time. No class breaks a tie (Paladin did until
+	// 2026-11-28; it gives its owner another initiative die now).
 	const tied = initE === initG;
-	const paladinCounts = tied && initE >= 1;
-	const evilWinsTie = paladinCounts && evil.some(({ player }) => player.winsInitiativeTies);
-	const goodWinsTie = paladinCounts && good.some(({ player }) => player.winsInitiativeTies);
-	if (tied && evilWinsTie === goodWinsTie) {
+	if (tied) {
 		// Simultaneous: lock BOTH rolls (full rosters) before either hit lands.
 		const dmgE = rollSide(evil);
 		const dmgG = rollSide(good);
@@ -575,7 +601,7 @@ export function resolveEncounterCombat(
 		afterStrike(evil, strike(good, dmgE, repEvil, initE, 'Evil', 'Good', false));
 		afterStrike(good, strike(evil, dmgG, repGood, initG, 'Good', 'Evil', false));
 	} else {
-		const evilFaster = tied ? evilWinsTie : initE > initG;
+		const evilFaster = initE > initG;
 		const first = evilFaster ? evil : good;
 		const second = evilFaster ? good : evil;
 		const firstRep = evilFaster ? repEvil : repGood;
@@ -584,13 +610,8 @@ export function resolveEncounterCombat(
 		const secondInit = evilFaster ? initG : initE;
 		const firstLabel = evilFaster ? 'Evil' : 'Good';
 		const secondLabel = evilFaster ? 'Good' : 'Evil';
-		log.push(
-			tied
-				? `Both sides have ${firstInit} initiative — ${firstLabel} attacks first through Paladin.`
-				: `${firstLabel} has more initiative (${firstInit} against ${secondInit}) and attacks first.`
-		);
-		// Prince ("when your side has more initiative than the enemy") gains nothing from Paladin's tie-break.
-		afterStrike(first, strike(second, rollSide(first, !tied), firstRep, firstInit, firstLabel, secondLabel));
+		log.push(`${firstLabel} has more initiative (${firstInit} against ${secondInit}) and attacks first.`);
+		afterStrike(first, strike(second, rollSide(first, true), firstRep, firstInit, firstLabel, secondLabel));
 		// Only un-stunned members of the slower side strike back.
 		const retaliators = second.filter(({ player }) => !player.stunned);
 		if (retaliators.length > 0) {
@@ -639,6 +660,9 @@ export function resolveEncounterCombat(
 			side,
 			initiative: player.initiative ?? 0,
 			...(player.initiativeRoll != null ? { initiativeRoll: player.initiativeRoll } : {}),
+			...((player.initiativeRolls?.length ?? 0) > 1
+				? { initiativeRolls: [...player.initiativeRolls!], initiativeDiceHit: diceHit.get(seat) ?? 0 }
+				: {}),
 			rolled: rolledSeats.has(seat),
 			damageDealt: dealt.get(seat) ?? 0,
 			stunned: !!player.stunned,

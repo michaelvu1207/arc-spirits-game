@@ -1,10 +1,11 @@
 import type { ClassAbility } from './types';
 
-// Firetail — "In a round when another player is at your location, deal 3 more damage in combat."
+// Firetail — "In a round when another player is at your location, deal 4 more damage in combat."
+// (4 since 2026-11-28, and Fire Fox costs 2 Fire Runes to awaken.)
 // (Michael, 2026-11-26.) Monster fights and player fights; Firetail gives no initiative.
 
 /** Firetail's extra damage in a combat of a round when another player is at this player's location. */
-export const FIRETAIL_DAMAGE = 3;
+export const FIRETAIL_DAMAGE = 4;
 export const ability: ClassAbility[] = [
 	{
 		on: 'inCombat',

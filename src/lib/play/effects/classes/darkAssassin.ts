@@ -1,15 +1,22 @@
+import { PALADIN_INITIATIVE_DICE } from '../../rules';
 import type { ClassAbility } from './types';
 
-// Paladin — "If both sides have the same initiative (1 or more), your side attacks first."
-// The tie-break is a per-combat flag that resolveEncounterCombat reads (combat.ts). Paladin gives
-// no initiative of its own. The old Aegis Weaver text ("restore Barrier equal to Max Barrier
-// gained") is not in the November 2026 catalog, so it is gone.
+// Paladin — "On this spirit's Awakening, gain 1 Initiative Die permanently." (Michael, 2026-11-28:
+// "paladin should be reworked, paladin should gain 1 initiative dice permanently when awakened".)
+// The die comes once, when the awakened spirit itself is a Paladin, and stays with the player for
+// the rest of the game (also when the spirit is discarded later). Every initiative die is rolled in
+// each combat and each one that hits is 1 initiative (combat.ts `rollInitiativeDice`). The old
+// tie-break ("the same initiative: your side attacks first") is gone.
 export const ability: ClassAbility[] = [
 	{
-		on: 'inCombat',
+		on: 'awakening',
 		run(ctx) {
-			ctx.player.winsInitiativeTies = true;
-			ctx.log.push('Paladin: attacks first when both sides have the same initiative of 1 or more.');
+			const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
+			const awakened = slot == null ? undefined : ctx.player.spirits.find((s) => s.slotIndex === slot);
+			if (!awakened || (awakened.classes?.['Paladin'] ?? 0) <= 0) return;
+			ctx.player.extraInitiativeDice = (ctx.player.extraInitiativeDice ?? 0) + PALADIN_INITIATIVE_DICE;
+			const dice = 1 + ctx.player.extraInitiativeDice;
+			ctx.log.push(`Paladin: gained 1 Initiative Die for the rest of the game (${dice} initiative dice now).`);
 		}
 	}
 ];

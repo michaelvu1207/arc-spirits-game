@@ -52,13 +52,18 @@ describe('Battle Adept', () => {
 		expect(player.attackDice.length).toBe(0);
 	});
 
-	it('overkill of exactly 2 is the threshold (>= 2)', () => {
+	it('a larger overkill gives the same 1 potential', () => {
 		const { player } = fireKill({ dealt: 12, overkill: 4, killed: true });
 		expect(player.maxBarrier).toBe(makePlayer().maxBarrier + 1);
 	});
 
-	it('overkill by only 1: no potential gained', () => {
-		const { player, log } = fireKill({ dealt: 9, overkill: 1, killed: true });
+	it('overkill by 1 is the threshold (1 since 2026-11-28)', () => {
+		const { player } = fireKill({ dealt: 9, overkill: 1, killed: true });
+		expect(player.maxBarrier).toBe(makePlayer().maxBarrier + 1);
+	});
+
+	it('a kill with nothing to spare: no potential gained', () => {
+		const { player, log } = fireKill({ dealt: 8, overkill: 0, killed: true });
 		expect(player.maxBarrier).toBe(makePlayer().maxBarrier);
 		expect(log.some((l) => l.includes('potential'))).toBe(false);
 		// Killed, so no enchanted die either.

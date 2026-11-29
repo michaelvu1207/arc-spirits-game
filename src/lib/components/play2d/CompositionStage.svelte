@@ -47,7 +47,11 @@
 	const statusColor = $derived(statusAccent(statusLabel));
 	// A player has no initiative number: the readout is the chance of the one 12-sided die at
 	// this status ("6 / 12").
-	const initiative = $derived(`${initiativeHits(player?.statusLevel ?? 0)} / ${INITIATIVE_DIE_SIDES}`);
+	// A Paladin's owner has more dice: "2 × 6 / 12".
+	const initiativeDice = $derived(1 + Math.max(0, player?.extraInitiativeDice ?? 0));
+	const initiative = $derived(
+		`${initiativeDice > 1 ? `${initiativeDice} × ` : ''}${initiativeHits(player?.statusLevel ?? 0)} / ${INITIATIVE_DIE_SIDES}`
+	);
 
 	// ── Combat readout ──────────────────────────────────────────────────────────
 	// The scouted player's attack-dice pool and the expected total damage of a roll —
@@ -191,7 +195,7 @@
 					</span>
 					<span class="dp-stat">
 						<span class="dp-stat-val" data-testid="profile-initiative">{initiative}</span>
-						<span class="dp-stat-label">initiative die</span>
+						<span class="dp-stat-label">{initiativeDice > 1 ? 'initiative dice' : 'initiative die'}</span>
 					</span>
 					<span class="dp-stat status" style="--s: {statusColor}">
 						<span class="dp-stat-val" data-testid="profile-status">{statusLabel}</span>

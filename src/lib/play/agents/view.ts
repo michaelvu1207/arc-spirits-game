@@ -93,8 +93,11 @@ function ownSection(
 	lines.push(`  Attack dice: ${diceLine(me)}`);
 	lines.push(`  ${attackLine(me, catalog)}`);
 	const hits = initiativeHits(me.statusLevel ?? 0);
+	const dice = 1 + Math.max(0, me.extraInitiativeDice ?? 0);
 	lines.push(
-		`  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} %).`
+		dice > 1
+			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} % each).`
+			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} %).`
 	);
 	if ((me.strikeFirstCharges ?? 0) > 0)
 		lines.push(

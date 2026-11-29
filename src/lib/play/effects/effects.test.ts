@@ -535,13 +535,13 @@ describe('Battle Adept (onMonsterKill)', () => {
 		expect(p.attackDice).toHaveLength(0); // no enchanted die (it killed)
 	});
 
-	it('does NOT gain potential when overkill is below 2', () => {
+	it('does NOT gain potential when overkill is below 1', () => {
 		const p = makePlayer({
 			maxBarrier: 4,
 			spirits: [spirit(1, 'A', { 'Battle Adept': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 5, overkill: 1, killed: true }
+			combat: { dealt: 5, overkill: 0, killed: true }
 		});
 		expect(p.maxBarrier).toBe(4);
 	});

@@ -85,7 +85,7 @@ describe('no class gives initiative: Beast, Fighter, Monk and Paladin', () => {
 		const log: string[] = [];
 		resetCombatFlags(p);
 		applyTrigger(makeState(p), 'Red', 'inCombat', log);
-		return { damage: p.combatDamageBonus, initiative: p.initiative, ties: p.winsInitiativeTies === true, reduction: p.damageReduction ?? 0, log: log.join(' | ') };
+		return { damage: p.combatDamageBonus, initiative: p.initiative, dice: 1 + (p.extraInitiativeDice ?? 0), reduction: p.damageReduction ?? 0, log: log.join(' | ') };
 	};
 	it('Beast: 1 damage per Beast trait and no initiative', () => {
 		const r = fire({ Beast: 4 });
@@ -93,10 +93,10 @@ describe('no class gives initiative: Beast, Fighter, Monk and Paladin', () => {
 		expect(r.log).toContain('Gained +4 combat damage');
 		expect(r.log).not.toContain('initiative');
 	});
-	it('Fighter gives none; Monk still takes 2 less damage, Paladin still wins ties', () => {
+	it('Fighter gives none; Monk still takes 2 less damage; a Paladin in combat changes nothing (its die comes at its awakening)', () => {
 		expect(fire({ Beast: 4, Fighter: 5 }).initiative).toBe(0);
-		expect(fire({ Monk: 1 })).toMatchObject({ initiative: 0, ties: false, reduction: 2 });
-		expect(fire({ Paladin: 1 })).toMatchObject({ initiative: 0, ties: true, reduction: 0 });
+		expect(fire({ Monk: 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 2 });
+		expect(fire({ Paladin: 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 0, log: '' });
 	});
 });
 
@@ -170,9 +170,11 @@ describe('Battle Adept: no attack dice for a fight that does not kill', () => {
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat });
 		return { dice: p.attackDice.map((d) => d.tier).join(','), maxBarrier: p.maxBarrier - before };
 	};
-	it('a failed kill gives nothing, an overkill by 2 still gives 1 Max Barrier', () => {
+	it('a failed kill gives nothing, an overkill by 1 or more gives 1 Max Barrier', () => {
 		expect(fire({ dealt: 1, overkill: 0, killed: false })).toEqual({ dice: '', maxBarrier: 0 });
 		expect(fire({ dealt: 9, overkill: 2, killed: true })).toEqual({ dice: '', maxBarrier: 1 });
+		expect(fire({ dealt: 8, overkill: 1, killed: true })).toEqual({ dice: '', maxBarrier: 1 });
+		expect(fire({ dealt: 7, overkill: 0, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
 	});
 });
 

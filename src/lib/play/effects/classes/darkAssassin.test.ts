@@ -29,21 +29,25 @@ it('does not restore for a face-down class', () => {
  expect(player).toMatchObject({maxBarrier:6,barrier:4,initiative:0});
 });
 
-it('wins initiative ties in each combat and gives no initiative of its own', () => {
- const player=makePlayer({maxBarrier:10,barrier:3,spirits:[spirit(1,{'Paladin':2})]});
+it('gains 1 Initiative Die for good at its own awakening, and nothing in combat', () => {
+ const player=makePlayer({maxBarrier:10,barrier:3,spirits:[spirit(1,{'Paladin':1}),spirit(2,{'Fighter':1})]});
  const state=makeState(player);
+ const log: string[] = [];
+ applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:2} as never});
+ expect(player.extraInitiativeDice ?? 0).toBe(0); // another spirit awakened
+ applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:1} as never});
+ expect(player.extraInitiativeDice).toBe(1);
+ expect(log).toEqual(['Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).']);
  for(let fight=0;fight<2;fight++) {
   resetCombatFlags(player);
-  expect(player.winsInitiativeTies).toBe(false);
-  const log: string[] = [];
-  applyTrigger(state,'Red','inCombat',log);
-  expect(player.winsInitiativeTies).toBe(true);
+  const fightLog: string[] = [];
+  applyTrigger(state,'Red','inCombat',fightLog);
+  expect(player.extraInitiativeDice).toBe(1); // kept, and not gained again
   expect(player.initiative).toBe(0);
-  expect(log.some((l)=>l.includes('Paladin: attacks first when both sides have the same initiative'))).toBe(true);
+  expect(fightLog.some((l)=>l.includes('Paladin'))).toBe(false);
  }
- player.spirits[0].isFaceDown=true;
+ // The die stays when the Paladin leaves the board.
+ player.spirits = player.spirits.filter((s)=>s.slotIndex!==1);
  resetCombatFlags(player);
- applyTrigger(state,'Red','inCombat',[]);
- expect(player.winsInitiativeTies).toBe(false);
- expect(player.initiative).toBe(0);
+ expect(player.extraInitiativeDice).toBe(1);
 });

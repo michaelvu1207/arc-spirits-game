@@ -23,6 +23,11 @@ export function restBarrier(statusLevel: number): number {
 	return REST_BARRIER_BY_STATUS[Math.min(3, Math.max(0, statusLevel))];
 }
 
+/** Prince: extra damage when its side has more initiative than the enemy. */
+export const PRINCE_DAMAGE = 3;
+/** Paladin: initiative dice gained for good when the spirit awakens. */
+export const PALADIN_INITIATIVE_DICE = 1;
+
 /** Attack dice upgrades for each Cultivate at 2, 3, 4 and 5 Elementalists (5: with a relic). */
 export const ELEMENTALIST_UPGRADES: readonly [number, number, number, number] = [1, 2, 3, 5];
 /** The upgrades of 5 Elementalists for a player who holds no relic. */

@@ -32,15 +32,19 @@
 	const mySide = $derived(myCombat?.sides.find((s) => s.seat === mySeat) ?? null);
 	const dieRolls = $derived.by(() => {
 		if (!myCombat) return [];
-		const fromSides = myCombat.sides
-			.filter((s) => typeof s.initiativeRoll === 'number')
-			.map((s) => ({ seat: s.seat as string, roll: s.initiativeRoll as number, mine: s.seat === mySeat, hit: (s.initiative ?? 0) > 0 }));
-		if (fromSides.length > 0 || myCombat.kind !== 'monster') return fromSides;
+		// The log has one line for each die ("Red rolls the initiative die: 4 … — gains the initiative.",
+		// "You roll another initiative die: …" for a Paladin's extra die): each die with its own result.
+		const fromLog: { key: string; seat: string; roll: number; mine: boolean; hit: boolean }[] = [];
 		for (const line of myCombat.log ?? []) {
-			const m = /initiative die: (\d+) .*— (gains the initiative|no initiative)/.exec(line);
-			if (m) return [{ seat: mySeat as string, roll: Number(m[1]), mine: true, hit: m[2] === 'gains the initiative' }];
+			const m = /^(\w+) rolls? (?:the|another) initiative die: (\d+) .*— (gains the initiative|no initiative)/.exec(line);
+			if (!m) continue;
+			const seat = m[1] === 'You' ? (mySeat as string) : m[1];
+			fromLog.push({ key: `${seat}-${fromLog.length}`, seat, roll: Number(m[2]), mine: seat === mySeat, hit: m[3] === 'gains the initiative' });
 		}
-		return [];
+		if (fromLog.length > 0) return fromLog;
+		return myCombat.sides
+			.filter((s) => typeof s.initiativeRoll === 'number')
+			.map((s) => ({ key: s.seat as string, seat: s.seat as string, roll: s.initiativeRoll as number, mine: s.seat === mySeat, hit: (s.initiative ?? 0) > 0 }));
 	});
 	const dieRule = $derived(dieRolls.length > 0);
 	const hadInitiative = $derived(
@@ -181,7 +185,7 @@
 		{#if dieRule}
 			<!-- The initiative die of each player in the fight. -->
 			<div class="dice-row" data-testid="combat-initiative-dice">
-				{#each dieRolls as die (die.seat)}
+				{#each dieRolls as die (die.key)}
 					<span class="init-die" class:hit={die.hit} title="Initiative die (12 sides)">
 						<span class="die-face" aria-hidden="true">{die.roll}</span>
 						<span class="die-text">

@@ -70,21 +70,21 @@ function monster(damage: number, hp: number): MonsterState {
 	} as MonsterState;
 }
 
-describe('Paladin — "If both sides have the same initiative (1 or more), your side attacks first."', () => {
-	it('sets the tie-break flag in combat and gives no initiative number', () => {
+describe('Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die permanently." (the tie-break is gone)', () => {
+	it('gives no initiative number and no extra die in combat', () => {
 		const { player } = fire({ Paladin: 1 }, 'inCombat');
 		expect(player.initiative).toBe(0);
-		expect(player.winsInitiativeTies).toBe(true);
+		expect(player.extraInitiativeDice ?? 0).toBe(0);
 	});
 
-	it('breaks a PvP initiative tie for its side', () => {
+	it('no longer breaks a PvP initiative tie for its side', () => {
 		// Spellblade on both sides: each side has exactly 1 initiative (one die, or the ability). Tied at 1.
 		const { state } = pvp(
 			{ spirits: [spirit(1, { Paladin: 1 }), spirit(2, { Spellblade: 1 })] },
 			{ spirits: [spirit(1, { Spellblade: 1 })] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
-		expect(combat.log).toContain('Both sides have 1 initiative — Good attacks first through Paladin.');
+		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
 	});
 
 	it('both sides with a Paladin stay tied (simultaneous)', () => {
@@ -343,13 +343,13 @@ describe('Wanderer — "When you enter a location where you were not last round,
 /** A seed at which the Evil (Fallen) side's initiative die misses in the Prince fight below; at seed 1 it hits. */
 const PRINCE_SEED = 2;
 
-describe('Prince — "When your side has more initiative than the enemy, deal 2 more damage."', () => {
-	it('PvP: its side has the initiative and the enemy does not — 2 more damage', () => {
+describe('Prince — "When your side has more initiative than the enemy, deal 3 more damage."', () => {
+	it('PvP: its side has the initiative and the enemy does not — 3 more damage', () => {
 		const { state } = pvp({ spirits: [spirit(1, { Prince: 1 }), spirit(2, { Spellblade: 1 })] }, {}, PRINCE_SEED);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.sides.find((s) => s.seat === 'Blue')!.initiative).toBe(0);
 		expect(combat.sides.find((s) => s.seat === 'Red')!.initiative).toBe(1);
-		expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(2);
+		expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(3);
 	});
 	it('PvP: the same initiative on both sides is not more — nothing', () => {
 		const { state } = pvp({ spirits: [spirit(1, { Prince: 1 }), spirit(2, { Spellblade: 1 })] }, {}, 1);
@@ -390,14 +390,14 @@ describe('Salamander — "In combat, roll again each attack dice that shows 0, o
 	});
 });
 
-describe('Firetail — "In a round when another player is at your location, deal 3 more damage in combat."', () => {
-	it('+3 damage (and no initiative) when another player shares the location', () => {
+describe('Firetail — "In a round when another player is at your location, deal 4 more damage in combat."', () => {
+	it('+4 damage (and no initiative) when another player shares the location', () => {
 		const other = makePlayer({ playerColor: 'Blue', navigationDestination: 'Fire Region' });
 		const { player } = fire({ Firetail: 1 }, 'inCombat', {
 			player: { navigationDestination: 'Fire Region' },
 			extra: { Blue: other }
 		});
-		expect(player.combatDamageBonus).toBe(3);
+		expect(player.combatDamageBonus).toBe(4);
 		expect(player.initiative).toBe(0);
 	});
 	it('nothing when alone', () => {

@@ -658,6 +658,9 @@ export interface CombatSide {
 	/** The side of the initiative die this combatant rolled (1 to 12); `initiative` is then its side's total,
 	 *  one for each die of the side that hit. */
 	initiativeRoll?: number;
+	/** All its initiative dice (a Paladin's owner has more than one), and how many of them hit. */
+	initiativeRolls?: number[];
+	initiativeDiceHit?: number;
 	rolled: boolean;
 	damageDealt: number;
 	/** Which side of a group Encounter (PvP) this combatant fought on. */
@@ -1055,10 +1058,16 @@ export interface PrivatePlayerState {
 	combatValueThisFight?: number;
 	/** Spellblade priority for the current combat; reset with other combat flags. */
 	alwaysAttackFirst?: boolean;
-	/** Paladin: "If initiative is tied, your side strikes first." Per combat. */
-	winsInitiativeTies?: boolean;
+	/**
+	 * Initiative dice gained for good, on top of the one every player has (Paladin: "On this
+	 * spirit's Awakening, gain 1 Initiative Die permanently."). Never reset; each die is rolled in
+	 * every combat and each one that hits is 1 initiative.
+	 */
+	extraInitiativeDice?: number;
 	/** The side of the initiative die this player rolled in the last combat (1 to 12). */
 	initiativeRoll?: number;
+	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */
+	initiativeRolls?: number[];
 	/**
 	 * Sentinel: attack-die instance ids the owner chose (Sentinel decision card) to discard
 	 * before the roll of their NEXT combat. Kept until that combat spends them.

@@ -11,7 +11,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fightMonster, resolveEncounterCombat, rollInitiativeDie } from './combat';
+import { fightMonster, initiativeDiceOf, resolveEncounterCombat, rollInitiativeDie } from './combat';
+import { applyTrigger } from './effects/apply';
 import { INITIATIVE_DIE_SIDES, INITIATIVE_HITS, initiativeHits } from './rules';
 import { buildRulesBrief } from './agents/rulesBrief';
 import { navigationPowerById, navigationPowerPool } from './navigationPowers';
@@ -125,7 +126,8 @@ describe('initiative: what the players read', () => {
 		for (const c of CLASSES) {
 			for (const tier of c.effect_schema) {
 				const t = (tier.effects ?? []).map((e) => e.description).join(' ');
-				expect(t, c.name).not.toMatch(/\d+ (combat )?initiative|strikes? first|attack first/i);
+				// (Paladin's "gain 1 Initiative Die" is a die, not an initiative number.)
+				expect(t, c.name).not.toMatch(/\d+ (combat )?initiative(?! die)|strikes? first|attack first/i);
 				expect(t.trim(), c.name).not.toBe('');
 			}
 		}
@@ -145,15 +147,15 @@ describe('initiative: what the players read', () => {
 	});
 	it('the rules text explains the die and the chances by status', () => {
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('Every player has ONE initiative die with 12 sides and can never get more');
+		expect(brief).toContain('Every player has ONE initiative die with 12 sides. The only way to get more: when a Paladin spirit awakens, its owner gains 1 more initiative die for the rest of the game.');
 		expect(brief).toContain('Pure 4 of 12 (33 %), Tainted 6 of 12 (50 %), Corrupt 7 of 12 (58 %), Fallen 8 of 12 (67 %)');
-		expect(brief).toContain('Monsters always have the initiative: against a monster your one die decides');
+		expect(brief).toContain('Monsters always have the initiative: against a monster one die that hits is enough');
 		expect(brief).toContain('The monster always has the initiative, so you never attack before it');
 		expect(brief).not.toMatch(/strike first|strikes first/);
 	});
 });
 
-describe('firetailDamage: "In a round when another player is at your location, deal 3 more damage in combat." (Michael, 2026-11-26)', () => {
+describe('firetailDamage: "In a round when another player is at your location, deal 4 more damage in combat." (Michael, 2026-11-26; 4 since 2026-11-28)', () => {
 	/** A Firetail holder at the Arcane Abyss with 4 Exalted dice fights a monster; Blue is at `blueAt`. Returns the damage dealt. */
 	const fight = (blueAt: string | null, seed = 3) => {
 		const p = at(0, { navigationDestination: 'Arcane Abyss', spirits: [spirit(1, { Firetail: 1 })], monsterHand: [monster(60, 1)] } as never);
@@ -163,16 +165,16 @@ describe('firetailDamage: "In a round when another player is at your location, d
 		const without = fightMonster(makeState(plain, { Blue: blue() }, seed), 'Red', frozen, 0)!;
 		return { more: withFox.playerDamage - without.playerDamage, log: withFox.log.join(' / ') };
 	};
-	it('monster fight: 3 more damage with another player at the location, none alone', () => {
+	it('monster fight: 4 more damage with another player at the location, none alone', () => {
 		for (const seed of [1, 2, 3, 4, 5]) {
-			expect(fight('Arcane Abyss', seed).more).toBe(3);
+			expect(fight('Arcane Abyss', seed).more).toBe(4);
 			expect(fight('Forest Region', seed).more).toBe(0);
 			expect(fight(null, seed).more).toBe(0);
 		}
-		expect(fight('Arcane Abyss').log).toContain('Firetail: another player is at your location — deal 3 more damage.');
+		expect(fight('Arcane Abyss').log).toContain('Firetail: another player is at your location — deal 4 more damage.');
 		expect(fight('Arcane Abyss').log).not.toMatch(/Gained \d+ initiative/);
 	});
-	it('player fight: the holder deals 3 more, as attacker and as defender', () => {
+	it('player fight: the holder deals 4 more, as attacker and as defender', () => {
 		for (const holder of ['Red', 'Blue'] as const) {
 			const mk = (fox: boolean) => {
 				const red = at(3, { navigationDestination: 'Fire Region', spirits: fox && holder === 'Red' ? [spirit(1, { Firetail: 1 })] : [] } as never);
@@ -180,11 +182,11 @@ describe('firetailDamage: "In a round when another player is at your location, d
 				const combat = resolveEncounterCombat(makeState(red, { Blue: blue }, 11), frozen, ['Red'], ['Blue']);
 				return combat.sides.find((s) => s.seat === holder)!.damageDealt;
 			};
-			expect(mk(true) - mk(false)).toBe(3);
+			expect(mk(true) - mk(false)).toBe(4);
 		}
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Firetail')).toBe('In a round when another player is at your location, deal 3 more damage in combat.');
+		expect(classText('Firetail')).toBe('In a round when another player is at your location, deal 4 more damage in combat.');
 	});
 });
 
@@ -322,20 +324,72 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(covered).toBeGreaterThan(100);
 		expect(beaten).toBeGreaterThan(30);
 	});
-	it('Paladin: the same initiative of 1 or more means its side attacks first; 0 and 0 stays at the same time', () => {
-		const n = { tie1: 0, tie2: 0, zero: 0 };
+	it('a Paladin in the fight breaks no tie: the same initiative is always at the same time', () => {
+		let ties = 0;
 		for (const seed of SEEDS) {
 			const { r, b, g, or, log } = fight(seed, { blue: { spirits: [spirit(1, { Paladin: 1 })] }, green: {}, orange: {} });
 			const e = (r.initiativeRoll! <= 8 ? 1 : 0) + (or!.initiativeRoll! <= 8 ? 1 : 0);
 			const good = (b.initiativeRoll! <= 4 ? 1 : 0) + (g!.initiativeRoll! <= 4 ? 1 : 0);
 			if (e !== good) { expect(first(log)).toBe(e > good ? 'evil' : 'good'); continue; }
-			if (e === 0) { n.zero += 1; expect(log).toContain('Both sides have 0 initiative — they attack at the same time.'); continue; }
-			if (e === 1) n.tie1 += 1; else n.tie2 += 1;
-			expect(log).toContain(`Both sides have ${e} initiative — Good attacks first through Paladin.`);
+			ties += 1;
+			expect(log).toContain(`Both sides have ${e} initiative — they attack at the same time.`);
+			expect(log).not.toContain('Paladin');
 		}
-		expect(n.tie1).toBeGreaterThan(30);
-		expect(n.tie2).toBeGreaterThan(5);
-		expect(n.zero).toBeGreaterThan(5);
+		expect(ties).toBeGreaterThan(100);
+	});
+	it('Paladin: "On this spirit\'s Awakening, gain 1 Initiative Die permanently." — the owner rolls 2 dice and each hit is 1 initiative', () => {
+		// The awakening of the Paladin itself gives the die; another spirit's awakening gives none.
+		const awaken = (slotIndex: number) => {
+			const p = at(0, { spirits: [spirit(1, { Paladin: 1 }), spirit(2, { Fighter: 1 })] });
+			const log: string[] = [];
+			applyTrigger(makeState(p), 'Red', 'awakening', log, { command: { type: 'awakenSpirit', slotIndex } as never });
+			return { dice: initiativeDiceOf(p), log: log.join(' / ') };
+		};
+		expect(awaken(1)).toEqual({ dice: 2, log: 'Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).' });
+		expect(awaken(2).dice).toBe(1);
+		// In a fight no flag is set and nothing is gained again.
+		const inFight = at(0, { spirits: [spirit(1, { Paladin: 1 })] });
+		applyTrigger(makeState(inFight), 'Red', 'inCombat', []);
+		expect(initiativeDiceOf(inFight)).toBe(1);
+
+		// Blue (Pure, 2 dice, no Paladin on the board any more: the die is the player's) against Red (Fallen, 1 die).
+		const n = { two: 0, one: 0, zero: 0, goodFirst: 0 };
+		for (const seed of SEEDS) {
+			const { r, b, combat, log } = fight(seed, { blue: { extraInitiativeDice: 1 } });
+			expect(b.initiativeRolls).toHaveLength(2);
+			expect(r.initiativeRolls).toHaveLength(1);
+			expect(b.initiativeRoll).toBe(b.initiativeRolls![0]);
+			const good = b.initiativeRolls!.filter((x) => x <= 4).length, e = r.initiativeRoll! <= 8 ? 1 : 0;
+			n[good === 2 ? 'two' : good === 1 ? 'one' : 'zero'] += 1;
+			const blue = combat.sides.find((s) => s.seat === 'Blue')!, red = combat.sides.find((s) => s.seat === 'Red')!;
+			expect(blue).toMatchObject({ initiative: good, initiativeRolls: b.initiativeRolls, initiativeDiceHit: good });
+			expect(red.initiativeRolls).toBeUndefined();
+			expect(log).toContain(`Blue rolls the initiative die: ${b.initiativeRolls![0]} (Pure needs 4 or less of 12)`);
+			expect(log).toContain(`Blue rolls another initiative die: ${b.initiativeRolls![1]} (Pure needs 4 or less of 12)`);
+			expect(first(log)).toBe(e > good ? 'evil' : good > e ? 'good' : 'same');
+			if (good > e) n.goodFirst += 1;
+			if (good === 2 && e === 1) expect(log).toContain('Good has more initiative (2 against 1) and attacks first.');
+		}
+		// Two dice at 4 of 12: both hit 1/9, one 4/9, none 4/9.
+		expect(Math.abs(n.two / SEEDS.length - 1 / 9)).toBeLessThan(0.05);
+		expect(Math.abs(n.one / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
+		expect(Math.abs(n.zero / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
+		expect(n.goodFirst).toBeGreaterThan(100);
+	});
+	it('two initiative dice against a monster: one hit is enough to attack at the same time, never before it', () => {
+		let same = 0;
+		for (const seed of SEEDS.slice(0, 300)) {
+			const p = at(0, { extraInitiativeDice: 1, monsterHand: [monster(40, 1)] } as never);
+			const res = fightMonster(makeState(p, {}, seed), 'Red', frozen, 0)!;
+			const hit = p.initiativeRolls!.some((x) => x <= 4);
+			expect(p.initiativeRolls).toHaveLength(2);
+			const log = res.log.join(' / ');
+			expect(log.includes('Test Monster has the initiative too — you attack at the same time.')).toBe(hit);
+			expect(log.includes('Test Monster has the initiative and attacks first.')).toBe(!hit);
+			if (hit) same += 1;
+		}
+		// 1 - (8/12)^2 = 5/9 of the fights.
+		expect(Math.abs(same / 300 - 5 / 9)).toBeLessThan(0.08);
 	});
 	it('Bastion halves when the other side has more initiative; Prince gains when its side has more', () => {
 		let halved = 0, twoOne = 0;
@@ -343,7 +397,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			const { r, or, b, log } = fight(seed, { red: { spirits: [spirit(1, { Prince: 1 })] }, blue: { spirits: [spirit(1, { Bastion: 1 })] }, orange: {} });
 			const e = (r.initiativeRoll! <= 8 ? 1 : 0) + (or!.initiativeRoll! <= 8 ? 1 : 0), good = b.initiativeRoll! <= 4 ? 1 : 0;
 			const h = log.includes("The opponent's side has more initiative than yours — incoming damage is halved.");
-			const p = log.includes('Red Prince: its side has more initiative — deals 2 more damage.');
+			const p = log.includes('Red Prince: its side has more initiative — deals 3 more damage.');
 			expect(h).toBe(e > good);
 			expect(p).toBe(e > good);
 			if (h) halved += 1;
@@ -353,8 +407,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(twoOne).toBeGreaterThan(20);
 	});
 	it('the cards and the rules text in the words of the sum', () => {
-		expect(classText('Paladin')).toBe('If both sides have the same initiative (1 or more), your side attacks first.');
-		expect(classText('Prince')).toBe('When your side has more initiative than the enemy, deal 2 more damage.');
+		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently.");
+		expect(classText('Prince')).toBe('When your side has more initiative than the enemy, deal 3 more damage.');
 		expect(classText('Bastion')).toBe("If the opponent's side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up).");
 		expect(classText('Feral')).toBe('When an Evil player or a monster attacks you, your side gains the initiative if it does not have it.');
 		const brief = buildRulesBrief(frozen);
