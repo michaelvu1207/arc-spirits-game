@@ -3,7 +3,7 @@
 	import type { SeatColor, NavigationDestination } from '$lib/play/types';
 	import { LOCATION_ACCENT, type LocationConfig } from '$lib/play/locations';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
-	import { seatAccent, storageUrl } from './helpers';
+	import { storageUrl, type SeatMark } from './helpers';
 	import { tipAttr, type HubIcon } from './locationIconTips';
 
 	interface Props {
@@ -11,7 +11,7 @@
 		location?: GameLocationAsset | null;
 		iconPool?: Map<string, IconPoolEntry>;
 		occupants?: SeatColor[];
-		seatNames?: Partial<Record<SeatColor, string>>;
+		seatMarks?: Partial<Record<SeatColor, SeatMark>>;
 		selectable?: boolean;
 		selected?: boolean;
 		/** Emphasised (hovered / locked pick / spectator follow). */
@@ -28,7 +28,7 @@
 		location = null,
 		iconPool = new Map(),
 		occupants = [],
-		seatNames = {},
+		seatMarks = {},
 		selectable = false,
 		selected = false,
 		focused = false,
@@ -174,12 +174,15 @@
 	{#if occupants.length}
 		<span class="tokens">
 			{#each occupants as seat (seat)}
+				{@const mark = seatMarks[seat]}
 				<span
 					class="tok"
 					class:mine={seat === mySeat}
-					style="background:{seatAccent(seat)}"
-					title={seatNames[seat] ?? seat}
-				></span>
+					style="--ring: {mark?.ring ?? '#8d8aa1'}"
+					title={mark?.name ?? 'Player'}
+				>
+					{#if mark?.icon}<img src={mark.icon} alt="" loading="lazy" />{:else}{(mark?.name ?? '?').slice(0, 1)}{/if}
+				</span>
 			{/each}
 		</span>
 	{/if}
@@ -373,13 +376,23 @@
 	.loc.hub .abyss-rows .or {
 		margin: 0 -1px;
 	}
+	/* Name and icons are sized from the hub's own width, so a bigger core has bigger contents. */
+	.loc.hub.abyss .name {
+		/* One word per line, so the two-line title fits the round core at every size. */
+		width: min-content;
+		font-size: clamp(0.8rem, 16.5cqw, 2.8rem);
+		line-height: 1.02;
+	}
+	.loc.hub.abyss .abyss-rows {
+		margin-top: 1.5cqw;
+	}
 	.loc.hub.abyss .abyss-rows .ico {
-		width: clamp(22px, 25cqw, 38px);
-		height: clamp(22px, 25cqw, 38px);
+		width: clamp(20px, 21cqw, 64px);
+		height: clamp(20px, 21cqw, 64px);
 	}
 	.loc.hub.abyss .abyss-rows .ico[data-hub-icon='summon'] {
-		width: clamp(28px, 32cqw, 49px);
-		height: clamp(19px, 22cqw, 33px);
+		width: clamp(26px, 28cqw, 84px);
+		height: clamp(18px, 19cqw, 57px);
 	}
 	.empty {
 		font-size: 1rem;
@@ -389,19 +402,49 @@
 
 	.tokens {
 		display: flex;
-		gap: 5px;
+		align-items: center;
+		gap: 7px;
 		justify-content: center;
 		flex-wrap: wrap;
 		margin-top: 2px;
 	}
+	/* A player here: their portrait in a ring of their status colour (yours is larger). */
 	.tok {
-		width: 15px;
-		height: 15px;
+		width: 22px;
+		height: 22px;
 		border-radius: 50%;
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+		overflow: hidden;
+		display: grid;
+		place-items: center;
+		background: var(--color-crypt, #1a1029);
+		color: #fff;
+		font-family: var(--font-display);
+		font-size: 0.7rem;
+		line-height: 1;
+		box-shadow:
+			0 0 0 2px var(--ring),
+			0 0 0 3px rgba(0, 0, 0, 0.6);
+	}
+	.tok img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 	}
 	.tok.mine {
-		box-shadow: 0 0 0 2px #fff;
+		width: 27px;
+		height: 27px;
+	}
+	.loc.hub .tokens {
+		gap: 6px;
+		margin-top: 1px;
+	}
+	.loc.hub .tok {
+		width: clamp(14px, 13cqw, 24px);
+		height: clamp(14px, 13cqw, 24px);
+	}
+	.loc.hub .tok.mine {
+		width: clamp(17px, 16cqw, 29px);
+		height: clamp(17px, 16cqw, 29px);
 	}
 
 	/* ── Hub: the circular Arcane Abyss core at the centre of the compass ─────── */

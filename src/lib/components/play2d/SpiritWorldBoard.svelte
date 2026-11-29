@@ -10,6 +10,8 @@
 	import { decideNavMode, compassDiameter, type NavViewMode } from '$lib/play/viewMode';
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
 	import LocationCard from './LocationCard.svelte';
+	import { playerRing, storageUrl, type SeatMark } from './helpers';
+	import { F_HUB, F_RIM_BAND, F_RING_OUTER } from './destinationRevealLayout';
 	import RewardArc from './RewardArc.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
 	import LocationIconTip from './LocationIconTip.svelte';
@@ -26,6 +28,8 @@
 		onSceneControls?: (controls: NavigationSceneControls | null) => void;
 		gameLocations?: Map<string, GameLocationAsset>;
 		iconPool?: Map<string, IconPoolEntry>;
+		/** Guardian art by name, for the portraits of the players at a location. */
+		guardianAssets?: Map<string, { icon_image_path?: string | null }>;
 	}
 
 	let {
@@ -38,7 +42,8 @@
 		onSelect,
 		onSceneControls,
 		gameLocations = new Map(),
-		iconPool = new Map()
+		iconPool = new Map(),
+		guardianAssets = new Map()
 	}: Props = $props();
 
 	const ABYSS: NavigationDestination = 'Arcane Abyss';
@@ -52,10 +57,18 @@
 		{ pos: 'br', name: s[3] }
 	];
 
-	const seatNames = $derived.by(() => {
-		const names: Partial<Record<SeatColor, string>> = {};
-		for (const seat of room.activeSeats) names[seat] = room.seats[seat]?.displayName ?? seat;
-		return names;
+	// A player at a location is drawn as their portrait in a ring of their status colour.
+	const seatMarks = $derived.by(() => {
+		const marks: Partial<Record<SeatColor, SeatMark>> = {};
+		for (const seat of room.activeSeats) {
+			const guardian = room.players[seat]?.selectedGuardian ?? room.seats[seat]?.selectedGuardian ?? '';
+			marks[seat] = {
+				name: room.seats[seat]?.displayName ?? 'Player',
+				icon: storageUrl(guardianAssets.get(guardian)?.icon_image_path ?? null),
+				ring: playerRing(room, seat)
+			};
+		}
+		return marks;
 	});
 
 	function occupantsOf(destination: NavigationDestination): SeatColor[] {
@@ -136,7 +149,7 @@
 	// Box sized so the full ring (drawn at 122%) fits inside the cell uncropped.
 	const compassSize = $derived(compassDiameter(boardW, boardH));
 	// Thickness of the rim band that holds the engraved realm names.
-	const ringThickness = $derived(compassSize * 0.085);
+	const ringThickness = $derived(compassSize * F_RIM_BAND);
 
 	function clampIndex(i: number) {
 		return Math.max(0, Math.min(DESTINATIONS.length - 1, i));
@@ -575,7 +588,7 @@
 								location={gameLocations.get(dest) ?? null}
 								{iconPool}
 								occupants={occupantsOf(dest)}
-								{seatNames}
+								{seatMarks}
 								selectable={selectable && !carouselSelectBlocked}
 								focused={focusedDestination === dest}
 								selected={selectedDestination === dest}
@@ -595,7 +608,7 @@
 			style="width: {compassSize}px; height: {compassSize}px;"
 		>
 			<!-- A thick rim band; the engraved realm names ride inside it (RewardArc). -->
-			<div class="ring" style="border-width: {ringThickness}px;" aria-hidden="true"></div>
+			<div class="ring" style="border-width: {ringThickness}px; --ring-d: {F_RING_OUTER * 2}" aria-hidden="true"></div>
 			<!-- Pie-wedge highlight for the focused realm's quadrant. -->
 			{#if focusWedge}
 				<div
@@ -610,13 +623,13 @@
 				<line x1="5" y1="50" x2="95" y2="50" />
 			</svg>
 
-			<div class="arm hub">
+			<div class="arm hub" style="width: {F_HUB * 200}%">
 				<LocationCard
 					config={LOCATIONS[ABYSS]}
 					location={gameLocations.get(ABYSS) ?? null}
 					{iconPool}
 					occupants={occupantsOf(ABYSS)}
-					{seatNames}
+					{seatMarks}
 					{selectable}
 					hub
 					focused={focusedDestination === ABYSS}
@@ -643,7 +656,7 @@
 				></button>
 			{/each}
 
-			<RewardArc quads={quadInputs} {iconPool} {seatNames} {mySeat} size={compassSize} />
+			<RewardArc quads={quadInputs} {iconPool} {seatMarks} {mySeat} size={compassSize} />
 		</div>
 	{/if}
 </div>
@@ -859,7 +872,7 @@
 		top: 50%;
 		/* Outer diameter 120% of the cell; border-box keeps the thick band inside that
 		   edge so its INNER edge (and the reward disc it frames) scales predictably. */
-		width: 120%;
+		width: calc(var(--ring-d, 1.2) * 100%);
 		aspect-ratio: 1;
 		box-sizing: border-box;
 		transform: translate(-50%, -50%);
@@ -938,7 +951,7 @@
 		left: 50%;
 		top: 50%;
 		transform: translate(-50%, -50%);
-		width: 26%;
+		/* Width is F_HUB (destinationRevealLayout) so the reward arcs and the reveal agree. */
 		/* Above the reward-arc overlay so the Abyss core stays clickable. */
 		z-index: 3;
 	}

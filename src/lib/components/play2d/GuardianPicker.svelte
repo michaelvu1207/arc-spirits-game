@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { getGuardianAsset } from '$lib/stores/assetStore.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
-	import { seatAccent } from './helpers';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 
 	interface Props {
@@ -10,11 +9,11 @@
 		subtitle?: string;
 		/** Guardian names to choose from (room.guardianPool). */
 		guardians: string[];
-		/** Guardian name → claiming seat colour (e.g. "Red") for OTHER seats. */
+		/** Guardian name → the name of the player who has it, for OTHER seats. */
 		takenBy?: Map<string, string>;
 		/** Currently selected guardian for this seat. */
 		current?: string | null;
-		/** Seat accent colour. */
+		/** Accent colour of the picker. */
 		accent?: string;
 		onPick: (name: string) => void;
 		onClose: () => void;
@@ -139,7 +138,7 @@
 							<span class="tname">{name}</span>
 						</div>
 						{#if isTaken}
-							<span class="taken-chip" style="--seat: {seatAccent(takenSeat)}">
+							<span class="taken-chip">
 								<span class="taken-dot" aria-hidden="true"></span>{takenSeat}
 							</span>
 						{:else if name === current}
@@ -396,8 +395,13 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	/* Taken → the claiming seat's colour chip (who has them, not just "no"). */
+	/* Taken → a chip with the name of the player who has them (not just "no"). */
 	.taken-chip {
+		--seat: #8d8aa1;
+		max-width: calc(100% - 14px);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 		position: absolute;
 		top: 7px;
 		right: 7px;

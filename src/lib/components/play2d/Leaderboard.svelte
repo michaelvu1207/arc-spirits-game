@@ -7,7 +7,6 @@
 	import {
 		displayName,
 		statusAccent,
-		seatAccent,
 		storageUrl,
 		iconPoolUrl,
 		RESOURCE_ICON_IDS
@@ -151,11 +150,7 @@
 			onclick={() => onSelectSeat?.(row.seat)}
 		>
 			<span class="meta">
-				{#if row.seat !== mySeat}<span
-						class="name"
-						style="color: {seatAccent(row.seat)}"
-						title={row.name}>{row.name}</span
-					>{/if}
+				{#if row.seat !== mySeat}<span class="name" title={row.name}>{row.name}</span>{/if}
 				<span class="meta-row">
 					<span class="pts" class:self-score={row.seat === mySeat} data-testid="lb-vp-{row.seat}">
 						{#if row.seat === mySeat}
@@ -221,6 +216,8 @@
 		flex-direction: column;
 		align-items: flex-end;
 		gap: var(--lb-gap, 40px);
+		/* The column clips at its edge: keep the avatar rings a few px inside it. */
+		padding-right: var(--lb-edge, 5px);
 		/* Rows are scout buttons — stay clickable even if the float lets clicks pass. */
 		pointer-events: auto;
 	}
@@ -331,7 +328,7 @@
 		width: var(--lb-boss-avatar, 56px);
 		height: var(--lb-boss-avatar, 56px);
 		/* centre the sigil on the spine lane */
-		margin-right: calc(var(--lb-lane, 30px) - var(--lb-boss-avatar, 56px) / 2);
+		margin-right: calc(var(--lb-lane, 34px) - var(--lb-boss-avatar, 56px) / 2);
 		display: grid;
 		place-items: center;
 	}
@@ -431,7 +428,7 @@
 	.leaderboard::before {
 		content: '';
 		position: absolute;
-		right: calc(var(--lb-lane, 30px) - 1px);
+		right: calc(var(--lb-lane, 34px) + var(--lb-edge, 5px) - 1px);
 		top: 30px;
 		bottom: 30px;
 		width: 2px;
@@ -600,7 +597,7 @@
 		width: var(--lb-avatar, 46px);
 		height: var(--lb-avatar, 46px);
 		/* centre the avatar on the spine lane */
-		margin-right: calc(var(--lb-lane, 30px) - var(--lb-avatar, 46px) / 2);
+		margin-right: calc(var(--lb-lane, 34px) - var(--lb-avatar, 46px) / 2);
 		border-radius: 50%;
 		overflow: hidden;
 		background: var(--color-crypt, #1a1029);
@@ -635,12 +632,12 @@
 	}
 
 	/* The current player's whole row reads larger than every other row at every size:
-	   avatar, points, attack and Barrier pips. The avatar may reach a few px past the
-	   column so its centre stays on the spine lane. */
+	   avatar, points, attack and Barrier pips. The spine lane (--lb-lane) is half of this
+	   avatar, so it sits flush right and every other avatar centres under it. */
 	.lb-row.me .av {
 		width: var(--lb-me-avatar, 68px);
 		height: var(--lb-me-avatar, 68px);
-		margin-right: calc(var(--lb-lane, 30px) - var(--lb-me-avatar, 68px) / 2);
+		margin-right: calc(var(--lb-lane, 34px) - var(--lb-me-avatar, 68px) / 2);
 		box-shadow:
 			0 0 0 3px var(--ring),
 			0 0 16px color-mix(in srgb, var(--ring) 50%, transparent);

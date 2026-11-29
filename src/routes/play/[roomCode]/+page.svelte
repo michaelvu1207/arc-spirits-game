@@ -11,7 +11,7 @@
 	import GameChat from '$lib/components/play2d/GameChat.svelte';
 	import RotateGate from '$lib/components/play2d/RotateGate.svelte';
 	import ConnectionStatus from '$lib/components/ConnectionStatus.svelte';
-	import { seatAccent } from '$lib/components/play2d/helpers';
+	import { PLAYER_ACCENT } from '$lib/components/play2d/helpers';
 	import { requestWakeLock, releaseWakeLock } from '$lib/play/wakeLock';
 	import {
 		getAssetState,
@@ -169,14 +169,14 @@
 		// Show the character icon (fall back to chibi/mat only if it's missing).
 		return g?.iconUrl ?? g?.chibiUrl ?? g?.matUrl ?? null;
 	}
-	/** Guardians claimed by OTHER seats → the claiming seat, for the picker's chips. */
-	function takenByOthers(exceptSeat: SeatColor | null): Map<string, SeatColor> {
-		const map = new Map<string, SeatColor>();
+	/** Guardians claimed by OTHER seats → the name of that player, for the picker's chips. */
+	function takenByOthers(exceptSeat: SeatColor | null): Map<string, string> {
+		const map = new Map<string, string>();
 		if (!room) return map;
 		for (const s of SEAT_COLORS) {
 			if (s === exceptSeat) continue;
 			const g = room.seats[s]?.selectedGuardian;
-			if (g) map.set(g, s);
+			if (g) map.set(g, room.seats[s]?.displayName ?? 'Taken');
 		}
 		return map;
 	}
@@ -808,7 +808,7 @@
 						{@const gname = filled ? s.selectedGuardian : null}
 						{@const art = gname ? guardianArt(gname) : null}
 						{@const actable = mine || (isHost && bot)}
-						<li class="seat" class:mine style="--seat: {seatAccent(seat)}">
+						<li class="seat" class:mine style="--seat: {PLAYER_ACCENT}">
 							{#if filled}
 								<div class="frame filled" class:actable>
 									<button
@@ -817,7 +817,7 @@
 										disabled={!actable || pendingAction !== null}
 										onclick={() => (mine ? openMyPicker() : openBotPicker(seat))}
 										aria-label={actable
-											? `${gname ? 'Change' : 'Choose'} ${mine ? 'your' : `the ${seat} bot's`} guardian`
+											? `${gname ? 'Change' : 'Choose'} ${mine ? 'your' : `${s.displayName ?? 'the bot'}'s`} guardian`
 											: `${s.displayName ?? 'Player'} — ${gname ?? 'no guardian yet'}`}
 									>
 										{#if art}
@@ -859,7 +859,7 @@
 											class="seat-x danger"
 											data-testid="remove-bot-{seat}"
 											title="Remove bot"
-											aria-label="Remove the {seat} bot"
+											aria-label="Remove {s.displayName ?? 'the bot'}"
 											onclick={() => removeBotAction(seat)}
 											disabled={pendingAction !== null}>✕</button
 										>
@@ -872,7 +872,7 @@
 									data-testid={!mySeat && seat === openSeats[0] ? 'take-seat' : undefined}
 									onclick={() => (!mySeat ? takeSeat(seat) : (inviteOpen = canInvite))}
 									disabled={pendingAction !== null || (mySeat !== null && !canInvite)}
-									aria-label={!mySeat ? `Sit at the ${seat} seat` : 'Invite a player'}
+									aria-label={!mySeat ? `Sit at seat ${SEAT_COLORS.indexOf(seat) + 1}` : 'Invite a player'}
 								>
 									<span class="vac-plus" aria-hidden="true">＋</span>
 									<span class="vac-label">
@@ -884,7 +884,7 @@
 												? 'Invite'
 												: 'Empty'}
 									</span>
-									<span class="vac-seat">{seat}</span>
+									<span class="vac-seat">Seat {SEAT_COLORS.indexOf(seat) + 1}</span>
 								</button>
 							{/if}
 						</li>
@@ -1101,7 +1101,7 @@
 				guardians={room.guardianPool ?? []}
 				takenBy={takenByOthers(pickerSeat)}
 				current={pickerSeat ? (room.seats[pickerSeat]?.selectedGuardian ?? null) : null}
-				accent={pickerSeat ? seatAccent(pickerSeat) : '#ff2bc7'}
+				accent={PLAYER_ACCENT}
 				onPick={handlePick}
 				onClose={() => (pickerSeat = null)}
 			/>

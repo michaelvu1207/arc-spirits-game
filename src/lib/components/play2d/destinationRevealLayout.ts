@@ -9,7 +9,7 @@
  *
  * Compass proportions mirror SpiritWorldBoard / RewardArc (keep in sync):
  *   ring outer diameter 1.2·S, band thickness 0.085·S  → inner disc radius 0.515·S
- *   hub (Arcane Abyss) diameter 0.26·S                 → hub radius 0.13·S
+ *   hub (Arcane Abyss) diameter 0.32·S                 → hub radius 0.16·S
  *   region title along the band at 0.557·S; occupant marks at 0.49·S
  */
 import type { NavigationDestination } from '$lib/play/types';
@@ -28,7 +28,8 @@ const SIGN: Record<QuadPos, { sx: number; sy: number }> = {
 };
 
 export const F_RING_OUTER = 0.6; // ring outer radius / S
-export const F_HUB = 0.13; // hub radius / S
+export const F_HUB = 0.16; // hub radius / S
+export const F_RIM_BAND = 0.085; // rim band thickness / S (the region names ride in it)
 export const F_TITLE = 0.557; // engraved region name radius / S
 export const F_BADGE = 0.488; // meeting badge radius / S (where the board puts occupant pips)
 const F_CLUSTER_MAX = 0.5; // tokens + labels stay inside this radius (just inside the rim)

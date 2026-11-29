@@ -12,7 +12,7 @@
 	import { expectedAttack } from '$lib/play/combat';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 	import { augmentContributions } from '$lib/play/augments';
-	import { seatAccent, storageUrl, spiritBackImageUrl, iconPoolUrl, RESOURCE_ICON_IDS } from './helpers';
+	import { storageUrl, spiritBackImageUrl, iconPoolUrl, RESOURCE_ICON_IDS } from './helpers';
 
 	interface Props {
 		room: SpectatorProjection;
@@ -132,7 +132,7 @@
 			seat,
 			placement: 0,
 			name: room.seats[seat]?.displayName ?? seat,
-			accent: seatAccent(seat),
+			accent: STATUS_COLOR[statusLevel] ?? STATUS_COLOR[0],
 			avatar: storageUrl(assets.guardianAssets.get(guardian)?.icon_image_path ?? null),
 			statusLabel: STATUS_LABEL[statusLevel] ?? 'Pure',
 			statusColor: STATUS_COLOR[statusLevel] ?? STATUS_COLOR[0],

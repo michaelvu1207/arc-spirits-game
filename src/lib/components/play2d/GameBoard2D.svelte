@@ -28,7 +28,7 @@
 		NAVIGATION_MUSIC,
 		CLEANUP_MUSIC
 	} from '$lib/play/locations';
-	import { spiritImageMap, seatAccent, storageUrl } from './helpers';
+	import { spiritImageMap, playerRing, storageUrl } from './helpers';
 	import RoundBanner from './RoundBanner.svelte';
 	import PhaseBar from './PhaseBar.svelte';
 	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
@@ -1693,7 +1693,7 @@
 			{spiritImages}
 			guardianName={myGuardianName}
 			guardianIcon={myGuardianIcon}
-			accent={mySeat ? seatAccent(mySeat) : '#ff2bc7'}
+			accent={mySeat ? playerRing(room, mySeat) : '#ff2bc7'}
 			durationMs={forceStartCutscene ? 60_000 : undefined}
 			onDone={() => (showStartCutscene = false)}
 		/>
@@ -1748,7 +1748,7 @@
 		--hud-pad-y: clamp(6px, 1.2vh, 10px);
 		--hud-gap: clamp(6px, 1.2vw, 12px);
 		--hud-left-w: max-content;
-		--hud-right-w: 179px;
+		--hud-right-w: 190px;
 		--hud-rail-content-w: 44px;
 		--left-w: var(--hud-left-w);
 		--right-w: var(--hud-right-w);

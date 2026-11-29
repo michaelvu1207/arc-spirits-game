@@ -4,12 +4,13 @@
 	import type { SpectatorProjection, SeatColor, NavigationDestination } from '$lib/play/types';
 	import { SPIRIT_WORLD_ONLY } from '$lib/play/types';
 	import { LOCATION_ACCENT } from '$lib/play/locations';
-	import { compassDiameter, MIN_CIRCLE_EXIT, RING_OVERHANG } from '$lib/play/viewMode';
-	import { seatAccent, storageUrl } from './helpers';
+	import { compassDiameter, COMPASS_CAP, MIN_CIRCLE_EXIT, RING_OVERHANG } from '$lib/play/viewMode';
+	import { playerRing, storageUrl } from './helpers';
 	import {
 		CENTER_DEG,
 		COMPACT_S,
 		F_HUB,
+		F_RIM_BAND,
 		F_TITLE,
 		badgeRect,
 		layoutHub,
@@ -84,7 +85,7 @@
 		// Tall windows keep room for the title above the ring; short (landscape phone)
 		// windows give the ring the full height and let the title sit on the rim's top gap.
 		const header = vh >= 560 ? 56 : 0;
-		const fitS = (w: number, h: number) => Math.max(150, Math.min(Math.min(w, h) / RING_OVERHANG, 720));
+		const fitS = (w: number, h: number) => Math.max(150, Math.min(Math.min(w, h) / RING_OVERHANG, COMPASS_CAP));
 		const S0 = fitS(vw - 16, vh - 12 - header * 2);
 		if (S0 >= COMPACT_S) return { S: S0, cx: vw / 2, cy: vh / 2 + header / 3, ...none };
 		// Small window: names move to a roster beside (landscape) or below (portrait) the ring.
@@ -150,7 +151,7 @@
 					seat,
 					name: room.seats[seat]?.displayName ?? seat,
 					icon: storageUrl(assets.guardianAssets.get(guardian)?.icon_image_path ?? null),
-					accent: seatAccent(seat),
+					accent: playerRing(room, seat),
 					dest
 				});
 			}
@@ -322,7 +323,7 @@
 			>
 				<!-- An opaque disc under the ring hides the live board (and its reward rows) below. -->
 				<div class="disc" aria-hidden="true"></div>
-				<div class="ring" style="border-width: {px(S * 0.085)}" aria-hidden="true"></div>
+				<div class="ring" style="border-width: {px(S * F_RIM_BAND)}" aria-hidden="true"></div>
 
 				<!-- Each occupied region's quadrant lights in its colour as its first player lands;
 				     a meeting place pulses again when the last one arrives. -->

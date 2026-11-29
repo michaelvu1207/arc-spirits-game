@@ -3,7 +3,6 @@ import { meaningFor } from '$lib/play/locationInteractions';
 /** Shared helpers for the 2D play board. */
 import { gameImageUrl } from '$lib/storageImages';
 import type { HexSpiritAsset, IconPoolEntry, MatAsset, MatSlotSnapshot } from '$lib/types';
-import { PLAYER_COLOR_HEX, type PlayerColor } from '$lib/types';
 import type { DiceTier, SeatColor } from '$lib/play/types';
 import { getAssetState } from '$lib/stores/assetStore.svelte';
 
@@ -231,9 +230,23 @@ export function vpText(values: number[], joiner = ' / '): string {
 
 const ACCENT_FALLBACK = '#8d8aa1';
 
-export function seatAccent(seat: SeatColor | string | null | undefined): string {
-	if (!seat) return ACCENT_FALLBACK;
-	return PLAYER_COLOR_HEX[seat as PlayerColor] ?? ACCENT_FALLBACK;
+/** Players have no colour of their own (a seat is only a place in the turn order). Chrome
+ *  that belongs to "a player" and is not about their status uses this one accent. */
+export const PLAYER_ACCENT = '#9b72ee';
+
+/** The ring around a player's portrait: their corruption status, never their seat. */
+export function playerRing(
+	room: { players: Partial<Record<SeatColor, { statusToken?: string | null } | undefined>> },
+	seat: SeatColor | null | undefined
+): string {
+	return statusAccent(seat ? (room.players[seat]?.statusToken ?? 'Pure') : 'Pure');
+}
+
+/** What a small player marker shows: name, guardian portrait and the status ring. */
+export interface SeatMark {
+	name: string;
+	icon: string | null;
+	ring: string;
 }
 
 const STATUS_ACCENT: Record<string, string> = {

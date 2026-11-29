@@ -8,7 +8,7 @@
 		SpectatorProjection
 	} from '$lib/play/types';
 	import { DICE_TIER_ORDER, MAX_ATTACK_DICE, STATUS_LADDER } from '$lib/play/types';
-	import { seatAccent, statusAccent, storageUrl, spiritBackImageUrl, augmentIconForClass, iconPoolUrl } from './helpers';
+	import { statusAccent, storageUrl, spiritBackImageUrl, augmentIconForClass, iconPoolUrl } from './helpers';
 	import { REWARD_ICON_SEMANTICS } from '$lib/play/locationInteractions';
 	import { restPreview } from '$lib/play/restPreview';
 	import { DICE_TIER_FACES, expectedAttack } from '$lib/play/combat';
@@ -52,13 +52,14 @@
 	}: Props = $props();
 
 	const player = $derived<PlayerProjection | null>(room.players[viewedSeat] ?? null);
-	const accent = $derived(seatAccent(viewedSeat));
 	const isMe = $derived(viewedSeat === mySeat);
 
 	// Player-level readouts surfaced in the profile header: corruption status (token name,
 	// falling back to the ladder label) and the initiative die at this status.
 	const statusLabel = $derived(player?.statusToken ?? STATUS_LADDER[player?.statusLevel ?? 0] ?? 'Pure');
 	const statusColor = $derived(statusAccent(statusLabel));
+	// The board's accent is the player's status colour; players have no colour of their own.
+	const accent = $derived(statusColor);
 	// A player has no initiative number: the readout is the chance of the one 12-sided die at
 	// this status ("6 / 12").
 	// A Paladin's owner has more dice: "2 × 6 / 12".

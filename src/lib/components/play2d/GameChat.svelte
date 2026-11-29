@@ -2,7 +2,6 @@
 	import { onDestroy, tick } from 'svelte';
 	import { joinPlayRoom } from '$lib/stores/playStore.svelte';
 	import { getPlayState } from '$lib/stores/playStore.svelte';
-	import { seatAccent } from './helpers';
 	import type { RoomChatMessage, SeatColor } from '$lib/play/types';
 
 	type Variant = 'panel' | 'drawer';
@@ -52,7 +51,8 @@
 	}
 
 	function accent(seat: SeatColor | null): string {
-		return seat ? seatAccent(seat) : 'var(--brand-cyan, #5cdfff)';
+		// Players have no colour of their own; a seated player's name reads brighter than a watcher's.
+		return seat ? '#e9e2ff' : 'var(--brand-cyan, #5cdfff)';
 	}
 
 	function formatTime(message: RoomChatMessage): string {

@@ -16,7 +16,7 @@
 	} from '$lib/play/locationInteractions';
 	import { decisionPickerSpec } from '$lib/play/decisionPicker';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
-	import { attackDieImageUrl, augmentIconForClass, runeIconUrl, seatAccent, spiritBackImageUrl, storageUrl } from './helpers';
+	import { attackDieImageUrl, augmentIconForClass, runeIconUrl, playerRing, spiritBackImageUrl, storageUrl } from './helpers';
 	import HexGrid from '$lib/components/HexGrid.svelte';
 	import SpiritWorldBoard from './SpiritWorldBoard.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
@@ -847,7 +847,7 @@
 			.map((t) => ({
 				seat: t.seat,
 				name: room.players[t.seat]?.displayName ?? t.seat,
-				accent: seatAccent(t.seat),
+				accent: playerRing(room, t.seat),
 				dice: t.dice
 			}))
 			.filter((t) => t.dice.length > 0)
@@ -905,7 +905,7 @@
 		encounterTargets.map((seat) => ({
 			seat,
 			name: room.players[seat]?.displayName ?? seat,
-			accent: seatAccent(seat),
+			accent: playerRing(room, seat),
 			art: guardianArt(seat)
 		}))
 	);
@@ -923,7 +923,7 @@
 		return evilHere.map((seat) => ({
 			seat,
 			name: room.players[seat]?.displayName ?? seat,
-			accent: seatAccent(seat),
+			accent: playerRing(room, seat),
 			voted: pending
 				? !pending.includes(seat)
 				: (room.players[seat]?.encounterVote ?? null) === 'attack',
@@ -1048,6 +1048,7 @@
 						{onSceneControls}
 						gameLocations={assets.gameLocations}
 						iconPool={assets.iconPool}
+						guardianAssets={assets.guardianAssets}
 					/>
 				{/if}
 			{:else if needsCorruptionDiscard}

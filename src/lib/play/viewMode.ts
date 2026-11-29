@@ -23,8 +23,9 @@ export type NavViewMode = 'compass' | 'cards';
  * with the `.ring` width in SpiritWorldBoard.svelte (122%).
  */
 export const RING_OVERHANG = 1.22;
-/** A touch of breathing room so the ring never kisses the cell edge. */
-export const COMPASS_MARGIN = 0.97;
+/** Breathing room for the ring. The ring is drawn at 1.2x the box and sized for 1.22x, so
+ *  it already keeps a thin margin from the cell edge. */
+export const COMPASS_MARGIN = 1;
 
 /**
  * Switch UP to the compass once the fitting square reaches this diameter (px).
@@ -35,7 +36,7 @@ export const MIN_CIRCLE_ENTER = 480;
 /** Drop back to cards once the fitting square falls below this (px). < ENTER. */
 export const MIN_CIRCLE_EXIT = 440;
 /** Hard cap on the compass box so it never dominates a huge monitor (px). */
-export const COMPASS_CAP = 720;
+export const COMPASS_CAP = 900;
 
 /**
  * Decide the navigator view mode from the measured board cell.
