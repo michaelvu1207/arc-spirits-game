@@ -35,6 +35,8 @@
 		spiritImages?: Map<string, string>;
 		/** Discard one of YOUR spirits back to its bag (own seat only). */
 		onDiscardSpirit?: (slotIndex: number) => void;
+		/** Throw away one of YOUR attack dice (own seat only): press and hold the die. */
+		onDiscardDie?: (instanceId: string) => void;
 		/** Permanently attach one of YOUR unplaced augments onto a spirit (own seat only). */
 		onPlaceAugment?: (augmentIndex: number, augmentRuneId: string, spiritSlotIndex: number) => void;
 		busy?: boolean;
@@ -47,6 +49,7 @@
 		assets,
 		spiritImages = new Map(),
 		onDiscardSpirit,
+		onDiscardDie,
 		onPlaceAugment,
 		busy = false
 	}: Props = $props();
@@ -149,6 +152,50 @@
 		if (event.pointerType === 'mouse') return;
 		if (faceTip?.key === key) faceTip = null;
 		else showFaces(event, key, tier);
+	}
+
+	// ── Press and hold a die to discard it (own board only) ─────────────────────
+	// The same 650 ms hold as a spirit on the hex board. A short press still shows the faces.
+	const canDiscardDice = $derived(isMe && !busy && !!onDiscardDie);
+	const DIE_HOLD_MS = 650;
+	let dieHold = $state<{ key: string; progress: number } | null>(null);
+	let dieHoldTimer: ReturnType<typeof setTimeout> | null = null;
+	let dieHoldFrame: number | null = null;
+	let dieHoldStart = 0;
+	let dieHoldFired = false;
+	function cancelDieHold() {
+		if (dieHoldTimer !== null) clearTimeout(dieHoldTimer);
+		if (dieHoldFrame !== null) cancelAnimationFrame(dieHoldFrame);
+		dieHoldTimer = null;
+		dieHoldFrame = null;
+		dieHold = null;
+	}
+	function startDieHold(event: PointerEvent, key: string) {
+		if (!canDiscardDice || event.button !== 0) return;
+		cancelDieHold();
+		dieHoldFired = false;
+		dieHoldStart = performance.now();
+		dieHold = { key, progress: 0 };
+		const tick = (now: number) => {
+			if (!dieHold || dieHoldTimer === null) return;
+			dieHold = { key, progress: Math.min(1, (now - dieHoldStart) / DIE_HOLD_MS) };
+			dieHoldFrame = requestAnimationFrame(tick);
+		};
+		dieHoldFrame = requestAnimationFrame(tick);
+		dieHoldTimer = setTimeout(() => {
+			dieHoldTimer = null;
+			dieHoldFired = true;
+			cancelDieHold();
+			faceTip = null;
+			onDiscardDie?.(key);
+		}, DIE_HOLD_MS);
+	}
+	/** Pointer released: a completed hold discarded the die; a short press shows the faces. */
+	function endDiePress(event: PointerEvent, key: string, tier: DiceTier) {
+		const fired = dieHoldFired;
+		dieHoldFired = false;
+		cancelDieHold();
+		if (!fired) toggleFaces(event, key, tier);
 	}
 
 	// ── Augments ──────────────────────────────────────────────────────────────
@@ -514,14 +561,25 @@
 								class="dp-die"
 								class:empty={!d}
 								class:tip-open={!!d && faceTip?.key === d.instanceId}
+								class:can-discard={!!d && canDiscardDice}
+								class:holding={!!d && dieHold?.key === d.instanceId}
+								style={d && dieHold?.key === d.instanceId ? `--hold: ${dieHold.progress}` : undefined}
 								data-testid={d ? `scout-die-${d.tier}` : undefined}
 								title={d ? undefined : 'Empty attack die slot'}
-								aria-label={d ? `${d.label} Attack die: faces ${DICE_TIER_FACES[d.tier].join(', ')}` : undefined}
+								aria-label={d ? `${d.label} Attack die: faces ${DICE_TIER_FACES[d.tier].join(', ')}${canDiscardDice ? '. Press and hold to discard it' : ''}` : undefined}
 								aria-hidden={!d}
 								tabindex={d ? 0 : undefined}
 								onpointerenter={d ? (e) => e.pointerType === 'mouse' && showFaces(e, d.instanceId, d.tier) : undefined}
-								onpointerleave={d ? (e) => e.pointerType === 'mouse' && hideFaces(d.instanceId) : undefined}
-								onpointerup={d ? (e) => toggleFaces(e, d.instanceId, d.tier) : undefined}
+								onpointerleave={d
+									? (e) => {
+											cancelDieHold();
+											if (e.pointerType === 'mouse') hideFaces(d.instanceId);
+										}
+									: undefined}
+								onpointerdown={d ? (e) => startDieHold(e, d.instanceId) : undefined}
+								onpointerup={d ? (e) => endDiePress(e, d.instanceId, d.tier) : undefined}
+								onpointercancel={d ? cancelDieHold : undefined}
+								oncontextmenu={d && canDiscardDice ? (e) => e.preventDefault() : undefined}
 								onfocus={d ? (e) => showFaces(e, d.instanceId, d.tier) : undefined}
 								onblur={d ? () => hideFaces(d.instanceId) : undefined}
 							>
@@ -575,6 +633,11 @@
 					<span class="ft-face" class:zero={value === 0} data-testid="die-face">{value}</span>
 				{/each}
 			</span>
+			{#if canDiscardDice}
+				<span class="ft-hold" data-testid="die-hold-hint">
+					{dieHold?.key === faceTip.key ? 'Keep holding…' : 'Press and hold the die to discard it'}
+				</span>
+			{/if}
 		</div>
 	{/if}
 	</div>
@@ -902,6 +965,38 @@
 		cursor: help;
 		border-radius: 6px;
 		outline: none;
+	}
+	/* Your own dice: press and hold to discard. A red ring fills while you hold. */
+	.dp-die.can-discard {
+		position: relative;
+		cursor: pointer;
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+	.dp-die.can-discard img {
+		pointer-events: none;
+		-webkit-user-drag: none;
+	}
+	.dp-die.holding::after {
+		content: '';
+		position: absolute;
+		inset: -4px;
+		border-radius: 50%;
+		pointer-events: none;
+		background: conic-gradient(#ff5b6e calc(var(--hold, 0) * 360deg), rgba(255, 91, 110, 0.18) 0);
+		-webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+		mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+	}
+	.dp-die.holding img {
+		opacity: calc(1 - var(--hold, 0) * 0.6);
+		transform: scale(calc(1 - var(--hold, 0) * 0.12));
+	}
+	.ft-hold {
+		font-size: 0.72rem;
+		line-height: 1.25;
+		color: #ff9aa6;
 	}
 	.dp-die.tip-open,
 	.dp-die:not(.empty):focus-visible {

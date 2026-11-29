@@ -342,6 +342,11 @@ export function canApply(
 			if (!me) return false;
 			return me.spirits.some((e) => e.slotIndex === command.slotIndex);
 		}
+		case 'discardAttackDie': {
+			if (!active) return false;
+			const me = seatPlayer(state, actor);
+			return !!me && (me.attackDice ?? []).some((die) => die.instanceId === command.instanceId);
+		}
 		case 'discardRune': {
 			if (!active || state.phase !== 'cleanup') return false;
 			const me = seatPlayer(state, actor);

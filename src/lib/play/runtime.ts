@@ -2381,6 +2381,19 @@ function reduceCommand(
 			return success(state);
 		}
 
+		case 'discardAttackDie': {
+			if (state.status !== 'active') return failure('inactive', 'The game has not started yet.');
+			const activePlayer = activePlayerForActor(state, actor);
+			if (!activePlayer) return failure('seat_required', 'Only seated players can discard attack dice.');
+			const dice = activePlayer.player.attackDice ?? [];
+			const index = dice.findIndex((die) => die.instanceId === command.instanceId);
+			if (index < 0) return failure('die_missing', 'You do not have that attack die.');
+			// A voluntary discard: the die is removed and nothing else happens (no class effect
+			// reacts to it, and it does not become the "last action" on the stage).
+			dice.splice(index, 1);
+			return success(state);
+		}
+
 		case 'placeAugmentOnSpirit': {
 			// Deliberately phase-agnostic: a player may attach a gained augment to one of
 			// their own spirits at any point during an active game (it only affects their

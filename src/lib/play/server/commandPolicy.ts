@@ -94,6 +94,7 @@ export const PLAYER_COMMANDS: ReadonlySet<string> = new Set([
 	'redrawHandDraws',
 	'discardSpirit',
 	'discardRune',
+	'discardAttackDie',
 	'infiltratorSwap',
 	'placeAugmentOnSpirit',
 	'discardUnplacedAugments',

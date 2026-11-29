@@ -917,6 +917,10 @@
 	function discardSpirit(slotIndex: number) {
 		send('discard-spirit', { type: 'discardSpirit', slotIndex });
 	}
+	// Press and hold a die in the player info bar: that attack die is thrown away.
+	function discardAttackDie(instanceId: string) {
+		send('discard-attack-die', { type: 'discardAttackDie', instanceId });
+	}
 	// W2c staged batches: the commit bar confirms N discards at once. Sent
 	// SEQUENTIALLY (each awaited) so the reducer sees them in pick order and the
 	// obligation count decrements deterministically.
@@ -1524,6 +1528,7 @@
 							{spiritImages}
 							{busy}
 							onDiscardSpirit={discardSpirit}
+							onDiscardDie={discardAttackDie}
 							onPlaceAugment={placeAugment}
 						/>
 					{:else}

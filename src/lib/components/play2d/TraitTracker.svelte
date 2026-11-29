@@ -400,7 +400,9 @@
 			{/if}
 		</header>
 
-		{#if detail.description}
+		<!-- No summary line above the abilities (Michael, 2026-11-28): the numbered rows below are
+		     the rules. The summary only shows for a trait that has no ability text at all. -->
+		{#if detail.description && !detail.detailBps.some((bp) => bp.desc)}
 			<p class="tip-desc">{detail.description}</p>
 		{/if}
 

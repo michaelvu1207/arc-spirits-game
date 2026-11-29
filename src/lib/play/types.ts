@@ -1581,6 +1581,12 @@ export type GameCommand =
 	/** Discard a held rune/relic (Cleanup phase) to get under the carry limit. */
 	| { type: 'discardRune'; slotIndex: number }
 	/**
+	 * Throw away one of your own attack dice, by choice, at any time in an active game (Michael,
+	 * 2026-11-28: press and hold a die in the player info bar). The die is gone for good and
+	 * nothing is gained for it. Players only: it is not offered to bots or AI seats.
+	 */
+	| { type: 'discardAttackDie'; instanceId: string }
+	/**
 	 * Infiltrator (ENCODER): swap one attack die with each co-located player. Each
 	 * entry exchanges `myInstanceId` (one of your attack dice) for `theirInstanceId`
 	 * (one of the target's). Legal once per round (Location phase) when an awakened
