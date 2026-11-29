@@ -1,0 +1,36 @@
+{
+	"version": "0.3.6",
+	"createdAt": "2026-11-29T06:12:54.173Z",
+	"parent": "0.3.5",
+	"notes": "Card backs: the hero backs of Captain, Ironmane, Mintyheart, Nyra and Zarek print their current class name and ability. No rule changes.",
+	"sha256": "245fc8210c1163354bd39a4c655d38730f03d8faa62379e829c7a007b7db0bc6",
+	"rulesHash": "96d1607e7e2dc67cb406b2bb7df20fb104df68137facbb98484e038a992d17f8",
+	"art": {
+		"id": "d399297c934b866b",
+		"files": 526,
+		"fromExports": 431,
+		"fromOldBucket": 95,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 64,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 109,
+		"icon_pool": 149,
+		"game_locations": 5,
+		"guardians": 10,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 14,
+		"monster_pools": 15,
+		"relics": 5,
+		"rules": 0,
+		"mat_items": 14,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-release/data"
+}
