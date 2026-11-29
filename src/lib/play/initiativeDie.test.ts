@@ -250,8 +250,31 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(combat.sides.every((s) => s.corrupted && s.damageDealt > 0)).toBe(true);
 			expect(r.corruptionCount).toBe(1);
 			expect(b.corruptionCount).toBe(1);
+			// Nobody is stunned, and the log does not say so (Michael, 2026-11-28).
+			expect(combat.sides.some((s) => s.stunned)).toBe(false);
+			expect(log).not.toContain('is stunned and cannot strike back');
+			expect(log).toContain('Red is corrupted; its attack at the same time still lands.');
+			expect(log).toContain('Blue is corrupted; its attack at the same time still lands.');
 		}
 		expect(seen).toBeGreaterThan(100);
+	});
+	it('only a side that attacks FIRST stops the player it corrupts from striking back', () => {
+		const n = { evil: 0, good: 0 };
+		for (const seed of SEEDS) {
+			const { r, b, combat, log } = fight(seed, { red: { barrier: 1, maxBarrier: 4 }, blue: { barrier: 1, maxBarrier: 4 } });
+			const o = first(log);
+			if (o !== 'evil' && o !== 'good') continue;
+			n[o] += 1;
+			const [faster, slower] = o === 'evil' ? ['Red', 'Blue'] : ['Blue', 'Red'];
+			const side = (seat: string) => combat.sides.find((x) => x.seat === seat)!;
+			expect(side(slower)).toMatchObject({ corrupted: true, stunned: true, rolled: false, damageDealt: 0 });
+			expect(side(faster)).toMatchObject({ corrupted: false, stunned: false });
+			expect(side(faster).damageDealt).toBeGreaterThan(0);
+			expect(log).toContain(`${slower} is stunned and cannot strike back.`);
+			expect((o === 'evil' ? r : b).corruptionCount ?? 0).toBe(0);
+		}
+		expect(n.evil).toBeGreaterThan(50);
+		expect(n.good).toBeGreaterThan(10);
 	});
 	it('Feral and Spellblade on the defender: its side always has initiative, so the attacker is never first', () => {
 		for (const cls of ['Feral', 'Spellblade']) {

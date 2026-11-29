@@ -366,7 +366,7 @@ describe('information-safe ML action previews', () => {
 		);
 	});
 
-	it('gives no VP for engaging and hides roll-dependent damage and corruption bounty', () => {
+	it('gives the fixed 2 VP for engaging and hides roll-dependent damage and corruption bounty', () => {
 		let low: LegalAction | undefined;
 		let high: LegalAction | undefined;
 		for (let seed = 1; seed <= 128 && (!low || !high); seed += 1) {
@@ -384,14 +384,14 @@ describe('information-safe ML action previews', () => {
 		for (const action of [low!, high!]) {
 			expect(action.hasHiddenOutcome).toBe(true);
 			expect(action.policyNext.phase).toBe('location');
-			// Engaging gives no VP; only the 3 VP for each corrupted Good player do, and they depend on the roll.
-			expect(action.policyNext.players.Red!.victoryPoints).toBe(0);
+			// Engaging gives 2 VP (fixed and public); the 2 VP more for each corrupted Good player depend on the roll.
+			expect(action.policyNext.players.Red!.victoryPoints).toBe(2);
 			expect(action.policyNext.players.Blue!.barrier).toBe(2);
 			expect(action.policyNext.players.Blue!.statusLevel).toBe(0);
 			expect(action.policyNext.combats.some((combat) => combat.kind === 'pvp')).toBe(false);
 		}
-		expect(low!.next.players.Red!.victoryPoints).toBe(0);
-		expect(high!.next.players.Red!.victoryPoints).toBe(3);
+		expect(low!.next.players.Red!.victoryPoints).toBe(2);
+		expect(high!.next.players.Red!.victoryPoints).toBe(4);
 	});
 
 	it('keeps public monster/reward facts and expected combat value in the action vector', () => {

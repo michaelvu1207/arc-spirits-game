@@ -33,7 +33,7 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { DiceTier } from '$lib/play/types';
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS } from '$lib/play/types';
-	import { DICE_TIER_FACES, pvpVpPerCorrupted } from '$lib/play/combat';
+	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from './helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
 
@@ -409,7 +409,7 @@
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
 	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
 	// Only Fallen is Evil (isEvilAlignment).
-	const pvpText = `for ${pvpVpPerCorrupted(null)} VP for each one you corrupt`;
+	const pvpText = `for ${PVP_VP_ENGAGE} VP, and ${pvpVpPerCorrupted(null)} VP more for each one you corrupt`;
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',

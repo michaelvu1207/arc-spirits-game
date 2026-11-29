@@ -5,6 +5,7 @@
 	 * the "every Evil player here must agree" state shown as per-seat vote chips.
 	 */
 	import type { SeatColor } from '$lib/play/types';
+	import { PVP_VP_ENGAGE, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
 	import TakeoverStage from './takeover/TakeoverStage.svelte';
 	import CommitBar from './takeover/CommitBar.svelte';
 
@@ -39,7 +40,7 @@
 
 <TakeoverStage accent="var(--color-blood, #e05858)" testid="encounter-stage">
 	<p class="enc-sub">
-		Attack the Good players here for +2 VP, +2 more per player you corrupt.
+		Attack the Good players here for +{PVP_VP_ENGAGE} VP, +{PVP_VP_PER_CORRUPTED} more per player you corrupt.
 		{#if needsAllies}Every Evil player at this location must agree.{/if}
 	</p>
 	<div class="targets" data-testid="encounter-targets">

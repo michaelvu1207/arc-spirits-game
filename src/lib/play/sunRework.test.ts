@@ -245,22 +245,22 @@ const oneCorrupted = (s: PublicGameState) => {
 
 // ── the Victory Points of a player attack ────────────────────────────────────
 
-describe('PvP Victory Points: 3 per opponent corrupted, nothing for the attack itself', () => {
+describe('PvP Victory Points: 2 for the attack, 2 more per opponent corrupted', () => {
 	it('formula', () => {
-		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([0, 3, 6]);
+		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 4, 6]);
 	});
-	it('in a game: nobody corrupted 0 VP; one corrupted 3 VP', () => {
-		expect(vps(pvpExchange(() => {}))).toEqual([0, 0, 0]);
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
+	it('in a game: nobody corrupted 2 VP; one corrupted 4 VP', () => {
+		expect(vps(pvpExchange(() => {}))).toEqual([2, 0, 0]);
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([4, 0, 0]);
 	});
 	it('the rules text and the initiatePvp label say so', () => {
 		expect(buildRulesBrief(frozen)).toContain(
-			'An Evil attacker gets 3 VP per opponent corrupted in the attack and nothing for the attack itself.'
+			'An Evil attacker gets 2 VP for the attack itself and 2 VP more per opponent corrupted in it.'
 		);
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen' });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 3 VP per Good player corrupted, nothing otherwise)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 2 VP more per Good player corrupted)'
 		);
 	});
 });
@@ -286,8 +286,8 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 		expect(red.corruptionCount).toBe(4);
 		expect(red.pendingCorruptionDiscard?.count).toBe(4);
 	});
-	it('while Fallen with no spirits: 4 VP lost', () => {
-		expect(vps(pvpExchange(attackerCorrupted(0)))).toEqual([5 - 4, 0, 0]);
+	it('while Fallen with no spirits: 4 VP lost (and 2 VP gained for the attack itself)', () => {
+		expect(vps(pvpExchange(attackerCorrupted(0)))).toEqual([5 - 4 + 2, 0, 0]);
 	});
 	it('a Good player corrupted in the same kind of exchange pays the same way', () => {
 		const goodCorrupted = (s: PublicGameState) => {

@@ -522,14 +522,14 @@ describe('Navigation Powers through live game commands', () => {
 		s = fightNewest(s);
 		expect(s.players.Red!.barrier).toBe(8);
 	});
-	it('17 engaging in PvP adds two VP (the attack itself pays only for corrupted players)', () => {
+	it('17 engaging in PvP adds two VP on top of the 2 VP of the attack itself', () => {
 		let s = start();
 		s.players.Red!.statusLevel = 3;
 		s = reveal(s, 'battle-reward');
 		s = choose(s, 'Red');
 		s = run(s, 'Red', { type: 'initiatePvp' });
 		expect(s.players.Blue!.statusLevel).toBe(0); // Blue is not corrupted
-		expect(s.players.Red!.victoryPoints).toBe(2);
+		expect(s.players.Red!.victoryPoints).toBe(4);
 	});
 	it('18 failure recovery increases Potential and restores Barrier only after a failed fight', () => {
 		let s = start();

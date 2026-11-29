@@ -393,11 +393,11 @@ type EncounterCombatant = { seat: SeatColor; player: PrivatePlayerState };
  * EVIL (the co-located Fallen aggressors) and GOOD (co-located non-Fallen players)
  * each pool their initiative and dice. Rules:
  *  • Higher TOTAL initiative side strikes first; EQUAL initiative → both strike at
- *    once (both rolls are locked before either lands, so a stun can't suppress a
- *    simultaneous counter-strike).
+ *    once: both sides always deal their damage, also a player the other side's hit corrupts
+ *    (Michael, 2026-11-28), and nobody is stunned.
  *  • A side's TOTAL rolled damage hits EVERY opposing player in full — no splitting.
- *  • A player reduced to zero barrier OR corrupted is STUNNED (unless `stunImmune`)
- *    and cannot strike back this exchange.
+ *  • When one side strikes FIRST, a player it reduces to zero barrier OR corrupts is STUNNED
+ *    (unless `stunImmune`) and cannot strike back this exchange.
  *  • Single exchange — faster side, then the slower side's survivors. No looping.
  *
  * Pure w.r.t. the seeded RNG (replayable). Mutates the participants; VP and awaken
@@ -500,7 +500,9 @@ export function resolveEncounterCombat(
 		attackerRep: SeatColor | undefined,
 		attackerInit: number,
 		attackerLabel: string,
-		defenderLabel: string
+		defenderLabel: string,
+		/** False when both sides attack at the same time: a corrupted player still deals its damage. */
+		canStun = true
 	): number => {
 		log.push(`${attackerLabel} deals ${dmg} to each ${defenderLabel} player.`);
 		let maxLost = 0;
@@ -531,7 +533,9 @@ export function resolveEncounterCombat(
 				}
 			}
 			const attacksSimultaneously = player.stunImmune || hasSimultaneousAttack(player, 'player');
-			if ((corrupted || player.barrier === 0) && !attacksSimultaneously) {
+			if (!canStun) {
+				if (corrupted) log.push(`${seat} is corrupted; its attack at the same time still lands.`);
+			} else if ((corrupted || player.barrier === 0) && !attacksSimultaneously) {
 				player.stunned = true;
 				log.push(`${seat} is stunned and cannot strike back.`);
 			} else if (corrupted) {
@@ -568,8 +572,8 @@ export function resolveEncounterCombat(
 		const dmgE = rollSide(evil);
 		const dmgG = rollSide(good);
 		log.push(`Both sides have ${initE} initiative — they attack at the same time.`);
-		afterStrike(evil, strike(good, dmgE, repEvil, initE, 'Evil', 'Good'));
-		afterStrike(good, strike(evil, dmgG, repGood, initG, 'Good', 'Evil'));
+		afterStrike(evil, strike(good, dmgE, repEvil, initE, 'Evil', 'Good', false));
+		afterStrike(good, strike(evil, dmgG, repGood, initG, 'Good', 'Evil', false));
 	} else {
 		const evilFaster = tied ? evilWinsTie : initE > initG;
 		const first = evilFaster ? evil : good;
@@ -799,15 +803,20 @@ export function fightMonster(
 	};
 }
 
-/** VP an Evil attacker earns from an attack on players: 3 for each opposing player corrupted, and
- *  nothing for the attack itself. */
+/**
+ * VP an Evil attacker earns from an attack on players (Michael, 2026-11-28: "if a player enters a
+ * pvp battle, they gain 2 VP, plus 2 VP per players corrupted"): 2 for the attack itself, plus 2 for
+ * each opposing player corrupted in it. Good players get nothing for an exchange.
+ */
 export function pvpVpForAttack(corruptedOpponents: number): number {
-	return PVP_VP_PER_CORRUPTED * Math.max(0, corruptedOpponents);
+	return PVP_VP_ENGAGE + PVP_VP_PER_CORRUPTED * Math.max(0, corruptedOpponents);
 }
 
-/** The Evil attacker's VP per Good player corrupted. Good players get nothing for an exchange. */
-export const PVP_VP_PER_CORRUPTED = 3;
-/** The Evil attacker's VP per Good player corrupted (3). */
+/** The Evil attacker's VP for the attack itself, whatever it does. */
+export const PVP_VP_ENGAGE = 2;
+/** The Evil attacker's further VP per Good player corrupted. */
+export const PVP_VP_PER_CORRUPTED = 2;
+/** The Evil attacker's VP per Good player corrupted (2). */
 export function pvpVpPerCorrupted(catalog: unknown): number {
 	return PVP_VP_PER_CORRUPTED;
 }

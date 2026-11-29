@@ -11,7 +11,7 @@ import { MONSTER_DECK_NAMES } from '../runtime';
 import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
-import { pvpVpPerCorrupted } from '../combat';
+import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { CURSED_SPIRIT_DICE_TIER } from '../rules';
 
 /** Anything with per-seat player records: the full state or a seat's projection. Labels are
@@ -248,7 +248,7 @@ export function labelFor(
 			return `Shared Current: offer ${cmd.targetSeat} your ${give} for their ${get} (they must accept)`;
 		}
 		case 'initiatePvp': {
-			const pay = `: you get ${pvpVpPerCorrupted(catalog)} VP per Good player corrupted, nothing otherwise`;
+			const pay = `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} VP more per Good player corrupted`;
 			return `Attack the Good players at your location (PvP group attack${pay})`;
 		}
 		case 'passEncounter':

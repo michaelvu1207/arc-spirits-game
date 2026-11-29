@@ -102,15 +102,15 @@ describe('group Encounter (PvP) combat', () => {
 		// Same full damage applied to BOTH goods — identical resulting barrier, both hit.
 		expect(blue.barrier).toBe(orange.barrier);
 		expect(blue.barrier).toBeLessThan(12);
-		// No VP for engaging, and the goods' barrier is above the max roll here, so no
-		// Good player is corrupted and the attacker scores nothing.
+		// 2 VP for the attack itself; the goods' barrier is above the max roll here, so no
+		// Good player is corrupted and the attacker scores nothing more.
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
 		const redSide = pvp.sides.find((s) => s.seat === 'Red')!;
 		expect(redSide.damageDealt).toBeGreaterThan(0);
-		expect(after.players.Red!.victoryPoints).toBe(0);
+		expect(after.players.Red!.victoryPoints).toBe(2);
 	});
 
-	test('two Evil attackers: unanimous → both fire, +3 VP each per corrupted Good, pooled damage', () => {
+	test('two Evil attackers: unanimous → both fire, +2 VP each and +2 per corrupted Good, pooled damage', () => {
 		const state = intoEncounter(7, (s) => {
 			for (const seat of ['Red', 'Orange'] as const) {
 				const e = s.players[seat]!;
@@ -132,7 +132,7 @@ describe('group Encounter (PvP) combat', () => {
 		expect(after.players.Blue!.barrier).toBe(blueBefore);
 
 		// Second Evil votes → unanimous → group strike resolves. Each attacker scores
-		// 3 VP per corrupted Good player and nothing for engaging.
+		// 2 VP for the attack and 2 VP more per corrupted Good player.
 		after = apply(after, ORANGE, { type: 'initiatePvp' });
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
 		expect(pvp).toBeTruthy();
@@ -140,7 +140,7 @@ describe('group Encounter (PvP) combat', () => {
 		for (const seat of ['Red', 'Orange'] as const) {
 			const side = pvp.sides.find((s) => s.seat === seat)!;
 			expect(side.damageDealt).toBeGreaterThan(0);
-			expect(after.players[seat]!.victoryPoints).toBe(3 * corruptedGood);
+			expect(after.players[seat]!.victoryPoints).toBe(2 + 2 * corruptedGood);
 		}
 		// Blue either took the pooled hit or was corrupted (barrier reset to full).
 		const bluePvp = pvp.sides.find((s) => s.seat === 'Blue')!;
@@ -227,28 +227,48 @@ describe('group Encounter (PvP) combat', () => {
 		expect(after.players.Red!.barrier).toBeLessThan(14);
 	});
 
-	test('a Good reduced past its barrier is flagged stunned', () => {
-		const state = intoEncounter(5, (s) => {
-			const red = s.players.Red!;
-			red.statusLevel = 3;
-			red.statusToken = 'Fallen';
-			red.attackDice = exalted(6); // ≥6 damage — overruns a tiny barrier
-			const blue = s.players.Blue!;
-			blue.statusLevel = 0;
-			blue.maxBarrier = 2;
-			blue.barrier = 2;
-			blue.brokenBarrier = 0;
-			blue.attackDice = [];
-			blue.stunImmune = false;
-			const orange = s.players.Orange!;
-			orange.statusLevel = 0;
-			orange.maxBarrier = 14;
-			orange.barrier = 14;
-			orange.brokenBarrier = 0;
-			orange.attackDice = [];
-		});
-		const after = apply(state, RED, { type: 'initiatePvp' });
-		expect(after.players.Blue!.stunned).toBe(true);
+	test('a Good reduced past its barrier is stunned only when Evil attacked first', () => {
+		let first = 0, same = 0;
+		for (let seed = 1; seed <= 60; seed += 1) {
+			const state = intoEncounter(seed, (s) => {
+				const red = s.players.Red!;
+				red.statusLevel = 3;
+				red.statusToken = 'Fallen';
+				red.attackDice = exalted(6); // ≥6 damage — overruns a tiny barrier
+				const blue = s.players.Blue!;
+				blue.statusLevel = 0;
+				blue.maxBarrier = 2;
+				blue.barrier = 2;
+				blue.brokenBarrier = 0;
+				blue.attackDice = exalted(1);
+				blue.stunImmune = false;
+				const orange = s.players.Orange!;
+				orange.statusLevel = 0;
+				orange.maxBarrier = 14;
+				orange.barrier = 14;
+				orange.brokenBarrier = 0;
+				orange.attackDice = [];
+			});
+			const after = apply(state, RED, { type: 'initiatePvp' });
+			const pvp = after.combats.find((c) => c.kind === 'pvp')!;
+			const log = pvp.log.join('\n');
+			const blue = pvp.sides.find((s) => s.seat === 'Blue')!;
+			expect(blue.corrupted).toBe(true);
+			if (log.includes('Evil has more initiative')) {
+				first += 1;
+				expect(after.players.Blue!.stunned).toBe(true);
+				expect(blue).toMatchObject({ stunned: true, rolled: false, damageDealt: 0 });
+			} else if (log.includes('they attack at the same time')) {
+				// At the same time both hits land: Blue is corrupted and still deals its damage.
+				same += 1;
+				expect(after.players.Blue!.stunned).toBe(false);
+				expect(blue).toMatchObject({ stunned: false, rolled: true });
+				expect(blue.damageDealt).toBeGreaterThan(0);
+				expect(log).not.toContain('Blue is stunned');
+			}
+		}
+		expect(first).toBeGreaterThan(5);
+		expect(same).toBeGreaterThan(5);
 	});
 
 	test('Good players cannot initiate the attack', () => {

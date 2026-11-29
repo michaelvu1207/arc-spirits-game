@@ -25,7 +25,7 @@ import {
 	SPIRIT_WORLD_COST_MAX,
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
-import { DICE_TIER_FACES, pvpVpPerCorrupted } from '../combat';
+import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { navigationPowerPool } from '../navigationPowers';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
@@ -88,7 +88,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
 		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), your Barrier is restored to full, and you must sacrifice spirits of your choice — 1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and ${SACRIFICE_MAX} for every corruption after your ${SACRIFICE_MAX}th: it stops growing there). If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
 		`- Spirit slots: ${MAX_SPIRITS} at every status; a status drop costs only that sacrifice, and you may refill to ${MAX_SPIRITS}.`,
-		`- Only Fallen is Evil. Only Evil players can attack players. An Evil attacker gets ${pvpVpPerCorrupted(catalog)} VP per opponent corrupted in the attack and nothing for the attack itself.`,
+		`- Only Fallen is Evil. Only Evil players can attack players. An Evil attacker gets ${PVP_VP_ENGAGE} VP for the attack itself and ${pvpVpPerCorrupted(catalog)} VP more per opponent corrupted in it. When both sides attack at the same time, both always deal their damage, also a player the other hit corrupts; only a side that attacks first stops the players it corrupts from striking back.`,
 		'',
 		'## Monsters (Arcane Abyss)',
 		`- Monster cards are in 3 decks (Difficulty 1, 2 and 3; the Barrier range of each deck is listed under Monster decks). Once per visit you may draw from one deck: you look at its TOP card and either keep it or put it back on top of that deck (the next draw from that deck, yours or another player's, reveals the same card). When you keep it you may also give up one card you hold: that card goes back on top of its own deck at full Barrier, so all damage you did to it is lost. Your monster hand holds at most 3 cards and is private; with 3 cards you may still draw, but then you can only swap or put the card back. A defeated card leaves the game; an empty deck cannot be drawn from.`,
