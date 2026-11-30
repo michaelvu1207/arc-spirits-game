@@ -2,7 +2,7 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { PlayerProjection } from '$lib/play/types';
 	import { RUNE_CARRY_LIMIT } from '$lib/play/types';
-	import { runeIconUrl } from './helpers';
+	import { runeIconUrl } from '../helpers';
 
 	interface Props {
 		player: PlayerProjection | null;

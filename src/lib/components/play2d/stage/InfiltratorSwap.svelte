@@ -6,11 +6,11 @@
 	 * stages everything until Confirm.
 	 */
 	import type { AttackDie, DiceTier, SeatColor } from '$lib/play/types';
-	import TakeoverStage from './takeover/TakeoverStage.svelte';
-	import SourcePanel from './takeover/SourcePanel.svelte';
-	import CommitBar from './takeover/CommitBar.svelte';
-	import DieGem, { TIER_LABEL } from './takeover/DieGem.svelte';
-	import type { MeterSlot } from './takeover/types';
+	import StageFrame from './frame/StageFrame.svelte';
+	import SourcePanel from './frame/SourcePanel.svelte';
+	import CommitBar from './frame/CommitBar.svelte';
+	import DieGem, { TIER_LABEL } from '../pieces/DieGem.svelte';
+	import type { MeterSlot } from './frame/types';
 
 	interface SwapTarget {
 		seat: SeatColor;
@@ -101,7 +101,7 @@
 	}
 </script>
 
-<TakeoverStage
+<StageFrame
 	accent="var(--brand-violet, #5a2bff)"
 	testid="infiltrator-swap"
 	onEscape={busy ? null : cancel}
@@ -192,7 +192,7 @@
 			accent="var(--brand-violet, #5a2bff)"
 		/>
 	{/snippet}
-</TakeoverStage>
+</StageFrame>
 
 <style>
 	.swap-lanes {

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import DetailOverlay from './screens/DetailOverlay.svelte';
-	import StateMessage from './screens/StateMessage.svelte';
-	import StatCell from './screens/StatCell.svelte';
+	import DetailOverlay from '../screens/DetailOverlay.svelte';
+	import StateMessage from '../screens/StateMessage.svelte';
+	import StatCell from '../screens/StatCell.svelte';
 	import { goto } from '$app/navigation';
 	import { fetchMyMatchHistory, type MatchHistoryEntry } from '$lib/play/matchHistory';
 	import { postPlayJson } from '$lib/stores/playStore.svelte';

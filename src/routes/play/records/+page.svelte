@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth/auth.svelte';
-	import MenuShell from '$lib/components/play2d/MenuShell.svelte';
-	import MatchHistoryOverlay from '$lib/components/play2d/MatchHistoryOverlay.svelte';
+	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
+	import MatchHistoryOverlay from '$lib/components/play2d/shell/MatchHistoryOverlay.svelte';
 	import DetailOverlay from '$lib/components/play2d/screens/DetailOverlay.svelte';
 	import StateMessage from '$lib/components/play2d/screens/StateMessage.svelte';
 

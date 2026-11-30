@@ -3,8 +3,8 @@
 	import type { SeatColor, NavigationDestination } from '$lib/play/types';
 	import { LOCATION_ACCENT, type LocationConfig } from '$lib/play/locations';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
-	import { storageUrl, type SeatMark } from './helpers';
-	import { tipAttr, type HubIcon } from './locationIconTips';
+	import { storageUrl, type SeatMark } from '../helpers';
+	import { tipAttr, type HubIcon } from '../board/locationIconTips';
 
 	interface Props {
 		config: LocationConfig;

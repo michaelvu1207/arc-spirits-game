@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
-	import SplatBackground from '$lib/components/play2d/SplatBackground.svelte';
+	import SplatBackground from '$lib/components/play2d/shell/SplatBackground.svelte';
 	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
 	import { installTouchSurface } from '$lib/play/touchSurface';
 

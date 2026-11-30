@@ -4,7 +4,7 @@
 	import { launchSummonFx } from '$lib/stores/summonFx.svelte';
 	import { playSfx } from '$lib/stores/gameAudio.svelte';
 	import { getSpiritAsset } from '$lib/stores/assetStore.svelte';
-	import { spiritBackImageUrl } from './helpers';
+	import { spiritBackImageUrl } from '../helpers';
 
 	// A hero is a spirit with a hero class (`class_type: 'human'`; the heroes have had no origin
 	// since November 2026) or the old Human Enclave origin. Same rule as effects/heroes.ts.

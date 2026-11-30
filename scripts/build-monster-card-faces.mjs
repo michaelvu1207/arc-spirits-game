@@ -9,7 +9,7 @@
  *
  * Output (both are read by the game, nothing else):
  *   static/monster-cards/cards/<monster id>.webp           600 px wide WebP, keyed by monsters_v2 id
- *   src/lib/components/play2d/monsterCardFaces.json         what each card PRINTS, so the game can refuse a
+ *   src/lib/components/play2d/pieces/monsterCardFaces.json         what each card PRINTS, so the game can refuse a
  *                                                           card whose printed values no longer match the game
  *
  * The database name of a monster can differ from the name on its card (tools/editor/names.json maps
@@ -46,7 +46,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const EXPORTS_DIR = join(ART_ROOT, 'assets/exports/monster-cards');
 const SPECS_DIR = join(ART_ROOT, 'references/monster_cards');
 const OUT_DIR = join(REPO, 'static/monster-cards/cards');
-const OUT_MANIFEST = join(REPO, 'src/lib/components/play2d/monsterCardFaces.json');
+const OUT_MANIFEST = join(REPO, 'src/lib/components/play2d/pieces/monsterCardFaces.json');
 /** Where the same PNGs go in Supabase storage (bucket game_assets) when they are uploaded; see
  *  game-data-backend/supabase/migrations/20261111130000_monster_card_images*. */
 const STORAGE_FOLDER = 'card_images/monsters_v2/niji-2026-11-11';

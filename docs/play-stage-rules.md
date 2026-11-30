@@ -9,7 +9,7 @@ The centre of the screen (the stage) shows one thing. Nothing is drawn on top of
 
 - A moment that takes the whole centre (the starting-spirits show, the destination reveal,
   the dive into the realm, a Navigation Power choice) is listed in `STAGE_MOMENTS`
-  in `src/lib/components/play2d/stagePriority.ts`. The board asks `stageMoment()` which one
+  in `src/lib/components/play2d/stage/stagePriority.ts`. The board asks `stageMoment()` which one
   owns the centre; the others wait. A new moment is added to that list, never given its own
   `position: fixed` layer or `z-index`.
 - A screen inside the stage is one branch of the stage in `MainStage.svelte`. When two of
@@ -35,7 +35,7 @@ screen. A step is only shown when it changes what the player gets.
 When there is a choice, the options are side by side and one tap takes one. No "flip this
 token" controls, no option that opens a second picker, no confirm button after a single
 pick. A confirm button is for a claim made of several picks (`AwakenRewardClaim.svelte`)
-or a payment (`takeover/CommitBar.svelte`).
+or a payment (`stage/frame/CommitBar.svelte`).
 
 ## 5. Inline, not cards
 
@@ -74,6 +74,24 @@ What a component author does:
 - A gesture of your own (swipe, hold) uses pointer events and sets `touch-action` on its
   own element. Do not add `touchstart` or `contextmenu` listeners to the document.
 - A tap target is at least 44 px in both directions.
+
+## Where the files are
+
+Everything a player sees during a game is under `src/lib/components/play2d/`:
+
+| Folder | What is in it |
+| --- | --- |
+| `board/` | The frame of the game screen: `GameBoard2D` (the whole screen), `MainStage` (the centre), the realm map, the phase bar. |
+| `stage/` | Each thing that can own the centre: a fight, the Abyss, a Power choice, the destination reveal, rewards. `stagePriority.ts` decides which one shows. |
+| `stage/frame/` | The shared parts every stage moment is built from: `StageFrame`, `CommitBar`, `CandidateRack`, `SourcePanel`. |
+| `seat/` | One player's own things: their board and History tab, runes, traits, held Powers, bags. |
+| `pieces/` | Printed game pieces drawn the same everywhere: a monster card, a location card, a die. |
+| `hud/` | What sits around the edges: the leaderboard, chat, the guide, the legend, the end-of-game view. |
+| `shell/` | Outside a game: menus, the lobby, loading, the background. |
+| `screens/` | The menu screens (server browser, records, champions). |
+
+A new stage moment goes in `stage/` and is built from `stage/frame/`. A new piece of
+furniture for the edges goes in `hud/`.
 
 ## Checking a change
 

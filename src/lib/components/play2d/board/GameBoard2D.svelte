@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { showsAugmentPlacement, stageMoment } from './stagePriority';
+	import { showsAugmentPlacement, stageMoment } from '../stage/stagePriority';
 	import { browser, dev } from '$app/environment';
 	import { sendPlayCommand, applyOptimistic, getPlayState, postPlayJson } from '$lib/stores/playStore.svelte';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -23,8 +23,8 @@
 		navigationPowerChoice,
 		type NavigationPowerFlow
 	} from '$lib/play/navigationPowerView';
-	import NavigationPowerPanel from './NavigationPowerPanel.svelte';
-	import NavigationPowerStage from './NavigationPowerStage.svelte';
+	import HeldPowers from '../seat/HeldPowers.svelte';
+	import NavigationPowerStage from '../stage/NavigationPowerStage.svelte';
 	import {
 		LOCATION_ACCENT,
 		getLocationConfig,
@@ -34,31 +34,31 @@
 		NAVIGATION_MUSIC,
 		CLEANUP_MUSIC
 	} from '$lib/play/locations';
-	import { spiritImageMap, playerRing, storageUrl } from './helpers';
+	import { spiritImageMap, playerRing, storageUrl } from '../helpers';
 	import RoundBanner from './RoundBanner.svelte';
 	import PhaseBar from './PhaseBar.svelte';
 	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
-	import InfoLegend from './InfoLegend.svelte';
-	import type { InfoContextKey } from './InfoLegend.svelte';
-	import Leaderboard from './Leaderboard.svelte';
-	import TraitTracker from './TraitTracker.svelte';
-	import MatSlots from './MatSlots.svelte';
+	import InfoLegend from '../hud/InfoLegend.svelte';
+	import type { InfoContextKey } from '../hud/InfoLegend.svelte';
+	import Leaderboard from '../hud/Leaderboard.svelte';
+	import TraitTracker from '../seat/TraitTracker.svelte';
+	import MatSlots from '../seat/MatSlots.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
 	import MainStage, { type ActiveAction } from './MainStage.svelte';
-	import CompositionStage from './CompositionStage.svelte';
-	import DestinationReveal from './DestinationReveal.svelte';
-	import GameStartCutscene from './GameStartCutscene.svelte';
-	import SplatBackground from './SplatBackground.svelte';
-	import SplatQualityControl from './SplatQualityControl.svelte';
+	import CompositionStage from '../seat/CompositionStage.svelte';
+	import DestinationReveal from '../stage/DestinationReveal.svelte';
+	import GameStartCutscene from '../stage/GameStartCutscene.svelte';
+	import SplatBackground from '../shell/SplatBackground.svelte';
+	import SplatQualityControl from '../shell/SplatQualityControl.svelte';
 	import { prefersReducedData } from '$lib/play/dataSaver';
 	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
 	import { pulseHaptic } from '$lib/stores/accessibilitySettings.svelte';
-	import BagViewer from './BagViewer.svelte';
-	import DebugPanel from './DebugPanel.svelte';
+	import BagViewer from '../seat/BagViewer.svelte';
+	import DebugPanel from '../hud/DebugPanel.svelte';
 	import SummonFxLayer from './SummonFxLayer.svelte';
-	import PostGameView from './PostGameView.svelte';
-	import GuidedCoach from './GuidedCoach.svelte';
-	import GameChat from './GameChat.svelte';
+	import PostGameView from '../hud/PostGameView.svelte';
+	import GuidedCoach from '../hud/GuidedCoach.svelte';
+	import GameChat from '../hud/GameChat.svelte';
 	import {
 		setMusic,
 		stopMusic,
@@ -1602,7 +1602,7 @@
 			     rune/relic carry slots sit as a row directly above it. -->
 			<div class="trait-col">
 				<div class="trait-center">
-					<NavigationPowerPanel {room} {mySeat} {busy} onOpen={(flow) => (powerFlow = flow)} />
+					<HeldPowers {room} {mySeat} {busy} onOpen={(flow) => (powerFlow = flow)} />
 					{#if traitPlayer}
 						<div class="rune-row" data-testid="player-runes">
 							<MatSlots player={traitPlayer} {assets} orientation="row" />

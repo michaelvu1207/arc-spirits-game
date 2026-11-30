@@ -3,7 +3,7 @@
 	import { RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
 	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
-	import { showsAugmentPlacement } from './stagePriority';
+	import { showsAugmentPlacement } from '../stage/stagePriority';
 	import { SPIRIT_AUGMENT_CLASSES, isSpiritAugmentClass } from '$lib/play/augments';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
 	import {
@@ -15,29 +15,29 @@
 	} from '$lib/play/locationInteractions';
 	import { decisionPickerSpec } from '$lib/play/decisionPicker';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
-	import { attackDieImageUrl, augmentIconForClass, runeIconUrl, playerRing, spiritBackImageUrl, storageUrl } from './helpers';
+	import { attackDieImageUrl, augmentIconForClass, runeIconUrl, playerRing, spiritBackImageUrl, storageUrl } from '../helpers';
 	import HexGrid from '$lib/components/HexGrid.svelte';
 	import SpiritWorldBoard from './SpiritWorldBoard.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
-	import ConfirmDestinationCircle from './ConfirmDestinationCircle.svelte';
-	import DrawTray from './DrawTray.svelte';
-	import CombatOverlay from './CombatOverlay.svelte';
-	import LocationInteractionMenu from './LocationInteractionMenu.svelte';
-	import ActionResult from './ActionResult.svelte';
-	import TakeoverStage from './takeover/TakeoverStage.svelte';
-	import SourcePanel from './takeover/SourcePanel.svelte';
-	import CandidateRack from './takeover/CandidateRack.svelte';
-	import CommitBar from './takeover/CommitBar.svelte';
-	import type { MeterSlot, RackCandidate } from './takeover/types';
-	import MonsterRewards from './MonsterRewards.svelte';
-	import AwakenRewardClaim from './AwakenRewardClaim.svelte';
-	import DecisionCard from './DecisionCard.svelte';
-	import ManualPromptCard from './ManualPromptCard.svelte';
-	import InfiltratorSwap from './InfiltratorSwap.svelte';
-	import AbyssStage, { type AbyssAction, type AbyssView, type KeepOptions } from './AbyssStage.svelte';
-	import EncounterStage from './EncounterStage.svelte';
+	import ConfirmDestinationCircle from '../stage/ConfirmDestinationCircle.svelte';
+	import DrawTray from '../stage/DrawTray.svelte';
+	import CombatOverlay from '../stage/CombatOverlay.svelte';
+	import LocationInteractionMenu from '../stage/LocationInteractionMenu.svelte';
+	import ActionResult from '../stage/ActionResult.svelte';
+	import StageFrame from '../stage/frame/StageFrame.svelte';
+	import SourcePanel from '../stage/frame/SourcePanel.svelte';
+	import CandidateRack from '../stage/frame/CandidateRack.svelte';
+	import CommitBar from '../stage/frame/CommitBar.svelte';
+	import type { MeterSlot, RackCandidate } from '../stage/frame/types';
+	import MonsterRewards from '../stage/MonsterRewards.svelte';
+	import AwakenRewardClaim from '../stage/AwakenRewardClaim.svelte';
+	import DecisionCard from '../stage/DecisionCard.svelte';
+	import ManualPromptCard from '../stage/ManualPromptCard.svelte';
+	import InfiltratorSwap from '../stage/InfiltratorSwap.svelte';
+	import AbyssStage, { type AbyssAction, type AbyssView, type KeepOptions } from '../stage/AbyssStage.svelte';
+	import EncounterStage from '../stage/EncounterStage.svelte';
 	import type { SeatAffordances } from '$lib/play/viewV2';
-	import { iconPoolUrl } from './helpers';
+	import { iconPoolUrl } from '../helpers';
 
 	export type ActiveAction = 'rest' | 'cultivate' | 'combat' | 'reward' | null;
 
@@ -1308,7 +1308,7 @@
 							<!-- W1a payment takeover: the stage becomes the picker. Selections stage
 							     into the cost meter; nothing is spent until Confirm sends the exact
 							     refs (the engine rejects any that don't satisfy the cost). -->
-							<TakeoverStage
+							<StageFrame
 								accent="var(--brand-magenta, #ff2bc7)"
 								testid="awaken-discard-pick"
 								onEscape={busy ? null : cancelPick}
@@ -1358,7 +1358,7 @@
 										{busy}
 									/>
 								{/snippet}
-							</TakeoverStage>
+							</StageFrame>
 						{:else}
 							{#each awakeningChoices as choice (choice.id)}
 								{@const cls = decisionClassName(choice.kind)}

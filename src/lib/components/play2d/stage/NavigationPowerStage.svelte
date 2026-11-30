@@ -24,8 +24,8 @@
 		navigationPowerAccess,
 		type NavigationPowerChoice
 	} from '$lib/play/navigationPowerView';
-	import TakeoverStage from './takeover/TakeoverStage.svelte';
-	import CommitBar from './takeover/CommitBar.svelte';
+	import StageFrame from './frame/StageFrame.svelte';
+	import CommitBar from './frame/CommitBar.svelte';
 
 	interface Props {
 		/** Which Power screen to show (navigationPowerChoice). */
@@ -156,7 +156,7 @@
 	const mustAnswer = $derived(kind === 'draft' || kind === 'offer' || kind === 'incomingTrade');
 </script>
 
-<TakeoverStage
+<StageFrame
 	accent={ACCENT}
 	testid="navigation-power-panel"
 	label={`Navigation Power: ${title}`}
@@ -392,7 +392,7 @@
 			</div>
 		{/if}
 	{/snippet}
-</TakeoverStage>
+</StageFrame>
 
 <style>
 	.power-head {

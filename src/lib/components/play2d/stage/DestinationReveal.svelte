@@ -5,7 +5,7 @@
 	import { SPIRIT_WORLD_ONLY } from '$lib/play/types';
 	import { LOCATION_ACCENT } from '$lib/play/locations';
 	import { compassDiameter, COMPASS_CAP, MIN_CIRCLE_EXIT, RING_OVERHANG } from '$lib/play/viewMode';
-	import { playerRing, storageUrl } from './helpers';
+	import { playerRing, storageUrl } from '../helpers';
 	import {
 		CENTER_DEG,
 		COMPACT_S,

@@ -5,7 +5,7 @@
  * (owner rule, 2026-11-12: "If there's a relic on a monster card, just give the relic.").
  */
 import { describe, expect, test } from 'vitest';
-import faces from '$lib/components/play2d/monsterCardFaces.json';
+import faces from '$lib/components/play2d/pieces/monsterCardFaces.json';
 import { applyGameCommand, createLobbyState } from './runtime';
 import { buildMonsterRewards, monsterGainFor } from './monsterRewards';
 import { meaningFor } from './locationInteractions';

@@ -34,7 +34,7 @@
 	import type { DiceTier } from '$lib/play/types';
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
-	import { iconPoolUrl, storageUrl, statusAccent } from './helpers';
+	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
 
 	interface Props {

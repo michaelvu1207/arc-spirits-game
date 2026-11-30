@@ -19,8 +19,8 @@
 		type QuickPlayMatchInfo
 	} from '$lib/play/quickPlaySearch';
 	import { MatchedRoomNavigator, matchedRoomUrl } from '$lib/play/matchedRoomNav';
-	import MenuShell from '$lib/components/play2d/MenuShell.svelte';
-	import ProfileDock from '$lib/components/play2d/ProfileDock.svelte';
+	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
+	import ProfileDock from '$lib/components/play2d/shell/ProfileDock.svelte';
 	import GameIcon from '$lib/components/GameIcon.svelte';
 
 	const hover = () => playMenuSfx('ui-hover', { volume: 0.45 });

@@ -9,7 +9,7 @@
 	 */
 	import type { AttackDie, DiceTier, PendingDecision } from '$lib/play/types';
 	import type { DecisionPickerSpec } from '$lib/play/decisionPicker';
-	import DieGem from './takeover/DieGem.svelte';
+	import DieGem from '../pieces/DieGem.svelte';
 
 	interface Props {
 		decision: PendingDecision;

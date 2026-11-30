@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import GameIcon from '$lib/components/GameIcon.svelte';
-	import MenuShell from '$lib/components/play2d/MenuShell.svelte';
-	import TraitTracker from '$lib/components/play2d/TraitTracker.svelte';
+	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
+	import TraitTracker from '$lib/components/play2d/seat/TraitTracker.svelte';
 	import HexGrid from '$lib/components/HexGrid.svelte';
 	import { loadAssets, getAssetState, getSpiritAsset } from '$lib/stores/assetStore.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';

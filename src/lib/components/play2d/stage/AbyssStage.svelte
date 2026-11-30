@@ -73,8 +73,8 @@
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
-	import TakeoverStage from './takeover/TakeoverStage.svelte';
-	import MonsterCard from './MonsterCard.svelte';
+	import StageFrame from './frame/StageFrame.svelte';
+	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import {
 		iconPoolUrl,
 		MONSTER_DIFFICULTY_COLOR,
@@ -83,7 +83,7 @@
 		rangeText,
 		vpText,
 		type MonsterDifficulty
-	} from './helpers';
+	} from '../helpers';
 
 	interface Props {
 		hand: MonsterState[];
@@ -484,7 +484,7 @@
 	}
 </script>
 
-<TakeoverStage
+<StageFrame
 	accent={revealDeck ? MONSTER_DIFFICULTY_COLOR[revealDeck] : 'var(--brand-magenta, #ff2bc7)'}
 	testid="abyss-stage"
 	onEscape={view === 'decks' ? back : null}
@@ -783,7 +783,7 @@
 			{/if}
 		</div>
 	{/snippet}
-</TakeoverStage>
+</StageFrame>
 
 <style>
 	/* The whole rack column is the scene; card sizes come from its box (cqw / cqh). */

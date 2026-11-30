@@ -9,9 +9,9 @@
 	import { LOCATIONS, LOCATION_ACCENT } from '$lib/play/locations';
 	import { decideNavMode, compassDiameter, type NavViewMode } from '$lib/play/viewMode';
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
-	import LocationCard from './LocationCard.svelte';
-	import { playerRing, storageUrl, type SeatMark } from './helpers';
-	import { F_HUB, F_RIM_BAND, F_RING_OUTER } from './destinationRevealLayout';
+	import LocationCard from '../pieces/LocationCard.svelte';
+	import { playerRing, storageUrl, type SeatMark } from '../helpers';
+	import { F_HUB, F_RIM_BAND, F_RING_OUTER } from '../stage/destinationRevealLayout';
 	import RewardArc from './RewardArc.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
 	import LocationIconTip from './LocationIconTip.svelte';

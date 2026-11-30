@@ -3,10 +3,10 @@
 	import { playSfx } from '$lib/stores/gameAudio.svelte';
 	import { mergeCombatLog } from '$lib/play/combatLog';
 	import type { CombatState, SeatColor } from '$lib/play/types';
-	import { displayName } from './helpers';
+	import { displayName } from '../helpers';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 	import { pulseHaptic } from '$lib/stores/accessibilitySettings.svelte';
-	import MonsterCard from './MonsterCard.svelte';
+	import MonsterCard from '../pieces/MonsterCard.svelte';
 
 	interface Props {
 		combats: CombatState[];

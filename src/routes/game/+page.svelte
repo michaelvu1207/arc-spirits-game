@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PlayPage from '../play/+page.svelte';
-	import SplatBackground from '$lib/components/play2d/SplatBackground.svelte';
+	import SplatBackground from '$lib/components/play2d/shell/SplatBackground.svelte';
 	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
 
 	const graphics = getGraphicsSettings();

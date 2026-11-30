@@ -2,7 +2,7 @@
 	import { powerIconUrl } from '$lib/play/regionRules';
 	import type { NavigationDestination } from '$lib/play/types';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
-	import { storageUrl } from './helpers';
+	import { storageUrl } from '../helpers';
 
 	interface Props {
 		destination: NavigationDestination;

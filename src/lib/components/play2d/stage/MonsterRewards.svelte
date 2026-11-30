@@ -15,7 +15,7 @@
 	import type { PendingRewardState } from '$lib/play/types';
 	import type { ResolvedPendingReward } from '$lib/play/viewV2';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
-	import { rewardTokenIconUrl, storageUrl } from './helpers';
+	import { rewardTokenIconUrl, storageUrl } from '../helpers';
 
 	interface RewardItem {
 		index: number;

@@ -3,7 +3,7 @@
 	import type { PlayerProjection } from '$lib/play/types';
 	import type { ClassTrait, ClassBreakpoint, EffectEntry } from '$lib/types';
 	import { augmentContributions } from '$lib/play/augments';
-	import { storageUrl } from './helpers';
+	import { storageUrl } from '../helpers';
 
 	interface Props {
 		player: PlayerProjection | null;

@@ -18,12 +18,12 @@
 	} from '$lib/play/locationInteractions';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { SeatAffordances } from '$lib/play/viewV2';
-	import { runeIconUrl, storageUrl } from './helpers';
-	import TakeoverStage from './takeover/TakeoverStage.svelte';
-	import SourcePanel from './takeover/SourcePanel.svelte';
-	import CandidateRack from './takeover/CandidateRack.svelte';
-	import CommitBar from './takeover/CommitBar.svelte';
-	import type { MeterSlot, RackCandidate } from './takeover/types';
+	import { runeIconUrl, storageUrl } from '../helpers';
+	import StageFrame from './frame/StageFrame.svelte';
+	import SourcePanel from './frame/SourcePanel.svelte';
+	import CandidateRack from './frame/CandidateRack.svelte';
+	import CommitBar from './frame/CommitBar.svelte';
+	import type { MeterSlot, RackCandidate } from './frame/types';
 
 	interface Props {
 		location: GameLocationAsset | null;
@@ -446,7 +446,7 @@
 	<div class="empty" data-testid="no-interactions">No interactions here — pass your turn.</div>
 {:else if armedInteraction}
 	{@const it = armedInteraction}
-	<TakeoverStage
+	<StageFrame
 		{accent}
 		testid={`interaction-armed-${it.rowIndex}`}
 		onEscape={busy ? null : disarm}
@@ -558,7 +558,7 @@
 				{accent}
 			/>
 		{/snippet}
-	</TakeoverStage>
+	</StageFrame>
 {:else}
 	<div class="int-scroll">
 		<div class="int-grid" data-testid="interaction-grid">

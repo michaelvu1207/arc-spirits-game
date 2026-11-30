@@ -7,8 +7,8 @@
 		IconPoolEntry,
 		RewardIconToken
 	} from '$lib/types';
-	import { storageUrl, type SeatMark } from './helpers';
-	import { F_HUB, F_RIM_BAND, F_RING_OUTER, F_TITLE } from './destinationRevealLayout';
+	import { storageUrl, type SeatMark } from '../helpers';
+	import { F_HUB, F_RIM_BAND, F_RING_OUTER, F_TITLE } from '../stage/destinationRevealLayout';
 	import { tipAttr } from './locationIconTips';
 
 	type Pos = 'tl' | 'tr' | 'bl' | 'br';

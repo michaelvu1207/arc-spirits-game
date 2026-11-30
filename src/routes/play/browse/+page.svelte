@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import MenuShell from '$lib/components/play2d/MenuShell.svelte';
+	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
 	import ServerBrowser from '$lib/components/play2d/screens/ServerBrowser.svelte';
 
 	onMount(() => {

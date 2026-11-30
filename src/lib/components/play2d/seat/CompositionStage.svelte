@@ -8,14 +8,14 @@
 		SpectatorProjection
 	} from '$lib/play/types';
 	import { DICE_TIER_ORDER, MAX_ATTACK_DICE, STATUS_LADDER } from '$lib/play/types';
-	import { statusAccent, storageUrl, spiritBackImageUrl, augmentIconForClass, iconPoolUrl } from './helpers';
+	import { statusAccent, storageUrl, spiritBackImageUrl, augmentIconForClass, iconPoolUrl } from '../helpers';
 	import { REWARD_ICON_SEMANTICS } from '$lib/play/locationInteractions';
 	import { restPreview } from '$lib/play/restPreview';
 	import { DICE_TIER_FACES, attackAverage, attackAverageTitle } from '$lib/play/combat';
 	import { INITIATIVE_DIE_SIDES, MONSTER_HAND_LIMIT, initiativeHits } from '$lib/play/rules';
-	import { TIER_COLOR } from './takeover/DieGem.svelte';
+	import { TIER_COLOR } from '../pieces/DieGem.svelte';
 	import HexGrid from '$lib/components/HexGrid.svelte';
-	import MonsterCard from './MonsterCard.svelte';
+	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import SeatHistoryPanel from './SeatHistoryPanel.svelte';
 
 	interface Props {

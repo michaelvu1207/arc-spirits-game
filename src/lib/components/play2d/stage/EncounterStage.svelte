@@ -6,8 +6,8 @@
 	 */
 	import type { SeatColor } from '$lib/play/types';
 	import { PVP_VP_ENGAGE, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
-	import TakeoverStage from './takeover/TakeoverStage.svelte';
-	import CommitBar from './takeover/CommitBar.svelte';
+	import StageFrame from './frame/StageFrame.svelte';
+	import CommitBar from './frame/CommitBar.svelte';
 
 	interface EncounterTarget {
 		seat: SeatColor;
@@ -38,7 +38,7 @@
 	const needsAllies = $derived(voters.length > 1);
 </script>
 
-<TakeoverStage accent="var(--color-blood, #e05858)" testid="encounter-stage">
+<StageFrame accent="var(--color-blood, #e05858)" testid="encounter-stage">
 	<p class="enc-sub">
 		Attack the Good players here for +{PVP_VP_ENGAGE} VP, +{PVP_VP_PER_CORRUPTED} more per player you corrupt.
 		{#if needsAllies}Every Evil player at this location must agree.{/if}
@@ -88,7 +88,7 @@
 			accent="var(--color-blood, #e05858)"
 		/>
 	{/snippet}
-</TakeoverStage>
+</StageFrame>
 
 <style>
 	.enc-sub {

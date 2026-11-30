@@ -106,7 +106,7 @@ describe('the bundled manifest', () => {
 			expect(card.v).toMatch(/^[0-9a-f]{10}$/);
 			expect(card.name.length).toBeGreaterThan(0);
 			expect(Number.isInteger(card.barrier) && Number.isInteger(card.damage)).toBe(true);
-			expect(existsSync(new URL(`../../../../static/monster-cards/cards/${id}.webp`, import.meta.url))).toBe(true);
+			expect(existsSync(new URL(`../../../../../static/monster-cards/cards/${id}.webp`, import.meta.url))).toBe(true);
 		}
 	});
 });

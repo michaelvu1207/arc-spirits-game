@@ -13,8 +13,8 @@
 	import type { AwakenGrant } from '$lib/play/types';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { originRuneOptions } from '$lib/play/locationInteractions';
-	import { attackDieImageUrl, iconPoolUrl, RESOURCE_ICON_IDS, storageUrl } from './helpers';
-	import CommitBar from './takeover/CommitBar.svelte';
+	import { attackDieImageUrl, iconPoolUrl, RESOURCE_ICON_IDS, storageUrl } from '../helpers';
+	import CommitBar from './frame/CommitBar.svelte';
 
 	interface Props {
 		grants: AwakenGrant[];

@@ -24,7 +24,7 @@ const before = index.live;
 index.live = version;
 writeFileSync(indexPath, JSON.stringify(index, null, '\t') + '\n');
 // The monster card faces rebuilt by release.mjs ship with the package.
-const SHIPPED = ['packages', 'static/monster-cards', 'src/lib/components/play2d/monsterCardFaces.json'];
+const SHIPPED = ['packages', 'static/monster-cards', 'src/lib/components/play2d/pieces/monsterCardFaces.json'];
 git('add', ...SHIPPED);
 if (!git('diff', '--cached', '--name-only', '--', ...SHIPPED)) {
 	console.log(`${version} is already the live package and committed`);

@@ -21,7 +21,7 @@
 		monsterCatalogCardPath,
 		rewardTokenIconUrl,
 		type MonsterDifficulty
-	} from './helpers';
+	} from '../helpers';
 	import { monsterCardFace } from './monsterCardFace';
 
 	interface Props {

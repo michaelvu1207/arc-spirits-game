@@ -10,7 +10,7 @@
 		storageUrl,
 		iconPoolUrl,
 		RESOURCE_ICON_IDS
-	} from './helpers';
+	} from '../helpers';
 
 	interface Props {
 		room: SpectatorProjection;

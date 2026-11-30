@@ -3,7 +3,7 @@
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
 	import { splatFor } from '$lib/play/locations';
 	import { decideNavMode, compassDiameter, RING_OVERHANG } from '$lib/play/viewMode';
-	import SplatBackground from './SplatBackground.svelte';
+	import SplatBackground from '../shell/SplatBackground.svelte';
 	import ConfirmedDestinationPanel from './ConfirmedDestinationPanel.svelte';
 
 	interface Props {

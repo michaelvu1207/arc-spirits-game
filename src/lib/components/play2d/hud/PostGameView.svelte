@@ -12,7 +12,7 @@
 	import { expectedAttack } from '$lib/play/combat';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 	import { augmentContributions } from '$lib/play/augments';
-	import { storageUrl, spiritBackImageUrl, iconPoolUrl, RESOURCE_ICON_IDS } from './helpers';
+	import { storageUrl, spiritBackImageUrl, iconPoolUrl, RESOURCE_ICON_IDS } from '../helpers';
 
 	interface Props {
 		room: SpectatorProjection;
