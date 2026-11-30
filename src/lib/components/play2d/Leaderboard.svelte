@@ -157,6 +157,7 @@
 			<span class="meta">
 				{#if row.seat === mySeat}<span class="you-tag" data-testid="lb-you">You</span
 					>{:else}<span class="name" title={row.name}>{row.name}</span>{/if}
+				{#if room.seats[row.seat]?.away}<span class="away-tag" data-testid="lb-away-{row.seat}">Away</span>{/if}
 				<span class="meta-row">
 					<span class="pts" class:self-score={row.seat === mySeat} data-testid="lb-vp-{row.seat}">
 						{#if row.seat === mySeat}
@@ -727,6 +728,18 @@
 		.me-halo {
 			animation: none;
 		}
+	}
+	/* The seat's player stopped answering (seatPresence.ts). */
+	.away-tag {
+		align-self: flex-end;
+		padding: 1px 7px;
+		border-radius: 999px;
+		font-family: var(--font-display);
+		font-size: 0.62rem;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: #1a1206;
+		background: #ffd27a;
 	}
 	.you-tag {
 		align-self: flex-end;

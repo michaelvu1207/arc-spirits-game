@@ -861,6 +861,21 @@ export interface LobbySeatState {
 	isBot?: boolean;
 	/** Projection-only: the bot seat is an AI player (Claude, bot_profile 'ai'). */
 	isAi?: boolean;
+	/** Projection-only, active games: the seat's player has not been heard from for
+	 *  SEAT_AWAY_MS (seatPresence.ts). Stamped by the view from the server clock, never stored. */
+	away?: boolean;
+	/** Projection-only: seconds since the seat's player was last heard from, while away. */
+	awaySeconds?: number;
+	/** Projection-only: away long enough that someone else may ask to take the seat back. */
+	canTakeBack?: boolean;
+}
+
+/** Someone without a seat asks to take over a seat whose player is away (seatPresence.ts). */
+export interface SeatRequest {
+	memberId: string;
+	displayName: string;
+	/** Server clock, ms. A request lapses after SEAT_REQUEST_TTL_MS. */
+	at: number;
 }
 
 export interface MarketSlotState {
@@ -1255,22 +1270,36 @@ export interface PublicGameState {
 	monsterDecks?: MonsterDeckSummary[];
 	/** The catalog's permanent monster as a card (written only when the catalog has one). */
 	permanentMonster?: MonsterState;
-	/** What each bot seat did, newest last, at most {@link BOT_REASONING_CAP} per seat
-	 *  (see botReasoning.ts). Never in the room projection: served by the reasoning route,
-	 *  with secret Navigation entries held back until the reveal. Absent in older games. */
-	botReasoning?: Partial<Record<SeatColor, BotReasoningEntry[]>>;
+	/** What each seat did and what it gained or lost, newest last, at most
+	 *  {@link SEAT_HISTORY_CAP} per seat (see seatHistory.ts). Never in the room projection:
+	 *  served by the history route, with secret Navigation entries held back until the reveal. */
+	seatHistory?: Partial<Record<SeatColor, SeatHistoryEntry[]>>;
+	/** Open requests to take back an away player's seat, by seat (seatPresence.ts). Changes no
+	 *  rule: a transfer only changes which member holds the seat. */
+	seatRequests?: Partial<Record<SeatColor, SeatRequest>>;
+	/** The same log under its name before 2026-11-29, when only bot seats were listed. Read for
+	 *  games that began before then (seatHistory.ts seatLog); never written. */
+	botReasoning?: Partial<Record<SeatColor, SeatHistoryEntry[]>>;
 	/** "Reader seat is reading target seat's reasoning" marks (one per reader). A mark counts
-	 *  only in the round it was made and while the game is active (see botReasoning.ts). */
+	 *  only in the round it was made and while the game is active (see seatHistory.ts). */
 	reasoningReaders?: Partial<Record<SeatColor, ReasoningReadMark>>;
 }
 
-/** One action a bot seat took, as recorded with the commit that applied it. */
-export interface BotReasoningEntry {
+/**
+ * One line of a seat's history: something the seat did, or something that happened to it,
+ * recorded with the commit that applied it (seatHistoryRecord.ts).
+ */
+export interface SeatHistoryEntry {
 	round: number;
 	phase: GamePhase;
-	/** The action in the game's words (the AI seat's offered label, or labelFor). */
+	/** What happened, in a few plain words ("Went to Fire Region", "Start of Benefits"). */
 	label: string;
-	/** The AI seat's own reason (plain text, at most 400 characters); absent for built-in bots. */
+	/** What the seat publicly gained or lost in this step ("+3 Victory Points", "−1 Barrier"). */
+	gains?: string[];
+	/** The command that made this entry, when a command of this seat did. */
+	kind?: string;
+	/** A bot seat's own reason (plain text, at most 400 characters); absent for built-in bots
+	 *  and for players. */
 	reason?: string;
 	/** The room revision the action was applied at. */
 	revision: number;
@@ -1372,6 +1401,9 @@ export interface SpectatorProjection {
 	/** Who is reading whose bot reasoning now: reader seat → bot seat (public; absent when
 	 *  nobody is). Stale marks (an earlier round, a finished game, an empty seat) are dropped. */
 	reasoningReaders?: Partial<Record<SeatColor, SeatColor>>;
+	/** Open requests to take back an away seat that still count now (projection-only, stamped
+	 *  by the view): seat → who asks, and whether it is this viewer's own request. */
+	seatRequests?: Partial<Record<SeatColor, { displayName: string; mine: boolean }>>;
 }
 
 /** The host's lobby start-gate: can the game start, and if not, why. */

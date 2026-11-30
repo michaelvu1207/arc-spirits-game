@@ -213,13 +213,14 @@
 		},
 		reward: {
 			title: 'Reward Guide',
-			eyebrow: 'Claim rewards',
+			eyebrow: 'Rewards',
 			summary:
-				'Reward screens show the gains from a monster kill (every reward on the card) or from action effects.',
+				'A monster kill gives every reward on its card at once; the fight screen shows what you gained.',
 			tips: [
 				'Some rewards grant direct VP, runes, relics, Max Barrier or dice.',
 				'Some rewards branch into another summon draw.',
-				'A rune reward asks you to pick which rune you take.'
+				'A rune reward asks which rune you take: tap it.',
+				'The permanent monster gives one reward of its card: tap the one you want.'
 			]
 		},
 		actionResult: {

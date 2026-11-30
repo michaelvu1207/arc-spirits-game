@@ -516,16 +516,13 @@ test.describe('capture parity fixtures + web goldens', () => {
 			await drawMonsterCardViaApi(host, 1);
 			await runRoomCommand(host, { type: 'startCombat', handIndex: 0 });
 			await refreshRoomPage(host);
-			// The page opens onto the resolved combat; continue is client-side dismissal that
-			// reveals the reward takeover (routing falls through to pendingReward).
-			const continueBtn = host.getByTestId('combat-continue');
-			if (await continueBtn.isVisible().catch(() => false)) {
-				await continueBtn.click({ force: true });
-			}
-			const rewardVisible = await host
-				.getByTestId('reward-grid')
-				.isVisible({ timeout: 20_000 })
-				.catch(() => false);
+			// After a reload the kill's rewards are gained at once (nothing to choose) and the
+			// result shows; a reward that asks for a choice stays as the inline row.
+			const rewardAnchor = await Promise.race([
+				host.getByTestId('action-result').waitFor({ timeout: 20_000 }).then(() => 'action-result'),
+				host.getByTestId('reward-grid').waitFor({ timeout: 20_000 }).then(() => 'reward-grid')
+			]).catch(() => null);
+			const rewardVisible = rewardAnchor !== null;
 			if (rewardVisible) {
 				await capture(
 					host,
@@ -537,7 +534,7 @@ test.describe('capture parity fixtures + web goldens', () => {
 						'both lockNavigation Arcane Abyss → location',
 						'draw + keep a Difficulty I card, startCombat handIndex 0 via API (monster defeated) → reward takeover'
 					],
-					{ anchorTestId: 'reward-grid' }
+					{ anchorTestId: rewardAnchor ?? 'reward-grid' }
 				);
 			} else {
 				test.info().annotations.push({

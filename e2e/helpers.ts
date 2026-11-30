@@ -329,28 +329,39 @@ export async function drawMonsterCardViaApi(
  * tray → return it) or a resource/VP/rune token (shows a result card → continue).
  */
 export async function claimMonsterRewardIfPresent(page: Page): Promise<void> {
-	const menu = page.getByTestId('monster-reward-menu');
-	if (!(await menu.isVisible().catch(() => false))) return;
-	const claim = page.getByTestId('reward-claim');
-	const cards = page.getByTestId('reward-grid').locator('[role="button"][data-testid^="reward-"]');
-	for (let i = 0; i < (await cards.count()) && !(await claim.isEnabled().catch(() => false)); i += 1) {
-		const card = cards.nth(i);
-		if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
-		// A choose-rune reward needs its own explicit sub-choice before commit.
-		const runeChoice = card.locator('button:not([disabled])').first();
-		if (await runeChoice.isVisible().catch(() => false)) await runeChoice.click();
+	// A kill with nothing to choose is claimed by the board itself; the row then shows the
+	// gains. Only a real choice (one reward of several, or a rune) waits for a tap.
+	const grid = page.getByTestId('reward-grid');
+	if (await grid.isVisible().catch(() => false)) {
+		const reward = grid.locator('button[data-testid^="reward-"]:not([disabled])').first();
+		if (await reward.isVisible().catch(() => false)) await reward.click();
+		const rune = grid.locator('[data-testid*="-rune-"]:not([disabled])');
+		for (let i = 0; i < 6 && (await rune.first().isVisible().catch(() => false)); i += 1) {
+			await rune.first().click();
+			await page.waitForTimeout(150);
+		}
 	}
-	await expect(claim).toBeEnabled();
-	await claim.click();
-	await expect(menu).toBeHidden();
-	// A summon reward opens the draw tray (return the unchosen spirits); any other
-	// reward shows a brief result card. Handle whichever appears so the seat can pass.
+	await expect
+		.poll(async () => {
+			const view = (await getRoomView(page)) as unknown as {
+				projection: { players?: Record<string, { pendingReward?: unknown }> };
+				member: { seatColor?: string | null };
+			};
+			const seat = view.member.seatColor;
+			return seat ? (view.projection.players?.[seat]?.pendingReward ?? null) : null;
+		})
+		.toBeNull();
+	// A summon reward opens the draw tray (return the unchosen spirits); the fight screen
+	// and a result card each have one Continue.
 	const drawTray = page.getByTestId('draw-tray');
 	const resultContinue = page.getByTestId('result-continue');
+	const combatContinue = page.getByTestId('combat-continue');
 	if (await drawTray.isVisible().catch(() => false)) {
 		await page.getByTestId('draw-discard').click();
 	} else if (await resultContinue.isVisible().catch(() => false)) {
 		await resultContinue.click();
+	} else if (await combatContinue.isVisible().catch(() => false)) {
+		await combatContinue.click();
 	}
 }
 

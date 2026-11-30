@@ -15,6 +15,10 @@
 				<!-- Reconnecting state -->
 				<span class="spinner"></span>
 				<span class="banner-text banner-amber">Reconnecting...</span>
+				<!-- Never a dead end: the player can always ask again now. -->
+				{#if onReconnect}
+					<button onclick={onReconnect} class="reconnect-btn">Retry now</button>
+				{/if}
 			{:else}
 				<!-- Disconnected state -->
 				<svg

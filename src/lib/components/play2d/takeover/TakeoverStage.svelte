@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 
 	interface Props {
 		accent?: string;
@@ -12,27 +12,58 @@
 		bar: Snippet;
 		/** Escape backs out (same as the bar's Cancel). */
 		onEscape?: (() => void) | null;
+		/** What this choice is, for a screen reader ("Navigation Power"). */
+		label?: string;
 	}
 
-	let { accent = 'var(--brand-magenta, #ff2bc7)', testid, source, children, bar, onEscape = null }: Props =
-		$props();
+	let {
+		accent = 'var(--brand-magenta, #ff2bc7)',
+		testid,
+		source,
+		children,
+		bar,
+		onEscape = null,
+		label = 'Choice'
+	}: Props = $props();
 
+	let root: HTMLDivElement;
+
+	// Several takeovers can be mounted at once (the stage under a Power choice stays mounted,
+	// hidden and inert). Escape belongs to the one the player can see, and to it alone.
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && onEscape) {
-			e.stopPropagation();
-			onEscape();
-		}
+		if (e.key !== 'Escape' || !onEscape || root?.closest('[inert]')) return;
+		e.stopImmediatePropagation();
+		onEscape();
 	}
+
+	// The choice takes the keyboard when it opens (the button that opened it is often gone or
+	// inert by now) and gives it back when it closes.
+	onMount(() => {
+		const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		if (!root.closest('[inert]') && !root.contains(before)) root.focus({ preventScroll: true });
+		return () => {
+			if (before?.isConnected && !before.closest('[inert]')) before.focus({ preventScroll: true });
+		};
+	});
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="takeover" class:with-source={!!source} style="--accent: {accent}" data-testid={testid}>
+<div
+	class="takeover"
+	class:with-source={!!source}
+	style="--accent: {accent}"
+	data-testid={testid}
+	role="group"
+	aria-label={label}
+	tabindex="-1"
+	bind:this={root}
+>
 	<div class="veil" aria-hidden="true"></div>
 	{#if source}
 		<div class="source-col">{@render source()}</div>
 	{/if}
-	<div class="rack-col">{@render children()}</div>
+	<div class="rack-col" data-scrolls>{@render children()}</div>
 	<div class="bar-row">{@render bar()}</div>
 </div>
 
@@ -54,6 +85,7 @@
 		padding: clamp(0.25rem, 1.2vh, 0.75rem) clamp(0.25rem, 1.6vw, 1rem)
 			clamp(0.35rem, 1.4vh, 0.9rem);
 		animation: takeover-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+		outline: none;
 	}
 	.takeover.with-source {
 		grid-template-columns: clamp(10rem, 24%, 15rem) minmax(0, 1fr);

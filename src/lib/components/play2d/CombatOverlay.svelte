@@ -197,7 +197,7 @@
 </script>
 
 {#if myCombat}
-	<section class="combat" class:killed={myCombat.killed} data-testid="combat-overlay">
+	<section class="combat" class:killed={myCombat.killed} data-testid="combat-overlay" data-scrolls>
 		<div class="vignette" aria-hidden="true"></div>
 		{#if corruptionMoment}<div class="corruption-spirit"><LowPolySpiritStage moment="corruption" guardianName="Corrupted Spirit" accent="#ff5b6e" compact /></div>{/if}
 		<header class="head">

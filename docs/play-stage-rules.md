@@ -1,0 +1,81 @@
+# Play screen: how the centre stage works
+
+The play screen is a game board, not a web page. These rules hold for every screen a
+player sees during a game. They came from Michael's review on 2026-11-29.
+
+## 1. One owner of the centre at a time
+
+The centre of the screen (the stage) shows one thing. Nothing is drawn on top of it.
+
+- A moment that takes the whole centre (the starting-spirits show, the destination reveal,
+  the dive into the realm, a Navigation Power choice) is listed in `STAGE_MOMENTS`
+  in `src/lib/components/play2d/stagePriority.ts`. The board asks `stageMoment()` which one
+  owns the centre; the others wait. A new moment is added to that list, never given its own
+  `position: fixed` layer or `z-index`.
+- A screen inside the stage is one branch of the stage in `MainStage.svelte`. When two of
+  them can be owed at once, the order is a function in `stagePriority.ts` with a test.
+- Panels the player opens (chat, settings, the icon guide, the bag) are not moments: they
+  may float, and the player closes them.
+
+## 2. A choice is shown in the stage, never in a box over the screen
+
+Every game choice (a Power, a reward, a payment, a trade) is drawn in the stage, the way
+picking a drawn spirit and drawing a monster are. No modal dialogs, no dimmed full-screen
+layer. Example: `NavigationPowerStage.svelte`.
+
+## 3. No screen for a choice that does not exist
+
+If the rules leave nothing to choose, the game gives the result and shows it; it does not
+ask the player to confirm. Example: a monster kill gives every reward on its card, so the
+board claims them at once and `MonsterRewards.svelte` shows what was gained on the fight
+screen. A step is only shown when it changes what the player gets.
+
+## 4. One tap per real choice
+
+When there is a choice, the options are side by side and one tap takes one. No "flip this
+token" controls, no option that opens a second picker, no confirm button after a single
+pick. A confirm button is for a claim made of several picks (`AwakenRewardClaim.svelte`)
+or a payment (`takeover/CommitBar.svelte`).
+
+## 5. Inline, not cards
+
+Things in the stage are drawn as the game objects themselves (a spirit hex, a monster
+card, a rune, a die) or as plain lines of icons and words. Do not wrap choices or results
+in bordered panels with headers. A bordered card in the stage needs a reason.
+
+## 6. Motion
+
+- Animate `transform` and `opacity` only. Not `filter`, `box-shadow`, `width`, colours.
+- An entrance is 150–300 ms. Nothing waits on a fixed timer for the server.
+- Every animation has a `prefers-reduced-motion` fallback.
+
+## 7. Touch
+
+The game is a touch surface, not a web page. A finger only taps, presses or swipes game
+things; it never selects text, opens a browser menu, drags a picture, zooms or scrolls the
+page. This is set once for every `/play` screen, and components do not repeat it:
+
+- `src/routes/layout.css`, under `html.immersive-play`: no text selection, no long-press
+  callout, no tap flash, no picture drag, no rubber-band scroll, no double-tap zoom.
+- `src/lib/play/touchSurface.ts` (installed by `src/routes/play/+layout.svelte`): the
+  long-press menu, dragging a picture out, pinch zoom.
+- `src/lib/build/hoverGuard.ts` (a build step in `vite.config.ts`): a `:hover` rule works
+  with a mouse and becomes the pressed look on touch, so it never sticks after a tap.
+
+What a component author does:
+
+- Write a plain `:hover` rule. Do not wrap it in `@media (hover: hover)` yourself unless
+  the look must not show under a finger at all.
+- Never put information behind hover only. A finger has no hover: show it on tap.
+- A text field works as usual. Text the player is meant to copy gets `data-selectable`.
+- A list that scrolls sets `overflow-y: auto` and `touch-action: pan-y`, and carries the
+  attribute `data-scrolls`. Without the attribute a finger cannot scroll it during a game
+  (`installScrollLock` in `src/lib/play/touchSurface.ts`).
+- A gesture of your own (swipe, hold) uses pointer events and sets `touch-action` on its
+  own element. Do not add `touchstart` or `contextmenu` listeners to the document.
+- A tap target is at least 44 px in both directions.
+
+## Checking a change
+
+Run the game (`npm run local`) and look at it in a browser: the moment you changed, then
+the moments before and after it. Two things on the centre at once is a bug.

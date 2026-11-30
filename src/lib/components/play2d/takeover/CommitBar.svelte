@@ -37,7 +37,7 @@
 </script>
 
 <div class="commit-bar" style="--accent: {accent}" data-testid="commit-bar">
-	<div class="meter" class:empty={slots.length === 0 && !summary}>
+	<div class="meter" class:empty={slots.length === 0 && !summary && !warning}>
 		{#each slots as slot, i (i)}
 			<span class="meter-slot" class:filled={!!slot.filled} title={slot.filled?.label ?? slot.need}>
 				<span class="slot-frame">
@@ -207,6 +207,8 @@
 		align-items: center;
 		gap: 0.55rem;
 		flex: none;
+		/* With no meter beside it the button still sits at the end of the bar. */
+		margin-left: auto;
 	}
 	.confirm {
 		min-height: 44px;

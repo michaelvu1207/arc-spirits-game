@@ -29,6 +29,7 @@ import {
 	resolvePassedDeadline
 } from '../src/lib/play/runtime';
 import { hashGameState } from '../src/lib/play/stateHash';
+import { recordStepHistory } from '../src/lib/play/seatHistoryRecord';
 import {
 	commitRoomMutation,
 	committedCmdMatches,
@@ -187,6 +188,8 @@ async function httpRunCommand(
 		const result = applyGameCommand(state, liveActor, command, CATALOG);
 		if (!result.ok) throw new Error(result.error.message);
 		const next = result.state;
+		// The seat history rides the same commit on both transports (service.ts runRoomCommand).
+		recordStepHistory(next, state, { seat: liveActor.seatColor, command, catalog: CATALOG });
 		stampPhaseDeadline(next);
 		applyNavLockDeadline(next);
 		const events: CommitEvent[] = [

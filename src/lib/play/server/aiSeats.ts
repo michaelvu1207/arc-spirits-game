@@ -215,8 +215,8 @@ export async function actForAiSeat(input: unknown): Promise<AiActResult> {
 				command: chosen.command,
 				cmdId: aiCmdId(room.sessionId, applyAt, seat),
 				requireRevision: applyAt,
-				// The seat's reasoning log entry rides this same commit (label as the model saw it).
-				reasoning: { label: chosen.label, reason: body.reason }
+				// The seat's reason goes into its history entry, in this same commit.
+				reasoning: { reason: body.reason }
 			});
 			return { status: 200, body: { ok: true, revision: view.projection.revision } };
 		} catch (err) {

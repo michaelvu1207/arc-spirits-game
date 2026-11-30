@@ -4,14 +4,14 @@ import { buildDecision } from './agents/decision';
 import { seatsToAct } from './agents/seats';
 import { agentMemberId, createAgentLobby, pickGuardians, seatsFor } from './agents/setup';
 import {
-	BOT_REASONING_CAP,
+	SEAT_HISTORY_CAP,
 	BOT_REASON_MAX,
 	PRIVATE_ENTRY_LABEL,
 	activeReaders,
 	cleanBotText,
-	recordBotReasoning,
-	visibleReasoning
-} from './botReasoning';
+	recordSeatHistory,
+	visibleHistory
+} from './seatHistory';
 import { applyDeadlineAdvance, applyGameCommand, buildSessionProjection } from './runtime';
 import type { GameActor, GameCommand, PlayCatalog, PublicGameState, SeatColor } from './types';
 
@@ -86,30 +86,47 @@ describe('cleanBotText', () => {
 	});
 });
 
-describe('the reasoning log', () => {
-	test('keeps the last 40 entries per seat, newest first when read', () => {
+describe('the history log', () => {
+	test('keeps the last SEAT_HISTORY_CAP entries per seat, newest first when read', () => {
 		const state = newGame();
-		for (let i = 0; i < BOT_REASONING_CAP + 7; i++) {
-			recordBotReasoning(state, { ...state, phase: 'location', revision: i }, 'Red', { label: `move ${i}`, reason: `because ${i}` });
+		for (let i = 0; i < SEAT_HISTORY_CAP + 7; i++) {
+			recordSeatHistory(state, { ...state, phase: 'location', revision: i }, 'Red', { label: `move ${i}`, reason: `because ${i}` });
 		}
-		recordBotReasoning(state, { ...state, phase: 'location' }, 'Blue', { label: 'other seat' });
-		expect(state.botReasoning!.Red!.length).toBe(BOT_REASONING_CAP);
-		expect(state.botReasoning!.Red![0].label).toBe('move 7');
-		const read = visibleReasoning(state, 'Red');
-		expect(read.entries[0]).toMatchObject({ label: `move ${BOT_REASONING_CAP + 6}`, reason: `because ${BOT_REASONING_CAP + 6}` });
-		expect(read.entries.length).toBe(BOT_REASONING_CAP);
-		expect(visibleReasoning(state, 'Blue').entries).toEqual([
+		recordSeatHistory(state, { ...state, phase: 'location' }, 'Blue', { label: 'other seat' });
+		expect(state.seatHistory!.Red!.length).toBe(SEAT_HISTORY_CAP);
+		expect(state.seatHistory!.Red![0].label).toBe('move 7');
+		const read = visibleHistory(state, 'Red');
+		expect(read.entries[0]).toMatchObject({ label: `move ${SEAT_HISTORY_CAP + 6}`, reason: `because ${SEAT_HISTORY_CAP + 6}` });
+		expect(read.entries.length).toBe(SEAT_HISTORY_CAP);
+		expect(visibleHistory(state, 'Blue').entries).toEqual([
 			expect.objectContaining({ label: 'other seat' })
 		]);
-		expect(visibleReasoning(state, 'Blue').entries[0]).not.toHaveProperty('reason');
+		expect(visibleHistory(state, 'Blue').entries[0]).not.toHaveProperty('reason');
+	});
+
+	test('a seat reads its own secret and private choices; nobody else does', () => {
+		let state = newGame();
+		const [red, blue] = state.activeSeats;
+		const before = state;
+		state = apply(state, red, { type: 'lockNavigation', destination: 'Arcane Abyss' });
+		recordSeatHistory(state, before, red, { label: 'Went to Arcane Abyss', commandType: 'lockNavigation' });
+		recordSeatHistory(state, before, red, { label: 'Kept the Power', commandType: 'chooseNavigationPower' });
+		const own = visibleHistory(state, red, red);
+		expect(own.hiddenCount).toBe(0);
+		expect(own.entries.map((e) => e.label)).toEqual(['Kept the Power', 'Went to Arcane Abyss']);
+		for (const viewer of [blue, null]) {
+			const other = visibleHistory(state, red, viewer);
+			expect(other.entries).toEqual([]);
+			expect(other.hiddenCount).toBe(2);
+		}
 	});
 
 	test('the log never reaches the room projection', () => {
 		const state = newGame();
-		recordBotReasoning(state, state, 'Red', { label: 'Go to the Fire Region', reason: 'secret plan' });
+		recordSeatHistory(state, state, 'Red', { label: 'Go to the Fire Region', reason: 'secret plan' });
 		const projection = buildSessionProjection(state, { role: 'spectator', seatColor: null, displayName: null });
 		expect(JSON.stringify(projection)).not.toContain('secret plan');
-		expect(projection).not.toHaveProperty('botReasoning');
+		expect(projection).not.toHaveProperty('seatHistory');
 	});
 
 	test('a Navigation choice is hidden from everyone until that round is revealed', () => {
@@ -119,8 +136,8 @@ describe('the reasoning log', () => {
 		// Red (a bot) locks its destination with a reason, recorded on the commit's state.
 		const before = state;
 		state = apply(state, red, { type: 'lockNavigation', destination: 'Arcane Abyss' });
-		recordBotReasoning(state, before, red, { label: 'Go to Arcane Abyss', reason: 'I go to the Abyss because…' });
-		let read = visibleReasoning(state, red);
+		recordSeatHistory(state, before, red, { label: 'Go to Arcane Abyss', reason: 'I go to the Abyss because…' });
+		let read = visibleHistory(state, red);
 		expect(read.entries).toEqual([]);
 		expect(read.hiddenCount).toBe(1);
 		expect(JSON.stringify(read)).not.toContain('Abyss');
@@ -129,28 +146,28 @@ describe('the reasoning log', () => {
 		state = apply(state, blue, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 		state = apply(state, green, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 		expect(state.revealedDestinations).toBe(false);
-		expect(visibleReasoning(state, red).hiddenCount).toBe(1);
+		expect(visibleHistory(state, red).hiddenCount).toBe(1);
 
 		// The reveal (the deadline advance) shows it.
 		applyDeadlineAdvance(state, catalog);
 		expect(state.revealedDestinations || state.phase !== 'navigation').toBe(true);
-		read = visibleReasoning(state, red);
+		read = visibleHistory(state, red);
 		expect(read.hiddenCount).toBe(0);
 		expect(read.entries[0]).toMatchObject({ phase: 'navigation', round: 1, reason: 'I go to the Abyss because…' });
 	});
 
 	test('a private Navigation Power choice is redacted until the game ends', () => {
 		const state = newGame();
-		recordBotReasoning(state, { ...state, phase: 'location' }, 'Red', {
+		recordSeatHistory(state, { ...state, phase: 'location' }, 'Red', {
 			label: 'Keep Power "Cinder Awakening"',
 			reason: 'Cinder Awakening fits my runes.',
 			commandType: 'chooseNavigationPower'
 		});
-		const read = visibleReasoning(state, 'Red');
+		const read = visibleHistory(state, 'Red');
 		expect(read.entries[0]).toMatchObject({ redacted: true, label: PRIVATE_ENTRY_LABEL });
 		expect(JSON.stringify(read)).not.toContain('Cinder');
 		state.status = 'finished';
-		expect(visibleReasoning(state, 'Red').entries[0]).toMatchObject({
+		expect(visibleHistory(state, 'Red').entries[0]).toMatchObject({
 			label: 'Keep Power "Cinder Awakening"',
 			reason: 'Cinder Awakening fits my runes.'
 		});
@@ -158,9 +175,9 @@ describe('the reasoning log', () => {
 
 	test('a secret entry of an earlier round is readable even during the next Navigation', () => {
 		const state = newGame();
-		recordBotReasoning(state, { ...state, round: 1 }, 'Red', { label: 'old choice' });
+		recordSeatHistory(state, { ...state, round: 1 }, 'Red', { label: 'old choice' });
 		state.round = 2;
-		expect(visibleReasoning(state, 'Red').entries.map((e) => e.label)).toEqual(['old choice']);
+		expect(visibleHistory(state, 'Red').entries.map((e) => e.label)).toEqual(['old choice']);
 	});
 });
 
@@ -234,13 +251,13 @@ describe('reading marks', () => {
 
 	test('an old state without the new fields still works', () => {
 		const state = newGame(2) as PublicGameState & Record<string, unknown>;
-		delete state.botReasoning;
+		delete state.seatHistory;
 		delete state.reasoningReaders;
-		expect(visibleReasoning(state, 'Red')).toMatchObject({ entries: [], hiddenCount: 0 });
+		expect(visibleHistory(state, 'Red')).toMatchObject({ entries: [], hiddenCount: 0 });
 		expect(buildSessionProjection(state, { role: 'spectator', seatColor: null, displayName: null }).reasoningReaders).toBeUndefined();
 		const next = apply(state, state.activeSeats[0], { type: 'closeReasoning' });
 		expect(next.reasoningReaders).toBeUndefined();
-		recordBotReasoning(next, state, 'Red', { label: 'first' });
-		expect(next.botReasoning?.Red?.length).toBe(1);
+		recordSeatHistory(next, state, 'Red', { label: 'first' });
+		expect(next.seatHistory?.Red?.length).toBe(1);
 	});
 });

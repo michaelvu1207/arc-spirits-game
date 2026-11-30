@@ -286,9 +286,11 @@ test('mobile Power draft fits the viewport and remains keyboard accessible', asy
 		expect(box!.width).toBeLessThanOrEqual(844);
 		expect(box!.height).toBeLessThanOrEqual(390);
 		await expect(panel.locator('button')).toHaveCount(3);
-		await panel.locator('button').first().focus();
-		await host.keyboard.press('Shift+Tab');
-		await expect(panel.locator('button').last()).toBeFocused();
+		// The choice is drawn in the stage (not a modal): it takes the keyboard when it opens, and
+		// the first Tab lands on its first option.
+		await expect(panel).toBeFocused();
+		await host.keyboard.press('Tab');
+		await expect(panel.locator('button').first()).toBeFocused();
 		await host.screenshot({
 			path: testInfo.outputPath('navigation-powers-mobile.png'),
 			fullPage: true

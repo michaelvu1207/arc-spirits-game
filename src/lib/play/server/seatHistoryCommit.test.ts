@@ -15,7 +15,7 @@ vi.mock('$lib/server/supabaseAdmin', () => ({ getSupabaseAdmin: () => holder.db 
 vi.mock('./catalog', () => ({ loadPlayCatalog: async () => catalog }));
 
 import { actForAiSeat, buildAiDecision } from './aiSeats';
-import { loadSeatReasoning, runRoomCommand } from './service';
+import { loadSeatHistory, runRoomCommand } from './service';
 
 const ROOM = 'REASN1';
 const SESSION = 'sess-reason-1';
@@ -71,11 +71,11 @@ beforeEach(() => {
 	});
 });
 
-describe('AI seat answer → reasoning entry in the same commit', () => {
-	test('one commit, one revision, the entry carries label and cleaned reason; hidden until the reveal', async () => {
+describe('AI seat answer → history entry in the same commit', () => {
+	test('one commit, one revision, the entry carries a plain label and the cleaned reason; hidden until the reveal', async () => {
 		const ai = seats[1];
-		// Clear any opening Power drafts first (no log entry: no `reasoning`), so the answer
-		// below is the secret destination itself.
+		// Clear any opening Power drafts first (listed as private choices), so the answer below
+		// is the secret destination itself.
 		for (let i = 0; i < 6; i++) {
 			const offered = buildAiDecision(state(), ai, catalog, ROOM).built.request.actions;
 			if (offered.some((a) => a.command.type === 'lockNavigation')) break;
@@ -88,7 +88,7 @@ describe('AI seat answer → reasoning entry in the same commit', () => {
 		}
 		const before = state();
 		expect(before.phase).toBe('navigation');
-		expect(before.botReasoning).toBeUndefined();
+		const had = (before.seatHistory?.[ai] ?? []).length;
 		const decision = buildAiDecision(before, ai, catalog, ROOM).built.request;
 		const pick = decision.actions.find((a) => a.command.type === 'lockNavigation')!;
 		expect(pick).toBeDefined();
@@ -107,23 +107,27 @@ describe('AI seat answer → reasoning entry in the same commit', () => {
 		expect(after.revision).toBe(before.revision + 1);
 		expect(session().revision).toBe(before.revision + 1);
 		expect(ledger().length - ledgerBefore).toBe(1);
-		const log = after.botReasoning?.[ai] ?? [];
-		expect(log).toHaveLength(1);
-		expect(log[0]).toMatchObject({
+		const log = after.seatHistory?.[ai] ?? [];
+		expect(log).toHaveLength(had + 1);
+		const entry = log.at(-1)!;
+		expect(entry).toMatchObject({
 			round: before.round,
 			phase: 'navigation',
-			label: pick.label,
+			kind: 'lockNavigation',
 			revision: before.revision,
 			secret: true
 		});
-		expect(log[0].reason!.startsWith('I pick this\n\nbecause <b>it</b> is best.')).toBe(true);
-		expect(log[0].reason!.length).toBeLessThanOrEqual(400);
+		// The label is the short history wording, not the long option text the model was shown.
+		expect(entry.label).toMatch(/^Went to /);
+		expect(entry.label).not.toBe(pick.label);
+		expect(entry.reason!.startsWith('I pick this\n\nbecause <b>it</b> is best.')).toBe(true);
+		expect(entry.reason!.length).toBeLessThanOrEqual(400);
 
 		// The route's loader: hidden from the human player AND from an anonymous spectator.
 		for (const viewer of [{ userId: HUMAN_UID }, {}]) {
-			const read = await loadSeatReasoning(ROOM, ai, viewer);
+			const read = await loadSeatHistory(ROOM, ai, viewer);
 			expect(read.entries).toEqual([]);
-			expect(read.hiddenCount).toBe(1);
+			expect(read.hiddenCount).toBe(had + 1);
 		}
 
 		// Everybody locks; the reveal (deadline advance) shows it.
@@ -133,20 +137,20 @@ describe('AI seat answer → reasoning entry in the same commit', () => {
 			expectedRevision: null,
 			command: { type: 'lockNavigation', destination: 'Arcane Abyss' }
 		});
-		const mid = await loadSeatReasoning(ROOM, ai, { userId: HUMAN_UID });
+		const mid = await loadSeatHistory(ROOM, ai, { userId: HUMAN_UID });
 		if (state().revealedDestinations || state().phase !== 'navigation') {
 			expect(mid.hiddenCount).toBe(0);
 		} else {
-			expect(mid.hiddenCount).toBe(1);
+			expect(mid.hiddenCount).toBe(had + 1);
 			const { applyDeadlineAdvance } = await import('../runtime');
 			const s = structuredClone(state());
 			applyDeadlineAdvance(s, catalog);
 			session().public_state = s;
 			session().revision = s.revision;
 		}
-		const shown = await loadSeatReasoning(ROOM, ai, { userId: HUMAN_UID });
+		const shown = await loadSeatHistory(ROOM, ai, { userId: HUMAN_UID });
 		expect(shown.hiddenCount).toBe(0);
-		expect(shown.entries[0].label).toBe(pick.label);
+		expect(shown.entries.some((e) => e.kind === 'lockNavigation' && e.label === entry.label)).toBe(true);
 	});
 
 	test('a built-in bot move is logged without a reason, in its one commit', async () => {
@@ -163,21 +167,28 @@ describe('AI seat answer → reasoning entry in the same commit', () => {
 		});
 		expect(state().revision).toBe(before.revision + 1);
 		expect(ledger().length - ledgerBefore).toBe(1);
-		const [entry] = state().botReasoning![bot]!;
+		const entry = state().seatHistory![bot]!.at(-1)!;
 		expect(entry.label.length).toBeGreaterThan(0);
 		expect(entry).not.toHaveProperty('reason');
 		expect(entry.auto).toBe(true);
 	});
 
-	test('a wire command can never write a reasoning entry', async () => {
+	test('a wire command can never attach a reason', async () => {
+		const human = seats[0];
+		// A player's own move is listed (here a Power draft, when one is open; else the lock, which
+		// is listed at the reveal), but never with a reason: only the server's bot driver has one.
+		const draft = state().players[human]?.pendingPowerDrafts?.[0]?.[0];
 		await runRoomCommand({
 			roomCode: ROOM,
 			userId: HUMAN_UID,
 			expectedRevision: null,
-			command: { type: 'lockNavigation', destination: 'Arcane Abyss' },
-			reasoning: { label: 'forged', reason: 'forged' }
+			command: draft
+				? { type: 'chooseNavigationPower', powerId: draft }
+				: { type: 'lockNavigation', destination: 'Arcane Abyss' },
+			reasoning: { reason: 'forged' }
 		});
-		expect(state().botReasoning).toBeUndefined();
+		expect(JSON.stringify(state().seatHistory ?? {})).not.toContain('forged');
+		for (const entry of state().seatHistory?.[human] ?? []) expect(entry).not.toHaveProperty('reason');
 	});
 
 	test('opening the reasoning does not move the deadline and keeps the AI answer valid', async () => {
@@ -207,6 +218,6 @@ describe('AI seat answer → reasoning entry in the same commit', () => {
 			reason: 'still valid'
 		});
 		expect(result.status).toBe(200);
-		expect(state().botReasoning?.[ai]?.[0].reason).toBe('still valid');
+		expect(state().seatHistory?.[ai]?.[0].reason).toBe('still valid');
 	});
 });

@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { searchForWorkspaceRoot } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { hoverGuard } from './src/lib/build/hoverGuard';
 
 // E2E STORE PROXY (deterministic journey lane): when set, `vite preview` proxies
 // the Supabase wire paths to the gate-owned local store emulator. The journey's
@@ -19,6 +20,11 @@ const previewProxy = e2eStoreProxy
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit()],
+	css: {
+		// A hover look never sticks after a tap: every `:hover` rule works with a mouse and
+		// becomes the pressed look on a touch screen. See src/lib/build/hoverGuard.ts.
+		postcss: { plugins: [hoverGuard() as never] }
+	},
 	preview: {
 		proxy: previewProxy
 	},

@@ -34,8 +34,8 @@ import type {
 	PublicGameState
 } from '../src/lib/play/types';
 import { SEAT_COLORS } from '../src/lib/play/types';
-import { isReasoningPresenceCommand, recordBotReasoning } from '../src/lib/play/botReasoning';
-import { labelFor } from '../src/lib/play/agents/labels';
+import { isReasoningPresenceCommand } from '../src/lib/play/seatHistory';
+import { recordStepHistory } from '../src/lib/play/seatHistoryRecord';
 import {
 	commandFingerprint,
 	commitRoomMutation,
@@ -383,6 +383,8 @@ export class RoomHost {
 			if (!isReasoningPresenceCommand(command)) {
 				stampPhaseDeadline(next);
 				applyNavLockDeadline(next);
+				// The seat history, in this same commit (seatHistoryRecord.ts).
+				recordStepHistory(next, prev, { seat: actor.seatColor ?? null, command, catalog: this.catalog });
 			}
 
 			if (this.persistDisabled) {
@@ -628,6 +630,7 @@ export class RoomHost {
 				const botSeats = seatedBotSeats(work, this.botMembers);
 				const outcome = resolvePassedDeadline(work, this.catalog, Date.now(), botSeats);
 				if (outcome === 'advanced') stampPhaseDeadline(work);
+				recordStepHistory(work, prev, { catalog: this.catalog });
 				if (work.revision !== prev.revision) {
 					events.push({
 						commandType: 'enforceDeadline',
@@ -648,16 +651,13 @@ export class RoomHost {
 						const result = applyGameCommand(work, actor, command, this.catalog);
 						if (!result.ok) return Promise.resolve({ ok: false });
 						if (command.type === 'commitRound') preCommitRoundStates.push(work);
-						if (actor.seatColor) {
-							// The bot seat's reasoning log, in this same tick commit (botReasoning.ts).
-							let label: string;
-							try {
-								label = labelFor(command, work, actor.seatColor, this.catalog);
-							} catch {
-								label = command.type;
-							}
-							recordBotReasoning(result.state, work, actor.seatColor, { label, commandType: command.type });
-						}
+						// The seat history, in this same tick commit (seatHistoryRecord.ts).
+						recordStepHistory(result.state, work, {
+							seat: actor.seatColor ?? null,
+							command,
+							bot: {},
+							catalog: this.catalog
+						});
 						work = result.state;
 						stampPhaseDeadline(work);
 						applyNavLockDeadline(work);
@@ -689,8 +689,10 @@ export class RoomHost {
 					holdouts.length > 0 &&
 					!holdouts.some((seat) => !seatIsBot(work, seat, this.botMembers))
 				) {
+					const beforeAdvance = cloneState(work);
 					applyDeadlineAdvance(work, this.catalog);
 					stampPhaseDeadline(work);
+					recordStepHistory(work, beforeAdvance, { catalog: this.catalog });
 					events.push({
 						commandType: 'enforceDeadline',
 						payload: { type: 'enforceDeadline', fastForward: true },

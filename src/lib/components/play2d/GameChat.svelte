@@ -162,7 +162,7 @@
 							<span class="role">{message.authorRole}</span>
 							<time datetime={message.createdAt}>{formatTime(message)}</time>
 						</div>
-						<p>{message.body}</p>
+						<p data-selectable>{message.body}</p>
 					</article>
 				{/each}
 			{/if}

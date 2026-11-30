@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { AwakenCostSlot, AwakenDiscardRef, AwakenGrant, SpectatorProjection, SeatColor, NavigationDestination, PendingDecision, PlayerProjection } from '$lib/play/types';
+	import type { AwakenCostSlot, AwakenDiscardRef, SpectatorProjection, SeatColor, NavigationDestination, PendingDecision, PlayerProjection } from '$lib/play/types';
 	import { RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
 	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
@@ -11,7 +11,6 @@
 		isAbyssSummonRow,
 		locationCostRequiresSelection,
 		meaningFor,
-		originRuneOptions,
 		type LocationInteraction
 	} from '$lib/play/locationInteractions';
 	import { decisionPickerSpec } from '$lib/play/decisionPicker';
@@ -30,14 +29,15 @@
 	import CandidateRack from './takeover/CandidateRack.svelte';
 	import CommitBar from './takeover/CommitBar.svelte';
 	import type { MeterSlot, RackCandidate } from './takeover/types';
-	import MonsterRewardTakeover from './MonsterRewardTakeover.svelte';
+	import MonsterRewards from './MonsterRewards.svelte';
+	import AwakenRewardClaim from './AwakenRewardClaim.svelte';
 	import DecisionCard from './DecisionCard.svelte';
 	import ManualPromptCard from './ManualPromptCard.svelte';
 	import InfiltratorSwap from './InfiltratorSwap.svelte';
 	import AbyssStage, { type AbyssAction, type AbyssView, type KeepOptions } from './AbyssStage.svelte';
 	import EncounterStage from './EncounterStage.svelte';
 	import type { SeatAffordances } from '$lib/play/viewV2';
-	import { iconPoolUrl, RESOURCE_ICON_IDS } from './helpers';
+	import { iconPoolUrl } from './helpers';
 
 	export type ActiveAction = 'rest' | 'cultivate' | 'combat' | 'reward' | null;
 
@@ -60,6 +60,9 @@
 		/** While the reveal → realm-enter choreography is playing, keep the stage clear
 		 *  so the location interaction UI doesn't flash in before the zoom completes. */
 		holdRealmEntry?: boolean;
+		/** Another moment owns the centre (stagePriority.ts `stageMoment`): this stage stays
+		 *  mounted, so staged picks survive, but is not drawn or clickable. */
+		covered?: boolean;
 		/** The carousel card to render as the live "portal" (hover preview / locked pick). */
 		focusedDestination?: NavigationDestination | null;
 		onHoverDestination?: (destination: NavigationDestination | null) => void;
@@ -74,6 +77,8 @@
 		onDrawMonsterCards: (difficulty: 1 | 2 | 3, permanent?: boolean) => void | Promise<unknown>;
 		/** Claim monster-kill rewards (Arcane Abyss): picks = track indices. */
 		onClaimReward: (picks: number[], choices: number[]) => void;
+		/** The automatic claim of a no-choice reward failed: the rewards row offers a button. */
+		rewardClaimFailed?: boolean;
 		onSummon: (guid: string, replaceSlotIndex?: number) => void;
 		onDiscard: () => void;
 		/** Mystic: return the current draw and draw again (one-shot per summon). */
@@ -145,6 +150,7 @@
 		onExitConfirmed,
 		inRealm = false,
 		holdRealmEntry = false,
+		covered = false,
 		focusedDestination = null,
 		onHoverDestination,
 		onSelectDestination,
@@ -154,6 +160,7 @@
 		onKeepMonsterCard,
 		onDrawMonsterCards,
 		onClaimReward,
+		rewardClaimFailed = false,
 		onSummon,
 		onDiscard,
 		onRedraw,
@@ -222,94 +229,12 @@
 
 	// ── Benefits / Awakening / Cleanup action data ───────────────────────────
 	const awakenReward = $derived(myPlayer?.pendingAwakenReward ?? null);
-	const grants = $derived<AwakenGrant[]>(awakenReward?.grants ?? []);
-	const taintedGrant = $derived(grants.find((g) => g.kind === 'taintedChoice') ?? null);
-	const corruptGrant = $derived(grants.find((g) => g.kind === 'corruptChoice') ?? null);
-	const fallenGrant = $derived(grants.find((g) => g.kind === 'fallenChoice') ?? null);
-	const fixedGrants = $derived(
-		grants.filter((g) => g.kind === 'vp' || g.kind === 'attackDice' || g.kind === 'augment')
-	);
-	const runeChoices = $derived(
-		originRuneOptions().map((r) => ({
-			name: r.name,
-			icon: storageUrl(assets.matAssets.get(r.runeId)?.icon_path ?? null)
-		}))
-	);
-	function grantLabel(g: AwakenGrant): string {
-		if (g.kind === 'vp') return `Gain ${g.amount} Victory Point${g.amount === 1 ? '' : 's'}`;
-		if (g.kind === 'attackDice') {
-			const tier = g.tier.charAt(0).toUpperCase() + g.tier.slice(1);
-			return `Gain ${g.amount} ${tier} Attack die${g.amount === 1 ? '' : 's'}`;
-		}
-		if (g.kind === 'augment') return `Gain ${g.amount} Spirit Augment${g.amount === 1 ? '' : 's'}`;
-		return '';
-	}
-	// Tainted split: one heart↔die segment per unit (no ± arithmetic). Relic picks
-	// start EMPTY — claiming is disabled until every unit has an explicit choice,
-	// so a default relic is never silently taken.
-	let taintedSeg = $state<boolean[]>([]); // true = Potential, false = Enchanted Attack
-	let corruptSeg = $state<boolean[]>([]); // true = Potential, false = Rune
-	let corruptRunePicks = $state<(number | null)[]>([]);
-	let fallenSeg = $state<boolean[]>([]); // true = Potential, false = Augment
-	let hadAwakenReward = false;
-	$effect(() => {
-		const has = !!awakenReward;
-		if (has && !hadAwakenReward) {
-			taintedSeg = Array.from({ length: taintedGrant?.amount ?? 0 }, () => false);
-			corruptSeg = Array.from({ length: corruptGrant?.amount ?? 0 }, () => false);
-			corruptRunePicks = Array.from({ length: corruptGrant?.amount ?? 0 }, () => null);
-			fallenSeg = Array.from({ length: fallenGrant?.amount ?? 0 }, () => false);
-		}
-		hadAwakenReward = has;
-	});
-	const taintedMax = $derived(taintedGrant?.amount ?? 0);
-	const taintedPotentialClamped = $derived(taintedSeg.filter(Boolean).length);
-	const taintedEnchanted = $derived(taintedMax - taintedPotentialClamped);
-	// The dice of the Tainted reward are Basic.
-	const taintedDieName = 'Basic';
-	function toggleTaintedSeg(i: number) {
-		taintedSeg = taintedSeg.map((v, k) => (k === i ? !v : v));
-	}
-	function toggleCorruptSeg(i: number) {
-		corruptSeg = corruptSeg.map((v, k) => (k === i ? !v : v));
-	}
-	function pickCorruptRune(unit: number, choice: number) {
-		corruptRunePicks = corruptRunePicks.map((v, i) => (i === unit ? choice : v));
-	}
-	function toggleFallenSeg(i: number) {
-		fallenSeg = fallenSeg.map((v, k) => (k === i ? !v : v));
-	}
-	const corruptPicksComplete = $derived(
-		corruptRunePicks.every((pick, i) => corruptSeg[i] || pick !== null)
-	);
-	const potentialIcon = $derived(iconPoolUrl(assets.iconPool, RESOURCE_ICON_IDS.barrier));
 	function classIconFor(className: string): string | null {
 		for (const cls of assets.classTraits.values()) {
 			if (cls.name === className) return storageUrl(cls.icon_png ?? null);
 		}
 		return null;
 	}
-	function claimBenefits() {
-		if (busy || !corruptPicksComplete) return;
-		onClaimAwakenReward(
-			taintedPotentialClamped,
-			corruptSeg.filter(Boolean).length,
-			corruptRunePicks.filter((pick, i): pick is number => !corruptSeg[i] && pick !== null),
-			fallenSeg.filter(Boolean).length
-		);
-	}
-	const claimSummary = $derived.by(() => {
-		const parts: string[] = [];
-		if (taintedGrant) parts.push(`${taintedPotentialClamped} Max Barrier · ${taintedEnchanted} ${taintedDieName}`);
-		if (corruptGrant) {
-			parts.push(`${corruptSeg.filter(Boolean).length} Max Barrier · ${corruptSeg.filter((v) => !v).length} Runes`);
-		}
-		if (fallenGrant) {
-			parts.push(`${fallenSeg.filter(Boolean).length} Max Barrier · ${fallenSeg.filter((v) => !v).length} Augments`);
-		}
-		return parts.join(' — ') || null;
-	});
-
 	const awakeningChoices = $derived(myPlayer?.pendingDecisions ?? []);
 	// W2b: engine picker requirements (§5.4), keyed by decisionId — ship on the
 	// 'decision' pendingWork descriptor. That descriptor exists only in Awakening
@@ -952,6 +877,15 @@
 			(room.phase === 'location' || room.phase === 'encounter') &&
 			(myPlayer?.pendingDecisions?.length ?? 0) > 0
 	);
+	/** The pending monster reward asks the player something (one of several, or a rune). */
+	const rewardAsks = $derived.by(() => {
+		const resolved = seatAffordances?.pendingReward;
+		if (!pendingReward || !resolved) return false;
+		return (
+			(!!(resolved.chooseOne ?? pendingReward.chooseOne) && resolved.options.length > 1) ||
+			resolved.options.some((option) => option.effect === 'chooseRune')
+		);
+	});
 	const mainInstruction = $derived.by(() => {
 		if (holdRealmEntry) return '';
 		if (showNavBoard) {
@@ -971,8 +905,9 @@
 			// No large title over a spirit draw (Michael, 2026-11-28): the tray names the bag and
 			// says "Choose a spirit — N picks left" itself.
 			if (pendingDraw) return '';
-			if (activeAction === 'combat') return pendingReward ? 'Claim Rewards.' : 'Resolve Combat.';
-			if (pendingReward) return 'Claim Rewards.';
+			// A kill's rewards are gained on the fight screen; only a real choice gets a title.
+			if (activeAction === 'combat') return rewardAsks ? 'Choose a Reward.' : 'Resolve Combat.';
+			if (pendingReward) return rewardAsks ? 'Choose a Reward.' : 'Rewards.';
 			if (activeAction === 'rest' || activeAction === 'cultivate' || activeAction === 'reward') {
 				return 'Review Result.';
 			}
@@ -1003,7 +938,14 @@
 	});
 </script>
 
-<div class="stage" class:realm={inRealm} data-testid="main-stage" data-phase={room.phase}>
+<div
+	class="stage"
+	class:realm={inRealm}
+	class:covered
+	inert={covered}
+	data-testid="main-stage"
+	data-phase={room.phase}
+>
 	{#if inRealm}<div class="realm-veil" aria-hidden="true"></div>{/if}
 	<div
 		class="view"
@@ -1227,23 +1169,34 @@
 				{:else if activeAction === 'combat'}
 					<div class="combat-stage">
 						<CombatOverlay combats={room.combats} {mySeat} />
+						<!-- The kill's rewards, inline on the fight screen: gained at once when there is
+						     nothing to choose, one tap when there is (MonsterRewards). -->
+						<MonsterRewards
+							reward={pendingReward}
+							resolved={seatAffordances?.pendingReward ?? null}
+							{assets}
+							{busy}
+							claimFailed={rewardClaimFailed}
+							onClaim={onClaimReward}
+						/>
 						<button
 							type="button"
 							class="continue"
 							data-testid="combat-continue"
 							onclick={() => onContinue()}
 						>
-							{pendingReward ? 'Claim rewards' : 'Continue'}
+							Continue
 						</button>
 					</div>
 				{:else if pendingReward}
-					<!-- W2a: the loot moment as a stage takeover (medallion fan + pick meter). -->
-					<MonsterRewardTakeover
+					<!-- A reward still waiting away from the fight screen (a reload, or a class card
+					     answered first): the same inline row, by itself. -->
+					<MonsterRewards
 						reward={pendingReward}
 						resolved={seatAffordances?.pendingReward ?? null}
 						{assets}
-						accent={myAccent}
 						{busy}
+						claimFailed={rewardClaimFailed}
 						onClaim={onClaimReward}
 					/>
 				{:else if activeAction === 'rest' || activeAction === 'cultivate' || activeAction === 'reward'}
@@ -1344,133 +1297,9 @@
 				{/if}
 				{:else if room.phase === 'benefits'}
 					{#if awakenReward}
-						<!-- W1c benefits claim: grant cards at full stage width, a segmented
-						     heart↔die split (no ± arithmetic), and full-size relic racks. The
-						     commit bar claims everything at once. -->
-						<div class="claim-stage" data-testid="awaken-claim">
-							<div class="claim-scroll">
-								{#each fixedGrants as g (g.source + g.kind)}
-									{@const icon = classIconFor(g.source)}
-									<section class="grant-card">
-										<span class="grant-art">
-											{#if icon}<img src={icon} alt={g.source} />{:else}<span class="grant-fb">✦</span
-												>{/if}
-										</span>
-										<span class="grant-body">
-											<span class="grant-source">{g.source}</span>
-											<span class="grant-what">{grantLabel(g)}</span>
-											{#if g.kind === 'vp' && g.note}<span class="grant-note">{g.note}</span>{/if}
-										</span>
-									</section>
-								{/each}
-								{#if taintedGrant}
-									<section class="grant-card choice-card">
-										<span class="grant-art">
-											{#if classIconFor('Cursed Spirit')}<img
-													src={classIconFor('Cursed Spirit')}
-													alt="Cursed Spirit"
-												/>{:else}<span class="grant-fb">✦</span>{/if}
-										</span>
-										<span class="grant-body">
-											<span class="grant-source">Cursed Spirit · Tainted</span>
-											<span class="grant-what"
-												>Split {taintedMax} between Max Barrier and {taintedDieName} Attack — tap a token to
-												flip it.</span
-											>
-											<div class="tainted-row" role="group" aria-label="Split tainted units">
-												{#each taintedSeg as seg, i (i)}
-													<button
-														type="button"
-														class="tainted-seg"
-														class:potential={seg}
-														disabled={busy}
-														aria-label={seg ? `Max Barrier — tap for ${taintedDieName} Attack` : `${taintedDieName} Attack — tap for Max Barrier`}
-														data-testid={`tainted-seg-${i}`}
-														onclick={() => toggleTaintedSeg(i)}
-													>
-														{#if seg}
-															{#if potentialIcon}<img src={potentialIcon} alt="" />{:else}<span
-																	class="seg-glyph">♥</span
-																>{/if}
-															<span class="seg-label">Max Barrier</span>
-														{:else}
-															<span class="seg-die" aria-hidden="true"></span>
-															<span class="seg-label">Attack</span>
-														{/if}
-													</button>
-												{/each}
-											</div>
-											<span class="tainted-total">
-												<strong data-testid="claim-potential">{taintedPotentialClamped}</strong>
-												Max Barrier ·
-												<strong data-testid="claim-enchanted">{taintedEnchanted}</strong> {taintedDieName}
-												Attack
-											</span>
-										</span>
-									</section>
-								{/if}
-								{#if corruptGrant}
-									<section class="grant-card choice-card relic-card">
-										<span class="grant-art">
-											{#if classIconFor('Cursed Spirit')}<img
-													src={classIconFor('Cursed Spirit')}
-													alt="Cursed Spirit"
-												/>{:else}<span class="grant-fb">✦</span>{/if}
-										</span>
-										<span class="grant-body">
-											<span class="grant-source">Cursed Spirit · Corrupt</span>
-											<span class="grant-what"
-												>For each Cursed Spirit, choose 1 Max Barrier or 1 basic Rune.</span
-											>
-											<div class="relic-rows" data-testid="claim-corrupt-picks">
-												{#each corruptRunePicks as pick, unit (unit)}
-													<div class="relic-row" class:done={corruptSeg[unit] || pick !== null}>
-														<span class="relic-row-tag">{unit + 1}</span>
-														<button type="button" class="tainted-seg" class:potential={corruptSeg[unit]}
-															onclick={() => toggleCorruptSeg(unit)} disabled={busy}>
-															<span class="seg-label">{corruptSeg[unit] ? 'Max Barrier' : 'Rune'}</span>
-														</button>
-														{#if !corruptSeg[unit]}
-															<CandidateRack size="md" candidates={runeChoices.map((rc, ri) => ({
-																key: String(ri), label: rc.name, image: rc.icon, count: 1,
-																selected: pick === ri ? 1 : 0, eligible: true
-															}))} onTap={(key) => pickCorruptRune(unit, Number(key))} disabled={busy}
-																testidPrefix={`claim-rune-${unit}`} ariaLabel={`Choose rune ${unit + 1}`} />
-														{/if}
-													</div>
-												{/each}
-											</div>
-										</span>
-									</section>
-								{/if}
-								{#if fallenGrant}
-									<section class="grant-card choice-card">
-										<span class="grant-art"><span class="grant-fb">✦</span></span>
-										<span class="grant-body">
-											<span class="grant-source">Cursed Spirit · Fallen</span>
-											<span class="grant-what">For each Cursed Spirit, choose 1 Max Barrier or 1 Spirit Augment.</span>
-											<div class="tainted-row" role="group" aria-label="Split fallen units">
-												{#each fallenSeg as seg, i (i)}
-													<button type="button" class="tainted-seg" class:potential={seg} disabled={busy}
-														onclick={() => toggleFallenSeg(i)}>
-														<span class="seg-label">{seg ? 'Max Barrier' : 'Augment'}</span>
-													</button>
-												{/each}
-											</div>
-										</span>
-									</section>
-								{/if}
-							</div>
-							<CommitBar
-								summary={claimSummary}
-								warning={corruptGrant && !corruptPicksComplete ? 'Pick a rune for each Rune choice' : null}
-								confirmLabel="Claim rewards"
-								confirmDisabled={!corruptPicksComplete}
-								confirmTestid="awaken-claim-btn"
-								onConfirm={claimBenefits}
-								{busy}
-							/>
-						</div>
+						<!-- The Benefits claim, inline: one line per gain, the options of each Cursed
+						     Spirit side by side (AwakenRewardClaim). -->
+						<AwakenRewardClaim grants={awakenReward.grants} {assets} {busy} onClaim={onClaimAwakenReward} />
 					{/if}
 				{:else if room.phase === 'awakening'}
 				{#if awakeningChoices.length > 0 || pickingOffer || awakenOffers.length > 0 || awakenLocked.length > 0 || manualPrompts.length > 0}
@@ -1697,6 +1526,13 @@
 	   container — the location interaction menu's scroll region, and the navigator
 	   board whose compass-vs-cards decision measures the available area — get a
 	   stable size. */
+	/* Hidden under a moment: its looping animations rest too. */
+	.stage.covered :global(*) {
+		animation-play-state: paused !important;
+	}
+	.stage.covered {
+		visibility: hidden;
+	}
 	.view {
 		position: relative;
 		z-index: 1;
@@ -2080,224 +1916,6 @@
 		line-height: 1;
 		text-align: center;
 		color: var(--brand-amber-soft, #ffd56a);
-	}
-	/* ── W1c benefits claim: full-width grant cards + commit bar ─────────────── */
-	.claim-stage {
-		box-sizing: border-box;
-		display: flex;
-		flex-direction: column;
-		gap: clamp(0.6rem, 1.6vh, 1rem);
-		width: min(980px, 100%);
-		height: 100%;
-		min-height: 0;
-		padding: clamp(0.25rem, 1.2vh, 0.75rem) clamp(0.25rem, 1.6vw, 1rem)
-			clamp(0.35rem, 1.4vh, 0.9rem);
-	}
-	.claim-scroll {
-		flex: 1 1 auto;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		gap: clamp(0.55rem, 1.5vh, 0.9rem);
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		-webkit-overflow-scrolling: touch;
-	}
-	/* Center when short WITHOUT justify-content:center — that combination makes
-	   overflowing content unreachable above the scroll origin. */
-	.claim-scroll > :first-child {
-		margin-top: auto;
-	}
-	.claim-scroll > :last-child {
-		margin-bottom: auto;
-	}
-	.grant-card {
-		box-sizing: border-box;
-		display: flex;
-		align-items: center;
-		gap: clamp(0.7rem, 2vw, 1.1rem);
-		width: 100%;
-		padding: clamp(0.6rem, 1.6vh, 0.9rem) clamp(0.75rem, 2vw, 1.2rem);
-		border-radius: 16px;
-		border: 1px solid rgba(255, 255, 255, 0.13);
-		background: rgba(15, 10, 28, 0.32);
-		-webkit-backdrop-filter: blur(24px) saturate(1.3);
-		backdrop-filter: blur(24px) saturate(1.3);
-		box-shadow:
-			0 12px 32px rgba(0, 0, 0, 0.4),
-			inset 0 1px 0 rgba(255, 255, 255, 0.14);
-		text-align: left;
-	}
-	.grant-art {
-		flex: none;
-		width: clamp(3rem, 6vh, 4rem);
-		height: clamp(3rem, 6vh, 4rem);
-		display: grid;
-		place-items: center;
-	}
-	.grant-art img {
-		width: 100%;
-		height: 100%;
-		object-fit: contain;
-		filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
-	}
-	.grant-fb {
-		font-size: 1.4rem;
-		color: var(--color-fog, #8d8aa1);
-	}
-	.grant-body {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		min-width: 0;
-		flex: 1;
-	}
-	.grant-source {
-		font-family: var(--font-display);
-		font-size: 0.7rem;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff);
-	}
-	.grant-what {
-		font-size: clamp(0.9rem, 1.4vw, 1.05rem);
-		line-height: 1.35;
-		color: var(--color-bone, #efeaf7);
-	}
-	.grant-note {
-		font-size: 0.8rem;
-		font-style: italic;
-		color: var(--color-fog, #9a93b0);
-	}
-	.tainted-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		padding-top: 0.15rem;
-	}
-	.tainted-seg {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 0.22rem;
-		width: clamp(3.4rem, 7vh, 4.2rem);
-		height: clamp(3.4rem, 7vh, 4.2rem);
-		padding: 0.3rem;
-		border-radius: 12px;
-		border: 1.5px solid color-mix(in srgb, #4d8bf0 55%, transparent);
-		background: color-mix(in srgb, #4d8bf0 14%, rgba(8, 5, 16, 0.5));
-		cursor: pointer;
-		transition:
-			border-color 160ms ease,
-			background 160ms ease,
-			transform 160ms ease;
-	}
-	.tainted-seg.potential {
-		border-color: color-mix(in srgb, var(--brand-amber-soft, #ffd56a) 65%, transparent);
-		background: color-mix(in srgb, var(--brand-amber, #ffba3d) 14%, rgba(8, 5, 16, 0.5));
-	}
-	.tainted-seg:not(:disabled):hover {
-		transform: translateY(-2px);
-	}
-	.tainted-seg:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
-	.tainted-seg img {
-		width: 55%;
-		height: 55%;
-		object-fit: contain;
-	}
-	.seg-glyph {
-		font-size: 1.25rem;
-		color: var(--brand-amber-soft, #ffd56a);
-	}
-	/* Enchanted Attack die token — tier-colored gem. */
-	.seg-die {
-		width: 1.35rem;
-		height: 1.35rem;
-		border-radius: 4px;
-		transform: rotate(45deg);
-		background: linear-gradient(135deg, #7fb0ff 0%, #4d8bf0 55%, #2b5cc0 100%);
-		box-shadow:
-			0 0 10px rgba(77, 139, 240, 0.55),
-			inset 0 1px 1px rgba(255, 255, 255, 0.5);
-	}
-	.seg-label {
-		font-family: var(--font-display);
-		font-size: 0.52rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.78);
-	}
-	.tainted-total {
-		font-size: 0.88rem;
-		color: var(--color-bone, #efeaf7);
-	}
-	.tainted-total strong {
-		font-family: var(--font-display);
-		font-size: 1.05rem;
-		color: #fff;
-	}
-	.relic-rows {
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-		width: 100%;
-	}
-	.relic-row {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		padding: 0.3rem 0.4rem;
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.03);
-	}
-	.relic-row.done {
-		background: color-mix(in srgb, var(--brand-magenta, #ff2bc7) 7%, transparent);
-	}
-	.relic-row-tag {
-		flex: none;
-		width: 1.5rem;
-		height: 1.5rem;
-		display: grid;
-		place-items: center;
-		border-radius: 50%;
-		font-family: var(--font-display);
-		font-size: 0.72rem;
-		color: rgba(255, 255, 255, 0.75);
-		box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
-	}
-	.relic-row.done .relic-row-tag {
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		box-shadow: none;
-	}
-	.relic-row :global(.rack) {
-		justify-content: flex-start;
-	}
-	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-		.claim-stage {
-			padding: 0.2rem 0.3rem 0.3rem;
-			gap: 0.4rem;
-		}
-		.grant-card {
-			padding: 0.45rem 0.6rem;
-			gap: 0.55rem;
-			border-radius: 12px;
-		}
-		.grant-art {
-			width: 2.2rem;
-			height: 2.2rem;
-		}
-		.grant-what {
-			font-size: 0.78rem;
-		}
-		.tainted-seg {
-			width: 2.7rem;
-			height: 2.7rem;
-		}
 	}
 		.scene-prompt {
 			margin: 0;
@@ -2803,8 +2421,16 @@
 		max-height: 100%;
 		min-height: 0;
 	}
+	/* The fight panel gives way (it scrolls inside); the rewards row and Continue keep
+	   their height, so neither is ever squeezed onto the other. */
 	.combat-stage > :global([data-testid='combat-overlay']) {
 		flex: 0 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.combat-stage > :global([data-testid='monster-reward-menu']),
+	.combat-stage > .continue {
+		flex: 0 0 auto;
 	}
 	.continue {
 		padding: 10px 22px;

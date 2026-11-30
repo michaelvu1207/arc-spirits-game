@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { showsAugmentPlacement } from './stagePriority';
+	import { showsAugmentPlacement, stageMoment } from './stagePriority';
 	import { browser, dev } from '$app/environment';
 	import { sendPlayCommand, applyOptimistic, getPlayState, postPlayJson } from '$lib/stores/playStore.svelte';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -18,7 +18,13 @@
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
 	import type { NavigationPowerId } from '$lib/play/navigationPowers';
+	import {
+		navigationPowerAccess,
+		navigationPowerChoice,
+		type NavigationPowerFlow
+	} from '$lib/play/navigationPowerView';
 	import NavigationPowerPanel from './NavigationPowerPanel.svelte';
+	import NavigationPowerStage from './NavigationPowerStage.svelte';
 	import {
 		LOCATION_ACCENT,
 		getLocationConfig,
@@ -189,7 +195,8 @@
 			myPlayer?.pendingDraw ||
 			myPlayer?.pendingReward ||
 			(room.phase === 'cleanup' && myPlayer?.pendingCorruptionDiscard) ||
-			activeAction !== null
+			activeAction !== null ||
+			powerChoice !== null
 		) {
 			viewedSeat = null;
 		}
@@ -438,6 +445,39 @@
 		}
 	});
 
+	// ── Who owns the centre of the screen ───────────────────────────────────────
+	// A Power screen the player opened from the held-Powers list (trade, gain a Power). The
+	// game opens the others itself (a draft, an offer, a trade offer, a destination pick).
+	let powerFlow = $state<NavigationPowerFlow | null>(null);
+	const powerAccess = $derived(navigationPowerAccess(room, mySeat));
+	$effect(() => {
+		// The step moved on, or the trade/purchase is no longer possible: close the screen.
+		if (
+			(powerFlow === 'trade' && !powerAccess.tradeEnabled) ||
+			(powerFlow === 'acquire' && !powerAccess.canAcquire)
+		) {
+			powerFlow = null;
+		}
+	});
+	const powerChoice = $derived(
+		navigationPowerChoice(room, mySeat, { destination: pendingPowerDestination, flow: powerFlow })
+	);
+	function closePowerChoice() {
+		powerFlow = null;
+		pendingPowerDestination = null;
+	}
+	// The starting-spirits show, the destination reveal, the dive into the realm and a Power
+	// choice each take the whole centre. ONE owns it at a time and the others wait their turn
+	// (stagePriority.ts) — none is drawn on top of another.
+	const moment = $derived(
+		stageMoment({
+			startCutscene: showStartCutscene && !!myPlayer,
+			destinationReveal: revealSeq === 'reveal' || forceDestinationReveal,
+			realmEnter: revealSeq === 'enter' && !!enteredRealm,
+			powerChoice: powerChoice !== null
+		})
+	);
+
 	let prevPhase = '';
 	let prevRound = -1;
 	let prevReveal = false;
@@ -581,6 +621,7 @@
 			navOpen &&
 			!!navSceneControls &&
 			!flyMode &&
+			moment === null &&
 			!settingsOpen &&
 			!infoOpen &&
 			!bagOpen &&
@@ -701,6 +742,10 @@
 		if (!isMobile || !pagerEl) return;
 		pagerEl.scrollTo({ left: i * pagerEl.clientWidth, behavior: 'smooth' });
 	}
+	// On a phone the centre is its own swipe page: bring it forward when a choice opens there.
+	$effect(() => {
+		if (moment === 'powerChoice') goToPage(STAGE_PAGE);
+	});
 
 	async function runAction(label: string, work: () => Promise<unknown>) {
 		pendingAction = label;
@@ -870,14 +915,73 @@
 			playSfx('reward-pick');
 			pulseHaptic('success');
 			await sendPlayCommand({ type: 'resolveMonsterReward', picks, choices });
-			activeAction = triggersDraw ? null : 'reward';
+			rewardClaimFailed = false;
+			// On the fight screen the rewards row already shows what was gained: stay there.
+			// A summon reward goes to the draw; a claim made elsewhere shows its result.
+			activeAction = triggersDraw ? null : activeAction === 'combat' ? 'combat' : 'reward';
 		} catch (err) {
+			// Another tab of this seat may have claimed first: then there is nothing left to
+			// take and nothing went wrong.
+			if (!myPlayer?.pendingReward) return;
+			rewardClaimFailed = true;
 			pulseHaptic('error');
 			actionError = err instanceof Error ? err.message : 'Action failed.';
 		} finally {
 			pendingAction = null;
 		}
 	}
+
+	// ── A kill with nothing to choose gives its rewards at once ──────────────────
+	// A kill grants every reward on the card (owner rule, 2026-11-03). Only two rewards ask
+	// the player anything: the permanent monster (one reward of its card) and an "any rune".
+	// Every other kill is claimed here with no screen and no button (Michael, 2026-11-29).
+	// A class card still to answer (Falconer doubles the claim) comes first.
+	let rewardClaimFailed = $state(false);
+	let rewardAutoClaimed = false;
+	const rewardNeedsChoice = $derived.by(() => {
+		const pending = myPlayer?.pendingReward;
+		if (!pending) return false;
+		const options = buildMonsterRewards(pending.rewardTrack);
+		return (
+			(!!pending.chooseOne && options.length > 1) ||
+			options.some((option) => option.effect.type === 'chooseRune')
+		);
+	});
+	$effect(() => {
+		const pending = myPlayer?.pendingReward;
+		if (!pending) {
+			rewardAutoClaimed = false;
+			rewardClaimFailed = false;
+			return;
+		}
+		if (
+			rewardAutoClaimed ||
+			busy ||
+			rewardNeedsChoice ||
+			// Not while something else owns the centre (a reveal, a Power choice) or a forced
+			// discard is owed: the rewards are taken where the player can see them arrive.
+			moment !== null ||
+			!!myPlayer?.pendingCorruptionDiscard ||
+			room.phase !== 'location' ||
+			(myPlayer?.pendingDecisions?.length ?? 0) > 0
+		) {
+			return;
+		}
+		const options = buildMonsterRewards(pending.rewardTrack);
+		// A summon reward opens a spirit draw, which takes the stage: it waits for Continue,
+		// so the fight is read first. The row on the fight screen already lists it.
+		const opensDraw = options.some(
+			(option) =>
+				option.effect.type === 'action' &&
+				(option.effect.action === 'spiritWorldSummon' || option.effect.action === 'abyssSummon')
+		);
+		if (opensDraw && activeAction === 'combat') return;
+		rewardAutoClaimed = true;
+		void claimReward(
+			options.map((option) => option.index),
+			[]
+		);
+	});
 
 	function continueAction() {
 		// Dismissing a group-Encounter combat: remember it so the auto-surface effect
@@ -1114,17 +1218,20 @@
 				room.phase === 'cleanup' ||
 				room.phase === 'encounter')
 	);
+	// A decision is being staged in the centre (a payment takeover, a Power choice): the pass
+	// control parks until it is finished or cancelled.
+	const stageDeciding = $derived(stageTakeoverOpen || moment === 'powerChoice');
 	// The RULES verdict comes from the engine when available (F3: the client no
 	// longer re-derives phase legality and misses cases like a location-phase
 	// corruption discard). Without affordances, keep the legacy client guess.
 	const canPassTurn = $derived(
-		passViewGates && !stageTakeoverOpen && (myAffordances ? myAffordances.canPass : true)
+		passViewGates && !stageDeciding && (myAffordances ? myAffordances.canPass : true)
 	);
 	// Why the pass control is parked (spec §5.4 passBlockedReason once the engine
 	// ships it; the takeover reason is client view-state).
 	const passBlockedReason = $derived.by(() => {
 		if (!passViewGates) return null;
-		if (stageTakeoverOpen) return 'Finish or cancel the current action';
+		if (stageDeciding) return 'Finish or cancel the current action';
 		if (myAffordances && !myAffordances.canPass) {
 			return myAffordances.passBlockedReason ?? myAffordances.pendingWork[0]?.label ?? null;
 		}
@@ -1495,16 +1602,7 @@
 			     rune/relic carry slots sit as a row directly above it. -->
 			<div class="trait-col">
 				<div class="trait-center">
-					<NavigationPowerPanel
-						{room}
-						{mySeat}
-						{busy}
-						destination={pendingPowerDestination}
-						error={actionError}
-						onCommit={commitNavigationPower}
-						onCancel={() => (pendingPowerDestination = null)}
-						onCommand={(command) => send('power', command)}
-					/>
+					<NavigationPowerPanel {room} {mySeat} {busy} onOpen={(flow) => (powerFlow = flow)} />
 					{#if traitPlayer}
 						<div class="rune-row" data-testid="player-runes">
 							<MatSlots player={traitPlayer} {assets} orientation="row" />
@@ -1545,6 +1643,7 @@
 							onExitConfirmed={() => send('unlock', { type: 'unlockNavigation' })}
 							{inRealm}
 							holdRealmEntry={navView === 'reveal' || navView === 'enter'}
+							covered={moment === 'powerChoice'}
 							focusedDestination={browseFocus}
 							onHoverDestination={(d) => {
 								if (d && d !== hoveredDestination) playSfx('nav-hover', { volume: 0.4 });
@@ -1556,6 +1655,7 @@
 							onKeepMonsterCard={keepMonsterCard}
 							onDrawMonsterCards={drawMonsterCards}
 							onClaimReward={claimReward}
+							{rewardClaimFailed}
 							onSummon={summonDraw}
 							onDiscard={discardDraws}
 							onRedraw={redrawDraws}
@@ -1577,6 +1677,23 @@
 							seatAffordances={myAffordances}
 							onTakeoverOpenChange={(open) => (stageTakeoverOpen = open)}
 						/>
+					{/if}
+					{#if moment === 'powerChoice' && powerChoice}
+						<!-- A Power choice owns the centre: the stage under it stays mounted (its
+						     staged picks survive) but is not drawn until the choice is answered. -->
+						<div class="stage-moment" data-testid="stage-moment-power">
+							<NavigationPowerStage
+								kind={powerChoice}
+								{room}
+								{mySeat}
+								{busy}
+								destination={pendingPowerDestination}
+								error={actionError}
+								onCommit={commitNavigationPower}
+								onCancel={closePowerChoice}
+								onCommand={(command) => send('power', command)}
+							/>
+						</div>
 					{/if}
 				</div>
 				<!-- Pass-turn: the single per-phase "I'm done" control, in the stage footer.
@@ -1654,7 +1771,7 @@
 
 	<!-- ── "Entering the realm" flourish: iris sweep + title over the dolly-in ──
 	     Stage 'enter' of the choreography — runs only after the reveal is dismissed. -->
-	{#if revealSeq === 'enter' && enteredRealm}
+	{#if moment === 'realmEnter'}
 		{@const enterAccent = LOCATION_ACCENT[enteredRealm as NavigationDestination] ?? '#8d8aa1'}
 		<!-- Portal dive: a world-filled circle blooms from the navigator's centre out to
 		     fill the screen — "jumping into the hole" of the world you locked in. A dark
@@ -1681,7 +1798,7 @@
 	<!-- ── Destination reveal: who went where. Its own beat, right after the
 	     confirmation panel; rendered from a frozen occupancy snapshot so it can't
 	     blank, and on close it hands off to the realm-enter zoom. ── -->
-	{#if revealSeq === 'reveal' || forceDestinationReveal}
+	{#if moment === 'destinationReveal'}
 		<DestinationReveal
 			{room}
 			{assets}
@@ -1692,7 +1809,7 @@
 		/>
 	{/if}
 
-	{#if showStartCutscene && myPlayer}
+	{#if moment === 'startCutscene' && myPlayer}
 		<GameStartCutscene
 			spirits={myPlayer.spirits}
 			{spiritImages}
@@ -1708,16 +1825,21 @@
 		<BagViewer {room} {spiritImages} onClose={() => (bagOpen = false)} />
 	{/if}
 	{#if !e2eMode && room.status === 'active' && mySeat}
-		<GuidedCoach
-			phase={room.phase}
-			mode={room.mode ?? 'casual'}
-			pendingKind={guidePendingKind}
-			{lockedDestination}
-			destination={myPlayer?.navigationDestination ?? null}
-		/>
+		<!-- The guide stays mounted (it remembers the steps it has shown) but steps aside
+		     while a moment owns the centre: on a small screen it would sit on top of it. -->
+		<div class="coach-host" class:held={moment !== null}>
+			<GuidedCoach
+				phase={room.phase}
+				mode={room.mode ?? 'casual'}
+				pendingKind={guidePendingKind}
+				{lockedDestination}
+				destination={myPlayer?.navigationDestination ?? null}
+			/>
+		</div>
 	{/if}
 
-	{#if actionError}<div class="error">{actionError}</div>{/if}
+	<!-- A Power choice shows its own error, in the stage. -->
+	{#if actionError && moment !== 'powerChoice'}<div class="error">{actionError}</div>{/if}
 	{#if room.status === 'finished'}
 		<PostGameView {room} {mySeat} {assets} {spiritImages} />
 	{/if}
@@ -2127,6 +2249,7 @@
 		pointer-events: none;
 	}
 	.stage-main {
+		position: relative;
 		flex: 1 1 auto;
 		min-height: 0;
 		overflow: hidden;
@@ -2136,6 +2259,24 @@
 		align-items: center;
 		justify-content: center;
 		pointer-events: none;
+	}
+	.coach-host {
+		display: contents;
+	}
+	.coach-host.held {
+		visibility: hidden;
+	}
+	/* A moment that owns the centre (a Power choice): it fills the stage area and nothing
+	   else — never the whole screen. */
+	.stage-moment {
+		position: absolute;
+		inset: 0;
+		z-index: 4;
+		display: flex;
+		justify-content: center;
+		box-sizing: border-box;
+		padding-top: var(--stage-instruction-top, 0.75rem);
+		pointer-events: auto;
 	}
 	.stage-main :global(.board) {
 		width: 100%;

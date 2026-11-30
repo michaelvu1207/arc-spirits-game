@@ -98,7 +98,7 @@ export const PLAYER_COMMANDS: ReadonlySet<string> = new Set([
 	'infiltratorSwap',
 	'placeAugmentOnSpirit',
 	'discardUnplacedAugments',
-	// Public "I am reading this bot's reasoning" marks: no game effect (botReasoning.ts).
+	// Public "I am reading this bot's reasoning" marks: no game effect (seatHistory.ts).
 	'openReasoning',
 	'closeReasoning'
 ]);

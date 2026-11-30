@@ -66,8 +66,17 @@ import {
 	type RoomVisibility
 } from './roomAdmission';
 import { admitCommand, httpIntegrityToolsAllowed } from './commandPolicy';
-import { isReasoningPresenceCommand, recordBotReasoning, visibleReasoning, type SeatReasoning } from '../botReasoning';
-import { labelFor } from '../agents/labels';
+import { isReasoningPresenceCommand, visibleHistory, type SeatHistory } from '../seatHistory';
+import { recordStepHistory } from '../seatHistoryRecord';
+import {
+	answerSeatRequest,
+	liveSeatRequests,
+	requestSeat,
+	seatPresence,
+	takebackRefusalMessage,
+	type PresenceMember as SeatPresenceMember,
+	type TakebackOutcome
+} from '../seatPresence';
 import { createWsTicket, sweepWsTickets, type WsTicketRole } from './wsTickets';
 
 const HISTORY_SCHEMA = 'arc_spirits_game';
@@ -260,16 +269,60 @@ export async function loadBotMembers(sessionId: string): Promise<Map<string, str
 	return out;
 }
 
-async function attachBotSeatFlags(
+/** The member facts a room view needs: who is a bot, and when each was last heard from. */
+async function loadSeatMembers(
+	sessionId: string
+): Promise<{ id: string; is_bot: boolean; bot_profile: string | null; last_seen_at: string; display_name: string }[]> {
+	const { data, error } = await getPlayAdmin()
+		.from(PLAY_TABLES.MEMBERS)
+		.select('id, is_bot, bot_profile, last_seen_at, display_name')
+		.eq('session_id', sessionId);
+	if (error) throw kitError(500, `Failed to load session members: ${error.message}`);
+	return (data as { id: string; is_bot: boolean; bot_profile: string | null; last_seen_at: string; display_name: string }[] | null) ?? [];
+}
+const toPresenceMembers = (rows: { id: string; is_bot: boolean; last_seen_at: string }[]): SeatPresenceMember[] =>
+	rows.map((row) => ({ id: row.id, isBot: row.is_bot, lastSeenAt: Date.parse(row.last_seen_at) || 0 }));
+
+/**
+ * Stamp what only the member rows know onto a projection: which seats are bots, and (in an
+ * active game) which players are away and who asks for an away seat (seatPresence.ts). One
+ * query; never stored, never hashed. `viewerMemberId` is counted as present: a view is being
+ * built for them right now.
+ */
+async function attachSeatFlags(
 	sessionId: string,
-	projection: SpectatorProjection
+	projection: SpectatorProjection,
+	state: PublicGameState,
+	viewerMemberId: string | null
 ): Promise<SpectatorProjection> {
-	const botMembers = await loadBotMembers(sessionId);
+	const rows = await loadSeatMembers(sessionId);
+	const byId = new Map(rows.map((row) => [row.id, row]));
 	for (const seat of SEAT_COLORS) {
-		const memberId = projection.seats[seat]?.memberId;
-		projection.seats[seat].isBot = memberId != null && botMembers.has(memberId);
-		projection.seats[seat].isAi =
-			memberId != null && botMembers.has(memberId) && isAiBotProfile(botMembers.get(memberId));
+		const row = byId.get(projection.seats[seat]?.memberId ?? '');
+		const isBot = !!row?.is_bot;
+		projection.seats[seat].isBot = isBot;
+		projection.seats[seat].isAi = isBot && isAiBotProfile(row?.bot_profile ?? null);
+	}
+	if (state.status === 'active') {
+		const now = Date.now();
+		const members = toPresenceMembers(rows).map((member) =>
+			member.id === viewerMemberId ? { ...member, lastSeenAt: now } : member
+		);
+		const presence = seatPresence(state, members, now);
+		for (const seat of Object.keys(presence) as SeatColor[]) {
+			const mark = presence[seat]!;
+			if (!mark.away) continue;
+			projection.seats[seat].away = true;
+			projection.seats[seat].awaySeconds = mark.awaySeconds;
+			if (mark.canTakeBack) projection.seats[seat].canTakeBack = true;
+		}
+		const requests = liveSeatRequests(state, presence, now);
+		const shown: NonNullable<SpectatorProjection['seatRequests']> = {};
+		for (const seat of Object.keys(requests) as SeatColor[]) {
+			const request = requests[seat]!;
+			shown[seat] = { displayName: request.displayName, mine: request.memberId === viewerMemberId };
+		}
+		if (Object.keys(shown).length) projection.seatRequests = shown;
 	}
 	return projection;
 }
@@ -670,10 +723,14 @@ async function maybeEnforceDeadline(session: PlaySessionRow): Promise<PlaySessio
 		});
 	}
 
+	// The deadline advance changes `state` in place: keep what it was, for the seat history.
+	const before = structuredClone(state);
 	const outcome = resolvePassedDeadline(state, catalog, Date.now(), botSeats);
 	// On a backstop advance the phase changed and phaseDeadline was nulled — re-stamp the new
 	// phase against the server clock. An extension already re-stamped phaseDeadline itself.
 	if (outcome === 'advanced') stampPhaseDeadline(state);
+	// What the timer's advance gave or cost each seat (seatHistoryRecord.ts), in this same write.
+	recordStepHistory(state, before, { catalog });
 
 	const persisted = await persistSessionUpdate({
 		session,
@@ -2048,9 +2105,11 @@ export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): P
 		? { role: 'spectator' as const, seatColor: null, displayName: member.display_name }
 		: viewerForMember(state, member);
 	const projection = stampRoomMeta(
-		await attachBotSeatFlags(
+		await attachSeatFlags(
 			session.id,
-			buildSessionProjection(state, viewerContext)
+			buildSessionProjection(state, viewerContext),
+			state,
+			member?.id ?? null
 		),
 		session
 	);
@@ -2066,15 +2125,16 @@ export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): P
 }
 
 /**
- * One seat's bot reasoning as anyone who may view the room may read it now (members and,
- * for a public room, spectators). Read-only and light: no deadline or close hooks (the room
- * view poll runs those). Secret Navigation entries are withheld here, on the server.
+ * One seat's history as the viewer may read it now (members and, for a public room,
+ * spectators). Read-only and light: no deadline or close hooks (the room view poll runs
+ * those). Secret Navigation entries and private Power choices are withheld here, on the
+ * server, from everyone but the seat itself.
  */
-export async function loadSeatReasoning(
+export async function loadSeatHistory(
 	roomCode: string,
 	seat: SeatColor,
 	viewer: RoomViewer = {}
-): Promise<SeatReasoning> {
+): Promise<SeatHistory> {
 	const session = await getSessionByRoomCode(roomCode);
 	if (!session) throw kitError(404, 'Room not found.');
 	const rawMember = viewer.trustedMemberId
@@ -2086,7 +2146,65 @@ export async function loadSeatReasoning(
 	if (!canViewRoom(admissionFacts(session), member != null)) {
 		throw kitError(404, 'Room not found.');
 	}
-	return visibleReasoning(asState(session), seat);
+	// A seat reads its own history whole (its own secret and private choices included). The
+	// state, not the member row, says who holds a seat.
+	const state = asState(session);
+	const viewerSeat = member
+		? (state.activeSeats.find((s) => state.seats[s]?.memberId === member.id) ?? null)
+		: null;
+	return visibleHistory(state, seat, viewerSeat);
+}
+
+/** Not a rule of the game: the ledger entry of a seat changing hands (seatPresence.ts). */
+const seatTakebackCommand = (step: 'request' | 'allow' | 'refuse', seat: SeatColor) =>
+	({ type: 'seatTakeback', step, seat }) as unknown as GameCommand;
+
+/**
+ * Ask for (`allow` undefined) or answer (`allow` true/false) a take-back of `seat`, as the
+ * validated account `userId`. The rules are in seatPresence.ts; this supplies the server clock
+ * and the member rows, and saves the result through the same commit as every command (revision
+ * check, ledger, member mirrors). Casual games only: a ranked seat is handed to a server bot.
+ */
+export async function seatTakeback(params: {
+	roomCode: string;
+	userId: string;
+	seat: SeatColor;
+	allow?: boolean;
+}): Promise<{ status: 'taken' | 'asked' | 'refused'; view: RoomView }> {
+	const roomCode = normalizeRoomCode(params.roomCode);
+	for (let attempt = 0; attempt < 3; attempt += 1) {
+		const session = await getSessionByRoomCode(roomCode);
+		if (!session) throw kitError(404, 'Room not found.');
+		if (session.mode === 'ranked') throw kitError(409, 'A ranked seat cannot be taken back.');
+		const member = await getViewerMemberBySessionAndUser(session.id, params.userId);
+		if (!member || member.is_bot) throw kitError(403, 'Join the room first.');
+		await updateLastSeen(member.id);
+		const state = asState(session);
+		const now = Date.now();
+		const members = toPresenceMembers(await loadSeatMembers(session.id)).map((row) =>
+			row.id === member.id ? { ...row, lastSeenAt: now } : row
+		);
+		const outcome: TakebackOutcome =
+			params.allow === undefined
+				? requestSeat(state, members, { memberId: member.id, displayName: member.display_name }, params.seat, now)
+				: answerSeatRequest(state, members, member.id, params.seat, params.allow, now);
+		if (!outcome.ok) throw kitError(409, takebackRefusalMessage(outcome.reason));
+		const persisted = await persistSessionUpdate({
+			session,
+			nextState: outcome.state,
+			actorMemberId: member.id,
+			command: seatTakebackCommand(
+				params.allow === undefined ? 'request' : params.allow ? 'allow' : 'refuse',
+				params.seat
+			)
+		});
+		// A write landed first: decide again on the fresh state.
+		if (!persisted) continue;
+		// The mirrors (role, seat_color) follow the state; make sure they did before answering.
+		if (outcome.status === 'taken') await syncMemberMirrors(session.id, outcome.state);
+		return { status: outcome.status, view: await viewForMemberAndState(persisted, outcome.state, member) };
+	}
+	throw kitError(409, 'The game moved on. Try again.');
 }
 
 function normalizeChatBody(body: unknown): string {
@@ -2420,12 +2538,12 @@ export async function runRoomCommand(params: {
 	 */
 	requireRevision?: number | null;
 	/**
-	 * Server-internal (bot driver, /api/ai/act): record this command in the acting seat's
-	 * reasoning log (botReasoning.ts) inside the SAME commit — no second write, no extra
-	 * revision. `label` defaults to labelFor (the seat's own wording); `reason` is the AI
-	 * seat's untrusted text (cleaned and capped); `auto` marks a built-in fallback move.
+	 * Server-internal (bot driver, /api/ai/act): the command is a bot seat's. Every command of
+	 * a bot is listed in its history (seatHistory.ts), with `reason`, the AI seat's untrusted
+	 * text (cleaned and capped); `auto` marks a built-in fallback move. A player's commands are
+	 * listed without this.
 	 */
-	reasoning?: { label?: string; reason?: unknown; auto?: boolean } | null;
+	reasoning?: { reason?: unknown; auto?: boolean } | null;
 }): Promise<RoomView> {
 	const roomCode = normalizeRoomCode(params.roomCode);
 	// Wire callers (userId) pass through the deny-by-default admission policy below;
@@ -2573,21 +2691,15 @@ export async function runRoomCommand(params: {
 			// (restored if a seat backs out). Drives the navigation reveal via enforcement.
 			applyNavLockDeadline(next);
 		}
-		if (params.reasoning && !isWire && actor.seatColor) {
-			const seat = actor.seatColor;
-			let label = params.reasoning.label;
-			if (!label) {
-				try {
-					label = labelFor(params.command, state, seat, catalog);
-				} catch {
-					label = params.command.type;
-				}
-			}
-			recordBotReasoning(next, state, seat, {
-				label,
-				reason: params.reasoning.reason,
-				auto: params.reasoning.auto,
-				commandType: params.command.type
+		// The seat history (seatHistoryRecord.ts): what this step did and gave, for every seat,
+		// inside this SAME commit: no second write, no extra revision. Only the server's own
+		// bot driver may attach a reason; a wire caller cannot.
+		if (!isReasoningPresenceCommand(params.command)) {
+			recordStepHistory(next, state, {
+				seat: actor.seatColor ?? null,
+				command: params.command,
+				bot: params.reasoning && !isWire ? params.reasoning : null,
+				catalog
 			});
 		}
 
@@ -2638,14 +2750,16 @@ async function viewForMemberAndState(
 	const updatedRole: MemberRole =
 		member.role === 'host' ? 'host' : occupiedSeat ? 'player' : 'spectator';
 	const projection = stampRoomMeta(
-		await attachBotSeatFlags(
+		await attachSeatFlags(
 			session.id,
 			buildSessionProjection(state, {
 				role: updatedRole,
 				// State is the sole seat authority — no stale member.seat_color fallback.
 				seatColor: occupiedSeat,
 				displayName: member.display_name
-			})
+			}),
+			state,
+			member.id
 		),
 		session
 	);

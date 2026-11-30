@@ -4,7 +4,7 @@ import { env } from '$env/dynamic/public';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '$lib/supabase';
 import type { RoomView } from '$lib/play/server/service';
-import type { SeatReasoning } from '$lib/play/botReasoning';
+import type { SeatHistory } from '$lib/play/seatHistory';
 import { isStaleRoomUpdate } from '$lib/play/roomView';
 import { reconcile } from '$lib/play/reconcile';
 import { apiUrl, isCrossOrigin } from '$lib/play/apiBase';
@@ -1157,6 +1157,26 @@ export async function claimSeat(seatColor: SeatColor) {
 	return view;
 }
 
+/**
+ * Ask for an away player's seat (`allow` left out), or allow / refuse the open request for
+ * it (seatPresence.ts). Returns what happened: the seat is ours now, a player must allow it
+ * first, or the request was refused.
+ */
+export async function seatTakeback(
+	seatColor: SeatColor,
+	allow?: boolean
+): Promise<'taken' | 'asked' | 'refused'> {
+	if (!room) throw new Error('No room is loaded.');
+	const token = roomOpToken();
+	const result = await postPlayJson<{ status: 'taken' | 'asked' | 'refused'; view: RoomView }>(
+		`/api/play/sessions/${encodeURIComponent(room.roomCode)}/seat-takeback`,
+		allow === undefined ? { seat: seatColor } : { seat: seatColor, allow }
+	);
+	if (staleRoomOp(token)) throw supersededError();
+	setRoomView(result.view);
+	return result.status;
+}
+
 export async function startPlayGame() {
 	if (!room) throw new Error('No room is loaded.');
 	const token = roomOpToken();
@@ -1199,17 +1219,17 @@ export async function sendPlayCommand(command: GameCommand): Promise<RoomView> {
 }
 
 /**
- * One bot seat's reasoning log (newest first; secret Navigation entries withheld by the
- * server until the reveal). Read-only: never touches the room store.
+ * One seat's history (newest first; secret Navigation entries withheld by the server until
+ * the reveal). Read-only: never touches the room store.
  */
-export async function fetchSeatReasoning(
+export async function fetchSeatHistory(
 	roomCode: string,
 	seat: SeatColor,
 	opts: { signal?: AbortSignal } = {}
-): Promise<SeatReasoning> {
+): Promise<SeatHistory> {
 	const response = await fetch(
 		apiUrl(
-			`/api/play/sessions/${encodeURIComponent(roomCode)}/reasoning?seat=${encodeURIComponent(seat)}`
+			`/api/play/sessions/${encodeURIComponent(roomCode)}/history?seat=${encodeURIComponent(seat)}`
 		),
 		{
 			headers: playGetHeaders(roomCode),
@@ -1218,12 +1238,12 @@ export async function fetchSeatReasoning(
 		}
 	);
 	const payload = (await response.json().catch(() => null)) as
-		| SeatReasoning
+		| SeatHistory
 		| { message?: string }
 		| null;
 	if (!response.ok || !payload || !('entries' in payload)) {
 		const message = payload && 'message' in payload ? payload.message : null;
-		throw new Error(message || `Failed to load the reasoning (status ${response.status})`);
+		throw new Error(message || `Failed to load the history (status ${response.status})`);
 	}
 	return payload;
 }

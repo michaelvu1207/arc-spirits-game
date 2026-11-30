@@ -18,3 +18,28 @@ export function showsAugmentPlacement(input: StagePriorityInput): boolean {
 	if (input.activeAction === 'combat' || input.unplacedAugments <= 0) return false;
 	return !(input.phase === 'awakening' && input.pendingDecisions > 0);
 }
+
+/**
+ * The moments that take the whole centre of the screen, in the order they are shown.
+ * Only ONE owns the centre at a time; a later one waits until the earlier one is done.
+ *
+ * Michael, 2026-11-29: at game start the "Choose a Power" box was drawn on top of the
+ * starting-spirits show. Each of these was its own floating layer with its own show rule,
+ * so nothing decided whose turn it was. Every such moment is listed here, and the board
+ * asks this one function which to draw.
+ */
+export const STAGE_MOMENTS = [
+	'startCutscene',
+	'destinationReveal',
+	'realmEnter',
+	'powerChoice'
+] as const;
+export type StageMoment = (typeof STAGE_MOMENTS)[number];
+
+/** Which moments want the centre now. */
+export type StageMomentInput = Record<StageMoment, boolean>;
+
+/** The one moment that owns the centre now, or null when the normal stage shows. */
+export function stageMoment(input: StageMomentInput): StageMoment | null {
+	return STAGE_MOMENTS.find((moment) => input[moment]) ?? null;
+}

@@ -1151,6 +1151,45 @@ samp {
 }
 
 /* ==========================================================================
+   The game is a touch surface (a /play screen sets html.immersive-play while shown)
+   ==========================================================================
+   A finger only taps, presses or swipes game things. The browser's own reactions
+   are switched off HERE, once, for the whole game; components do not repeat them.
+   The reactions CSS cannot stop (long-press menu, dragging a picture, pinch zoom)
+   are stopped in src/lib/play/touchSurface.ts. See docs/play-stage-rules.md §7. */
+html.immersive-play {
+	/* No rubber-band scroll or pull-to-refresh; text keeps its size when the device turns. */
+	overscroll-behavior: none;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+html.immersive-play body {
+	overscroll-behavior: none;
+	/* No text selection, no magnifier, no long-press callout, no grey tap flash. */
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+/* A finger pans a list and nothing else: no pinch zoom, no double-tap zoom. Low specificity
+   on purpose: the board itself asks for `touch-action: none`, and a list for `pan-y`. */
+:where(html.immersive-play) body {
+	touch-action: pan-x pan-y;
+}
+/* Pictures are part of the board: they cannot be dragged out or saved by a long press. */
+html.immersive-play :is(img, svg, canvas, video, a) {
+	-webkit-user-drag: none;
+	-webkit-touch-callout: none;
+}
+/* Text fields work as usual, and so does anything the player is meant to copy. */
+html.immersive-play
+	:is(input, textarea, select, [contenteditable]:not([contenteditable='false']), [data-selectable]) {
+	-webkit-user-select: text;
+	user-select: text;
+	-webkit-touch-callout: default;
+}
+
+/* ==========================================================================
    Mobile / touch performance
    ========================================================================== */
 

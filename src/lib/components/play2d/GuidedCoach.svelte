@@ -67,9 +67,9 @@
 			uncertain: 'Uncertain: what a redraw or later bag draw will reveal.'
 		};
 		if (pendingKind === 'reward') return {
-			title: 'Claim the recorded reward', recommendation: 'Stage every required reward and rune sub-choice, inspect the summary, then claim.',
-			why: 'The server will not choose a required reward for you.',
-			certain: 'Certain: the claim preview lists the exact selected reward indexes.',
+			title: 'Your rewards', recommendation: 'A kill gives every reward on the card, and they are yours at once. Tap a reward or a rune only when the row asks you to choose.',
+			why: 'Only a real choice waits for you.',
+			certain: 'Certain: the row shows exactly what the kill gives.',
 			uncertain: 'Uncertain: downstream draws or future opponents’ choices.'
 		};
 		switch (phase) {

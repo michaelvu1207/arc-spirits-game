@@ -10,9 +10,11 @@
 	import GuardianPicker from '$lib/components/play2d/GuardianPicker.svelte';
 	import GameChat from '$lib/components/play2d/GameChat.svelte';
 	import RotateGate from '$lib/components/play2d/RotateGate.svelte';
+	import SeatTakeback from '$lib/components/play2d/SeatTakeback.svelte';
 	import ConnectionStatus from '$lib/components/ConnectionStatus.svelte';
 	import { PLAYER_ACCENT } from '$lib/components/play2d/helpers';
 	import { requestWakeLock, releaseWakeLock } from '$lib/play/wakeLock';
+	import { installScrollLock } from '$lib/play/touchSurface';
 	import {
 		getAssetState,
 		preloadAssetImages,
@@ -22,6 +24,7 @@
 	import { stopMenu, playMenuSfx, primeMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import {
 		claimSeat,
+		seatTakeback,
 		getPlayState,
 		hydratePlayRoom,
 		joinPlayRoom,
@@ -392,86 +395,6 @@
 		return () => document.body.classList.remove('pregame-overlay-open');
 	});
 
-	const IMMERSIVE_SCROLL_ISLAND_SELECTOR = [
-		'.trait-host .traits',
-		'.players-col',
-		'.int-scroll',
-		'.combat-action-lane',
-		'.legend-body',
-		'.tip.touch',
-		'.panel',
-		'.grid',
-		'.body'
-	].join(',');
-
-	function installImmersiveInputGuard() {
-		let lastTouchY = 0;
-		const isImmersive = () => document.documentElement.classList.contains('immersive-play');
-		const isEditable = (target: EventTarget | null) => {
-			if (!(target instanceof HTMLElement)) return false;
-			return !!target.closest('input, textarea, select, [contenteditable="true"]');
-		};
-		const scrollIslandFor = (target: EventTarget | null): HTMLElement | null => {
-			let el = target instanceof Element ? target : null;
-			while (el && el !== document.documentElement) {
-				if (el instanceof HTMLElement && el.matches(IMMERSIVE_SCROLL_ISLAND_SELECTOR)) {
-					if (el.scrollHeight > el.clientHeight + 1) return el;
-				}
-				el = el.parentElement;
-			}
-			return null;
-		};
-		const canScrollY = (el: HTMLElement, fingerDeltaY: number) => {
-			if (Math.abs(fingerDeltaY) < 0.5) return true;
-			if (fingerDeltaY > 0) return el.scrollTop > 0;
-			return el.scrollTop + el.clientHeight < el.scrollHeight - 1;
-		};
-		const prevent = (event: Event) => {
-			if (isImmersive()) event.preventDefault();
-		};
-		const onTouchStart = (event: TouchEvent) => {
-			if (!isImmersive()) return;
-			if (event.touches.length > 1) {
-				event.preventDefault();
-				return;
-			}
-			lastTouchY = event.touches[0]?.clientY ?? 0;
-		};
-		const onTouchMove = (event: TouchEvent) => {
-			if (!isImmersive()) return;
-			if (event.touches.length > 1) {
-				event.preventDefault();
-				return;
-			}
-			if (isEditable(event.target)) return;
-			const currentY = event.touches[0]?.clientY ?? lastTouchY;
-			const deltaY = currentY - lastTouchY;
-			lastTouchY = currentY;
-			const island = scrollIslandFor(event.target);
-			if (island && canScrollY(island, deltaY)) return;
-			event.preventDefault();
-		};
-		const onWheel = (event: WheelEvent) => {
-			if (isImmersive() && event.ctrlKey) event.preventDefault();
-		};
-
-		document.addEventListener('touchstart', onTouchStart, { passive: false });
-		document.addEventListener('touchmove', onTouchMove, { passive: false });
-		document.addEventListener('gesturestart', prevent, { passive: false });
-		document.addEventListener('gesturechange', prevent, { passive: false });
-		document.addEventListener('gestureend', prevent, { passive: false });
-		window.addEventListener('wheel', onWheel, { passive: false });
-
-		return () => {
-			document.removeEventListener('touchstart', onTouchStart);
-			document.removeEventListener('touchmove', onTouchMove);
-			document.removeEventListener('gesturestart', prevent);
-			document.removeEventListener('gesturechange', prevent);
-			document.removeEventListener('gestureend', prevent);
-			window.removeEventListener('wheel', onWheel);
-		};
-	}
-
 	onMount(() => {
 		const params = new URLSearchParams(location.search);
 		const isE2E = params.has('e2e');
@@ -490,11 +413,7 @@
 			if (!roomCode) {
 				routeError = 'Missing room code.';
 			} else {
-				void loadPlayRoom(roomCode).catch((err) => {
-					if (targetedCode === roomCode) {
-						routeError = err instanceof Error ? err.message : 'Failed to load room.';
-					}
-				});
+				void openRoom(roomCode);
 			}
 		}
 
@@ -522,7 +441,7 @@
 			document.documentElement.classList.add('immersive-play');
 			document.body.classList.add('immersive-play');
 			window.scrollTo(0, 0);
-			removeImmersiveInputGuard = installImmersiveInputGuard();
+			removeImmersiveInputGuard = installScrollLock();
 			const tickBots = () => {
 				const roomCode = room?.roomCode;
 				if (!roomCode) return;
@@ -661,6 +580,8 @@
 	function lobbySfx(node: HTMLElement) {
 		let last: Element | null = null;
 		const over = (e: Event) => {
+			// A finger does not hover: without this a tap played the hover sound and the click.
+			if ((e as PointerEvent).pointerType !== 'mouse') return;
 			const btn = (e.target as Element)?.closest?.('button, a');
 			if (!btn || (btn as HTMLButtonElement).disabled) {
 				last = null;
@@ -686,6 +607,113 @@
 		};
 	}
 
+	// ── Opening the room: never a dead end ────────────────────────────────────
+	// A dropped connection or a slow answer used to leave "Opening room" up for good, or an
+	// error card with no way forward (Michael, 2026-11-29: "the game wouldn't open from his
+	// browser again"). A load that does not answer in time is tried again, and both the wait and
+	// the error offer "Try again".
+	const OPEN_TIMEOUT_MS = 12_000;
+	const OPEN_ATTEMPTS = 3;
+	let opening = $state(false);
+	let openSlow = $state(false);
+	let openRun = 0;
+	async function openRoom(roomCode: string) {
+		const run = ++openRun;
+		routeError = null;
+		opening = true;
+		openSlow = false;
+		let lastError: unknown = null;
+		for (let attempt = 0; attempt < OPEN_ATTEMPTS; attempt++) {
+			const abort = new AbortController();
+			const timer = setTimeout(() => {
+				openSlow = true;
+				abort.abort();
+			}, OPEN_TIMEOUT_MS);
+			try {
+				await loadPlayRoom(roomCode, { signal: abort.signal });
+				if (run === openRun) opening = false;
+				return;
+			} catch (err) {
+				lastError = abort.signal.aborted ? new Error('The server did not answer in time.') : err;
+			} finally {
+				clearTimeout(timer);
+			}
+			if (run !== openRun || targetedCode !== roomCode) return;
+			// A room that does not exist, or that this browser may not see, will not appear by waiting.
+			if (lastError instanceof Error && /status (403|404)/.test(lastError.message)) break;
+			await pause(900 * (attempt + 1));
+			if (run !== openRun || targetedCode !== roomCode) return;
+		}
+		opening = false;
+		const message = lastError instanceof Error ? lastError.message : 'Failed to load room.';
+		routeError = /status 404/.test(message)
+			? 'This room does not exist, or it is private and this browser is not one of its players.'
+			: `${message} Check your connection and try again.`;
+	}
+	function retryOpen() {
+		if (routeCode) void openRoom(routeCode);
+	}
+
+	// ── Taking back a seat in a running game (SeatTakeback.svelte, seatPresence.ts) ──
+	let takebackBusy = $state(false);
+	let takebackError = $state<string | null>(null);
+	async function askForSeat(seat: SeatColor) {
+		const code = room?.roomCode;
+		if (!code || takebackBusy) return;
+		takebackBusy = true;
+		takebackError = null;
+		try {
+			// A new browser is nobody yet: make it a guest and a member of this room first. The
+			// name is the one it used before, or the seat's own name (it is the same person).
+			if (!isMember) {
+				let saved = '';
+				try {
+					saved = localStorage.getItem(NAME_KEY) ?? '';
+				} catch {
+					/* storage blocked */
+				}
+				const name = (accountName ?? auth.displayName ?? saved) || room?.seats[seat]?.displayName || 'Player';
+				const player = await auth.resolvePlayIdentity(name);
+				await tick();
+				await pause(0);
+				for (let attempt = 0; ; attempt++) {
+					try {
+						await joinPlayRoom(code, player);
+						break;
+					} catch (err) {
+						if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
+						await pause(400);
+					}
+				}
+			}
+			for (let attempt = 0; ; attempt++) {
+				try {
+					await seatTakeback(seat);
+					break;
+				} catch (err) {
+					if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
+					await pause(400);
+				}
+			}
+		} catch (err) {
+			takebackError = err instanceof Error ? err.message : 'Could not take the seat.';
+		} finally {
+			takebackBusy = false;
+		}
+	}
+	async function answerSeat(seat: SeatColor, allow: boolean) {
+		if (takebackBusy) return;
+		takebackBusy = true;
+		takebackError = null;
+		try {
+			await seatTakeback(seat, allow);
+		} catch (err) {
+			takebackError = err instanceof Error ? err.message : 'Could not answer the request.';
+		} finally {
+			takebackBusy = false;
+		}
+	}
+
 	async function leaveRoom() {
 		// Give up my seat (if I hold one) so it frees up, then exit to the play home.
 		if (member?.seatColor) {
@@ -709,7 +737,8 @@
 			<div class="closed">
 				<span class="kicker"><span class="kn">RM</span><span class="kl"></span> Error</span>
 				<h1 class="closed-title brand-flame-text">Room unavailable</h1>
-				<p class="closed-sub">{routeError}</p>
+				<p class="closed-sub" data-testid="room-error">{routeError}</p>
+				<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}>Try again</button>
 				<button type="button" class="closed-btn" onclick={() => goto('/play')}>
 					<span class="arrow" aria-hidden="true">←</span> Back to Servers
 				</button>
@@ -720,7 +749,12 @@
 			<div class="closed">
 				<span class="kicker"><span class="kn">RM</span><span class="kl"></span> Loading</span>
 				<h1 class="closed-title brand-flame-text">Opening room</h1>
-				<p class="closed-sub">Loading the live room state.</p>
+				<p class="closed-sub">
+					{openSlow ? 'This is taking longer than it should. Still trying…' : 'Loading the live room state.'}
+				</p>
+				{#if openSlow}
+					<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}>Try again</button>
+				{/if}
 			</div>
 		</MenuShell>
 	{:else if isClosed}
@@ -1112,6 +1146,14 @@
 				<AssetLoadingScreen progress={assetState.imageProgress} dataReady={assetState.isLoaded} />
 			{:else}
 				<GameBoard2D {room} {member} assets={assetState} />
+				<SeatTakeback
+					{room}
+					{mySeat}
+					busy={takebackBusy}
+					error={takebackError}
+					onAsk={askForSeat}
+					onAnswer={answerSeat}
+				/>
 			{/if}
 		</div>
 		<!-- The board is landscape-only; pre-game screens are portrait-capable. -->

@@ -1,11 +1,15 @@
 /**
- * The bot reasoning log and the public "who is reading it" marks.
+ * Each seat's history, and the public "who is reading a bot's reasons" marks.
  *
- * Every action a bot seat commits (an AI seat's answer with its reason, or a built-in bot's
- * command without one) is appended to `state.botReasoning[seat]` IN THE SAME COMMIT as the
- * action (service.ts runRoomCommand `reasoning`). The log is never part of the room
- * projection; the reasoning route serves one seat at a time through {@link visibleReasoning},
- * which holds back entries made during a secret Navigation choice until that round's reveal.
+ * Michael, 2026-11-29: "rename this to a history tab where for the bots it happens to show
+ * reasoning but for other players it shows the actions and choices/benefits they got".
+ * Every step that is saved appends, for each seat it touched, one entry to
+ * `state.seatHistory[seat]` IN THE SAME COMMIT (seatHistoryRecord.ts recordStepHistory): what
+ * the seat did in a few words, what it publicly gained or lost, and for an AI seat its reason.
+ * The log is never part of the room projection; the history route serves one seat at a time
+ * through {@link visibleHistory}, which holds back entries made during a secret Navigation
+ * choice until that round's reveal. A seat reads its own history whole; everyone else reads
+ * the same public version of it.
  *
  * Reading is public: `openReasoning` / `closeReasoning` set or clear the reader's mark in
  * `state.reasoningReaders`, and {@link activeReaders} (projected to every viewer) keeps only
@@ -14,8 +18,9 @@
  */
 import {
 	SEAT_COLORS,
-	type BotReasoningEntry,
+	type SeatHistoryEntry,
 	type CommandResult,
+	type GamePhase,
 	type GameActor,
 	type GameCommand,
 	type PublicGameState,
@@ -23,11 +28,14 @@ import {
 } from './types';
 
 /** Entries kept per seat (oldest dropped first). */
-export const BOT_REASONING_CAP = 40;
+export const SEAT_HISTORY_CAP = 80;
+/** Longest stored gain line, in characters, and the most lines one entry keeps. */
+export const HISTORY_GAIN_MAX = 60;
+export const HISTORY_GAINS_PER_ENTRY = 8;
 /** Longest stored reason, in characters. */
 export const BOT_REASON_MAX = 400;
 /** Longest stored label, in characters. */
-export const BOT_LABEL_MAX = 200;
+export const HISTORY_LABEL_MAX = 200;
 
 /** Commands about a seat's private Navigation Powers (the cards, offers and trade proposals are
  *  private in the projection; publicLabelFor tells nothing of them either). */
@@ -57,6 +65,11 @@ export function cleanBotText(value: unknown, max: number): string | undefined {
 	return text;
 }
 
+/** `seat`'s stored entries, oldest first (a game begun before the rename keeps its log). */
+export function seatLog(state: PublicGameState, seat: SeatColor): SeatHistoryEntry[] {
+	return state.seatHistory?.[seat] ?? state.botReasoning?.[seat] ?? [];
+}
+
 /** True while the Navigation choice of the current round is still secret. */
 export function navigationIsSecret(state: Pick<PublicGameState, 'status' | 'phase' | 'revealedDestinations'>): boolean {
 	return state.status === 'active' && state.phase === 'navigation' && !state.revealedDestinations;
@@ -66,52 +79,76 @@ export function navigationIsSecret(state: Pick<PublicGameState, 'status' | 'phas
  * Append one entry for `seat` to `state` (mutates; call on the state about to be committed).
  * `before` is the state the action was decided on: its round, phase and revision are recorded.
  */
-export function recordBotReasoning(
+export function recordSeatHistory(
 	state: PublicGameState,
 	before: Pick<PublicGameState, 'round' | 'phase' | 'revision' | 'status' | 'revealedDestinations'>,
 	seat: SeatColor,
-	input: { label: string; reason?: unknown; auto?: boolean; commandType?: string }
-): BotReasoningEntry {
-	const entry: BotReasoningEntry = {
+	input: {
+		label: string;
+		reason?: unknown;
+		auto?: boolean;
+		commandType?: string;
+		gains?: string[];
+		/** The phase the entry belongs to, when it is not the one the step began in. */
+		phase?: GamePhase;
+	}
+): SeatHistoryEntry {
+	const entry: SeatHistoryEntry = {
 		round: before.round,
-		phase: before.phase,
-		label: cleanBotText(input.label, BOT_LABEL_MAX) ?? '(an action)',
+		phase: input.phase ?? before.phase,
+		label: cleanBotText(input.label, HISTORY_LABEL_MAX) ?? '(an action)',
 		revision: before.revision
 	};
+	const gains = (input.gains ?? [])
+		.map((gain) => cleanBotText(gain, HISTORY_GAIN_MAX))
+		.filter((gain): gain is string => !!gain)
+		.slice(0, HISTORY_GAINS_PER_ENTRY);
+	if (gains.length) entry.gains = gains;
+	if (input.commandType) entry.kind = input.commandType;
 	const reason = cleanBotText(input.reason, BOT_REASON_MAX);
 	if (reason) entry.reason = reason;
 	if (navigationIsSecret(before)) entry.secret = true;
 	if (input.commandType && PRIVATE_COMMANDS.has(input.commandType)) entry.private = true;
 	if (input.auto) entry.auto = true;
-	const log = { ...(state.botReasoning ?? {}) };
-	log[seat] = [...(log[seat] ?? []), entry].slice(-BOT_REASONING_CAP);
-	state.botReasoning = log;
+	const log = { ...(state.seatHistory ?? state.botReasoning ?? {}) };
+	log[seat] = [...(log[seat] ?? []), entry].slice(-SEAT_HISTORY_CAP);
+	state.seatHistory = log;
+	delete state.botReasoning;
 	return entry;
 }
 
 /** Whether `entry` must be withheld from every reader of `state` now. */
-export function reasoningEntryHidden(entry: BotReasoningEntry, state: PublicGameState): boolean {
+export function historyEntryHidden(entry: SeatHistoryEntry, state: PublicGameState): boolean {
 	return entry.secret === true && entry.round === state.round && navigationIsSecret(state);
 }
 
-export interface SeatReasoning {
+export interface SeatHistory {
 	seat: SeatColor;
 	revision: number;
 	round: number;
 	/** Readable entries, newest first. */
-	entries: BotReasoningEntry[];
+	entries: SeatHistoryEntry[];
 	/** Entries of this round's secret Navigation choice, shown after the reveal. */
 	hiddenCount: number;
 }
 
-/** What anyone may read of `seat`'s log in `state` now (the server-side secrecy rule). */
-export function visibleReasoning(state: PublicGameState, seat: SeatColor): SeatReasoning {
-	const all = state.botReasoning?.[seat] ?? [];
-	const entries: BotReasoningEntry[] = [];
+/**
+ * What `viewerSeat` may read of `seat`'s log in `state` now (the server-side secrecy rule).
+ * The seat itself reads everything it did; anyone else (another seat, a spectator) does not
+ * see a secret Navigation choice before the reveal, nor a private Power choice before the end.
+ */
+export function visibleHistory(
+	state: PublicGameState,
+	seat: SeatColor,
+	viewerSeat: SeatColor | null = null
+): SeatHistory {
+	const all = seatLog(state, seat);
+	const entries: SeatHistoryEntry[] = [];
 	let hiddenCount = 0;
-	const redact = state.status === 'active';
+	const own = viewerSeat === seat;
+	const redact = state.status === 'active' && !own;
 	for (const entry of all) {
-		if (reasoningEntryHidden(entry, state)) hiddenCount += 1;
+		if (!own && historyEntryHidden(entry, state)) hiddenCount += 1;
 		else if (entry.private && redact) {
 			const { reason: _reason, ...rest } = entry;
 			entries.push({ ...rest, label: PRIVATE_ENTRY_LABEL, redacted: true });

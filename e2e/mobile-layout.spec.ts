@@ -437,25 +437,16 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 		);
 
 		await host.getByTestId('monster-hand-0').click({ force: true });
-		const combatTarget = await waitForAnyVisible(host, ['combat-overlay', 'monster-reward-menu']);
-		await expectMobileLayoutClear(
-			host,
-			`arcane abyss ${combatTarget}`,
-			combatTarget === 'combat-overlay' ? ['combat-overlay', 'combat-continue'] : [combatTarget]
-		);
-
-		if (combatTarget === 'combat-overlay') {
-			await host.getByTestId('combat-continue').click({ force: true });
-			await waitForAnyVisible(host, ['monster-reward-menu', 'abyss-stage', 'stage-waiting']);
-		}
-		if (await hasVisibleTestId(host, 'monster-reward-menu')) {
-			await expectMobileLayoutClear(host, 'monster reward controls', [
-				'monster-reward-menu',
-				'reward-grid',
-				'reward-pick-count',
-				'reward-claim'
-			]);
-		}
+		// The fight screen carries the kill's rewards inline (no separate reward page).
+		await waitForAnyVisible(host, ['combat-overlay']);
+		const rewardsShown = await hasVisibleTestId(host, 'monster-reward-menu');
+		await expectMobileLayoutClear(host, 'arcane abyss combat-overlay', [
+			'combat-overlay',
+			...(rewardsShown ? ['monster-reward-menu', 'reward-grid'] : []),
+			'combat-continue'
+		]);
+		await host.getByTestId('combat-continue').click({ force: true });
+		await waitForAnyVisible(host, ['monster-reward-menu', 'abyss-stage', 'stage-waiting', 'draw-tray']);
 	});
 
 	test('start cutscene stays uncropped in iPhone landscape', async () => {

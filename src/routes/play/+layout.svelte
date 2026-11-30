@@ -1,7 +1,8 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import SplatBackground from '$lib/components/play2d/SplatBackground.svelte';
 	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
+	import { installTouchSurface } from '$lib/play/touchSurface';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -9,6 +10,10 @@
 
 	// The Arcane Abyss world that sits behind every /play screen.
 	const SPLAT_SRC = '/splats/abyssal-portal.spz';
+
+	// Every /play screen is a touch surface: no long-press menu, no picture drag, no pinch
+	// zoom. Installed once here, for all of them (the CSS half is in routes/layout.css).
+	onMount(() => installTouchSurface());
 </script>
 
 <!--

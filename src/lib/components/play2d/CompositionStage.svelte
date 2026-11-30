@@ -16,16 +16,7 @@
 	import { TIER_COLOR } from './takeover/DieGem.svelte';
 	import HexGrid from '$lib/components/HexGrid.svelte';
 	import MonsterCard from './MonsterCard.svelte';
-	import { onDestroy } from 'svelte';
-	import { browser } from '$app/environment';
-	import { PHASE_LABELS } from '$lib/play/viewV2';
-	import type { BotReasoningEntry } from '$lib/play/types';
-	import type { SeatReasoning } from '$lib/play/botReasoning';
-	import {
-		fetchSeatReasoning,
-		sendPlayCommand,
-		sendPlayCommandKeepalive
-	} from '$lib/stores/playStore.svelte';
+	import SeatHistoryPanel from './SeatHistoryPanel.svelte';
 
 	interface Props {
 		room: SpectatorProjection;
@@ -259,231 +250,57 @@
 		return text;
 	});
 
-	// ── Bot reasoning tab ──────────────────────────────────────────────────────
-	// A bot seat (AI or built-in) gets a second tab with what it did each turn and why. Reading
-	// is public: a seated reader is announced to the room (openReasoning / closeReasoning, no
-	// game effect); spectators read without a mark. The log comes from its own route, fetched
-	// while the tab is open and again whenever the room revision changes.
-	const viewedIsBot = $derived(room.seats[viewedSeat]?.isBot === true);
-	const viewedIsAi = $derived(room.seats[viewedSeat]?.isAi === true);
-	let tab = $state<'board' | 'reasoning'>('board');
+	// ── Board · History tabs ───────────────────────────────────────────────────
+	// Every seat has a second tab: what it did each round and what it gained (SeatHistoryPanel;
+	// a bot's lines carry its reasons). A newly viewed seat opens on its board.
+	let tab = $state<'board' | 'history'>('board');
 	let tabSeat = $state<SeatColor | null>(null);
 	$effect(() => {
-		// A new seat opens on its board; a human seat has no tabs at all.
 		if (tabSeat !== viewedSeat) {
 			tabSeat = viewedSeat;
 			tab = 'board';
 		}
-		if (!viewedIsBot && tab !== 'board') tab = 'board';
 	});
-	const reasoningOpen = $derived(tab === 'reasoning' && viewedIsBot);
-
-	let reasoning = $state<SeatReasoning | null>(null);
-	let reasoningError = $state<string | null>(null);
-	let reasoningKey = '';
-	let reasoningInFlight = false;
-	let reasoningAgain = false;
-	async function loadReasoning(roomCode: string, seat: SeatColor) {
-		if (reasoningInFlight) {
-			reasoningAgain = true;
-			return;
-		}
-		reasoningInFlight = true;
-		try {
-			const next = await fetchSeatReasoning(roomCode, seat);
-			if (next.seat === viewedSeat) {
-				reasoning = next;
-				reasoningError = null;
-			}
-		} catch (err) {
-			reasoningError = err instanceof Error ? err.message : 'Could not load the reasoning.';
-		} finally {
-			reasoningInFlight = false;
-			if (reasoningAgain) {
-				reasoningAgain = false;
-				if (reasoningOpen) void loadReasoning(room.roomCode, viewedSeat);
-			}
-		}
-	}
-	$effect(() => {
-		if (!browser || !reasoningOpen) return;
-		const key = `${room.roomCode}:${viewedSeat}:${room.revision}`;
-		if (key === reasoningKey) return;
-		if (reasoning && reasoning.seat !== viewedSeat) reasoning = null;
-		reasoningKey = key;
-		void loadReasoning(room.roomCode, viewedSeat);
-	});
-
-	// Entries grouped by round (newest round first, entries newest first).
-	const reasoningRounds = $derived.by(() => {
-		const groups: { round: number; entries: BotReasoningEntry[] }[] = [];
-		for (const entry of reasoning?.seat === viewedSeat ? reasoning.entries : []) {
-			const last = groups.at(-1);
-			if (last && last.round === entry.round) last.entries.push(entry);
-			else groups.push({ round: entry.round, entries: [entry] });
-		}
-		return groups;
-	});
-	const hiddenCount = $derived(reasoning?.seat === viewedSeat ? reasoning.hiddenCount : 0);
-	const hasWrittenReasons = $derived(
-		reasoning?.seat === viewedSeat && reasoning.entries.some((e) => !!e.reason)
-	);
-	function phaseName(phase: string): string {
-		return (PHASE_LABELS as Record<string, string>)[phase] ?? phase;
-	}
-
-	// Who reads this bot's reasoning now (public, from the room projection).
-	const readers = $derived(
+	const historyOpen = $derived(tab === 'history');
+	// Who reads this bot's history now (public, from the room projection): the eye on the tab.
+	const readerNames = $derived(
 		(Object.entries(room.reasoningReaders ?? {}) as [SeatColor, SeatColor][])
 			.filter(([, target]) => target === viewedSeat)
-			.map(([reader]) => reader)
+			.map(([reader]) => (reader === mySeat ? 'you' : (room.seats[reader]?.displayName ?? reader)))
 	);
-	const otherReaderNames = $derived(
-		readers.filter((r) => r !== mySeat).map((r) => room.seats[r]?.displayName ?? r)
-	);
-	const iAmReading = $derived(!!mySeat && readers.includes(mySeat));
-	function listNames(names: string[]): string {
-		if (names.length <= 1) return names[0] ?? '';
-		return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-	}
-
-	// Announce / withdraw this seat's mark. The server drops marks at each new round and when
-	// the game ends; while the tab stays open the mark is announced again (once per round).
-	let pageVisible = $state(!browser || document.visibilityState !== 'hidden');
-	let announcedKey = '';
-	let markedRoom: string | null = null;
-	const wantMark = $derived(
-		reasoningOpen && pageVisible && !!mySeat && mySeat !== viewedSeat && room.status === 'active'
-	);
-	$effect(() => {
-		if (!browser) return;
-		if (wantMark) {
-			if (room.reasoningReaders?.[mySeat!] === viewedSeat) {
-				markedRoom = room.roomCode;
-				return;
-			}
-			const key = `${room.roomCode}:${viewedSeat}:${room.round}`;
-			if (key === announcedKey) return;
-			announcedKey = key;
-			markedRoom = room.roomCode;
-			void sendPlayCommand({ type: 'openReasoning', seatColor: viewedSeat }).catch(() => {});
-		} else {
-			withdrawMark();
-		}
-	});
-	function withdrawMark() {
-		announcedKey = '';
-		if (!markedRoom) return;
-		const code = markedRoom;
-		markedRoom = null;
-		sendPlayCommandKeepalive(code, { type: 'closeReasoning' });
-	}
-	function onVisibility() {
-		pageVisible = document.visibilityState !== 'hidden';
-	}
-	$effect(() => {
-		if (!browser) return;
-		document.addEventListener('visibilitychange', onVisibility);
-		window.addEventListener('pagehide', withdrawMark);
-		return () => {
-			document.removeEventListener('visibilitychange', onVisibility);
-			window.removeEventListener('pagehide', withdrawMark);
-		};
-	});
-	onDestroy(() => {
-		if (browser) withdrawMark();
-	});
 </script>
 
-<div class="composition" class:with-tabs={viewedIsBot} style="--accent: {accent}" data-testid="composition-stage" data-seat={viewedSeat} bind:this={compositionEl}>
-	{#if viewedIsBot}
-		<div class="stage-tabs" role="tablist" aria-label="Bot player view">
-			<button
-				type="button"
-				class="stage-tab"
-				class:active={tab === 'board'}
-				role="tab"
-				aria-selected={tab === 'board'}
-				data-testid="board-tab"
-				onclick={() => (tab = 'board')}
-			>Board</button>
-			<button
-				type="button"
-				class="stage-tab"
-				class:active={tab === 'reasoning'}
-				role="tab"
-				aria-selected={tab === 'reasoning'}
-				data-testid="reasoning-tab"
-				onclick={() => (tab = 'reasoning')}
-			>
-				Reasoning
-				{#if readers.length > 0}
-					<span class="tab-eye" title={`Being read by ${listNames(readers.map((r) => (r === mySeat ? 'you' : (room.seats[r]?.displayName ?? r))))}`} aria-label="Someone is reading this">
-						<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"/></svg>
-					</span>
-				{/if}
-			</button>
-		</div>
-	{/if}
-
-	{#if reasoningOpen}
-		<section class="reasoning" data-testid="reasoning-panel" aria-label="Bot reasoning">
-			<div class="rs-readers" class:on={readers.length > 0} data-testid="reasoning-readers" aria-live="polite">
-				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"/></svg>
-				<span>
-					{#if iAmReading && otherReaderNames.length > 0}
-						You and {listNames(otherReaderNames)} are reading this; the other players can see that.
-					{:else if iAmReading}
-						You are reading this; the other players can see that.
-					{:else if otherReaderNames.length > 0}
-						{listNames(otherReaderNames)} {otherReaderNames.length === 1 ? 'is' : 'are'} reading this.
-					{:else if mySeat && room.status === 'active'}
-						Opening this tab tells the other players you are reading it.
-					{:else if !mySeat}
-						Public: you read as a spectator, without a mark.
-					{:else}
-						Nobody is reading this now.
-					{/if}
+<div class="composition" style="--accent: {accent}" data-testid="composition-stage" data-seat={viewedSeat} bind:this={compositionEl}>
+	<div class="stage-tabs" role="tablist" aria-label="Player view">
+		<button
+			type="button"
+			class="stage-tab"
+			class:active={tab === 'board'}
+			role="tab"
+			aria-selected={tab === 'board'}
+			data-testid="board-tab"
+			onclick={() => (tab = 'board')}
+		>Board</button>
+		<button
+			type="button"
+			class="stage-tab"
+			class:active={tab === 'history'}
+			role="tab"
+			aria-selected={tab === 'history'}
+			data-testid="history-tab"
+			onclick={() => (tab = 'history')}
+		>
+			History
+			{#if readerNames.length > 0}
+				<span class="tab-eye" title={`Being read by ${readerNames.join(', ')}`} aria-label="Someone is reading this">
+					<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2.3a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z"/></svg>
 				</span>
-			</div>
+			{/if}
+		</button>
+	</div>
 
-			<div class="rs-list" data-testid="reasoning-list">
-				{#if reasoning?.seat === viewedSeat && !viewedIsAi && reasoning.entries.length > 0 && !hasWrittenReasons}
-					<p class="rs-note">This is a built-in bot: it writes no reasoning. Its actions are listed below.</p>
-				{/if}
-				{#if hiddenCount > 0}
-					<p class="rs-note rs-hidden" data-testid="reasoning-hidden">
-						{hiddenCount} choice{hiddenCount === 1 ? '' : 's'} of this round {hiddenCount === 1 ? 'is' : 'are'} shown after the destinations are revealed.
-					</p>
-				{/if}
-				{#if !reasoning || reasoning.seat !== viewedSeat}
-					<p class="rs-empty">{reasoningError ?? 'Loading…'}</p>
-				{:else if reasoningRounds.length === 0 && hiddenCount === 0}
-					<p class="rs-empty" data-testid="reasoning-empty">No turns yet.</p>
-				{:else}
-					{#each reasoningRounds as group (group.round)}
-						<div class="rs-round">
-							<h4 class="rs-round-title">Round {group.round}</h4>
-							<ol class="rs-entries">
-								{#each group.entries as entry (entry.revision + ':' + entry.label)}
-									<li class="rs-entry" data-testid="reasoning-entry">
-										<div class="rs-head">
-											<span class="rs-phase">{phaseName(entry.phase)}</span>
-											<span class="rs-action" class:muted={entry.redacted}>{entry.label}</span>
-										</div>
-										{#if entry.reason}
-											<p class="rs-reason">{entry.reason}</p>
-										{:else if entry.auto}
-											<p class="rs-reason muted">The AI did not answer in time; the built-in bot made this move.</p>
-										{/if}
-									</li>
-								{/each}
-							</ol>
-						</div>
-					{/each}
-				{/if}
-			</div>
-		</section>
+	{#if historyOpen}
+		<SeatHistoryPanel {room} {mySeat} {viewedSeat} />
 	{:else}
 	<div class="board-area">
 		{#if isMe && myAugments.length > 0}
@@ -623,7 +440,7 @@
 			</section>
 	</div>
 	{/if}
-	{#if faceTip && !reasoningOpen}
+	{#if faceTip && !historyOpen}
 		<div
 			class="face-tip"
 			role="tooltip"
@@ -657,18 +474,14 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		gap: 1rem;
+		justify-content: flex-start;
+		gap: 0.6rem;
 		min-height: 0;
 		padding: 0.5rem;
 		animation: fade 140ms ease both;
 	}
 
-	/* ── Bot view tabs (Board · Reasoning) ─────────────────────────────────── */
-	.composition.with-tabs {
-		justify-content: flex-start;
-		gap: 0.6rem;
-	}
+	/* ── View tabs (Board · History) ─────────────────────────────────── */
 	.stage-tabs {
 		flex: 0 0 auto;
 		display: inline-flex;
@@ -716,161 +529,14 @@
 		color: #ffd27a;
 	}
 
-	/* ── Reasoning panel: readers line + a list that scrolls inside the view ── */
-	.reasoning {
-		flex: 1 1 auto;
-		min-height: 0;
-		width: min(760px, 100%);
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		pointer-events: auto;
-	}
-	.rs-readers {
-		flex: 0 0 auto;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.4rem 0.75rem;
-		border-radius: 8px;
-		background: rgba(8, 5, 16, 0.62);
-		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-		font-size: 0.85rem;
-		line-height: 1.3;
-		color: var(--color-fog, #9a93b0);
-	}
-	.rs-readers.on {
-		color: #ffe2a6;
-		background: rgba(60, 40, 8, 0.6);
-		box-shadow: inset 0 0 0 1px rgba(255, 210, 122, 0.45);
-	}
-	.rs-readers svg {
-		flex: 0 0 auto;
-	}
-	.rs-list {
-		flex: 1 1 auto;
-		min-height: 0;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		scrollbar-width: thin;
-		-webkit-overflow-scrolling: touch;
-		touch-action: pan-y;
-		display: flex;
-		flex-direction: column;
-		gap: 0.7rem;
-		padding: 0.1rem 0.25rem 0.5rem 0;
-	}
-	.rs-note,
-	.rs-empty {
-		margin: 0;
-		font-size: 0.85rem;
-		line-height: 1.35;
-		color: var(--color-fog, #9a93b0);
-	}
-	.rs-empty {
-		padding: 1.5rem 0;
-		text-align: center;
-		font-family: var(--font-display);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-	.rs-hidden {
-		padding: 0.35rem 0.6rem;
-		border-radius: 6px;
-		border: 1px dashed rgba(255, 255, 255, 0.2);
-		font-style: italic;
-	}
-	.rs-round {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-	}
-	.rs-round-title {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: 0.78rem;
-		font-weight: 400;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--accent);
-	}
-	.rs-entries {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-	}
-	.rs-entry {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		padding: 0.45rem 0.65rem;
-		border-radius: 8px;
-		background: rgba(8, 5, 16, 0.62);
-		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-		border-left: 3px solid color-mix(in srgb, var(--accent) 70%, transparent);
-	}
-	.rs-head {
-		display: flex;
-		align-items: baseline;
-		gap: 0.55rem;
-		min-width: 0;
-	}
-	.rs-phase {
-		flex: 0 0 auto;
-		font-size: 0.66rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-fog, #9a93b0);
-	}
-	.rs-action {
-		min-width: 0;
-		font-size: 0.9rem;
-		line-height: 1.3;
-		color: #fff;
-		overflow-wrap: anywhere;
-	}
-	.rs-action.muted {
-		color: var(--color-fog, #9a93b0);
-		font-style: italic;
-	}
-	/* Model text: plain text only, line breaks kept, very long words cut. */
-	.rs-reason {
-		margin: 0;
-		font-size: 0.85rem;
-		line-height: 1.4;
-		color: var(--color-parchment, #e7e0cf);
-		white-space: pre-line;
-		overflow-wrap: anywhere;
-		word-break: break-word;
-	}
-	.rs-reason.muted {
-		color: var(--color-fog, #9a93b0);
-		font-style: italic;
-	}
 	@media (orientation: landscape) and (max-height: 520px) {
-		.composition.with-tabs {
+		.composition {
 			gap: 0.35rem;
 			padding: 0.3rem;
 		}
 		.stage-tab {
 			padding: 0.2rem 0.7rem;
 			font-size: 0.7rem;
-		}
-		.rs-readers {
-			padding: 0.25rem 0.55rem;
-			font-size: 0.75rem;
-		}
-		.rs-entry {
-			padding: 0.3rem 0.5rem;
-		}
-		.rs-action {
-			font-size: 0.8rem;
-		}
-		.rs-reason {
-			font-size: 0.76rem;
 		}
 	}
 
