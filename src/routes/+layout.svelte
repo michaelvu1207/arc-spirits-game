@@ -78,10 +78,17 @@
 		const nextUserId = data.user?.id ?? null;
 		const identityChanged = browser && lastUserId !== undefined && lastUserId !== nextUserId;
 		lastUserId = nextUserId;
-		auth.sync(data.supabase, data.session, data.user, data.profile);
+		auth.sync(data.supabase, data.session, data.user, data.profile, data.authPending);
 		if (identityChanged) {
 			resetPlayIdentityState();
 		}
+	});
+
+	// Supabase did not say who this browser is in time (see +layout.ts): ask again until it does.
+	$effect(() => {
+		if (!browser || !data.authPending) return;
+		const timer = setTimeout(() => void invalidate('supabase:auth'), 5_000);
+		return () => clearTimeout(timer);
 	});
 
 	// Re-validate when the session changes anywhere (token refresh, sign in/out, a

@@ -63,6 +63,9 @@ class AuthStore {
 	session = $state<Session | null>(null);
 	user = $state<User | null>(null);
 	profile = $state<Profile | null>(null);
+	/** True while the sign-in service has not yet said who this browser is (it was slow or
+	 *  unreachable at load). "No user" then means "not known yet", never "nobody". */
+	pending = $state(false);
 
 	#client: SupabaseClient | null = null;
 
@@ -167,9 +170,11 @@ class AuthStore {
 		client: SupabaseClient,
 		session: Session | null,
 		user: User | null,
-		profile: Profile | null
+		profile: Profile | null,
+		pending = false
 	) {
 		this.#client = client;
+		this.pending = pending;
 		if (this.#quarantined) {
 			// FAIL CLOSED while quarantined: whatever session storage still holds is
 			// (or may be) the wrong identity — refuse it wholesale so nothing
@@ -267,6 +272,16 @@ class AuthStore {
 	 */
 	async resolvePlayIdentity(typedName: string): Promise<string> {
 		const name = (typedName || '').trim().slice(0, 40) || 'Nameless Spirit';
+		if (!this.user && this.pending) {
+			// Not known yet is not nobody: a new guest made now would replace the identity this
+			// browser already has, and the player would come back as a stranger to their own game.
+			await invalidate('supabase:auth');
+			if (!this.user && this.pending) {
+				throw new GuestIdentityUnavailable(
+					'Could not check who you are — the sign-in service is not answering. Check your connection and try again.'
+				);
+			}
+		}
 		if (!this.user) {
 			try {
 				await this.signInAnon(name);
