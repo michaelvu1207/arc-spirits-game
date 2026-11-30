@@ -215,7 +215,7 @@
 		gap: 0.4rem 1rem;
 		padding: 0.55rem 0.25rem;
 		border-bottom: 1px solid rgb(255 255 255 / 0.1);
-		animation: line-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation: line-in var(--m-move) var(--ease-out) both;
 	}
 	.line:last-child {
 		border-bottom: 0;

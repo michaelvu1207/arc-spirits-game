@@ -639,7 +639,7 @@
 		background: rgba(5, 3, 12, 0.78);
 		backdrop-filter: blur(6px);
 		-webkit-backdrop-filter: blur(6px);
-		animation: fade 140ms ease both;
+		animation: fade var(--m-quick) var(--ease-out) both;
 	}
 	.legend-panel {
 		width: min(960px, 96vw);
@@ -650,7 +650,7 @@
 		border: 1px solid rgba(255, 255, 255, 0.16);
 		background: linear-gradient(180deg, rgba(14, 9, 28, 0.98), rgba(8, 5, 16, 0.99));
 		box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.8);
-		animation: rise 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation: rise var(--m-move) var(--ease-out) both;
 		overflow: hidden;
 	}
 	.legend-head {

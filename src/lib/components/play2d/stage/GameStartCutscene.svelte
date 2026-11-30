@@ -30,7 +30,7 @@
 		if (leaving) return;
 		leaving = true;
 		// Let the fade-out play before unmounting.
-		setTimeout(onDone, 380);
+		setTimeout(onDone, 240);
 	}
 
 	$effect(() => {
@@ -90,10 +90,10 @@
 		backdrop-filter: blur(10px);
 		-webkit-backdrop-filter: blur(10px);
 		cursor: pointer;
-		animation: cut-in 320ms ease-out both;
+		animation: cut-in var(--m-move) var(--ease-out) both;
 	}
 	.cut.leaving {
-		animation: cut-out 360ms ease-in both;
+		animation: cut-out var(--m-move) var(--ease-in) both;
 		pointer-events: none;
 	}
 	.aura {
@@ -134,8 +134,8 @@
 		transform: rotate(var(--rot));
 		transform-origin: bottom center;
 		filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.7));
-		animation: deal 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
-		animation-delay: calc(160ms + var(--i) * 110ms);
+		animation: deal 420ms var(--ease-out) both;
+		animation-delay: calc(80ms + var(--i) * 70ms);
 	}
 	.spirit img {
 		width: 100%;
@@ -166,8 +166,8 @@
 		text-transform: uppercase;
 		color: #fff;
 		text-shadow: 0 0 30px color-mix(in srgb, var(--accent) 70%, transparent);
-		animation: rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-		animation-delay: calc(160ms + var(--n) * 110ms + 120ms);
+		animation: rise 420ms var(--ease-out) both;
+		animation-delay: calc(80ms + var(--n) * 70ms + 80ms);
 	}
 	.hint {
 		font-family: var(--font-display);
@@ -175,8 +175,8 @@
 		letter-spacing: 0.26em;
 		text-transform: uppercase;
 		color: var(--color-whisper, #6a5d8a);
-		animation: rise 700ms ease both;
-		animation-delay: 1.2s;
+		animation: rise 420ms var(--ease-out) both;
+		animation-delay: 0.8s;
 	}
 
 	@keyframes cut-in {

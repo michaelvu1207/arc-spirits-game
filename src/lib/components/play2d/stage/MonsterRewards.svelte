@@ -217,7 +217,7 @@
 		display: grid;
 		justify-items: center;
 		gap: 0.35rem;
-		animation: reward-in 260ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 60ms) both;
+		animation: reward-in var(--m-move) var(--ease-out) calc(var(--i, 0) * 50ms) both;
 	}
 	.token {
 		display: flex;

@@ -466,7 +466,7 @@
 		cursor: pointer;
 		pointer-events: auto;
 		transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
-		animation: card-in 240ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 45ms) both;
+		animation: card-in var(--m-move) var(--ease-out) calc(var(--i, 0) * 40ms) both;
 	}
 	.power-card:last-child {
 		border-bottom: 0;

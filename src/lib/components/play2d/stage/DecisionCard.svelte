@@ -175,7 +175,7 @@
 			0 16px 44px rgba(0, 0, 0, 0.45),
 			inset 0 1px 0 rgba(255, 255, 255, 0.16);
 		text-align: left;
-		animation: card-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+		animation: card-in var(--m-move) var(--ease-out);
 	}
 	@keyframes card-in {
 		from {

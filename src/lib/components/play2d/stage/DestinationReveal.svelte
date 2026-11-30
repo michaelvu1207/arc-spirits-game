@@ -24,7 +24,7 @@
 		room: SpectatorProjection;
 		assets: ReturnType<typeof getAssetState>;
 		onClose: () => void;
-		/** Auto-dismiss after this many ms (0 disables the timer). */
+		/** Close by itself this long after the last traveller has landed (0: never). */
 		autoCloseMs?: number;
 		/** Occupancy frozen at the reveal instant. Falls back to the live room value so
 		 *  the overlay shows who-went-where even if the room advances underneath it. */
@@ -33,7 +33,7 @@
 		mySeat?: SeatColor | null;
 	}
 
-	let { room, assets, onClose, autoCloseMs = 6000, occupancy, mySeat = null }: Props = $props();
+	let { room, assets, onClose, autoCloseMs = 1300, occupancy, mySeat = null }: Props = $props();
 	const occ = $derived(occupancy ?? room.locationOccupancy);
 
 	// ── The compass: same quadrants as SpiritWorldBoard (tl, tr, bl, br around the hub) ──
@@ -47,13 +47,14 @@
 	];
 	const WEDGE_BY_POS: Record<QuadPos, string> = { tr: '0deg', br: '90deg', bl: '180deg', tl: '270deg' };
 
-	// ── Timing (ms from mount). The whole story reads in ~2.4 s; auto-close stays the caller's. ──
-	const T_APPEAR = 140; // first bead pops onto the rim
-	const T_APPEAR_STEP = 55;
-	const T_DEPART = 560; // first traveller sets off
-	const T_DEPART_STEP = 115;
-	const T_TRAVEL = 760;
-	const T_MEET_AFTER = 140; // meeting badge after the last arrival in that place
+	// ── Timing (ms from mount). Four players have all landed by ~1.2 s. ──
+	const T_APPEAR = 60; // first bead pops onto the rim
+	const T_APPEAR_STEP = 40;
+	const T_DEPART = 300; // first traveller sets off
+	const T_DEPART_STEP = 80;
+	const T_TRAVEL = 560;
+	const T_MEET_AFTER = 100; // meeting badge after the last arrival in that place
+	const T_BADGE = 320; // the meeting badge landing
 
 	// ── Size + position: sit exactly where the navigation compass sits ─────────────
 	// The board centres a compassDiameter() box in MainStage's view body; measure that
@@ -269,10 +270,12 @@
 		});
 	});
 
-	// Auto-dismiss after a beat so the reveal doesn't block the next phase.
+	// Close by itself once everybody has landed and there has been a moment to read it: the
+	// wait follows the show, however many players there are. A tap closes it at once.
+	const storyEndMs = $derived(Math.max(0, ...tokens.map((t) => t.arrive)) + T_MEET_AFTER + T_BADGE);
 	$effect(() => {
 		if (!autoCloseMs) return;
-		const timer = setTimeout(onClose, autoCloseMs);
+		const timer = setTimeout(onClose, storyEndMs + autoCloseMs);
 		return () => clearTimeout(timer);
 	});
 
@@ -556,7 +559,7 @@
 	.quadrant.meet {
 		animation:
 			fade-in 360ms ease-out var(--t) both,
-			wedge-pulse 700ms ease-out var(--tm) 1;
+			wedge-pulse 480ms ease-out var(--tm) 1;
 	}
 	.spokes {
 		position: absolute;
@@ -673,7 +676,7 @@
 		margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
 		animation:
 			pop-in 280ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--app) both,
-			land 420ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--arr) both;
+			land 320ms var(--ease-pop) var(--arr) both;
 	}
 	.avatar {
 		display: grid;
@@ -769,7 +772,7 @@
 		box-shadow:
 			0 0 0 1.5px var(--accent),
 			0 0 16px color-mix(in srgb, var(--accent) 60%, transparent);
-		animation: badge-in 420ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--t) both;
+		animation: badge-in 320ms var(--ease-pop) var(--t) both;
 	}
 	.roster {
 		position: absolute;

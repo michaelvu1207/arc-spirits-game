@@ -84,7 +84,7 @@
 		gap: clamp(0.5rem, 1.6vh, 1rem);
 		padding: clamp(0.25rem, 1.2vh, 0.75rem) clamp(0.25rem, 1.6vw, 1rem)
 			clamp(0.35rem, 1.4vh, 0.9rem);
-		animation: takeover-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+		animation: takeover-in var(--m-scene) var(--ease-out);
 		outline: none;
 	}
 	.takeover.with-source {
@@ -103,7 +103,7 @@
 			rgba(6, 4, 12, 0.28) 60%,
 			transparent 100%
 		);
-		animation: veil-in 300ms ease;
+		animation: veil-in var(--m-move) var(--ease-out);
 	}
 	.source-col {
 		grid-area: source;

@@ -300,6 +300,30 @@ function ensureChatRoom(roomCode: string) {
 	chatOpen = false;
 }
 
+// ── A move in flight is not overwritten by a background refresh ──────────────────────
+// A tap shows its result at once as a guess (applyOptimistic). The background refresh (the
+// broadcast or the poll) used to land in the middle and put the board back to what the
+// server last had: the tapped thing snapped back, then jumped forward again when the move's
+// own answer arrived. So while a move is on its way, views that are not that move's answer
+// are held, and the newest of them is applied once the move has settled.
+let commandsInFlight = 0;
+let heldView: (RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }) | null = null;
+
+/** True when a background view was set aside because a move is on its way. */
+function holdBackgroundView(view: RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }): boolean {
+	if (commandsInFlight <= 0) return false;
+	if (!room || view.projection.roomCode !== room.roomCode) return false;
+	if (!heldView || view.projection.revision >= heldView.projection.revision) heldView = view;
+	return true;
+}
+
+/** The move has settled: apply the newest view that was set aside (if it is still news). */
+function releaseHeldView() {
+	const held = heldView;
+	heldView = null;
+	if (held && room && held.projection.roomCode === room.roomCode) setRoomView(held);
+}
+
 function setRoomView(
 	view: RoomView & {
 		affordances?: Partial<Record<SeatColor, SeatAffordances>>;
@@ -330,6 +354,8 @@ function setRoomView(
 		reconcile(room, view.projection);
 	} else {
 		roomEpoch += 1;
+		heldView = null;
+		commandsInFlight = 0;
 		room = view.projection;
 	}
 	member = view.member;
@@ -349,8 +375,10 @@ function setRoomView(
  */
 function applyServerView(view: RoomViewV2) {
 	const stale = isStaleRoomUpdate(room, view.projection);
-	setRoomView({ projection: view.projection, member: view.member });
-	if (!stale) affordances = view.affordances ?? {};
+	if (!holdBackgroundView({ projection: view.projection, member: view.member, affordances: view.affordances ?? {} })) {
+		setRoomView({ projection: view.projection, member: view.member });
+		if (!stale) affordances = view.affordances ?? {};
+	}
 	lastOkAt = Date.now();
 	isConnected = true;
 	isReconnecting = false;
@@ -537,7 +565,7 @@ async function refresh(): Promise<void> {
 		if (!res.ok) throw new Error(`Failed to refresh room view (status ${res.status})`);
 		const view = (await res.json()) as RoomView;
 		if (staleRoomOp(token)) return;
-		setRoomView(view);
+		if (!holdBackgroundView(view)) setRoomView(view);
 		lastOkAt = Date.now();
 		isConnected = true;
 		isReconnecting = false;
@@ -635,6 +663,8 @@ function disconnect() {
 	// fetch, command, ticket mint) and every pending navigation is cancelled — its
 	// late result must not repopulate state after the page/room has been left.
 	roomEpoch += 1;
+	heldView = null;
+	commandsInFlight = 0;
 	navigationSeq += 1;
 	clearTimers();
 	closeChannel();
@@ -1205,16 +1235,34 @@ export async function sendPlayCommand(command: GameCommand): Promise<RoomView> {
 	// that actor and HTTP recreated split ownership under simultaneous actions. HTTP
 	// is therefore the one player-command ingress on web and Godot. The cmdId still
 	// gives safe same-request retries at the durable ledger boundary.
-	const view = await postPlayJson<RoomView>(
-		`/api/play/sessions/${encodeURIComponent(roomCode)}/commands`,
-		{
-			expectedRevision,
-			command,
-			cmdId
+	commandsInFlight += 1;
+	let view: RoomView;
+	try {
+		view = await postPlayJson<RoomView>(
+			`/api/play/sessions/${encodeURIComponent(roomCode)}/commands`,
+			{
+				expectedRevision,
+				command,
+				cmdId
+			}
+		);
+	} catch (err) {
+		commandsInFlight = Math.max(0, commandsInFlight - 1);
+		if (commandsInFlight === 0 && !staleRoomOp(token)) {
+			// The move did not happen: put the board back to what the server has, now, not at
+			// the next poll. A view set aside meanwhile is the freshest picture there is.
+			if (heldView) releaseHeldView();
+			else void refresh();
 		}
-	);
-	if (staleRoomOp(token)) throw supersededError();
+		throw err;
+	}
+	commandsInFlight = Math.max(0, commandsInFlight - 1);
+	if (staleRoomOp(token)) {
+		heldView = null;
+		throw supersededError();
+	}
 	setRoomView(view);
+	if (commandsInFlight === 0) releaseHeldView();
 	return view;
 }
 

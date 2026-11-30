@@ -1677,11 +1677,11 @@
 			rgba(8, 5, 16, 0.32) 55%,
 			transparent 100%
 		);
-		animation: veil-in 700ms ease forwards;
+		animation: veil-in var(--m-move) var(--ease-out) forwards;
 	}
 	/* The HUD rises into place as the camera dollies into the realm. */
 	.stage.realm .view-body {
-		animation: hud-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+		animation: hud-rise var(--m-scene) var(--ease-out) both;
 	}
 	@keyframes veil-in {
 		from {
@@ -1694,7 +1694,7 @@
 	@keyframes hud-rise {
 		from {
 			opacity: 0;
-			transform: translateY(20px) scale(0.97);
+			transform: translateY(14px) scale(0.98);
 		}
 		to {
 			opacity: 1;
@@ -1971,13 +1971,13 @@
 		display: block;
 		transform-style: preserve-3d;
 		animation:
-			summon-in 0.95s cubic-bezier(0.18, 0.7, 0.2, 1) calc(var(--i) * 0.1s) both,
-			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.1s + 0.95s) infinite;
+			summon-in var(--m-show) var(--ease-out) calc(var(--i) * 0.06s) both,
+			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.06s + 0.52s) infinite;
 	}
 	.offer.spin .floater {
 		animation:
-			summon-in-spin 1.05s cubic-bezier(0.18, 0.7, 0.2, 1) calc(var(--i) * 0.1s) both,
-			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.1s + 1.05s) infinite;
+			summon-in-spin 0.62s var(--ease-out) calc(var(--i) * 0.06s) both,
+			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.06s + 0.62s) infinite;
 	}
 	.tiltable {
 		position: relative;
@@ -2136,7 +2136,7 @@
 			color: var(--color-fog, #a49fc0);
 		}
 		.floater.still {
-			animation: summon-in 0.95s cubic-bezier(0.18, 0.7, 0.2, 1) calc(var(--i) * 0.1s) both;
+			animation: summon-in var(--m-show) var(--ease-out) calc(var(--i) * 0.06s) both;
 		}
 		.offer-lock {
 			position: absolute;
@@ -2253,40 +2253,32 @@
 		0% {
 			opacity: 0;
 			transform: translateY(190px) translateZ(-420px) rotateX(38deg) rotateZ(-10deg) scale(0.16);
-			filter: blur(8px) brightness(2.6);
 		}
 		45% {
 			opacity: 1;
-			filter: blur(0) brightness(1.45);
 		}
 		72% {
 			transform: translateY(-10px) translateZ(0) rotateX(0) rotateZ(2deg) scale(1.09);
-			filter: brightness(1.12);
 		}
 		100% {
 			opacity: 1;
 			transform: translateY(0) translateZ(0) rotateX(0) rotateZ(0) scale(1);
-			filter: blur(0) brightness(1);
 		}
 	}
 	@keyframes summon-in-spin {
 		0% {
 			opacity: 0;
 			transform: translateY(190px) translateZ(-420px) rotateY(-360deg) scale(0.16);
-			filter: blur(8px) brightness(2.6);
 		}
 		45% {
 			opacity: 1;
-			filter: blur(0) brightness(1.45);
 		}
 		72% {
 			transform: translateY(-10px) translateZ(0) rotateY(0deg) scale(1.09);
-			filter: brightness(1.12);
 		}
 		100% {
 			opacity: 1;
 			transform: translateY(0) translateZ(0) rotateY(0deg) scale(1);
-			filter: blur(0) brightness(1);
 		}
 	}
 	@keyframes float3d {

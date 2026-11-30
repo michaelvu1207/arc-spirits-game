@@ -32,28 +32,28 @@
 		// Promote to its own layer only for the duration of the flight — a permanent
 		// will-change on every flyer wastes GPU memory once the animation is done.
 		node.style.willChange = 'transform, opacity';
+		// The glow is set once and left alone: only position and fade move, so the flight is
+		// drawn by the graphics card alone and stays smooth on an iPad.
+		node.style.filter = 'brightness(1.5) drop-shadow(0 0 16px rgba(180,120,255,.95))';
 		const anim = node.animate(
 			[
-				{ offset: 0, transform: 'translate(0,0) scale(1) rotateY(0deg) rotateZ(0deg)', opacity: 1, filter: 'brightness(1.5) drop-shadow(0 0 16px rgba(180,120,255,.95))' },
-				{ offset: 0.28, transform: `translate(${dx * 0.12}px, ${dy * 0.08 - 80}px) scale(1.22) rotateY(220deg) rotateZ(-10deg)`, opacity: 1, filter: 'brightness(1.7) drop-shadow(0 0 26px rgba(200,150,255,1))' },
-				{ offset: 0.72, transform: `translate(${dx * 0.62}px, ${dy * 0.55}px) scale(0.5) rotateY(600deg) rotateZ(14deg)`, opacity: 1, filter: 'brightness(1.4) drop-shadow(0 0 18px rgba(120,220,255,.95))' },
-				{ offset: 1, transform: `translate(${dx}px, ${dy}px) scale(0.06) rotateY(1100deg) rotateZ(0deg)`, opacity: 0.1, filter: 'brightness(2.2) drop-shadow(0 0 6px rgba(120,220,255,.6))' }
+				{ offset: 0, transform: 'translate(0,0) scale(1) rotateY(0deg) rotateZ(0deg)', opacity: 1 },
+				{ offset: 0.24, transform: `translate(${dx * 0.12}px, ${dy * 0.08 - 70}px) scale(1.18) rotateY(100deg) rotateZ(-8deg)`, opacity: 1 },
+				{ offset: 0.7, transform: `translate(${dx * 0.62}px, ${dy * 0.55}px) scale(0.5) rotateY(250deg) rotateZ(10deg)`, opacity: 1 },
+				{ offset: 1, transform: `translate(${dx}px, ${dy}px) scale(0.08) rotateY(360deg) rotateZ(0deg)`, opacity: 0.15 }
 			],
-			{ duration: 980, easing: 'cubic-bezier(.55,.06,.25,1)' }
+			{ duration: 640, easing: 'cubic-bezier(.3,.7,.3,1)' }
 		);
 		anim.onfinish = () => {
 			// Drop the layer-promotion hint now the flight is done.
 			node.style.willChange = '';
+			node.style.filter = '';
 			removeSummonFlyer(flyer.id);
 			document
 				.querySelector('[data-testid="spirit-hex-card"]')
 				?.animate(
-					[
-						{ transform: 'scale(1)', filter: 'brightness(1)' },
-						{ transform: 'scale(1.16)', filter: 'brightness(1.6) drop-shadow(0 0 18px rgba(150,120,255,.9))' },
-						{ transform: 'scale(1)', filter: 'brightness(1)' }
-					],
-					{ duration: 460, easing: 'cubic-bezier(.34,1.56,.64,1)' }
+					[{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }],
+					{ duration: 320, easing: 'cubic-bezier(.3,1.4,.5,1)' }
 				);
 		};
 		return {
@@ -153,14 +153,14 @@
 		border-radius: 50%;
 		border: 2px solid rgba(190, 140, 255, 0.9);
 		opacity: 0;
-		animation: fx-ring 820ms ease-out forwards;
+		animation: fx-ring 620ms var(--ease-out) forwards;
 	}
 	.ring.r2 {
-		animation-delay: 110ms;
+		animation-delay: 70ms;
 		border-color: rgba(120, 220, 255, 0.9);
 	}
 	.ring.r3 {
-		animation-delay: 220ms;
+		animation-delay: 140ms;
 		border-color: rgba(255, 150, 230, 0.9);
 	}
 	.spark {
@@ -173,7 +173,7 @@
 		background: radial-gradient(circle, hsl(var(--hue) 100% 82%) 0%, hsl(var(--hue) 100% 62%) 45%, transparent 72%);
 		box-shadow: 0 0 8px hsl(var(--hue) 100% 70%);
 		opacity: 0;
-		animation: fx-spark 920ms var(--d) cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+		animation: fx-spark 680ms var(--d) cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 	}
 	@keyframes fx-ring {
 		0% {

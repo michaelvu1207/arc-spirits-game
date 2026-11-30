@@ -211,7 +211,7 @@
 			revealed = true;
 			return;
 		}
-		const timer = setTimeout(() => (revealed = true), 640);
+		const timer = setTimeout(() => (revealed = true), 360);
 		return () => clearTimeout(timer);
 	});
 
@@ -430,7 +430,7 @@
 	}
 
 	// ── Motion ───────────────────────────────────────────────────────────────
-	const DURATION = 480;
+	const DURATION = 340;
 	function settle(node: Element, intro: boolean): TransitionConfig {
 		if (reducedMotion()) return { duration: 0 };
 		const base = getComputedStyle(node).transform;
@@ -450,7 +450,7 @@
 	/** Labels fade with their view while the cards themselves fly between views. */
 	function label(
 		_node: Element,
-		{ intro = false, delay = 200 }: { intro?: boolean; delay?: number } = {}
+		{ intro = false, delay = 120 }: { intro?: boolean; delay?: number } = {}
 	): TransitionConfig {
 		if (reducedMotion()) return { duration: 0 };
 		return intro
@@ -467,8 +467,8 @@
 		const dy = from.top + from.height / 2 - (to.top + to.height / 2);
 		const scale = to.width ? from.width / to.width : 1;
 		return {
-			delay: 60 + index * 140,
-			duration: 560,
+			delay: 30 + index * 90,
+			duration: 400,
 			easing: cubicOut,
 			css: (t, u) =>
 				`transform: translate(${dx * u}px, ${dy * u}px) scale(${scale + (1 - scale) * t}) rotate(${-8 * u}deg); opacity: ${Math.min(1, t * 4)};`
@@ -1150,7 +1150,7 @@
 	}
 	.pick {
 		z-index: 1;
-		transition: transform 600ms cubic-bezier(0.45, 0.05, 0.25, 1);
+		transition: transform 380ms var(--ease-out);
 	}
 	.pick.chosen {
 		z-index: 3;

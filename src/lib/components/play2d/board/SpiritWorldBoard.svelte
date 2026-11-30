@@ -911,7 +911,7 @@
 			transparent 100%
 		);
 		mask: radial-gradient(closest-side, transparent 26%, #000 34%, #000 88%, transparent 100%);
-		animation: quad-in 150ms ease both;
+		animation: quad-in var(--m-quick) var(--ease-out) both;
 	}
 	@keyframes quad-in {
 		from {

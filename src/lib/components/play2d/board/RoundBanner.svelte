@@ -127,7 +127,7 @@
 		border-top: 0;
 		border-radius: 0 0 14px 14px;
 		box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.7);
-		animation: drop 520ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+		animation: drop var(--m-scene) var(--ease-pop) both;
 	}
 
 	/* ── Round ─────────────────────────────────────────────────────────────── */
@@ -247,7 +247,7 @@
 	.banner.urgent {
 		border-color: rgba(255, 77, 109, 0.4);
 		animation:
-			drop 520ms cubic-bezier(0.22, 1.2, 0.36, 1) both,
+			drop var(--m-scene) var(--ease-pop) both,
 			throb 0.9s ease-in-out infinite;
 	}
 

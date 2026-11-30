@@ -39,6 +39,19 @@
 
 :root {
 	color-scheme: dark;
+
+	/* === Motion (docs/play-stage-rules.md, section 6) ===
+	   One set of speeds and curves for the whole game. A component picks a speed by what the
+	   thing is doing, and never invents its own. Every curve starts fast: the screen has to be
+	   moving the instant something happens, and slow starts are what makes motion feel late. */
+	--m-press: 90ms; /* a control answering a finger */
+	--m-quick: 140ms; /* a colour or small state change */
+	--m-move: 220ms; /* something entering, leaving, or moving a short way */
+	--m-scene: 300ms; /* the centre stage changing */
+	--m-show: 520ms; /* a set piece worth watching: a summon, the dive into a realm */
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* entrances and moves: fast start, soft landing */
+	--ease-pop: cubic-bezier(0.3, 1.4, 0.5, 1); /* something landing, with a small overshoot */
+	--ease-in: cubic-bezier(0.5, 0, 0.75, 0.3); /* exits only */
 	--app-topbar-height: 72px;
 	--arc-text-scale: 1;
 
@@ -1187,6 +1200,28 @@ html.immersive-play
 	-webkit-user-select: text;
 	user-select: text;
 	-webkit-touch-callout: default;
+}
+
+/* A control answers at once: it dips the instant it is pressed (finger or mouse) and comes
+   back when released. `scale` is its own property, so this never fights a component's
+   `transform`. Full-screen "tap anywhere to close" buttons are left alone, and a component
+   that wants no dip marks its control `data-no-press`. */
+html.immersive-play
+	:where(button, a[href], [role='button'], [role='tab']):where(
+		:not(:disabled, [aria-disabled='true'], [data-no-press], [class*='backdrop'])
+	) {
+	transition: scale var(--m-quick) var(--ease-pop);
+}
+html.immersive-play
+	:where(button, a[href], [role='button'], [role='tab']):where(
+		:not(:disabled, [aria-disabled='true'], [data-no-press], [class*='backdrop'])
+	):active {
+	scale: 0.96;
+}
+@media (prefers-reduced-motion: reduce) {
+	html.immersive-play :where(button, a[href], [role='button'], [role='tab']):active {
+		scale: 1;
+	}
 }
 
 /* ==========================================================================

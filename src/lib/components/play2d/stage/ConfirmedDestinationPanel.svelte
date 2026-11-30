@@ -110,7 +110,7 @@
 		border-radius: 16px;
 		backdrop-filter: blur(6px);
 		box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.8);
-		animation: confirm-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+		animation: confirm-in var(--m-move) var(--ease-out) both;
 	}
 	.eyebrow {
 		font-family: var(--font-display);

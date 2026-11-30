@@ -45,9 +45,34 @@ in bordered panels with headers. A bordered card in the stage needs a reason.
 
 ## 6. Motion
 
-- Animate `transform` and `opacity` only. Not `filter`, `box-shadow`, `width`, colours.
-- An entrance is 150–300 ms. Nothing waits on a fixed timer for the server.
-- Every animation has a `prefers-reduced-motion` fallback.
+The game has to be moving the instant something happens. Motion that starts slowly, runs
+long, or waits on a clock reads as lag even at a perfect frame rate.
+
+- **One set of speeds and curves**, defined once in `src/routes/layout.css`. A component
+  picks one by what the thing is doing and does not invent its own numbers:
+
+  | Variable | Time | For |
+  | --- | --- | --- |
+  | `--m-press` | 90 ms | a control answering a finger |
+  | `--m-quick` | 140 ms | a colour or small state change |
+  | `--m-move` | 220 ms | something entering, leaving, or moving a short way |
+  | `--m-scene` | 300 ms | the centre stage changing |
+  | `--m-show` | 520 ms | a set piece worth watching (a summon, the dive into a realm) |
+
+  Curves: `--ease-out` for entrances and moves, `--ease-pop` for something landing,
+  `--ease-in` for exits only. Never the browser's default `ease` or `ease-in-out` for a
+  one-off animation: both start slowly.
+- **Animate `transform` and `opacity` only.** Not `filter`, `box-shadow`, `width`, a
+  gradient or a CSS variable: those redraw the screen on every frame. A glow that is set
+  once and not animated is fine.
+- **A tap shows its result at once.** Every control dips while pressed (a global rule; a
+  component does nothing for it). A move whose result is obvious is shown before the server
+  answers (`applyOptimistic`); the store keeps that guess on screen until the answer comes
+  and background refreshes cannot undo it (`playStore.svelte.ts`).
+- **Nothing waits on a fixed clock.** A show closes when its last piece has landed plus a
+  moment to read it, and a tap always skips it. No `setTimeout` that only makes the player
+  wait.
+- Every animation has a `prefers-reduced-motion` fallback (one global rule covers it).
 
 ## 7. Touch
 

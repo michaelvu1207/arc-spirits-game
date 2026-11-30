@@ -110,7 +110,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 0.4rem;
-		animation: target-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation: target-in var(--m-scene) var(--ease-out) both;
 	}
 	@keyframes target-in {
 		from {

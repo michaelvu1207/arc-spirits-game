@@ -37,7 +37,7 @@
 		box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
 		color: #f6f3ff;
 		pointer-events: none;
-		animation: tip-in 120ms ease both;
+		animation: tip-in 120ms var(--ease-out) both;
 	}
 	.eyebrow {
 		display: block;

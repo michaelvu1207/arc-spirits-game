@@ -187,7 +187,7 @@
 			const next = new Set(flyingGuids);
 			next.delete(guid);
 			flyingGuids = next;
-		}, 1000);
+		}, 700);
 	}
 
 	function summon(draw: Draw, event: MouseEvent) {
@@ -526,14 +526,14 @@
 		display: block;
 		transform-style: preserve-3d;
 		animation:
-			summon-in 0.95s cubic-bezier(0.18, 0.7, 0.2, 1) calc(var(--i) * 0.1s) both,
-			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.1s + 0.95s) infinite;
+			summon-in var(--m-show) var(--ease-out) calc(var(--i) * 0.06s) both,
+			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.06s + 0.52s) infinite;
 	}
 	/* ~1 in 3 spirits get a fun full 360° barrel-roll as they fly in. */
 	.card.spin .floater {
 		animation:
-			summon-in-spin 1.05s cubic-bezier(0.18, 0.7, 0.2, 1) calc(var(--i) * 0.1s) both,
-			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.1s + 1.05s) infinite;
+			summon-in-spin 0.62s var(--ease-out) calc(var(--i) * 0.06s) both,
+			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.06s + 0.62s) infinite;
 	}
 	/* Layer 2 — tilts toward the cursor (transform set inline by JS). */
 	.tiltable {
@@ -649,21 +649,17 @@
 		0% {
 			opacity: 0;
 			transform: translateY(190px) translateZ(-420px) rotateX(38deg) rotateZ(-10deg) scale(0.16);
-			filter: blur(8px) brightness(2.6);
 		}
 		45% {
 			opacity: 1;
-			filter: blur(0) brightness(1.45);
 		}
 		72% {
 			/* overshoot a touch past full size for the satisfying "pop" */
 			transform: translateY(-10px) translateZ(0) rotateX(0) rotateZ(2deg) scale(1.09);
-			filter: brightness(1.12);
 		}
 		100% {
 			opacity: 1;
 			transform: translateY(0) translateZ(0) rotateX(0) rotateZ(0) scale(1);
-			filter: blur(0) brightness(1);
 		}
 	}
 	/* Same fly-in arc, but spun a full turn for a fun flourish. */
@@ -671,20 +667,16 @@
 		0% {
 			opacity: 0;
 			transform: translateY(190px) translateZ(-420px) rotateY(-360deg) scale(0.16);
-			filter: blur(8px) brightness(2.6);
 		}
 		45% {
 			opacity: 1;
-			filter: blur(0) brightness(1.45);
 		}
 		72% {
 			transform: translateY(-10px) translateZ(0) rotateY(0deg) scale(1.09);
-			filter: brightness(1.12);
 		}
 		100% {
 			opacity: 1;
 			transform: translateY(0) translateZ(0) rotateY(0deg) scale(1);
-			filter: blur(0) brightness(1);
 		}
 	}
 	@keyframes float3d {

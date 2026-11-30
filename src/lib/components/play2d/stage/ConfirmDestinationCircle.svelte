@@ -109,7 +109,7 @@
 		/* Let the ring overhang the box without being clipped by the cell — the box was
 		   sized down by RING_OVERHANG so this stays inside the measured cell. */
 		overflow: visible;
-		animation: circle-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+		animation: circle-in var(--m-move) var(--ease-out) both;
 	}
 	/* The compass-rhyming ring: floats outside the disc at RING_OVERHANG× the box. */
 	.ring {

@@ -1368,7 +1368,7 @@
 		locationPassTimer = setTimeout(() => {
 			locationPassTimer = null;
 			passTurn(); // → endLocationActions
-		}, 1300);
+		}, 900);
 		return () => {
 			if (locationPassTimer !== null) {
 				clearTimeout(locationPassTimer);
@@ -1781,7 +1781,7 @@
 		     onZoomSettled still guarantee the handoff if the animation event is missed. -->
 		<div
 			class="portal-dive"
-			style="--accent: {enterAccent}; --cx: {portal.cx}px; --cy: {portal.cy}px; --hole0: {portal.hole0}px; --coverR: {portal.coverR}px;"
+			style="--accent: {enterAccent}; --cx: {portal.cx}px; --cy: {portal.cy}px; --hole0: {portal.hole0}px; --coverR: {portal.coverR}px; --dive: {portal.coverR / Math.max(1, portal.hole0)};"
 			aria-hidden="true"
 		>
 			<div class="portal-veil" onanimationend={() => finishEnterStage()}></div>
@@ -1804,7 +1804,7 @@
 			{assets}
 			{mySeat}
 			occupancy={forceDestinationReveal ? room.locationOccupancy : revealOccupancy}
-			autoCloseMs={forceDestinationReveal ? 0 : 4500}
+			autoCloseMs={forceDestinationReveal ? 0 : 1300}
 			onClose={closeReveal}
 		/>
 	{/if}
@@ -1938,11 +1938,6 @@
 
 	/* Registered so the gradient's hole radius can be ANIMATED (a plain custom
 	   property can't tween). Modern-browser feature; matches the WebGL splat baseline. */
-	@property --hole {
-		syntax: '<length>';
-		inherits: false;
-		initial-value: 0px;
-	}
 	.portal-dive {
 		position: absolute;
 		inset: 0;
@@ -1950,33 +1945,42 @@
 		pointer-events: none;
 		overflow: hidden;
 	}
-	/* Dark void with a transparent circular window at (--cx,--cy). A bright accent rim
-	   rides the window edge (the portal mouth). The window radius (--hole) tweens from
-	   the confirm circle's size out to --coverR, then the veil fades so the now-sharp
-	   realm shows through cleanly. */
+	/* Dark void with a see-through round window at (--cx,--cy) and a bright rim on its edge
+	   (the mouth of the portal). The window is drawn once, at the confirm circle's size, and
+	   the whole sheet is then scaled up until the window covers the screen. Only scale and
+	   fade move, so the graphics card does the dive without redrawing the screen each frame
+	   (the earlier version re-painted a full-screen gradient on every frame). The sheet is
+	   drawn at a third of its size and scaled up 3x, which keeps it small in memory. */
 	.portal-veil {
 		position: absolute;
-		inset: 0;
-		--hole: var(--hole0);
+		left: var(--cx);
+		top: var(--cy);
+		--r: calc(var(--hole0) / 3);
+		width: calc(var(--coverR) * 2 / 3);
+		height: calc(var(--coverR) * 2 / 3);
+		margin: calc(var(--coverR) / -3) 0 0 calc(var(--coverR) / -3);
 		background: radial-gradient(
-			circle at var(--cx) var(--cy),
-			transparent 0 var(--hole),
-			color-mix(in srgb, var(--accent) 60%, transparent) var(--hole),
-			color-mix(in srgb, var(--accent) 18%, rgba(6, 4, 15, 0.97)) calc(var(--hole) + 4px),
-			rgba(6, 4, 15, 0.97) calc(var(--hole) + 26px)
+			circle at center,
+			transparent 0 var(--r),
+			color-mix(in srgb, var(--accent) 60%, transparent) var(--r),
+			color-mix(in srgb, var(--accent) 18%, rgba(6, 4, 15, 0.97)) calc(var(--r) + 1.4px),
+			rgba(6, 4, 15, 0.97) calc(var(--r) + 8.7px)
 		);
-		animation: portal-dive 1100ms cubic-bezier(0.5, 0, 0.75, 0.3) forwards;
+		transform: scale(3);
+		transform-origin: center;
+		will-change: transform, opacity;
+		animation: portal-dive 760ms var(--ease-in) forwards;
 	}
 	@keyframes portal-dive {
 		0% {
-			--hole: var(--hole0);
+			transform: scale(3);
 			opacity: 1;
 		}
 		68% {
 			opacity: 1;
 		}
 		100% {
-			--hole: var(--coverR);
+			transform: scale(calc(3 * var(--dive)));
 			opacity: 0;
 		}
 	}
@@ -1996,7 +2000,7 @@
 		align-items: center;
 		gap: 0.25rem;
 		text-align: center;
-		animation: realm-title 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+		animation: realm-title 760ms var(--ease-out) forwards;
 	}
 	.realm-enter-eyebrow {
 		font-family: var(--font-display);
@@ -2020,23 +2024,19 @@
 	@keyframes realm-title {
 		0% {
 			opacity: 0;
-			transform: translateY(26px) scale(0.94);
-			filter: blur(8px);
+			transform: translateY(18px) scale(0.96);
 		}
-		28% {
+		22% {
 			opacity: 1;
 			transform: translateY(0) scale(1);
-			filter: blur(0);
 		}
-		74% {
+		78% {
 			opacity: 1;
 			transform: translateY(0) scale(1);
-			filter: blur(0);
 		}
 		100% {
 			opacity: 0;
-			transform: translateY(-22px) scale(1.04);
-			filter: blur(6px);
+			transform: translateY(-14px) scale(1.03);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
@@ -2105,7 +2105,7 @@
 	   centered (the keyframes translate -50%/-100% for the old anchor). */
 	.nav-center :global(.banner),
 	.nav-center :global(.banner.urgent) {
-		animation: nav-banner-drop 520ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+		animation: nav-banner-drop var(--m-scene) var(--ease-pop) both;
 	}
 	@keyframes nav-banner-drop {
 		from {
@@ -2455,7 +2455,7 @@
 		color: #fff;
 		cursor: pointer;
 		box-shadow: 0 12px 26px -8px rgba(255, 43, 199, 0.55);
-		animation: pass-drop 360ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+		animation: pass-drop var(--m-move) var(--ease-pop) both;
 		transition:
 			background 140ms ease,
 			transform 140ms ease;

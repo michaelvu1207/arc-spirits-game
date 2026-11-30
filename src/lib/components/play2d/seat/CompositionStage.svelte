@@ -478,7 +478,7 @@
 		gap: 0.6rem;
 		min-height: 0;
 		padding: 0.5rem;
-		animation: fade 140ms ease both;
+		animation: fade var(--m-quick) var(--ease-out) both;
 	}
 
 	/* ── View tabs (Board · History) ─────────────────────────────────── */
@@ -1012,7 +1012,7 @@
 		border-top: 3px solid var(--accent);
 		background: linear-gradient(180deg, rgba(18, 10, 38, 0.98), rgba(8, 5, 16, 0.99));
 		box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
-		animation: card-in 180ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+		animation: card-in var(--m-move) var(--ease-pop) both;
 	}
 	.dc-head {
 		display: flex;

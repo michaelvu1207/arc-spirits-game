@@ -169,8 +169,8 @@
 		let cancelled = false;
 		let timer: ReturnType<typeof setTimeout>;
 		// Crawl pace — the attack log reveals at 3× the previous speed.
-		const CHAR_MS = 24;
-		const LINE_PAUSE_MS = 420;
+		const CHAR_MS = 14;
+		const LINE_PAUSE_MS = 280;
 		function step() {
 			if (cancelled || lineIdx >= log.length) return;
 			const cur = log[lineIdx] ?? '';
@@ -188,7 +188,7 @@
 				if (lineIdx < log.length) timer = setTimeout(step, LINE_PAUSE_MS);
 			}
 		}
-		timer = setTimeout(step, 260); // a short beat before the crawl begins
+		timer = setTimeout(step, 160); // a short beat before the crawl begins
 		return () => {
 			cancelled = true;
 			clearTimeout(timer);
@@ -255,11 +255,35 @@
 					</li>
 				{/each}
 			</ol>
+			{#if lineIdx < lines.length}
+				<button type="button" class="show-all" data-testid="combat-show-all" onclick={() => (lineIdx = lines.length)}>
+					Show all
+				</button>
+			{/if}
 		</div>
 	</section>
 {/if}
 
 <style>
+	/* The fight is told a line at a time; this shows the rest at once. */
+	.show-all {
+		align-self: flex-start;
+		min-height: 44px;
+		padding: 0 4px;
+		border: 0;
+		background: none;
+		color: var(--color-fog, #b9b2d6);
+		font: inherit;
+		font-size: 0.82rem;
+		letter-spacing: 0.04em;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.show-all:hover {
+		color: #fff;
+	}
+
 	.combat {
 		position: relative;
 		overflow: hidden;
@@ -278,7 +302,7 @@
 			radial-gradient(120% 90% at 50% 0%, rgba(70, 8, 40, 0.7), transparent 70%),
 			linear-gradient(180deg, rgba(24, 6, 18, 0.92), rgba(8, 4, 14, 0.96));
 		box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), inset 0 0 40px rgba(255, 43, 199, 0.08);
-		animation: combat-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation: combat-in var(--m-scene) var(--ease-out) both;
 		box-sizing: border-box;
 	}
 	.combat.killed {
@@ -344,7 +368,7 @@
 		/* The printed card's name and numbers stay readable at the top size. */
 		width: clamp(5.5rem, 16vw, 11.5rem);
 		margin-top: 0.3rem;
-		animation: fought-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation: fought-in var(--m-scene) var(--ease-out) both;
 	}
 	@keyframes fought-in {
 		from {
@@ -448,7 +472,7 @@
 	}
 	.log li.upgrade.typing,
 	.log li.upgrade.done {
-		animation: upgrade-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation: upgrade-pop 0.36s var(--ease-out) both;
 	}
 
 	/* Ward — protection / immunity ("cannot be stunned"): calm teal, a steadily
@@ -555,9 +579,9 @@
 	}
 	/* Upgrade lands with a confident lift + brighten. */
 	@keyframes upgrade-pop {
-		0% { transform: translateY(6px) scale(0.97); filter: brightness(0.8); }
-		55% { transform: translateY(-2px) scale(1.03); filter: brightness(1.5); }
-		100% { transform: translateY(0) scale(1); filter: brightness(1); }
+		0% { transform: translateY(6px) scale(0.97); opacity: 0.6; }
+		55% { transform: translateY(-2px) scale(1.04); opacity: 1; }
+		100% { transform: translateY(0) scale(1); opacity: 1; }
 	}
 	/* Ward sigil breathes. */
 	@keyframes ward-pulse {

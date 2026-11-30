@@ -83,12 +83,12 @@ export function launchSummonFx(
 	if (typeof window !== 'undefined') {
 		window.setTimeout(() => {
 			summonFx.bursts = summonFx.bursts.filter((b) => b.id !== burstId);
-		}, 1200);
+		}, 900);
 	}
 
 	summonFx.flyers = [...summonFx.flyers, { id: ++nextId, img, name, src, dst }];
 	// The flyer reaches the tableau mid-flight — land the impact sting then.
-	if (typeof window !== 'undefined') window.setTimeout(() => playSfx('summon-impact'), 650);
+	if (typeof window !== 'undefined') window.setTimeout(() => playSfx('summon-impact'), 420);
 }
 
 export function removeSummonFlyer(id: number): void {

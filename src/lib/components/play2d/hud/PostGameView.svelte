@@ -537,7 +537,7 @@
 			radial-gradient(120% 80% at 18% -10%, rgba(60, 20, 80, 0.5), transparent 55%),
 			radial-gradient(90% 70% at 100% 0%, rgba(20, 40, 90, 0.4), transparent 55%),
 			linear-gradient(180deg, rgba(9, 5, 20, 0.98), rgba(5, 3, 13, 0.99));
-		animation: pg-in 320ms cubic-bezier(0.2, 0.85, 0.3, 1) both;
+		animation: pg-in var(--m-scene) var(--ease-out) both;
 	}
 	.review-scrim {
 		position: absolute; inset: 0; z-index: 70; display: grid; place-items: center;

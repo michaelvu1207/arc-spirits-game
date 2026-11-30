@@ -48,6 +48,7 @@ vi.mock('$lib/auth/auth.svelte', () => ({
 }));
 
 import {
+	applyOptimistic,
 	createPlayRoom,
 	getPlayState,
 	hydratePlayRoom,
@@ -461,18 +462,20 @@ describe('single HTTP command authority with a live projection socket', () => {
 		expect(body.cmdId).toMatch(/^c/);
 		expect(body.expectedRevision).toBe(5);
 
-		// A concurrent projection delta may move the rendered room while the request
-		// is in flight; the already-issued mutation remains bound to revision 5.
+		// A concurrent projection delta arrives while the request is in flight. It is set
+		// aside until the move settles (it must not undo what the tap put on screen), and
+		// the already-issued mutation remains bound to revision 5.
 		socket.message({
 			t: 'delta',
 			toRevision: 6,
 			patch: { ...memberView('WSFALL', 6), affordances: {} }
 		});
-		expect(getPlayState().room?.revision).toBe(6);
+		expect(getPlayState().room?.revision).toBe(5);
 
 		heldHttp.release(memberView('WSFALL', 7));
 		const view = await pending;
 		expect(view.projection.revision).toBe(7);
+		expect(getPlayState().room?.revision).toBe(7);
 	});
 });
 
@@ -1016,5 +1019,70 @@ describe('same-UID token refresh', () => {
 		expect(getPlayState().room?.roomCode).toBe('TOKEN1');
 		expect(getPlayState().room?.revision).toBe(10);
 		expect(getPlayState().member?.id).toBe('m-self');
+	});
+});
+
+describe('a move in flight is not undone by a background view', () => {
+	/** The guess a tap puts on screen, read back through the store. */
+	const guessOf = () => (getPlayState().room as unknown as { guess?: string } | null)?.guess;
+
+	test('a background view landing mid-move is held; the board ends on the move\'s answer', async () => {
+		roomDefaults('HOLD01', 5);
+		hydratePlayRoom(memberView('HOLD01', 5));
+		const socket = await joinNewestSocket(memberView('HOLD01', 5));
+
+		const heldCmd = hold((url) => url.includes('/sessions/HOLD01/commands'));
+		applyOptimistic((r) => ((r as unknown as { guess?: string }).guess = 'locked'));
+		const pending = sendPlayCommand({ type: 'lockNavigation' } as unknown as GameCommand);
+		await flush();
+
+		// The server's picture from before the move (no guess in it) arrives while the move
+		// is still on its way. It used to wipe the guess: the tapped thing snapped back.
+		socket.message({ t: 'delta', toRevision: 5, patch: { ...memberView('HOLD01', 5), affordances: {} } });
+		await flush();
+		expect(guessOf()).toBe('locked');
+
+		heldCmd.release({ ...memberView('HOLD01', 6), projection: { roomCode: 'HOLD01', revision: 6, status: 'active', guess: 'locked' } });
+		await pending;
+		expect(getPlayState().room?.revision).toBe(6);
+		expect(guessOf()).toBe('locked');
+	});
+
+	test('a view newer than the move\'s answer, held mid-move, is applied once the move settles', async () => {
+		roomDefaults('HOLD02', 5);
+		hydratePlayRoom(memberView('HOLD02', 5));
+		const socket = await joinNewestSocket(memberView('HOLD02', 5));
+
+		const heldCmd = hold((url) => url.includes('/sessions/HOLD02/commands'));
+		const pending = sendPlayCommand({ type: 'lockNavigation' } as unknown as GameCommand);
+		await flush();
+		socket.message({ t: 'delta', toRevision: 9, patch: { ...memberView('HOLD02', 9), affordances: {} } });
+		await flush();
+		expect(getPlayState().room?.revision).toBe(5); // held, not applied yet
+
+		heldCmd.release(memberView('HOLD02', 6));
+		await pending;
+		expect(getPlayState().room?.revision).toBe(9);
+	});
+
+	test('a move that fails puts the board back to what the server has, at once', async () => {
+		roomDefaults('HOLD03', 5);
+		hydratePlayRoom(memberView('HOLD03', 5));
+		await flush();
+
+		const heldCmd = hold((url) => url.includes('/sessions/HOLD03/commands'));
+		applyOptimistic((r) => ((r as unknown as { guess?: string }).guess = 'locked'));
+		const pending = sendPlayCommand({ type: 'lockNavigation' } as unknown as GameCommand).then(
+			() => 'applied',
+			() => 'rejected'
+		);
+		await flush();
+		heldCmd.release({ message: 'Not your turn.' }, false);
+		expect(await pending).toBe('rejected');
+		await flush();
+		await flush();
+		// The refresh that follows the failure carries the server's picture: no guess.
+		expect(getPlayState().room?.revision).toBe(5);
+		expect(guessOf()).toBeUndefined();
 	});
 });
