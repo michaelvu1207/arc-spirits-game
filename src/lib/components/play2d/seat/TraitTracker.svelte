@@ -394,7 +394,7 @@
 				<span class="tip-kind">{detail.kindLabel}</span>
 			</div>
 			{#if isCoarse}
-				<button type="button" class="tip-close" aria-label="Close trait details" onclick={hideTip}
+				<button type="button" class="game-close tip-close" aria-label="Close trait details" onclick={hideTip}
 					>×</button
 				>
 			{/if}
@@ -673,20 +673,7 @@
 	}
 	.tip-close {
 		flex: 0 0 auto;
-		display: grid;
-		place-items: center;
-		width: 34px;
-		height: 34px;
 		margin-left: auto;
-		border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.06);
-		color: #fff;
-		font: inherit;
-		font-family: var(--font-display);
-		font-size: 1.05rem;
-		line-height: 1;
-		cursor: pointer;
 		touch-action: manipulation;
 	}
 	.tip-desc {

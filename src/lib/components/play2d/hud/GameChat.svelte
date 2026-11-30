@@ -130,7 +130,7 @@
 				<h2>Chat</h2>
 			</div>
 			{#if variant === 'drawer'}
-				<button type="button" class="close" aria-label="Close chat" data-testid="chat-close" onclick={close}>
+				<button type="button" class="game-close close" aria-label="Close chat" data-testid="chat-close" onclick={close}>
 					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
 						<path
 							d="M6 6l12 12M18 6L6 18"
@@ -288,17 +288,7 @@
 		text-transform: uppercase;
 		line-height: 1;
 	}
-	.close {
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		background: rgba(255, 255, 255, 0.05);
-		color: rgba(255, 255, 255, 0.74);
-		cursor: pointer;
-	}
+
 	.close svg {
 		width: 18px;
 		height: 18px;

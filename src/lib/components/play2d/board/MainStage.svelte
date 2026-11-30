@@ -1089,7 +1089,7 @@
 								</span>
 								<button
 									type="button"
-									class="ghost-btn"
+									class="game-btn ghost ghost-btn"
 									disabled={busy}
 									data-testid="augment-keep-placing"
 									onclick={() => (forfeitArmed = false)}>Keep placing</button
@@ -1099,8 +1099,8 @@
 							     label says forfeit, and forfeiting live targets takes a confirm beat. -->
 							<button
 								type="button"
-								class="primary-btn"
-								class:urgent={noAugmentTarget || forfeitArmed}
+								class="game-btn primary-btn"
+								class:amber={noAugmentTarget || forfeitArmed}
 								disabled={busy}
 								data-testid="augment-done"
 								onclick={forfeitAugments}
@@ -1181,7 +1181,7 @@
 						/>
 						<button
 							type="button"
-							class="continue"
+							class="game-btn continue"
 							data-testid="combat-continue"
 							onclick={() => onContinue()}
 						>
@@ -1248,7 +1248,7 @@
 								{#if !interactionArmed}
 									<button
 										type="button"
-										class="ghost-btn"
+										class="game-btn ghost ghost-btn"
 										disabled={busy}
 										data-testid="abyss-menu-back"
 										onclick={() => (abyssMenuOpen = false)}>Back</button
@@ -1768,40 +1768,8 @@
 		}
 		.primary-btn {
 			align-self: center;
-			padding: 0.55rem 1.2rem;
-			font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		border: none;
-		border-radius: 6px;
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		cursor: pointer;
-		transition:
-			background 140ms ease,
-			opacity 140ms ease;
-	}
-	.primary-btn:not(:disabled):hover {
-		background: var(--brand-magenta-soft, #ff7fd9);
-	}
-	.primary-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-	.ghost-btn {
-		padding: 0.5rem 1rem;
-		font: inherit;
-		border-radius: 6px;
-		border: 1px solid rgba(255, 255, 255, 0.25);
-		background: transparent;
-		color: inherit;
-		cursor: pointer;
-	}
-	.ghost-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
+		}
+
 	.board-decision {
 		width: min(720px, 100%);
 		height: 100%;
@@ -1841,10 +1809,7 @@
 		gap: 0.7rem;
 		flex-wrap: wrap;
 	}
-	.primary-btn.urgent {
-		background: var(--brand-amber, #ffba3d);
-		color: var(--color-void, #0c0518);
-	}
+
 	.scene-prompt.danger {
 		color: var(--brand-coral, #ff704d);
 	}
@@ -2424,22 +2389,6 @@
 	.combat-stage > .continue {
 		flex: 0 0 auto;
 	}
-	.continue {
-		padding: 10px 22px;
-		font-family: var(--font-display);
-		font-size: 0.82rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		border: none;
-		border-radius: 3px;
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		cursor: pointer;
-		transition: background 140ms ease;
-	}
-	.continue:hover {
-		background: var(--brand-magenta-soft, #ff7fd9);
-	}
 
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
 		.view {
@@ -2502,10 +2451,7 @@
 			gap: 0.55rem;
 			width: min(460px, 100%);
 		}
-		.continue {
-			padding: 8px 18px;
-			font-size: 0.72rem;
-		}
+
 		}
 		@media (orientation: landscape) and (max-height: 520px) {
 			.scene-flow {

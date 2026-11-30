@@ -172,7 +172,7 @@
 		{#if claimFailed && !needsChoice && !gained}
 			<button
 				type="button"
-				class="take"
+				class="game-btn amber take"
 				disabled={busy}
 				data-testid="reward-take"
 				onclick={() => claim(items.map((item) => item.index), {})}>Take rewards</button
@@ -304,18 +304,7 @@
 		border-color: var(--brand-amber, #ffba3d);
 		outline: none;
 	}
-	.take {
-		min-height: 44px;
-		padding: 0.4rem 1.2rem;
-		border: 1px solid var(--brand-amber, #ffba3d);
-		border-radius: 6px;
-		background: rgb(12 7 24 / 0.78);
-		color: var(--color-bone, #f5f0ff);
-		font-family: var(--font-display);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		cursor: pointer;
-	}
+
 	@keyframes reward-in {
 		from {
 			opacity: 0;

@@ -507,7 +507,7 @@
 			<span class="legend-title">{screenInfo.title}</span>
 			<button
 				type="button"
-				class="legend-close"
+				class="game-close legend-close"
 				data-testid="info-legend-close"
 				aria-label="Close guide"
 				onclick={onClose}>✕</button
@@ -672,25 +672,8 @@
 	}
 	.legend-close {
 		flex: 0 0 auto;
-		width: 34px;
-		height: 34px;
-		display: grid;
-		place-items: center;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		background: rgba(10, 7, 20, 0.6);
-		color: rgba(255, 255, 255, 0.7);
-		font-size: 1rem;
-		line-height: 1;
-		cursor: pointer;
-		transition:
-			border-color 140ms ease,
-			color 140ms ease;
 	}
-	.legend-close:hover {
-		border-color: var(--brand-coral, #ff7a59);
-		color: #fff;
-	}
+
 	.legend-body {
 		flex: 1 1 auto;
 		min-height: 0;

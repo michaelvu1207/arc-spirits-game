@@ -383,7 +383,7 @@
 			<div class="pick-bar">
 				<button
 					type="button"
-					class="back"
+					class="game-btn ghost back"
 					disabled={busy}
 					aria-label="Cancel power selection"
 					data-testid="navigation-power-cancel"
@@ -512,22 +512,10 @@
 		justify-content: center;
 	}
 	.back {
-		min-height: 44px;
-		padding: 0.5rem 1.4rem;
-		border: 1px solid rgb(255 255 255 / 0.18);
-		border-radius: 6px;
-		background: rgb(12 7 24 / 0.78);
-		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-display);
-		font-size: 0.95rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		cursor: pointer;
 		pointer-events: auto;
 	}
 	.back:hover:not(:disabled),
 	.back:focus-visible {
-		border-color: var(--brand-cyan, #5cdfff);
 		outline: none;
 	}
 	.partner {

@@ -267,7 +267,9 @@
 <style>
 	/* The fight is told a line at a time; this shows the rest at once. */
 	.show-all {
-		align-self: flex-start;
+		/* Under the log, in the log's column (the card, when there is one, has the first). */
+		grid-column: -2 / -1;
+		justify-self: start;
 		min-height: 44px;
 		padding: 0 4px;
 		border: 0;

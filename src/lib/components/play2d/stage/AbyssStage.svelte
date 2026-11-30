@@ -759,11 +759,11 @@
 	{#snippet bar()}
 		<div class="ghosts">
 			{#if view === 'decks'}
-				<button type="button" class="ghost" data-testid="abyss-back" onclick={back}>Back</button>
+				<button type="button" class="game-btn ghost ghost" data-testid="abyss-back" onclick={back}>Back</button>
 			{:else if view === 'reveal' && oneCard}
 				<button
 					type="button"
-					class="ghost"
+					class="game-btn ghost ghost"
 					data-testid="monster-card-return"
 					disabled={busy || keeping !== null || !revealed}
 					onclick={putBack}>Put it back</button
@@ -772,7 +772,7 @@
 				{#each actions as action (action.key)}
 					<button
 						type="button"
-						class="ghost"
+						class="game-btn ghost ghost"
 						data-testid={action.testid}
 						disabled={busy || action.disabled}
 						onclick={() => onAction?.(action.key)}
@@ -1181,38 +1181,12 @@
 		min-height: 0;
 	}
 	.ghost {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		padding: 9px 18px;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		border: 1px solid var(--color-mist, #3a2670);
-		background: rgba(10, 4, 24, 0.45);
-		color: var(--color-parchment, #e7e0cf);
-		border-radius: 3px;
-		cursor: pointer;
 		touch-action: manipulation;
-		transition:
-			border-color 140ms ease,
-			color 140ms ease;
 	}
 	.ghost img {
 		width: 1.3em;
 		height: 1.3em;
 		object-fit: contain;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.ghost:hover:not(:disabled) {
-			border-color: var(--brand-magenta, #ff2bc7);
-			color: var(--brand-magenta-soft, #ff7fd9);
-		}
-	}
-	.ghost:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 
 	@keyframes float3d {
@@ -1293,12 +1267,7 @@
 		.info.small b {
 			font-size: 0.66rem;
 		}
-		.ghost {
-			min-height: 34px;
-			padding: 6px 14px;
-			font-size: 0.68rem;
-			letter-spacing: 0.09em;
-		}
+
 	}
 
 	@media (prefers-reduced-motion: reduce) {

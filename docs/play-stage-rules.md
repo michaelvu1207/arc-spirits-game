@@ -100,6 +100,22 @@ What a component author does:
   own element. Do not add `touchstart` or `contextmenu` listeners to the document.
 - A tap target is at least 44 px in both directions.
 
+## 8. One look for controls
+
+A component does not style its own action button. The shared classes are in
+`src/lib/components/play2d/controls.css`:
+
+| Class | For |
+| --- | --- |
+| `game-btn` | the main action of a moment: Confirm, Continue, Pass turn |
+| `game-btn ghost` | the other way out: Cancel, Back, Skip |
+| `game-btn amber` | a main action that is urgent or a reward |
+| `game-close` | the square "x" that closes a panel |
+
+The component adds only what is special about the button's place (where it sits, an
+entrance animation, a glow). Size, shape, type, colours, the disabled look, the hover look
+and the press dip all come from the shared class.
+
 ## Where the files are
 
 Everything a player sees during a game is under `src/lib/components/play2d/`:

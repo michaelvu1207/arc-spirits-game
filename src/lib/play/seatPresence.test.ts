@@ -41,7 +41,7 @@ function membersOf(state: PublicGameState, ago: Partial<Record<SeatColor, number
 const WATCHER = { memberId: 'watcher', displayName: 'Kai (new phone)' };
 
 describe('seatPresence', () => {
-	test('a seat is away after 20 s without a poll and can be taken back after 90 s; bots never are', () => {
+	test('a seat is away after 20 s without a poll and can be taken back after 1 min; bots never are', () => {
 		const state = newGame();
 		const [a, b, c] = state.activeSeats;
 		const presence = seatPresence(

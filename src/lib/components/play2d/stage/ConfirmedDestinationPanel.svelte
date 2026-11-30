@@ -85,7 +85,7 @@
 	{/if}
 
 	{#if canExit}
-		<button class="back" type="button" data-testid="exit-confirmed" onclick={onExit}>
+		<button class="game-btn ghost back" type="button" data-testid="exit-confirmed" onclick={onExit}>
 			← Change selection
 		</button>
 	{:else}
@@ -211,22 +211,8 @@
 	}
 	.back {
 		margin-top: 0.4rem;
-		padding: 9px 20px;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--color-bone, #f5f0ff);
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid var(--color-mist, #2e1d52);
-		border-radius: 999px;
-		cursor: pointer;
-		transition: border-color 140ms ease, background 140ms ease;
 	}
-	.back:hover {
-		border-color: var(--brand-magenta, #ff2bc7);
-		background: rgba(255, 43, 199, 0.12);
-	}
+
 	.locked-note {
 		margin-top: 0.4rem;
 		font-family: var(--font-display);

@@ -21,9 +21,10 @@ import { SEAT_COLORS, type PublicGameState, type SeatColor, type SeatRequest } f
 
 /** No poll for this long: the seat is shown as away. A client polls every 3 seconds. */
 export const SEAT_AWAY_MS = 20_000;
-/** Away this long: the seat may be asked for. Longer than SEAT_AWAY_MS because a browser slows
- *  the timers of a hidden tab to about one a minute: a player who only switched tabs is not gone. */
-export const SEAT_TAKEBACK_AWAY_MS = 90_000;
+/** Away this long: the seat may be asked for. One minute (Michael, 2026-11-30: "1 min before a
+ *  seat can be taken"). Note: a browser slows the timers of a tab hidden for several minutes to
+ *  about one a minute, so such a tab can sit right at this limit. */
+export const SEAT_TAKEBACK_AWAY_MS = 60_000;
 /** A request nobody answered lapses. */
 export const SEAT_REQUEST_TTL_MS = 120_000;
 

@@ -1379,7 +1379,6 @@
 </script>
 
 
-
 <svelte:window onkeydown={onSplatFlyKey} />
 
 <div class="tft" class:scene-capture={sceneInputActive}>
@@ -1446,7 +1445,7 @@
 			<div class="nav-controls">
 				<button
 					type="button"
-					class="ghost-btn icon-btn"
+					class="game-btn ghost ghost-btn icon-btn"
 					data-testid="toggle-info"
 					aria-label="Icon guide"
 					title="Icon guide — what the icons mean"
@@ -1465,7 +1464,7 @@
 				</button>
 				<button
 					type="button"
-					class="ghost-btn icon-btn chat-toggle"
+					class="game-btn ghost ghost-btn icon-btn chat-toggle"
 					data-testid="toggle-chat"
 					aria-label="Room chat"
 					title="Room chat"
@@ -1492,7 +1491,7 @@
 				<div class="settings-wrap">
 					<button
 						type="button"
-						class="ghost-btn icon-btn"
+						class="game-btn ghost ghost-btn icon-btn"
 						data-testid="toggle-settings"
 						aria-haspopup="menu"
 						aria-expanded={settingsOpen}
@@ -1703,7 +1702,7 @@
 					{#if canPassTurn}
 						<button
 							type="button"
-							class="pass-btn"
+							class="game-btn pass-btn"
 							data-testid="pass-turn"
 							disabled={busy}
 							onclick={passTurn}
@@ -1712,7 +1711,7 @@
 						</button>
 					{:else if passBlockedReason}
 						<span class="pass-blocked" data-testid="pass-blocked">
-							<button type="button" class="pass-btn" disabled title={passBlockedReason}>
+							<button type="button" class="game-btn pass-btn" disabled title={passBlockedReason}>
 								{passLabel}
 							</button>
 							<span class="pass-blocked-reason">{passBlockedReason}</span>
@@ -2317,24 +2316,7 @@
 	   RoundBanner / leaderboard treatment (no brand-magenta chrome). */
 	.ghost-btn {
 		flex: 0 0 auto;
-		padding: 7px 13px;
-		border-radius: 4px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		background: rgba(10, 7, 20, 0.4);
-		color: rgba(255, 255, 255, 0.62);
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
 		text-decoration: none;
-		cursor: pointer;
-		transition:
-			border-color 150ms ease,
-			color 150ms ease;
-	}
-	.ghost-btn:hover {
-		border-color: rgba(255, 255, 255, 0.4);
-		color: #fff;
 	}
 
 	/* Settings menu (gear → dropdown holding Exit). */
@@ -2444,30 +2426,10 @@
 
 	/* Pass-turn — a pill in the stage footer (never stretches; bounded by .stage-foot). */
 	.pass-btn {
-		padding: 8px 26px;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		border: none;
-		border-radius: 12px;
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		cursor: pointer;
 		box-shadow: 0 12px 26px -8px rgba(255, 43, 199, 0.55);
 		animation: pass-drop var(--m-move) var(--ease-pop) both;
-		transition:
-			background 140ms ease,
-			transform 140ms ease;
 	}
-	.pass-btn:hover:not(:disabled) {
-		background: var(--brand-magenta-soft, #ff7fd9);
-		transform: translateY(2px);
-	}
-	.pass-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
+
 	@keyframes pass-drop {
 		from {
 			transform: translateY(8px);
@@ -2501,8 +2463,6 @@
 	   would pin opacity at 1 and beat the :disabled dim). */
 	.pass-blocked .pass-btn {
 		animation: none;
-		opacity: 0.4;
-		filter: saturate(0.55);
 		box-shadow: none;
 	}
 	.pass-blocked-reason {
@@ -2892,10 +2852,6 @@
 			padding-top: 2px;
 		}
 		.pass-btn {
-			min-height: 34px;
-			padding: 5px 20px;
-			border-radius: 10px;
-			font-size: 0.74rem;
 			animation: none;
 		}
 		.error {

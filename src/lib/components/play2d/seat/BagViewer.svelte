@@ -37,7 +37,7 @@
 	<div class="modal" role="dialog" aria-modal="true" aria-label="Spirit bags" tabindex="-1">
 		<header class="head">
 			<span class="title">Spirit Bags</span>
-			<button type="button" class="close" aria-label="Close" title="Close" onclick={() => onClose?.()}>
+			<button type="button" class="game-close close" aria-label="Close" title="Close" onclick={() => onClose?.()}>
 				✕
 			</button>
 		</header>
@@ -137,30 +137,11 @@
 		color: #fff;
 	}
 	.close {
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 44px;
-		border: 1px solid var(--color-mist, #3a2670);
-		border-radius: 6px;
-		background: rgba(10, 7, 20, 0.6);
-		color: var(--color-parchment, #e7e0cf);
-		font-size: 0.85rem;
-		cursor: pointer;
 		touch-action: manipulation;
 		-webkit-tap-highlight-color: transparent;
 		user-select: none;
-		transition: border-color 140ms ease, color 140ms ease;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.close:hover {
-			border-color: var(--brand-magenta, #ff2bc7);
-			color: var(--brand-magenta-soft, #ff7fd9);
-		}
 	}
 	.close:focus-visible {
-		border-color: var(--brand-magenta, #ff2bc7);
-		color: var(--brand-magenta-soft, #ff7fd9);
 		outline: 2px solid var(--brand-magenta, #ff2bc7);
 		outline-offset: 2px;
 	}

@@ -270,7 +270,7 @@
 				</div>
 				<button
 					type="button"
-					class="discard"
+					class="game-btn ghost discard"
 					data-testid="draw-replace-cancel"
 					onclick={() => (replacing = null)}>Back</button
 				>
@@ -321,7 +321,7 @@
 			{#if canRedraw}
 				<button
 					type="button"
-					class="redraw"
+					class="game-btn ghost redraw"
 					data-testid="draw-redraw"
 					{disabled}
 					onclick={() => onRedraw?.()}
@@ -331,7 +331,7 @@
 			{/if}
 			<button
 				type="button"
-				class="discard"
+				class="game-btn ghost discard"
 				data-testid="draw-discard"
 				{disabled}
 				onclick={() => onDiscard?.()}
@@ -473,11 +473,7 @@
 		font-size: 0.72rem;
 		line-height: 1.1;
 	}
-	.tray.compact .discard,
-	.tray.compact .redraw {
-		padding: 6px 16px;
-		font-size: 0.7rem;
-	}
+
 	/* Sized by the layout pick above: exactly --cols cards per row, each --card-w wide,
 	   a short last row centered. Beats the media-query fallbacks below on specificity. */
 	.cards.fitted {
@@ -722,24 +718,14 @@
 		align-items: center;
 		flex-wrap: wrap;
 		justify-content: center;
+		/* Always whole and in reach: when the cards need more room than the stage has, they
+		   scroll under these buttons instead of pushing them off the bottom. */
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		flex: 0 0 auto;
 	}
-	.discard,
-	.redraw {
-		padding: 9px 18px;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		border: 1px solid var(--color-mist, #3a2670);
-		background: transparent;
-		color: var(--color-parchment, #e7e0cf);
-		border-radius: 3px;
-		cursor: pointer;
-		transition:
-			border-color 140ms ease,
-			color 140ms ease,
-			box-shadow 140ms ease;
-	}
+
 	/* The redraw is the Mystic's signature affordance — give it the brand cyan
 	   glow so it reads as a class power, not a plain secondary action. */
 	.redraw {
@@ -754,23 +740,8 @@
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.redraw:hover:not(:disabled) {
-			border-color: var(--brand-cyan, #5cdfff);
 			box-shadow: 0 0 22px color-mix(in srgb, var(--brand-cyan, #5cdfff) 50%, transparent);
 		}
-	}
-	.redraw:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.discard:hover:not(:disabled) {
-			border-color: var(--brand-magenta, #ff2bc7);
-			color: var(--brand-magenta-soft, #ff7fd9);
-		}
-	}
-	.discard:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 
 	/* ── Mobile layout (phones ≤600px) ─────────────────────────────────────── */
@@ -787,12 +758,6 @@
 			max-width: calc(50% - 0.5rem);
 			touch-action: manipulation;
 			-webkit-tap-highlight-color: transparent;
-			user-select: none;
-		}
-		.discard {
-			min-height: 44px;
-			padding: 10px 22px;
-			touch-action: manipulation;
 			user-select: none;
 		}
 	}
@@ -825,13 +790,7 @@
 		.tray-actions {
 			gap: 0.45rem;
 		}
-		.discard,
-		.redraw {
-			min-height: 34px;
-			padding: 7px 16px;
-			font-size: 0.68rem;
-			letter-spacing: 0.09em;
-		}
+
 		.redraw-src {
 			font-size: 0.58rem;
 		}

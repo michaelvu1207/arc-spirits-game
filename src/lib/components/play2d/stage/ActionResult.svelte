@@ -22,7 +22,7 @@
 			<li class="muted">Done.</li>
 		{/if}
 	</ul>
-	<button type="button" class="continue" data-testid="result-continue" onclick={() => onContinue?.()}>
+	<button type="button" class="game-btn continue" data-testid="result-continue" onclick={() => onContinue?.()}>
 		Continue
 	</button>
 </section>
@@ -70,19 +70,6 @@
 	}
 	.continue {
 		margin-top: 0.25rem;
-		padding: 10px 22px;
-		font-family: var(--font-display);
-		font-size: 0.82rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		border: none;
-		border-radius: 3px;
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		cursor: pointer;
-		transition: background 140ms ease;
 	}
-	.continue:hover {
-		background: var(--brand-magenta-soft, #ff7fd9);
-	}
+
 </style>

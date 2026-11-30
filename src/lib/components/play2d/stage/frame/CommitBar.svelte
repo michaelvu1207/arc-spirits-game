@@ -59,7 +59,7 @@
 	<div class="actions">
 		<button
 			type="button"
-			class="confirm"
+			class="game-btn confirm"
 			data-testid={confirmTestid}
 			disabled={busy || confirmDisabled}
 			onclick={onConfirm}
@@ -67,7 +67,7 @@
 			{confirmLabel}
 		</button>
 		{#if onCancel}
-			<button type="button" class="cancel" data-testid={cancelTestid} disabled={busy} onclick={onCancel}
+			<button type="button" class="game-btn ghost cancel" data-testid={cancelTestid} disabled={busy} onclick={onCancel}
 				>{cancelLabel}</button
 			>
 		{/if}
@@ -210,47 +210,7 @@
 		/* With no meter beside it the button still sits at the end of the bar. */
 		margin-left: auto;
 	}
-	.confirm {
-		min-height: 44px;
-		padding: 0.6rem 1.35rem;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		border: none;
-		border-radius: 10px;
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		cursor: pointer;
-		white-space: nowrap;
-		transition:
-			background 140ms ease,
-			transform 140ms ease,
-			opacity 140ms ease;
-	}
-	.confirm:not(:disabled):hover {
-		background: var(--brand-magenta-soft, #ff7fd9);
-		transform: translateY(-1px);
-	}
-	.confirm:disabled {
-		opacity: 0.42;
-		cursor: not-allowed;
-	}
-	.cancel {
-		min-height: 44px;
-		padding: 0.55rem 1rem;
-		font: inherit;
-		font-size: 0.88rem;
-		border-radius: 10px;
-		border: 1px solid rgba(255, 255, 255, 0.25);
-		background: transparent;
-		color: inherit;
-		cursor: pointer;
-	}
-	.cancel:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
+
 
 	@media (max-width: 600px) {
 		.commit-bar {
@@ -287,16 +247,7 @@
 		.slot-need {
 			font-size: 0.5rem;
 		}
-		.confirm {
-			min-height: 38px;
-			padding: 0.45rem 0.95rem;
-			font-size: 0.68rem;
-		}
-		.cancel {
-			min-height: 38px;
-			padding: 0.4rem 0.75rem;
-			font-size: 0.78rem;
-		}
+
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.slot-frame img.pick {

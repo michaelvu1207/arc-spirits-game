@@ -496,13 +496,15 @@
 		{#if rematchError}<span class="rematch-err" role="alert">{rematchError}</span>{/if}
 		{#if shareError}<span class="rematch-err" role="alert">{shareError}</span>{/if}
 		{#if mySeat}
-			<button type="button" class="pg-btn" onclick={() => (reviewOpen = true)} data-testid="postgame-review-open">Match Review</button>
-			<button type="button" class="pg-btn" onclick={shareReplay} disabled={shareBusy || !room.gameId} data-testid="postgame-share-replay">
+			<button type="button" class="game-btn ghost pg-btn" onclick={() => (reviewOpen = true)} data-testid="postgame-review-open">Match Review</button>
+			<button type="button" class="game-btn ghost pg-btn" onclick={shareReplay} disabled={shareBusy || !room.gameId} data-testid="postgame-share-replay">
 				{shareBusy ? 'Preparing…' : shareUrl ? 'Replay link ready' : 'Share Replay'}
 			</button>
 			<button
 				type="button"
-				class="pg-btn"
+				class="game-btn pg-btn"
+				class:ghost={!rematchOpen}
+				class:amber={!!rematchOpen}
 				class:primary={!!rematchOpen}
 				onclick={rematch}
 				disabled={rematchBusy}
@@ -517,7 +519,7 @@
 				{/if}
 			</button>
 		{/if}
-		<button type="button" class="pg-btn" class:primary={!rematchOpen || !mySeat} onclick={mainMenu} data-testid="postgame-menu">Main Menu</button>
+		<button type="button" class="game-btn pg-btn" class:ghost={!(!rematchOpen || !mySeat)} class:amber={!rematchOpen || !mySeat} class:primary={!rematchOpen || !mySeat} onclick={mainMenu} data-testid="postgame-menu">Main Menu</button>
 	</footer>
 </section>
 
@@ -849,23 +851,12 @@
 		gap: 12px;
 		padding-top: 2px;
 	}
-	.pg-btn {
-		font-family: var(--font-display);
-		font-size: 0.85rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		padding: 11px 30px;
-		border-radius: 999px;
-		cursor: pointer;
-		transition: transform 120ms ease, box-shadow 140ms ease, filter 140ms ease;
-		/* Secondary (non-primary) footer action — same silhouette, quiet chrome. */
-		color: var(--color-mist, #d9d6ea);
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid rgba(255, 255, 255, 0.22);
+
+	.pg-btn:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 3px;
 	}
-	.pg-btn:hover { transform: translateY(-1px); }
-	.pg-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-	.pg-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+
 	.rematch-err {
 		align-self: center;
 		color: var(--brand-coral, #ff7a59);
@@ -873,12 +864,11 @@
 		letter-spacing: 0.06em;
 	}
 	.pg-btn.primary {
-		color: var(--color-void, #0c0518);
-		background: var(--brand-amber, #ffba3d);
-		border: 1px solid var(--brand-amber, #ffba3d);
 		box-shadow: 0 0 20px rgba(255, 186, 61, 0.4);
 	}
-	.pg-btn.primary:hover { box-shadow: 0 0 28px rgba(255, 186, 61, 0.6); }
+	.pg-btn.primary:hover {
+		box-shadow: 0 0 28px rgba(255, 186, 61, 0.6);
+	}
 
 	/* ══ Responsive ══════════════════════════════════════════════════════════ */
 	@media (max-width: 880px) {

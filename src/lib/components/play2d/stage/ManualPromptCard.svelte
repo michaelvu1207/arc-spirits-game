@@ -50,7 +50,7 @@
 		<div class="actions">
 			<button
 				type="button"
-				class="done ghost"
+				class="game-btn ghost done"
 				disabled={busy}
 				data-testid="manual-dismiss"
 				onclick={() => onDismiss(prompt.id)}
@@ -59,7 +59,7 @@
 			</button>
 			<button
 				type="button"
-				class="done confirm"
+				class="game-btn done"
 				disabled={busy}
 				data-testid="manual-awaken"
 				onclick={() => onConfirmAwaken?.(prompt.slotIndex!)}
@@ -68,7 +68,7 @@
 			</button>
 		</div>
 	{:else}
-		<button type="button" class="done" disabled={busy} onclick={() => onDismiss(prompt.id)}>
+		<button type="button" class="game-btn ghost done" disabled={busy} onclick={() => onDismiss(prompt.id)}>
 			Done
 		</button>
 	{/if}
@@ -138,38 +138,11 @@
 		align-self: flex-end;
 		gap: 0.5rem;
 	}
-	.done.confirm {
-		border-color: color-mix(in srgb, var(--brand-amber, #ffba3d) 55%, rgba(255, 255, 255, 0.2));
-		background: color-mix(in srgb, var(--brand-amber, #ffba3d) 18%, transparent);
-	}
-	.done.ghost {
-		opacity: 0.85;
-	}
+
 	.done {
 		align-self: flex-end;
-		min-height: 40px;
-		padding: 0.45rem 1.2rem;
-		font-family: var(--font-display);
-		font-size: 0.74rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		border-radius: 10px;
-		border: 1px solid rgba(255, 255, 255, 0.25);
-		background: transparent;
-		color: inherit;
-		cursor: pointer;
-		transition:
-			background 140ms ease,
-			transform 140ms ease;
 	}
-	.done:not(:disabled):hover {
-		background: rgba(255, 255, 255, 0.08);
-		transform: translateY(-1px);
-	}
-	.done:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
+
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
 		.manual-card {
 			gap: 0.45rem;
@@ -187,10 +160,6 @@
 			font-size: 0.78rem;
 			line-height: 1.3;
 		}
-		.done {
-			min-height: 34px;
-			padding: 0.35rem 0.9rem;
-			font-size: 0.64rem;
-		}
+
 	}
 </style>
