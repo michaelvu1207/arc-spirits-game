@@ -28,7 +28,7 @@ export const ability: ClassAbility[] = [
 				classId: rune.classId ?? undefined,
 				special: rune.special
 			});
-			ctx.log.push(`Falconer: navigated to the ${region} — gained 1 ${rune.name}.`);
+			ctx.log.push(`Eagle Keeper: navigated to the ${region} — gained 1 ${rune.name}.`);
 		}
 	}
 ];

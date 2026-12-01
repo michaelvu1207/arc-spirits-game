@@ -262,7 +262,7 @@ export function setCorruptionDiscardObligation(
 	// Cultist: "When you become Corrupted, you sacrifice no spirits." (awakened Cultist only;
 	// Michael, 2026-11-28: no discard, and so no points lost for spirits that are missing).
 	const cultist = (player.spirits ?? []).some(
-		(spirit) => !spirit.isFaceDown && (spirit.classes?.['Cultist'] ?? 0) > 0
+		(spirit) => !spirit.isFaceDown && (spirit.classes?.['Moon Cultist'] ?? 0) > 0
 	);
 	// Powers of the 2026-11-13 set, first corruption of the round:
 	// Dark Bargain pays 3 VP; Soul Ward cancels this corruption's sacrifice (and its VP debt).
@@ -340,10 +340,6 @@ export function settleUnpayableCorruptionDebt(
 /** Attack-dice tiers, weakest → strongest. Elementalist upgrades climb this list. */
 export type DiceTier = 'basic' | 'enchanted' | 'exalted' | 'arcane';
 export const DICE_TIER_ORDER: DiceTier[] = ['basic', 'enchanted', 'exalted', 'arcane'];
-
-/** Relic Sentinel guard rule: discard a relic only for a hit that would corrupt, for every
- *  hit, or never. */
-export type RelicGuardMode = 'lethal' | 'everyHit' | 'never';
 
 /**
  * Flat cap on a player's attack-dice pool. Every player may hold up to this many
@@ -1106,14 +1102,6 @@ export interface PrivatePlayerState {
 	discardDamageBonus?: number;
 	/** Salamander: roll again each attack die that shows 0, once. Per combat. */
 	rerollZeroDice?: boolean;
-	/** Relic Sentinel: may discard a relic to take 0 damage from a hit. Per combat. */
-	relicGuard?: boolean;
-	/**
-	 * Relic Sentinel: the owner's choice of WHEN to discard a relic for a hit ("you may
-	 * choose"). Combat resolves in one step, so the owner sets the rule in advance with the
-	 * Relic Sentinel decision card. Unset reads as 'lethal'. Persists between rounds.
-	 */
-	relicGuardMode?: RelicGuardMode;
 	/** Firecracker relic used for its effect: strike first in the next combat (count of uses). */
 	strikeFirstCharges?: number;
 	/** Wanderer: the location of the previous round (set when a new round begins). */

@@ -267,7 +267,7 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 			barrier: 4,
 			spirits: [
 				spirit(1, 'A', { Fighter: 2 }, { 'Forest Region': 1 }),
-				spirit(2, 'B', { Healer: 1 }, {})
+				spirit(2, 'B', { 'Hero Mintyheart': 1 }, {})
 			]
 		});
 		applyCultivate(makeState(noCultivator), 'Red', []);
@@ -506,10 +506,10 @@ describe('Mystic (engine-handled breakpoints)', () => {
 
 // Mystic's active rules are covered at their engine integration points.
 
-describe('Monk (the old onTakeDamage rule is gone)', () => {
+describe('Mountain Monk (the old onTakeDamage rule is gone)', () => {
 	it('placed Spirit Augments no longer reduce incoming damage', () => {
 		const p = makePlayer({
-			spirits: [spirit(1, 'A', { 'Monk': 1 }, {})],
+			spirits: [spirit(1, 'A', { 'Mountain Monk': 1 }, {})],
 			spiritAugmentAttachments: [
 				{ spiritSlotIndex: 1, runeId: 'a' },
 				{ spiritSlotIndex: 1, runeId: 'b' }
@@ -522,11 +522,11 @@ describe('Monk (the old onTakeDamage rule is gone)', () => {
 
 // ── P4: combat-trigger class coverage (onMonsterKill / awakening) ─────────────
 
-describe('Battle Adept (onMonsterKill)', () => {
+describe('Hero Zarek (onMonsterKill)', () => {
 	it('gains 1 potential when overkilling by ≥2 on a kill', () => {
 		const p = makePlayer({
 			maxBarrier: 4,
-			spirits: [spirit(1, 'A', { 'Battle Adept': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
 			combat: { dealt: 7, overkill: 3, killed: true }
@@ -538,7 +538,7 @@ describe('Battle Adept (onMonsterKill)', () => {
 	it('does NOT gain potential when overkill is below 1', () => {
 		const p = makePlayer({
 			maxBarrier: 4,
-			spirits: [spirit(1, 'A', { 'Battle Adept': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
 			combat: { dealt: 5, overkill: 0, killed: true }
@@ -549,7 +549,7 @@ describe('Battle Adept (onMonsterKill)', () => {
 	it('gains nothing when it does NOT kill (no attack die)', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
-			spirits: [spirit(1, 'A', { 'Battle Adept': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
 			combat: { dealt: 2, overkill: 0, killed: false }
@@ -562,8 +562,8 @@ describe('Battle Adept (onMonsterKill)', () => {
 		const p = makePlayer({
 			maxBarrier: 4,
 			spirits: [
-				spirit(1, 'A', { 'Battle Adept': 1 }, {}),
-				spirit(2, 'B', { 'Battle Adept': 1 }, {})
+				spirit(1, 'A', { 'Hero Zarek': 1 }, {}),
+				spirit(2, 'B', { 'Hero Zarek': 1 }, {})
 			]
 		});
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
@@ -579,7 +579,7 @@ describe('Fairy (awakening)', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
 			spirits: [
-				spirit(1, 'F', { 'Fairy': 1 }, { Forest: 1 }),
+				spirit(1, 'F', { 'Forest Fairy': 1 }, { Forest: 1 }),
 				spirit(2, 'B', {}, { Forest: 1 }),
 				spirit(3, 'C', {}, { Cyber: 1 })
 			]
@@ -595,7 +595,7 @@ describe('Fairy (awakening)', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
 			spirits: [
-				spirit(1, 'F', { 'Fairy': 1 }, { Forest: 1 }),
+				spirit(1, 'F', { 'Forest Fairy': 1 }, { Forest: 1 }),
 				spirit(2, 'X', { Fighter: 1 }, { Forest: 1 })
 			]
 		});
@@ -606,11 +606,11 @@ describe('Fairy (awakening)', () => {
 	});
 });
 
-describe('Huntress (awakening)', () => {
+describe('Tide Huntress (awakening)', () => {
 	it('gains 3 Arcane attack dice on the awakening trigger', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
-			spirits: [spirit(1, 'A', { 'Huntress': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Tide Huntress': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { slotIndex: 1 } });
 		expect(p.attackDice).toHaveLength(3);
@@ -618,10 +618,10 @@ describe('Huntress (awakening)', () => {
 	});
 });
 
-describe('Summoner (runtime bag behavior)', () => {
+describe('Hollowbloom (runtime bag behavior)', () => {
 	it('does not use the obsolete Forest Region navigation trigger', () => {
 		const p = makePlayer({
-			spirits: [spirit(1, 'A', { 'Summoner': 1 }, {})],
+			spirits: [spirit(1, 'A', { 'Hollowbloom': 1 }, {})],
 			navigationDestination: 'Forest Region'
 		});
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
@@ -630,21 +630,21 @@ describe('Summoner (runtime bag behavior)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (opt-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Summoner')).toBe(false);
+		expect(MANUAL_CLASSES.has('Hollowbloom')).toBe(false);
 	});
 });
 
-describe('Herder', () => {
+describe('Yak Herder', () => {
 	it('is no longer listed in MANUAL_CLASSES', () => {
-		expect(MANUAL_CLASSES.has('Herder')).toBe(false);
+		expect(MANUAL_CLASSES.has('Yak Herder')).toBe(false);
 	});
 });
 
 // ── P5: onNavigate coverage ───────────────────────────────────────────────────
 
-describe('Spellblade (onNavigate)', () => {
+describe('Storm King (onNavigate)', () => {
 	it('offers a change-destination decision without the removed +4 initiative', () => {
-		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Spellblade': 1 }, {})] });
+		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Storm King': 1 }, {})] });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
 		expect(p.initiative).toBe(0);
 		expect(p.manualPrompts.filter((m) => m.source === 'class')).toHaveLength(0);
@@ -655,7 +655,7 @@ describe('Spellblade (onNavigate)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (built-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Spellblade')).toBe(false);
+		expect(MANUAL_CLASSES.has('Storm King')).toBe(false);
 	});
 });
 
@@ -711,7 +711,7 @@ describe('Abyss Harbinger (Awakening grant is a Cleanup claim)', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
 			corruptedThisRound: true,
-			spirits: [spirit(1, 'A', { 'Corruptor': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Nhal': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
 		// The Arcane die is now granted via the Cleanup claim (resolveAwakenReward),
@@ -729,7 +729,7 @@ describe('Awakening-Phase win-cons no longer auto-apply on the trigger', () => {
 	it('Dawn Sovereign grants no VP and discards nothing on the trigger', () => {
 		const good = makePlayer({
 			statusLevel: 0,
-			spirits: [spirit(1, 'A', { 'King': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Aurelion': 1 }, {})]
 		});
 		applyTrigger(makeState(good), 'Red', 'awakeningPhase', []);
 		expect(good.victoryPoints).toBe(0);
@@ -737,7 +737,7 @@ describe('Awakening-Phase win-cons no longer auto-apply on the trigger', () => {
 
 		const evil = makePlayer({
 			statusLevel: 3,
-			spirits: [spirit(1, 'A', { 'King': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Aurelion': 1 }, {})]
 		});
 		applyTrigger(makeState(evil), 'Red', 'awakeningPhase', []);
 		expect(evil.victoryPoints).toBe(0);
@@ -758,7 +758,7 @@ describe('Awakening-Phase win-cons no longer auto-apply on the trigger', () => {
 		const red = makePlayer({
 			playerColor: 'Red',
 			statusLevel: 0,
-			spirits: [spirit(1, 'A', { 'Queen': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Vespera': 1 }, {})]
 		});
 		applyTrigger(makeState(red), 'Red', 'awakeningPhase', []);
 		expect(red.victoryPoints).toBe(0);

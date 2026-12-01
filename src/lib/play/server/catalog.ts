@@ -1,5 +1,5 @@
 import { REGION_ORIGIN_NAMES } from '../regions';
-import { currentClassName } from '../classNames';
+import { currentClassCounts, currentClassName } from '../classNames';
 import { regionCatalog } from '../regionRules';
 import { fetchAssetsData, supabaseAssets, type AssetsData } from '$lib/supabase';
 import { normalizeMonsterPools } from '../monsterPools';
@@ -45,8 +45,10 @@ function countRolesByName(ids: string[], names: Map<string, string>): Record<str
  */
 export function buildPlayCatalog(assets: AssetsData): PlayCatalog {
 	// Class names go through the rename map, so the engine sees today's names before AND
-	// after a database rename is applied (e.g. a DB row still named "Knight" reads as "Monk").
-	const classNames = new Map(assets.classes.map((entry) => [entry.id, currentClassName(entry.name)]));
+	// after a database rename is applied (e.g. a DB row still named "Knight" reads as "Mountain Monk").
+	// (A spirit's classes are mapped with the spirit, in currentClassCounts below: the old shared
+	// class "Fairy" needs the spirit to become Fire Fairy, Forest Fairy or Water Fairy.)
+	const classNames = new Map(assets.classes.map((entry) => [entry.id, entry.name]));
 	const originNames = new Map(assets.origins.map((entry) => [entry.id, REGION_ORIGIN_NAMES[entry.id] ?? entry.name]));
 	// Mat name+kind by id, for normalizing each spirit's awaken mat cost.
 	const runesById = new Map<string, AwakenRuneInfo>(
@@ -67,7 +69,12 @@ export function buildPlayCatalog(assets: AssetsData): PlayCatalog {
 				id: spirit.id,
 				name: spirit.name,
 				cost: spirit.cost,
-				classes: countRolesByName(spirit.traits?.class_ids ?? [], classNames),
+				// with the spirit, so a database that still has the one shared class "Fairy" reads as
+				// the fairy's own class (1 December 2026)
+				classes: currentClassCounts(countRolesByName(spirit.traits?.class_ids ?? [], classNames), {
+					name: spirit.name,
+					origins: countRolesByName(spirit.traits?.origin_ids ?? [], originNames)
+				}),
 				origins: countRolesByName(spirit.traits?.origin_ids ?? [], originNames),
 				awaken: normalizeAwaken(spirit.awaken_condition, runesById)
 			})),

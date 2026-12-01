@@ -12,7 +12,7 @@ import type { PlayCatalog } from './types';
 const frozen: PlayCatalog = loadFrozenCatalog();
 
 const cultivate = (catalog: PlayCatalog, barrier: number, maxBarrier: number) => {
-	const p = makePlayer({ barrier, maxBarrier, brokenBarrier: maxBarrier - barrier, spirits: [spirit(1, { Master: 1 })] });
+	const p = makePlayer({ barrier, maxBarrier, brokenBarrier: maxBarrier - barrier, spirits: [spirit(1, { 'Old Master': 1 })] });
 	const state = makeState(p);
 	const log: string[] = [];
 	applyTrigger(state, 'Red', 'onCultivate', log, { catalog });
@@ -58,7 +58,7 @@ describe('Master on Cultivate', () => {
 		expect([p.barrier, p.maxBarrier]).toEqual([5, 7]);
 	});
 	it('a face-down Master gives nothing', () => {
-		const p = makePlayer({ barrier: 3, maxBarrier: 5, spirits: [spirit(1, { Master: 1 }, { faceDown: true })] });
+		const p = makePlayer({ barrier: 3, maxBarrier: 5, spirits: [spirit(1, { 'Old Master': 1 }, { faceDown: true })] });
 		applyTrigger(makeState(p), 'Red', 'onCultivate', [], { catalog: frozen });
 		expect([p.barrier, p.maxBarrier, (p.pendingDecisions ?? []).length]).toEqual([3, 5, 0]);
 	});

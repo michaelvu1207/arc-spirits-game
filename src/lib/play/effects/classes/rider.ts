@@ -52,7 +52,7 @@ export const ability: ClassAbility[] = [
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
 				kind: 'riderMountain',
-				prompt: 'Rider: you navigated to the Mountain Region. Choose one.',
+				prompt: 'Wolf Rider: you navigated to the Mountain Region. Choose one.',
 				options: [
 					{ id: 'restore', label: `Restore ${RIDER_AMOUNT} Barrier` },
 					{ id: 'maxBarrier', label: `Gain ${RIDER_AMOUNT} Max Barrier` },
@@ -71,7 +71,7 @@ export const decisions: ClassDecisions = {
 	riderMountain(ctx, optionId) {
 		const choice: RiderOption =
 			optionId === 'auto' ? riderDefaultOption(ctx.player) : (optionId as RiderOption);
-		if (optionId === 'auto') ctx.log.push('Rider: no choice made — the engine picks one.');
+		if (optionId === 'auto') ctx.log.push('Wolf Rider: no choice made — the engine picks one.');
 		switch (choice) {
 			case 'restore':
 				runAction(ctx, { kind: 'restoreBarrier', amount: RIDER_AMOUNT });

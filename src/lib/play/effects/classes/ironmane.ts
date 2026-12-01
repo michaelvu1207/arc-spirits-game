@@ -12,7 +12,7 @@ export const ability: ClassAbility[] = [
 		on: 'onNavigate',
 		run(ctx) {
 			if (!ctx.player.navigationPower) {
-				ctx.log.push('Monster Hunter: no Power used this round — no extra battle action.');
+				ctx.log.push('Hero Ironmane: no Power used this round — no extra battle action.');
 				return;
 			}
 			runAction(ctx, { kind: 'extraAction', actionKey: 'combat', amount: 1 });

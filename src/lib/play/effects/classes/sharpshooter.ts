@@ -13,7 +13,7 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			if (!ctx.player.navigationPower) return;
 			ctx.player.combatDamageBonus += SHARPSHOOTER_POWER_DAMAGE;
-			ctx.log.push(`Sharpshooter: you used a Power this round — ${SHARPSHOOTER_POWER_DAMAGE} more damage.`);
+			ctx.log.push(`Hero Ivern: you used a Power this round — ${SHARPSHOOTER_POWER_DAMAGE} more damage.`);
 		}
 	}
 ];

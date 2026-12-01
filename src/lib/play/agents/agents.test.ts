@@ -468,7 +468,7 @@ describe('decision points the bots skip reach the agent', () => {
 			id: 'dec-rider',
 			source: 'class',
 			kind: 'riderMountain',
-			prompt: 'Rider: you navigated to the Mountain Region. Choose one.',
+			prompt: 'Wolf Rider: you navigated to the Mountain Region. Choose one.',
 			options: [
 				{ id: 'restore', label: 'Restore 3 Barrier' },
 				{ id: 'maxBarrier', label: 'Gain 3 Max Barrier' },
@@ -480,9 +480,9 @@ describe('decision points the bots skip reach the agent', () => {
 		const req = request(state, 'Red');
 		const cards = req.actions.filter((a) => a.command.type === 'resolveDecision');
 		expect(cards.map((a) => a.label)).toEqual([
-			'Rider: you navigated to the Mountain Region. Choose one. → Restore 3 Barrier',
-			'Rider: you navigated to the Mountain Region. Choose one. → Gain 3 Max Barrier',
-			'Rider: you navigated to the Mountain Region. Choose one. → Gain 3 Basic Attack Dice'
+			'Wolf Rider: you navigated to the Mountain Region. Choose one. → Restore 3 Barrier',
+			'Wolf Rider: you navigated to the Mountain Region. Choose one. → Gain 3 Max Barrier',
+			'Wolf Rider: you navigated to the Mountain Region. Choose one. → Gain 3 Basic Attack Dice'
 		]);
 		expect(req.kind).toBe('decision-card');
 		const after = apply(state, 'Red', cards[2].command);
@@ -503,7 +503,7 @@ describe('decision points the bots skip reach the agent', () => {
 			id: 'dec-sentinel',
 			source: 'class',
 			kind: 'sentinelDiscard',
-			prompt: 'Sentinel: choose attack dice to discard before the roll of your next combat.',
+			prompt: 'Twin Flame Keeper: choose attack dice to discard before the roll of your next combat.',
 			options: [
 				{ id: 'yes', label: 'Discard the chosen dice before my next combat roll' },
 				{ id: 'no', label: 'Discard nothing' }

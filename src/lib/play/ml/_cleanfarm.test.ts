@@ -167,8 +167,8 @@ function expectedAttackApprox(player: PrivatePlayerState | undefined): number {
 	}
 	const counts = awakenedClassCounts(player);
 	total += counts['Beast'] ?? 0;
-	total += counts['Sharpshooter'] ?? 0;
-	total += counts['Huntress'] ?? 0;
+	total += counts['Hero Ivern'] ?? 0;
+	total += counts['Tide Huntress'] ?? 0;
 	return total;
 }
 
@@ -403,7 +403,7 @@ describe('normal-start clean farm oracle', () => {
 						total.sumSpiritAnimal += classes['Beast'] ?? 0;
 						total.sumCultivator += classes.Cultivator ?? 0;
 						total.sumElementalist += classes['Elementalist'] ?? 0;
-						total.sumHealer += classes.Healer ?? 0;
+						total.sumHealer += classes['Hero Mintyheart'] ?? 0;
 						total.maxKillProb = Math.max(total.maxKillProb, trace.maxKillProb);
 						total.maxFirepowerProb = Math.max(total.maxFirepowerProb, trace.maxFirepowerProb);
 						total.maxExpectedAttack = Math.max(total.maxExpectedAttack, trace.maxExpectedAttack);

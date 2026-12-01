@@ -16,14 +16,14 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			if (ctx.opponent === undefined) {
 				ctx.player.combatInitiativeBonus = (ctx.player.combatInitiativeBonus ?? 0) + FERAL_INITIATIVE;
-				ctx.log.push('Feral: a monster attacks — you gain 1 initiative.');
+				ctx.log.push('Feral Beast: a monster attacks — you gain 1 initiative.');
 				return;
 			}
 			const opponent = ctx.state.players[ctx.opponent];
 			if (!opponent) return;
 			if (!isEvilAlignment(opponent.statusLevel) || isEvilAlignment(ctx.player.statusLevel)) return;
 			ctx.player.combatInitiativeBonus = (ctx.player.combatInitiativeBonus ?? 0) + FERAL_INITIATIVE;
-			ctx.log.push('Feral: an Evil player attacks — you gain 1 initiative.');
+			ctx.log.push('Feral Beast: an Evil player attacks — you gain 1 initiative.');
 		}
 	}
 ];

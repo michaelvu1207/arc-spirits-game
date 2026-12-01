@@ -14,9 +14,9 @@ import { fire, makePlayer } from './testHelpers';
  */
 const other = (victoryPoints: number) => makePlayer({ playerColor: 'Blue', victoryPoints });
 
-describe('Monster Hunter: 1 extra battle action in a round when its owner uses a Power', () => {
+describe('Hero Ironmane: 1 extra battle action in a round when its owner uses a Power', () => {
 	it('a Power used this round: the extra battle action', () => {
-		const { player, log } = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
+		const { player, log } = fire({ 'Hero Ironmane': 1 }, 'onNavigate', {
 			player: { navigationPower: 'ember-charge-2' } as never
 		});
 		expect(player.extraActions.combat).toBe(1);
@@ -24,18 +24,18 @@ describe('Monster Hunter: 1 extra battle action in a round when its owner uses a
 	});
 
 	it('no Power this round: no extra battle action, and the log says why', () => {
-		const { player, log } = fire({ 'Monster Hunter': 1 }, 'onNavigate');
+		const { player, log } = fire({ 'Hero Ironmane': 1 }, 'onNavigate');
 		expect(player.extraActions.combat ?? 0).toBe(0);
-		expect(log).toContain('Monster Hunter: no Power used this round — no extra battle action.');
+		expect(log).toContain('Hero Ironmane: no Power used this round — no extra battle action.');
 	});
 
 	it('Victory Points no longer matter', () => {
-		const most = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
+		const most = fire({ 'Hero Ironmane': 1 }, 'onNavigate', {
 			player: { victoryPoints: 9, navigationPower: 'ember-charge-2' } as never,
 			extra: { Blue: other(2) }
 		});
 		expect(most.player.extraActions.combat).toBe(1);
-		const fewest = fire({ 'Monster Hunter': 1 }, 'onNavigate', {
+		const fewest = fire({ 'Hero Ironmane': 1 }, 'onNavigate', {
 			player: { victoryPoints: 1 },
 			extra: { Blue: other(8) }
 		});
@@ -43,7 +43,7 @@ describe('Monster Hunter: 1 extra battle action in a round when its owner uses a
 	});
 
 	it('does not grant the allowance on an unrelated trigger', () => {
-		const { player } = fire({ 'Monster Hunter': 1 }, 'onTakeDamage');
+		const { player } = fire({ 'Hero Ironmane': 1 }, 'onTakeDamage');
 		expect(player.extraActions.combat ?? 0).toBe(0);
 	});
 

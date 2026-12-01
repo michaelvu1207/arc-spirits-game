@@ -241,7 +241,7 @@ describe('checkAwakenCondition', () => {
 	const FAIRY_RELIC = 'e02af831-e599-4676-9e37-820d19bfc3e1';
 	it('a 3 "any relic" cost: 2 relics + 2 origin runes held → NOT awakenable', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, 'mod', 'Smith')],
+			spirits: [spirit(1, 'mod', 'Rune Smith')],
 			mats: [
 				rune(1, { id: FAIRY_RELIC, name: 'Fairy' }), // relic (no originId/classId)
 				rune(2, { id: FAIRY_RELIC, name: 'Fairy' }), // relic
@@ -265,7 +265,7 @@ describe('checkAwakenCondition', () => {
 	//     never pays a relic cost).
 	it('any-relic cost (×3): 3 origin RUNES held → NOT awakenable (rune ≠ relic)', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, 'mod', 'Smith')],
+			spirits: [spirit(1, 'mod', 'Rune Smith')],
 			mats: [
 				rune(1, { id: WATER_RUNE, name: 'Water', originId: 'water-origin' }),
 				rune(2, { id: 'fire', name: 'Fire', originId: 'fire-origin' }),
@@ -304,7 +304,7 @@ describe('checkAwakenCondition', () => {
 	// (c) positive controls: 3 relics → any-relic ok; 1 origin rune → any-rune ok.
 	it('a 3 "any relic" cost: 3 relics held → awakenable (positive control)', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, 'mod', 'Smith')],
+			spirits: [spirit(1, 'mod', 'Rune Smith')],
 			mats: [
 				rune(1, { id: FAIRY_RELIC, name: 'Fairy' }),
 				rune(2, { id: FAIRY_RELIC, name: 'Fairy' }),
@@ -338,7 +338,7 @@ describe('checkAwakenCondition', () => {
 	});
 
 	it('a text condition is never auto-satisfiable and carries the verbatim text', () => {
-		const player = makePlayer({ spirits: [spirit(1, 'txt', 'Warden')] });
+		const player = makePlayer({ spirits: [spirit(1, 'txt', 'Tide Warden')] });
 		const awaken: NormalizedAwaken = { kind: 'text', text: 'Discard 2 Teapots at the Water Region' };
 		const check = checkAwakenCondition(ctxFor(player, catalogWith('txt', awaken)), {
 			spirit: player.spirits[0]
@@ -1290,7 +1290,7 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 
 	it('Keeper of the Twin Pyres: Water Runes do not pay as Fire Runes, with or without a Trader (its old text is gone)', () => {
 		const sp = spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres');
-		const wayfinder = { ...spirit(2, 'wf', 'Trader', false), classes: { Trader: 1 } };
+		const wayfinder = { ...spirit(2, 'wf', 'Traveling Trader', false), classes: { 'Traveling Trader': 1 } };
 		const player = makePlayer({ spirits: [sp, wayfinder], mats: [rune(1, { id: WATER_RUNE }), rune(2, { id: FIRE_RUNE })] });
 		expect(AWAKEN_HANDLERS[IDS.twinPyres].check(handlerCtx(player, sp)).ok).toBe(false);
 		const without = makePlayer({ spirits: [sp], mats: [rune(1, { id: WATER_RUNE }), rune(2, { id: FIRE_RUNE })] });
@@ -1736,8 +1736,8 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 		return { state, catalog };
 	}
 
-	it('Mage: grants per-trade now (no manual prompt on the bare end-of-location beat)', () => {
-		const { state, catalog } = startedClassGame({ 'Mage': 1 });
+	it('Aureate Mage: grants per-trade now (no manual prompt on the bare end-of-location beat)', () => {
+		const { state, catalog } = startedClassGame({ 'Aureate Mage': 1 });
 		const red = state.players.Red!;
 		red.navigationDestination = 'Mountain Region';
 		// Drive to the location phase so endLocationActions is legal.
@@ -1759,7 +1759,7 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 	});
 
 	it('Hexblade: the obsolete dice-swap command is rejected', () => {
-		const { state, catalog } = startedClassGame({ 'Ram': 1 });
+		const { state, catalog } = startedClassGame({ 'Mountain Goat': 1 });
 		const red = state.players.Red!;
 		const blue = makePlayer({
 			playerColor: 'Blue',
@@ -1786,8 +1786,8 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 		expect(res.error.code).toBe('ability_changed');
 	});
 
-	it('Monster Hunter: extraActions["combat"] lets the player fight a hand card twice', () => {
-		const { state, catalog } = startedClassGame({ 'Monster Hunter': 1 });
+	it('Hero Ironmane: extraActions["combat"] lets the player fight a hand card twice', () => {
+		const { state, catalog } = startedClassGame({ 'Hero Ironmane': 1 });
 		const red = state.players.Red!;
 		red.navigationDestination = 'Arcane Abyss';
 		red.attackDice = [{ instanceId: 'd0', tier: 'basic' }];
@@ -1858,15 +1858,15 @@ describe('Phase 6 coverage closure', () => {
 
 	it('the Phase-6 interaction classes are all accounted for', () => {
 		// Monster Hunter is a handler (extraAction only with the fewest VP); Mage gains its dice on its own awakening.
-		expect(HANDLER_CLASSES.has('Monster Hunter')).toBe(true);
-		expect(CLASS_EFFECTS['Nomad']).toBeDefined();
-		expect(MANUAL_CLASSES.has('Nomad')).toBe(false);
-		expect(HANDLER_CLASSES.has('Mage')).toBe(true);
-		expect(MANUAL_CLASSES.has('Ram')).toBe(false);
-		expect(HANDLER_CLASSES.has('Ram')).toBe(true);
+		expect(HANDLER_CLASSES.has('Hero Ironmane')).toBe(true);
+		expect(CLASS_EFFECTS['Dawnborn']).toBeDefined();
+		expect(MANUAL_CLASSES.has('Dawnborn')).toBe(false);
+		expect(HANDLER_CLASSES.has('Aureate Mage')).toBe(true);
+		expect(MANUAL_CLASSES.has('Mountain Goat')).toBe(false);
+		expect(HANDLER_CLASSES.has('Mountain Goat')).toBe(true);
 		// Herder is the augment capacity of Arcane spirits (augments.ts): no trigger, no manual prompt.
-		expect(MANUAL_CLASSES.has('Herder')).toBe(false);
-		expect(HANDLER_CLASSES.has('Herder')).toBe(false);
+		expect(MANUAL_CLASSES.has('Yak Herder')).toBe(false);
+		expect(HANDLER_CLASSES.has('Yak Herder')).toBe(false);
 	});
 
 	it('every class in the game is encoded, handled, or allowlisted (no silent no-op)', () => {
@@ -1878,23 +1878,23 @@ describe('Phase 6 coverage closure', () => {
 		// the picks — so it carries no declarative/handler/manual effect, yet is fully
 		// handled. Mirrors ENGINE_HANDLED_CLASSES in coverage.test.ts.
 		const ENGINE_HANDLED_CLASSES = new Set<string>([
-			'Summoner',
+			'Hollowbloom',
 			'Cursed Spirit',
-			'King',
+			'Aurelion',
 			'Mystic',
 			// Smith: duplicates the selected augment after a paid trade.
-			'Smith',
+			'Rune Smith',
 			// November 2026 classes encoded in shared engine code.
-			'Trader',
-			'Wildling',
-			'Druid',
-			'Prince',
-			'Cultist',
-			'Acolyte',
+			'Traveling Trader',
+			'Jungle Girl',
+			'Root Druid',
+			'Cocky Fighter',
+			'Moon Cultist',
+			'Veiled Acolyte',
 			// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
-			'Herder',
+			'Yak Herder',
 			// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).
-			'Falconer'
+			'Eagle Keeper'
 		]);
 		for (const cls of allClasses) {
 			const handled =

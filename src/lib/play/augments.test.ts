@@ -12,7 +12,7 @@ describe('augmentCapacityForSpirit', () => {
 	});
 
 	test('a Herder holds one augment like any spirit (the old unlimited rule is gone)', () => {
-		expect(augmentCapacityForSpirit(spirit(1, false, { Herder: 1 }))).toBe(1);
+		expect(augmentCapacityForSpirit(spirit(1, false, { 'Yak Herder': 1 }))).toBe(1);
 	});
 });
 

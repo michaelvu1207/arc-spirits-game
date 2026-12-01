@@ -9,7 +9,7 @@ export interface Spirit {
 	id: string; // UUID from Supabase hex_spirits table
 	name: string;
 	cost: number;
-	classes: Record<string, number>; // e.g., {"Archer": 1, "Mage": 2}
+	classes: Record<string, number>; // e.g., {"Archer": 1, "Aureate Mage": 2}
 	origins: Record<string, number>; // e.g., {"Astral Zone": 1}
 }
 

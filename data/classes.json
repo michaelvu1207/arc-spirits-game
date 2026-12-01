@@ -1,7 +1,7 @@
 [
   {
     "id": "4768cb25-60ac-4178-b9e3-25aca98f495a",
-    "name": "Bastion",
+    "name": "Elk Guardian",
     "position": 42,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -31,7 +31,7 @@
   },
   {
     "id": "d4752205-1dcb-4f87-8b46-14c4b1bd97d5",
-    "name": "Fairy",
+    "name": "Fire Fairy",
     "position": 13,
     "icon_emoji": "🧚",
     "color": "#8b5cf6",
@@ -62,8 +62,72 @@
     "augment_token_path": null
   },
   {
+    "id": "76b146e5-941f-5321-b74c-a67c7ae5fde7",
+    "name": "Forest Fairy",
+    "position": 15,
+    "icon_emoji": "🧚",
+    "color": "#8b5cf6",
+    "description": "Gains Enchanted Attack dice from matching origins when awakened.",
+    "footer": "",
+    "created_at": "2026-02-20T02:54:31.018972+00:00",
+    "updated_at": "2026-10-16T04:45:14.656171+00:00",
+    "tags": [
+      "Economic"
+    ],
+    "effect_schema": [
+      {
+        "count": 1,
+        "effects": [
+          {
+            "type": "benefit",
+            "description": "When I awaken: gain 1 Enchanted Attack Dice per spirit of my origin."
+          }
+        ]
+      }
+    ],
+    "icon_png": "class_icons/d4752205-1dcb-4f87-8b46-14c4b1bd97d5/class_fairy_icon.svg+xml",
+    "name_translations": {},
+    "description_translations": {},
+    "footer_translations": {},
+    "is_special": true,
+    "class_type": "special",
+    "augment_token_path": null
+  },
+  {
+    "id": "4443c7d9-f8b8-526d-8944-560491ac4380",
+    "name": "Water Fairy",
+    "position": 16,
+    "icon_emoji": "🧚",
+    "color": "#8b5cf6",
+    "description": "Gains Enchanted Attack dice from matching origins when awakened.",
+    "footer": "",
+    "created_at": "2026-02-20T02:54:31.018972+00:00",
+    "updated_at": "2026-10-16T04:45:14.656171+00:00",
+    "tags": [
+      "Economic"
+    ],
+    "effect_schema": [
+      {
+        "count": 1,
+        "effects": [
+          {
+            "type": "benefit",
+            "description": "When I awaken: gain 1 Enchanted Attack Dice per spirit of my origin."
+          }
+        ]
+      }
+    ],
+    "icon_png": "class_icons/d4752205-1dcb-4f87-8b46-14c4b1bd97d5/class_fairy_icon.svg+xml",
+    "name_translations": {},
+    "description_translations": {},
+    "footer_translations": {},
+    "is_special": true,
+    "class_type": "special",
+    "augment_token_path": null
+  },
+  {
     "id": "601d161f-0d86-4904-afe9-20dd096954c9",
-    "name": "Ram",
+    "name": "Mountain Goat",
     "position": 21,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -96,7 +160,7 @@
   },
   {
     "id": "f0aebe91-6217-4f9c-a85e-94ac2232f5b4",
-    "name": "King",
+    "name": "Aurelion",
     "position": 27,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -128,7 +192,7 @@
   },
   {
     "id": "89a2cec9-bdcd-4b48-9574-033098e74438",
-    "name": "Battle Adept",
+    "name": "Hero Zarek",
     "position": 30,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -160,7 +224,7 @@
   },
   {
     "id": "acbc0f6d-1514-45aa-85a0-a5d635db6e51",
-    "name": "Queen",
+    "name": "Vespera",
     "position": 31,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -192,7 +256,7 @@
   },
   {
     "id": "0d15066d-ab3b-4c84-b0d5-4562a1c5fbb7",
-    "name": "Warden",
+    "name": "Tide Warden",
     "position": 44,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -395,7 +459,7 @@
   },
   {
     "id": "dcf1dd2d-3369-468f-9475-5ffc5b7bc1ed",
-    "name": "Nomad",
+    "name": "Dawnborn",
     "position": 22,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -426,72 +490,8 @@
     "augment_token_path": null
   },
   {
-    "id": "9e0b5091-19a9-464c-ad81-bd0e8a4dd48b",
-    "name": "Relic Envoy",
-    "position": 28,
-    "icon_emoji": "🛡️",
-    "color": "#8b5cf6",
-    "description": "Shares Fairy Relics with players you encounter.",
-    "footer": "",
-    "created_at": "2026-04-05T05:53:39.232089+00:00",
-    "updated_at": "2026-10-16T04:45:15.928141+00:00",
-    "tags": [
-      "Economic"
-    ],
-    "effect_schema": [
-      {
-        "count": 1,
-        "effects": [
-          {
-            "type": "benefit",
-            "description": "When you encounter a player, you may give them and yourself 1 Fairy Relic from the supply."
-          }
-        ]
-      }
-    ],
-    "icon_png": "class_icons/df324bbb-7180-470e-baad-355781772f23/class__icon.svg+xml",
-    "name_translations": {},
-    "description_translations": {},
-    "footer_translations": {},
-    "is_special": true,
-    "class_type": "special",
-    "augment_token_path": null
-  },
-  {
-    "id": "d02f42f6-6451-4f8a-a586-ac130f9885a9",
-    "name": "Relic Sentinel",
-    "position": 32,
-    "icon_emoji": "🛡️",
-    "color": "#8b5cf6",
-    "description": "Can discard a relic to prevent incoming damage.",
-    "footer": "",
-    "created_at": "2026-04-21T23:22:54.018845+00:00",
-    "updated_at": "2026-10-16T04:45:16.364091+00:00",
-    "tags": [
-      "Special"
-    ],
-    "effect_schema": [
-      {
-        "count": 1,
-        "effects": [
-          {
-            "type": "benefit",
-            "description": "When you Take Damage, you may choose to take 0 damage if you discard a relic."
-          }
-        ]
-      }
-    ],
-    "icon_png": "class_icons/70333851-21a2-4479-8f3e-3ce51eccf09a/class_world_guardian_icon.svg+xml",
-    "name_translations": {},
-    "description_translations": {},
-    "footer_translations": {},
-    "is_special": true,
-    "class_type": "special",
-    "augment_token_path": null
-  },
-  {
     "id": "d94cc132-6e83-4527-9f15-2365fde69518",
-    "name": "Spellblade",
+    "name": "Storm King",
     "position": 45,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -639,7 +639,7 @@
   },
   {
     "id": "8e156cb4-1461-411f-8b0c-79adacbc9d97",
-    "name": "Druid",
+    "name": "Root Druid",
     "position": 33,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -671,7 +671,7 @@
   },
   {
     "id": "1f880d9d-f0e7-4d2b-8e50-ce9883b1c102",
-    "name": "Titan",
+    "name": "Caldera",
     "position": 46,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -703,7 +703,7 @@
   },
   {
     "id": "e6cb39c6-eee0-47d2-b032-c2a992ab7378",
-    "name": "Sentinel",
+    "name": "Twin Flame Keeper",
     "position": 34,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -735,7 +735,7 @@
   },
   {
     "id": "cbbdd615-d54b-4aa3-b860-ef605df41f91",
-    "name": "Sorcerer",
+    "name": "The Argent Loom",
     "position": 47,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -834,7 +834,7 @@
   },
   {
     "id": "bf04c279-bcff-41f0-a9e3-be3f9161b887",
-    "name": "Monk",
+    "name": "Mountain Monk",
     "position": 17,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -866,7 +866,7 @@
   },
   {
     "id": "41180098-1490-4223-9a5a-415a6ec89ca0",
-    "name": "Herder",
+    "name": "Yak Herder",
     "position": 35,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -899,7 +899,7 @@
   },
   {
     "id": "cd699d38-fea9-4bb9-9244-8acfa74f8e5a",
-    "name": "Arcane Alchemist",
+    "name": "Hero Nyra",
     "position": 26,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -931,7 +931,7 @@
   },
   {
     "id": "72bf99e7-2cf1-497b-9a8e-1df58e37096d",
-    "name": "Smith",
+    "name": "Rune Smith",
     "position": 36,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -964,7 +964,7 @@
   },
   {
     "id": "1a894014-2829-480e-9c16-75c92aa05b47",
-    "name": "Huntress",
+    "name": "Tide Huntress",
     "position": 40,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -996,7 +996,7 @@
   },
   {
     "id": "2686944a-49f4-4a5e-ac3d-d10d14bb9609",
-    "name": "Mage",
+    "name": "Aureate Mage",
     "position": 14,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1029,7 +1029,7 @@
   },
   {
     "id": "ae0ad0aa-9ab5-4872-9777-ebc21717adc2",
-    "name": "Corruptor",
+    "name": "Nhal",
     "position": 18,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1060,40 +1060,8 @@
     "augment_token_path": null
   },
   {
-    "id": "33c7d413-1dd0-472f-be67-5505cd830084",
-    "name": "Woundreaver",
-    "position": 23,
-    "icon_emoji": "🛡️",
-    "color": "#8b5cf6",
-    "description": "Deals extra combat damage from broken barriers, up to 4.",
-    "footer": "",
-    "created_at": "2026-03-24T02:05:53.678223+00:00",
-    "updated_at": "2026-10-16T04:45:15.395931+00:00",
-    "tags": [
-      "Combat"
-    ],
-    "effect_schema": [
-      {
-        "count": 1,
-        "effects": [
-          {
-            "type": "benefit",
-            "description": "In Combat, deal 1 damage per Broken Barrier (max 4)"
-          }
-        ]
-      }
-    ],
-    "icon_png": "class_icons/33c7d413-1dd0-472f-be67-5505cd830084/class_blood_hunter_icon.svg+xml",
-    "name_translations": {},
-    "description_translations": {},
-    "footer_translations": {},
-    "is_special": true,
-    "class_type": "special",
-    "augment_token_path": null
-  },
-  {
     "id": "41a377bb-c49a-4675-8ecc-44105135ed5b",
-    "name": "Monster Hunter",
+    "name": "Hero Ironmane",
     "position": 41,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1123,7 +1091,7 @@
   },
   {
     "id": "46cf02f0-a3cd-4211-bde4-cc3c5417bd6f",
-    "name": "Healer",
+    "name": "Hero Mintyheart",
     "position": 1,
     "icon_emoji": "🛡️",
     "color": "#88a1d3",
@@ -1164,7 +1132,7 @@
   },
   {
     "id": "5ef93452-0c88-4710-83b9-bbebadbdd8cf",
-    "name": "Cleric",
+    "name": "Solar Cleric",
     "position": 19,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1196,7 +1164,7 @@
   },
   {
     "id": "8015821c-08cd-4895-9b03-865ad09976aa",
-    "name": "Paladin",
+    "name": "Ash Paladin",
     "position": 43,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1279,7 +1247,7 @@
   },
   {
     "id": "97724d22-27de-490d-86d4-e87e83d25961",
-    "name": "Sharpshooter",
+    "name": "Hero Ivern",
     "position": 20,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1309,7 +1277,7 @@
   },
   {
     "id": "85021637-3ad8-4476-a675-8187938dd7ee",
-    "name": "Captain",
+    "name": "Hero Captain",
     "position": 29,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1341,7 +1309,7 @@
   },
   {
     "id": "91322cba-4201-48a3-86b1-2d6d034fce3f",
-    "name": "Summoner",
+    "name": "Hollowbloom",
     "position": 11,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1394,7 +1362,7 @@
   },
   {
     "id": "136bd398-5144-46d6-a128-371b2d39596a",
-    "name": "Assassin",
+    "name": "Moonrend",
     "position": 37,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1427,7 +1395,7 @@
   },
   {
     "id": "7f97fa53-872c-4bc3-9ba5-bd6adbabb5ed",
-    "name": "Falconer",
+    "name": "Eagle Keeper",
     "position": 48,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1455,7 +1423,7 @@
   },
   {
     "id": "ecb8faea-28db-4251-8763-c6c2153e5829",
-    "name": "Princess",
+    "name": "Ocean Princess",
     "position": 49,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1483,7 +1451,7 @@
   },
   {
     "id": "a2882c00-a986-4ac3-aad4-1747819115ce",
-    "name": "Feral",
+    "name": "Feral Beast",
     "position": 50,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1511,7 +1479,7 @@
   },
   {
     "id": "ef0cfa25-8073-41a1-8a85-e5f0e63e50cb",
-    "name": "Trader",
+    "name": "Traveling Trader",
     "position": 51,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1539,7 +1507,7 @@
   },
   {
     "id": "1efbeaf7-fbbc-4952-8fdb-4b50e536f7ae",
-    "name": "Master",
+    "name": "Old Master",
     "position": 52,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1567,7 +1535,7 @@
   },
   {
     "id": "023ccfe2-115f-4af8-a6b6-f2f4ea7026cb",
-    "name": "Wildling",
+    "name": "Jungle Girl",
     "position": 53,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1595,7 +1563,7 @@
   },
   {
     "id": "ea5c337c-744c-4959-be6a-ffe21605dfe2",
-    "name": "Wanderer",
+    "name": "Fox Wanderer",
     "position": 54,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1623,7 +1591,7 @@
   },
   {
     "id": "cb9401ba-634e-49e4-ba24-06220dc5ad9b",
-    "name": "Prince",
+    "name": "Cocky Fighter",
     "position": 55,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1651,7 +1619,7 @@
   },
   {
     "id": "215e1c8d-ee21-4200-a99b-aad7709016cc",
-    "name": "Hunter",
+    "name": "Snow Hunter",
     "position": 56,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1679,7 +1647,7 @@
   },
   {
     "id": "e54aee76-cd22-4bde-b67c-bf05cf50d3c7",
-    "name": "Rider",
+    "name": "Wolf Rider",
     "position": 57,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1707,7 +1675,7 @@
   },
   {
     "id": "31d81f29-7ea1-4e5c-9cda-aa3606e94925",
-    "name": "Salamander",
+    "name": "Fire Salamander",
     "position": 58,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1735,7 +1703,7 @@
   },
   {
     "id": "c1a39792-b5b9-4749-830b-72f553a60ced",
-    "name": "Firetail",
+    "name": "Fire Fox",
     "position": 59,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1763,7 +1731,7 @@
   },
   {
     "id": "69fb73b4-ff0b-43f4-9654-52a9480e5ff4",
-    "name": "Chorus",
+    "name": "Dawn Chorus",
     "position": 60,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1791,7 +1759,7 @@
   },
   {
     "id": "05856e77-32d9-4e07-89e9-773d5452e677",
-    "name": "Witch",
+    "name": "Night Witch",
     "position": 61,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1820,7 +1788,7 @@
   },
   {
     "id": "8bba23af-6104-4cd9-8dbd-af62f7e1958f",
-    "name": "Cultist",
+    "name": "Moon Cultist",
     "position": 63,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1849,7 +1817,7 @@
   },
   {
     "id": "ff60a2fc-5228-490f-be21-65fb1ea11f6a",
-    "name": "Acolyte",
+    "name": "Veiled Acolyte",
     "position": 64,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1878,7 +1846,7 @@
   },
   {
     "id": "43096e04-36b0-460d-b4b5-dbb4230f514f",
-    "name": "Shieldbearer",
+    "name": "Dawn Knight",
     "position": 66,
     "icon_emoji": "",
     "color": "#8b5cf6",
@@ -1907,7 +1875,7 @@
   },
   {
     "id": "2c65f0d1-2ac6-42a3-8212-9067d29a7231",
-    "name": "Gardener",
+    "name": "Sunflower Maiden",
     "position": 67,
     "icon_emoji": "",
     "color": "#8b5cf6",

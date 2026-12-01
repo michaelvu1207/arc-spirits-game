@@ -11,7 +11,7 @@
  * breakpoint class, so there is no `run` handler to unit-test directly.
  *
  * UX channel: the overkill surfaces as an attributed combat log line
- * ("Battle Adept: Gained 1 max barrier."), so it is never a silent no-op.
+ * ("Hero Zarek: Gained 1 max barrier."), so it is never a silent no-op.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -26,7 +26,7 @@ function fireKill(
 	playerOverrides: Partial<PrivatePlayerState> = {}
 ): { player: PrivatePlayerState; log: string[] } {
 	const player = makePlayer({
-		spirits: [spirit(1, { 'Battle Adept': 1 })],
+		spirits: [spirit(1, { 'Hero Zarek': 1 })],
 		...playerOverrides
 	});
 	const state = makeState(player);
@@ -35,7 +35,7 @@ function fireKill(
 	return { player, log };
 }
 
-describe('Battle Adept', () => {
+describe('Hero Zarek', () => {
 	it('overkill by 2: gains 1 potential', () => {
 		const before = makePlayer().maxBarrier; // 4
 		const { player, log } = fireKill(
@@ -47,7 +47,7 @@ describe('Battle Adept', () => {
 		expect(player.barrier).toBe(3);
 		expect(player.brokenBarrier).toBe(2);
 		// Surfaces to the player as an attributed log line (no silent no-op).
-		expect(log.some((l) => l.includes('Battle Adept: Gained 1 max barrier.'))).toBe(true);
+		expect(log.some((l) => l.includes('Hero Zarek: Gained 1 max barrier.'))).toBe(true);
 		// Did NOT take the "not killed" branch.
 		expect(player.attackDice.length).toBe(0);
 	});
@@ -75,7 +75,7 @@ describe('Battle Adept', () => {
 
 		expect(player.attackDice.length).toBe(0);
 		expect(player.maxBarrier).toBe(makePlayer().maxBarrier);
-		expect(log.some((l) => l.startsWith('Battle Adept:'))).toBe(false);
+		expect(log.some((l) => l.startsWith('Hero Zarek:'))).toBe(false);
 	});
 
 	it('exact kill (killed, zero overkill): no potential, no enchanted die', () => {
@@ -83,13 +83,13 @@ describe('Battle Adept', () => {
 		expect(player.maxBarrier).toBe(makePlayer().maxBarrier);
 		expect(player.attackDice.length).toBe(0);
 		// Neither breakpoint branch fired -> no Battle Adept log lines.
-		expect(log.some((l) => l.startsWith('Battle Adept:'))).toBe(false);
+		expect(log.some((l) => l.startsWith('Hero Zarek:'))).toBe(false);
 	});
 
 	it('is inactive when the Battle Adept spirit is face-down (unawakened)', () => {
 		const { player } = fireKill(
 			{ dealt: 10, overkill: 2, killed: true },
-			{ spirits: [spirit(1, { 'Battle Adept': 1 }, { faceDown: true })] }
+			{ spirits: [spirit(1, { 'Hero Zarek': 1 }, { faceDown: true })] }
 		);
 		expect(player.attackDice.length).toBe(0);
 		expect(player.maxBarrier).toBe(makePlayer().maxBarrier);

@@ -107,7 +107,7 @@ function ownSection(
 		);
 	if ((me.sentinelDiscardIds?.length ?? 0) > 0)
 		lines.push(
-			`  Sentinel: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
+			`  Twin Flame Keeper: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
 		);
 	lines.push(`  Spirits (${me.spirits.length}/${MAX_SPIRITS} slots):`);
 	for (const spirit of [...me.spirits].sort((a, b) => a.slotIndex - b.slotIndex)) {

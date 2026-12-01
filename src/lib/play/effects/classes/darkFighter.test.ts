@@ -9,7 +9,7 @@ import type { MonsterState, PrivatePlayerState } from '../../types';
  *  enemy, gain 1 random Power." An enemy: a monster defeated, or a player corrupted. (Michael, 2026-11-29.) */
 
 function inCombat(me: Partial<PrivatePlayerState>) {
-	const red = makePlayer({ spirits: [spirit(1, { Assassin: 1 })], ...me });
+	const red = makePlayer({ spirits: [spirit(1, { 'Moonrend': 1 })], ...me });
 	const blue = makePlayer({ playerColor: 'Blue' });
 	const state = makeState(red, { Blue: blue });
 	resetCombatFlags(red);
@@ -21,23 +21,23 @@ function inCombat(me: Partial<PrivatePlayerState>) {
 const monster = (hp: number): MonsterState =>
 	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage: 0, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as unknown as MonsterState;
 
-describe('Assassin', () => {
+describe('Moonrend', () => {
 	it('with a Power used this round: 5 more damage, against a player and against a monster', () => {
 		const { red, log } = inCombat({ navigationPower: 'forest-bounty' });
 		expect(ASSASSIN_POWER_DAMAGE).toBe(5);
 		expect(red.combatDamageBonus).toBe(5);
-		expect(log).toContain('Assassin: you used a Power this round — 5 more damage.');
-		expect(fire({ Assassin: 1 }, 'inCombat', { player: { navigationPower: 'forest-bounty' } }).player.combatDamageBonus).toBe(5);
+		expect(log).toContain('Moonrend: you used a Power this round — 5 more damage.');
+		expect(fire({ 'Moonrend': 1 }, 'inCombat', { player: { navigationPower: 'forest-bounty' } }).player.combatDamageBonus).toBe(5);
 	});
 
 	it('no Power used this round, or face-down: nothing', () => {
 		expect(inCombat({}).red.combatDamageBonus).toBe(0);
-		const down = inCombat({ navigationPower: 'forest-bounty', spirits: [spirit(1, { Assassin: 1 }, { faceDown: true })] });
+		const down = inCombat({ navigationPower: 'forest-bounty', spirits: [spirit(1, { 'Moonrend': 1 }, { faceDown: true })] });
 		expect(down.red.combatDamageBonus).toBe(0);
 	});
 
 	it('the old rules are gone: no damage for more attack dice, no initiative, no roll-twice', () => {
-		const red = makePlayer({ spirits: [spirit(1, { Assassin: 1 })] });
+		const red = makePlayer({ spirits: [spirit(1, { 'Moonrend': 1 })] });
 		const blue = makePlayer({ playerColor: 'Blue', attackDice: [{ instanceId: 'b1', tier: 'basic' }, { instanceId: 'b2', tier: 'basic' }] });
 		resetCombatFlags(red);
 		applyTrigger(makeState(red, { Blue: blue }), 'Red', 'inCombat', [], { opponent: 'Blue' });
@@ -47,15 +47,15 @@ describe('Assassin', () => {
 	});
 
 	it('defeats a monster: gains 1 random Power', () => {
-		const red = makePlayer({ spirits: [spirit(1, { Assassin: 1 })], navigationPower: 'forest-bounty', barrier: 10, maxBarrier: 10, monsterHand: [monster(5)] });
+		const red = makePlayer({ spirits: [spirit(1, { 'Moonrend': 1 })], navigationPower: 'forest-bounty', barrier: 10, maxBarrier: 10, monsterHand: [monster(5)] });
 		const result = fightMonster(makeState(red), 'Red', undefined, 0)!;
 		expect(result.killed).toBe(true);
 		expect(red.powerInventory?.length).toBe(1);
-		expect(result.log.some((l) => l.startsWith('Assassin: defeated a monster — gained 1 random Power: '))).toBe(true);
+		expect(result.log.some((l) => l.startsWith('Moonrend: defeated a monster — gained 1 random Power: '))).toBe(true);
 	});
 
 	it('does not defeat the monster: no Power', () => {
-		const red = makePlayer({ spirits: [spirit(1, { Assassin: 1 })], barrier: 10, maxBarrier: 10, monsterHand: [monster(50)] });
+		const red = makePlayer({ spirits: [spirit(1, { 'Moonrend': 1 })], barrier: 10, maxBarrier: 10, monsterHand: [monster(50)] });
 		const result = fightMonster(makeState(red), 'Red', undefined, 0)!;
 		expect(result.killed).toBe(false);
 		expect(red.powerInventory ?? []).toEqual([]);
@@ -70,7 +70,7 @@ describe('Assassin', () => {
 			barrier: 10,
 			maxBarrier: 10,
 			navigationPower: 'forest-bounty',
-			spirits: [spirit(1, { Assassin: 1 })],
+			spirits: [spirit(1, { 'Moonrend': 1 })],
 			...red
 		});
 		const b = makePlayer({ playerColor: 'Blue', navigationDestination: 'Forest Region', barrier: blueBarrier, maxBarrier: 10 });
@@ -84,14 +84,14 @@ describe('Assassin', () => {
 		expect(b.statusLevel).toBe(1); // corrupted: one step up
 		expect(combat.sides.find((s) => s.seat === 'Blue')!.corrupted).toBe(true);
 		expect(r.powerInventory?.length).toBe(1);
-		expect(combat.log.some((l) => l.startsWith('Assassin: corrupted a player — gained 1 random Power: '))).toBe(true);
+		expect(combat.log.some((l) => l.startsWith('Moonrend: corrupted a player — gained 1 random Power: '))).toBe(true);
 	});
 
 	it('the player is not corrupted, or the Assassin is face-down: no Power', () => {
 		const alive = pvp(10);
 		expect(alive.b.barrier).toBe(5);
 		expect(alive.r.powerInventory ?? []).toEqual([]);
-		const down = pvp(1, { spirits: [spirit(1, { Assassin: 1 }, { faceDown: true }), spirit(2, { Titan: 1 })] });
+		const down = pvp(1, { spirits: [spirit(1, { 'Moonrend': 1 }, { faceDown: true }), spirit(2, { 'Caldera': 1 })] });
 		expect(down.combat.sides.find((s) => s.seat === 'Blue')!.corrupted).toBe(true);
 		expect(down.r.powerInventory ?? []).toEqual([]);
 	});

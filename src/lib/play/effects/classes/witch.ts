@@ -39,7 +39,7 @@ export const ability: ClassAbility[] = [
 			const { player, state } = ctx;
 			const targets = witchMonsterTargets(ctx);
 			if (targets.length === 0) {
-				ctx.log.push('Witch: no other player has a monster that lost Barrier — nothing to restore.');
+				ctx.log.push('Night Witch: no other player has a monster that lost Barrier — nothing to restore.');
 				return;
 			}
 			if ((player.pendingDecisions ?? []).some((d) => d.kind === WITCH_RESTORE_KIND)) return;
@@ -48,8 +48,8 @@ export const ability: ClassAbility[] = [
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
 				kind: WITCH_RESTORE_KIND,
-				sourceLabel: 'Witch',
-				prompt: `Witch: you Cultivated. You may restore ${WITCH_RESTORE} Barrier of another player's monster. If you do, restore ${WITCH_RESTORE} Barrier.`,
+				sourceLabel: 'Night Witch',
+				prompt: `Night Witch: you Cultivated. You may restore ${WITCH_RESTORE} Barrier of another player's monster. If you do, restore ${WITCH_RESTORE} Barrier.`,
 				options: [
 					{ id: 'skip', label: 'Restore nothing' },
 					...targets.map(({ seat, index, monster }) => {
@@ -77,15 +77,15 @@ export const decisions: ClassDecisions = {
 		const restored = Math.min(WITCH_RESTORE, monster.maxHp - monster.hp);
 		// The owner restores Barrier only when the monster did.
 		if (restored <= 0) {
-			ctx.log.push(`Witch: ${seat}'s ${monster.name} has all its Barrier — nothing is restored.`);
+			ctx.log.push(`Night Witch: ${seat}'s ${monster.name} has all its Barrier — nothing is restored.`);
 			return;
 		}
 		monster.hp += restored;
-		ctx.log.push(`Witch: restored ${restored} Barrier of ${seat}'s ${monster.name} (${monster.hp} of ${monster.maxHp}).`);
+		ctx.log.push(`Night Witch: restored ${restored} Barrier of ${seat}'s ${monster.name} (${monster.hp} of ${monster.maxHp}).`);
 		target.lastAction = {
 			key: 'class:Witch',
-			label: 'Witch',
-			log: [`${ctx.seat}'s Witch restored ${restored} Barrier of your ${monster.name} (${monster.hp} of ${monster.maxHp}).`]
+			label: 'Night Witch',
+			log: [`${ctx.seat}'s Night Witch restored ${restored} Barrier of your ${monster.name} (${monster.hp} of ${monster.maxHp}).`]
 		};
 		runAction(ctx, { kind: 'restoreBarrier', amount: WITCH_RESTORE });
 	}

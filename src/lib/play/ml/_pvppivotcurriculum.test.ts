@@ -59,7 +59,7 @@ import { BALANCED_SHAPING, buildPotential, vpOf } from './shaping';
 const RUN = process.env.PVPPIVOTCURRICULUM === '1';
 const MAX_TICKS = 80_000;
 const MAX_ACTIONS_PER_PHASE = 30;
-const TARGET_CLASSES = ['Cursed Spirit', 'Sharpshooter'] as const;
+const TARGET_CLASSES = ['Cursed Spirit', 'Hero Ivern'] as const;
 const HUNT_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Mountain Region', 'Water Region', 'Fire Region'];
 
 type TeacherKind =
@@ -220,7 +220,7 @@ function classCounts(player: PrivatePlayerState | undefined): Record<string, num
 
 function targetNeedScore(counts: Record<string, number>, cfg: Config): number {
 	const cursedNeed = Math.max(0, cfg.cursedTarget - (counts['Cursed Spirit'] ?? 0));
-	const sharpshooterNeed = Math.max(0, cfg.sharpshooterTarget - (counts['Sharpshooter'] ?? 0));
+	const sharpshooterNeed = Math.max(0, cfg.sharpshooterTarget - (counts['Hero Ivern'] ?? 0));
 	return cursedNeed * 1.2 + sharpshooterNeed;
 }
 
@@ -265,7 +265,7 @@ function hasPvpCoreSeed(player: PrivatePlayerState | undefined, cfg: Config): bo
 	if (!player) return false;
 	const counts = classCounts(player);
 	const cursed = counts['Cursed Spirit'] ?? 0;
-	const sharp = counts['Sharpshooter'] ?? 0;
+	const sharp = counts['Hero Ivern'] ?? 0;
 	return cursed >= 1 || sharp >= 1 || player.spirits.length >= Math.min(5, cfg.cursedTarget + cfg.sharpshooterTarget + 1);
 }
 

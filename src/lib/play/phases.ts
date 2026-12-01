@@ -244,7 +244,7 @@ export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCata
 	for (const seat of state.activeSeats) {
 		const owner = state.players[seat];
 		const here = owner?.navigationDestination;
-		if (!owner || !here || (awakenedClassCounts(owner)['Spellblade'] ?? 0) < 1) continue;
+		if (!owner || !here || (awakenedClassCounts(owner)['Storm King'] ?? 0) < 1) continue;
 		const flipped: string[] = [];
 		for (const other of state.activeSeats) {
 			const target = state.players[other];
@@ -255,9 +255,9 @@ export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCata
 			flipped.push(`${other} (${what}${corrupted ? ', corrupted' : ''})`);
 			target.lastAction = {
 				key: 'class:Spellblade',
-				label: 'Spellblade',
+				label: 'Storm King',
 				log: [
-					`${seat}'s Spellblade flipped ${what} of yours at Navigation Reveal${corrupted ? `: you are corrupted — status is now ${target.statusToken}` : ''}.`,
+					`${seat}'s Storm King flipped ${what} of yours at Navigation Reveal${corrupted ? `: you are corrupted — status is now ${target.statusToken}` : ''}.`,
 					...log
 				]
 			};
@@ -265,8 +265,8 @@ export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCata
 		if (flipped.length > 0)
 			owner.lastAction = {
 				key: 'class:Spellblade',
-				label: 'Spellblade',
-				log: [`Spellblade: flipped Barriers of ${flipped.join(', ')}.`]
+				label: 'Storm King',
+				log: [`Storm King: flipped Barriers of ${flipped.join(', ')}.`]
 			};
 	}
 }
@@ -460,12 +460,12 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 	// or Corrupt King holder gets nothing, an Evil one is offered the claim (it discards the King;
 	// the self-discard is applied on claim).
 	const kingPays = player.statusLevel === 0 || evil;
-	if ((counts['King'] ?? 0) >= 1 && kingPays) {
+	if ((counts['Aurelion'] ?? 0) >= 1 && kingPays) {
 		grants.push({
 			kind: 'vp',
 			amount: 1,
-			source: 'King',
-			...(evil ? { note: 'You are Evil — claiming also discards a King spirit.' } : {})
+			source: 'Aurelion',
+			...(evil ? { note: 'You are Evil — claiming also discards Aurelion.' } : {})
 		});
 	}
 	// (Corruptor's old "+1 Arcane die after a corruption" claim is not in the November 2026

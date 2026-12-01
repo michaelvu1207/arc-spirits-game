@@ -11,9 +11,9 @@ import { describe, it, expect } from 'vitest';
 import { fire } from './testHelpers';
 import { ability } from './dragonWarrior';
 
-describe('Huntress', () => {
+describe('Tide Huntress', () => {
 	it('gives no initiative in combat', () => {
-		const { player, log } = fire({ 'Huntress': 1 }, 'inCombat', {
+		const { player, log } = fire({ 'Tide Huntress': 1 }, 'inCombat', {
 			player: { initiative: 3 }
 		});
 		expect(player.initiative).toBe(3);
@@ -21,19 +21,19 @@ describe('Huntress', () => {
 	});
 
 	it('grants exactly 3 arcane attack dice on awakening', () => {
-		const { player } = fire({ 'Huntress': 1 }, 'awakening', { command: { slotIndex: 1 } });
+		const { player } = fire({ 'Tide Huntress': 1 }, 'awakening', { command: { slotIndex: 1 } });
 		const arcane = player.attackDice.filter((d) => d.tier === 'arcane');
 		expect(arcane).toHaveLength(3);
 		expect(player.attackDice).toHaveLength(3);
 	});
 
 	it('surfaces the dice gain as a log line (no silent no-op)', () => {
-		const { log } = fire({ 'Huntress': 1 }, 'awakening', { command: { slotIndex: 1 } });
+		const { log } = fire({ 'Tide Huntress': 1 }, 'awakening', { command: { slotIndex: 1 } });
 		expect(log.some((l) => l.includes('Gained 3 arcane attack dice.'))).toBe(true);
 	});
 
 	it('adds the 3 arcane dice on top of any pre-existing dice', () => {
-		const { player } = fire({ 'Huntress': 1 }, 'awakening', {
+		const { player } = fire({ 'Tide Huntress': 1 }, 'awakening', {
 			command: { slotIndex: 1 },
 			player: { attackDice: [{ instanceId: 'pre1', tier: 'basic' }] }
 		});
@@ -48,11 +48,11 @@ describe('Huntress', () => {
 	});
 
 	it("grants the dice only on THIS spirit's awakening, not when another spirit awakens", () => {
-		const { player } = fire({ 'Huntress': 1 }, 'awakening', {
+		const { player } = fire({ 'Tide Huntress': 1 }, 'awakening', {
 			command: { slotIndex: 2 },
 			player: {
 				spirits: [
-					{ slotIndex: 1, id: 'h', name: 'Tide Huntress', cost: 9, classes: { Huntress: 1 }, origins: {}, isFaceDown: false },
+					{ slotIndex: 1, id: 'h', name: 'Tide Huntress', cost: 9, classes: { 'Tide Huntress': 1 }, origins: {}, isFaceDown: false },
 					{ slotIndex: 2, id: 'o', name: 'Other', cost: 3, classes: { Fighter: 1 }, origins: {}, isFaceDown: false }
 				]
 			}
@@ -61,7 +61,7 @@ describe('Huntress', () => {
 	});
 
 	it('is inactive when the Huntress spirit is face-down (unawakened)', () => {
-		const { player, log } = fire({ 'Huntress': 1 }, 'awakening', {
+		const { player, log } = fire({ 'Tide Huntress': 1 }, 'awakening', {
 			command: { slotIndex: 1 },
 			player: {
 				spirits: [
@@ -70,7 +70,7 @@ describe('Huntress', () => {
 						id: 's1',
 						name: 'Spirit 1',
 						cost: 2,
-						classes: { 'Huntress': 1 },
+						classes: { 'Tide Huntress': 1 },
 						origins: {},
 						isFaceDown: true
 					}

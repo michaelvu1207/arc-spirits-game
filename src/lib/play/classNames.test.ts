@@ -1,39 +1,59 @@
 import { describe, expect, it } from 'vitest';
-import { currentClassCounts, currentClassName, LEGACY_CLASS_NAMES } from './classNames';
+import { currentClassCounts, currentClassName, fairyClassFor, LEGACY_CLASS_NAMES, REMOVED_CLASS_NAMES } from './classNames';
 import { CLASS_ABILITIES } from './effects/abilities';
+import { CATALOG_CLASSES } from './effects/__fixtures__/catalog-coverage';
 import { ensureStateShape } from './runtime';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 
 describe('renamed class identities', () => {
  it('resolves every previous name to an implemented class', () => {
   for(const previous of Object.keys(LEGACY_CLASS_NAMES)) {
-   // Names chain (Aquamaiden → Tide Warden → Warden); every chain ends at an implemented class.
+   // Names chain (Aquamaiden → Tide Warden); every chain ends at an implemented class, or at
+   // one of the three classes that left the game on 1 December 2026.
    const current=currentClassName(previous);
    expect(LEGACY_CLASS_NAMES[current], `${previous} must resolve to a current name`).toBeUndefined();
-   expect(CLASS_ABILITIES[current], current).toBeDefined();
+   if((REMOVED_CLASS_NAMES as readonly string[]).includes(current)) continue;
+   // a class of the game: it has a module, or the engine plays it elsewhere (Moon Cultist)
+   expect(CLASS_ABILITIES[current] ?? CATALOG_CLASSES.find((c)=>c.name===current), current).toBeDefined();
   }
  });
  it('follows the November 2026 renames by class id (not by ability)', () => {
-  expect(currentClassName('Aquamaiden')).toBe('Warden');
-  expect(currentClassName('Knight')).toBe('Monk');
-  expect(currentClassName('Disruptor')).toBe('Monk');
-  expect(currentClassName('Runic Bulwark')).toBe('Bastion');
-  expect(currentClassName('Tide Stalker')).toBe('Huntress');
-  expect(currentClassName('Arcane Vanguard')).toBe('Spellblade');
-  expect(currentClassName('Berserker')).toBe('Ram');
-  expect(currentClassName('Wayfinder')).toBe('Trader');
+  expect(currentClassName('Aquamaiden')).toBe('Tide Warden');
+  expect(currentClassName('Knight')).toBe('Mountain Monk');
+  expect(currentClassName('Disruptor')).toBe('Mountain Monk');
+  expect(currentClassName('Runic Bulwark')).toBe('Elk Guardian');
+  expect(currentClassName('Tide Stalker')).toBe('Tide Huntress');
+  expect(currentClassName('Arcane Vanguard')).toBe('Storm King');
+  expect(currentClassName('Berserker')).toBe('Mountain Goat');
+  expect(currentClassName('Wayfinder')).toBe('Traveling Trader');
   expect(currentClassName('Beast')).toBe('Beast');
  });
  it('merges old and current trait counts without losing duplicates', () => {
-  expect(currentClassCounts({'Fairy Droid': 2,'Runebound Vessel':1,Golem:1,Fighter:2})).toEqual({Herder:4,Fighter:2});
+  expect(currentClassCounts({'Fairy Droid': 2,'Runebound Vessel':1,Golem:1,Fighter:2})).toEqual({'Yak Herder':4,Fighter:2});
  });
  it('migrates persisted spirits and augment restrictions when loading a game', () => {
   const player=makePlayer({spirits:[spirit(1,{'Dark Assassin':1,Infiltrator:2})],unplacedAugments:[{runeId:'test',hostClass:'Fairy Droid'} as never]});
   const state=makeState(player);
   ensureStateShape(state);
-  expect(player.spirits[0].classes).toEqual({Paladin:1,Ram:2});
-  expect(player.unplacedAugments?.[0].hostClass).toBe('Herder');
+  expect(player.spirits[0].classes).toEqual({'Ash Paladin':1,'Mountain Goat':2});
+  expect(player.unplacedAugments?.[0].hostClass).toBe('Yak Herder');
   ensureStateShape(state);
-  expect(player.spirits[0].classes.Ram).toBe(2);
+  expect(player.spirits[0].classes['Mountain Goat']).toBe(2);
+ });
+ it('the class of an arcane spirit or a hero has the spirit name (1 December 2026)', () => {
+  expect(currentClassName('Prince')).toBe('Cocky Fighter');
+  expect(currentClassName('Healer')).toBe('Hero Mintyheart');
+  expect(currentClassName('Ironmane')).toBe('Hero Ironmane');
+  // a new name is never read as an old one: Tide Warden was a class name before November too
+  for(const name of new Set(Object.values(LEGACY_CLASS_NAMES))) if(!LEGACY_CLASS_NAMES[name]) expect(currentClassName(name)).toBe(name);
+  expect(currentClassName('Tide Warden')).toBe('Tide Warden');
+ });
+ it('the old shared class Fairy becomes the class of that fairy', () => {
+  expect(fairyClassFor({name:'Water Fairy',origins:{'Water Region':1}})).toBe('Water Fairy');
+  expect(fairyClassFor({name:'Some host',origins:{'Forest Region':1}})).toBe('Forest Fairy');
+  expect(currentClassCounts({Fairy:1,Fighter:1},{name:'Fire Fairy',origins:{}})).toEqual({'Fire Fairy':1,Fighter:1});
+  const player=makePlayer({spirits:[{...spirit(1,{Fairy:1}),name:'Forest Fairy'}]});
+  ensureStateShape(makeState(player));
+  expect(player.spirits[0].classes).toEqual({'Forest Fairy':1});
  });
 });

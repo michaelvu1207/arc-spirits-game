@@ -15,10 +15,10 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 			const awakened = slot == null ? undefined : ctx.player.spirits.find((s) => s.slotIndex === slot);
-			if (!awakened || (awakened.classes?.['Paladin'] ?? 0) <= 0) return;
+			if (!awakened || (awakened.classes?.['Ash Paladin'] ?? 0) <= 0) return;
 			ctx.player.extraInitiativeDice = (ctx.player.extraInitiativeDice ?? 0) + PALADIN_INITIATIVE_DICE;
 			const dice = 1 + ctx.player.extraInitiativeDice;
-			ctx.log.push(`Paladin: gained 1 Initiative Die for the rest of the game (${dice} initiative dice now).`);
+			ctx.log.push(`Ash Paladin: gained 1 Initiative Die for the rest of the game (${dice} initiative dice now).`);
 			// Like Mage's dice: gained through the action, so "when you gain attack dice" abilities see them.
 			runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: PALADIN_AWAKEN_ARCANE_DICE });
 		}

@@ -90,7 +90,7 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-02',
 			name: 'Star Binder',
 			cost: 2,
-			classes: { Mage: 2 },
+			classes: { 'Aureate Mage': 2 },
 			origins: { Astral: 1 }
 		},
 		{
@@ -104,7 +104,7 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-04',
 			name: 'Sun Herald',
 			cost: 4,
-			classes: { Cleric: 2 },
+			classes: { 'Solar Cleric': 2 },
 			origins: { Dawn: 1 }
 		},
 		{
@@ -118,12 +118,12 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-06',
 			name: 'Glass Oracle',
 			cost: 1,
-			classes: { Mage: 1 },
+			classes: { 'Aureate Mage': 1 },
 			origins: { Fate: 1 }
 		},
 		{
 			id: 'spirit-07',
-			name: 'Warden',
+			name: 'Tide Warden',
 			cost: 2,
 			classes: { Guardian: 1 },
 			origins: { Tide: 2 }
@@ -153,7 +153,7 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-11',
 			name: 'Lantern Dryad',
 			cost: 3,
-			classes: { Druid: 1 },
+			classes: { 'Root Druid': 1 },
 			origins: { Lantern: 1 }
 		},
 		{
@@ -180,9 +180,9 @@ const CATALOG: PlayCatalog = {
 		{ id: 'spirit-15', name: 'Reef Singer', cost: 2, classes: { Bard: 1 }, origins: { Tide: 1 } },
 		{ id: 'spirit-16', name: 'Cinder Imp', cost: 1, classes: { Rogue: 1 }, origins: { Ember: 1 } },
 		{ id: 'spirit-17', name: 'Gale Dancer', cost: 3, classes: { Scout: 1 }, origins: { Wind: 1 } },
-		{ id: 'spirit-18', name: 'Loam Tender', cost: 2, classes: { Druid: 1 }, origins: { Forest: 1 } },
-		{ id: 'spirit-19', name: 'Spark Wisp', cost: 1, classes: { Mage: 1 }, origins: { Cyber: 1 } },
-		{ id: 'spirit-20', name: 'Dawn Piper', cost: 3, classes: { Cleric: 1 }, origins: { Dawn: 1 } },
+		{ id: 'spirit-18', name: 'Loam Tender', cost: 2, classes: { 'Root Druid': 1 }, origins: { Forest: 1 } },
+		{ id: 'spirit-19', name: 'Spark Wisp', cost: 1, classes: { 'Aureate Mage': 1 }, origins: { Cyber: 1 } },
+		{ id: 'spirit-20', name: 'Dawn Piper', cost: 3, classes: { 'Solar Cleric': 1 }, origins: { Dawn: 1 } },
 		{ id: 'spirit-21', name: 'Coral Scout', cost: 2, classes: { Scout: 1 }, origins: { Tide: 1 } },
 		{ id: 'spirit-22', name: 'Fen Warden', cost: 4, classes: { Guardian: 1 }, origins: { Forest: 1 } },
 		{ id: 'spirit-23', name: 'Mote Keeper', cost: 1, classes: { Sage: 1 }, origins: { Fate: 1 } },
@@ -1056,7 +1056,7 @@ describe('play runtime', () => {
 		red.statusLevel = 0; // Pure
 		red.spirits = [
 			...red.spirits.filter((s) => s.slotIndex !== 6),
-			{ slotIndex: 6, id: 'king', name: 'King Spirit', cost: 9, classes: { King: 1 }, origins: {}, isFaceDown: false }
+			{ slotIndex: 6, id: 'king', name: 'King Spirit', cost: 9, classes: { 'Aurelion': 1 }, origins: {}, isFaceDown: false }
 		];
 		for (const seat of state.activeSeats) {
 			if (seat !== 'Red') state.players[seat]!.phaseReady = true;
@@ -1411,7 +1411,7 @@ describe('play runtime', () => {
 
 		const redPlayer = started.state.players.Red;
 		if (!redPlayer) throw new Error('Red player was not initialized.');
-		redPlayer.handDraws = [{ guid: 'draw-01', id: 'spirit-07', name: 'Warden' }];
+		redPlayer.handDraws = [{ guid: 'draw-01', id: 'spirit-07', name: 'Tide Warden' }];
 
 		const spectatorProjection = buildSessionProjection(started.state, {
 			role: 'spectator',
@@ -1513,7 +1513,7 @@ describe('P5 onSpiritSummon wiring', () => {
 	// A Sharpshooter-class spirit to summon (the base CATALOG has none). onSpiritSummon now
 	// fires scoped to the JUST-SUMMONED spirit's classes, so the summoned spirit must itself
 	// be the Sharpshooter for the grant to land.
-	const SHARP = { id: 'spirit-sharp', name: 'Sniper', cost: 2, classes: { 'Sharpshooter': 1 }, origins: {} };
+	const SHARP = { id: 'spirit-sharp', name: 'Sniper', cost: 2, classes: { 'Hero Ivern': 1 }, origins: {} };
 	const sharpCatalog: PlayCatalog = { ...CATALOG, spirits: [...CATALOG.spirits, SHARP] };
 
 	test('summoning Sharpshooter grants no reward', () => {
@@ -1547,7 +1547,7 @@ describe('P5 onSpiritSummon wiring', () => {
 		// A Sharpshooter sits in the tableau, but the spirit being summoned is NOT one —
 		// under per-spirit scoping the grant must NOT fire just because a Sharpshooter is in play.
 		state.players.Red!.spirits = [
-			{ slotIndex: 6, id: 'ss', name: 'Sharp', cost: 2, classes: { 'Sharpshooter': 1 }, origins: {}, isFaceDown: false }
+			{ slotIndex: 6, id: 'ss', name: 'Sharp', cost: 2, classes: { 'Hero Ivern': 1 }, origins: {}, isFaceDown: false }
 		];
 		state.players.Red!.stunImmune = false;
 		const open = applyGameCommand(state, { ...HOST, seatColor: 'Red' }, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }, sharpCatalog);
@@ -1560,14 +1560,14 @@ describe('P5 onSpiritSummon wiring', () => {
 		expect(state.players.Red!.stunImmune).toBe(false);
 	});
 
-	test('Summoner: a discarded Arcane Abyss spirit pays nothing', () => {
+	test('Hollowbloom: a discarded Arcane Abyss spirit pays nothing', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
 		if (!started.ok) throw new Error(started.error.message);
 		const state = locationPhase(started.state, 'Water Region');
 		const player = state.players.Red!;
 		player.spirits = [
-			{ slotIndex: 4, id: 'as', name: 'Summoner', cost: 7, classes: { 'Summoner': 1 }, origins: {}, isFaceDown: false },
+			{ slotIndex: 4, id: 'as', name: 'Hollowbloom', cost: 7, classes: { 'Hollowbloom': 1 }, origins: {}, isFaceDown: false },
 			{ slotIndex: 6, id: 'abyss-b', name: 'Abyss B', cost: 8, classes: {}, origins: {}, isFaceDown: false }
 		];
 		const before = player.victoryPoints;
@@ -1682,7 +1682,7 @@ describe('P5 onStatusChange wiring (adjustStatus corrupts a player)', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
 		if (!started.ok) throw new Error(started.error.message);
-		const state = corrupt(started.state, { 'Corruptor': 1 });
+		const state = corrupt(started.state, { 'Nhal': 1 });
 		expect(state.players.Red!.corruptedThisRound).toBe(true);
 	});
 
@@ -1897,11 +1897,11 @@ describe('Cursed Spirit cleanup claim flow', () => {
 
 	test('Dawn Sovereign builds a +1 VP claim; claiming grants the VP', () => {
 		const state = started();
-		state.players.Red!.spirits = [classSpirit('King')];
+		state.players.Red!.spirits = [classSpirit('Aurelion')];
 		const vp0 = state.players.Red!.victoryPoints;
 		enterBenefits(state, CATALOG);
 		expect(state.players.Red!.pendingAwakenReward!.grants).toEqual([
-			{ kind: 'vp', amount: 1, source: 'King' }
+			{ kind: 'vp', amount: 1, source: 'Aurelion' }
 		]);
 		const r = claim(state);
 		if (!r.ok) throw new Error(r.error.message);
@@ -1910,22 +1910,22 @@ describe('Cursed Spirit cleanup claim flow', () => {
 
 	test('Dawn Sovereign while Evil discards a Dawn Sovereign spirit on claim', () => {
 		const state = started();
-		state.players.Red!.spirits = [classSpirit('King')];
+		state.players.Red!.spirits = [classSpirit('Aurelion')];
 		state.players.Red!.statusLevel = 3; // Fallen → Evil
 		enterBenefits(state, CATALOG);
 		const grant = state.players.Red!.pendingAwakenReward!.grants[0];
-		expect(grant).toMatchObject({ kind: 'vp', source: 'King' });
+		expect(grant).toMatchObject({ kind: 'vp', source: 'Aurelion' });
 		expect((grant as { note?: string }).note).toBeTruthy();
 		const r = claim(state);
 		if (!r.ok) throw new Error(r.error.message);
-		expect(r.state.players.Red!.spirits.some((s) => s.classes?.['King'])).toBe(false);
+		expect(r.state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(false);
 	});
 
 	test('Corruptor and Relic Sentinel have no Benefits claims (November 2026 texts)', () => {
 		// The old "+1 Arcane die after a corruption" (Corruptor) and "+6 VP at 24 VP while
 		// Good" (Relic Sentinel) claims are gone; their effects live in their class modules.
 		const corrupted = started();
-		corrupted.players.Red!.spirits = [classSpirit('Corruptor')];
+		corrupted.players.Red!.spirits = [classSpirit('Nhal')];
 		corrupted.players.Red!.corruptedThisRound = true;
 		enterBenefits(corrupted, CATALOG);
 		expect(corrupted.players.Red!.pendingAwakenReward).toBeNull();
@@ -1939,13 +1939,13 @@ describe('Cursed Spirit cleanup claim flow', () => {
 
 	test('Queen gives no VP and no Benefits claim', () => {
 		const state = started();
-		state.players.Red!.spirits = [classSpirit('Queen')];
+		state.players.Red!.spirits = [classSpirit('Vespera')];
 		enterBenefits(state, CATALOG);
 		// Queen is "When this spirit awakens, every player must turn one of their awakened
 		// spirits face-down": nothing in the Awakening Phase.
 		expect(state.players.Red!.victoryPoints).toBe(0);
 		const grants = state.players.Red!.pendingAwakenReward?.grants ?? [];
-		expect(grants.some((g) => g.source === 'Queen')).toBe(false);
+		expect(grants.some((g) => g.source === 'Vespera')).toBe(false);
 	});
 
 	test('Cursed Spirit Corrupt choice grants the picked basic runes', () => {
@@ -2064,10 +2064,10 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	});
 	const red = { ...HOST, seatColor: 'Red' as const };
 
-	test('Smith: the owner keeps the bought augment and may decline the extra one', () => {
+	test('Rune Smith: the owner keeps the bought augment and may decline the extra one', () => {
 		const state = started();
 		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { Smith: 1 }), classSpirit(2, { Fighter: 1 })];
+		p.spirits = [classSpirit(1, { 'Rune Smith': 1 }), classSpirit(2, { Fighter: 1 })];
 		p.spiritAugmentAttachments = [];
 		p.unplacedAugments = [];
 		addGainedRune(p, { runeId: 'augment-fighter', name: 'Fighter Augment', type: 'augment', classId: 'cls-x', originId: null, special: false });
@@ -2088,7 +2088,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	test('Traveling Trader: the Location step at the Water Region with no interaction records its awaken', () => {
 		const state = started();
 		const p = state.players.Red!;
-		p.spirits = [{ ...classSpirit(1, { Trader: 1 }, 'Traveling Trader'), id: 'ac981bdb-c271-46df-be9e-55f698cd3f55', isFaceDown: true }];
+		p.spirits = [{ ...classSpirit(1, { 'Traveling Trader': 1 }, 'Traveling Trader'), id: 'ac981bdb-c271-46df-be9e-55f698cd3f55', isFaceDown: true }];
 		p.navigationDestination = 'Water Region';
 		p.actionsUsedThisRound = [];
 		p.awakenProgress = {};
@@ -2096,7 +2096,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(state.players.Red!.awakenProgress['awaken:travelingTrader']).toBe(true);
 		const busy = started();
 		const q = busy.players.Red!;
-		q.spirits = [{ ...classSpirit(1, { Trader: 1 }, 'Traveling Trader'), id: 'ac981bdb-c271-46df-be9e-55f698cd3f55', isFaceDown: true }];
+		q.spirits = [{ ...classSpirit(1, { 'Traveling Trader': 1 }, 'Traveling Trader'), id: 'ac981bdb-c271-46df-be9e-55f698cd3f55', isFaceDown: true }];
 		q.navigationDestination = 'Water Region';
 		q.actionsUsedThisRound = ['row:0'];
 		q.awakenProgress = {};
@@ -2171,10 +2171,10 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(endAtAbyss(2, ['combat'])).toBeUndefined();
 	});
 
-	test('Rider: round 1 at the Mountain Region counts as an arrival from a different location (Ram adds no card)', () => {
+	test('Wolf Rider: round 1 at the Mountain Region counts as an arrival from a different location (Ram adds no card)', () => {
 		const state = started();
 		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { Rider: 1 }), classSpirit(2, { Ram: 1 })];
+		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 }), classSpirit(2, { 'Mountain Goat': 1 })];
 		p.pendingDecisions = [];
 		expect(p.previousDestination ?? null).toBeNull();
 		const at = locationPhase(state, 'Mountain Region');
@@ -2182,10 +2182,10 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(kinds).toEqual(['riderMountain']);
 	});
 
-	test('Rider: an unanswered Mountain Region card resolves to the engine default at Benefits', () => {
+	test('Wolf Rider: an unanswered Mountain Region card resolves to the engine default at Benefits', () => {
 		const state = started();
 		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { Rider: 1 })];
+		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 })];
 		p.barrier = 4;
 		p.maxBarrier = 6;
 		p.pendingDecisions = [];
@@ -2198,10 +2198,10 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect([after.barrier, after.maxBarrier]).toEqual([7, 9]); // +3 Max Barrier
 	});
 
-	test('Rider: an answered card applies once and leaves nothing to expire', () => {
+	test('Wolf Rider: an answered card applies once and leaves nothing to expire', () => {
 		const state = started();
 		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { Rider: 1 })];
+		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 })];
 		p.attackDice = [];
 		p.pendingDecisions = [];
 		p.navigationDestination = 'Mountain Region';

@@ -294,7 +294,7 @@ const SPACE_INVADER_ID = 'b3068fcf-d197-4030-ba55-29ac1621f9a9'; // text: discar
  * that fires on a common bot trigger, so the effect dispatch runs every round.
  * Two of the catalog spirits carry awaken conditions so the gate is exercised.
  */
-const FX_CLASSES = ['Fighter', 'Healer', 'Arcane Alchemist', 'Beast', 'Fairy', 'Sharpshooter'];
+const FX_CLASSES = ['Fighter', 'Hero Mintyheart', 'Hero Nyra', 'Beast', 'Forest Fairy', 'Hero Ivern'];
 const FX_CATALOG: PlayCatalog = {
 	guardians: CATALOG.guardians,
 	mats: [],
@@ -344,7 +344,7 @@ function seedAwakenables(state: PublicGameState, catalog: PlayCatalog): void {
 			id: FIELD_NURSE_ID,
 			name: 'Field Nurse',
 			cost: 2,
-			classes: { Healer: 1 },
+			classes: { 'Hero Mintyheart': 1 },
 			origins: { Forest: 1 },
 			awaken: { kind: 'rune_cost', mats: [{ runeId: ANY_RUNE_ID, name: 'Any Rune', kind: 'rune', count: 1, wildcard: true }] }
 		},
@@ -356,7 +356,7 @@ function seedAwakenables(state: PublicGameState, catalog: PlayCatalog): void {
 			origins: { Forest: 1 },
 			awaken: { kind: 'text', text: 'Discard 4 of any attack dice.' }
 		},
-		{ id: 'fx-free', name: 'FX Free', cost: 2, classes: { 'Huntress': 1 }, origins: { Forest: 1 } }
+		{ id: 'fx-free', name: 'FX Free', cost: 2, classes: { 'Tide Huntress': 1 }, origins: { Forest: 1 } }
 	);
 
 	for (const seat of state.activeSeats) {
@@ -364,8 +364,8 @@ function seedAwakenables(state: PublicGameState, catalog: PlayCatalog): void {
 		if (!player) continue;
 		const base = player.spirits.length;
 		player.spirits.push(
-			faceDownSlot(base + 1, 'fx-free', 'FX Free', { 'Huntress': 1 }),
-			faceDownSlot(base + 2, FIELD_NURSE_ID, 'Field Nurse', { Healer: 1 }),
+			faceDownSlot(base + 1, 'fx-free', 'FX Free', { 'Tide Huntress': 1 }),
+			faceDownSlot(base + 2, FIELD_NURSE_ID, 'Field Nurse', { 'Hero Mintyheart': 1 }),
 			faceDownSlot(base + 3, SPACE_INVADER_ID, 'Space Invader', { Fighter: 1 })
 		);
 		// Runes to pay Field Nurse + attack dice for Space Invader, every round.

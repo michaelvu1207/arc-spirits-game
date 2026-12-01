@@ -835,7 +835,7 @@ export function computeInfiltratorSwap(
 	/*
 	if (state.phase !== 'location') return undefined;
 	const hasInfiltrator = (player.spirits ?? []).some(
-		(s) => !s.isFaceDown && (s.classes?.['Ram'] ?? 0) > 0
+		(s) => !s.isFaceDown && (s.classes?.['Mountain Goat'] ?? 0) > 0
 	);
 	if (!hasInfiltrator) return undefined;
 	if ((player.actionsUsedThisRound ?? []).includes('infiltratorSwap')) return undefined;

@@ -885,18 +885,18 @@ function goodBuilderClassScore(
 	vp: number
 ): number {
 	const awakened =
-		(counts['Queen'] ?? 0) * 70 +
+		(counts['Vespera'] ?? 0) * 70 +
 		(counts['Relic Sentinel'] ?? 0) * (vp >= 20 ? 90 : 45) +
-		(counts.Healer ?? 0) * 38 +
+		(counts['Hero Mintyheart'] ?? 0) * 38 +
 		(counts['Beast'] ?? 0) * 24 +
 		(counts.Fighter ?? 0) * 9 +
 		(counts['Elementalist'] ?? 0) * 12 +
 		(counts.Cultivator ?? 0) * 13 +
 		(counts['Mystic'] ?? 0) * 8;
 	const potential =
-		Math.max(0, (raw['Queen'] ?? 0) - (counts['Queen'] ?? 0)) * 30 +
+		Math.max(0, (raw['Vespera'] ?? 0) - (counts['Vespera'] ?? 0)) * 30 +
 		Math.max(0, (raw['Relic Sentinel'] ?? 0) - (counts['Relic Sentinel'] ?? 0)) * 26 +
-		Math.max(0, (raw.Healer ?? 0) - (counts.Healer ?? 0)) * 14 +
+		Math.max(0, (raw['Hero Mintyheart'] ?? 0) - (counts['Hero Mintyheart'] ?? 0)) * 14 +
 		Math.max(0, (raw['Beast'] ?? 0) - (counts['Beast'] ?? 0)) * 10 +
 		Math.max(0, (raw.Fighter ?? 0) - (counts.Fighter ?? 0)) * 5 +
 		Math.max(0, (raw['Elementalist'] ?? 0) - (counts['Elementalist'] ?? 0)) * 5 +
@@ -911,15 +911,15 @@ function goodBuilderSpiritScore(
 	if (!spirit) return 0;
 	const cls = spirit.classes ?? {};
 	let score = 0;
-	score += (cls['Queen'] ?? 0) * 40;
+	score += (cls['Vespera'] ?? 0) * 40;
 	score += (cls['Relic Sentinel'] ?? 0) * 34;
-	score += (cls.Healer ?? 0) * 24;
+	score += (cls['Hero Mintyheart'] ?? 0) * 24;
 	score += (cls['Beast'] ?? 0) * 18;
 	score += (cls.Cultivator ?? 0) * 13;
 	score += (cls['Elementalist'] ?? 0) * 12;
 	score += (cls.Fighter ?? 0) * 10;
 	score += (cls['Mystic'] ?? 0) * 8;
-	score += (cls['Sharpshooter'] ?? 0) * 3;
+	score += (cls['Hero Ivern'] ?? 0) * 3;
 	score -= (cls['Cursed Spirit'] ?? 0) * 25;
 	score -= Math.max(0, (spirit.cost ?? 1) - 5) * 2;
 	return score;
@@ -958,7 +958,7 @@ function goodBuilderStateScore(
 	const canSurvive = survivalTarget <= 0 || (player.barrier ?? 0) >= survivalTarget;
 	const nearKill = monsterHp > 0 ? clamp01(attack / Math.max(1, monsterHp)) : 0;
 	const worldGuardianFinish = (counts['Relic Sentinel'] ?? 0) > 0 && vp >= 24 ? 500 : 0;
-	const healerRestEngine = (counts.Healer ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10 ? 80 : 0;
+	const healerRestEngine = (counts['Hero Mintyheart'] ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10 ? 80 : 0;
 	return (
 		vp * 130 +
 		(vp >= VP_TO_WIN ? 10_000 : 0) -
@@ -1095,11 +1095,11 @@ function classCountScoreForHp4Floor(
 ): number {
 	const spiritAnimal = counts['Beast'] ?? 0;
 	const cultivator = counts.Cultivator ?? 0;
-	const healer = counts.Healer ?? 0;
+	const healer = counts['Hero Mintyheart'] ?? 0;
 	const fighter = counts.Fighter ?? 0;
 	const elementalist = counts['Elementalist'] ?? 0;
 	const worldGuardian = counts['Relic Sentinel'] ?? 0;
-	const worldEnder = counts['Queen'] ?? 0;
+	const worldEnder = counts['Vespera'] ?? 0;
 	return (
 		Math.min(spiritAnimal, Math.max(4, hp + 1)) * 260 +
 		(cultivator >= 2 ? 900 : cultivator * (survivalShort ? 420 : 180)) +
@@ -1361,7 +1361,7 @@ function goodBuilderHp4ScoreFloorActionScore(
 					(damageFloorMissing ? 1_400 : 650) +
 				Math.max(0, (afterCounts['Elementalist'] ?? 0) - (beforeCounts['Elementalist'] ?? 0)) *
 					(damageFloorMissing ? 1_300 : 600) +
-				Math.max(0, (afterCounts.Healer ?? 0) - (beforeCounts.Healer ?? 0)) * 450;
+				Math.max(0, (afterCounts['Hero Mintyheart'] ?? 0) - (beforeCounts['Hero Mintyheart'] ?? 0)) * 450;
 			break;
 		}
 		case 'takeSpirit':
@@ -1376,7 +1376,7 @@ function goodBuilderHp4ScoreFloorActionScore(
 					(damageFloorMissing ? 1_700 : 750) +
 				Math.max(0, (afterCounts['Elementalist'] ?? 0) - (beforeCounts['Elementalist'] ?? 0)) *
 					(damageFloorMissing ? 1_550 : 700) +
-				Math.max(0, (afterCounts.Healer ?? 0) - (beforeCounts.Healer ?? 0)) * 550;
+				Math.max(0, (afterCounts['Hero Mintyheart'] ?? 0) - (beforeCounts['Hero Mintyheart'] ?? 0)) * 550;
 			break;
 		case 'awakenSpirit':
 		case 'manualAwaken':
@@ -1523,14 +1523,14 @@ function goodBuilderOracleDestinations(
 		(counts.Cultivator ?? 0) >= 2;
 	const damageShort = monsterHp > 0 && attack < monsterHp + 0.5 && firepower < threshold;
 	const wantsPassiveScorer =
-		(raw['Queen'] ?? 0) <= 0 ||
+		(raw['Vespera'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 15) ||
-		((counts.Healer ?? 0) <= 0 && (player.maxBarrier ?? 0) >= 8);
+		((counts['Hero Mintyheart'] ?? 0) <= 0 && (player.maxBarrier ?? 0) >= 8);
 	const wantsTeam =
 		player.spirits.length < 6 || wantsPassiveScorer || (counts['Beast'] ?? 0) < 2;
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const hasWorldGuardianFinish = (counts['Relic Sentinel'] ?? 0) > 0 && vp >= 24;
-	const hasHealerRestVp = (counts.Healer ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
+	const hasHealerRestVp = (counts['Hero Mintyheart'] ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
 	const cleanFarmReady =
 		farm.valid &&
 		farm.opportunityVp > 0 &&
@@ -1619,9 +1619,9 @@ function goodBuilderSupportOracleDestinations(
 		(player.barrier ?? 0) < survivalTarget;
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const hasWorldGuardianFinish = (counts['Relic Sentinel'] ?? 0) > 0 && vp >= 24;
-	const hasHealerRestVp = (counts.Healer ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
+	const hasHealerRestVp = (counts['Hero Mintyheart'] ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
 	const wantsScorer =
-		(raw['Queen'] ?? 0) <= 0 || ((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12);
+		(raw['Vespera'] ?? 0) <= 0 || ((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12);
 	if (hasWorldGuardianFinish || hasHealerRestVp || needsRestore)
 		return ['Forest Region', 'Fire Region'];
 	if (farm.valid && farm.farmable && farm.opportunityVp > 0) {
@@ -1670,9 +1670,9 @@ function goodBuilderNoncontestSupportDestinations(
 		survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2;
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const wantsPassiveScorer =
-		(raw['Queen'] ?? 0) <= 0 ||
+		(raw['Vespera'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12) ||
-		((counts.Healer ?? 0) > 0 && maxBarrier >= 8);
+		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 
 	if (needsRestore) {
 		append('Forest Region');
@@ -1901,9 +1901,9 @@ function goodNonfallenFarmTargetPivotDestinations(
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const wantsScorer =
 		vp >= 18 ||
-		(raw['Queen'] ?? 0) <= 0 ||
+		(raw['Vespera'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12) ||
-		((counts.Healer ?? 0) > 0 && maxBarrier >= 8);
+		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 	const needsDamage =
 		monsterHp > 0 && attack < monsterHp + 0.5 && firepower < threshold && clean < threshold;
 	const needsRestore =
@@ -2105,9 +2105,9 @@ function goodNonfallenScoreFloorDestinations(
 
 	const wantsPassiveScorer =
 		vp >= 18 ||
-		(vp >= 12 && (raw['Queen'] ?? 0) <= 0) ||
+		(vp >= 12 && (raw['Vespera'] ?? 0) <= 0) ||
 		(vp >= 15 && (raw['Relic Sentinel'] ?? 0) <= 0) ||
-		((counts.Healer ?? 0) > 0 && maxBarrier >= 8);
+		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 	if (wantsPassiveScorer) append('Forest Region');
 	if (hasRelic || state.round >= 6) append('Mountain Region');
 	append('Water Region');
@@ -2757,7 +2757,7 @@ function isLatePvpDescendCandidate(
 	const farm = evaluateFarmValue(state, seat, catalog, { threshold });
 	if (farm.valid && farm.farmable && farm.opportunityVp >= 2 && vp < 24) return false;
 	const cursed = pvpClassCount(state, seat, 'Cursed Spirit');
-	const sharpshooter = pvpClassCount(state, seat, 'Sharpshooter');
+	const sharpshooter = pvpClassCount(state, seat, 'Hero Ivern');
 	const hasCoreSeed = cursed >= 1 || sharpshooter >= 1 || player.spirits.length >= 5;
 	if (!hasCoreSeed && (player.statusLevel ?? 0) === 0) return false;
 	const monsterHp = monster.maxHp ?? monster.hp ?? 0;
@@ -2865,7 +2865,7 @@ function isPvpPivotState(
 		return vp >= 18 || state.round >= 12 || monsterHp >= 4;
 	}
 	const cursed = pvpClassCount(state, seat, 'Cursed Spirit');
-	const sharpshooter = pvpClassCount(state, seat, 'Sharpshooter');
+	const sharpshooter = pvpClassCount(state, seat, 'Hero Ivern');
 	const hasCoreSeed = cursed >= 1 || sharpshooter >= 1 || player.spirits.length >= 5;
 	if (!hasCoreSeed) return false;
 	if (farmStillGood) return false;

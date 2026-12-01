@@ -39,7 +39,7 @@
  * training data. See docs/encoder-v2.md for the full field-by-field schema.
  */
 
-import { currentClassName } from '../classNames';
+import { FAIRY_CLASS_NAMES, currentClassName } from '../classNames';
 import type { MatSlotSnapshot } from '$lib/types';
 import { bestHandMonster } from '../bots/monsterCardAutopilot';
 import {
@@ -148,6 +148,9 @@ export function buildObsV2Vocab(catalog: PlayCatalog): ObsV2Vocab {
 	for (const [name, index] of [...vocab.classIndex]) {
 		const current = currentClassName(name);
 		if (!vocab.classIndex.has(current)) vocab.classIndex.set(current, index);
+		// The one class "Fairy" of a frozen catalog is three classes now (1 December 2026).
+		if (name === 'Fairy')
+			for (const fairy of FAIRY_CLASS_NAMES) if (!vocab.classIndex.has(fairy)) vocab.classIndex.set(fairy, index);
 	}
 	vocab.originIndex = toIndex(vocab.origins);
 	vocab.runeIndex = toIndex(vocab.runeIds);

@@ -4,12 +4,12 @@ import { resetCombatFlags } from '../../combat';
 import { runAction } from '../actions';
 import { ctxFor, makePlayer, spirit, makeState } from './testHelpers';
 
-describe('Paladin', () => {
+describe('Ash Paladin', () => {
 	it('restores matching barriers without changing initiative when max barrier grows', () => {
 		const player = makePlayer({
 			barrier: 2,
 			maxBarrier: 4,
-			spirits: [spirit(1, { 'Paladin': 1 })]
+			spirits: [spirit(1, { 'Ash Paladin': 1 })]
 		});
 		const ctx = ctxFor(player, { trigger: 'onCultivate' });
 		runAction(ctx, { kind: 'gainMaxBarrier', amount: 2 });
@@ -18,26 +18,26 @@ describe('Paladin', () => {
 });
 
 it.each([[1,4,2,5,3,0],[2,9,3,10,4,0],[2,10,3,10,3,0],[4,4,1,8,5,0]])('restores actual gain %s at max %s', (amount,maxBarrier,barrier,maxAfter,barrierAfter,initiative) => {
- const player=makePlayer({maxBarrier,barrier,spirits:[spirit(1,{'Paladin':1})]});
+ const player=makePlayer({maxBarrier,barrier,spirits:[spirit(1,{'Ash Paladin':1})]});
  runAction(ctxFor(player,{trigger:'onCultivate'}),{kind:'gainMaxBarrier',amount});
  expect(player).toMatchObject({maxBarrier:maxAfter,barrier:barrierAfter,brokenBarrier:maxAfter-barrierAfter,initiative});
 });
 it('does not restore for a face-down class', () => {
- const unit=spirit(1,{'Paladin':1}); unit.isFaceDown=true;
+ const unit=spirit(1,{'Ash Paladin':1}); unit.isFaceDown=true;
  const player=makePlayer({maxBarrier:4,barrier:2,spirits:[unit]});
  runAction(ctxFor(player,{trigger:'onCultivate'}),{kind:'gainMaxBarrier',amount:2});
  expect(player).toMatchObject({maxBarrier:6,barrier:4,initiative:0});
 });
 
 it('gains 1 Initiative Die for good at its own awakening, and nothing in combat', () => {
- const player=makePlayer({maxBarrier:10,barrier:3,spirits:[spirit(1,{'Paladin':1}),spirit(2,{'Fighter':1})]});
+ const player=makePlayer({maxBarrier:10,barrier:3,spirits:[spirit(1,{'Ash Paladin':1}),spirit(2,{'Fighter':1})]});
  const state=makeState(player);
  const log: string[] = [];
  applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:2} as never});
  expect(player.extraInitiativeDice ?? 0).toBe(0); // another spirit awakened
  applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:1} as never});
  expect(player.extraInitiativeDice).toBe(1);
- expect(log[0]).toBe('Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).');
+ expect(log[0]).toBe('Ash Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).');
  // Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice".
  expect(player.attackDice.map((d)=>d.tier)).toEqual(['arcane','arcane']);
  for(let fight=0;fight<2;fight++) {
@@ -46,7 +46,7 @@ it('gains 1 Initiative Die for good at its own awakening, and nothing in combat'
   applyTrigger(state,'Red','inCombat',fightLog);
   expect(player.extraInitiativeDice).toBe(1); // kept, and not gained again
   expect(player.initiative).toBe(0);
-  expect(fightLog.some((l)=>l.includes('Paladin'))).toBe(false);
+  expect(fightLog.some((l)=>l.includes('Ash Paladin'))).toBe(false);
  }
  // The die stays when the Paladin leaves the board.
  player.spirits = player.spirits.filter((s)=>s.slotIndex!==1);

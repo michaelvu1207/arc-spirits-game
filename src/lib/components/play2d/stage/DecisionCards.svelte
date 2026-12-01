@@ -47,7 +47,7 @@
 		return myPlayer ? decisionPickerSpec(decision, myPlayer) : null;
 	}
 	// A decision's class (for the card's art header) is recovered from its `kind`
-	// ("arcMageTrade" → "Arcane Alchemist") by prefix-matching the class-trait catalog. Purely
+	// ("arcMageTrade" → "Hero Nyra") by prefix-matching the class-trait catalog. Purely
 	// cosmetic, never a rules derivation.
 	function decisionClassName(kind: string): string | null {
 		const norm = kind.toLowerCase();

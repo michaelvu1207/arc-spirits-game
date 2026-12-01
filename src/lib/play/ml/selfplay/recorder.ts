@@ -419,7 +419,7 @@ export function createSelfPlayRecorder(deps: SelfPlayRecorderDeps) {
 		stat.maxAttackDice = Math.max(stat.maxAttackDice, player.attackDice?.length ?? 0);
 		stat.maxSpiritAnimal = Math.max(stat.maxSpiritAnimal, counts['Beast'] ?? 0);
 		stat.maxCultivator = Math.max(stat.maxCultivator, counts.Cultivator ?? 0);
-		stat.maxHealer = Math.max(stat.maxHealer, counts.Healer ?? 0);
+		stat.maxHealer = Math.max(stat.maxHealer, counts['Hero Mintyheart'] ?? 0);
 	};
 	const recordPlannerStatus = (seat: SeatColor, source?: PlannerStatusSource): void => {
 		const state = getState();

@@ -13,7 +13,7 @@ const captainOnKill: ClassHandler = (ctx) => {
 	if (powers.length === 0) return;
 	const power = powers[nextInt(ctx.state.rng, powers.length)];
 	(ctx.player.powerInventory ??= []).push(power.id);
-	ctx.log.push(`Captain: defeated a monster — gained 1 random Power: ${power.name}.`);
+	ctx.log.push(`Hero Captain: defeated a monster — gained 1 random Power: ${power.name}.`);
 };
 
 export const ability: ClassAbility[] = [{ on: 'onMonsterKill', run: captainOnKill }];

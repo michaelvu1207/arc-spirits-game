@@ -41,11 +41,11 @@ const FIX = player({
 	maxBarrier: 5,
 	statusLevel: 2,
 	spirits: [
-		{ slotIndex: 0, isFaceDown: false, classes: { 'Queen': 1 } },
+		{ slotIndex: 0, isFaceDown: false, classes: { 'Vespera': 1 } },
 		{ slotIndex: 1, isFaceDown: false, classes: { Cultivator: 1 } },
 		{ slotIndex: 2, isFaceDown: true, classes: { Fighter: 1 } },
 		{ slotIndex: 3, isFaceDown: true, classes: { 'Elementalist': 1 } },
-		{ slotIndex: 4, isFaceDown: true, classes: { 'Queen': 1 } }
+		{ slotIndex: 4, isFaceDown: true, classes: { 'Vespera': 1 } }
 	]
 });
 

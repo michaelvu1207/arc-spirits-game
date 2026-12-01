@@ -13,9 +13,9 @@ function startCombat(player: PrivatePlayerState, opponent?: 'Blue') {
 	return state;
 }
 
-describe('Monk', () => {
+describe('Mountain Monk', () => {
 	it('not Evil, no Cursed Spirit: 2 less damage on each hit, and no initiative', () => {
-		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Monk: 1 })] });
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Mountain Monk': 1 })] });
 		const state = startCombat(player);
 		expect(player.damageReduction).toBe(2);
 		expect(player.initiative).toBe(0);
@@ -25,25 +25,25 @@ describe('Monk', () => {
 	});
 
 	it('PvP combat gets it too', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Monk: 1 })] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 })] });
 		startCombat(player, 'Blue');
 		expect(player.damageReduction).toBe(2);
 	});
 
 	it('Evil: nothing', () => {
-		const { player } = fire({ Monk: 1 }, 'inCombat', { player: { statusLevel: 3 } });
+		const { player } = fire({ 'Mountain Monk': 1 }, 'inCombat', { player: { statusLevel: 3 } });
 		expect(player.damageReduction).toBe(0);
 	});
 
 	it('one Cursed Spirit (face-down too): nothing; a placed Cursed Spirit augment counts as well', () => {
 		const faceDownCursed = makePlayer({
-			spirits: [spirit(1, { Monk: 1 }), spirit(2, { 'Cursed Spirit': 1 }, { faceDown: true })]
+			spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { 'Cursed Spirit': 1 }, { faceDown: true })]
 		});
 		startCombat(faceDownCursed);
 		expect(faceDownCursed.damageReduction).toBe(0);
 
 		const cursedAugment = makePlayer({
-			spirits: [spirit(1, { Monk: 1 }), spirit(2, { Fighter: 1 })],
+			spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { Fighter: 1 })],
 			spiritAugmentAttachments: [
 				{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Cursed Spirit' }
 			]
@@ -53,13 +53,13 @@ describe('Monk', () => {
 
 		// On the Monk itself, and on a face-down host: the spirit is a Cursed Spirit all the same.
 		const onMonk = makePlayer({
-			spirits: [spirit(1, { Monk: 1 })],
+			spirits: [spirit(1, { 'Mountain Monk': 1 })],
 			spiritAugmentAttachments: [{ runeId: 'a', spiritId: 's1', spiritSlotIndex: 1, className: 'Cursed Spirit' }]
 		});
 		startCombat(onMonk);
 		expect(onMonk.damageReduction).toBe(0);
 		const onFaceDown = makePlayer({
-			spirits: [spirit(1, { Monk: 1 }), spirit(2, { Fighter: 1 }, { faceDown: true })],
+			spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { Fighter: 1 }, { faceDown: true })],
 			spiritAugmentAttachments: [{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Cursed Spirit' }]
 		});
 		startCombat(onFaceDown);
@@ -67,7 +67,7 @@ describe('Monk', () => {
 
 		// Another augment, or an augment whose host is gone, changes nothing.
 		const otherAugment = makePlayer({
-			spirits: [spirit(1, { Monk: 1 }), spirit(2, { Fighter: 1 })],
+			spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { Fighter: 1 })],
 			spiritAugmentAttachments: [
 				{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter' },
 				{ runeId: 'b', spiritId: 's9', spiritSlotIndex: 9, className: 'Cursed Spirit' }
@@ -78,7 +78,7 @@ describe('Monk', () => {
 	});
 
 	it('the condition is checked again at each combat', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Monk: 1 })] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 })] });
 		startCombat(player);
 		expect(player.damageReduction).toBe(2);
 		player.statusLevel = 3; // turned Evil between the two combats
@@ -87,14 +87,14 @@ describe('Monk', () => {
 	});
 
 	it('stacks with Titan', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Monk: 1 }), spirit(2, { Titan: 1 })] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { 'Caldera': 1 })] });
 		startCombat(player);
 		expect(player.damageReduction).toBe(8);
 		expect(player.combatDamageBonus).toBe(6);
 	});
 
 	it('the old rule is gone: placed augments do not reduce damage', () => {
-		const { player } = fire({ Monk: 1 }, 'onTakeDamage', {
+		const { player } = fire({ 'Mountain Monk': 1 }, 'onTakeDamage', {
 			player: {
 				spiritAugmentAttachments: [{ spiritSlotIndex: 1, runeId: 'a', spiritId: 's1', className: 'Fighter' }]
 			}

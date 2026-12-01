@@ -683,7 +683,7 @@ function goodTargetPivotDestinations(
 	const needsDamage = monsterHp > 0 && attack < monsterHp + 0.5 && firepower < cfg.firepowerThreshold && clean < cfg.cleanThreshold;
 	const needsRestore = survivalTarget > 0 && maxBarrier >= survivalTarget && barrier < survivalTarget;
 	const needsMaxBarrier = survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2;
-	if ((player.victoryPoints ?? 0) >= 18 || ((counts.Healer ?? 0) > 0 && maxBarrier >= 8)) appendDestination(destinations, 'Forest Region');
+	if ((player.victoryPoints ?? 0) >= 18 || ((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8)) appendDestination(destinations, 'Forest Region');
 	if (needsRestore) {
 		appendDestination(destinations, 'Forest Region');
 		appendDestination(destinations, 'Fire Region');
@@ -1030,7 +1030,7 @@ function recordBuild(metrics: RouteBranchMetrics, state: PublicGameState, seat: 
 	metrics.maxAttackDice = Math.max(metrics.maxAttackDice, player.attackDice?.length ?? 0);
 	metrics.maxSpiritAnimal = Math.max(metrics.maxSpiritAnimal, counts['Beast'] ?? 0);
 	metrics.maxCultivator = Math.max(metrics.maxCultivator, counts.Cultivator ?? 0);
-	metrics.maxHealer = Math.max(metrics.maxHealer, counts.Healer ?? 0);
+	metrics.maxHealer = Math.max(metrics.maxHealer, counts['Hero Mintyheart'] ?? 0);
 }
 
 function newBranchMetrics(action: string, destination: string, state: PublicGameState, seat: SeatColor, startRound: number): RouteBranchMetrics {

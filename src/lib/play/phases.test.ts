@@ -281,7 +281,7 @@ const toCleanup = (state: PublicGameState): PublicGameState => {
 describe('P5 onNavigate fires on reveal', () => {
 	test('Spellblade offers a destination change without adding initiative', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'Spellblade': 1 });
+		giveSpirit(state, 'Red', { 'Storm King': 1 });
 		expect(state.players.Red!.initiative).toBe(0);
 		state = lockBoth(state);
 		expect(state.revealedDestinations).toBe(true);
@@ -296,7 +296,7 @@ describe('P5 onNavigate fires on reveal', () => {
 	});
 });
 
-describe('Wildling: "once a round"', () => {
+describe('Jungle Girl: "once a round"', () => {
 	test('the mark is cleared when the next round starts', () => {
 		let state = startedGame();
 		state = lockBoth(state);
@@ -309,13 +309,13 @@ describe('Wildling: "once a round"', () => {
 	});
 });
 
-describe('Witch: nothing at Navigation Reveal (the follow of 2026-11-28 is gone)', () => {
+describe('Night Witch: nothing at Navigation Reveal (the follow of 2026-11-28 is gone)', () => {
 	test('no card at Navigation Reveal, and no VP is taken off when the round closes', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { Witch: 1 });
+		giveSpirit(state, 'Red', { 'Night Witch': 1 });
 		state.players.Blue!.victoryPoints = 2;
 		state = lockBoth(state);
-		expect(state.players.Red!.pendingDecisions.some((d) => d.sourceLabel === 'Witch')).toBe(false);
+		expect(state.players.Red!.pendingDecisions.some((d) => d.sourceLabel === 'Night Witch')).toBe(false);
 		state.players.Blue!.victoryPoints += 3;
 		state = toCleanup(state);
 		expect(state.round).toBe(2);
@@ -323,10 +323,10 @@ describe('Witch: nothing at Navigation Reveal (the follow of 2026-11-28 is gone)
 	});
 });
 
-describe('Trader: the Awakening Phase card (Michael, 2026-11-28)', () => {
+describe('Traveling Trader: the Awakening Phase card (Michael, 2026-11-28)', () => {
 	test('the card holds the Awakening step; unanswered at Cleanup it is dropped and no rune is discarded', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { Trader: 1 });
+		giveSpirit(state, 'Red', { 'Traveling Trader': 1 });
 		state.players.Red!.mats = [{ slotIndex: 1, hasRune: true, id: 'r', name: 'Fire Rune', type: 'rune', originId: 'o1' }];
 		state = lockBoth(state);
 		state = toCleanup(state);
@@ -341,7 +341,7 @@ describe('Trader: the Awakening Phase card (Michael, 2026-11-28)', () => {
 
 	test('a forced advance drops the unanswered card at Cleanup', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { Trader: 1 });
+		giveSpirit(state, 'Red', { 'Traveling Trader': 1 });
 		state.players.Red!.mats = [{ slotIndex: 1, hasRune: true, id: 'r', name: 'Fire Rune', type: 'rune', originId: 'o1' }];
 		state = lockBoth(state);
 		state = toCleanup(state);
@@ -367,7 +367,7 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 
 	test('Dawn Sovereign grants +1 VP at cleanup and self-discards while Evil', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'King': 1 });
+		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
 		state.players.Red!.statusLevel = 3; // Evil (Fallen) → must discard
 		state = toCleanup(state);
@@ -382,7 +382,7 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 
 	test('Dawn Sovereign grants +1 VP and keeps the spirit while Good', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'King': 1 });
+		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
 		state = toCleanup(state);
 		state = apply(state, RED, {
@@ -396,7 +396,7 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 
 	test('a win-con pushing a player to the VP target makes findWinner declare them THAT round', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'King': 1 });
+		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
 		// 29 + 1 (King) = 30 = VP_TO_WIN. The +1 is a Benefits CLAIM; the sequence holds
 		// open on it, and claiming (the last outstanding work) rolls the round through
@@ -429,7 +429,7 @@ describe('P5 determinism', () => {
 	test('the same seed reproduces identical post-cleanup win-con state', () => {
 		const run = (seed: number): PublicGameState => {
 			let s = startedGame(seed);
-			giveSpirit(s, 'Red', { 'King': 1 });
+			giveSpirit(s, 'Red', { 'Aurelion': 1 });
 			s = lockBoth(s);
 			s = toCleanup(s);
 			return apply(s, RED, { type: 'resolveAwakenReward', taintedMaxBarrier: 0, relicPicks: [] });
@@ -523,7 +523,7 @@ describe('resolution sequence auto-skip', () => {
 
 	test('benefits holds open on an unclaimed reward while workless seats idle ready', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'King': 1 });
+		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
 		state = toCleanup(state);
 		expect(state.phase).toBe('benefits');
@@ -578,13 +578,13 @@ describe('all-Fallen end condition', () => {
 	});
 });
 
-describe('King: Pure only', () => {
+describe('Aurelion: Pure only', () => {
 	const kingGrant = (statusLevel: number) => {
 		const state = startedGame();
-		giveSpirit(state, 'Red', { King: 1 });
+		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state.players.Red!.statusLevel = statusLevel;
 		enterBenefits(state, CATALOG);
-		return (state.players.Red!.pendingAwakenReward?.grants ?? []).filter((g) => g.source === 'King').length;
+		return (state.players.Red!.pendingAwakenReward?.grants ?? []).filter((g) => g.source === 'Aurelion').length;
 	};
 	test('Pure gets the point, Tainted and Corrupt nothing, Evil the discarding claim', () => {
 		expect([0, 1, 2, 3].map((s) => kingGrant(s))).toEqual([1, 0, 0, 1]);

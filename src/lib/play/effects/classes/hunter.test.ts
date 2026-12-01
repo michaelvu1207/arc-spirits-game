@@ -21,22 +21,22 @@ function monster(damage: number, hp: number): MonsterState {
 	} as MonsterState;
 }
 
-describe('Hunter', () => {
+describe('Snow Hunter', () => {
 	it('awake: +4 damage in a monster combat', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Hunter: 1 })], monsterHand: [monster(1, 30)] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Snow Hunter': 1 })], monsterHand: [monster(1, 30)] });
 		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(4);
 	});
 
 	it('face-down: no bonus', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, { Hunter: 1 }, { faceDown: true })],
+			spirits: [spirit(1, { 'Snow Hunter': 1 }, { faceDown: true })],
 			monsterHand: [monster(1, 30)]
 		});
 		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(0);
 	});
 
 	it('no bonus in PvP; no Evil condition and no Initiative (old rule gone)', () => {
-		const player = makePlayer({ statusLevel: 3, spirits: [spirit(1, { Hunter: 1 })] });
+		const player = makePlayer({ statusLevel: 3, spirits: [spirit(1, { 'Snow Hunter': 1 })] });
 		const state = makeState(player, { Blue: makePlayer({ playerColor: 'Blue' }) });
 		resetCombatFlags(player);
 		applyTrigger(state, 'Red', 'inCombat', [], { opponent: 'Blue' });
@@ -48,7 +48,7 @@ describe('Hunter', () => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { Hunter: 1 }), spirit(2, { 'Monster Hunter': 1 })],
+			spirits: [spirit(1, { 'Snow Hunter': 1 }), spirit(2, { 'Hero Ironmane': 1 })],
 			monsterHand: [monster(1, 30)]
 		});
 		const state = makeState(player);

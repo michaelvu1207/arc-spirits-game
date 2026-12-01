@@ -7,6 +7,7 @@ import { fetchAssetsData } from '$lib/supabase';
 import { gameImageUrl } from '$lib/storageImages';
 import { preloadImages } from '$lib/utils/preloadImages';
 import { prefersReducedData } from '$lib/play/dataSaver';
+import { FAIRY_CLASS_NAMES, currentClassName } from '$lib/play/classNames';
 import type {
 	HexSpiritAsset,
 	GuardianAsset,
@@ -95,7 +96,18 @@ export async function loadAssets() {
 
 		const newClasses = new Map<string, ClassTrait>();
 		for (const cls of assets.classes) {
-			newClasses.set(cls.id, cls);
+			// Today's class name: the game state names classes with it, and the screens look a
+			// class up by that name. A data package made before a rename still has the old one.
+			newClasses.set(cls.id, { ...cls, name: currentClassName(cls.name) });
+		}
+		// A package from before 1 December 2026 has one Fairy row for the three fairies (it reads
+		// as Fire Fairy): the other two names get a copy of it, so their text and icon are found.
+		const fairyRow = [...newClasses.values()].find((cls) => cls.name === 'Fire Fairy');
+		if (fairyRow) {
+			for (const name of FAIRY_CLASS_NAMES) {
+				if ([...newClasses.values()].some((cls) => cls.name === name)) continue;
+				newClasses.set(`${fairyRow.id}:${name}`, { ...fairyRow, id: `${fairyRow.id}:${name}`, name });
+			}
 		}
 		classTraits = newClasses;
 
@@ -227,7 +239,11 @@ export function getSpiritAsset(spiritId: string): ResolvedSpiritAsset | null {
 
 	if (spirit.traits?.class_ids) {
 		for (const classId of spirit.traits.class_ids) {
-			const cls = classTraits.get(classId);
+			let cls = classTraits.get(classId);
+			// one shared Fairy row in an older package: each fairy shows the class of its own name
+			if (cls && (FAIRY_CLASS_NAMES as readonly string[]).includes(cls.name) && (FAIRY_CLASS_NAMES as readonly string[]).includes(spirit.name) && cls.name !== spirit.name) {
+				cls = [...classTraits.values()].find((row) => row.name === spirit.name) ?? cls;
+			}
 			if (cls) resolvedClasses.push(cls);
 		}
 	}

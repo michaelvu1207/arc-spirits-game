@@ -114,11 +114,11 @@ describe('monster initiative', () => {
 		let first = 0;
 		let other = 0;
 		for (const seed of SEEDS) {
-			const { result, log } = fight(seed, { Prince: 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
+			const { result, log } = fight(seed, { 'Cocky Fighter': 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
 			if (result.attackedFirst) first += 1;
 			else other += 1;
 			expect(result.playerDamage).toBe(5);
-			expect(log).toContain('Prince: 5 more damage.');
+			expect(log).toContain('Cocky Fighter: 5 more damage.');
 		}
 		expect(first).toBeGreaterThan(50);
 		expect(other).toBeGreaterThan(50);
@@ -142,7 +142,7 @@ describe('monster initiative', () => {
 	it('Feral gains 1 initiative: 1 with a missed die (same time), 2 with a die that hits (attacks first)', () => {
 		const seen = new Set<number>();
 		for (const seed of SEEDS) {
-			const { result } = fight(seed, { Feral: 1 }, {});
+			const { result } = fight(seed, { 'Feral Beast': 1 }, {});
 			seen.add(result.initiative);
 			expect(result.attackedFirst).toBe(result.initiative === 2);
 		}

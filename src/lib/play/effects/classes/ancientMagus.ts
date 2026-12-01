@@ -43,22 +43,22 @@ const reduceByRelics: ClassHandler = (ctx) => {
 	const amount = unique * CLERIC_REDUCTION_PER_RELIC;
 	ctx.player.damageReduction += amount;
 	ctx.log.push(
-		`Cleric: reduced incoming damage by ${amount} (${unique} unique relic${unique === 1 ? '' : 's'}).`
+		`Solar Cleric: reduced incoming damage by ${amount} (${unique} unique relic${unique === 1 ? '' : 's'}).`
 	);
 };
 
 const relicOnOwnAwakening: ClassHandler = (ctx) => {
 	const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 	const awakened = slot == null ? undefined : ctx.player.spirits.find((s) => s.slotIndex === slot);
-	if (!awakened || (awakened.classes?.['Cleric'] ?? 0) <= 0) return;
+	if (!awakened || (awakened.classes?.['Solar Cleric'] ?? 0) <= 0) return;
 	ctx.player.pendingDecisions.push({
 		id: nextId(ctx.state.rng, 'dec'),
 		source: 'class',
 		kind: 'clericRelic',
-		prompt: 'Cleric: choose any relic.',
+		prompt: 'Solar Cleric: choose any relic.',
 		options: relicChoiceOptions()
 	});
-	ctx.log.push('Cleric: choose 1 relic.');
+	ctx.log.push('Solar Cleric: choose 1 relic.');
 };
 
 export const ability: ClassAbility[] = [
@@ -68,6 +68,6 @@ export const ability: ClassAbility[] = [
 
 export const decisions: ClassDecisions = {
 	clericRelic(ctx, optionId) {
-		gainChosenRelic(ctx, optionId, 'Cleric');
+		gainChosenRelic(ctx, optionId, 'Solar Cleric');
 	}
 };

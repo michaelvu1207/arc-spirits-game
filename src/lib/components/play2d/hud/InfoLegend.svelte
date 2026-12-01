@@ -180,7 +180,7 @@
 				'Once per visit, pick a deck (I, II or III) and reveal its top card: keep it, put it back on top of the deck, or keep it and put one of your own cards back on its deck (the damage on that card is lost). You hold 1 monster card at a time.',
 				'The decks are shared: players at the Arcane Abyss draw one after the other, the one with the fewest points at the start of the round first.',
 				`Tap a card in your hand to fight it. You roll ${dieText}. A monster has 1 initiative: with more you attack first, with the same you attack at the same time, with none the monster attacks first. Damage stays on the card.`,
-				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other (Monster Hunter has 1 extra battle action in a round when its owner uses a Power).',
+				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other (Hero Ironmane has 1 extra battle action in a round when its owner uses a Power).',
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]

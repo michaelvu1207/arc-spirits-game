@@ -23,7 +23,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { normalizeAwaken, type AwakenRuneInfo } from '../awakenConditions';
 import { BASE_RUNES } from '../baseRunes';
-import { currentClassName } from '../classNames';
+import { currentClassCounts, currentClassName } from '../classNames';
 import { regionCatalog } from '../regionRules';
 import { REGION_ORIGIN_NAMES } from '../regions';
 import type { PlayCatalog, PlayCatalogClass } from '../types';
@@ -122,7 +122,9 @@ export function loadLocalDesignCatalog(
 	const localAbyssRows = locations.find((loc) => String(loc.name) === 'Arcane Abyss')?.reward_rows;
 	const abyssRows = Array.isArray(localAbyssRows) ? (localAbyssRows as typeof frozenAbyssRows) : frozenAbyssRows;
 
-	const classNames = new Map(classes.map((c) => [String(c.id), currentClassName(String(c.name))]));
+	// the names as the table has them: a spirit's classes go through the rename map with the spirit
+	// (currentClassCounts below), which the old shared class "Fairy" needs
+	const classNames = new Map(classes.map((c) => [String(c.id), String(c.name)]));
 	const originNames = new Map(
 		origins.map((o) => [String(o.id), REGION_ORIGIN_NAMES[String(o.id)] ?? String(o.name)])
 	);
@@ -161,7 +163,12 @@ export function loadLocalDesignCatalog(
 					id: String(s.id),
 					name: String(s.name),
 					cost: Number(s.cost),
-					classes: countRolesByName(traits.class_ids ?? [], classNames),
+					// through the rename map once more with the spirit: a table that still has the one
+					// shared class "Fairy" reads as the fairy's own class (1 December 2026)
+					classes: currentClassCounts(countRolesByName(traits.class_ids ?? [], classNames), {
+						name: String(s.name),
+						origins: countRolesByName(traits.origin_ids ?? [], originNames)
+					}),
 					origins: countRolesByName(traits.origin_ids ?? [], originNames),
 					awaken: normalizeAwaken(s.awaken_condition as never, runesById)
 				};

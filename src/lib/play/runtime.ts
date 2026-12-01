@@ -759,13 +759,13 @@ function applyAwakenRewardClaim(
 		} else if (grant.kind === 'vp') {
 			if (grant.amount > 0) runAction(ctx, { kind: 'gainVP', amount: grant.amount });
 			// King: being Evil costs you one awakened King spirit.
-			if (grant.source === 'King' && isEvilAlignment(player.statusLevel)) {
+			if (grant.source === 'Aurelion' && isEvilAlignment(player.statusLevel)) {
 				const idx = player.spirits.findIndex(
-					(s) => !s.isFaceDown && (s.classes?.['King'] ?? 0) > 0
+					(s) => !s.isFaceDown && (s.classes?.['Aurelion'] ?? 0) > 0
 				);
 				if (idx >= 0) {
 					const [discarded] = player.spirits.splice(idx, 1);
-					log.push(`King: you are evil — discarded ${discarded.name}.`);
+					log.push(`Aurelion: you are evil — discarded ${discarded.name}.`);
 					const vpSettled = settleUnpayableCorruptionDebt(player, {
 						vpBelowZero: true
 					});
@@ -1063,7 +1063,7 @@ function discardSpentPrinces(state: PublicGameState, seat: SeatColor, catalog: P
 	if (!player) return [];
 	const log: string[] = [];
 	for (const prince of awakePrinceSpirits(player)) {
-		log.push(`${seat} Prince: defeated an enemy — ${prince.name} is discarded.`);
+		log.push(`${seat} Cocky Fighter: defeated an enemy — ${prince.name} is discarded.`);
 		log.push(...discardBoardSpirit(state, seat, prince, catalog ?? EMPTY_CATALOG));
 	}
 	return log;
@@ -1080,7 +1080,7 @@ function refillEmptyMarketSlots(state: PublicGameState) {
 function ensurePlayerCollections(player: PrivatePlayerState) {
 	// Migrate saved spirit traits and bound augments without changing their IDs.
 	for (const spirit of player.spirits ?? [])
-		spirit.classes = currentClassCounts(spirit.classes ?? {});
+		spirit.classes = currentClassCounts(spirit.classes ?? {}, spirit);
 	for (const augment of player.unplacedAugments ?? []) {
 		if (augment.hostClass) augment.hostClass = currentClassName(augment.hostClass);
 	}
@@ -2758,7 +2758,7 @@ function reduceCommand(
 			if (!active) return failure('seat_required', 'Only seated players can swap dice.');
 			const me = active.player;
 			const hasInfiltrator = me.spirits.some(
-				(s) => !s.isFaceDown && (s.classes?.['Ram'] ?? 0) > 0
+				(s) => !s.isFaceDown && (s.classes?.['Mountain Goat'] ?? 0) > 0
 			);
 			if (!hasInfiltrator) return failure('no_infiltrator', 'You have no awakened Infiltrator.');
 			if (me.actionsUsedThisRound.includes('infiltratorSwap')) {

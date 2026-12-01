@@ -14,7 +14,7 @@ export const ability: ClassAbility[] = [
 			if (isEvilAlignment(player.statusLevel)) return;
 			if (player.spirits.length === 0 || player.spirits.some((s) => s.isFaceDown)) return;
 			player.mats.push({ slotIndex: player.mats.length + 1, hasRune: true, id: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', type: 'rune' });
-			log.push('Princess: not Evil and every spirit awakened — gain 1 Any Rune.');
+			log.push('Ocean Princess: not Evil and every spirit awakened — gain 1 Any Rune.');
 		}
 	}
 ];

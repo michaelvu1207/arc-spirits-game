@@ -13,7 +13,7 @@ export const ability: ClassAbility[] = [
 		on: 'awakeningPhase',
 		run(ctx) {
 			ctx.player.victoryPoints += SUMMONER_ROUND_VP;
-			ctx.log.push(`Summoner: Awakening Phase — gain ${SUMMONER_ROUND_VP} VP.`);
+			ctx.log.push(`Hollowbloom: Awakening Phase — gain ${SUMMONER_ROUND_VP} VP.`);
 		}
 	}
 ];

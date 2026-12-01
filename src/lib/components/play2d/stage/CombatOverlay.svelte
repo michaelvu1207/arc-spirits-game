@@ -68,8 +68,8 @@
 		if (log.some((line) => /^Mystic \(2\): you have (the|1) initiative/.test(line)))
 			return 'Mystic (2): you have at least 1 initiative against a monster. You attack at the same time';
 		if (dieRolls.some((d) => d.mine && d.hit)) return null;
-		if (log.some((line) => /^Sharpshooter: you attack at the same time|Sharpshooter lets you attack at the same time/.test(line)))
-			return 'The die missed, but Sharpshooter lets you attack at the same time';
+		if (log.some((line) => /^(Sharpshooter|Hero Ivern): you attack at the same time|(Sharpshooter|Hero Ivern) lets you attack at the same time/.test(line)))
+			return 'The die missed, but Hero Ivern lets you attack at the same time';
 		if (log.some((line) => /(gain the initiative|have 1 initiative) through an ability/.test(line)))
 			return 'The die missed, but an ability gives you 1 initiative: you attack at the same time';
 		return null;

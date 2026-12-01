@@ -197,7 +197,7 @@
 						</article>
 					{/each}
 				</div>
-				<div class="foot">Spirits awakened: the count, with Nhal, Aurelion (the King) and Ocean Princess named. Attacked (corrupted): attacks on this seat, and how many corrupted it. From spirits: every point not from monsters, attacks or Powers, as in the points split. The chart is each seat's points by round.</div>
+				<div class="foot">Spirits awakened: the count, with Nhal, Aurelion and Ocean Princess named. Attacked (corrupted): attacks on this seat, and how many corrupted it. From spirits: every point not from monsters, attacks or Powers, as in the points split. The chart is each seat's points by round.</div>
 			{/if}
 		</section>
 	{/if}

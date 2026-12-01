@@ -70,9 +70,9 @@ function monster(damage: number, hp: number): MonsterState {
 	} as MonsterState;
 }
 
-describe('Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die permanently." (the tie-break is gone)', () => {
+describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die permanently." (the tie-break is gone)', () => {
 	it('gives no initiative number and no extra die in combat', () => {
-		const { player } = fire({ Paladin: 1 }, 'inCombat');
+		const { player } = fire({ 'Ash Paladin': 1 }, 'inCombat');
 		expect(player.initiative).toBe(0);
 		expect(player.extraInitiativeDice ?? 0).toBe(0);
 	});
@@ -80,8 +80,8 @@ describe('Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die perman
 	it('no longer breaks a PvP initiative tie for its side', () => {
 		// Spellblade on both sides: each side has exactly 1 initiative (one die, or the ability). Tied at 1.
 		const { state } = pvp(
-			{ spirits: [spirit(1, { Paladin: 1 }), spirit(2, { Spellblade: 1 })] },
-			{ spirits: [spirit(1, { Spellblade: 1 })] }
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
+			{ spirits: [spirit(1, { 'Storm King': 1 })] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
@@ -89,8 +89,8 @@ describe('Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die perman
 
 	it('both sides with a Paladin stay tied (simultaneous)', () => {
 		const { state } = pvp(
-			{ spirits: [spirit(1, { Paladin: 1 }), spirit(2, { Spellblade: 1 })] },
-			{ spirits: [spirit(1, { Paladin: 1 }), spirit(2, { Spellblade: 1 })] }
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
@@ -100,7 +100,7 @@ describe('Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die perman
 		const player = makePlayer({
 			barrier: 2,
 			maxBarrier: 4,
-			spirits: [spirit(1, { Paladin: 1 }), spirit(2, { Cultivator: 2 })]
+			spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { Cultivator: 2 })]
 		});
 		applyTrigger(makeState(player), 'Red', 'onCultivate', []);
 		// Cultivator (2): +1 Max Barrier, which arrives intact; Paladin restores nothing on top.
@@ -109,19 +109,19 @@ describe('Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die perman
 	});
 });
 
-describe('Bastion — "If the opponent\'s side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."', () => {
+describe('Elk Guardian — "If the opponent\'s side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."', () => {
 	it('halves a 5-damage hit to 3 when the opponent is faster', () => {
-		const { state, red } = pvp({ spirits: [spirit(1, { Bastion: 1 })], barrier: 10, maxBarrier: 10 }, { initiative: 5 });
+		const { state, red } = pvp({ spirits: [spirit(1, { 'Elk Guardian': 1 })], barrier: 10, maxBarrier: 10 }, { initiative: 5 });
 		resetCombatFlags(red);
 		takeDamage(red, 5, { state, seat: 'Red', opponent: 'Blue', opponentInitiative: 5 }, []);
 		expect(red.barrier).toBe(7);
 	});
 });
 
-describe('Sentinel — "Before you roll in combat, you may discard attack dice. For each dice that you discard, deal 1 more damage."', () => {
+describe('Twin Flame Keeper — "Before you roll in combat, you may discard attack dice. For each dice that you discard, deal 1 more damage."', () => {
 	it('monster combat: 2 chosen dice are discarded before the roll and deal 2 more damage, once', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, { Sentinel: 1 })],
+			spirits: [spirit(1, { 'Twin Flame Keeper': 1 })],
 			attackDice: [
 				{ instanceId: 'a', tier: 'basic' },
 				{ instanceId: 'b', tier: 'basic' }
@@ -133,20 +133,20 @@ describe('Sentinel — "Before you roll in combat, you may discard attack dice. 
 		const result = fightMonster(state, 'Red', undefined, 0)!;
 		expect(result.playerDamage).toBe(2); // no dice left to roll: 0 + 2 × 1
 		expect(player.attackDice).toHaveLength(0);
-		expect(result.log.some((l) => l.includes('Sentinel: discarded 2 attack dice'))).toBe(true);
+		expect(result.log.some((l) => l.includes('Twin Flame Keeper: discarded 2 attack dice'))).toBe(true);
 		// The bonus is for that combat only.
 		expect(fightMonster(state, 'Red', undefined, 0)!.playerDamage).toBe(0);
 	});
 
 	it('with no chosen dice, a Sentinel adds nothing (the even-value rule is gone)', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Sentinel: 1 })], monsterHand: [monster(0, 10)] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], monsterHand: [monster(0, 10)] });
 		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(0);
 	});
 
 	it('PvP: the chosen dice are discarded before the locked roll and add 1 damage each', () => {
 		const { state, red } = pvp(
 			{
-				spirits: [spirit(1, { Sentinel: 1 })],
+				spirits: [spirit(1, { 'Twin Flame Keeper': 1 })],
 				attackDice: [{ instanceId: 'r1', tier: 'basic' }],
 				sentinelDiscardIds: ['r1']
 			},
@@ -158,12 +158,12 @@ describe('Sentinel — "Before you roll in combat, you may discard attack dice. 
 	});
 });
 
-describe('Bastion — "If the opponent\'s side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."', () => {
+describe('Elk Guardian — "If the opponent\'s side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."', () => {
 	it('halves a monster hit (monsters have infinite initiative)', () => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { Bastion: 1 })],
+			spirits: [spirit(1, { 'Elk Guardian': 1 })],
 			monsterHand: [monster(5, 99)]
 		});
 		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
@@ -177,36 +177,36 @@ describe('Bastion — "If the opponent\'s side has more initiative than your sid
 	});
 });
 
-describe('Princess — "In the Awakening Phase, if you are not Evil and all your spirits are awakened, gain 1 Any basic Rune."', () => {
+describe('Ocean Princess — "In the Awakening Phase, if you are not Evil and all your spirits are awakened, gain 1 Any basic Rune."', () => {
 	it('gains 1 Any Rune (and no VP) when Good and every spirit is awake', () => {
-		const { player } = fire({ Princess: 1 }, 'awakeningPhase');
+		const { player } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
 		expect(player.victoryPoints).toBe(0);
 		expect(player.mats).toHaveLength(1);
 		expect(player.mats[0]).toMatchObject({ id: WILDCARD_MAT_IDS.anyRune, type: 'rune', hasRune: true });
 	});
 	it('gains nothing while Evil, or with a face-down spirit', () => {
-		expect(fire({ Princess: 1 }, 'awakeningPhase', { player: { statusLevel: 3 } }).player.mats).toHaveLength(0);
-		const faceDown = fire({ Princess: 1 }, 'awakeningPhase', {
-			player: { spirits: [spirit(1, { Princess: 1 }), spirit(2, {}, { faceDown: true })] }
+		expect(fire({ 'Ocean Princess': 1 }, 'awakeningPhase', { player: { statusLevel: 3 } }).player.mats).toHaveLength(0);
+		const faceDown = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', {
+			player: { spirits: [spirit(1, { 'Ocean Princess': 1 }), spirit(2, {}, { faceDown: true })] }
 		});
 		expect(faceDown.player.mats).toHaveLength(0);
 	});
 });
 
-describe('Feral — "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
+describe('Feral Beast — "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
 	it('the Good Feral side gains 1 initiative against an Evil attacker and deals no extra damage', () => {
-		const { state } = pvp({ spirits: [spirit(1, { Feral: 1 })] }, { spirits: [spirit(1, { Assassin: 1 })] });
+		const { state } = pvp({ spirits: [spirit(1, { 'Feral Beast': 1 })] }, { spirits: [spirit(1, { 'Moonrend': 1 })] });
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		const red = combat.sides.find((s) => s.seat === 'Red')!;
 		expect([1, 2]).toContain(red.initiative); // Feral's 1, and 1 more when the die hits
 		expect(red.damageDealt).toBe(0); // no dice and no bonus
 	});
 	it('a monster fight: 1 initiative more than the dice give, no extra damage', () => {
-		const { player } = fire({ Feral: 1 }, 'inCombat');
+		const { player } = fire({ 'Feral Beast': 1 }, 'inCombat');
 		expect(player.combatInitiativeBonus).toBe(1);
 		expect(player.alwaysAttackFirst).toBeFalsy();
 		expect(player.combatDamageBonus).toBe(0);
-		const fighter = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Feral: 1 })], monsterHand: [monster(2, 3)] });
+		const fighter = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Feral Beast': 1 })], monsterHand: [monster(2, 3)] });
 		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
 		expect(fighter.initiative).toBe(1); // this seed: the die misses
 		expect(result.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
@@ -217,7 +217,7 @@ describe('Feral — "When a monster or an Evil player attacks you, gain 1 initia
 		const fighter = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { Feral: 1 }, { faceDown: true })],
+			spirits: [spirit(1, { 'Feral Beast': 1 }, { faceDown: true })],
 			monsterHand: [monster(2, 3)]
 		});
 		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
@@ -229,7 +229,7 @@ describe('Feral — "When a monster or an Evil player attacks you, gain 1 initia
 		const fighter = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { Feral: 1 }), spirit(2, { Bastion: 1 })],
+			spirits: [spirit(1, { 'Feral Beast': 1 }), spirit(2, { 'Elk Guardian': 1 })],
 			monsterHand: [monster(6, 30)]
 		});
 		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
@@ -237,7 +237,7 @@ describe('Feral — "When a monster or an Evil player attacks you, gain 1 initia
 		expect(fighter.barrier).toBe(7); // 6 halved to 3
 	});
 	it('a Good opponent in PvP: nothing', () => {
-		const { state, red } = pvp({ spirits: [spirit(1, { Feral: 1 })] }, { statusLevel: 0, statusToken: 'Pure' });
+		const { state, red } = pvp({ spirits: [spirit(1, { 'Feral Beast': 1 })] }, { statusLevel: 0, statusToken: 'Pure' });
 		resetCombatFlags(red);
 		applyTrigger(state, 'Red', 'inCombat', [], { opponent: 'Blue' });
 		expect(red.combatInitiativeBonus ?? 0).toBe(0);
@@ -245,7 +245,7 @@ describe('Feral — "When a monster or an Evil player attacks you, gain 1 initia
 	});
 });
 
-describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."', () => {
+describe('Traveling Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."', () => {
 	const catalog: PlayCatalog = {
 		guardians: [],
 		classes: [],
@@ -276,12 +276,12 @@ describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 M
 		return checkAwakenCondition(ctx, { spirit: target }).ok;
 	};
 	it('the old text is gone: a Water or Mountain Rune does not pay a Fire Rune cost, with or without Trader', () => {
-		expect(check({ Trader: 1 })).toBe(false);
+		expect(check({ 'Traveling Trader': 1 })).toBe(false);
 		expect(check({ Fighter: 1 })).toBe(false);
 		const mountain = rune(2, MOUNTAIN_RUNE, 'Mountain Rune', MOUNTAIN_ORIGIN);
-		expect(check({ Trader: 1 }, mountain)).toBe(false);
+		expect(check({ 'Traveling Trader': 1 }, mountain)).toBe(false);
 	});
-	const holding = (...mats: MatSlotSnapshot[]) => fire({ Trader: 1 }, 'awakeningPhase', { player: { mats, maxBarrier: 4, barrier: 4 } });
+	const holding = (...mats: MatSlotSnapshot[]) => fire({ 'Traveling Trader': 1 }, 'awakeningPhase', { player: { mats, maxBarrier: 4, barrier: 4 } });
 	const trade = (state: PublicGameState, player: PrivatePlayerState, optionId: string) => {
 		const log: string[] = [];
 		const ctx = buildEffectContext({ state, seat: 'Red', player, trigger: 'awakeningPhase', log, traitCount: 0 });
@@ -307,7 +307,7 @@ describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 M
 		expect(player.maxBarrier).toBe(6);
 		expect(player.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Fire Rune']);
 		expect(player.attackDice).toHaveLength(0);
-		expect(log[0]).toBe('Trader: discarded 1 Water Rune.');
+		expect(log[0]).toBe('Traveling Trader: discarded 1 Water Rune.');
 	});
 	it('1 rune for 3 Basic Attack Dice', () => {
 		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN));
@@ -326,7 +326,7 @@ describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 M
 	it('no card without a rune (a relic is not a rune), with a face-down Trader, or twice in a round', () => {
 		expect(holding().player.pendingDecisions).toEqual([]);
 		expect(holding(relicTool(1, 'relic-x', 'Some Relic')).player.pendingDecisions).toEqual([]);
-		const down = makePlayer({ spirits: [spirit(1, { Trader: 1 }, { faceDown: true })], mats: [rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN)] });
+		const down = makePlayer({ spirits: [spirit(1, { 'Traveling Trader': 1 }, { faceDown: true })], mats: [rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN)] });
 		applyTrigger(makeState(down), 'Red', 'awakeningPhase', []);
 		expect(down.pendingDecisions).toEqual([]);
 		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN));
@@ -334,7 +334,7 @@ describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 M
 		expect(player.pendingDecisions).toHaveLength(1);
 	});
 	it('a relic tool (a named relic) does not pay a rune cost', () => {
-		expect(check({ Trader: 1 }, relicTool(2, 'relic-x', 'Some Relic'))).toBe(false);
+		expect(check({ 'Traveling Trader': 1 }, relicTool(2, 'relic-x', 'Some Relic'))).toBe(false);
 	});
 	it('trades: any held basic rune pays a rune-of-an-origin cost; an exact rune is spent first', () => {
 		const waterCost: CostRequirement[] = [
@@ -350,25 +350,25 @@ describe('Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 M
 	});
 });
 
-describe('Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier."', () => {
+describe('Old Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier."', () => {
 	it('gains 2 max barrier on Cultivate at full Barrier (restoring would give nothing, so no choice)', () => {
-		const player = makePlayer({ maxBarrier: 4, barrier: 4, spirits: [spirit(1, { Master: 1 })] });
+		const player = makePlayer({ maxBarrier: 4, barrier: 4, spirits: [spirit(1, { 'Old Master': 1 })] });
 		applyCultivate(makeState(player), 'Red', []);
 		expect(player.maxBarrier).toBe(6);
 	});
 });
 
-describe('Wildling — "Once a round, when you defeat a monster, you have 1 extra battle action."', () => {
+describe('Jungle Girl — "Once a round, when you defeat a monster, you have 1 extra battle action."', () => {
 	// Titan: 6 damage with no dice, so a monster with 5 Barrier is defeated and one with 50 is not.
 	const hunter = (patch: Partial<PrivatePlayerState> = {}) =>
-		makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Wildling: 1 }), spirit(2, { Titan: 1 })], monsterHand: [monster(0, 5)], ...patch });
+		makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { 'Caldera': 1 })], monsterHand: [monster(0, 5)], ...patch });
 
 	it('defeats a monster: 1 extra battle action', () => {
 		const player = hunter();
 		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
 		expect(result.killed).toBe(true);
 		expect(player.extraActions.combat).toBe(1);
-		expect(result.log).toContain('Wildling: defeated a monster — 1 extra battle action this round.');
+		expect(result.log).toContain('Jungle Girl: defeated a monster — 1 extra battle action this round.');
 	});
 	it('once a round: a second monster defeated in the round gives no more', () => {
 		const player = hunter();
@@ -378,34 +378,34 @@ describe('Wildling — "Once a round, when you defeat a monster, you have 1 extr
 		const second = fightMonster(state, 'Red', undefined, 0)!;
 		expect(second.killed).toBe(true);
 		expect(player.extraActions.combat).toBe(1);
-		expect(second.log.some((l) => l.startsWith('Wildling:'))).toBe(false);
+		expect(second.log.some((l) => l.startsWith('Jungle Girl:'))).toBe(false);
 	});
 	it('the monster is not defeated, or the Wildling is face-down: no extra action', () => {
 		const alive = hunter({ monsterHand: [monster(0, 50)] });
 		expect(fightMonster(makeState(alive), 'Red', undefined, 0)!.killed).toBe(false);
 		expect(alive.extraActions.combat ?? 0).toBe(0);
 		expect(alive.wildlingActionUsed ?? false).toBe(false);
-		const down = hunter({ spirits: [spirit(1, { Wildling: 1 }, { faceDown: true }), spirit(2, { Titan: 1 })] });
+		const down = hunter({ spirits: [spirit(1, { 'Jungle Girl': 1 }, { faceDown: true }), spirit(2, { 'Caldera': 1 })] });
 		expect(fightMonster(makeState(down), 'Red', undefined, 0)!.killed).toBe(true);
 		expect(down.extraActions.combat ?? 0).toBe(0);
 	});
 	it('the old rule is gone: a gain of attack dice adds no Exalted die', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Wildling: 1 }), spirit(2, { Fighter: 3 })] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { Fighter: 3 })] });
 		applyTrigger(makeState(player), 'Red', 'onRest', []);
 		// Fighter ×3 → 2 basic.
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
 	});
 });
 
-describe('Wanderer — "When you enter a location where you were not last round, gain 2 Basic Attack Dice."', () => {
+describe('Fox Wanderer — "When you enter a location where you were not last round, gain 2 Basic Attack Dice."', () => {
 	it('gains 2 basic dice at a new location', () => {
-		const { player } = fire({ Wanderer: 1 }, 'onNavigate', {
+		const { player } = fire({ 'Fox Wanderer': 1 }, 'onNavigate', {
 			player: { navigationDestination: 'Water Region', previousDestination: 'Fire Region' }
 		});
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
 	});
 	it('gains nothing at the same location as last round', () => {
-		const { player } = fire({ Wanderer: 1 }, 'onNavigate', {
+		const { player } = fire({ 'Fox Wanderer': 1 }, 'onNavigate', {
 			player: { navigationDestination: 'Water Region', previousDestination: 'Water Region' }
 		});
 		expect(player.attackDice).toHaveLength(0);
@@ -413,29 +413,29 @@ describe('Wanderer — "When you enter a location where you were not last round,
 });
 
 
-describe('Prince (Cocky Fighter) — "Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit."', () => {
+describe('Cocky Fighter (Cocky Fighter) — "Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit."', () => {
 	it('PvP: 5 more damage, with or without more initiative', () => {
 		for (const seed of [1, 2]) {
-			const { state } = pvp({ spirits: [spirit(1, { Prince: 1 })] }, {}, seed);
+			const { state } = pvp({ spirits: [spirit(1, { 'Cocky Fighter': 1 })] }, {}, seed);
 			const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 			expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(5);
-			expect(combat.log).toContain('Prince: 5 more damage.');
+			expect(combat.log).toContain('Cocky Fighter: 5 more damage.');
 		}
 	});
 	it('against a monster: 5 more damage, also when the monster attacks first', () => {
-		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Prince: 1 })], monsterHand: [monster(1, 10)] });
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Cocky Fighter': 1 })], monsterHand: [monster(1, 10)] });
 		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
 		expect(result.playerDamage).toBe(5);
 	});
 	it('face-down: nothing', () => {
-		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Prince: 1 }, { faceDown: true })], monsterHand: [monster(1, 10)] });
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Cocky Fighter': 1 }, { faceDown: true })], monsterHand: [monster(1, 10)] });
 		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(0);
 	});
 	// The discard after a combat in which its owner defeats the enemy is done by the reducer:
 	// see runtime.test.ts ("Cocky Fighter").
 });
 
-describe('Salamander — "In combat, roll again each attack dice that shows 0, once."', () => {
+describe('Fire Salamander — "In combat, roll again each attack dice that shows 0, once."', () => {
 	it('rolls more total damage than the same seed without the reroll (zeros are re-rolled)', () => {
 		const dice = Array.from({ length: 10 }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
 		const totals = (reroll: boolean) => {
@@ -449,14 +449,14 @@ describe('Salamander — "In combat, roll again each attack dice that shows 0, o
 		expect(totals(true)).toBeGreaterThan(totals(false));
 	});
 	it('arms the reroll flag in combat', () => {
-		expect(fire({ Salamander: 1 }, 'inCombat').player.rerollZeroDice).toBe(true);
+		expect(fire({ 'Fire Salamander': 1 }, 'inCombat').player.rerollZeroDice).toBe(true);
 	});
 });
 
-describe('Firetail — "In a round when another player is at your location, deal 4 more damage in combat."', () => {
+describe('Fire Fox — "In a round when another player is at your location, deal 4 more damage in combat."', () => {
 	it('+4 damage (and no initiative) when another player shares the location', () => {
 		const other = makePlayer({ playerColor: 'Blue', navigationDestination: 'Fire Region' });
-		const { player } = fire({ Firetail: 1 }, 'inCombat', {
+		const { player } = fire({ 'Fire Fox': 1 }, 'inCombat', {
 			player: { navigationDestination: 'Fire Region' },
 			extra: { Blue: other }
 		});
@@ -464,13 +464,13 @@ describe('Firetail — "In a round when another player is at your location, deal
 		expect(player.initiative).toBe(0);
 	});
 	it('nothing when alone', () => {
-		expect(fire({ Firetail: 1 }, 'inCombat', { player: { navigationDestination: 'Fire Region' } }).player.combatDamageBonus).toBe(0);
+		expect(fire({ 'Fire Fox': 1 }, 'inCombat', { player: { navigationDestination: 'Fire Region' } }).player.combatDamageBonus).toBe(0);
 	});
 });
 
-describe('Chorus — "When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier."', () => {
+describe('Dawn Chorus — "When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier."', () => {
 	it('restores all Barrier and adds 2 max barrier on an awakening', () => {
-		const { player } = fire({ Chorus: 1 }, 'awakening', {
+		const { player } = fire({ 'Dawn Chorus': 1 }, 'awakening', {
 			command: { slotIndex: 1 },
 			player: { barrier: 1, maxBarrier: 6, brokenBarrier: 5 }
 		});
@@ -622,7 +622,7 @@ describe('Relic tools — "You may <effect>, then discard this." (no VP side)', 
 			maxBarrier: 6,
 			mats: [relicTool(1, CLEANSING_TEAPOT_ID, 'Cleansing Teapot')],
 			relics: 1,
-			spirits: [spirit(1, { Chorus: 1 }), spirit(2, { Huntress: 1 }, { faceDown: true, name: 'Tide Huntress' })]
+			spirits: [spirit(1, { 'Dawn Chorus': 1 }), spirit(2, { 'Tide Huntress': 1 }, { faceDown: true, name: 'Tide Huntress' })]
 		});
 		const state = makeState(player);
 		offerHeldRelicTools(state, player, [], NO_VP);
@@ -671,7 +671,7 @@ describe('Relic tools — "You may <effect>, then discard this." (no VP side)', 
 
 describe('A spirit with no awaken requirement (fallback; no catalog spirit uses it since 2026-11-11)', () => {
 	it('a cost-7 spirit with no awaken condition (null in the data) awakens for free', () => {
-		const target = { slotIndex: 1, id: 'free', name: 'Free Spirit', cost: 7, classes: { Princess: 1 }, origins: {}, isFaceDown: true };
+		const target = { slotIndex: 1, id: 'free', name: 'Free Spirit', cost: 7, classes: { 'Ocean Princess': 1 }, origins: {}, isFaceDown: true };
 		const player = makePlayer({ spirits: [target] });
 		const catalog: PlayCatalog = {
 			guardians: [],
@@ -679,7 +679,7 @@ describe('A spirit with no awaken requirement (fallback; no catalog spirit uses 
 			mats: [],
 			dice: [],
 			monsters: [],
-			spirits: [{ id: 'free', name: 'Free Spirit', cost: 7, classes: { Princess: 1 }, origins: {}, awaken: undefined }]
+			spirits: [{ id: 'free', name: 'Free Spirit', cost: 7, classes: { 'Ocean Princess': 1 }, origins: {}, awaken: undefined }]
 		};
 		const ctx = buildEffectContext({ state: makeState(player), seat: 'Red' as SeatColor, player, trigger: 'awakening', log: [], traitCount: 0, catalog });
 		expect(checkAwakenCondition(ctx, { spirit: target }).ok).toBe(true);

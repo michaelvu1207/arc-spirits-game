@@ -10,11 +10,11 @@ import type { PrivatePlayerState } from '../../types';
 /** Smith — "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment
  *  does not cause this ability again." One rule, in the common gain path (gainSpiritAugments). */
 const smithPlayer = (extra: Partial<PrivatePlayerState> = {}) =>
-	makePlayer({ spirits: [spirit(1, { Smith: 1 }), spirit(2, { Fighter: 1 })], ...extra });
+	makePlayer({ spirits: [spirit(1, { 'Rune Smith': 1 }), spirit(2, { Fighter: 1 })], ...extra });
 
 const FIGHTER_AUGMENT = { runeId: 'augment-fighter', name: 'Fighter', classId: 'cls-fighter', type: 'augment' as const };
 
-describe('Smith', () => {
+describe('Rune Smith', () => {
 	it('has no trigger ability (it lives in the common augment-gain path)', () => {
 		expect(ability).toEqual([]);
 	});
@@ -27,7 +27,7 @@ describe('Smith', () => {
 			['Fighter', 'cls-fighter'],
 			['Spirit Augment', undefined]
 		]);
-		expect(log.some((l) => l.startsWith('Smith:'))).toBe(true);
+		expect(log.some((l) => l.startsWith('Rune Smith:'))).toBe(true);
 	});
 
 	it('a non-trade gain (Captain-style gainAugment ×2): 1 more for EACH augment', () => {
@@ -43,16 +43,16 @@ describe('Smith', () => {
 	});
 
 	it('face-down Smith, or no Smith: no extra', () => {
-		const faceDown = makePlayer({ spirits: [spirit(1, { Smith: 1 }, { faceDown: true })] });
+		const faceDown = makePlayer({ spirits: [spirit(1, { 'Rune Smith': 1 }, { faceDown: true })] });
 		runAction(ctxFor(faceDown), { kind: 'gainAugment', amount: 1 });
 		expect(faceDown.unplacedAugments).toHaveLength(1);
-		const { player } = fire({ Captain: 1 }, 'onSpiritDiscard');
+		const { player } = fire({ 'Hero Captain': 1 }, 'onSpiritDiscard');
 		expect(player.unplacedAugments ?? []).toHaveLength(0);
 	});
 
 	it('no room: the extra waits in the pouch with no legal spirit (discard it, or it is forfeited at round end)', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, { Smith: 1 })],
+			spirits: [spirit(1, { 'Rune Smith': 1 })],
 			spiritAugmentAttachments: [{ runeId: 'a', spiritId: 's1', spiritSlotIndex: 1, className: 'Beast' }]
 		});
 		runAction(ctxFor(player), { kind: 'gainAugment', amount: 1 });

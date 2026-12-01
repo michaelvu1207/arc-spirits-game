@@ -8,7 +8,7 @@ const huntressAwakening: ClassHandler = (ctx) => {
 	const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 	if (slot == null) return;
 	const spirit = ctx.player.spirits.find((s) => s.slotIndex === slot);
-	if (!spirit || (spirit.classes?.['Huntress'] ?? 0) <= 0) return;
+	if (!spirit || (spirit.classes?.['Tide Huntress'] ?? 0) <= 0) return;
 	runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: 3 });
 };
 

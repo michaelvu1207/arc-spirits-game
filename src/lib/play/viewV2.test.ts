@@ -398,7 +398,7 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 	test('a Smith still pays the normal augment-trade cost', () => {
 		const state = locationState([], {
 			spirits: [
-				{ slotIndex: 1, id: 'mi', name: 'Smith', cost: 2, classes: { 'Smith': 1 }, origins: {}, isFaceDown: false }
+				{ slotIndex: 1, id: 'mi', name: 'Rune Smith', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
 			]
 		});
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
@@ -670,7 +670,7 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 	red.powerInventory = ['thorn-ward'];
 	red.phaseReady = false;
 		red.spirits = [
-			{ slotIndex: 1, id: 'inf', name: 'Infil', cost: 2, classes: { 'Ram': 1 }, origins: {}, isFaceDown: false }
+			{ slotIndex: 1, id: 'inf', name: 'Infil', cost: 2, classes: { 'Mountain Goat': 1 }, origins: {}, isFaceDown: false }
 		];
 		red.attackDice = [{ instanceId: 'r1', tier: 'basic' }];
 		blue.navigationDestination = 'Mountain Region';
@@ -812,7 +812,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 				id: 'inf',
 				name: 'Infil',
 				cost: 2,
-				classes: { 'Ram': 1 },
+				classes: { 'Mountain Goat': 1 },
 				origins: {},
 				isFaceDown: false
 			}

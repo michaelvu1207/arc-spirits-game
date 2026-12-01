@@ -40,7 +40,7 @@ export function restPreview(player: RestPlayer): RestPreview {
 		spirits: player.spirits ?? [],
 		spiritAugmentAttachments: player.spiritAugmentAttachments ?? []
 	} as unknown as PrivatePlayerState);
-	if ((counts['Healer'] ?? 0) > 0 && player.maxBarrier >= HEALER_REST_MAX_BARRIER) {
+	if ((counts['Hero Mintyheart'] ?? 0) > 0 && player.maxBarrier >= HEALER_REST_MAX_BARRIER) {
 		optionalExtra = Math.min(HEALER_REST_RESTORE, room - restored);
 	}
 	return { base, restored, capped: restored < base, optionalExtra };

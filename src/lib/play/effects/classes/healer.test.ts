@@ -13,31 +13,31 @@ import { fire, ctxFor, makePlayer } from './testHelpers';
  * UX channels: a decision card (the "may" choice) + log lines. Below 10 potential a
  * log breadcrumb keeps the gate observable (no silent no-op).
  */
-describe('Healer (onRest → 10-potential gated restore-3 decision)', () => {
+describe('Hero Mintyheart (onRest → 10-potential gated restore-3 decision)', () => {
 	it('offers the opt-in decision card when at 10 potential', () => {
-		const { player } = fire({ Healer: 1 }, 'onRest', { player: { maxBarrier: 10, barrier: 5 } });
+		const { player } = fire({ 'Hero Mintyheart': 1 }, 'onRest', { player: { maxBarrier: 10, barrier: 5 } });
 		const decision = player.pendingDecisions.find((d) => d.kind === 'healerRestore');
 		expect(decision).toBeDefined();
 		expect(decision?.options.map((o) => o.id)).toEqual(['yes', 'no']);
 	});
 
 	it('surfaces the offered decision via the log (no silent no-op)', () => {
-		const { log } = fire({ Healer: 1 }, 'onRest', { player: { maxBarrier: 10, barrier: 5 } });
+		const { log } = fire({ 'Hero Mintyheart': 1 }, 'onRest', { player: { maxBarrier: 10, barrier: 5 } });
 		expect(log.some((l) => l.includes('Decision:'))).toBe(true);
 	});
 
 	it('does NOT offer the decision below 10 potential', () => {
-		const { player } = fire({ Healer: 1 }, 'onRest', { player: { maxBarrier: 4, barrier: 1 } });
+		const { player } = fire({ 'Hero Mintyheart': 1 }, 'onRest', { player: { maxBarrier: 4, barrier: 1 } });
 		expect(player.pendingDecisions.find((d) => d.kind === 'healerRestore')).toBeUndefined();
 	});
 
 	it('logs the gate breadcrumb when below 10 potential (no silent no-op)', () => {
-		const { log } = fire({ Healer: 1 }, 'onRest', { player: { maxBarrier: 4, barrier: 1 } });
+		const { log } = fire({ 'Hero Mintyheart': 1 }, 'onRest', { player: { maxBarrier: 4, barrier: 1 } });
 		expect(log.some((l) => /need 10 max barrier/i.test(l))).toBe(true);
 	});
 
 	it('does not fire on an unrelated trigger', () => {
-		const { player } = fire({ Healer: 1 }, 'onTakeDamage', { player: { maxBarrier: 10, barrier: 5 } });
+		const { player } = fire({ 'Hero Mintyheart': 1 }, 'onTakeDamage', { player: { maxBarrier: 10, barrier: 5 } });
 		expect(player.pendingDecisions).toHaveLength(0);
 	});
 
@@ -54,7 +54,7 @@ describe('Healer (onRest → 10-potential gated restore-3 decision)', () => {
 	});
 
 	it('on discard restores 2 barrier (flips 2 broken-barrier tokens back)', () => {
-		const { player } = fire({ Healer: 1 }, 'onSpiritDiscard', {
+		const { player } = fire({ 'Hero Mintyheart': 1 }, 'onSpiritDiscard', {
 			player: { maxBarrier: 4, barrier: 0, brokenBarrier: 4 }
 		});
 		expect(player.barrier).toBe(2);
@@ -62,7 +62,7 @@ describe('Healer (onRest → 10-potential gated restore-3 decision)', () => {
 	});
 });
 
-describe('Healer — healerRestore resolver (the "may restore")', () => {
+describe('Hero Mintyheart — healerRestore resolver (the "may restore")', () => {
 	it('on "yes" restores 3 barrier (self only) and gives no VP', () => {
 		// maxTokens 10, barrier 5 → restore 3 brings barrier to 8 (not capped).
 		const player = makePlayer({ maxBarrier: 10, barrier: 5, victoryPoints: 0 });

@@ -12,7 +12,7 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			if (ctx.colocated.length === 0) return;
 			ctx.player.combatDamageBonus += FIRETAIL_DAMAGE;
-			ctx.log.push(`Firetail: another player is at your location — deal ${FIRETAIL_DAMAGE} more damage.`);
+			ctx.log.push(`Fire Fox: another player is at your location — deal ${FIRETAIL_DAMAGE} more damage.`);
 		}
 	}
 ];

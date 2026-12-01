@@ -31,7 +31,7 @@ function run(runes: MatSlotSnapshot[]) {
 	return { player, log: ctx.log };
 }
 
-describe('Cleric', () => {
+describe('Solar Cleric', () => {
 	it('hangs an onTakeDamage handler (+ an awakening handler that acts only under sunRework)', () => {
 		expect(ability.map((a) => a.on)).toEqual(['onTakeDamage', 'awakening']);
 		expect(typeof ability[0].run).toBe('function');
@@ -75,7 +75,7 @@ describe('Cleric', () => {
 	// Integration: confirm the class is wired into the assembler and dispatched by
 	// applyTrigger on onTakeDamage (not just callable in isolation).
 	it('is dispatched through the assembler on onTakeDamage', () => {
-		const { player } = fire({ 'Cleric': 1 }, 'onTakeDamage', {
+		const { player } = fire({ 'Solar Cleric': 1 }, 'onTakeDamage', {
 			player: { mats: [relic(1, 'Teapot'), relic(2, 'Keepsake')] }
 		});
 		expect(player.damageReduction).toBe(6); // 2 unique relics × 3, via the real dispatch

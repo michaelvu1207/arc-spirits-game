@@ -59,7 +59,7 @@ describe('herderArcaneAugments: each Arcane spirit may hold 2 Spirit Augments', 
 	const board = (herderFaceDown = false) =>
 		makePlayer({
 			spirits: [
-				{ ...spirit(1, { Herder: 1 }, { faceDown: herderFaceDown }), cost: 7 },
+				{ ...spirit(1, { 'Yak Herder': 1 }, { faceDown: herderFaceDown }), cost: 7 },
 				{ ...spirit(2, { Fighter: 1 }), cost: 7 },
 				{ ...spirit(3, { Fighter: 1 }), cost: 3 }
 			],
@@ -82,7 +82,7 @@ describe('herderArcaneAugments: each Arcane spirit may hold 2 Spirit Augments', 
 		expect(augmentPlacementEligibility(p, augment).eligibleSpiritSlots).toEqual([1, 2]);
 	});
 	it('gives no runes and no augments on awaken', () => {
-		const p = makePlayer({ spirits: [spirit(1, { Herder: 1 }), spirit(2, { Beast: 1 }, { origins: { 'Fire Region': 1 } })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Yak Herder': 1 }), spirit(2, { Beast: 1 }, { origins: { 'Fire Region': 1 } })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
 		expect([p.mats.filter((m) => m.hasRune).length, (p.unplacedAugments ?? []).length]).toEqual([0, 0]);
 	});
@@ -90,7 +90,7 @@ describe('herderArcaneAugments: each Arcane spirit may hold 2 Spirit Augments', 
 
 describe('riderAugmentOption: the Mountain Region choice also offers 1 Spirit Augment', () => {
 	const arrive = () => {
-		const p = makePlayer({ spirits: [spirit(1, { Rider: 1 })], navigationDestination: 'Mountain Region' as never });
+		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Mountain Region' as never });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', [], { catalog: frozen });
 		return { p, card: p.pendingDecisions.find((d) => d.kind === 'riderMountain')! };
 	};
@@ -107,12 +107,12 @@ describe('riderAugmentOption: the Mountain Region choice also offers 1 Spirit Au
 
 describe('mageArcaneDice: on its awakening the Mage gives 3 Arcane Attack Dice, nothing else', () => {
 	const awaken = () => {
-		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { Mage: 1 })] });
+		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
 		return p.attackDice.map((d) => d.tier);
 	};
 	const phaseCards = () => {
-		const p = makePlayer({ spirits: [spirit(1, { Mage: 1 })], mats: [{ slotIndex: 1, hasRune: true, name: 'Fire Rune', type: 'rune' }] as never });
+		const p = makePlayer({ spirits: [spirit(1, { 'Aureate Mage': 1 })], mats: [{ slotIndex: 1, hasRune: true, name: 'Fire Rune', type: 'rune' }] as never });
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', [], { catalog: frozen });
 		return p.pendingDecisions.filter((d) => d.kind === 'runeMageTrade').length;
 	};
@@ -120,10 +120,10 @@ describe('mageArcaneDice: on its awakening the Mage gives 3 Arcane Attack Dice, 
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(3);
 		expect(awaken()).toEqual(['arcane', 'arcane', 'arcane']);
 		expect(phaseCards()).toBe(0);
-		expect(classText('Mage', 1)).toBe("When I awaken: gain 3 Arcane Attack Dice.");
+		expect(classText('Aureate Mage', 1)).toBe("When I awaken: gain 3 Arcane Attack Dice.");
 	});
 	it('another spirit awakening gives no dice', () => {
-		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { Mage: 1 }), spirit(2, { Fighter: 1 })] });
+		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 }), spirit(2, { Fighter: 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 2 } });
 		expect(p.attackDice).toHaveLength(0);
 	});
@@ -131,7 +131,7 @@ describe('mageArcaneDice: on its awakening the Mage gives 3 Arcane Attack Dice, 
 
 describe('shieldbearerFullOnly: 5 less damage at full Barrier, nothing otherwise', () => {
 	const reduction = (barrier: number) => {
-		const p = makePlayer({ barrier, maxBarrier: 6, spirits: [spirit(1, { Shieldbearer: 1 })] });
+		const p = makePlayer({ barrier, maxBarrier: 6, spirits: [spirit(1, { 'Dawn Knight': 1 })] });
 		resetCombatFlags(p);
 		applyTrigger(makeState(p), 'Red', 'onTakeDamage', [], { catalog: frozen });
 		return p.damageReduction;
@@ -183,7 +183,7 @@ function afterKill(catalog: PlayCatalog, falconer: 'spirit' | 'none' = 'spirit',
 	if (s.phase !== 'location') s = ok(s, catalog, ACTORS.Red, { type: 'forceAdvancePhase' });
 	const red = s.players.Red!;
 	red.spirits = [
-		{ slotIndex: 1, id: 'eagle', name: 'Eagle Keeper', cost: 7, classes: falconer === 'spirit' ? { Falconer: 1 } : {}, origins: {}, isFaceDown: false },
+		{ slotIndex: 1, id: 'eagle', name: 'Eagle Keeper', cost: 7, classes: falconer === 'spirit' ? { 'Eagle Keeper': 1 } : {}, origins: {}, isFaceDown: false },
 		{ slotIndex: 2, id: 'other', name: 'Other', cost: 3, classes: {}, origins: {}, isFaceDown: false }
 	];
 	red.barrier = 10;
@@ -199,10 +199,10 @@ function afterKill(catalog: PlayCatalog, falconer: 'spirit' | 'none' = 'spirit',
 	expect(s.players.Red!.pendingReward?.monsterName).toBe(target === 'permanent' ? 'Abyss Lurker' : 'Deck Monster');
 	return s;
 }
-describe('Falconer (Eagle Keeper): "When you navigate to a region, gain 1 rune of that region."', () => {
+describe('Eagle Keeper (Eagle Keeper): "When you navigate to a region, gain 1 rune of that region."', () => {
 	const CAT = falconerCatalog();
 	const navigate = (destination: string, faceDown = false) => {
-		const p = makePlayer({ navigationDestination: destination as never, spirits: [spirit(1, { Falconer: 1 }, { faceDown })] });
+		const p = makePlayer({ navigationDestination: destination as never, spirits: [spirit(1, { 'Eagle Keeper': 1 }, { faceDown })] });
 		const log: string[] = [];
 		applyTrigger(makeState(p), 'Red', 'onNavigate', log, { catalog: frozen });
 		return { runes: p.mats.filter((m) => m.hasRune).map((m) => m.name), log };
@@ -213,7 +213,7 @@ describe('Falconer (Eagle Keeper): "When you navigate to a region, gain 1 rune o
 		expect(navigate('Mountain Region').runes).toEqual(['Mountain Rune']);
 		expect(navigate('Water Region').runes).toEqual(['Water Rune']);
 		expect(navigate('Fire Region').runes).toEqual(['Fire Rune']);
-		expect(navigate('Fire Region').log).toEqual(['Falconer: navigated to the Fire Region — gained 1 Fire Rune.']);
+		expect(navigate('Fire Region').log).toEqual(['Eagle Keeper: navigated to the Fire Region — gained 1 Fire Rune.']);
 	});
 
 	it('nothing at the Arcane Abyss, and nothing while face-down', () => {
@@ -232,15 +232,15 @@ describe('Falconer (Eagle Keeper): "When you navigate to a region, gain 1 rune o
 	});
 
 	it('no augments when the Falconer awakens', () => {
-		const p = makePlayer({ spirits: [spirit(1, { Falconer: 1 })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Eagle Keeper': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
 		expect((p.unplacedAugments ?? []).length).toBe(0);
 	});
 });
 
-describe('Prince (Cocky Fighter): "After a combat in which you defeat an enemy, discard this spirit."', () => {
+describe('Cocky Fighter (Cocky Fighter): "After a combat in which you defeat an enemy, discard this spirit."', () => {
 	const CAT = falconerCatalog();
-	const prince = (faceDown = false) => ({ slotIndex: 1, id: 'cocky', name: 'Cocky Fighter', cost: 7, classes: { Prince: 1 }, origins: {}, isFaceDown: faceDown });
+	const prince = (faceDown = false) => ({ slotIndex: 1, id: 'cocky', name: 'Cocky Fighter', cost: 7, classes: { 'Cocky Fighter': 1 }, origins: {}, isFaceDown: faceDown });
 	const other = { slotIndex: 2, id: 'other', name: 'Other', cost: 3, classes: {}, origins: {}, isFaceDown: false };
 
 	/** Both seats at the Arcane Abyss in the Location phase; Red holds the Prince and a monster card with `barrier`. */
@@ -270,7 +270,7 @@ describe('Prince (Cocky Fighter): "After a combat in which you defeat an enemy, 
 		expect(s.combats.at(-1)!.killed).toBe(true);
 		expect(s.combats.at(-1)!.sides[0].damageDealt).toBe(5);
 		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
-		expect(s.combats.at(-1)!.log).toContain('Red Prince: defeated an enemy — Cocky Fighter is discarded.');
+		expect(s.combats.at(-1)!.log).toContain('Red Cocky Fighter: defeated an enemy — Cocky Fighter is discarded.');
 	});
 
 	it('does not defeat the monster: the spirit stays', () => {
@@ -318,7 +318,7 @@ describe('Prince (Cocky Fighter): "After a combat in which you defeat an enemy, 
 		expect(combat.kind).toBe('pvp');
 		expect(combat.sides.find((x) => x.seat === 'Blue')!.corrupted).toBe(true);
 		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
-		expect(combat.log).toContain('Red Prince: defeated an enemy — Cocky Fighter is discarded.');
+		expect(combat.log).toContain('Red Cocky Fighter: defeated an enemy — Cocky Fighter is discarded.');
 	});
 
 	it('the player is not corrupted: the spirit stays', () => {

@@ -19,7 +19,7 @@
 		dieImage?: (tier: DiceTier) => string | null;
 		/** Class art for the header (resolved by the parent from the decision kind). */
 		classIcon?: string | null;
-		/** Header eyebrow ("Arcane Alchemist"); falls back to a generic label. */
+		/** Header eyebrow ("Hero Nyra"); falls back to a generic label. */
 		sourceLabel?: string | null;
 		busy?: boolean;
 		/** Preserves per-surface testids: `${testidPrefix}-${id}-${optionId}`. */

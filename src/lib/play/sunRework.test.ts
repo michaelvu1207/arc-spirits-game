@@ -63,10 +63,10 @@ const classText = (className: string, count = 1): string => {
 
 // ── the Sun classes ──────────────────────────────────────────────────────────
 
-describe('Mage', () => {
+describe('Aureate Mage', () => {
 	const mage = () =>
 		makePlayer({
-			spirits: [spirit(1, { Mage: 1 }), spirit(2, { Fighter: 1 })],
+			spirits: [spirit(1, { 'Aureate Mage': 1 }), spirit(2, { Fighter: 1 })],
 			mats: [{ slotIndex: 1, hasRune: true, id: 'r1', name: 'Mountain Rune', type: 'rune' }]
 		});
 
@@ -81,17 +81,17 @@ describe('Mage', () => {
 	});
 });
 
-describe('Chorus', () => {
-	const chorus = () => makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, { Chorus: 1 })] });
+describe('Dawn Chorus', () => {
+	const chorus = () => makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, { 'Dawn Chorus': 1 })] });
 	it('restore all and gain 2 Max Barrier', () => {
 		const p = fire(chorus(), 'awakening', { slotIndex: 1 }).player;
 		expect([p.barrier, p.maxBarrier, p.brokenBarrier]).toEqual([8, 8, 0]);
 	});
 });
 
-describe('Shieldbearer', () => {
+describe('Dawn Knight', () => {
 	const hit = (barrier: number) => {
-		const player = makePlayer({ barrier, maxBarrier: 10, spirits: [spirit(1, { Shieldbearer: 1 })] });
+		const player = makePlayer({ barrier, maxBarrier: 10, spirits: [spirit(1, { 'Dawn Knight': 1 })] });
 		const state = makeState(player);
 		takeDamage(player, 5, { state, seat: 'Red', catalog: frozen }, []);
 		return player.barrier;
@@ -102,8 +102,8 @@ describe('Shieldbearer', () => {
 	});
 });
 
-describe('Nomad', () => {
-	const nomad = () => makePlayer({ spirits: [spirit(1, { Nomad: 1 })] });
+describe('Dawnborn', () => {
+	const nomad = () => makePlayer({ spirits: [spirit(1, { 'Dawnborn': 1 })] });
 	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use is unchanged', () => {
 		const p = fire(nomad(), 'awakeningPhase').player;
 		expect(p.mats).toEqual([]);
@@ -111,9 +111,9 @@ describe('Nomad', () => {
 	});
 });
 
-describe('Gardener', () => {
+describe('Sunflower Maiden', () => {
 	const gardener = (statusLevel = 0) =>
-		makePlayer({ barrier: 2, maxBarrier: 6, brokenBarrier: 4, statusLevel, spirits: [spirit(1, { Gardener: 1 })] });
+		makePlayer({ barrier: 2, maxBarrier: 6, brokenBarrier: 4, statusLevel, spirits: [spirit(1, { 'Sunflower Maiden': 1 })] });
 	it('restore 3 and gain 1 Max Barrier; nothing while Evil', () => {
 		const p = fire(gardener(), 'awakeningPhase').player;
 		expect([p.barrier, p.maxBarrier]).toEqual([6, 7]);
@@ -122,8 +122,8 @@ describe('Gardener', () => {
 	});
 });
 
-describe('Cleric', () => {
-	const cleric = () => makePlayer({ spirits: [spirit(1, { Cleric: 1 }), spirit(2, { Fighter: 1 })] });
+describe('Solar Cleric', () => {
+	const cleric = () => makePlayer({ spirits: [spirit(1, { 'Solar Cleric': 1 }), spirit(2, { Fighter: 1 })] });
 	it("a relic choice card (Cultivator's options) on this spirit's own awakening only", () => {
 		const { player, state } = fire(cleric(), 'awakening', { slotIndex: 1 });
 		const card = player.pendingDecisions[0];
@@ -136,7 +136,7 @@ describe('Cleric', () => {
 			'Diamond Relic'
 		]);
 		const log = resolveFirst(state, '2');
-		expect(log).toContain('Cleric: gained Firecracker Relic.');
+		expect(log).toContain('Solar Cleric: gained Firecracker Relic.');
 		expect(player.relics).toBe(1);
 		expect(player.mats[0]).toMatchObject({ name: 'Firecracker Relic', type: 'relic', relicTool: true });
 		expect(fire(cleric(), 'awakening', { slotIndex: 2 }).player.pendingDecisions).toHaveLength(0);
@@ -145,7 +145,7 @@ describe('Cleric', () => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { Cleric: 1 })],
+			spirits: [spirit(1, { 'Solar Cleric': 1 })],
 			mats: [{ slotIndex: 1, hasRune: true, name: 'Flower Relic', type: 'relic' }]
 		});
 		takeDamage(player, 5, { state: makeState(player), seat: 'Red', catalog: frozen }, []);
@@ -166,7 +166,7 @@ describe('Bastion against monsters', () => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { Fairy: 1 }), spirit(2, { Bastion: 1 })],
+			spirits: [spirit(1, { 'Forest Fairy': 1 }), spirit(2, { 'Elk Guardian': 1 })],
 			monsterHand: [m]
 		});
 		return fightMonster(makeState(player), 'Red', frozen, 0)!;
@@ -176,7 +176,7 @@ describe('Bastion against monsters', () => {
 		expect(fight(monster()).barrierLost).toBe(5);
 	});
 	it('PvP: lower opposing initiative is not halved', () => {
-		const player = makePlayer({ barrier: 10, maxBarrier: 10, initiative: 2, spirits: [spirit(1, { Bastion: 1 })] });
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, initiative: 2, spirits: [spirit(1, { 'Elk Guardian': 1 })] });
 		const state = makeState(player, { Blue: makePlayer({ playerColor: 'Blue' }) });
 		const r = takeDamage(player, 6, { state, seat: 'Red', catalog: frozen, opponent: 'Blue', opponentInitiative: 1 }, []);
 		expect(r.barrierLost).toBe(6);
@@ -305,13 +305,13 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
-		Mage: "When I awaken: gain 3 Arcane Attack Dice.",
-		Chorus: 'Any awaken: restore all your Barrier and gain 2 Max Barrier.',
-		Shieldbearer: 'Passive: take 5 less damage while at full Barrier.',
-		Nomad: 'Passive: you may do each location interaction twice.',
-		Gardener: 'Awakening Phase: if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		Cleric: "When I awaken: gain 1 Relic. Passive: take 3 less damage per unique Relic.",
-		Bastion: "Passive: take half damage from monsters and from more initiative."
+		'Aureate Mage': "When I awaken: gain 3 Arcane Attack Dice.",
+		'Dawn Chorus': 'Any awaken: restore all your Barrier and gain 2 Max Barrier.',
+		'Dawn Knight': 'Passive: take 5 less damage while at full Barrier.',
+		'Dawnborn': 'Passive: you may do each location interaction twice.',
+		'Sunflower Maiden': 'Awakening Phase: if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
+		'Solar Cleric': "When I awaken: gain 1 Relic. Passive: take 3 less damage per unique Relic.",
+		'Elk Guardian': "Passive: take half damage from monsters and from more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);

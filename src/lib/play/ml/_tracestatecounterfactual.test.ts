@@ -745,7 +745,7 @@ function goodTargetPivotDestinations(
 	const conversion = hp4ConversionNeed(state, seat, catalog);
 	if (conversion.needCultivatorTicket) return conversion.hasRelic ? ['Water Region'] : ['Water Region', 'Mountain Region'];
 	if (conversion.needCultivate) return ['Fire Region', 'Water Region', 'Mountain Region'];
-	if ((player.victoryPoints ?? 0) >= 18 || ((counts.Healer ?? 0) > 0 && maxBarrier >= 8)) appendDestination(destinations, 'Forest Region');
+	if ((player.victoryPoints ?? 0) >= 18 || ((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8)) appendDestination(destinations, 'Forest Region');
 	if (needsRestore) {
 		appendDestination(destinations, 'Forest Region');
 		appendDestination(destinations, 'Fire Region');

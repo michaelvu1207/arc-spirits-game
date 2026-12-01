@@ -309,7 +309,7 @@ describe('updated trade class rules', () => {
 	test('Smith pays the trade cost and gains the selected augment plus 1 augment of the owner\'s choice', () => {
 		let s = atLocation('Fire Region');
 		s.players.Red!.spirits = [
-			{ slotIndex: 1, id: 'mod', name: 'Mole', cost: 2, classes: { 'Smith': 1 }, origins: {}, isFaceDown: false }
+			{ slotIndex: 1, id: 'mod', name: 'Mole', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
 		];
 		s.players.Red!.mats = [waterRune(1)];
 

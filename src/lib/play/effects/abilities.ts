@@ -13,7 +13,7 @@
  * under `./classes/`. Adding a `decisions` export there is picked up automatically
  * (namespace import), so no edit to this file is needed.
  *
- * Classes with an empty `ability` array (Cursed Spirit, Dawn Sovereign, Relic Sentinel,
+ * Classes with an empty `ability` array (Cursed Spirit, Dawn Sovereign,
  * Infiltrator, Smith) are engine/claim-handled elsewhere; the derived views
  * filter them out, so listing them is behavior-neutral and just documents them.
  * (Queen is NOT empty — it has a flat +1 VP `awakeningPhase` run handler.)
@@ -30,7 +30,6 @@ import * as soulWeaver from './classes/soulWeaver';
 import * as abyssSummoner from './classes/abyssSummoner';
 import * as modInjector from './classes/modInjector';
 import * as deepSeaHunter from './classes/deepSeaHunter';
-import * as undercover from './classes/undercover';
 import * as cursedSpirit from './classes/cursedSpirit';
 import * as theCorruptor from './classes/theCorruptor';
 import * as arcaneAdvisor from './classes/arcaneAdvisor';
@@ -41,7 +40,6 @@ import * as captain from './classes/captain';
 import * as sharpshooter from './classes/sharpshooter';
 import * as spiritAnimal from './classes/spiritAnimal';
 import * as golemOfWishes from './classes/golemOfWishes';
-import * as bloodHunter from './classes/bloodHunter';
 import * as dragonWarrior from './classes/dragonWarrior';
 import * as darkAssassin from './classes/darkAssassin';
 import * as darkFighter from './classes/darkFighter';
@@ -57,7 +55,6 @@ import * as ancientMagus from './classes/ancientMagus';
 import * as infiltrator from './classes/infiltrator';
 import * as goldenRuler from './classes/goldenRuler';
 import * as worldEnder from './classes/worldEnder';
-import * as worldGuardian from './classes/worldGuardian';
 // November 2026 special classes.
 import * as falconer from './classes/falconer';
 import * as princess from './classes/princess';
@@ -87,57 +84,56 @@ const MODULES: Record<string, ClassModule> = {
 	Fighter: fighter,
 	Cultivator: cultivator,
 	'Elementalist': elementalist,
-	Healer: healer,
-	'Fairy': fairy,
+	'Hero Mintyheart': healer,
+	'Fire Fairy': fairy.fairyModule('Fire Fairy'),
+	'Forest Fairy': fairy.fairyModule('Forest Fairy'),
+	'Water Fairy': fairy.fairyModule('Water Fairy'),
 	'Mystic': soulWeaver,
-	'Summoner': abyssSummoner,
-	'Smith': modInjector,
-	'Spellblade': deepSeaHunter,
-	'Relic Envoy': undercover,
+	'Hollowbloom': abyssSummoner,
+	'Rune Smith': modInjector,
+	'Storm King': deepSeaHunter,
 	'Cursed Spirit': cursedSpirit,
-	'Corruptor': theCorruptor,
-	'Sorcerer': arcaneAdvisor,
-	'Druid': treeOfGrowth,
-	'Monk': strategist,
-	'Arcane Alchemist': arcMage,
-	Captain: captain,
-	'Sharpshooter': sharpshooter,
+	'Nhal': theCorruptor,
+	'The Argent Loom': arcaneAdvisor,
+	'Root Druid': treeOfGrowth,
+	'Mountain Monk': strategist,
+	'Hero Nyra': arcMage,
+	'Hero Captain': captain,
+	'Hero Ivern': sharpshooter,
 	'Beast': spiritAnimal,
-	'Titan': golemOfWishes,
-	'Woundreaver': bloodHunter,
-	'Huntress': dragonWarrior,
-	'Paladin': darkAssassin,
-	'Assassin': darkFighter,
-	'Warden': aquamaiden,
-	'Sentinel': firekeeper,
-	'Bastion': disruptor,
-	'Monster Hunter': ironmane,
-	'Nomad': childProdigy,
-	'Mage': runeMage,
-	'Herder': fairyDroid,
-	'Battle Adept': adaptiveFighter,
-	'Cleric': ancientMagus,
-	'Ram': infiltrator,
-	'King': goldenRuler,
-	'Queen': worldEnder,
-	'Relic Sentinel': worldGuardian,
-	Falconer: falconer,
-	Princess: princess,
-	Feral: feral,
-	Trader: trader,
-	Master: master,
-	Wildling: wildling,
-	Wanderer: wanderer,
-	Prince: prince,
-	Hunter: hunter,
-	Rider: rider,
-	Salamander: salamander,
-	Firetail: firetail,
-	Chorus: chorus,
-	Witch: witch,
-	Acolyte: acolyte,
-	Shieldbearer: shieldbearer,
-	Gardener: gardener
+	'Caldera': golemOfWishes,
+	'Tide Huntress': dragonWarrior,
+	'Ash Paladin': darkAssassin,
+	'Moonrend': darkFighter,
+	'Tide Warden': aquamaiden,
+	'Twin Flame Keeper': firekeeper,
+	'Elk Guardian': disruptor,
+	'Hero Ironmane': ironmane,
+	'Dawnborn': childProdigy,
+	'Aureate Mage': runeMage,
+	'Yak Herder': fairyDroid,
+	'Hero Zarek': adaptiveFighter,
+	'Solar Cleric': ancientMagus,
+	'Mountain Goat': infiltrator,
+	'Aurelion': goldenRuler,
+	'Vespera': worldEnder,
+	'Eagle Keeper': falconer,
+	'Ocean Princess': princess,
+	'Feral Beast': feral,
+	'Traveling Trader': trader,
+	'Old Master': master,
+	'Jungle Girl': wildling,
+	'Fox Wanderer': wanderer,
+	'Cocky Fighter': prince,
+	'Snow Hunter': hunter,
+	'Wolf Rider': rider,
+	'Fire Salamander': salamander,
+	'Fire Fox': firetail,
+	'Dawn Chorus': chorus,
+	'Night Witch': witch,
+	'Veiled Acolyte': acolyte,
+	'Dawn Knight': shieldbearer,
+	'Sunflower Maiden': gardener
 };
 
 /**

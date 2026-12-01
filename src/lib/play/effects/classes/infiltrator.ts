@@ -12,7 +12,7 @@ export const ability: ClassAbility[] = [
 			const augments = placedAugmentTotal(ctx.player);
 			if (augments <= 0) return;
 			ctx.player.combatDamageBonus += augments;
-			ctx.log.push(`Ram: ${augments} Spirit Augment${augments === 1 ? '' : 's'} — deal ${augments} more damage.`);
+			ctx.log.push(`Mountain Goat: ${augments} Spirit Augment${augments === 1 ? '' : 's'} — deal ${augments} more damage.`);
 		}
 	}
 ];

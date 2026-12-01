@@ -56,7 +56,7 @@ export const ability: ClassAbility[] = [
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
 				kind: MASTER_CULTIVATE_KIND,
-				prompt: 'Master: you Cultivated. Choose one.',
+				prompt: 'Old Master: you Cultivated. Choose one.',
 				options: [
 					{ id: 'maxBarrier', label: `Gain ${MASTER_AMOUNT} Max Barrier` },
 					{ id: 'restore', label: `Restore ${MASTER_AMOUNT} Barrier` }

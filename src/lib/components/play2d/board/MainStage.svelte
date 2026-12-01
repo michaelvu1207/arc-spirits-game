@@ -88,7 +88,7 @@
 		/** Discard held runes/relics during Cleanup to get under the carry limit —
 		 *  the whole staged batch commits at once (W2c). */
 		onDiscardRunes: (slotIndexes: number[]) => void;
-		/** 'Ram': swap one attack die with each co-located player. */
+		/** 'Mountain Goat': swap one attack die with each co-located player. */
 		onInfiltratorSwap: (
 			swaps: { targetSeat: SeatColor; myInstanceId: string; theirInstanceId: string }[]
 		) => void;
@@ -288,7 +288,7 @@
 		if (!myLocationConfig?.combatOnly || room.phase !== 'location') abyssMenuOpen = false;
 	});
 
-	// ── 'Ram': Location-phase dice swap (W2d — InfiltratorSwap takeover) ──
+	// ── 'Mountain Goat': Location-phase dice swap (W2d — InfiltratorSwap takeover) ──
 	// The opportunity is ENGINE-OWNED (§5.4 `SeatAffordances.infiltratorSwap`,
 	// voluntary so it rides beside pendingWork): present exactly when the seat has
 	// an awakened, unused Infiltrator sharing a location. The client only decorates
@@ -638,7 +638,7 @@
 									targets={infiltratorTargets}
 									myDice={infiltratorWork?.myDice ?? []}
 									dieImage={(tier) => attackDieImageUrl(assets, tier)}
-									classIcon={classIconByName(assets, 'Ram')}
+									classIcon={classIconByName(assets, 'Mountain Goat')}
 									{busy}
 									onConfirm={(swaps) => {
 										onInfiltratorSwap(swaps);

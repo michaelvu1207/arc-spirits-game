@@ -30,7 +30,6 @@ import { ASSASSIN_POWER_DAMAGE } from './effects/classes/darkFighter';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
-import { WOUNDREAVER_MAX_DAMAGE } from './effects/classes/bloodHunter';
 import {
 	INITIATIVE_DIE_SIDES,
 	initiativeHits,
@@ -61,7 +60,6 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.combatInitiativeBonus = 0;
 	player.discardDamageBonus = 0;
 	player.rerollZeroDice = false;
-	player.relicGuard = false;
 	player.combatValueThisFight = undefined;
 	// No class gives initiative: it is the initiative die, rolled at the start of each combat.
 	player.initiative = 0;
@@ -178,14 +176,14 @@ export function useSentinelDiscard(
 	const chosen = new Set(player.sentinelDiscardIds ?? []);
 	if (chosen.size === 0) return;
 	player.sentinelDiscardIds = [];
-	if ((awakenedClassCounts(player)['Sentinel'] ?? 0) < 1) return;
+	if ((awakenedClassCounts(player)['Twin Flame Keeper'] ?? 0) < 1) return;
 	const before = player.attackDice.length;
 	player.attackDice = player.attackDice.filter((die) => !chosen.has(die.instanceId));
 	const discarded = before - player.attackDice.length;
 	if (discarded === 0) return;
 	player.discardDamageBonus = discarded * SENTINEL_DAMAGE_PER_DIE;
 	log.push(
-		`${seat ? `${seat} ` : ''}Sentinel: discarded ${discarded} attack ${discarded === 1 ? 'die' : 'dice'} before the roll for ${player.discardDamageBonus} more damage.`
+		`${seat ? `${seat} ` : ''}Twin Flame Keeper: discarded ${discarded} attack ${discarded === 1 ? 'die' : 'dice'} before the roll for ${player.discardDamageBonus} more damage.`
 	);
 }
 
@@ -303,28 +301,9 @@ export function takeDamage(
 	const mitigation = unreducible ? 0 : (player.damageReduction ?? 0) + (player.deflect ?? 0);
 	player.damageReduction = combatReduction;
 	amount = Math.max(0, amount - mitigation);
-	// 'Bastion': halve the (post-reduction) incoming damage, rounding up.
+	// 'Elk Guardian': halve the (post-reduction) incoming damage, rounding up.
 	if (!unreducible && player.halveIncoming) amount = Math.ceil(amount / 2);
 	if (amount <= 0) return { corrupted: false, barrierLost: 0, discarded: 0, deflected };
-	// Relic Sentinel: "When you Take Damage, you may choose to take 0 damage if you discard a
-	// relic." Combat does not pause between hits, so the owner's guard rule (set on the Relic
-	// Sentinel decision card) decides: 'lethal' = only a hit that would corrupt (empty the
-	// barrier), 'everyHit' = every hit. ('never' does not arm the guard.)
-	const guardThisHit =
-		!unreducible &&
-		player.relicGuard &&
-		((player.relicGuardMode ?? 'lethal') === 'everyHit' || amount >= player.barrier);
-	if (guardThisHit) {
-		// Spend a relic without a tool text (e.g. a Fairy relic) before a relic tool.
-		const held = (player.mats ?? []).filter((slot) => slot.type === 'relic' && slot.hasRune);
-		const relic = held.find((slot) => !slot.relicTool) ?? held[0];
-		if (relic) {
-			relic.hasRune = false;
-			if ((player.relics ?? 0) > 0) player.relics -= 1;
-			log?.push(`Relic Sentinel: discarded ${relic.name ?? 'a relic'} to take 0 damage.`);
-			return { corrupted: false, barrierLost: 0, discarded: 0, deflected };
-		}
-	}
 	const barrierBefore = player.barrier;
 	const barrierLost = Math.min(barrierBefore, amount);
 	player.barrier = Math.max(0, barrierBefore - amount);
@@ -446,8 +425,7 @@ export interface AttackAverage {
  * handlers:
  *  - the mean of each attack die;
  *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
- *  - Titan +6, Beast +1 for each Beast trait, Ram +1 for each placed Spirit Augment, Woundreaver
- *    +1 for each Barrier that is broken now (at most 4);
+ *  - Caldera +6, Beast +1 for each Beast trait, Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
@@ -476,31 +454,26 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const add = (source: string, amount: number) => {
 		if (amount > 0) parts.push({ source, amount });
 	};
-	if (has('Salamander')) add('Salamander', reroll + furyDice * arcaneReroll);
-	if (has('Titan')) add('Titan', TITAN_DAMAGE);
-	if (has('Prince')) add('Prince', PRINCE_DAMAGE);
+	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
+	if (has('Caldera')) add('Caldera', TITAN_DAMAGE);
+	if (has('Cocky Fighter')) add('Cocky Fighter', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
-	if (has('Ram')) add('Ram', placedAugmentTotal(player));
-	if (has('Woundreaver'))
-		add(
-			'Woundreaver',
-			Math.min(Math.max(0, (player.maxBarrier ?? 0) - (player.barrier ?? 0)), WOUNDREAVER_MAX_DAMAGE)
-		);
+	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
 	add('Battle Fury', furyDice * arcaneMean);
 	// Sharpshooter: 2 more damage in a round when a Power is used (it is in play now, or not).
-	if (has('Sharpshooter') && player.navigationPower) add('Sharpshooter', SHARPSHOOTER_POWER_DAMAGE);
+	if (has('Hero Ivern') && player.navigationPower) add('Hero Ivern', SHARPSHOOTER_POWER_DAMAGE);
 	// Assassin: 5 more damage in a round when a Power is used.
-	if (has('Assassin') && player.navigationPower) add('Assassin', ASSASSIN_POWER_DAMAGE);
+	if (has('Moonrend') && player.navigationPower) add('Moonrend', ASSASSIN_POWER_DAMAGE);
 
 	const situational: AttackPart[] = [];
-	if (has('Sharpshooter') && !player.navigationPower)
-		situational.push({ source: 'Sharpshooter', amount: SHARPSHOOTER_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
-	if (has('Hunter'))
-		situational.push({ source: 'Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
-	if (has('Firetail'))
-		situational.push({ source: 'Firetail', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Assassin') && !player.navigationPower)
-		situational.push({ source: 'Assassin', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Hero Ivern') && !player.navigationPower)
+		situational.push({ source: 'Hero Ivern', amount: SHARPSHOOTER_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Snow Hunter'))
+		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
+	if (has('Fire Fox'))
+		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
+	if (has('Moonrend') && !player.navigationPower)
+		situational.push({ source: 'Moonrend', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -664,12 +637,12 @@ export function resolveEncounterCombat(
 			// The quantity is what this player deals in the exchange: already dealt when its side
 			// attacked first, else its locked roll.
 			let incoming = dmg;
-			if ((awakenedClassCounts(player)['Acolyte'] ?? 0) > 0) {
+			if ((awakenedClassCounts(player)['Veiled Acolyte'] ?? 0) > 0) {
 				const own = dealt.get(seat) ?? lockedRolls.get(seat) ?? 0;
 				const cut = Math.min(dmg, Math.max(0, own));
 				if (cut > 0) {
 					incoming = dmg - cut;
-					log.push(`${seat} Acolyte: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
+					log.push(`${seat} Veiled Acolyte: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
 				}
 			}
 			// opponentInitiative = the attacking SIDE's pooled total, so Bastion judges

@@ -364,7 +364,7 @@ export function labelFor(
 		case 'discardRune':
 			return `Discard ${runeName(me, cmd.slotIndex)} (you may carry at most ${RUNE_CARRY_LIMIT} runes/relics)`;
 		case 'infiltratorSwap':
-			return `Ram swap: ${cmd.swaps
+			return `Mountain Goat swap: ${cmd.swaps
 				.map((s) => {
 					const mine = me?.attackDice.find((d) => d.instanceId === s.myInstanceId)?.tier ?? '?';
 					const theirs =
@@ -552,7 +552,7 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 			return `${seat} placed a ${cmd.className ?? ''} augment on ${spirit?.name ?? 'a spirit'}.`;
 		}
 		case 'infiltratorSwap':
-			return `${seat} swapped attack dice (Ram).`;
+			return `${seat} swapped attack dice (Mountain Goat).`;
 		case 'endLocationActions':
 		case 'commitBenefits':
 		case 'commitAwakening':

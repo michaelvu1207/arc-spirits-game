@@ -11,7 +11,7 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 			const awakened = slot == null ? undefined : ctx.player.spirits.find((s) => s.slotIndex === slot);
-			if (!awakened || (awakened.classes?.['Mage'] ?? 0) <= 0) return;
+			if (!awakened || (awakened.classes?.['Aureate Mage'] ?? 0) <= 0) return;
 			runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: MAGE_AWAKEN_ARCANE_DICE });
 		}
 	}

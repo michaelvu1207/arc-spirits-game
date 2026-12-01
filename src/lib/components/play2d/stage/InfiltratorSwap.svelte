@@ -108,10 +108,10 @@
 >
 	{#snippet source()}
 		<SourcePanel
-			title="Ram"
+			title="Mountain Goat"
 			subtitle="Swap one attack die with each player here — take one of theirs, give one of yours."
 			image={classIcon}
-			imageAlt="Ram"
+			imageAlt="Mountain Goat"
 			accent="var(--brand-violet, #5a2bff)"
 		/>
 	{/snippet}

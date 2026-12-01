@@ -5,12 +5,12 @@ import type { PlayCatalog, PlaySpirit } from '../types';
  * play catalog carries no class rows (unit tests, frozen catalogs without `classes`).
  */
 const HERO_CLASS_FALLBACK = new Set([
-	'Healer',
-	'Sharpshooter',
-	'Arcane Alchemist',
-	'Captain',
-	'Battle Adept',
-	'Monster Hunter'
+	'Hero Mintyheart',
+	'Hero Ivern',
+	'Hero Nyra',
+	'Hero Captain',
+	'Hero Zarek',
+	'Hero Ironmane'
 ]);
 
 /**

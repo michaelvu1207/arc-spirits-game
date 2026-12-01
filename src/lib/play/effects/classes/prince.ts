@@ -16,12 +16,12 @@ export const ability: ClassAbility[] = [
 		on: 'inCombat',
 		run(ctx) {
 			ctx.player.combatDamageBonus += PRINCE_DAMAGE;
-			ctx.log.push(`Prince: ${PRINCE_DAMAGE} more damage.`);
+			ctx.log.push(`Cocky Fighter: ${PRINCE_DAMAGE} more damage.`);
 		}
 	}
 ];
 
 /** The awakened spirits whose own card has the Prince class (an augment has no spirit to discard). */
 export function awakePrinceSpirits(player: PrivatePlayerState): PlaySpirit[] {
-	return (player.spirits ?? []).filter((s) => !s.isFaceDown && (s.classes?.['Prince'] ?? 0) > 0);
+	return (player.spirits ?? []).filter((s) => !s.isFaceDown && (s.classes?.['Cocky Fighter'] ?? 0) > 0);
 }

@@ -175,22 +175,22 @@
 
 	// ── Dev-only: spawn straight into the Awakening phase to test ability UX ──────
 	const DEBUG_CLASSES = [
-		'Druid',
-		'Ram',
-		'Fairy',
-		'Sharpshooter',
-		'Nomad',
-		'Monster Hunter',
-		'Sorcerer',
+		'Root Druid',
+		'Mountain Goat',
+		'Forest Fairy',
+		'Hero Ivern',
+		'Dawnborn',
+		'Hero Ironmane',
+		'The Argent Loom',
 		'Mystic',
-		'Summoner',
-		'Smith',
-		'Healer',
-		'Sentinel',
-		'Mage',
+		'Hollowbloom',
+		'Rune Smith',
+		'Hero Mintyheart',
+		'Twin Flame Keeper',
+		'Aureate Mage',
 		'Cursed Spirit',
-		'King',
-		'Corruptor'
+		'Aurelion',
+		'Nhal'
 	];
 	let debugClass = $state(DEBUG_CLASSES[0]);
 

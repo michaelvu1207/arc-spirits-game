@@ -203,7 +203,7 @@ function classAmount(
 
 /** Battle Adept: Max Barrier per trait for a kill with `at` or more damage to spare. */
 function overkillRule(): { at: number; amount: number } {
-	for (const bp of breakpointsOf('Battle Adept', 'onMonsterKill'))
+	for (const bp of breakpointsOf('Hero Zarek', 'onMonsterKill'))
 		for (const a of bp.actions as Action[])
 			if (a.kind === 'conditional' && a.when?.kind === 'overkillAtLeast') {
 				const gain = (a.then ?? []).find((t) => t.kind === 'gainMaxBarrier');
@@ -346,13 +346,13 @@ function boardState(s: BeastSituation, spirits: SpiritLite[], from: PlanState): 
 /** The plan's rules for a set of spirits (two fights with a Monster Hunter, Battle Adept). */
 function boardRules(s: BeastSituation, spirits: SpiritLite[]): PlanRules {
 	const extraFights = classAmount(
-		'Monster Hunter',
+		'Hero Ironmane',
 		'onNavigate',
 		'extraAction',
-		traitCount(spirits, 'Monster Hunter')
+		traitCount(spirits, 'Hero Ironmane')
 	);
 	const fightsPerRound = 1 + extraFights;
-	const overkillMaxBarrier = traitCount(spirits, 'Battle Adept') * overkillRule().amount;
+	const overkillMaxBarrier = traitCount(spirits, 'Hero Zarek') * overkillRule().amount;
 	if (
 		fightsPerRound === s.rules.fightsPerRound &&
 		overkillMaxBarrier === s.rules.overkillMaxBarrier
@@ -427,12 +427,12 @@ export function beastSituation(
 		fightsPerRound:
 			1 +
 			classAmount(
-				'Monster Hunter',
+				'Hero Ironmane',
 				'onNavigate',
 				'extraAction',
-				counts['Monster Hunter'] ?? 0
+				counts['Hero Ironmane'] ?? 0
 			),
-		overkillMaxBarrier: (counts['Battle Adept'] ?? 0) * overkill.amount,
+		overkillMaxBarrier: (counts['Hero Zarek'] ?? 0) * overkill.amount,
 		overkillAt: overkill.at,
 		deckTypes,
 		lurker: view.permanentMonster && !view.permanentMonsterHeldBy
@@ -1108,8 +1108,8 @@ function scoreAugmentPlacement(
 	else if (
 		sp &&
 		(sp.classes.Cultivator > 0 ||
-			sp.classes['Monster Hunter'] > 0 ||
-			sp.classes['Battle Adept'] > 0)
+			sp.classes['Hero Ironmane'] > 0 ||
+			sp.classes['Hero Zarek'] > 0)
 	)
 		host = 0.2;
 	else if (sp) host = 0.01 * sp.cost;
@@ -1119,7 +1119,7 @@ function scoreAugmentPlacement(
 
 /** What a face-down spirit is worth awake (0 or less: leave it). */
 function awakenWorth(sp: SpiritLite): number {
-	const harmful = ['Corruptor', 'Queen'];
+	const harmful = ['Nhal', 'Vespera'];
 	if (Object.keys(sp.classes).some((k) => harmful.includes(k))) return -1;
 	return 2;
 }

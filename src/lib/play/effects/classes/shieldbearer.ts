@@ -14,7 +14,7 @@ export const ability: ClassAbility[] = [
 			const full = player.maxBarrier > 0 && player.barrier >= player.maxBarrier;
 			if (!full) return;
 			player.damageReduction += SHIELDBEARER_FULL_ONLY_REDUCTION;
-			ctx.log.push(`Shieldbearer: full Barrier — take ${SHIELDBEARER_FULL_ONLY_REDUCTION} less damage.`);
+			ctx.log.push(`Dawn Knight: full Barrier — take ${SHIELDBEARER_FULL_ONLY_REDUCTION} less damage.`);
 		}
 	}
 ];

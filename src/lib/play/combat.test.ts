@@ -585,7 +585,7 @@ describe('fightMonster', () => {
 		// Michael, 2026-11-29: "rework hero ivern to give you +2 damage for this turn if you use a power this turn".
 		let silenced = 0;
 		for (let seed = 1; seed <= 40; seed++) {
-			const p = makePlayer({ barrier: 1, attackDice: dice('arcane', 5), spirits: [spirit(1, { 'Sharpshooter': 1 })] });
+			const p = makePlayer({ barrier: 1, attackDice: dice('arcane', 5), spirits: [spirit(1, { 'Hero Ivern': 1 })] });
 			const result = fightMonster(makeState(p, makeMonster({ hp: 3, maxHp: 3, damage: 5 }), seed), 'Red')!;
 			expect(result.corrupted).toBe(true);
 			if (result.initiative === 0) {
@@ -597,14 +597,14 @@ describe('fightMonster', () => {
 		expect(silenced).toBeGreaterThan(10);
 	});
 
-	it('Sharpshooter: 2 more damage in a round when its owner uses a Power, none without one', () => {
-		const damage = (power: string | null, cls = 'Sharpshooter') => {
+	it('Hero Ivern: 2 more damage in a round when its owner uses a Power, none without one', () => {
+		const damage = (power: string | null, cls = 'Hero Ivern') => {
 			const p = makePlayer({ barrier: 9, attackDice: [], spirits: [spirit(1, { [cls]: 1 })], navigationPower: power } as never);
 			const result = fightMonster(makeState(p, makeMonster({ hp: 30, maxHp: 30, damage: 1 }), 2), 'Red')!;
 			return { dealt: result.playerDamage, log: result.log.join(' / ') };
 		};
 		expect(damage('ember-charge-2').dealt).toBe(2);
-		expect(damage('ember-charge-2').log).toContain('Sharpshooter: you used a Power this round — 2 more damage.');
+		expect(damage('ember-charge-2').log).toContain('Hero Ivern: you used a Power this round — 2 more damage.');
 		expect(damage(null).dealt).toBe(0);
 		expect(damage('ember-charge-2', 'Fighter').dealt).toBe(0);
 	});
@@ -692,47 +692,19 @@ describe('Beast (inCombat)', () => {
 	});
 });
 
-describe('Titan (inCombat)', () => {
+describe('Caldera (inCombat)', () => {
 	it('deflects 4 damage so a 4-damage hit is fully absorbed', () => {
 		const p = makePlayer({
 			barrier: 4,
 			maxBarrier: 4,
 			attackDice: [],
-			spirits: [spirit(1, { 'Titan': 1 })]
+			spirits: [spirit(1, { 'Caldera': 1 })]
 		});
 		const monster = makeMonster({ hp: 10, maxHp: 10, damage: 4 });
 		const result = fightMonster(makeState(p, monster, 1), 'Red');
 		expect(result!.barrierLost).toBe(0); // 4 − 4 deflect = 0
 		expect(p.barrier).toBe(4); // untouched
 		expect(result!.corrupted).toBe(false);
-	});
-});
-
-describe('Woundreaver (inCombat)', () => {
-	it('deals +1 damage per Broken Barrier, capped at 4', () => {
-		// Broken barrier = maxTokens − barrier ⇒ 10 − 4 = 6.
-		const p = makePlayer({
-			barrier: 4,
-			maxBarrier: 10,
-			attackDice: [],
-			spirits: [spirit(1, { 'Woundreaver': 1 })]
-		});
-		const monster = makeMonster({ hp: 20, maxHp: 20, damage: 0 });
-		const result = fightMonster(makeState(p, monster, 1), 'Red');
-		expect(result!.playerDamage).toBe(4); // min(6, 4)
-	});
-
-	it('scales below the cap', () => {
-		// Broken barrier = maxTokens − barrier ⇒ 6 − 4 = 2.
-		const p = makePlayer({
-			barrier: 4,
-			maxBarrier: 6,
-			attackDice: [],
-			spirits: [spirit(1, { 'Woundreaver': 1 })]
-		});
-		const monster = makeMonster({ hp: 20, maxHp: 20, damage: 0 });
-		const result = fightMonster(makeState(p, monster, 1), 'Red');
-		expect(result!.playerDamage).toBe(2); // min(2, 4)
 	});
 });
 
@@ -743,7 +715,7 @@ describe('Aquamaiden (onTakeDamage)', () => {
 			maxBarrier: 4,
 			attackDice: [],
 			spirits: [
-				{ ...spirit(1, { 'Warden': 1 }), origins: { 'Water Region': 1 } },
+				{ ...spirit(1, { 'Tide Warden': 1 }), origins: { 'Water Region': 1 } },
 				{ ...spirit(2, {}), origins: { 'Water Region': 1 } }
 			]
 		});
@@ -782,7 +754,7 @@ describe('rollAttack (damage multiplier + advantage)', () => {
 	});
 });
 
-describe('Bastion (onTakeDamage, HANDLER)', () => {
+describe('Elk Guardian (onTakeDamage, HANDLER)', () => {
 	function twoSeatState(
 		red: PrivatePlayerState,
 		blue: PrivatePlayerState,
@@ -801,7 +773,7 @@ describe('Bastion (onTakeDamage, HANDLER)', () => {
 			barrier: 10,
 			maxBarrier: 10,
 			initiative: 1,
-			spirits: [spirit(1, { 'Bastion': 1 })]
+			spirits: [spirit(1, { 'Elk Guardian': 1 })]
 		});
 		const attacker = makePlayer({ playerColor: 'Red', initiative: 5 });
 		const state = twoSeatState(attacker, defender);
@@ -816,7 +788,7 @@ describe('Bastion (onTakeDamage, HANDLER)', () => {
 			barrier: 10,
 			maxBarrier: 10,
 			initiative: 5,
-			spirits: [spirit(1, { 'Bastion': 1 })]
+			spirits: [spirit(1, { 'Elk Guardian': 1 })]
 		});
 		const attacker = makePlayer({ playerColor: 'Red', initiative: 1 });
 		const state = twoSeatState(attacker, defender);
@@ -853,7 +825,7 @@ describe('per-combat flags reset between combats', () => {
 			barrier: 6,
 			maxBarrier: 6,
 			attackDice: [],
-			spirits: [spirit(1, { 'Titan': 1 })]
+			spirits: [spirit(1, { 'Caldera': 1 })]
 		});
 		const monster = makeMonster({ hp: 100, maxHp: 100, damage: 4 });
 		const state = makeState(p, monster, 1);
@@ -875,7 +847,7 @@ describe('per-combat flags reset between combats', () => {
 			// not preserve or increment this arbitrary value.
 			initiative: 4,
 			spirits: [
-				spirit(1, { 'Fairy': 1 }),
+				spirit(1, { 'Forest Fairy': 1 }),
 				spirit(2, { 'Beast': 6 })
 			]
 		});

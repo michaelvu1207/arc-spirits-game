@@ -12,7 +12,7 @@ const AUGMENT = { runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, cla
 
 function alchemist(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerState {
 	return makePlayer({
-		spirits: [spirit(1, { 'Arcane Alchemist': 1 }), spirit(2, {}, { name: 'Carrier' })],
+		spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })],
 		spiritAugmentAttachments: [{ ...AUGMENT }],
 		...overrides
 	});
@@ -22,9 +22,9 @@ function basicDice(n: number): AttackDie[] {
 	return Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
 }
 
-describe('Arcane Alchemist', () => {
+describe('Hero Nyra', () => {
 	it('offers the opt-in conversion card on cultivate when a Spirit Augment is placed', () => {
-		const { player, log } = fire({ 'Arcane Alchemist': 1 }, 'onCultivate', {
+		const { player, log } = fire({ 'Hero Nyra': 1 }, 'onCultivate', {
 			player: { spirits: alchemist().spirits, spiritAugmentAttachments: [{ ...AUGMENT }] }
 		});
 		expect(player.pendingDecisions).toHaveLength(1);
@@ -35,14 +35,14 @@ describe('Arcane Alchemist', () => {
 	});
 
 	it('does NOT offer a card without a placed augment, however many dice are held', () => {
-		const { player } = fire({ 'Arcane Alchemist': 1 }, 'onCultivate', {
+		const { player } = fire({ 'Hero Nyra': 1 }, 'onCultivate', {
 			player: { attackDice: basicDice(8) }
 		});
 		expect(player.pendingDecisions).toHaveLength(0);
 	});
 
 	it('does not offer the card on a non-cultivate trigger', () => {
-		const { player } = fire({ 'Arcane Alchemist': 1 }, 'awakening', {
+		const { player } = fire({ 'Hero Nyra': 1 }, 'awakening', {
 			player: { spirits: alchemist().spirits, spiritAugmentAttachments: [{ ...AUGMENT }] }
 		});
 		expect(player.pendingDecisions).toHaveLength(0);
@@ -55,7 +55,7 @@ describe('Arcane Alchemist', () => {
 		decisions[ALCHEMIST_AUGMENT_KIND](ctx, 'aug:2:aug-fighter');
 		expect(player.spiritAugmentAttachments).toEqual([]);
 		expect(player.attackDice.map((d) => d.tier).sort()).toEqual(['arcane', 'exalted']);
-		expect(ctx.log).toContain('Arcane Alchemist: converted the Fighter augment into 1 Arcane Attack Dice.');
+		expect(ctx.log).toContain('Hero Nyra: converted the Fighter augment into 1 Arcane Attack Dice.');
 	});
 
 	it('No does nothing (opt-out)', () => {
@@ -69,7 +69,7 @@ describe('Arcane Alchemist', () => {
 
 	it('is once a round: a second conversion in the same round is refused, and no new card comes', () => {
 		const player = alchemist({
-			spiritAugmentAttachments: [{ ...AUGMENT }, { ...AUGMENT, runeId: 'aug-mage', className: 'Mage', classId: 'c-mage' }]
+			spiritAugmentAttachments: [{ ...AUGMENT }, { ...AUGMENT, runeId: 'aug-mage', className: 'Aureate Mage', classId: 'c-mage' }]
 		});
 		const ctx = ctxFor(player, { trigger: 'onCultivate' });
 		ctx.state.round = 2;
@@ -77,7 +77,7 @@ describe('Arcane Alchemist', () => {
 		decisions[ALCHEMIST_AUGMENT_KIND](ctx, 'aug:2:aug-mage');
 		expect(player.attackDice).toHaveLength(1);
 		expect(player.spiritAugmentAttachments).toHaveLength(1);
-		expect(ctx.log).toContain('Arcane Alchemist: already converted an augment this round.');
+		expect(ctx.log).toContain('Hero Nyra: already converted an augment this round.');
 		applyTrigger(ctx.state, 'Red', 'onCultivate', []);
 		expect(player.pendingDecisions).toHaveLength(0);
 	});

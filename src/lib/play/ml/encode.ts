@@ -37,6 +37,7 @@ import { buildMonsterRewards } from '../monsterRewards';
 import { expectedAttack } from '../combat';
 import { computeKillProbability, firepowerKillProbability } from '../server/botPolicy';
 import { bestHandMonster, isLiveMonster } from '../bots/monsterCardAutopilot';
+import { FAIRY_CLASS_NAMES, fairyCount } from '../classNames';
 import { claimableMonsterRewardVp } from './farmValue';
 
 /** Rough horizon used to normalize the round counter. */
@@ -48,42 +49,42 @@ const BARRIER_NORM = 20;
 // Frozen semantic ordering for the full engine-composition tail. Never derive this from catalog
 // array order: checkpoint meaning must remain stable across catalog serialization changes.
 const FULL_CLASS_FEATURES = [
-	'Summoner',
-	'Battle Adept',
-	'Cleric',
-	'Warden',
-	'Arcane Alchemist',
-	'Sorcerer',
+	'Hollowbloom',
+	'Hero Zarek',
+	'Solar Cleric',
+	'Tide Warden',
+	'Hero Nyra',
+	'The Argent Loom',
 	'Woundreaver',
-	'Captain',
-	'Nomad',
+	'Hero Captain',
+	'Dawnborn',
 	'Cultivator',
 	'Cursed Spirit',
-	'Paladin',
-	'Assassin',
-	'Spellblade',
-	'Bastion',
-	'Huntress',
+	'Ash Paladin',
+	'Moonrend',
+	'Storm King',
+	'Elk Guardian',
+	'Tide Huntress',
 	'Elementalist',
 	'Fairy',
-	'Herder',
+	'Yak Herder',
 	'Fighter',
-	'Sentinel',
-	'King',
-	'Titan',
-	'Healer',
-	'Ram',
-	'Monster Hunter',
-	'Smith',
-	'Druid',
-	'Mage',
-	'Sharpshooter',
+	'Twin Flame Keeper',
+	'Aurelion',
+	'Caldera',
+	'Hero Mintyheart',
+	'Mountain Goat',
+	'Hero Ironmane',
+	'Rune Smith',
+	'Root Druid',
+	'Aureate Mage',
+	'Hero Ivern',
 	'Mystic',
 	'Beast',
-	'Monk',
-	'Corruptor',
+	'Mountain Monk',
+	'Nhal',
 	'Relic Envoy',
-	'Queen',
+	'Vespera',
 	'Relic Sentinel'
 ] as const;
 const FULL_ORIGIN_FEATURES = [
@@ -226,6 +227,12 @@ function catalogSpiritClasses(
 	return catalog.spirits.find((spirit) => spirit.id === spiritId)?.classes;
 }
 
+/** One slot of FULL_CLASS_FEATURES. The slot 'Fairy' is the three Fairy classes together (the
+ *  class was split in three on 1 December 2026; the slot list and its order do not change). */
+function fullClassCount(classes: Record<string, number> | undefined, name: string): number {
+	return name === 'Fairy' ? fairyCount(classes) : (classes?.[name] ?? 0);
+}
+
 function sumClasses(classes: Record<string, number> | undefined, names: readonly string[]): number {
 	return names.reduce((sum, name) => sum + (classes?.[name] ?? 0), 0);
 }
@@ -236,14 +243,14 @@ function spiritRouteFeatures(classes: Record<string, number> | undefined): numbe
 	return [
 		classFeature(classes, 'Beast'),
 		classFeature(classes, 'Elementalist', 5),
-		classFeature(classes, 'Arcane Alchemist'),
-		clamp01(sumClasses(classes, ['Fighter', 'Battle Adept']) / 5),
-		clamp01(sumClasses(classes, ['Huntress', 'Fairy', 'Assassin']) / 3),
+		classFeature(classes, 'Hero Nyra'),
+		clamp01(sumClasses(classes, ['Fighter', 'Hero Zarek']) / 5),
+		clamp01(sumClasses(classes, ['Tide Huntress', ...FAIRY_CLASS_NAMES, 'Moonrend']) / 3),
 		classFeature(classes, 'Cultivator', 5),
-		clamp01(sumClasses(classes, ['Queen', 'King', 'Relic Sentinel', 'Healer']) / 3),
-		clamp01(sumClasses(classes, ['Cursed Spirit', 'Corruptor', 'Paladin']) / 3),
-		clamp01(sumClasses(classes, ['Mystic', 'Sharpshooter', 'Monster Hunter']) / 3),
-		clamp01(sumClasses(classes, ['Summoner', 'Druid', 'Monk', 'Mage']) / 3)
+		clamp01(sumClasses(classes, ['Vespera', 'Aurelion', 'Relic Sentinel', 'Hero Mintyheart']) / 3),
+		clamp01(sumClasses(classes, ['Cursed Spirit', 'Nhal', 'Ash Paladin']) / 3),
+		clamp01(sumClasses(classes, ['Mystic', 'Hero Ivern', 'Hero Ironmane']) / 3),
+		clamp01(sumClasses(classes, ['Hollowbloom', 'Root Druid', 'Mountain Monk', 'Aureate Mage']) / 3)
 	];
 }
 
@@ -371,19 +378,19 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	// the non-corrupt economy/class-win lines. Append-only.
 	const cc = me ? awakenedClassCounts(me) : {};
 	f.push(clamp01((cc['Cultivator'] ?? 0) / 5)); // 2/3/4/5 = maxBarrier breakpoints
-	f.push(clamp01((cc['Queen'] ?? 0) / 3)); // +1 VP / round
-	f.push(clamp01((cc['King'] ?? 0) / 3)); // +1 VP / round
+	f.push(clamp01((cc['Vespera'] ?? 0) / 3)); // +1 VP / round
+	f.push(clamp01((cc['Aurelion'] ?? 0) / 3)); // +1 VP / round
 	f.push(clamp01((cc['Relic Sentinel'] ?? 0) / 3)); // +6 VP capstone
-	f.push(clamp01((cc['Healer'] ?? 0) / 3)); // +1 VP on rest
-	f.push(clamp01((cc['Sharpshooter'] ?? 0) / 3)); // PvP enabler
+	f.push(clamp01((cc['Hero Mintyheart'] ?? 0) / 3)); // +1 VP on rest
+	f.push(clamp01((cc['Hero Ivern'] ?? 0) / 3)); // PvP enabler
 	f.push(clamp01((cc['Cursed Spirit'] ?? 0) / 3)); // corruption enabler
 	f.push(clamp01((cc['Beast'] ?? 0) / 7)); // flat monster-damage route
 	f.push(clamp01((cc['Elementalist'] ?? 0) / 3)); // dice quality / damage scaling
-	f.push(clamp01((cc['Arcane Alchemist'] ?? 0) / 3)); // arcane dice conversion
+	f.push(clamp01((cc['Hero Nyra'] ?? 0) / 3)); // arcane dice conversion
 	f.push(clamp01((cc['Fighter'] ?? 0) / 3)); // direct combat scaling
-	f.push(clamp01((cc['Battle Adept'] ?? 0) / 3)); // flexible combat scaling
-	f.push(clamp01((cc['Huntress'] ?? 0) / 3)); // combat scaling
-	f.push(clamp01((cc['Fairy'] ?? 0) / 3)); // combat/support scaling
+	f.push(clamp01((cc['Hero Zarek'] ?? 0) / 3)); // flexible combat scaling
+	f.push(clamp01((cc['Tide Huntress'] ?? 0) / 3)); // combat scaling
+	f.push(clamp01(fairyCount(cc) / 3)); // combat/support scaling
 
 	// ── Ladder forward-value block (obs v1.1, Phase 3 "crack the monster ladder").
 	// The build chain was invisible: the net saw dice COUNTS but never "can I one-shot
@@ -416,8 +423,8 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 		me ? (me.spirits ?? []).filter((s) => s.isFaceDown && (s.classes?.[cls] ?? 0) > 0).length : 0;
 	f.push(clamp01(fdClass('Fighter') / 5));
 	f.push(clamp01(fdClass('Elementalist') / 5));
-	f.push(clamp01(fdClass('Arcane Alchemist') / 3));
-	f.push(clamp01(fdClass('Huntress') / 3));
+	f.push(clamp01(fdClass('Hero Nyra') / 3));
+	f.push(clamp01(fdClass('Tide Huntress') / 3));
 	// Awakened Fighter/Elementalist on a /5 scale: the /3 one-hots above saturate at 3,
 	// hiding the 4→5 breakpoints (+5/+10 dice) that gate the boss-rung pool.
 	f.push(clamp01((cc['Fighter'] ?? 0) / 5));
@@ -504,8 +511,8 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 		if (host)
 			dormantClasses[attachment.className] = (dormantClasses[attachment.className] ?? 0) + 1;
 	}
-	for (const name of FULL_CLASS_FEATURES) f.push(clamp01((cc[name] ?? 0) / 10));
-	for (const name of FULL_CLASS_FEATURES) f.push(clamp01((dormantClasses[name] ?? 0) / 10));
+	for (const name of FULL_CLASS_FEATURES) f.push(clamp01(fullClassCount(cc, name) / 10));
+	for (const name of FULL_CLASS_FEATURES) f.push(clamp01(fullClassCount(dormantClasses, name) / 10));
 	for (const name of FULL_ORIGIN_FEATURES) f.push(clamp01((activeOrigins[name] ?? 0) / 7));
 	for (const name of FULL_ORIGIN_FEATURES) f.push(clamp01((dormantOrigins[name] ?? 0) / 7));
 
@@ -970,10 +977,10 @@ export function encodeAction(
 			f[p + 2] = spirit ? clamp01((spirit.cost ?? 0) / 8) : 0;
 			f[p + 3] = classFeature(classes, 'Beast'); // flat monster damage
 			f[p + 4] = classFeature(classes, 'Elementalist'); // dice-quality scaling
-			f[p + 5] = classFeature(classes, 'Arcane Alchemist'); // dice conversion to arcane
-			f[p + 6] = clamp01(((classes?.Fighter ?? 0) + (classes?.['Battle Adept'] ?? 0)) / 3);
-			f[p + 7] = clamp01(((classes?.['Huntress'] ?? 0) + (classes?.['Fairy'] ?? 0)) / 3);
-			f[p + 8] = classFeature(classes, 'Sharpshooter'); // die on summon + simultaneous attack
+			f[p + 5] = classFeature(classes, 'Hero Nyra'); // dice conversion to arcane
+			f[p + 6] = clamp01(((classes?.Fighter ?? 0) + (classes?.['Hero Zarek'] ?? 0)) / 3);
+			f[p + 7] = clamp01(((classes?.['Tide Huntress'] ?? 0) + fairyCount(classes)) / 3);
+			f[p + 8] = classFeature(classes, 'Hero Ivern'); // die on summon + simultaneous attack
 			f[p + 9] = classFeature(classes, 'Cultivator', 5); // max-barrier route support
 			break;
 		}

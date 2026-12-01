@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { AssetsData } from '$lib/supabase';
 import { buildPlayCatalog } from './catalog';
-import { currentClassName } from '../classNames';
+import { currentClassName, REMOVED_CLASS_NAMES } from '../classNames';
 import { AWAKEN_HANDLERS, MANUAL_AWAKEN } from '../effects/awakenHandlers';
 import { CATALOG_CLASSES, CATALOG_SPIRITS } from '../effects/__fixtures__/catalog-coverage';
 
@@ -29,7 +29,10 @@ const assets = {
 } as unknown as AssetsData;
 
 const catalog = buildPlayCatalog(assets);
-const currentNames = new Set(CATALOG_CLASSES.map((c) => c.name));
+/** The classes of the local design data, and the three that left the game on 1 December 2026
+ *  (the live backup still has their rows; they play as classes with no ability). */
+const removed = new Set<string>(REMOVED_CLASS_NAMES);
+const currentNames = new Set([...CATALOG_CLASSES.map((c) => c.name), ...removed]);
 const localSpirit = new Map(CATALOG_SPIRITS.map((s) => [s.id, s]));
 /** JSON with sorted object keys (the backup and the local file order keys differently). */
 const canon = (v: unknown) =>
@@ -40,10 +43,20 @@ describe('live database (backup 2026-11-12) as the catalog, before the migration
 		const localById = new Map(CATALOG_CLASSES.map((c) => [c.id, c.name]));
 		const unresolved = LIVE.classes
 			.map((c: { id: string; name: string }) => [c.name, currentClassName(c.name), localById.get(c.id)])
-			.filter(([, resolved, local]: string[]) => !currentNames.has(resolved) || resolved !== local);
+			.filter(([, resolved, local]: string[]) => !currentNames.has(resolved) || (resolved !== local && !removed.has(resolved)));
 		expect(unresolved).toEqual([]);
 		expect(LIVE.classes).toHaveLength(37);
 		expect(catalog.classes.every((c) => currentNames.has(c.name))).toBe(true);
+	});
+
+	it('the one shared class Fairy of the live rows loads as the class of each fairy', () => {
+		// The backup has the fairies under their earlier spirit names: the class follows the origin.
+		const fairies = catalog.spirits.filter((sp) => Object.keys(sp.classes).some((name) => / Fairy$/.test(name)));
+		expect(fairies.map((sp) => [sp.name, Object.keys(sp.classes)]).sort()).toEqual([
+			['Briarwing Regent', ['Forest Fairy']],
+			['Cinderwing Regent', ['Fire Fairy']],
+			['Crestwing Regent', ['Water Fairy']]
+		]);
 	});
 
 	it('every live spirit loads with current class names, and its awaken condition resolves', () => {

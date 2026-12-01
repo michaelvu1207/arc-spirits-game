@@ -34,13 +34,13 @@ describe('mergeCombatLog', () => {
 			'Beast: Gained +1 combat damage.',
 			'Beast: Gained +2 combat damage.',
 			'Good is faster (initiative 3 vs 0) and strikes first.',
-			'Paladin: Gained +1 combat damage.',
+			'Ash Paladin: Gained +1 combat damage.',
 			'Red is corrupted before attacking and does not attack.'
 		];
 		expect(mergeCombatLog(raw)).toEqual([
 			'Beast: Gained +3 combat damage.',
 			'Good is faster (initiative 3 vs 0) and strikes first.',
-			'Paladin: Gained +1 combat damage.',
+			'Ash Paladin: Gained +1 combat damage.',
 			'Red is corrupted before attacking and does not attack.'
 		]);
 	});

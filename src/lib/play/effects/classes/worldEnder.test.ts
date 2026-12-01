@@ -7,10 +7,10 @@ import { DECISION_RESOLVERS } from '../decisions';
 
 // Queen — "When this spirit awakens, every player must turn one of their awakened spirits
 // face-down (their choice)." No VP (Michael, 2026-11-18).
-describe('Queen: every player turns one awakened spirit face-down', () => {
+describe('Vespera: every player turns one awakened spirit face-down', () => {
 	const setup = () => {
 		const red = makePlayer({
-			spirits: [spirit(1, { Queen: 1 }, { name: 'Vespera' }), spirit(2, {}, { name: 'Red Two' }), spirit(3, {}, { name: 'Red Three', faceDown: true })]
+			spirits: [spirit(1, { 'Vespera': 1 }, { name: 'Vespera' }), spirit(2, {}, { name: 'Red Two' }), spirit(3, {}, { name: 'Red Three', faceDown: true })]
 		});
 		const blue = makePlayer({ playerColor: 'Blue', phaseReady: true, spirits: [spirit(1, {}, { name: 'Blue One' }), spirit(2, {}, { name: 'Blue Two' })] });
 		const green = makePlayer({ playerColor: 'Green', spirits: [spirit(1, {}, { name: 'Sleeper', faceDown: true })] });
@@ -53,37 +53,37 @@ describe('Queen: every player turns one awakened spirit face-down', () => {
 // Summoner (Hollowbloom): "In the Awakening Phase, gain 5 VP." since 2026-11-30; see abyssSummoner.test.ts.
 
 // Cultist (Michael, 2026-11-18).
-describe('Cultist: no point when corrupted', () => {
+describe('Moon Cultist: no point when corrupted', () => {
 	it('a corruption gives the Cultist no point', async () => {
 		const { applyCorruptionEffects } = await import('../corruption');
-		const p = makePlayer({ spirits: [spirit(1, { Cultist: 1 })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Moon Cultist': 1 })] });
 		const log: string[] = [];
 		applyCorruptionEffects(p, log);
 		expect(p.victoryPoints).toBe(0);
-		expect(log).toContain('Cultist: corrupted — no spirits are sacrificed.');
+		expect(log).toContain('Moon Cultist: corrupted — no spirits are sacrificed.');
 	});
 });
 
 // Hero reworks and Healer (Michael, 2026-11-18).
 describe('Captain, Arcane Alchemist and Healer reworks', () => {
 	const kill = (killed: boolean) => {
-		const p = makePlayer({ spirits: [spirit(1, { Captain: 1 })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Captain': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat: { dealt: 5, overkill: 0, killed } });
 		return (p.powerInventory ?? []).length;
 	};
-	it('Captain: a random Power after a kill, none after a fight that does not kill', () => {
+	it('Hero Captain: a random Power after a kill, none after a fight that does not kill', () => {
 		expect(kill(true)).toBe(1);
 		expect(kill(false)).toBe(0);
 	});
-	it('Captain: no augment on Cultivate', () => {
-		const hero = () => spirit(1, { Captain: 1 }, { origins: { 'Human Enclave': 1 } });
+	it('Hero Captain: no augment on Cultivate', () => {
+		const hero = () => spirit(1, { 'Hero Captain': 1 }, { origins: { 'Human Enclave': 1 } });
 		const p = makePlayer({ spirits: [hero(), { ...hero(), slotIndex: 2, classes: {} }, { ...hero(), slotIndex: 3, classes: {} }] });
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.unplacedAugments ?? []).toHaveLength(0);
 	});
-	it('Arcane Alchemist: converts a placed Spirit Augment into 1 Arcane Attack Dice', () => {
+	it('Hero Nyra: converts a placed Spirit Augment into 1 Arcane Attack Dice', () => {
 		const p = makePlayer({
-			spirits: [spirit(1, { 'Arcane Alchemist': 1 }), spirit(2, {}, { name: 'Carrier' })],
+			spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })],
 			spiritAugmentAttachments: [{ runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter', classId: 'c-fighter' }]
 		});
 		const state = makeState(p);
@@ -95,16 +95,16 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		expect(p.spiritAugmentAttachments).toEqual([]);
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
 	});
-	it('Arcane Alchemist: no card without a placed augment, even with 4 attack dice', () => {
+	it('Hero Nyra: no card without a placed augment, even with 4 attack dice', () => {
 		const p = makePlayer({
-			spirits: [spirit(1, { 'Arcane Alchemist': 1 })],
+			spirits: [spirit(1, { 'Hero Nyra': 1 })],
 			attackDice: Array.from({ length: 4 }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }))
 		});
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.pendingDecisions).toEqual([]);
 	});
-	it('Healer: the Rest card gives no point', () => {
-		const p = makePlayer({ spirits: [spirit(1, { Healer: 1 })], maxBarrier: 10, barrier: 5, brokenBarrier: 5 });
+	it('Hero Mintyheart: the Rest card gives no point', () => {
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Mintyheart': 1 })], maxBarrier: 10, barrier: 5, brokenBarrier: 5 });
 		const state = makeState(p);
 		applyTrigger(state, 'Red', 'onRest', []);
 		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onRest', log: [], traitCount: 0 });
@@ -115,15 +115,15 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 
 describe('Captain discard clause', () => {
 	it('a discarded Captain gives no Enchanted Attack', () => {
-		const p = makePlayer({ spirits: [spirit(1, { Captain: 1 })] });
-		applyTrigger(makeState(p), 'Red', 'onSpiritDiscard', [], { counts: { Captain: 1 } });
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Captain': 1 })] });
+		applyTrigger(makeState(p), 'Red', 'onSpiritDiscard', [], { counts: { 'Hero Captain': 1 } });
 		expect(p.attackDice).toHaveLength(0);
 	});
 });
 
 describe('Feral deals no extra damage', () => {
 	it('against a monster: 1 initiative, no extra damage', () => {
-		const p = makePlayer({ spirits: [spirit(1, { Feral: 1 })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Feral Beast': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'inCombat', []);
 		expect([p.combatDamageBonus, p.combatInitiativeBonus]).toEqual([0, 1]);
 	});
@@ -131,7 +131,7 @@ describe('Feral deals no extra damage', () => {
 
 describe('Princess gives a rune, not a point', () => {
 	const phase = (extra: object = {}) => {
-		const p = makePlayer({ spirits: [spirit(1, { Princess: 1 })], ...extra });
+		const p = makePlayer({ spirits: [spirit(1, { 'Ocean Princess': 1 })], ...extra });
 		const before = p.mats.length;
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
 		return [p.victoryPoints, p.mats.length - before];

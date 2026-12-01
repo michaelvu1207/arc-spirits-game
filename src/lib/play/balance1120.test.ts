@@ -95,8 +95,8 @@ describe('no class gives initiative: Beast, Fighter, Monk and Paladin', () => {
 	});
 	it('Fighter gives none; Monk still takes 2 less damage; a Paladin in combat changes nothing (its die comes at its awakening)', () => {
 		expect(fire({ Beast: 4, Fighter: 5 }).initiative).toBe(0);
-		expect(fire({ Monk: 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 2 });
-		expect(fire({ Paladin: 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 0, log: '' });
+		expect(fire({ 'Mountain Monk': 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 2 });
+		expect(fire({ 'Ash Paladin': 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 0, log: '' });
 	});
 });
 
@@ -124,9 +124,9 @@ describe('Fairy: Enchanted dice when it awakens', () => {
 	it('gives 1 Enchanted dice per spirit of its origin, and no initiative', () => {
 		const p = makePlayer({
 			spirits: [
-				spirit(1, { Fairy: 1 }, { origins: { Floral: 1 } }),
+				spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } }),
 				spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } }),
-				spirit(3, { Healer: 1 }, { origins: { Floral: 1 } }),
+				spirit(3, { 'Hero Mintyheart': 1 }, { origins: { Floral: 1 } }),
 				spirit(4, { Fighter: 1 }, { origins: { Tidal: 1 } })
 			]
 		});
@@ -163,9 +163,9 @@ describe('Cursed Spirit: the dice of the Tainted reward are Basic', () => {
 	});
 });
 
-describe('Battle Adept: no attack dice for a fight that does not kill', () => {
+describe('Hero Zarek: no attack dice for a fight that does not kill', () => {
 	const fire = (combat: { dealt: number; overkill: number; killed: boolean }) => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Battle Adept': 1 })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Zarek': 1 })] });
 		const before = p.maxBarrier;
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat });
 		return { dice: p.attackDice.map((d) => d.tier).join(','), maxBarrier: p.maxBarrier - before };
@@ -288,7 +288,7 @@ describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (M
 describe('Arcane Alchemist converts one augment a round (Michael, 2026-11-22)', () => {
 	const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
 	const setup = () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Arcane Alchemist': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2')] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2')] });
 		const state = makeState(p);
 		state.round = 3;
 		const cultivate = () => { p.pendingDecisions = []; const log: string[] = []; applyCultivate(state, 'Red', log); return p.pendingDecisions.filter((d) => d.kind === ALCHEMIST_AUGMENT_KIND).length; };
@@ -318,12 +318,12 @@ describe('Arcane Alchemist converts one augment a round (Michael, 2026-11-22)', 
 		expect(cultivate()).toBe(1);
 	});
 	it('the class text in the game data says once a round', () => {
-		expect(classText('Arcane Alchemist', 1)).toBe('Cultivate: you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('Cultivate: you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once a round).');
 	});
 });
 
-describe('Sentinel: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
-	const sentinel = () => makePlayer({ spirits: [spirit(1, { Sentinel: 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
+describe('Twin Flame Keeper: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
+	const sentinel = () => makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
 	it('five discarded dice are 5 more damage', () => {
 		const p = sentinel(), log: string[] = [];
 		useSentinelDiscard(p, log);
@@ -333,12 +333,12 @@ describe('Sentinel: 1 damage for each die it discards (Michael, 2026-11-22: "ner
 		expect(log[0]).toContain('discarded 5 attack dice before the roll for 5 more damage');
 	});
 	it('in a fight: Beast 3 and five discarded dice deal 8 to a monster', () => {
-		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { Sentinel: 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
+		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Twin Flame Keeper': 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
 		expect(16 - fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(8);
 	});
 	it('the class text, the decision card and its log line name the number', () => {
-		expect(classText('Sentinel', 1)).toBe('Before rolling: you may discard attack dice for +1 damage each.');
-		const p = makePlayer({ spirits: [spirit(1, { Sentinel: 1 })], attackDice: dice('basic', 'basic') });
+		expect(classText('Twin Flame Keeper', 1)).toBe('Before rolling: you may discard attack dice for +1 damage each.');
+		const p = makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'basic') });
 		const state = makeState(p), log: string[] = [];
 		sentinelAbility[0].run!({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never);
 		expect(p.pendingDecisions!.find((d) => d.kind === SENTINEL_DISCARD_KIND)!.prompt).toContain('Each discarded die deals 1 more damage.');
@@ -347,13 +347,13 @@ describe('Sentinel: 1 damage for each die it discards (Michael, 2026-11-22: "ner
 	});
 });
 
-describe('Mage: 3 Arcane dice on its awakening (Michael, 2026-11-22: "nerf the mage by 1 attack dice so only 3 arcane attack")', () => {
+describe('Aureate Mage: 3 Arcane dice on its awakening (Michael, 2026-11-22: "nerf the mage by 1 attack dice so only 3 arcane attack")', () => {
 	it('gives 3 Arcane dice; the class text in the game data names the number', () => {
-		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { Mage: 1 })] });
+		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane', 'arcane']);
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(3);
-		expect(classText('Mage', 1)).toBe("When I awaken: gain 3 Arcane Attack Dice.");
+		expect(classText('Aureate Mage', 1)).toBe("When I awaken: gain 3 Arcane Attack Dice.");
 	});
 });
 
@@ -362,7 +362,7 @@ describe('the sacrifice of a corruption stops growing at 4 (Michael, 2026-11-26:
 	const corruptAgain = (count: number, spirits: number) => {
 		const p = makePlayer({
 			statusLevel: 3, statusToken: 'Fallen', barrier: 2, maxBarrier: 6, victoryPoints: 20, corruptionCount: count,
-			spirits: Array.from({ length: spirits }, (_, i) => spirit(i + 1, { Healer: 1 }))
+			spirits: Array.from({ length: spirits }, (_, i) => spirit(i + 1, { 'Hero Mintyheart': 1 }))
 		} as never);
 		const log: string[] = [];
 		const r = takeDamage(p, 9, undefined, log);

@@ -73,8 +73,8 @@ describe('rules.ts', () => {
 	});
 });
 
-describe('Feral: "Attacked: if by a monster or an Evil player, gain 1 initiative."', () => {
-	const feralPlayer = () => makePlayer({ spirits: [spirit(1, { Feral: 1 })] });
+describe('Feral Beast: "Attacked: if by a monster or an Evil player, gain 1 initiative."', () => {
+	const feralPlayer = () => makePlayer({ spirits: [spirit(1, { 'Feral Beast': 1 })] });
 
 	it('against a monster: 1 initiative, no extra damage', () => {
 		const player = feralPlayer();
@@ -213,7 +213,7 @@ describe('"Have N <Origin> Spirits, or discard M Arcane Abyss Spirits."', () => 
 		)
 	});
 	const board = (fire: number, otherArcane: number) => {
-		const spirits = [spirit(1, { Titan: 1 }, { faceDown: true })];
+		const spirits = [spirit(1, { 'Caldera': 1 }, { faceDown: true })];
 		spirits[0] = { ...spirits[0], id: CALDERA, cost: 9, origins: { 'Fire Region': 1 } };
 		for (let i = 0; i < fire - 1; i++)
 			spirits.push({ ...spirit(spirits.length + 1, {}), cost: 3, origins: { 'Fire Region': 1 } });
@@ -364,7 +364,7 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 2 VP more per Good 
 		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and 2 VP more per opponent corrupted in it.');
 		expect(brief).not.toContain('Each Good player in it gets');
 		expect(brief).toContain('each missing spirit costs 1 VP, even below 0 (VP can go negative).');
-		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { Queen: 1 })] });
+		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Vespera': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
 			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 2 VP more per Good player corrupted)'
@@ -526,10 +526,10 @@ describe('Cultivate: one reward per origin, the rune at 3+, the rune or the reli
 	});
 });
 
-describe('Ram: "Passive: +1 damage per Spirit Augment on your spirits."', () => {
+describe('Mountain Goat: "Passive: +1 damage per Spirit Augment on your spirits."', () => {
 	const ram = (augments: number, faceDown = false) =>
 		makePlayer({
-			spirits: [spirit(1, { Ram: 1 }, { faceDown }), spirit(2, { Fighter: 1 }), spirit(3, { Fighter: 1 }, { faceDown: true })],
+			spirits: [spirit(1, { 'Mountain Goat': 1 }, { faceDown }), spirit(2, { Fighter: 1 }), spirit(3, { Fighter: 1 }, { faceDown: true })],
 			spiritAugmentAttachments: Array.from({ length: augments }, (_, i) => ({
 				spiritSlotIndex: 2 + (i % 2),
 				className: 'Fighter'
@@ -568,10 +568,10 @@ describe('Ram: "Passive: +1 damage per Spirit Augment on your spirits."', () => 
 			barrier: 10,
 			maxBarrier: 10,
 			attackDice: [],
-			spirits: [spirit(1, { Ram: 1 }), spirit(2, {})],
+			spirits: [spirit(1, { 'Mountain Goat': 1 }), spirit(2, {})],
 			spiritAugmentAttachments: [
 				{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter' },
-				{ runeId: 'b', spiritId: 's1', spiritSlotIndex: 1, className: 'Healer' }
+				{ runeId: 'b', spiritId: 's1', spiritSlotIndex: 1, className: 'Hero Mintyheart' }
 			],
 			monsterHand: [
 				{ id: 'm', name: 'Test Monster', hp: 9, maxHp: 9, damage: 1, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }

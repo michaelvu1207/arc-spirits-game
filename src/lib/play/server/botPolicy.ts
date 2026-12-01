@@ -301,7 +301,7 @@ function teamIncomplete(player: BotPlayer, profile: BotProfile, counts: Record<s
 	// 1. Sustain: get the one Healer before climbing (it's a hard climb prerequisite). Cheap, and the
 	//    recruit scorer ranks it top, so this just spends summon rounds finding it rather than resting
 	//    on without it.
-	if (!hasSustain(player) && (counts['Healer'] ?? 0) < HEALER_WANTED) return true;
+	if (!hasSustain(player) && (counts['Hero Mintyheart'] ?? 0) < HEALER_WANTED) return true;
 	// 2. Upgrade throughput — the dominant game-length lever. Stack Elementalists toward target
 	//    WHILE the dice are still being built or remain upgradable (NOT only after the cap): on the
 	//    super-linear curve count 4-5 upgrades 5-10 dice/Rest, so reaching it BEFORE the dice exist
@@ -711,7 +711,7 @@ export const RANDOM_PROFILE: BotProfile = {
 };
 
 /** Classes that always add raw combat power (flat damage and/or arcane dice). */
-const DAMAGE_CLASSES = ['Beast', 'Sharpshooter', 'Sorcerer', 'Huntress', 'Corruptor'];
+const DAMAGE_CLASSES = ['Beast', 'Hero Ivern', 'The Argent Loom', 'Tide Huntress', 'Nhal'];
 
 /**
  * The default strategic bot — a SAFE SCALER tuned for the escalating 8-rung ladder
@@ -730,8 +730,8 @@ export const MEDIUM_DEFAULTS: BotProfile = {
 	builtOutThreshold: 0.25,
 	diceCapTarget: 10,
 	maxBarrierTarget: 10,
-	preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-	postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+	preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+	postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 	damageClasses: DAMAGE_CLASSES,
 	cultivateForMaxBarrier: true,
 	restForDice: true,
@@ -767,8 +767,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.3,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Cultivator', 'Healer', 'Fighter', 'Elementalist', 'Beast'],
-		postCapClasses: ['Cultivator', 'Healer', 'Beast'],
+		preCapClasses: ['Cultivator', 'Hero Mintyheart', 'Fighter', 'Elementalist', 'Beast'],
+		postCapClasses: ['Cultivator', 'Hero Mintyheart', 'Beast'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -795,8 +795,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.25,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Healer'],
+		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -810,8 +810,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.25,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -826,8 +826,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -841,8 +841,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -859,8 +859,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -877,8 +877,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -896,8 +896,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -918,8 +918,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -934,8 +934,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -950,8 +950,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Fighter', 'Cultivator', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -968,8 +968,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.25,
 		diceCapTarget: 10,
 		maxBarrierTarget: 10,
-		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Healer'],
+		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -987,8 +987,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.3,
 		diceCapTarget: 10,
 		maxBarrierTarget: 6,
-		preCapClasses: ['Sharpshooter', 'Fighter', 'Cursed Spirit', 'Elementalist', 'Beast', 'Cultivator'],
-		postCapClasses: ['Sharpshooter', 'Beast', 'Cursed Spirit', 'Elementalist'],
+		preCapClasses: ['Hero Ivern', 'Fighter', 'Cursed Spirit', 'Elementalist', 'Beast', 'Cultivator'],
+		postCapClasses: ['Hero Ivern', 'Beast', 'Cursed Spirit', 'Elementalist'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -1007,8 +1007,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.3,
 		diceCapTarget: 10,
 		maxBarrierTarget: 5,
-		preCapClasses: ['Cursed Spirit', 'Sharpshooter', 'Fighter', 'Beast', 'Elementalist'],
-		postCapClasses: ['Cursed Spirit', 'Sharpshooter', 'Beast'],
+		preCapClasses: ['Cursed Spirit', 'Hero Ivern', 'Fighter', 'Beast', 'Elementalist'],
+		postCapClasses: ['Cursed Spirit', 'Hero Ivern', 'Beast'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -1028,8 +1028,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.3,
 		diceCapTarget: 10,
 		maxBarrierTarget: 6,
-		preCapClasses: ['Cursed Spirit', 'Sharpshooter', 'Fighter', 'Elementalist', 'Beast'],
-		postCapClasses: ['Cursed Spirit', 'Sharpshooter', 'Beast', 'Elementalist'],
+		preCapClasses: ['Cursed Spirit', 'Hero Ivern', 'Fighter', 'Elementalist', 'Beast'],
+		postCapClasses: ['Cursed Spirit', 'Hero Ivern', 'Beast', 'Elementalist'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -1047,8 +1047,8 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		builtOutThreshold: 0.4,
 		diceCapTarget: 10,
 		maxBarrierTarget: 9,
-		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Healer'],
-		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Healer'],
+		preCapClasses: ['Cultivator', 'Fighter', 'Elementalist', 'Beast', 'Hero Mintyheart'],
+		postCapClasses: ['Cultivator', 'Beast', 'Elementalist', 'Hero Mintyheart'],
 		damageClasses: DAMAGE_CLASSES,
 		cultivateForMaxBarrier: true,
 		restForDice: true,
@@ -1075,8 +1075,8 @@ for (const pt of [4, 5, 6]) {
 		maxBarrierTarget: pt,
 		pursueCorruption: true,
 		originFocus: false,
-		preCapClasses: ['Sharpshooter', 'Fighter', 'Elementalist', 'Beast', 'Cultivator'],
-		postCapClasses: ['Sharpshooter', 'Beast', 'Elementalist']
+		preCapClasses: ['Hero Ivern', 'Fighter', 'Elementalist', 'Beast', 'Cultivator'],
+		postCapClasses: ['Hero Ivern', 'Beast', 'Elementalist']
 	};
 }
 
@@ -1288,7 +1288,7 @@ function killProbabilityAfterTrigger(
 		// (Sharpshooter / Mystic ≥2) to still strike, and status ≤ 1 so we don't fall to Fallen.
 		if (incoming < player.maxBarrier) return 0;
 		const c = awakenedClassCounts(player);
-		const simultaneous = (c['Sharpshooter'] ?? 0) >= 1 || (c['Mystic'] ?? 0) >= 2;
+		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1 || (c['Mystic'] ?? 0) >= 2;
 		if (allowCorruptKill && simultaneous && (player.statusLevel ?? 0) <= 1) {
 			return firepowerFromClone(sim, player, hpTarget, catalog);
 		}
@@ -1421,7 +1421,7 @@ const CURSED_WANTED = 3; // corruption build: each awakened Cursed Spirit → +1
  */
 function hasSustain(player: BotPlayer): boolean {
 	const c = awakenedClassCounts(player);
-	return (c['Healer'] ?? 0) >= HEALER_WANTED || (c['Mystic'] ?? 0) >= SOUL_WEAVER_WANTED;
+	return (c['Hero Mintyheart'] ?? 0) >= HEALER_WANTED || (c['Mystic'] ?? 0) >= SOUL_WEAVER_WANTED;
 }
 
 /**
@@ -1456,7 +1456,7 @@ function canRestoreBarrierViaEconomy(player: BotPlayer): boolean {
 function hasArcaneSource(player: BotPlayer): boolean {
 	if (player.attackDice.some((d) => d.tier === 'arcane')) return true;
 	const c = awakenedClassCounts(player);
-	return (c['Huntress'] ?? 0) > 0 || (c['Corruptor'] ?? 0) > 0;
+	return (c['Tide Huntress'] ?? 0) > 0 || (c['Nhal'] ?? 0) > 0;
 }
 
 /** Climb-compressors the bot fishes the Abyss for: mitigation, attack-first,
@@ -1464,13 +1464,13 @@ function hasArcaneSource(player: BotPlayer): boolean {
 function hasClimbCompressor(player: BotPlayer): boolean {
 	const c = awakenedClassCounts(player);
 	return (
-		(c['Warden'] ?? 0) > 0 ||
-		(c['Titan'] ?? 0) > 0 ||
-		(c['Sentinel'] ?? 0) > 0 ||
-		(c['Monk'] ?? 0) > 0 ||
-		(c['Spellblade'] ?? 0) > 0 ||
+		(c['Tide Warden'] ?? 0) > 0 ||
+		(c['Caldera'] ?? 0) > 0 ||
+		(c['Twin Flame Keeper'] ?? 0) > 0 ||
+		(c['Mountain Monk'] ?? 0) > 0 ||
+		(c['Storm King'] ?? 0) > 0 ||
 		(c['Guardian'] ?? 0) > 0 ||
-		(c['Druid'] ?? 0) > 0
+		(c['Root Druid'] ?? 0) > 0
 	);
 }
 
@@ -1514,7 +1514,7 @@ function classNeedValue(
 				return c < CURSED_WANTED ? 8 : 3;
 			}
 			return 0;
-		case 'Sharpshooter':
+		case 'Hero Ivern':
 			// The corruption build's KEY enabler — "attack at the same time as the enemy" lets it
 			// kill through a corrupting hit (and +1 flat damage). Otherwise just a flat-damage class.
 			if (profile.pursueCorruption) return c < 1 ? 9 : 2;
@@ -1539,7 +1539,7 @@ function classNeedValue(
 			// owned-discount means a held set of 5 reads as 4 < 5 → still 8 → never culled mid-upgrade.)
 			return c < 5 ? 8 : 1;
 		}
-		case 'Healer':
+		case 'Hero Mintyheart':
 			// Sustain is a PREREQUISITE for the climb (restore barrier between fights instead of burning the
 			// scarce corruption budget), so the one Healer outranks even the flat-damage stack —
 			// never let a Beast displace it, or the build strands itself unable to restore barrier.
@@ -1548,21 +1548,21 @@ function classNeedValue(
 		case 'Mystic':
 			// Healer-less sustain. Hold off while still laying the dice foundation, then assemble
 			// the count-3 barrier restore. Worthless once a Healer already covers sustain.
-			if ((counts['Healer'] ?? 0) >= HEALER_WANTED || c >= SOUL_WEAVER_WANTED) return 0;
+			if ((counts['Hero Mintyheart'] ?? 0) >= HEALER_WANTED || c >= SOUL_WEAVER_WANTED) return 0;
 			return needDice ? 2 : 6;
-		case 'Monster Hunter':
+		case 'Hero Ironmane':
 			// ACTION ECONOMY: +1 Monster-Combat per round (fight TWICE per Abyss visit) → climbs the
 			// 8-rung ladder in roughly half the Abyss visits. One is plenty; barrier can't usually
 			// fuel more than two fights between heals anyway. A top recruit (cheap, cost-1 Hero).
 			return c < 1 ? 9 : 0;
-		case 'Nomad':
+		case 'Dawnborn':
 			// ACTION ECONOMY: +1 of EVERY location interaction per round → ~doubles build throughput
 			// (rest/cultivate/summon twice per visit). The single biggest build-compressor; worth the
 			// Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
 			return c < 1 ? 9 : 0;
-		case 'Warden':
-		case 'Titan':
-		case 'Monk':
+		case 'Tide Warden':
+		case 'Caldera':
+		case 'Mountain Monk':
 		case 'Guardian':
 			// CLIMB-COMPRESSORS — scalable/fixed combat mitigation.
 			// skip-a-corrupting-hit). Powerful (barrier survives two top-rung hits → far fewer restore-barrier
@@ -1571,21 +1571,21 @@ function classNeedValue(
 			// fished copy usually strands FACE-DOWN (un-awakable) and blocks re-fishing. Value moderate:
 			// kept if drawn alongside nothing better, never fished-for as a primary plan.
 			return c < 1 ? 5 : 1;
-		case 'Sentinel':
+		case 'Twin Flame Keeper':
 			// November 2026: may discard attack dice before the roll for +2 damage each. Bots do
 			// not resolve the choice card (they discard nothing), so this weight is not re-tuned.
 			return c < 1 ? 5 : 1;
-		case 'Paladin':
+		case 'Ash Paladin':
 			// +4 combat initiative and wins initiative ties (November 2026). The weight below was tuned
 			// for the old max-barrier restore text and is not re-tuned yet.
 			return needMaxBarrier ? (c < 1 ? 8 : 1) : 2;
-		case 'Spellblade':
+		case 'Storm King':
 			return c < 1 ? 8 : 1;
-		case 'Druid':
+		case 'Root Druid':
 			return needDice || needMaxBarrier ? (c < 1 ? 7 : 2) : 1;
-		case 'Summoner':
+		case 'Hollowbloom':
 			return c < 1 ? 7 : 2;
-		case 'Mage':
+		case 'Aureate Mage':
 			// BUILD-COMPRESSOR: trade a Rune → Enchanted die in the Awakening Phase — dice straight from
 			// the rune economy, bypassing the Fighter(add)→Elementalist(upgrade) two-stage grind.
 			// Only while the dice pool is still below cap.
@@ -1609,7 +1609,7 @@ function classNeedValue(
 			// damage and grinding it one summon/round while the boss sits there.
 			const coreShort =
 				(counts['Fighter'] ?? 0) < 2 ||
-				(!hasSustain(player) && (counts['Healer'] ?? 0) < HEALER_WANTED) ||
+				(!hasSustain(player) && (counts['Hero Mintyheart'] ?? 0) < HEALER_WANTED) ||
 				(hasUpgradable &&
 					(counts['Elementalist'] ?? 0) < (profile.elementalistTarget ?? ELEMENTALIST_WANTED));
 			if (coreShort && needDice) return 0;
@@ -1693,7 +1693,7 @@ function hasRestPayoff(
 	const counts = awakenedClassCounts(player);
 	const fighter = counts['Fighter'] ?? 0;
 	const elementalist = counts['Elementalist'] ?? 0;
-	const healer = counts['Healer'] ?? 0;
+	const healer = counts['Hero Mintyheart'] ?? 0;
 	const soulWeaver = counts['Mystic'] ?? 0;
 	const dice = player.attackDice;
 	const hasUpgradable = dice.some((d) => d.tier === 'basic' || d.tier === 'enchanted');
@@ -2096,7 +2096,7 @@ export function planMediumPhaseActions(
 							rp != null &&
 							(hasArcaneSource(rp) ||
 								rp.spirits.some(
-									(s) => (s.classes?.['Huntress'] ?? 0) > 0
+									(s) => (s.classes?.['Tide Huntress'] ?? 0) > 0
 								) ||
 								rp.spirits.some((s) => s.isFaceDown) ||
 								(rp.pendingDraw ?? false));
@@ -2234,7 +2234,7 @@ export function planMediumPhaseActions(
 				// Cursed/Soul-Weaver duals, and used-up Elementalists clog the boss-killing slots.
 				{
 					const dmgClasses = profile.damageClasses ?? [];
-					const keepers = new Set(['Healer', 'Monster Hunter']);
+					const keepers = new Set(['Hero Mintyheart', 'Hero Ironmane']);
 					let g2 = 0;
 					while (g2 < 8) {
 						g2 += 1;

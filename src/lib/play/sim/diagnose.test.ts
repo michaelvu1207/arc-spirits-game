@@ -187,8 +187,8 @@ describe.skipIf(!RUN_SIM)('diagnose solo stall', () => {
 		const catalog = await loadPlayCatalog();
 		const base = BOT_PROFILES['hard'];
 		const simClasses = {
-			preCapClasses: ['Sharpshooter', 'Fighter', 'Elementalist', 'Beast', 'Cultivator'],
-			postCapClasses: ['Sharpshooter', 'Beast', 'Elementalist'],
+			preCapClasses: ['Hero Ivern', 'Fighter', 'Elementalist', 'Beast', 'Cultivator'],
+			postCapClasses: ['Hero Ivern', 'Beast', 'Elementalist'],
 			originFocus: false
 		};
 		const profiles: Record<string, BotProfile> = {
@@ -232,7 +232,7 @@ describe.skipIf(!RUN_SIM)('diagnose solo stall', () => {
 			'– flat damage (no Beast)': {
 				...M,
 				damageClasses: [],
-				postCapClasses: ['Cultivator', 'Healer', 'Elementalist']
+				postCapClasses: ['Cultivator', 'Hero Mintyheart', 'Elementalist']
 			},
 			'– origin focus (trio left to luck)': { ...M, originFocus: false }
 		};
@@ -306,7 +306,7 @@ describe.skipIf(!RUN_SIM)('diagnose solo stall', () => {
 		}
 		// Per-class cost/bag reachability — Spirit World = cost 1-5, Arcane Abyss = cost 7-9.
 		console.log('\n--- key class reachability (cost → bag) ---');
-		for (const cls of ['Healer', 'Beast', 'Cultivator', 'Fighter', 'Elementalist', 'Sorcerer', 'Sharpshooter']) {
+		for (const cls of ['Hero Mintyheart', 'Beast', 'Cultivator', 'Fighter', 'Elementalist', 'The Argent Loom', 'Hero Ivern']) {
 			const costs = catalog.spirits.filter((s) => (s.classes?.[cls] ?? 0) > 0).map((s) => s.cost).sort((a, b) => a - b);
 			const sw = costs.filter((c) => c >= 1 && c <= 5).length;
 			const ab = costs.filter((c) => c >= 7 && c <= 9).length;

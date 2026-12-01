@@ -19,7 +19,7 @@ const gainRandomPower = (reason: string): ClassHandler => (ctx) => {
 	if (powers.length === 0) return;
 	const power = powers[nextInt(ctx.state.rng, powers.length)];
 	(ctx.player.powerInventory ??= []).push(power.id);
-	ctx.log.push(`Assassin: ${reason} — gained 1 random Power: ${power.name}.`);
+	ctx.log.push(`Moonrend: ${reason} — gained 1 random Power: ${power.name}.`);
 };
 
 const onMonsterDefeated = gainRandomPower('defeated a monster');
@@ -31,7 +31,7 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			if (!ctx.player.navigationPower) return;
 			ctx.player.combatDamageBonus += ASSASSIN_POWER_DAMAGE;
-			ctx.log.push(`Assassin: you used a Power this round — ${ASSASSIN_POWER_DAMAGE} more damage.`);
+			ctx.log.push(`Moonrend: you used a Power this round — ${ASSASSIN_POWER_DAMAGE} more damage.`);
 		}
 	},
 	{

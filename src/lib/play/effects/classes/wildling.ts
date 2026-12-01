@@ -14,7 +14,7 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			if (!ctx.combat?.killed || ctx.player.wildlingActionUsed) return;
 			ctx.player.wildlingActionUsed = true;
-			ctx.log.push('Wildling: defeated a monster — 1 extra battle action this round.');
+			ctx.log.push('Jungle Girl: defeated a monster — 1 extra battle action this round.');
 			runAction(ctx, { kind: 'extraAction', actionKey: 'combat', amount: 1 });
 		}
 	}

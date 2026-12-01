@@ -14,7 +14,7 @@ export function applyCorruptionEffects(
 	log?: string[],
 	_opts: { wasFallen?: boolean; catalog?: unknown } = {}
 ): void {
-	if (hasAwakenedClass(player, 'Cultist')) {
-		log?.push('Cultist: corrupted — no spirits are sacrificed.');
+	if (hasAwakenedClass(player, 'Moon Cultist')) {
+		log?.push('Moon Cultist: corrupted — no spirits are sacrificed.');
 	}
 }

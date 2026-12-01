@@ -14,31 +14,31 @@ const at = (where: string, patch: Partial<PrivatePlayerState> = {}) =>
 	makePlayer({ barrier: 6, maxBarrier: 6, navigationDestination: where, ...patch } as never);
 
 function table(blue: Partial<PrivatePlayerState>, green: Partial<PrivatePlayerState> = {}, greenAt = 'Water Region') {
-	const red = at('Fire Region', { spirits: [spirit(1, { Spellblade: 1 })] });
+	const red = at('Fire Region', { spirits: [spirit(1, { 'Storm King': 1 })] });
 	const state = makeState(red, { Blue: at('Fire Region', { playerColor: 'Blue', ...blue } as never), Green: at(greenAt, { playerColor: 'Green', ...green } as never) }, 5);
 	spellbladeBarrierFlip(state);
 	return { state, red, blue: state.players.Blue!, green: state.players.Green! };
 }
 
-describe('Spellblade: Barrier flip at Navigation Reveal', () => {
+describe('Storm King: Barrier flip at Navigation Reveal', () => {
 	it('flips 2 Barriers of every other player at the location; not the owner, not players elsewhere', () => {
 		const { red, blue, green } = table({});
 		expect(blue.barrier).toBe(4);
 		expect(blue.brokenBarrier).toBe(2);
 		expect(red.barrier).toBe(6);
 		expect(green.barrier).toBe(6);
-		expect(blue.lastAction?.log[0]).toBe("Red's Spellblade flipped 2 Barriers of yours at Navigation Reveal.");
-		expect(red.lastAction?.log[0]).toBe('Spellblade: flipped Barriers of Blue (2 Barriers).');
+		expect(blue.lastAction?.log[0]).toBe("Red's Storm King flipped 2 Barriers of yours at Navigation Reveal.");
+		expect(red.lastAction?.log[0]).toBe('Storm King: flipped Barriers of Blue (2 Barriers).');
 	});
 
 	it('cannot be reduced: Titan, Warden, Shieldbearer, Monk, Bastion and Relic Sentinel change nothing', () => {
 		const { blue } = table({
 			spirits: [
-				spirit(1, { Titan: 1 }),
-				spirit(2, { Warden: 1 }, { origins: { 'Water Region': 1 } }),
-				spirit(3, { Shieldbearer: 1 }),
-				spirit(4, { Monk: 1 }),
-				spirit(5, { Bastion: 1 }),
+				spirit(1, { 'Caldera': 1 }),
+				spirit(2, { 'Tide Warden': 1 }, { origins: { 'Water Region': 1 } }),
+				spirit(3, { 'Dawn Knight': 1 }),
+				spirit(4, { 'Mountain Monk': 1 }),
+				spirit(5, { 'Elk Guardian': 1 }),
 				spirit(6, { 'Relic Sentinel': 1 })
 			],
 			relicGuardMode: 'everyHit',
@@ -60,11 +60,11 @@ describe('Spellblade: Barrier flip at Navigation Reveal', () => {
 		expect(blue.statusLevel).toBe(1);
 		expect(blue.barrier).toBe(blue.maxBarrier);
 		expect(blue.lastAction?.log[0]).toContain('you are corrupted');
-		expect(red.lastAction?.log[0]).toBe('Spellblade: flipped Barriers of Blue (2 Barriers, corrupted).');
+		expect(red.lastAction?.log[0]).toBe('Storm King: flipped Barriers of Blue (2 Barriers, corrupted).');
 	});
 
 	it('a Spellblade that is not awake does nothing', () => {
-		const red = at('Fire Region', { spirits: [spirit(1, { Spellblade: 1 }, { faceDown: true })] });
+		const red = at('Fire Region', { spirits: [spirit(1, { 'Storm King': 1 }, { faceDown: true })] });
 		const state = makeState(red, { Blue: at('Fire Region', { playerColor: 'Blue' } as never) }, 5);
 		spellbladeBarrierFlip(state);
 		expect(state.players.Blue!.barrier).toBe(6);

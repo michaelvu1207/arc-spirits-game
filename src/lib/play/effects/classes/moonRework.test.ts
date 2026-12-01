@@ -50,13 +50,13 @@ function canAwaken(player: PrivatePlayerState, target: PlaySpirit) {
 	}).ok;
 }
 
-describe('Witch — "When you Cultivate, you may restore 4 Barrier of another player\'s monster. If you do, restore 4 Barrier."', () => {
+describe('Night Witch — "When you Cultivate, you may restore 4 Barrier of another player\'s monster. If you do, restore 4 Barrier."', () => {
 	const card = (hp: number, maxHp: number, name = 'Test Monster'): MonsterState =>
 		({ id: `m-${name}`, name, hp, maxHp, damage: 4, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as unknown as MonsterState;
 
 	/** Red (the Witch's owner) Cultivates; Blue and Green hold the given monster cards. */
 	function cultivate(red: Partial<PrivatePlayerState>, blueHand: MonsterState[], greenHand: MonsterState[] = []) {
-		const r = makePlayer({ barrier: 3, maxBarrier: 10, spirits: [spirit(1, { Witch: 1 })], ...red });
+		const r = makePlayer({ barrier: 3, maxBarrier: 10, spirits: [spirit(1, { 'Night Witch': 1 })], ...red });
 		const b = makePlayer({ playerColor: 'Blue', monsterHand: blueHand });
 		const g = makePlayer({ playerColor: 'Green', monsterHand: greenHand });
 		const state = makeState(r, { Blue: b, Green: g });
@@ -85,8 +85,8 @@ describe('Witch — "When you Cultivate, you may restore 4 Barrier of another pl
 		const log = answer(state, red, 'restore|Blue|0');
 		expect(blue.monsterHand![0].hp).toBe(7);
 		expect(red.barrier).toBe(7);
-		expect(log[0]).toBe("Witch: restored 4 Barrier of Blue's Hurt (7 of 9).");
-		expect(blue.lastAction?.log).toEqual(["Red's Witch restored 4 Barrier of your Hurt (7 of 9)."]);
+		expect(log[0]).toBe("Night Witch: restored 4 Barrier of Blue's Hurt (7 of 9).");
+		expect(blue.lastAction?.log).toEqual(["Red's Night Witch restored 4 Barrier of your Hurt (7 of 9)."]);
 	});
 
 	it('the monster never goes above its printed Barrier; the owner still restores 4', () => {
@@ -107,45 +107,45 @@ describe('Witch — "When you Cultivate, you may restore 4 Barrier of another pl
 		const none = cultivate({ monsterHand: [card(1, 9, 'Mine')] }, [card(9, 9, 'Whole')]);
 		expect(none.red.pendingDecisions).toEqual([]);
 		expect(none.red.barrier).toBe(3);
-		expect(none.log).toContain('Witch: no other player has a monster that lost Barrier — nothing to restore.');
+		expect(none.log).toContain('Night Witch: no other player has a monster that lost Barrier — nothing to restore.');
 		// The monster was whole again before the answer: nothing for the owner.
 		const late = cultivate({}, [card(3, 9, 'Hurt')]);
 		late.blue.monsterHand![0].hp = 9;
-		expect(answer(late.state, late.red, 'restore|Blue|0')).toEqual(["Witch: Blue's Hurt has all its Barrier — nothing is restored."]);
+		expect(answer(late.state, late.red, 'restore|Blue|0')).toEqual(["Night Witch: Blue's Hurt has all its Barrier — nothing is restored."]);
 		expect(late.red.barrier).toBe(3);
 	});
 
 	it('face-down Witch: no card', () => {
-		const down = cultivate({ spirits: [spirit(1, { Witch: 1 }, { faceDown: true })] }, [card(3, 9, 'Hurt')]);
+		const down = cultivate({ spirits: [spirit(1, { 'Night Witch': 1 }, { faceDown: true })] }, [card(3, 9, 'Hurt')]);
 		expect(down.red.pendingDecisions).toEqual([]);
 	});
 
 	it('nothing at Navigation Reveal and nothing in combat any more', () => {
 		const { state, red, blue } = pvp(
-			{ spirits: [spirit(1, { Witch: 1 })], attackDice: [die('r1', 'basic')] },
+			{ spirits: [spirit(1, { 'Night Witch': 1 })], attackDice: [die('r1', 'basic')] },
 			{ attackDice: [die('b1', 'basic'), die('b2', 'arcane')] }
 		);
 		applyTrigger(state, 'Red', 'onNavigate', []);
 		expect(red.pendingDecisions).toEqual([]);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
-		expect(combat.log.some((l) => l.startsWith('Witch:'))).toBe(false);
+		expect(combat.log.some((l) => l.startsWith('Night Witch:'))).toBe(false);
 		expect(blue.attackDice.map((d) => d.instanceId).sort()).toEqual(['b1', 'b2']);
 		expect(red.attackDice.map((d) => d.instanceId)).toEqual(['r1']);
 	});
 });
 
-describe('Cultist — "When you become Corrupted, you sacrifice no spirits."', () => {
+describe('Moon Cultist — "When you become Corrupted, you sacrifice no spirits."', () => {
 	it('a corruption: no sacrifice and no VP, whatever the count of corruptions', () => {
 		const player = makePlayer({
 			barrier: 1,
 			maxBarrier: 4,
-			spirits: [spirit(1, { Cultist: 1 }), spirit(2, {}), spirit(3, {})]
+			spirits: [spirit(1, { 'Moon Cultist': 1 }), spirit(2, {}), spirit(3, {})]
 		});
 		const log: string[] = [];
 		takeDamage(player, 2, { state: makeState(player), seat: 'Red' }, log);
 		expect(player.victoryPoints).toBe(0);
 		expect(player.pendingCorruptionDiscard ?? null).toBeNull();
-		expect(log).toContain('Cultist: corrupted — no spirits are sacrificed.');
+		expect(log).toContain('Moon Cultist: corrupted — no spirits are sacrificed.');
 		for (const count of [2, 3, 4, 6]) {
 			player.corruptionCount = count;
 			setCorruptionDiscardObligation(player);
@@ -154,14 +154,14 @@ describe('Cultist — "When you become Corrupted, you sacrifice no spirits."', (
 		expect(player.spirits).toHaveLength(3);
 	});
 	it('face-down Cultist: no VP and the full sacrifice', () => {
-		const player = makePlayer({ barrier: 1, maxBarrier: 4, spirits: [spirit(1, { Cultist: 1 }, { faceDown: true }), spirit(2, {})] });
+		const player = makePlayer({ barrier: 1, maxBarrier: 4, spirits: [spirit(1, { 'Moon Cultist': 1 }, { faceDown: true }), spirit(2, {})] });
 		takeDamage(player, 2, { state: makeState(player), seat: 'Red' }, []);
 		expect(player.victoryPoints).toBe(0);
 		expect(player.pendingCorruptionDiscard?.count).toBe(1);
 	});
 });
 
-describe('Acolyte — "When you deal damage to a player, reduce incoming damage by the same quantity."', () => {
+describe('Veiled Acolyte — "When you deal damage to a player, reduce incoming damage by the same quantity."', () => {
 	// The same seed with and without the Acolyte: it uses no random number, so both fights roll
 	// the same dice. Barrier 40 keeps both players far from corruption.
 	const dice = (prefix: string, tiers: AttackDie['tier'][]) => tiers.map((tier, i) => die(`${prefix}${i}`, tier));
@@ -173,7 +173,7 @@ describe('Acolyte — "When you deal damage to a player, reduce incoming damage 
 		const log = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']).log;
 		return { redLost: 40 - red.barrier, blueLost: 40 - blue.barrier, log };
 	}
-	const acolyte = [spirit(1, { Acolyte: 1 })];
+	const acolyte = [spirit(1, { 'Veiled Acolyte': 1 })];
 
 	it('the incoming damage is reduced by the damage the Acolyte\'s owner deals; its own damage lands in full', () => {
 		for (const [redTiers, blueTiers] of [
@@ -187,15 +187,15 @@ describe('Acolyte — "When you deal damage to a player, reduce incoming damage 
 			expect(withAcolyte.blueLost).toBe(plain.blueLost);
 			expect(withAcolyte.redLost).toBe(Math.max(0, plain.redLost - plain.blueLost));
 			expect(withAcolyte.log).toContain(
-				`Red Acolyte: deals ${plain.blueLost} damage — the incoming ${plain.redLost} is reduced to ${Math.max(0, plain.redLost - plain.blueLost)}.`
+				`Red Veiled Acolyte: deals ${plain.blueLost} damage — the incoming ${plain.redLost} is reduced to ${Math.max(0, plain.redLost - plain.blueLost)}.`
 			);
 		}
 	});
 	// Assassin: 5 more in a round when a Power is used. Titan: +6 damage.
 	it('deals less than it takes: only the difference lands', () => {
 		const { state, red } = pvp(
-			{ spirits: [spirit(1, { Acolyte: 1 }), spirit(2, { Assassin: 1 })], navigationPower: 'forest-bounty' },
-			{ spirits: [spirit(1, { Titan: 1 })], attackDice: [die('b1', 'basic')] }
+			{ spirits: [spirit(1, { 'Veiled Acolyte': 1 }), spirit(2, { 'Moonrend': 1 })], navigationPower: 'forest-bounty' },
+			{ spirits: [spirit(1, { 'Caldera': 1 })], attackDice: [die('b1', 'basic')] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		const blueDealt = combat.sides.find((s) => s.seat === 'Blue')!.damageDealt;
@@ -203,16 +203,16 @@ describe('Acolyte — "When you deal damage to a player, reduce incoming damage 
 		expect(redDealt).toBe(5);
 		expect(blueDealt).toBeGreaterThanOrEqual(6);
 		expect(red.barrier).toBe(10 - (blueDealt - 5));
-		expect(combat.log).toContain(`Red Acolyte: deals 5 damage — the incoming ${blueDealt} is reduced to ${blueDealt - 5}.`);
+		expect(combat.log).toContain(`Red Veiled Acolyte: deals 5 damage — the incoming ${blueDealt} is reduced to ${blueDealt - 5}.`);
 	});
 	it('deals no damage, or is face-down: the full damage lands; no Barrier is restored any more', () => {
 		const plain = fight([], [], ['exalted', 'exalted']);
 		const noDamage = fight(acolyte, [], ['exalted', 'exalted']);
 		expect(plain.redLost).toBeGreaterThan(0);
 		expect(noDamage.redLost).toBe(plain.redLost);
-		expect(noDamage.log.some((l) => l.includes('Acolyte'))).toBe(false);
+		expect(noDamage.log.some((l) => l.includes('Veiled Acolyte'))).toBe(false);
 		const plainDice = fight([], ['basic'], ['exalted', 'exalted']);
-		const down = fight([spirit(1, { Acolyte: 1 }, { faceDown: true })], ['basic'], ['exalted', 'exalted']);
+		const down = fight([spirit(1, { 'Veiled Acolyte': 1 }, { faceDown: true })], ['basic'], ['exalted', 'exalted']);
 		expect(down.redLost).toBe(plainDice.redLost);
 	});
 	it('against a monster nothing is reduced', () => {
@@ -272,7 +272,7 @@ describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen,
 
 	it('the old events do nothing: an attack, damage dealt and a corruption while Fallen set no flag', () => {
 		const held = SIX.map(([id], i) => faceDown(id, i + 2));
-		const hit = pvp({ statusLevel: 3, spirits: [spirit(1, { Titan: 1 }), ...held] }, { spirits: held });
+		const hit = pvp({ statusLevel: 3, spirits: [spirit(1, { 'Caldera': 1 }), ...held] }, { spirits: held });
 		resolveEncounterCombat(hit.state, undefined, ['Blue'], ['Red']);
 		expect(hit.red.awakenProgress).toEqual({});
 		expect(hit.blue.awakenProgress).toEqual({});

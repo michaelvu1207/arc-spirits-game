@@ -172,22 +172,22 @@ const ALL_CLASS_NAMES = CATALOG_CLASSES.map((c) => c.name);
  * stays declarative and is NOT listed here.)
  */
 const ENGINE_HANDLED_CLASSES = new Set<string>([
-	'Summoner',
+	'Hollowbloom',
 	'Cursed Spirit',
-	'King',
-	'Smith',
+	'Aurelion',
+	'Rune Smith',
 	'Mystic',
 	// November 2026 classes encoded in shared engine code (no trigger of their own):
-	'Trader', // matMatch.spendableMats — every rune pays as a wild rune
-	'Wildling', // actions.gainAttackDice — +1 Exalted die per gain
-	'Druid', // actions.gainAttackDice — +1 Exalted die per Exalted die gained (Nov 12)
-	'Prince', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
-	'Cultist', // types.setCorruptionDiscardObligation — 1 fewer sacrifice
-	'Acolyte', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
+	'Traveling Trader', // matMatch.spendableMats — every rune pays as a wild rune
+	'Jungle Girl', // actions.gainAttackDice — +1 Exalted die per gain
+	'Root Druid', // actions.gainAttackDice — +1 Exalted die per Exalted die gained (Nov 12)
+	'Cocky Fighter', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
+	'Moon Cultist', // types.setCorruptionDiscardObligation — 1 fewer sacrifice
+	'Veiled Acolyte', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
 	// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
-	'Herder',
+	'Yak Herder',
 	// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).
-	'Falconer'
+	'Eagle Keeper'
 ]);
 
 const ALL_SPIRITS = CATALOG_SPIRITS;
@@ -233,7 +233,7 @@ describe('Phase 7 — class coverage (every class is handled)', () => {
 		// engine-handled classes — Cursed Spirit's cleanup claim — are counted only
 		// in `engine`).
 		expect(declarative + handler + manual + engine).toBe(ALL_CLASS_NAMES.length);
-		expect(ALL_CLASS_NAMES.length).toBe(55);
+		expect(ALL_CLASS_NAMES.length).toBe(54);
 	});
 });
 

@@ -43,7 +43,6 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	// Mapped BY CLASS ID, so a saved spirit keeps the class row that the catalog gives it now.
 	'Abyss Summoner': 'Summoner',
 	'Relic Warden': 'Cleric',
-	'Tide Warden': 'Warden',
 	'Arcane Ascendant': 'Sorcerer',
 	Wayfarer: 'Nomad',
 	'Aegis Weaver': 'Paladin',
@@ -69,8 +68,65 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Golem: 'Herder',
 	Berserker: 'Ram',
 	// 2026-11-12: the Traveling Trader's class (Michael).
-	Wayfinder: 'Trader'
+	Wayfinder: 'Trader',
+
+	// 1 December 2026 (Michael: "for arcane spirits, we should officially remove the idea of class
+	// name being different than spirit name"; "heros should follow the same rule"): the class of an
+	// arcane spirit or a hero has the spirit's name. 'Tide Warden' was a class name until November
+	// (Tide Warden → Warden) and is the name again, so that entry is gone. Fairy is not here: it
+	// became three classes: the row that kept the class id is Fire Fairy (so the name alone reads
+	// as Fire Fairy), and a spirit's own class is resolved with the spirit, see {@link fairyClassFor}.
+	Fairy: 'Fire Fairy',
+	Acolyte: 'Veiled Acolyte',
+	'Arcane Alchemist': 'Hero Nyra',
+	Assassin: 'Moonrend',
+	Bastion: 'Elk Guardian',
+	'Battle Adept': 'Hero Zarek',
+	Captain: 'Hero Captain',
+	Chorus: 'Dawn Chorus',
+	Cleric: 'Solar Cleric',
+	Corruptor: 'Nhal',
+	Cultist: 'Moon Cultist',
+	Druid: 'Root Druid',
+	Falconer: 'Eagle Keeper',
+	Feral: 'Feral Beast',
+	Firetail: 'Fire Fox',
+	Gardener: 'Sunflower Maiden',
+	Healer: 'Hero Mintyheart',
+	Herder: 'Yak Herder',
+	Hunter: 'Snow Hunter',
+	Huntress: 'Tide Huntress',
+	King: 'Aurelion',
+	Mage: 'Aureate Mage',
+	Master: 'Old Master',
+	Monk: 'Mountain Monk',
+	'Monster Hunter': 'Hero Ironmane',
+	Nomad: 'Dawnborn',
+	Paladin: 'Ash Paladin',
+	Prince: 'Cocky Fighter',
+	Princess: 'Ocean Princess',
+	Queen: 'Vespera',
+	Ram: 'Mountain Goat',
+	Rider: 'Wolf Rider',
+	Salamander: 'Fire Salamander',
+	Sentinel: 'Twin Flame Keeper',
+	Sharpshooter: 'Hero Ivern',
+	Shieldbearer: 'Dawn Knight',
+	Smith: 'Rune Smith',
+	Sorcerer: 'The Argent Loom',
+	Spellblade: 'Storm King',
+	Summoner: 'Hollowbloom',
+	Titan: 'Caldera',
+	Trader: 'Traveling Trader',
+	Wanderer: 'Fox Wanderer',
+	Warden: 'Tide Warden',
+	Wildling: 'Jungle Girl',
+	Witch: 'Night Witch'
 };
+
+/** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that
+ *  still has one reads its name and plays it as a class with no ability. */
+export const REMOVED_CLASS_NAMES = ['Relic Envoy', 'Relic Sentinel', 'Woundreaver'] as const;
 
 export function currentClassName(name: string): string {
 	let current = name;
@@ -81,10 +137,51 @@ export function currentClassName(name: string): string {
 	return current;
 }
 
-export function currentClassCounts(counts: Record<string, number>): Record<string, number> {
+/**
+ * The three Fairy classes (1 December 2026, Michael: "three sep abilities for fairies"). Until
+ * then the three fairy spirits shared one class named Fairy; the rule is the same for all three.
+ */
+export const FAIRY_CLASS_NAMES = ['Fire Fairy', 'Forest Fairy', 'Water Fairy'] as const;
+
+/** Origin names as the engine and older catalogs wrote them (Fire Region, Floral Patch, …). */
+function fairyClassOfOrigin(origin: string): string | null {
+	if (/fire|cyber/i.test(origin)) return 'Fire Fairy';
+	if (/forest|floral/i.test(origin)) return 'Forest Fairy';
+	if (/water/i.test(origin)) return 'Water Fairy';
+	return null;
+}
+
+/** How many Fairy classes these counts hold (the three names together). */
+export function fairyCount(classes: Record<string, number> | null | undefined): number {
+	let total = 0;
+	for (const name of FAIRY_CLASS_NAMES) total += classes?.[name] ?? 0;
+	return total;
+}
+
+/**
+ * Today's name for the old shared class "Fairy" on one spirit: the spirit's own name when it is
+ * a fairy, else the fairy of its origin, else Fire Fairy (the row that kept the old class id).
+ */
+export function fairyClassFor(spirit?: { name?: string | null; origins?: Record<string, number> | null }): string {
+	const own = FAIRY_CLASS_NAMES.find((name) => name === spirit?.name);
+	if (own) return own;
+	for (const origin of Object.keys(spirit?.origins ?? {})) {
+		const byOrigin = fairyClassOfOrigin(origin);
+		if (byOrigin) return byOrigin;
+	}
+	return 'Fire Fairy';
+}
+
+/** `spirit` (name and origins) is only needed to resolve the old shared class "Fairy". */
+export function currentClassCounts(
+	counts: Record<string, number>,
+	spirit?: { name?: string | null; origins?: Record<string, number> | null }
+): Record<string, number> {
 	const result: Record<string, number> = {};
 	for (const [name, count] of Object.entries(counts)) {
-		const current = currentClassName(name);
+		// the old shared class, under its own name or an earlier one (Origin Channeler)
+		const sharedFairy = name === 'Fairy' || LEGACY_CLASS_NAMES[name] === 'Fairy';
+		const current = sharedFairy ? fairyClassFor(spirit) : currentClassName(name);
 		result[current] = (result[current] ?? 0) + count;
 	}
 	return result;

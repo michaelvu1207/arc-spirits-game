@@ -111,7 +111,7 @@ function infiltratorSwapCommands(
 	if (!me || state.phase !== 'location') return [];
 	if (
 		!(me.spirits ?? []).some(
-			(spirit) => !spirit.isFaceDown && (spirit.classes?.['Ram'] ?? 0) > 0
+			(spirit) => !spirit.isFaceDown && (spirit.classes?.['Mountain Goat'] ?? 0) > 0
 		)
 	) {
 		return [];

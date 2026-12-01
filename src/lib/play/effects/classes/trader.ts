@@ -34,7 +34,7 @@ export const ability: ClassAbility[] = [
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
 				kind: TRADER_KIND,
-				sourceLabel: 'Trader',
+				sourceLabel: 'Traveling Trader',
 				prompt: `In the Awakening Phase, you may discard 1 Rune to gain ${TRADER_MAX_BARRIER} Max Barrier or ${TRADER_BASIC_DICE} Basic Attack Dice.`,
 				options: [
 					{ id: 'keep', label: 'Keep my runes' },
@@ -58,11 +58,11 @@ export const decisions: ClassDecisions = {
 		if (what !== 'barrier' && what !== 'dice') return;
 		const slot = ctx.player.mats.find((s) => isRune(s) && (s.name ?? 'Rune') === name);
 		if (!slot) {
-			ctx.log.push(`Trader: no ${name} to discard.`);
+			ctx.log.push(`Traveling Trader: no ${name} to discard.`);
 			return;
 		}
 		slot.hasRune = false;
-		ctx.log.push(`Trader: discarded 1 ${name}.`);
+		ctx.log.push(`Traveling Trader: discarded 1 ${name}.`);
 		if (what === 'barrier') runAction(ctx, { kind: 'gainMaxBarrier', amount: TRADER_MAX_BARRIER });
 		else runAction(ctx, { kind: 'gainAttackDice', tier: 'basic', amount: TRADER_BASIC_DICE });
 	}

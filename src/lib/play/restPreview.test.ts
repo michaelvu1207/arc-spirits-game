@@ -104,7 +104,7 @@ describe('restPreview matches a real Rest', () => {
 	});
 
 	it('Healer at 10 Max Barrier: the opt-in extra matches accepting the decision', () => {
-		const overrides = { barrier: 1, maxBarrier: 10, spirits: [spirit(1, { Healer: 1 })] };
+		const overrides = { barrier: 1, maxBarrier: 10, spirits: [spirit(1, { 'Hero Mintyheart': 1 })] };
 		const preview = restPreview(makePlayer(overrides));
 		const p = makePlayer(overrides);
 		const s = state(p);
@@ -119,7 +119,7 @@ describe('restPreview matches a real Rest', () => {
 	});
 
 	it('Healer below 10 Max Barrier, or face down: no extra', () => {
-		expect(restPreview(makePlayer({ barrier: 1, maxBarrier: 9, spirits: [spirit(1, { Healer: 1 })] })).optionalExtra).toBe(0);
-		expect(restPreview(makePlayer({ barrier: 1, maxBarrier: 10, spirits: [spirit(1, { Healer: 1 }, true)] })).optionalExtra).toBe(0);
+		expect(restPreview(makePlayer({ barrier: 1, maxBarrier: 9, spirits: [spirit(1, { 'Hero Mintyheart': 1 })] })).optionalExtra).toBe(0);
+		expect(restPreview(makePlayer({ barrier: 1, maxBarrier: 10, spirits: [spirit(1, { 'Hero Mintyheart': 1 }, true)] })).optionalExtra).toBe(0);
 	});
 });

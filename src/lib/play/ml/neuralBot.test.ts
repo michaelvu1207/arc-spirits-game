@@ -142,23 +142,23 @@ describe('neural value action scoring', () => {
 			spirits: [
 				{
 					id: 'world-ender-a',
-					name: 'Queen',
+					name: 'Vespera',
 					cost: 9,
-					classes: { 'Queen': 1 },
+					classes: { 'Vespera': 1 },
 					origins: {}
 				},
 				{
 					id: 'golden-ruler-b',
-					name: 'King',
+					name: 'Aurelion',
 					cost: 9,
-					classes: { 'King': 1 },
+					classes: { 'Aurelion': 1 },
 					origins: {}
 				}
 			]
 		};
 		state.players.Red!.handDraws = [
-			{ guid: 'draw-a', id: 'world-ender-a', name: 'Queen', cost: 9 },
-			{ guid: 'draw-b', id: 'golden-ruler-b', name: 'King', cost: 9 }
+			{ guid: 'draw-a', id: 'world-ender-a', name: 'Vespera', cost: 9 },
+			{ guid: 'draw-b', id: 'golden-ruler-b', name: 'Aurelion', cost: 9 }
 		];
 
 		const ender = encodeAction(
@@ -188,9 +188,9 @@ describe('neural value action scoring', () => {
 			{
 				slotIndex: 6,
 				id: 'dark-fighter',
-				name: 'Assassin',
+				name: 'Moonrend',
 				cost: 4,
-				classes: { 'Assassin': 1 },
+				classes: { 'Moonrend': 1 },
 				origins: {},
 				isFaceDown: true
 			}
@@ -205,7 +205,7 @@ describe('neural value action scoring', () => {
 		state.players.Red!.awakenOffers = [
 			{
 				slotIndex: 6,
-				spiritName: 'Assassin',
+				spiritName: 'Moonrend',
 				requirement: 'Discard 4 Attack Dice',
 				discardCount: 4,
 				requiresSelection: true,
@@ -586,7 +586,7 @@ describe('neural value action scoring', () => {
 				id: 'arc-fighter',
 				name: 'Arc Fighter',
 				cost: 2,
-				classes: { 'Arcane Alchemist': 1, Fighter: 1 },
+				classes: { 'Hero Nyra': 1, Fighter: 1 },
 				origins: {},
 				isFaceDown: false
 			}

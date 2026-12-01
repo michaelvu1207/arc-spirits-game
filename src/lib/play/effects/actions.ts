@@ -46,14 +46,14 @@ export function gainSpiritAugments(
 	if (augments.length === 0) return 0;
 	player.unplacedAugments ??= [];
 	player.unplacedAugments.push(...augments);
-	if (!hasAwakenedClass(player, 'Smith')) return 0;
+	if (!hasAwakenedClass(player, 'Rune Smith')) return 0;
 	for (let i = 0; i < augments.length; i += 1) {
 		player.unplacedAugments.push({ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' });
 	}
 	log?.push(
 		augments.length === 1
-			? 'Smith: gained 1 more Spirit Augment of your choice (you may discard it).'
-			: `Smith: gained ${augments.length} more Spirit Augments of your choice (you may discard them).`
+			? 'Rune Smith: gained 1 more Spirit Augment of your choice (you may discard it).'
+			: `Rune Smith: gained ${augments.length} more Spirit Augments of your choice (you may discard them).`
 	);
 	return augments.length;
 }
@@ -184,13 +184,13 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 				// not cause this ability again." One more Exalted die for each Exalted die gained above
 				// within the cap, taken automatically. Druid dice are pushed directly, so they do not
 				// trigger Druid again.
-				if (exaltedGained > 0 && hasAwakenedClass(player, 'Druid')) {
+				if (exaltedGained > 0 && hasAwakenedClass(player, 'Root Druid')) {
 					let extra = 0;
 					for (let i = 0; i < exaltedGained && player.attackDice.length < cap; i += 1) {
 						player.attackDice.push({ instanceId: nextId(state.rng, 'die'), tier: 'exalted' });
 						extra += 1;
 					}
-					if (extra > 0) log.push(`Druid: gained ${extra} more exalted attack dice.`);
+					if (extra > 0) log.push(`Root Druid: gained ${extra} more exalted attack dice.`);
 				}
 			}
 			else log.push(`Attack-dice pool is already at the cap (${cap}).`);

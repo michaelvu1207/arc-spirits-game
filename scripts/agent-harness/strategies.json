@@ -10,32 +10,32 @@
 		{
 			"id": "fire",
 			"name": "Fire: Initiative and damage",
-			"text": "Collect Fire Region spirits and build high Initiative and combat damage (Paladin, Prince, Firetail, Salamander, Fighter, Elementalist), then win by striking first and defeating monsters at the Arcane Abyss for VP."
+			"text": "Collect Fire Region spirits and build high Initiative and combat damage (Ash Paladin, Cocky Fighter, Fire Fox, Fire Salamander, Fighter, Elementalist), then win by striking first and defeating monsters at the Arcane Abyss for VP."
 		},
 		{
 			"id": "water",
 			"name": "Water: Awakening and purity",
-			"text": "Collect Water Region spirits and awaken them quickly (Huntress, Princess, Fairy), and stay Pure by avoiding hits that would corrupt you."
+			"text": "Collect Water Region spirits and awaken them quickly (Tide Huntress, Ocean Princess, Water Fairy), and stay Pure by avoiding hits that would corrupt you."
 		},
 		{
 			"id": "sun",
 			"name": "Sun: Purity and Barrier",
-			"text": "Collect Sun spirits and save Any Rune to awaken them (3 each), stay Pure, and keep your Barrier and Max Barrier high (Shieldbearer, Chorus, Cleric, Gardener) while King scores VP each round."
+			"text": "Collect Sun spirits and save Any Rune to awaken them (3 each), stay Pure, and keep your Barrier and Max Barrier high (Dawn Knight, Dawn Chorus, Solar Cleric, Sunflower Maiden) while Aurelion scores VP each round."
 		},
 		{
 			"id": "forest",
 			"name": "Forest: Barrier and dice count",
-			"text": "Collect Forest Region spirits to protect and grow your Barrier (Master, Bastion) and the number of your attack dice (Fighter, Wildling, Wanderer, Druid), then fight monsters with many dice."
+			"text": "Collect Forest Region spirits to protect and grow your Barrier (Old Master, Elk Guardian) and the number of your attack dice (Fighter, Jungle Girl, Fox Wanderer, Root Druid), then fight monsters with many dice."
 		},
 		{
 			"id": "mountain",
 			"name": "Mountain: Augments",
-			"text": "Collect Mountain Region spirits and gather many Spirit Augments (Falconer, Ram, Smith), and place them to reach strong class breakpoints quickly."
+			"text": "Collect Mountain Region spirits and gather many Spirit Augments (Eagle Keeper, Mountain Goat, Rune Smith), and place them to reach strong class breakpoints quickly."
 		},
 		{
 			"id": "moon",
 			"name": "Moon: Corruption and Initiative",
-			"text": "Collect Moon spirits and use corruption on purpose: become Fallen, then use Initiative and Moon classes (Assassin, Witch, Acolyte, Cultist, Queen) to strike first and score VP."
+			"text": "Collect Moon spirits and use corruption on purpose: become Fallen, then use Initiative and Moon classes (Moonrend, Night Witch, Veiled Acolyte, Moon Cultist, Vespera) to strike first and score VP."
 		},
 		{
 			"id": "fire-dice",
@@ -50,7 +50,7 @@
 		{
 			"id": "barrier-hunter",
 			"name": "Max Barrier and Difficulty 3 hunting",
-			"text": "Build your Max Barrier toward 10 (Cultivate with Cultivator or Master spirits, Rider at the Mountain Region), then hunt Difficulty 3 monsters at the Arcane Abyss for VP."
+			"text": "Build your Max Barrier toward 10 (Cultivate with Cultivator spirits or Old Master, Wolf Rider at the Mountain Region), then hunt Difficulty 3 monsters at the Arcane Abyss for VP."
 		}
 	]
 }

@@ -49,16 +49,16 @@ export const decisions: ClassDecisions = {
 		const list = ctx.player.spiritAugmentAttachments ?? [];
 		const index = list.findIndex((a) => a.spiritSlotIndex === Number(match[1]) && a.runeId === match[2] && (a.classId || a.className));
 		if (index < 0) {
-			ctx.log.push('Arcane Alchemist: that augment is no longer there.');
+			ctx.log.push('Hero Nyra: that augment is no longer there.');
 			return;
 		}
 		if (ctx.player.alchemistConvertedRound != null && ctx.player.alchemistConvertedRound === ctx.state.round) {
-			ctx.log.push('Arcane Alchemist: already converted an augment this round.');
+			ctx.log.push('Hero Nyra: already converted an augment this round.');
 			return;
 		}
 		ctx.player.alchemistConvertedRound = ctx.state.round;
 		const [removed] = list.splice(index, 1);
-		ctx.log.push(`Arcane Alchemist: converted the ${removed.className ?? removed.name ?? 'Spirit'} augment into 1 Arcane Attack Dice.`);
+		ctx.log.push(`Hero Nyra: converted the ${removed.className ?? removed.name ?? 'Spirit'} augment into 1 Arcane Attack Dice.`);
 		runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: 1 });
 	}
 };

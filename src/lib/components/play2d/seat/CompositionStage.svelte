@@ -246,7 +246,7 @@
 				? ` (Barrier is full; Rest restores ${rest.base} at this status)`
 				: ` (capped at Max Barrier; ${rest.base} at this status)`;
 		}
-		if (rest.optionalExtra > 0) text += `, and Healer may restore ${rest.optionalExtra} more`;
+		if (rest.optionalExtra > 0) text += `, and Hero Mintyheart may restore ${rest.optionalExtra} more`;
 		return text;
 	});
 
