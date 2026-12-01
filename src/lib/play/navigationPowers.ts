@@ -171,13 +171,13 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'forest-bounty-2',
 		group: 'niche',
 		name: 'Forest Bounty',
-		text: 'If you travel to the Forest Region this round, gain 2 Spirit Augments of your choice, and this round each of your Spirits may hold a second augment.'
+		text: 'If you travel to the Forest Region this round, gain 2 Spirit Augments of your choice.'
 	},
 	{
 		id: 'mountain-bastion-2',
 		group: 'niche',
 		name: 'Mountain Bastion',
-		text: 'If you travel to the Mountain Region this round, gain 3 Max Barrier and restore all your Barrier. Gain 1 VP for each Max Barrier you could not gain because of the cap of 10.'
+		text: 'If you travel to the Mountain Region this round, gain 3 Max Barrier and restore all your Barrier.'
 	},
 	{
 		id: 'tidal-calling',
@@ -204,12 +204,6 @@ export const NAVIGATION_POWERS_V2 = [
 		text: 'When destinations are revealed, upgrade your Attack Dice 5 times. Each upgrade moves your lowest basic or enchanted die up one tier (basic → enchanted → exalted).'
 	},
 	{
-		id: 'dark-bargain',
-		group: 'niche',
-		name: 'Dark Bargain',
-		text: 'The first time you are Corrupted this round, gain 3 VP.'
-	},
-	{
 		id: 'soul-ward',
 		group: 'niche',
 		name: 'Soul Ward',
@@ -229,9 +223,26 @@ export const NAVIGATION_POWERS_V2 = [
 	}
 ] as const;
 
+/**
+ * Powers that left the game (Michael, 2026-11-30: "remove dark bargain"). They are not in the
+ * pool, so nobody can gain one. The id stays known so that a copy a player already holds in a
+ * running game still has its name, its text and its effect.
+ */
+export const RETIRED_NAVIGATION_POWERS = [
+	{
+		id: 'dark-bargain',
+		group: 'niche',
+		name: 'Dark Bargain',
+		text: 'The first time you are Corrupted this round, gain 3 VP.'
+	}
+] as const;
+
 type V2Entry = (typeof NAVIGATION_POWERS_V2)[number];
 type V2OnlyId = Extract<V2Entry, { name: string }>['id'];
-export type NavigationPowerId = (typeof NAVIGATION_POWERS)[number]['id'] | V2OnlyId;
+export type NavigationPowerId =
+	| (typeof NAVIGATION_POWERS)[number]['id']
+	| V2OnlyId
+	| (typeof RETIRED_NAVIGATION_POWERS)[number]['id'];
 export type NavigationPowerGroup = 'general' | 'niche';
 export interface NavigationPowerDef {
 	id: NavigationPowerId;
@@ -247,7 +258,8 @@ const V2_DEFS: NavigationPowerDef[] = NAVIGATION_POWERS_V2.map((entry) => {
 });
 const ALL_DEFS: NavigationPowerDef[] = [
 	...NAVIGATION_POWERS,
-	...V2_DEFS.filter((def) => !NAVIGATION_POWERS.some((power) => power.id === def.id))
+	...V2_DEFS.filter((def) => !NAVIGATION_POWERS.some((power) => power.id === def.id)),
+	...RETIRED_NAVIGATION_POWERS.map((entry) => ({ ...entry }))
 ];
 
 /** The Powers in play: the 2026-11-13 set, in the wording of the rules. */

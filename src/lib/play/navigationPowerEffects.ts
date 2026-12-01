@@ -149,14 +149,18 @@ function augmentOffer(
 	state: PublicGameState,
 	seat: SeatColor,
 	id: NavigationPowerId,
-	remaining: number
+	remaining: number,
+	catalog: PlayCatalog
 ) {
+	// Only the augment classes the catalog has: a choice that is offered is never refused.
+	const classes = SPIRIT_AUGMENT_CLASSES.filter((name) => catalog.classes.some((c) => c.name === name));
+	if (classes.length === 0) return;
 	offer(
 		state,
 		seat,
 		id,
 		'augment',
-		SPIRIT_AUGMENT_CLASSES.map((name) => ({ id: name, label: `Gain ${name} Augment` })),
+		classes.map((name) => ({ id: name, label: `Gain ${name} Augment` })),
 		{ remaining }
 	);
 }
@@ -317,7 +321,7 @@ export function resolveNavigationPowerReveal(
 					acceptOffer(state, seat, id, 'defeat-monster');
 				break;
 			case 'forest-bounty':
-				if (evilPresent && region(destination) === 'forest') augmentOffer(state, seat, id, 3);
+				if (evilPresent && region(destination) === 'forest') augmentOffer(state, seat, id, 3, catalog);
 				break;
 			case 'mountain-bastion':
 				if (evilPresent && region(destination) === 'mountain')
@@ -378,15 +382,11 @@ export function resolveNavigationPowerReveal(
 			}
 			case 'mountain-bastion-2':
 				if (region(destination) === 'mountain') {
-					const over = Math.max(0, p.maxBarrier + 3 - 10);
+					// No VP for Max Barrier above the cap of 10 (Michael, 2026-11-30).
+					const before = p.maxBarrier;
 					effect(state, seat, catalog, { kind: 'gainMaxBarrier', amount: 3 });
 					effect(state, seat, catalog, { kind: 'restoreBarrier', amount: p.maxBarrier });
-					p.victoryPoints += over;
-					logEffect(
-						p,
-						id,
-						`gained ${3 - over} Max Barrier, restored all Barrier${over ? ` and gained ${over} VP` : ''}.`
-					);
+					logEffect(p, id, `gained ${p.maxBarrier - before} Max Barrier, restored all Barrier.`);
 				}
 				break;
 			case 'tempered-dice': {
@@ -410,7 +410,7 @@ export function resolveNavigationPowerReveal(
 				}
 				break;
 			case 'forest-bounty-2':
-				if (region(destination) === 'forest') augmentOffer(state, seat, id, 2);
+				if (region(destination) === 'forest') augmentOffer(state, seat, id, 2, catalog);
 				break;
 			case 'abyssal-execution-2':
 				if (destination === 'Arcane Abyss') {
@@ -657,7 +657,7 @@ export function resolveNavigationPowerChoice(
 				{ runeId: `power-augment:${classRow.id}`, name: `${optionId} Augment`, classId: classRow.id }
 			]);
 			if (Number(entry.data?.remaining) > 1)
-				augmentOffer(state, seat, id, Number(entry.data?.remaining) - 1);
+				augmentOffer(state, seat, id, Number(entry.data?.remaining) - 1, catalog);
 			break;
 		}
 		case 'bastion':

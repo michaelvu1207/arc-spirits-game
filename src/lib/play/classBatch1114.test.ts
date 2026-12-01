@@ -199,63 +199,132 @@ function afterKill(catalog: PlayCatalog, falconer: 'spirit' | 'none' = 'spirit',
 	expect(s.players.Red!.pendingReward?.monsterName).toBe(target === 'permanent' ? 'Abyss Lurker' : 'Deck Monster');
 	return s;
 }
-const card = (s: PublicGameState) => s.players.Red!.pendingDecisions.find((d) => d.kind === 'falconerDouble');
-
-describe('falconerDoubleKill: "On your next monster kill you may gain double the rewards, except Victory Points. Then discard this spirit."', () => {
+describe('Falconer (Eagle Keeper): "When you navigate to a region, gain 1 rune of that region."', () => {
 	const CAT = falconerCatalog();
+	const navigate = (destination: string, faceDown = false) => {
+		const p = makePlayer({ navigationDestination: destination as never, spirits: [spirit(1, { Falconer: 1 }, { faceDown })] });
+		const log: string[] = [];
+		applyTrigger(makeState(p), 'Red', 'onNavigate', log, { catalog: frozen });
+		return { runes: p.mats.filter((m) => m.hasRune).map((m) => m.name), log };
+	};
 
-	it('yes: every reward of the card twice except Victory Points, and the Falconer spirit is discarded', () => {
+	it('a rune of the region it navigates to: Forest, Mountain, Water, Fire', () => {
+		expect(navigate('Forest Region').runes).toEqual(['Forest Rune']);
+		expect(navigate('Mountain Region').runes).toEqual(['Mountain Rune']);
+		expect(navigate('Water Region').runes).toEqual(['Water Rune']);
+		expect(navigate('Fire Region').runes).toEqual(['Fire Rune']);
+		expect(navigate('Fire Region').log).toEqual(['Falconer: navigated to the Fire Region — gained 1 Fire Rune.']);
+	});
+
+	it('nothing at the Arcane Abyss, and nothing while face-down', () => {
+		expect(navigate('Arcane Abyss').runes).toEqual([]);
+		expect(navigate('Forest Region', true).runes).toEqual([]);
+	});
+
+	it('the old rule is gone: a monster kill gives the usual rewards, no card, and the spirit stays', () => {
 		let s = afterKill(CAT, 'spirit', 'deck');
-		const c = card(s)!;
-		expect(c.options.map((o) => o.id)).toEqual(['yes', 'no']);
-		expect(c.options[0].label).toContain('except Victory Points');
+		expect(s.players.Red!.pendingDecisions).toEqual([]);
+		expect(s.players.Red!.pendingReward?.rewardTrack).toEqual([VP, ABYSS_SUMMON]);
 		const vp = s.players.Red!.victoryPoints;
-		s = ok(s, CAT, ACTORS.Red, { type: 'resolveDecision', decisionId: c.id, optionId: 'yes' });
-		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
-		expect(s.players.Red!.pendingReward?.rewardTrack).toEqual([VP, ABYSS_SUMMON, ABYSS_SUMMON]);
-		expect(s.players.Red!.pendingReward?.chooseAmount).toBe(3);
-		s = ok(s, CAT, ACTORS.Red, { type: 'resolveMonsterReward', picks: [] });
-		expect(s.players.Red!.victoryPoints).toBe(vp + 1);
-		expect(card(s)).toBeUndefined();
-	});
-
-	it('yes on the permanent monster: the one chosen reward is paid twice, but Victory Points once', () => {
-		let s = afterKill(CAT);
-		expect(s.players.Red!.pendingReward).toMatchObject({ rewardTrack: [VP, ABYSS_SUMMON], chooseAmount: 1, chooseOne: true });
-		const vp = s.players.Red!.victoryPoints;
-		s = ok(s, CAT, ACTORS.Red, { type: 'resolveDecision', decisionId: card(s)!.id, optionId: 'yes' });
-		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
-		expect(s.players.Red!.pendingReward).toMatchObject({ rewardTrack: [VP, ABYSS_SUMMON], chooseAmount: 1, doubled: true });
-		s = ok(s, CAT, ACTORS.Red, { type: 'resolveMonsterReward', picks: [0] });
-		expect(s.players.Red!.victoryPoints).toBe(vp + 1);
-	});
-
-	it('no: the usual rewards, the spirit stays, and the next kill asks again', () => {
-		let s = afterKill(CAT);
-		const vp = s.players.Red!.victoryPoints;
-		s = ok(s, CAT, ACTORS.Red, { type: 'resolveDecision', decisionId: card(s)!.id, optionId: 'no' });
 		s = ok(s, CAT, ACTORS.Red, { type: 'resolveMonsterReward', picks: [] });
 		expect(s.players.Red!.victoryPoints).toBe(vp + 1);
 		expect(s.players.Red!.spirits.map((x) => x.name)).toContain('Eagle Keeper');
-	});
-
-	it('claiming without an answer: usual rewards, the card is gone, the spirit stays', () => {
-		let s = afterKill(CAT);
-		const vp = s.players.Red!.victoryPoints;
-		s = ok(s, CAT, ACTORS.Red, { type: 'resolveMonsterReward', picks: [] });
-		expect(s.players.Red!.victoryPoints).toBe(vp + 1);
-		expect(card(s)).toBeUndefined();
-		expect(s.players.Red!.spirits.map((x) => x.name)).toContain('Eagle Keeper');
-	});
-
-	it('no card without a Falconer spirit', () => {
-		expect(card(afterKill(CAT, 'none'))).toBeUndefined();
 	});
 
 	it('no augments when the Falconer awakens', () => {
 		const p = makePlayer({ spirits: [spirit(1, { Falconer: 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
 		expect((p.unplacedAugments ?? []).length).toBe(0);
+	});
+});
+
+describe('Prince (Cocky Fighter): "After a combat in which you defeat an enemy, discard this spirit."', () => {
+	const CAT = falconerCatalog();
+	const prince = (faceDown = false) => ({ slotIndex: 1, id: 'cocky', name: 'Cocky Fighter', cost: 7, classes: { Prince: 1 }, origins: {}, isFaceDown: faceDown });
+	const other = { slotIndex: 2, id: 'other', name: 'Other', cost: 3, classes: {}, origins: {}, isFaceDown: false };
+
+	/** Both seats at the Arcane Abyss in the Location phase; Red holds the Prince and a monster card with `barrier`. */
+	function monsterFight(barrier: number, faceDown = false) {
+		const catalog: PlayCatalog = { ...CAT, monsters: CAT.monsters!.map((m) => ({ ...m, barrier })) };
+		let s = createLobbyState({ roomCode: 'COCK', guardianNames: ['Myrtle', 'Nyra'] });
+		s = ok(s, catalog, { ...HOST, seatColor: null }, { type: 'claimSeat', seatColor: 'Red' });
+		s = ok(s, catalog, { ...ACTORS.Blue, seatColor: null }, { type: 'claimSeat', seatColor: 'Blue' });
+		s = ok(s, catalog, ACTORS.Red, { type: 'selectGuardian', guardianName: 'Myrtle' });
+		s = ok(s, catalog, ACTORS.Blue, { type: 'selectGuardian', guardianName: 'Nyra' });
+		s = ok(s, catalog, ACTORS.Red, { type: 'startGame', seed: 3 });
+		for (const seat of ['Red', 'Blue'] as const)
+			s = ok(s, catalog, ACTORS[seat], { type: 'lockNavigation', destination: 'Arcane Abyss' });
+		if (s.phase !== 'location') s = ok(s, catalog, ACTORS.Red, { type: 'forceAdvancePhase' });
+		const red = s.players.Red!;
+		red.spirits = [prince(faceDown), other];
+		red.barrier = 10;
+		red.maxBarrier = 10;
+		red.attackDice = [];
+		s = ok(s, catalog, ACTORS.Red, { type: 'drawMonsterCards', difficulty: 1 });
+		s = ok(s, catalog, ACTORS.Red, { type: 'keepMonsterCard', index: 0 });
+		return ok(s, catalog, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
+	}
+
+	it('defeats the monster (5 damage, no dice): the Prince spirit is discarded after the combat', () => {
+		const s = monsterFight(5);
+		expect(s.combats.at(-1)!.killed).toBe(true);
+		expect(s.combats.at(-1)!.sides[0].damageDealt).toBe(5);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
+		expect(s.combats.at(-1)!.log).toContain('Red Prince: defeated an enemy — Cocky Fighter is discarded.');
+	});
+
+	it('does not defeat the monster: the spirit stays', () => {
+		const s = monsterFight(9);
+		expect(s.combats.at(-1)!.killed).toBe(false);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Cocky Fighter', 'Other']);
+	});
+
+	it('face-down: no damage and no discard', () => {
+		const s = monsterFight(5, true);
+		expect(s.combats.at(-1)!.killed).toBe(false);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Cocky Fighter', 'Other']);
+	});
+
+	/** Fallen Red (the Prince's owner) attacks Good Blue, who has `blueBarrier` Barrier, at the Forest Region. */
+	function playerFight(blueBarrier: number) {
+		let s = createLobbyState({ roomCode: 'COCP', guardianNames: ['Myrtle', 'Nyra'] });
+		s = ok(s, CAT, { ...HOST, seatColor: null }, { type: 'claimSeat', seatColor: 'Red' });
+		s = ok(s, CAT, { ...ACTORS.Blue, seatColor: null }, { type: 'claimSeat', seatColor: 'Blue' });
+		s = ok(s, CAT, ACTORS.Red, { type: 'selectGuardian', guardianName: 'Myrtle' });
+		s = ok(s, CAT, ACTORS.Blue, { type: 'selectGuardian', guardianName: 'Nyra' });
+		s = ok(s, CAT, ACTORS.Red, { type: 'startGame', seed: 3 });
+		const red = s.players.Red!;
+		red.statusLevel = 3;
+		red.statusToken = 'Fallen';
+		red.spirits = [prince(), other];
+		red.barrier = 10;
+		red.maxBarrier = 10;
+		red.attackDice = [];
+		const blue = s.players.Blue!;
+		blue.barrier = blueBarrier;
+		blue.maxBarrier = 10;
+		blue.attackDice = [];
+		for (const seat of ['Red', 'Blue'] as const)
+			s = ok(s, CAT, ACTORS[seat], { type: 'lockNavigation', destination: 'Forest Region' });
+		// The reveal waits for the navigation timer; pass it by hand until the Encounter phase.
+		for (let n = 0; n < 3 && s.phase !== 'encounter'; n++) s = ok(s, CAT, ACTORS.Red, { type: 'forceAdvancePhase' });
+		expect(s.phase).toBe('encounter');
+		return ok(s, CAT, ACTORS.Red, { type: 'initiatePvp' });
+	}
+
+	it('corrupts a player in a combat it attacked in: the Prince spirit is discarded', () => {
+		const s = playerFight(5);
+		const combat = s.combats.at(-1)!;
+		expect(combat.kind).toBe('pvp');
+		expect(combat.sides.find((x) => x.seat === 'Blue')!.corrupted).toBe(true);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
+		expect(combat.log).toContain('Red Prince: defeated an enemy — Cocky Fighter is discarded.');
+	});
+
+	it('the player is not corrupted: the spirit stays', () => {
+		const s = playerFight(10);
+		expect(s.combats.at(-1)!.sides.find((x) => x.seat === 'Blue')!.corrupted).toBeFalsy();
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Cocky Fighter', 'Other']);
 	});
 });
 

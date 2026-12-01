@@ -189,11 +189,6 @@ export function useSentinelDiscard(
 	);
 }
 
-/** Prince: "When your side has more initiative than the enemy, deal 3 more damage." 0 when the class is not awakened. */
-export function strikeFirstDamageBonus(player: PrivatePlayerState): number {
-	return (awakenedClassCounts(player)['Prince'] ?? 0) >= 1 ? PRINCE_DAMAGE : 0;
-}
-
 /**
  * The seat/state plumbing the `onTakeDamage` trigger needs. When present,
  * {@link takeDamage} fires the trigger BEFORE applying damage so class effects can
@@ -483,6 +478,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	};
 	if (has('Salamander')) add('Salamander', reroll + furyDice * arcaneReroll);
 	if (has('Titan')) add('Titan', TITAN_DAMAGE);
+	if (has('Prince')) add('Prince', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Ram')) add('Ram', placedAugmentTotal(player));
 	if (has('Woundreaver'))
@@ -501,8 +497,6 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		situational.push({ source: 'Sharpshooter', amount: SHARPSHOOTER_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
 	if (has('Hunter'))
 		situational.push({ source: 'Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
-	if (has('Prince'))
-		situational.push({ source: 'Prince', amount: PRINCE_DAMAGE, when: 'with more initiative than the enemy', short: 'with initiative' });
 	if (has('Firetail'))
 		situational.push({ source: 'Firetail', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
 	if (has('Assassin') && !player.navigationPower)
@@ -641,18 +635,10 @@ export function resolveEncounterCombat(
 		lockedRolls.set(seat, rollAttack(state, player, catalog));
 	}
 
-	const rollSide = (group: EncounterCombatant[], strikesFirst = false): number => {
+	const rollSide = (group: EncounterCombatant[]): number => {
 		let total = 0;
 		for (const { seat, player } of group) {
-			let r = lockedRolls.get(seat) ?? rollAttack(state, player, catalog);
-			// Prince: more damage for each of its owners on the side that has more initiative.
-			const princeBonus = strikesFirst ? strikeFirstDamageBonus(player) : 0;
-			if (princeBonus > 0) {
-				r += princeBonus;
-				log.push(
-					`${seat} Prince: its side has more initiative — deals ${princeBonus} more damage.`
-				);
-			}
+			const r = lockedRolls.get(seat) ?? rollAttack(state, player, catalog);
 			dealt.set(seat, r);
 			rolledSeats.add(seat);
 			total += r;
@@ -745,7 +731,7 @@ export function resolveEncounterCombat(
 		const firstLabel = evilFaster ? 'Evil' : 'Good';
 		const secondLabel = evilFaster ? 'Good' : 'Evil';
 		log.push(`${firstLabel} has more initiative (${firstInit} against ${secondInit}) and attacks first.`);
-		strike(second, rollSide(first, true), firstRep, firstInit, firstLabel, secondLabel);
+		strike(second, rollSide(first), firstRep, firstInit, firstLabel, secondLabel);
 		// Only un-stunned members of the slower side strike back.
 		const retaliators = second.filter(({ player }) => !player.stunned);
 		if (retaliators.length > 0) {
@@ -917,13 +903,7 @@ export function fightMonster(
 				: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
 	);
 	// Lock the combat value before damage.
-	let rolledDamage = rollAttack(state, player, catalog);
-	// Prince: "When your side has more initiative than the enemy, deal 3 more damage."
-	const princeBonus = attacksFirst ? strikeFirstDamageBonus(player) : 0;
-	if (princeBonus > 0) {
-		rolledDamage += princeBonus;
-		log.push(`Prince: you have more initiative — you deal ${princeBonus} more damage.`);
-	}
+	const rolledDamage = rollAttack(state, player, catalog);
 
 	const hpBeforeStrike = monsterBarrierLeft(monster);
 	let corrupted = false;

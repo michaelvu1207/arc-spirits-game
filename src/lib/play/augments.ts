@@ -70,12 +70,8 @@ export function ownerAugmentCapacity(
 		const host = player.spirits.find((s) => s.slotIndex === attachment.spiritSlotIndex);
 		if (!host?.isFaceDown && attachment.className === 'Mystic') soulWeavers += 1;
 	}
-	// Power "Forest Bounty": committed at the Forest, every spirit may hold
-	// a second augment this round.
-	const forestBounty =
-		player.navigationPower === 'forest-bounty-2' &&
-		/^Forest/.test(String(player.navigationDestination ?? ''));
-	return soulWeavers >= 4 || forestBounty ? Math.max(base, 2) : base;
+	// (The Power Forest Bounty gave every spirit a second augment for the round until 2026-11-30.)
+	return soulWeavers >= 4 ? Math.max(base, 2) : base;
 }
 
 /**

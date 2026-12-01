@@ -1,5 +1,5 @@
 /**
- * Cleric — "For every unique Relic you hold, reduce incoming damage by 2."
+ * Cleric — "For every unique Relic you hold, reduce incoming damage by 3."
  *
  * Most cases drive the handler directly via `ability[0].run(ctxFor(...))` to unit-
  * test the unique-relic counting; the final case drives `fire(...)` to confirm the
@@ -37,33 +37,33 @@ describe('Cleric', () => {
 		expect(typeof ability[0].run).toBe('function');
 	});
 
-	it('reduces incoming damage by 2 per unique relic held', () => {
+	it('reduces incoming damage by 3 per unique relic held', () => {
 		const { player } = run([relic(1, 'Teapot'), relic(2, 'Keepsake'), relic(3, 'Flower Charm')]);
-		expect(player.damageReduction).toBe(6); // 3 unique relics × 2
+		expect(player.damageReduction).toBe(9); // 3 unique relics × 3
 	});
 
 	it('counts DUPLICATE relics by name only once', () => {
 		const { player } = run([relic(1, 'Teapot'), relic(2, 'Teapot'), relic(3, 'Keepsake')]);
-		expect(player.damageReduction).toBe(4); // 2 unique (Teapot, Keepsake) × 2
+		expect(player.damageReduction).toBe(6); // 2 unique (Teapot, Keepsake) × 3
 	});
 
 	it('ignores non-relic runes', () => {
 		const { player } = run([rune(1, 'Fairy Rune'), rune(2, 'Water Rune'), relic(3, 'Teapot')]);
-		expect(player.damageReduction).toBe(2); // only the single relic
+		expect(player.damageReduction).toBe(3); // only the single relic
 	});
 
 	it('adds to existing damageReduction rather than overwriting it', () => {
 		const player = makePlayer({ mats: [relic(1, 'Teapot')], damageReduction: 3 });
 		const ctx = ctxFor(player, { trigger: 'onTakeDamage' });
 		handler.run!(ctx);
-		expect(player.damageReduction).toBe(5); // 3 prior + 2 from one relic
+		expect(player.damageReduction).toBe(6); // 3 prior + 3 from one relic
 	});
 
 	// ── No silent no-op: a unique relic surfaces a passive combat number + log ──
 	it('surfaces a log line when it reduces damage (no silent no-op)', () => {
 		const { player, log } = run([relic(1, 'Teapot'), relic(2, 'Keepsake')]);
-		expect(player.damageReduction).toBe(4);
-		expect(log.join('\n')).toMatch(/Cleric.*reduced incoming damage by 4.*2 unique relics/i);
+		expect(player.damageReduction).toBe(6);
+		expect(log.join('\n')).toMatch(/Cleric.*reduced incoming damage by 6.*2 unique relics/i);
 	});
 
 	it('does nothing (no reduction, no log) when no relics are held', () => {
@@ -78,6 +78,6 @@ describe('Cleric', () => {
 		const { player } = fire({ 'Cleric': 1 }, 'onTakeDamage', {
 			player: { mats: [relic(1, 'Teapot'), relic(2, 'Keepsake')] }
 		});
-		expect(player.damageReduction).toBe(4); // 2 unique relics × 2, via the real dispatch
+		expect(player.damageReduction).toBe(6); // 2 unique relics × 3, via the real dispatch
 	});
 });

@@ -50,23 +50,7 @@ describe('Queen: every player turns one awakened spirit face-down', () => {
 });
 
 // Summoner (Michael, 2026-11-18).
-describe('Summoner: "When you Cultivate with at least 7 Forest spirits, gain 2 points."', () => {
-	const board = (forest: number) => [
-		spirit(1, { Summoner: 1 }, { name: 'Hollowbloom', origins: { 'Forest Region': 1 } }),
-		...Array.from({ length: forest - 1 }, (_, i) => spirit(2 + i, {}, { origins: { 'Forest Region': 1 }, faceDown: i === 0 })),
-		...(forest < 7 ? [spirit(7, {}, { origins: { 'Water Region': 1 } })] : [])
-	];
-	const cultivate = (forest: number) => {
-		const p = makePlayer({ spirits: board(forest) });
-		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
-		return p.victoryPoints;
-	};
-	it('7 Forest spirits, the whole board (face-down ones count): 2 points; 6 or fewer: none', () => {
-		expect(cultivate(7)).toBe(2);
-		expect(cultivate(6)).toBe(0);
-		expect(cultivate(5)).toBe(0);
-	});
-});
+// Summoner (Hollowbloom): "In the Awakening Phase, gain 5 VP." since 2026-11-30; see abyssSummoner.test.ts.
 
 // Cultist (Michael, 2026-11-18).
 describe('Cultist: no point when corrupted', () => {

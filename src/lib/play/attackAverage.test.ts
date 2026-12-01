@@ -71,13 +71,13 @@ describe('average attack', () => {
 		expect(expectedAttack(player)).toBeCloseTo(1 / 3 + 2 / 9 + 2 + 2 / 3 + 1.5);
 	});
 
-	it('Hunter, Prince and Assassin are listed with their condition and are not in the number', () => {
+	it('Hunter and Assassin are listed with their condition and are not in the number; Prince is in it', () => {
 		const { player } = setup({ Hunter: 1, Prince: 1, Assassin: 1 }, ['exalted']);
 		const average = attackAverage(player);
-		expect(average.total).toBeCloseTo(1.5);
+		expect(average.total).toBeCloseTo(1.5 + 5);
+		expect(average.parts).toEqual([{ source: 'Prince', amount: 5 }]);
 		expect(average.situational.map((part) => `${part.source} +${part.amount} ${part.when}`)).toEqual([
 			'Hunter +4 against a monster',
-			'Prince +3 with more initiative than the enemy',
 			'Assassin +5 in a round when you use a Power'
 		]);
 	});

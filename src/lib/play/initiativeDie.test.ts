@@ -410,15 +410,14 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(Math.abs(same / 300 - 4 / 9)).toBeLessThan(0.08);
 		expect(Math.abs(first / 300 - 1 / 9)).toBeLessThan(0.06);
 	});
-	it('Bastion halves when the other side has more initiative; Prince gains when its side has more', () => {
+	it('Bastion halves when the other side has more initiative; Prince deals 5 more either way', () => {
 		let halved = 0, twoOne = 0;
 		for (const seed of SEEDS) {
 			const { r, or, b, log } = fight(seed, { red: { spirits: [spirit(1, { Prince: 1 })] }, blue: { spirits: [spirit(1, { Bastion: 1 })] }, orange: {} });
 			const e = (r.initiativeRoll! <= 8 ? 1 : 0) + (or!.initiativeRoll! <= 8 ? 1 : 0), good = b.initiativeRoll! <= 4 ? 1 : 0;
 			const h = log.includes("The opponent's side has more initiative than yours — incoming damage is halved.");
-			const p = log.includes('Red Prince: its side has more initiative — deals 3 more damage.');
 			expect(h).toBe(e > good);
-			expect(p).toBe(e > good);
+			expect(log).toContain('Prince: 5 more damage.');
 			if (h) halved += 1;
 			if (e === 2 && good === 1 && h) twoOne += 1;
 		}
@@ -427,7 +426,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	});
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
-		expect(classText('Prince')).toBe('When your side has more initiative than the enemy, deal 3 more damage.');
+		expect(classText('Prince')).toBe('Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit.');
 		expect(classText('Bastion')).toBe("Halve incoming damage (round up) from a monster, or from a side with more initiative.");
 		expect(classText('Feral')).toBe('When a monster or an Evil player attacks you, gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);

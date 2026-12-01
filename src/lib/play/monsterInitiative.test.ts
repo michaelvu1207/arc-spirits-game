@@ -110,19 +110,15 @@ describe('monster initiative', () => {
 		expect(none).toBeGreaterThan(50);
 	});
 
-	it('Prince deals 3 more only with more initiative than the monster', () => {
+	it('Prince deals 5 more with or without more initiative than the monster', () => {
 		let first = 0;
 		let other = 0;
 		for (const seed of SEEDS) {
 			const { result, log } = fight(seed, { Prince: 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
-			if (result.attackedFirst) {
-				first += 1;
-				expect(result.playerDamage).toBe(3);
-				expect(log).toContain('Prince: you have more initiative');
-			} else {
-				other += 1;
-				expect(result.playerDamage).toBe(0);
-			}
+			if (result.attackedFirst) first += 1;
+			else other += 1;
+			expect(result.playerDamage).toBe(5);
+			expect(log).toContain('Prince: 5 more damage.');
 		}
 		expect(first).toBeGreaterThan(50);
 		expect(other).toBeGreaterThan(50);

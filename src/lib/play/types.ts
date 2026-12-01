@@ -421,8 +421,6 @@ export interface PendingRewardState {
 	rewardTrack: string[];
 	/** How many rewards the claim grants (every resolvable token). */
 	chooseAmount: number;
-	/** Falconer doubled this claim: the track holds every reward except Victory Points twice. */
-	doubled?: boolean;
 	/** A kill of the permanent monster: the claim gives ONE reward of the track (`picks[0]`), not every one. */
 	chooseOne?: boolean;
 }

@@ -2147,7 +2147,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(res.state.players.Red!.awakenProgress).toEqual({});
 	});
 
-	test('Nhal awaken: "Navigate to the Arcane Abyss while Corrupt or Fallen, but don\'t fight the monster."', () => {
+	test('Nhal awaken: "Navigate to the Arcane Abyss, but don\'t fight the monster." (any status)', () => {
 		const NHAL = 'fc667265-edd6-4c28-b96e-6e505188ce72';
 		const endAtAbyss = (statusLevel: number, actions: string[]) => {
 			const state = started();
@@ -2162,12 +2162,13 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 			if (!res.ok) throw new Error(res.error.message);
 			return res.state.players.Red!.awakenProgress['awaken:shadowtaker'];
 		};
-		// The visit counts only while Corrupt or Fallen.
-		expect(endAtAbyss(0, [])).toBeUndefined();
-		expect(endAtAbyss(1, [])).toBeUndefined();
+		// The visit counts from any status (Michael, 2026-11-30).
+		expect(endAtAbyss(0, [])).toBe(true);
+		expect(endAtAbyss(1, [])).toBe(true);
 		expect(endAtAbyss(2, [])).toBe(true);
 		expect(endAtAbyss(3, [])).toBe(true);
-		expect(endAtAbyss(2, ['combat'])).toBeUndefined(); // fought the monster
+		expect(endAtAbyss(0, ['combat'])).toBeUndefined(); // fought the monster
+		expect(endAtAbyss(2, ['combat'])).toBeUndefined();
 	});
 
 	test('Rider: round 1 at the Mountain Region counts as an arrival from a different location (Ram adds no card)', () => {

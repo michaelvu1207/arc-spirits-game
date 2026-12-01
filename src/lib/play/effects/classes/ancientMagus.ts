@@ -3,12 +3,13 @@ import { gainChosenRelic, relicChoiceOptions } from './cultivator';
 import type { ClassAbility, ClassDecisions, ClassHandler } from './types';
 
 /**
- * Cleric — "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you
- * hold, reduce incoming damage by 2."
+ * Cleric (Solar Cleric) — "On this spirit's Awakening, gain 1 relic of your choice. For every unique
+ * Relic you hold, reduce incoming damage by 3." (3 since 2026-11-30, Michael: "have solar cleric
+ * reduce damage by 3 per relic"; it was 2.)
  *
  * Bespoke `onTakeDamage` handler: it counts the UNIQUE relics the player holds
  * (`player.mats` entries with `type === 'relic'`, deduped by `name`) and raises
- * `player.damageReduction` by 2 per unique relic. `takeDamage` later consumes
+ * `player.damageReduction` by 3 per unique relic. `takeDamage` later consumes
  * `damageReduction` against the incoming hit, exactly like the declarative
  * `reduceIncomingDamage` action does for Aquamaiden/Firekeeper — so this surfaces
  * as a passive combat number plus a log line.
@@ -20,6 +21,9 @@ import type { ClassAbility, ClassDecisions, ClassHandler } from './types';
  * The relic on awakening: when the awakened spirit itself is a Cleric, the same relic choice
  * card as Cultivator (5) (`clericRelic`).
  */
+
+/** Cleric: the damage taken off for each unique relic held. */
+export const CLERIC_REDUCTION_PER_RELIC = 3;
 
 /** Count distinct relics held, deduped by name (un-named relics each count once). */
 function uniqueRelicCount(runes: { type?: string; name?: string; slotIndex: number }[]): number {
@@ -36,7 +40,7 @@ function uniqueRelicCount(runes: { type?: string; name?: string; slotIndex: numb
 const reduceByRelics: ClassHandler = (ctx) => {
 	const unique = uniqueRelicCount(ctx.player.mats);
 	if (unique <= 0) return;
-	const amount = unique * 2;
+	const amount = unique * CLERIC_REDUCTION_PER_RELIC;
 	ctx.player.damageReduction += amount;
 	ctx.log.push(
 		`Cleric: reduced incoming damage by ${amount} (${unique} unique relic${unique === 1 ? '' : 's'}).`

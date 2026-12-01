@@ -26,7 +26,7 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOT_CONTRACT_VERSION } from '../bots/contract';
-import { applyDeadlineAdvance, applyGameCommand } from '../runtime';
+import { applyDeadlineAdvance, applyGameCommand, ensureStateShape } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
 import { hashGameState } from '../stateHash';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from '../types';
@@ -231,6 +231,11 @@ export function replayTranscript(records: TranscriptRecord[], catalog: PlayCatal
 		}
 	}
 	const result = records.find((r): r is ResultRecord => r.type === 'result');
+	// The recorded final hash is of the state as the runner last read it, and every read brings an
+	// old save up to date (ensureStateShape: for example a class name of an older catalog). Do the
+	// same here, or a game that ends right after a spirit with such a name joins a board does not
+	// match (found 2026-11-30 with the frozen catalog, seeds 3 and 5).
+	state = ensureStateShape(state);
 	const finalStateHash = hashGameState(state);
 	return {
 		state,

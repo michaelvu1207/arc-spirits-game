@@ -1181,7 +1181,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 2."
+            "description": "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3."
           }
         ]
       }
@@ -1345,7 +1345,7 @@
     "position": 11,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains 2 points when you Cultivate with 7 Forest spirits.",
+    "description": "Gains 5 VP in every Awakening Phase.",
     "footer": "",
     "created_at": "2025-11-16T20:42:02.652817+00:00",
     "updated_at": "2026-10-16T04:45:14.507928+00:00",
@@ -1358,7 +1358,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate with at least 7 Forest spirits, gain 2 points.",
+            "description": "In the Awakening Phase, gain 5 VP.",
             "description_translations": {
               "de": "Erhalte 1 Arkaner Angriff für je 2 Arkane Tropfen, die du hast.",
               "es": "Obtén 1 Ataque Arcano por cada 2 Gotas Arcanas que tengas.",
@@ -1431,7 +1431,7 @@
     "position": 48,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Doubles the rewards of one monster kill, then leaves.",
+    "description": "Gains a rune of the region you navigate to.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1440,7 +1440,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On your next monster kill you may gain double the rewards, except Victory Points. Then discard this spirit."
+            "description": "When you navigate to a region, gain 1 rune of that region."
           }
         ]
       }
@@ -1627,7 +1627,7 @@
     "position": 55,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Deals more damage when your side has more initiative than the enemy.",
+    "description": "Deals 5 more damage, and is discarded after a combat in which you defeat an enemy.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1636,7 +1636,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When your side has more initiative than the enemy, deal 3 more damage."
+            "description": "Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit."
           }
         ]
       }

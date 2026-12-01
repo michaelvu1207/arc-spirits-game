@@ -30,7 +30,6 @@ const TABLE: Record<string, Row> = {
 	'abyssal-execution-2': { only: 'Arcane Abyss', why: '"If you travel to the Arcane Abyss this round".' },
 	'sudden-strike': { only: null, why: '"In your battles this round": PvP can happen at any location.' },
 	'tempered-dice': { only: null, why: '"When destinations are revealed, upgrade your Attack Dice": no location.' },
-	'dark-bargain': { only: null, why: '"The first time you are Corrupted": PvP at any location.' },
 	'soul-ward': { only: null, why: '"The first time you are Corrupted": PvP at any location.' },
 	'abyssal-reckoning-2': { only: null, why: '"When destinations are revealed, gain VP for your status": no location.' },
 	'twin-rhythm': { only: null, why: '"Rest once and Cultivate once, wherever you are".' }

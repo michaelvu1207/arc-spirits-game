@@ -127,7 +127,7 @@ const SEEDS: readonly SpiritSeed[] = [
 	["9f6ccbfb-e278-44cd-87de-b418fd96eee8", "Ocean Princess", 7, ["ecb8faea-28db-4251-8763-c6c2153e5829"], ["294cee31-a7ac-4292-9b61-d4293c05c146"]],
 	["d2af57b4-3c6a-472b-8371-bb00b827f5f8", "Old Master", 7, ["1efbeaf7-fbbc-4952-8fdb-4b50e536f7ae"], ["ad555f03-9b89-4a71-a47c-464fd67d2c05"]],
 	["75a235e9-65bb-4fbf-ba80-5a09b155bd56", "Snow Hunter", 7, ["215e1c8d-ee21-4200-a99b-aad7709016cc"], ["fa7db249-d99d-4c1d-a37d-9027c9f5a31e"]],
-	["7ea7209a-b779-4a8d-9007-775c5e90a398", "Stubborn Prince", 7, ["cb9401ba-634e-49e4-ba24-06220dc5ad9b"], ["178449e9-cc6b-45ab-8522-5183fe1d9307"]],
+	["7ea7209a-b779-4a8d-9007-775c5e90a398", "Cocky Fighter", 7, ["cb9401ba-634e-49e4-ba24-06220dc5ad9b"], ["178449e9-cc6b-45ab-8522-5183fe1d9307"]],
 	["67d51bbd-a964-4bea-b7c3-7d8c7d616af1", "Sunflower Maiden", 7, ["2c65f0d1-2ac6-42a3-8212-9067d29a7231"], ["1c54a70b-5ab2-4fca-b8b9-6e0cce2fefdc"]],
 	["e75cb10c-fee4-488b-a213-e663c0fecae7", "The Argent Loom", 7, ["cbbdd615-d54b-4aa3-b860-ef605df41f91"], ["03c098a9-ff2e-46a7-8405-09aa8ece70b3"]],
 	["cafb6cfb-11f8-476c-a275-a5b8179630d2", "Tide Huntress", 7, ["1a894014-2829-480e-9c16-75c92aa05b47"], ["294cee31-a7ac-4292-9b61-d4293c05c146"]],

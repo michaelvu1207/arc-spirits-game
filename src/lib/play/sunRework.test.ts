@@ -141,7 +141,7 @@ describe('Cleric', () => {
 		expect(player.mats[0]).toMatchObject({ name: 'Firecracker Relic', type: 'relic', relicTool: true });
 		expect(fire(cleric(), 'awakening', { slotIndex: 2 }).player.pendingDecisions).toHaveLength(0);
 	});
-	it('2 less damage per unique relic', () => {
+	it('3 less damage per unique relic', () => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
@@ -149,7 +149,7 @@ describe('Cleric', () => {
 			mats: [{ slotIndex: 1, hasRune: true, name: 'Flower Relic', type: 'relic' }]
 		});
 		takeDamage(player, 5, { state: makeState(player), seat: 'Red', catalog: frozen }, []);
-		expect(player.barrier).toBe(7);
+		expect(player.barrier).toBe(8);
 	});
 });
 
@@ -310,7 +310,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		Shieldbearer: 'When you take damage, if your Barrier is full, take 5 less.',
 		Nomad: 'You may do ALL location interactions up to two times.',
 		Gardener: 'In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		Cleric: "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 2.",
+		Cleric: "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
 		Bastion: "Halve incoming damage (round up) from a monster, or from a side with more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {

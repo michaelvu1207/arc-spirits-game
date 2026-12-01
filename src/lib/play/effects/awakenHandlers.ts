@@ -132,7 +132,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	argentLoom: 'awaken:argentLoom',
 	/** Cosmic Guardian: became corrupted during combat. */
 	cosmicGuardian: 'awaken:cosmicGuardian',
-	/** Nhal (Shadowtaker id): visited the Arcane Abyss without fighting while Corrupt or Fallen. */
+	/** Nhal (Shadowtaker id): visited the Arcane Abyss without fighting (any status). */
 	shadowtaker: 'awaken:shadowtaker',
 	/** Arcane Huntress: cultivated while Fallen with ≥10 max barrier. */
 	arcaneHuntress: 'awaken:arcaneHuntress',
@@ -186,8 +186,8 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
 }
 
 /**
- * The Abyss visit of the Moon spirits. Nhal: "Navigate to the Arcane Abyss while Corrupt or Fallen,
- * but don't fight the monster." The six other Moon spirits (Michael, 2026-11-29: "the awakening
+ * The Abyss visit of the Moon spirits. Nhal: "Navigate to the Arcane Abyss, but don't fight the
+ * monster." (any status; Michael, 2026-11-30: "you should be able to use nhal from any status.") The six other Moon spirits (Michael, 2026-11-29: "the awakening
  * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
  * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
@@ -207,8 +207,8 @@ export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void
 	if (player.navigationDestination !== 'Arcane Abyss') return;
 	if ((player.actionsUsedThisRound ?? []).includes('combat')) return;
 	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
-		// Nhal: Corrupt or Fallen. The others: Fallen.
-		if (fallen ? !isFallen(player) : (player.statusLevel ?? 0) < 2) continue;
+		// Nhal: any status. The others: Fallen.
+		if (fallen && !isFallen(player)) continue;
 		recordAwakenProgress(player, spiritId, key);
 	}
 }
@@ -726,8 +726,8 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// a rune cost. Their ids/keys stay above for old replays only.)
 
 	// ── Category 2: event progress flags ──────────────────────────────────────
-	// Moon (2026-11-29): Nhal — "Navigate to the Arcane Abyss while Corrupt or Fallen, but don't
-	// fight the monster." The six other Moon spirits — "Navigate to the Arcane Abyss while Fallen,
+	// Moon: Nhal — "Navigate to the Arcane Abyss, but don't fight the monster." (any status,
+	// 2026-11-30). The six other Moon spirits — "Navigate to the Arcane Abyss while Fallen,
 	// but don't fight the monster.", and the owner must be Fallen at the moment of awakening too
 	// (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken them", Nhal excepted).
 	[IDS.shadowtaker]: progressFlagHandler(KEYS.shadowtaker, 'abyss_without_combat_required'),

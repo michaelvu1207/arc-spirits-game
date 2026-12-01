@@ -935,7 +935,6 @@
 	// A kill grants every reward on the card (owner rule, 2026-11-03). Only two rewards ask
 	// the player anything: the permanent monster (one reward of its card) and an "any rune".
 	// Every other kill is claimed here with no screen and no button (Michael, 2026-11-29).
-	// A class card still to answer (Falconer doubles the claim) comes first.
 	let rewardClaimFailed = $state(false);
 	let rewardAutoClaimed = false;
 	const rewardNeedsChoice = $derived.by(() => {

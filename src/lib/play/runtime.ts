@@ -31,9 +31,9 @@ import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
 import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw } from './locationInteractions';
 import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
-import { buildEffectContext } from './effects/context';
+import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { FALCONER_DOUBLE_KIND, awakeFalconerSpirit, offerFalconerDouble } from './effects/classes/falconer';
+import { awakePrinceSpirits } from './effects/classes/prince';
 import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
@@ -1055,6 +1055,18 @@ function discardBoardSpirit(
 	runtimeBag.count = runtimeBag.contents.length;
 	state.bags.history = buildHistoryBags(state.bags);
 	return discardLog;
+}
+
+/** Prince: "After a combat in which you defeat an enemy, discard this spirit." */
+function discardSpentPrinces(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog | undefined): string[] {
+	const player = state.players[seat];
+	if (!player) return [];
+	const log: string[] = [];
+	for (const prince of awakePrinceSpirits(player)) {
+		log.push(`${seat} Prince: defeated an enemy — ${prince.name} is discarded.`);
+		log.push(...discardBoardSpirit(state, seat, prince, catalog ?? EMPTY_CATALOG));
+	}
+	return log;
 }
 
 function refillEmptyMarketSlots(state: PublicGameState) {
@@ -2854,29 +2866,6 @@ function reduceCommand(
 				});
 				resolver(ctx, command.optionId, command.selectedInstanceIds);
 			}
-			// Falconer: yes gives every reward of the open claim except Victory Points twice and
-			// discards the Falconer spirit.
-			if (decision.kind === FALCONER_DOUBLE_KIND && command.optionId === 'yes') {
-				const reward = active.player.pendingReward;
-				const falconer = awakeFalconerSpirit(active.player);
-				if (reward && !reward.doubled && falconer) {
-					const again = buildMonsterRewards(reward.rewardTrack)
-						.filter((option) => option.effect.type !== 'vp')
-						.map((option) => option.token);
-					// A one-reward claim keeps its track: the chosen reward is paid twice at the claim.
-					if (!reward.chooseOne) {
-						reward.rewardTrack = [...reward.rewardTrack, ...again];
-						reward.chooseAmount = rewardClaimCount(reward.rewardTrack);
-					}
-					reward.doubled = true;
-					log.push(
-						`Falconer: the rewards of ${reward.monsterName} are doubled (not its Victory Points).`
-					);
-					log.push(...discardBoardSpirit(state, active.seatColor, falconer, catalog));
-				} else {
-					log.push('Falconer: there is no monster reward to double.');
-				}
-			}
 			// Remove the resolved decision regardless of the option taken.
 			active.player.pendingDecisions = active.player.pendingDecisions.filter(
 				(entry) => entry.id !== command.decisionId
@@ -3450,6 +3439,8 @@ function reduceCommand(
 			}
 			const result = fightMonster(state, active.seatColor, catalog, command.handIndex);
 			if (!result) return failure('combat_failed', 'Combat could not be resolved.');
+			// Prince (Cocky Fighter): discarded after a combat in which its owner defeats the enemy.
+			if (result.killed) result.log.push(...discardSpentPrinces(state, active.seatColor, catalog));
 			active.player.actionsUsedThisRound.push('combat');
 			// Replace any prior combat entry for this seat with the fresh result.
 			state.combats = state.combats.filter((entry) => entry.sides[0]?.seat !== active.seatColor);
@@ -3487,7 +3478,6 @@ function reduceCommand(
 						chooseAmount: rewardChoiceOf(result.fought, catalog) ? 1 : claim,
 						...(rewardChoiceOf(result.fought, catalog) ? { chooseOne: true } : {})
 					};
-					offerFalconerDouble(state, active.player, catalog);
 				}
 			}
 			return success(state);
@@ -3514,10 +3504,7 @@ function reduceCommand(
 				const options = buildMonsterRewards(pending.rewardTrack);
 				const opt = options.find((o) => o.index === command.picks?.[0]) ?? options[0];
 				if (!opt) return failure('no_reward', 'This card has no reward to claim.');
-				// Falconer doubled the claim: the chosen reward twice (not Victory Points).
-				const times = pending.doubled && opt.effect.type !== 'vp' ? 2 : 1;
-				for (let n = 0; n < times; n++)
-					applyRewardGain(state, active.seatColor, player, opt.effect, command.choices?.[0] ?? 0, log, catalog);
+				applyRewardGain(state, active.seatColor, player, opt.effect, command.choices?.[0] ?? 0, log, catalog);
 			} else {
 				let choiceCursor = 0;
 				for (const opt of buildMonsterRewards(pending.rewardTrack)) {
@@ -3528,8 +3515,6 @@ function reduceCommand(
 			}
 
 			player.pendingReward = null;
-			// The Falconer card belongs to this claim: unanswered, it ends with it.
-			player.pendingDecisions = (player.pendingDecisions ?? []).filter((d) => d.kind !== FALCONER_DOUBLE_KIND);
 			player.lastAction = {
 				key: 'reward',
 				label: `${pending.monsterName} rewards`,
@@ -3658,6 +3643,13 @@ function resolveEncounterLocationIfReady(
 	if (goodSeats.length === 0) return;
 
 	const combat = resolveEncounterCombat(state, catalog, evilSeats, goodSeats);
+	// Prince (Cocky Fighter): discarded after a combat in which its owner attacked and a player of
+	// the other side was corrupted.
+	for (const side of combat.sides) {
+		if (!side.rolled) continue;
+		if (!combat.sides.some((other) => other.side !== side.side && other.corrupted)) continue;
+		combat.log.push(...discardSpentPrinces(state, side.seat, catalog));
+	}
 	state.combats.push(combat);
 	const corruptedGood = combat.sides.filter((s) => s.side === 'good' && s.corrupted).length;
 	for (const s of evilSeats) {
@@ -3918,7 +3910,6 @@ const navigationPowerHooks = {
 				chooseAmount: rewardChoiceOf(fought, catalog) ? 1 : claim,
 				...(rewardChoiceOf(fought, catalog) ? { chooseOne: true } : {})
 			};
-			offerFalconerDouble(state, player, catalog);
 		}
 		const killLog = ['Abyssal Execution: defeated the monster without battle.'];
 		state.combats.push({

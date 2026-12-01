@@ -82,18 +82,23 @@ const monster = (over: Partial<MonsterState> = {}): MonsterState =>
 	}) as MonsterState;
 
 describe('powerRework: the pool', () => {
-	it('is 11 general + 11 niche, with unique ids, names and no Evil-player trigger', () => {
+	it('is 11 general + 10 niche, with unique ids, names and no Evil-player trigger', () => {
 		const pool = navigationPowerPool();
-		expect(pool).toHaveLength(22);
+		expect(pool).toHaveLength(21);
 		expect(pool.filter((p) => p.group === 'general')).toHaveLength(11);
-		expect(pool.filter((p) => p.group === 'niche')).toHaveLength(11);
-		expect(new Set(pool.map((p) => p.id)).size).toBe(22);
-		expect(new Set(pool.map((p) => p.name)).size).toBe(22);
+		expect(pool.filter((p) => p.group === 'niche')).toHaveLength(10);
+		expect(new Set(pool.map((p) => p.id)).size).toBe(21);
+		expect(new Set(pool.map((p) => p.name)).size).toBe(21);
 		for (const power of pool) {
 			expect(power.text).not.toMatch(/Evil player/i);
 			expect(isNavigationPowerId(power.id)).toBe(true);
 			expect(navigationPowerById(power.id)?.text).toBe(power.text);
 		}
+	});
+	it('Dark Bargain left the game: not in the pool, but a held copy keeps its name and text', () => {
+		expect(navigationPowerPool().some((p) => p.id === 'dark-bargain')).toBe(false);
+		expect(navigationPowerById('dark-bargain')?.name).toBe('Dark Bargain');
+		expect(buildRulesBrief(loadFrozenCatalog())).not.toContain('Dark Bargain');
 	});
 	it('is the set the agent brief lists', () => {
 		const brief = buildRulesBrief(loadFrozenCatalog());
@@ -173,24 +178,21 @@ describe('powerRework: niche Powers', () => {
 		expect(choose(state, 'Red', '1', { awaken }).ok).toBe(true);
 		expect(p.spirits.map((s) => s.isFaceDown)).toEqual([false, true]);
 	});
-	it('Forest Bounty gives 2 augments and a second augment slot for the round, only at the Forest', () => {
+	it('Forest Bounty gives 2 augments at the Forest, and no second augment slot', () => {
 		const { state, p } = setup('forest-bounty-2', 'Forest Region', { spirits: [spirit(1, {})] });
 		resolveNavigationPowerReveal(state, catalog);
 		expect(choose(state, 'Red', 'Beast').ok).toBe(true);
 		expect(choose(state, 'Red', 'Beast').ok).toBe(true);
 		expect(p.navigationPowerOffers).toEqual([]);
 		expect(p.unplacedAugments ?? []).toHaveLength(2);
-		expect(ownerAugmentCapacity(p, p.spirits[0])).toBe(2);
-		p.navigationDestination = 'Fire Region';
 		expect(ownerAugmentCapacity(p, p.spirits[0])).toBe(1);
-		p.navigationDestination = 'Forest Region';
-		p.navigationPower = null; // next round
-		expect(ownerAugmentCapacity(p, p.spirits[0])).toBe(1);
+		expect(navigationPowerById('forest-bounty-2')?.text).toBe('If you travel to the Forest Region this round, gain 2 Spirit Augments of your choice.');
 	});
-	it('Mountain Bastion: +3 Max Barrier, full Barrier, and VP for what the cap of 10 cuts off', () => {
+	it('Mountain Bastion: +3 Max Barrier and full Barrier; no VP for what the cap of 10 cuts off', () => {
 		const { state, p } = setup('mountain-bastion-2', 'Mountain Region');
 		resolveNavigationPowerReveal(state, catalog);
-		expect([p.maxBarrier, p.barrier, p.victoryPoints]).toEqual([10, 10, 1]);
+		expect([p.maxBarrier, p.barrier, p.victoryPoints]).toEqual([10, 10, 0]);
+		expect(navigationPowerById('mountain-bastion-2')?.text).toBe('If you travel to the Mountain Region this round, gain 3 Max Barrier and restore all your Barrier.');
 		const low = setup('mountain-bastion-2', 'Mountain Region', { maxBarrier: 4, barrier: 1, brokenBarrier: 3 });
 		resolveNavigationPowerReveal(low.state, catalog);
 		expect([low.p.maxBarrier, low.p.barrier, low.p.victoryPoints]).toEqual([7, 7, 0]);
@@ -262,7 +264,7 @@ describe('powerRework: niche Powers', () => {
 		resolveNavigationPowerReveal(capped.state, catalog);
 		expect(capped.p.attackDice.map((d) => d.tier)).toEqual(['exalted', 'arcane']);
 	});
-	it('Dark Bargain pays 3 VP on the first corruption of the round only', () => {
+	it('Dark Bargain (out of the pool; a held copy still works) pays 3 VP on the first corruption of the round only', () => {
 		const { state, p } = setup('dark-bargain', 'Arcane Abyss', { spirits: [spirit(1, {}), spirit(2, {})] });
 		resolveNavigationPowerReveal(state, catalog);
 		p.corruptionCount = 1;

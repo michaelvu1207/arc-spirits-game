@@ -413,36 +413,26 @@ describe('Wanderer — "When you enter a location where you were not last round,
 });
 
 
-/** A seed at which the Evil (Fallen) side's initiative die misses in the Prince fight below; at seed 1 it hits. */
-const PRINCE_SEED = 2;
-
-describe('Prince — "When your side has more initiative than the enemy, deal 3 more damage."', () => {
-	it('PvP: its side has the initiative and the enemy does not — 3 more damage', () => {
-		const { state } = pvp({ spirits: [spirit(1, { Prince: 1 }), spirit(2, { Spellblade: 1 })] }, {}, PRINCE_SEED);
-		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
-		expect(combat.sides.find((s) => s.seat === 'Blue')!.initiative).toBe(0);
-		expect(combat.sides.find((s) => s.seat === 'Red')!.initiative).toBe(1);
-		expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(3);
+describe('Prince (Cocky Fighter) — "Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit."', () => {
+	it('PvP: 5 more damage, with or without more initiative', () => {
+		for (const seed of [1, 2]) {
+			const { state } = pvp({ spirits: [spirit(1, { Prince: 1 })] }, {}, seed);
+			const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
+			expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(5);
+			expect(combat.log).toContain('Prince: 5 more damage.');
+		}
 	});
-	it('PvP: the same initiative on both sides is not more — nothing', () => {
-		const { state } = pvp({ spirits: [spirit(1, { Prince: 1 }), spirit(2, { Spellblade: 1 })] }, {}, 1);
-		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
-		expect(combat.sides.find((s) => s.seat === 'Blue')!.initiative).toBe(1);
-		expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(0);
-	});
-	it('adds nothing against a monster, which always has the initiative (Spellblade only ties it)', () => {
-		const player = makePlayer({
-			spirits: [spirit(1, { Prince: 1 }), spirit(2, { Spellblade: 1 })],
-			monsterHand: [monster(1, 10)]
-		});
+	it('against a monster: 5 more damage, also when the monster attacks first', () => {
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Prince: 1 })], monsterHand: [monster(1, 10)] });
 		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
-		expect(result.playerDamage).toBe(0);
+		expect(result.playerDamage).toBe(5);
 	});
-	it('adds nothing when the monster strikes first', () => {
-		const player = makePlayer({ spirits: [spirit(1, { Prince: 1 })], monsterHand: [monster(1, 10)] });
-		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
-		expect(result.playerDamage).toBe(0);
+	it('face-down: nothing', () => {
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { Prince: 1 }, { faceDown: true })], monsterHand: [monster(1, 10)] });
+		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(0);
 	});
+	// The discard after a combat in which its owner defeats the enemy is done by the reducer:
+	// see runtime.test.ts ("Cocky Fighter").
 });
 
 describe('Salamander — "In combat, roll again each attack dice that shows 0, once."', () => {
