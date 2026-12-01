@@ -170,7 +170,7 @@ describe('the monster decks of the game data', () => {
 				const deck = (difficulty: number) => state.bags.monsters.contents.filter((c) => c.difficulty === difficulty);
 				for (const difficulty of [1, 2]) {
 					expect(deck(difficulty)).toHaveLength(4 + 2 * (players - 2));
-					expect(deck(difficulty).map((c) => c.id).filter((id) => marked(difficulty).includes(id)).sort()).toEqual(marked(difficulty));
+					expect(deck(difficulty).map((c) => c.id ?? '').filter((id) => marked(difficulty).includes(id)).sort()).toEqual(marked(difficulty));
 				}
 				expect(deck(3)).toHaveLength(players);
 				expect(new Set(state.bags.monsters.contents.map((c) => c.id)).size).toBe(state.bags.monsters.contents.length);
