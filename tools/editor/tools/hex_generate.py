@@ -27,6 +27,7 @@ OX, OY = 110, 298            # card origin inside the old 3000 x 3000 PSD canvas
 BACKING = (26, 26, 26)
 BLUR_K = 0.5                 # Figma blur radius -> gaussian sigma
 DIFF_TARGET = {'Fire': (180, 41, 41), 'Mountain': (150, 155, 165), 'Water': (45, 110, 200)}   # Difference-blend origins
+NO_CORNER = {'Heroes'}       # colour sets without the origin corner (Michael, 1 December 2026: "the heros shouldn't have an origin icon, i would get rid of the origin corner")
 FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 26), 'Eclipse': (58, 34, 92), 'Heroes': (190, 208, 232)}  # Normal-blend origins; Heroes = the silver / pale blue of the old hero frame's rim (Michael, 1 December 2026: heroes "styled like the arcane spirits")
 NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_pt': 181.87399314424766}
 NAME_COLOUR = (242, 242, 242)
@@ -196,12 +197,14 @@ def back_text(kit, spec, icon=True):
         if desc:
             s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(spec.get('classDescPx') or BODY_PX)   # one fixed size, never shrunk (classDescPx: another size, for samples)
             TL = 957 if icon else 540   # left edge of the text: right of the class icon, or (no icon) inside the frame under the title
-            def edges(yb):   # wrap inside the hex, beside the class icon and right of the origin corner
-                return (max(TL, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else TL), min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50)
+            corner = spec.get('origin') not in NO_CORNER
+            def edges(yb):   # wrap inside the hex, beside the class icon and right of the origin corner (no corner: along the hex's inner border)
+                left = (max(TL, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else TL) if corner else max(TL, 157 + OX + (yb - OY - 1207) * 0.577 + FRONT_TEXT['pad'])
+                return left, min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50)
             lines, lh = class_lines(kit, desc, size, 1408, edges)   # one fixed size: no shrinking; a text that does not fit is reported
             y = 1408 + len(lines) * lh
             if y > 2235: WARNINGS.append(f'class text runs off the card ({len(lines)} lines)')
-            elif any(lft > TL for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
+            elif corner and any(lft > TL for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
             draw_class_lines(cv, kit, lines, size, fill, OX, OY - 21)
     return cv.crop((OX, OY, OX + CW, OY + CH)), awb
 
@@ -355,7 +358,7 @@ def inline_icon(name, px):
     return _icon_cache[(name, px)]
 
 
-def front_text(kit, desc, y0):
+def front_text(kit, desc, y0, corner=True):
     """The class text on an arcane front (2026-11-30, in place of the class icon), from y0 down. Since 1 December 2026
     ("the text should be same on front/back") it is wrapped and drawn by class_lines / draw_class_lines, the same code as
     the back: trigger labels, bold conditions, dimmed limits, icons, one fixed size (BODY_PX) that never shrinks.
@@ -364,7 +367,7 @@ def front_text(kit, desc, y0):
     border. A text that runs past the bottom is drawn anyway and reported in WARNINGS. Returns (RGBA card image, size)."""
     T = FRONT_TEXT; size = BODY_PX; lh = size * 1.2
     def edges(yb):
-        y = yb - lh; bl = y + size * 0.99; low = y + size * 1.05 > 1880          # beside the origin box? (its top line is at y = 1890)
+        y = yb - lh; bl = y + size * 0.99; low = corner and y + size * 1.05 > 1880   # beside the origin box? (its top line is at y = 1890; no corner on a hero)
         # the inner border line (x = 157 at the hex's middle, y = 1207, 0.577 px per px), or the origin box's outer line (x = 1110 at y = 1900)
         left = 1110 + max(0.0, bl - 1900) * 0.57 + T['boxgap'] if low else 157 + (bl - 1207) * 0.577 + T['pad']
         return left, 2631 - (y + lh - 1207) * 0.577 - T['padr']
@@ -503,9 +506,11 @@ def arcane(spec, kit, offs):
         n = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n.putalpha(nm)
         if desc:                                                                # no plate (Michael, 2026-11-30): the name and a flourish under it, both centred on the hex; then the text
             T = FRONT_TEXT; fl, line = name_flourish(max(T['flourish_min'], nm.width - 20)); f = Image.new('RGBA', fl.size, NAME_COLOUR + (0,)); f.putalpha(fl)
-            ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up)
+            ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up, corner=spec['origin'] not in NO_CORNER)
             words = [paste_layer(n, round(CW / 2 - nm.width / 2), round(1638 - up - nm.height / 2)), paste_layer(f, round(CW / 2 - fl.width / 2), T['flourish_y'] - up - line), f32(ft)]
             img = text_shade(img, words, T['shade'])                            # dark only around the words
+            if spec.get('frontShade') == 'lower':                                 # a SAMPLE option (not used by the editor): the lower half darkened as well, for light art
+                g = np.clip((np.arange(CH, dtype=np.float32) - 1150) / 450, 0, 1)[:, None, None] * 0.8; img = img * (1 - g) + (np.array(BACKING, np.float32) / 255) * g
         else: words = [paste_layer(n, 431, round(1638 - nm.height / 2))]
     if soft:                                                                    # the variation with the quieter frame
         img = soft_frame(img, art, layer(kit, folder, 'rim', offs), spec['origin'])
