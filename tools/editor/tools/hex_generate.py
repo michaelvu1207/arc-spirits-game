@@ -254,44 +254,57 @@ def label_style(trigger):
         if any(t.startswith(m.lower()) for m in g['match']): return tuple(g['colour']), not flat
     return tuple(LABELS['groups'][LABELS['default']]['colour']), not flat
 
-def label_box(kit, trigger, size):
-    """(width, height, skew, padding, tip, font) of a trigger label at the given text size."""
-    f = load_font(kit, 'Opsilon-Italic.ttf', size * 0.78); tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
-    h = round(size * 1.12); sk = h * 0.22; pad = size * 0.32; tip = h * 0.42 if label_style(trigger)[1] else 0
-    if label_icon(trigger): tw += round(size * LABEL_ICON) + size * 0.14   # the location's icon stands before the word
-    tw += label_number_box(kit, trigger, size)[0]                          # the rule number stands first, on a dark tab
-    return tw + 2 * pad + sk + tip, h, sk, pad, tip, f
-
 def label_number(trigger):
     """The step of the round at which the trigger happens (text_labels.json "numbers", the rulebook's numbering), or None."""
     t = trigger.lower()
     return next((n for m, n in LABELS.get('numbers', {}).items() if not m.startswith('_') and t.startswith(m.lower())), None)
 
-def label_number_box(kit, trigger, size):
-    """(width of the number tab, its font, the number); width 0 without a number."""
-    n = label_number(trigger)
-    if not n: return 0, None, None
-    f = load_font(kit, 'Opsilon-Regular.ttf', size * 0.66)
-    return ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(n, font=f) + size * 0.42, f, n
-
-LABEL_ICON = 1.2   # size of a label's icon, in text sizes (a little higher than the label, like a badge)
 def label_icon(trigger):
     """The icon of a location action's label (text_labels.json "icons": the same icon as on the Spirit World location), or None."""
     t = trigger.lower()
     return next((ic for m, ic in LABELS.get('icons', {}).items() if t.startswith(m.lower())), None)
 
+# The label's measures, all from its height h, as on the player aide, which leads (Michael, 1 December 2026, of the coded labels:
+# "there's a weird margin around the 3.1 c.1 etc", "make sure its positioned cleanly"): one slant for every edge, one gap between
+# tab, icon and word, the code centred in a tab of ONE width (the widest code + a margin) so the words of all labels start at the
+# same place, the icon inside the label's height, code and word centred on the label's mid-line by the height of their capitals.
+LABEL_SLANT, LABEL_GAP, LABEL_TAB_MARGIN, LABEL_ICON, LABEL_TIP = 0.26, 0.24, 0.216, 0.9, 0.42   # in label heights
+_tab_cache = {}
+def _label_fonts(kit, size):
+    return load_font(kit, 'Opsilon-Italic.ttf', size * 0.78), load_font(kit, 'Opsilon-Regular.ttf', size * 0.66)   # the word, the code
+
+def label_tab_width(kit, size):
+    """Width of the dark code tab: the widest code in use + the margin; the same for every label."""
+    if size not in _tab_cache:
+        nf = _label_fonts(kit, size)[1]; sc = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+        codes = {n for m, n in LABELS.get('numbers', {}).items() if not m.startswith('_')}
+        _tab_cache[size] = max((sc.textlength(n, font=nf) for n in codes), default=0) + round(size * 1.12) * LABEL_TAB_MARGIN * 2
+    return _tab_cache[size]
+
+def label_box(kit, trigger, size):
+    """(width, height, slant, gap, tip, word font, tab width, icon size) of a trigger label at the given text size."""
+    f = _label_fonts(kit, size)[0]; tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
+    h = round(size * 1.12); sk = h * LABEL_SLANT; g = h * LABEL_GAP; tip = h * LABEL_TIP if label_style(trigger)[1] else 0
+    tab = label_tab_width(kit, size) if label_number(trigger) else 0; isz = round(h * LABEL_ICON) if label_icon(trigger) else 0
+    return tab + g + (isz + g if isz else 0) + tw + g + sk + tip, h, sk, g, tip, f, tab, isz
+
+def _cap_text(d, x, ymid, text, font, anchor='l'):
+    """Draws text with its capitals centred on ymid (not the font's line box, which sits low for these faces)."""
+    top = font.getbbox('H', anchor='ls')[1]   # negative: the height of a capital above the baseline
+    d.text((x, ymid - top / 2), text, font=font, fill=(255, 255, 255, 255), anchor=anchor + 's')
+
 def draw_label(cv, kit, trigger, x, y, size):
-    w, h, sk, pad, tip, f = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
+    w, h, sk, g, tip, f, tab, isz = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
     pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
-    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); tx = x + pad + sk / 2; ic = label_icon(trigger)
-    nw, nf, num = label_number_box(kit, trigger, size)
-    if num:   # the rule number on a dark tab at the label's left end, cut by the same slant
-        tab = nw + pad * 0.55; dark = tuple(int(c * 0.38) for c in colour)
+    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); mid = y + h / 2; tx = x + sk / 2   # tx runs along the mid-line
+    if tab:   # the rule's code, centred in a dark tab cut by the same slant
+        dark = tuple(int(c * 0.38) for c in colour)
         d.polygon([(x + sk, y), (x + sk + tab, y), (x + tab, y + h), (x, y + h)], fill=dark + (255,))
-        d.text((x + sk / 2 + tab / 2, y + h / 2), num, font=nf, fill=(255, 255, 255, 255), anchor='mm'); tx += nw
-    if ic:
-        isz = round(size * LABEL_ICON); cv.alpha_composite(inline_icon(ic, isz), (round(tx - size * 0.1), round(y + h / 2 - isz / 2))); tx += isz + size * 0.04
-    d.text((tx, y + h / 2), trigger.upper(), font=f, fill=(255, 255, 255, 255), anchor='lm')
+        _cap_text(d, tx + tab / 2, mid, label_number(trigger), _label_fonts(kit, size)[1], 'm'); tx += tab
+    tx += g
+    if isz:
+        cv.alpha_composite(inline_icon(label_icon(trigger), isz), (round(tx), round(mid - isz / 2))); tx += isz + g
+    _cap_text(d, tx, mid, trigger.upper(), f)
     return w
 
 def class_words(kit, desc, size):
