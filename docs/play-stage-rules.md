@@ -14,6 +14,10 @@ The centre of the screen (the stage) shows one thing. Nothing is drawn on top of
   `position: fixed` layer or `z-index`.
 - A screen inside the stage is one branch of the stage in `MainStage.svelte`. When two of
   them can be owed at once, the order is a function in `stagePriority.ts` with a test.
+- A screen that is leaving may play an exit of its own, but it does not hold its place while
+  it does: `MainStage.svelte` takes everything but the newest screen out of the layout at
+  once and fades it, so the new screen starts in its final place. Each screen therefore has
+  exactly one root element. Do not give a screen two roots.
 - Panels the player opens (chat, settings, the icon guide, the bag) are not moments: they
   may float, and the player closes them.
 
