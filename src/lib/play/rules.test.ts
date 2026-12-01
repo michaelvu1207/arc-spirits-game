@@ -73,7 +73,7 @@ describe('rules.ts', () => {
 	});
 });
 
-describe('Feral: "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
+describe('Feral: "Attacked: if by a monster or an Evil player, gain 1 initiative."', () => {
 	const feralPlayer = () => makePlayer({ spirits: [spirit(1, { Feral: 1 })] });
 
 	it('against a monster: 1 initiative, no extra damage', () => {
@@ -526,7 +526,7 @@ describe('Cultivate: one reward per origin, the rune at 3+, the rune or the reli
 	});
 });
 
-describe('Ram: "In combat, deal 1 more damage for each Spirit Augment on your spirits."', () => {
+describe('Ram: "Passive: +1 damage per Spirit Augment on your spirits."', () => {
 	const ram = (augments: number, faceDown = false) =>
 		makePlayer({
 			spirits: [spirit(1, { Ram: 1 }, { faceDown }), spirit(2, { Fighter: 1 }), spirit(3, { Fighter: 1 }, { faceDown: true })],
