@@ -804,9 +804,37 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--stage-view-gap, 1rem);
+		position: relative;
 		overflow: hidden;
-		padding-top: var(--stage-content-top-inset);
+		--view-pad-top: var(--stage-content-top-inset);
+		padding-top: var(--view-pad-top);
 	}
+	/* One owner at a time (rule 1). A piece that is leaving may still be playing its own exit
+	   (the monster screen's cards fade for about 0.2 s), and until that ends it is still here,
+	   in front of the new owner. It must not hold its place meanwhile: the new owner would be
+	   drawn underneath it and jump up when it goes. So everything but the newest piece is
+	   lifted out of the flow at once (it stays where it was: an absolute child of a flex box
+	   is placed as if it were alone) and fades, and the new owner starts in its final place. */
+	.view > .view-body > :global(:not(:last-child)) {
+		position: absolute;
+		/* Its percentages now count from the body's whole box, padding included: keep the
+		   height it had inside the padding. */
+		max-height: calc(100% - var(--view-pad-top));
+		pointer-events: none;
+		animation: owner-leave var(--m-quick) var(--ease-out) forwards;
+	}
+	@keyframes owner-leave {
+		to {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.view > .view-body > :global(:not(:last-child)) {
+			animation: none;
+			visibility: hidden;
+		}
+	}
+
 	/* Content-sized stages (location action cards, draw tray, combat, results, decision
 	   cards, offers, waiting text …): the title and the content sit together as ONE block
 	   in the vertical middle of the play area. The title joins the grid flow, the content
@@ -878,7 +906,8 @@
 		)
 		> .view-body {
 		grid-row: 3;
-		padding-top: var(--stage-view-gap, 1rem);
+		--view-pad-top: var(--stage-view-gap, 1rem);
+		padding-top: var(--view-pad-top);
 	}
 	/* Inside the realm the splat is sharp and full behind the HUD — a soft pool of
 	   shade under the centered content keeps it legible against the live world
