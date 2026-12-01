@@ -340,7 +340,7 @@ export const routes = {
         continue;
       }
       m.source = 'frame';
-      m.finalKey = createHash('sha1').update(JSON.stringify([2, await mt(m.front), m.back ? await mt(m.back) : 0, m.tier, m.originIcon, m.originIcon ? await mt(m.originIcon) : 0, m.classes, await Promise.all(m.classes.map((c) => c.icon ? mt(c.icon) : 0)), m.runes, await Promise.all(m.runes.flat().map(mt)), m.awakenText, place])).digest('hex').slice(0, 16);
+      m.finalKey = createHash('sha1').update(JSON.stringify([3, await mt(m.front), m.back ? await mt(m.back) : 0, m.tier, m.originIcon, m.originIcon ? await mt(m.originIcon) : 0, m.classes, await Promise.all(m.classes.map((c) => c.icon ? mt(c.icon) : 0)), m.runes, await Promise.all(m.runes.flat().map(mt)), m.awakenText, place])).digest('hex').slice(0, 16);
       const saved = existsSync(join(dir, 'final.json')) ? JSON.parse(await readFile(join(dir, 'final.json'), 'utf8')) : {};
       m.final = {}; for (const side of ['front', 'back']) if (saved[side] === m.finalKey && existsSync(join(dir, `final-${side}.png`))) m.final[side] = `references/hex_bases/${clean(m.name)}/final-${side}`;
     }

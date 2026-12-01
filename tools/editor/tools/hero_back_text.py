@@ -30,7 +30,7 @@ def text_zone():
     yy, xx = np.mgrid[0:CH, 0:CW]
     title = (xx >= 300) & (xx <= 1500) & (yy >= 1110) & (yy <= 1330)
     yb = yy + 21.0  # description rows (hex_generate.back_text wrap bounds), with a margin
-    left = np.where(yb > 1960, np.maximum(957, 1091 + (yb - 1923) * 0.58 + 80), 957) - 30
+    left = np.where(yb > 1960, np.maximum(540, 1091 + (yb - 1923) * 0.58 + 80), 540) - 30   # 540: the text starts under the title since the class icon is gone (before: 957, beside the icon)
     right = np.minimum(2250, 2790 - (yb - 1210) * 0.5795 - 235) + 40
     desc = (yy >= 1360) & (yy <= 2260) & (xx >= left) & (xx <= right)
     return title, desc
@@ -69,7 +69,7 @@ def remake(src, dst, class_name, desc, debug=None):
     clean = np.dstack([np.clip(fill(a[..., :3], mask), 0, 255).astype(np.uint8), a[..., 3]])
     base = Image.fromarray(clean, 'RGBA')
     if debug: base.save(debug)
-    text, _ = hg.back_text(KIT, {'awakenType': None, 'className': class_name, 'classDesc': desc})
+    text, _ = hg.back_text(KIT, {'awakenType': None, 'className': class_name, 'classDesc': desc}, icon=False)   # no class icon on a hero (Michael, 1 December 2026): the text takes the full width, as on an arcane back
     # keep the card's own alpha: text never paints outside the card
     ta = np.asarray(text).copy(); ta[..., 3] = (ta[..., 3].astype(np.float32) * (a[..., 3] / 255.0)).astype(np.uint8)
     base.alpha_composite(Image.fromarray(ta, 'RGBA'))

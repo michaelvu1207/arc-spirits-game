@@ -242,7 +242,7 @@ async function drawHex(m, side, placement) {
   if (tc) {
     const S = front._icon_size || 80, white = tc.class_icon_color === 'white';
     const origins = m.originIcon ? [m.originIcon] : [];
-    const classes = m.classes.filter((c) => c.icon && !(side === 'back' && c.special)).map((c) => c.icon);
+    const classes = [];   // no class icon on a hero, front or back (Michael, 1 December 2026: "get rid of the icons on heroes, they should have the same format as arcane abyss spirits"); only the heroes are drawn here
     for (let i = 0; i < Math.min(origins.length, (tc.origin_slots ?? []).length); i++) drawContain(lc, await loadImg(file(origins[i])), tc.origin_slots[i].x, tc.origin_slots[i].y, S, S);
     for (let i = 0; i < Math.min(classes.length, (tc.class_slots ?? []).length); i++) {
       const img = await loadImg(file(classes[i])), { x, y } = tc.class_slots[i];
@@ -252,7 +252,7 @@ async function drawHex(m, side, placement) {
   if (side === 'back') {
     const b = placement.back, RS = b._rune_size || 120;
     for (let i = 0; i < Math.min(m.runes.length, (b.rune_slots ?? []).length); i++) await drawOrRunes(lc, m.runes[i].map(file), b.rune_slots[i].x, b.rune_slots[i].y, RS);
-    const special = m.classes.find((c) => c.special && c.icon);
+    const special = null;   // see above: no class icon
     if (special && b.special_class_icon_slot) { const SC = b._special_class_icon_size || 80; drawTinted(lc, await loadImg(file(special.icon)), b.special_class_icon_slot.x, b.special_class_icon_slot.y, SC, SC, '#FFFFFF'); }
   }
   solidify(layer); ctx.drawImage(layer, 0, 0); solidify(canvas);
