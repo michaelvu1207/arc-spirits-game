@@ -2,9 +2,9 @@ import { runAction } from '../actions';
 import type { ClassAbility } from './types';
 
 /** Hunter's flat damage bonus in monster combat. */
-export const HUNTER_MONSTER_DAMAGE = 5;
+export const HUNTER_MONSTER_DAMAGE = 4;
 
-// Hunter — "In combat with a monster, deal 5 more damage." A flat bonus like Titan's
+// Hunter — "In combat with a monster, deal 4 more damage." A flat bonus like Titan's
 // combatBonus: added once to the attack roll of each monster combat (not to each die).
 // Monster combat fires `inCombat` with no opponent seat; PvP passes one, so PvP gets nothing.
 // Each monster fight resets the combat flags and fires `inCombat` again, so both Monster

@@ -1664,7 +1664,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In combat with a monster, deal 5 more damage."
+            "description": "In combat with a monster, deal 4 more damage."
           }
         ]
       }

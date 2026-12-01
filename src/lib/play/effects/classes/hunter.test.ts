@@ -4,7 +4,7 @@ import { applyTrigger } from '../apply';
 import { fightMonster, resetCombatFlags } from '../../combat';
 import type { MonsterState } from '../../types';
 
-/** Hunter — "In combat with a monster, deal 5 more damage." Flat, once per monster combat. */
+/** Hunter — "In combat with a monster, deal 4 more damage." Flat, once per monster combat. */
 function monster(damage: number, hp: number): MonsterState {
 	return {
 		id: 'm',
@@ -22,9 +22,9 @@ function monster(damage: number, hp: number): MonsterState {
 }
 
 describe('Hunter', () => {
-	it('awake: +5 damage in a monster combat', () => {
+	it('awake: +4 damage in a monster combat', () => {
 		const player = makePlayer({ spirits: [spirit(1, { Hunter: 1 })], monsterHand: [monster(1, 30)] });
-		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(5);
+		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(4);
 	});
 
 	it('face-down: no bonus', () => {
@@ -52,7 +52,7 @@ describe('Hunter', () => {
 			monsterHand: [monster(1, 30)]
 		});
 		const state = makeState(player);
-		expect(fightMonster(state, 'Red', undefined, 0)!.playerDamage).toBe(5);
-		expect(fightMonster(state, 'Red', undefined, 0)!.playerDamage).toBe(5);
+		expect(fightMonster(state, 'Red', undefined, 0)!.playerDamage).toBe(4);
+		expect(fightMonster(state, 'Red', undefined, 0)!.playerDamage).toBe(4);
 	});
 });

@@ -513,7 +513,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	return { dice, parts, multiplier, total, situational };
 }
 
-/** {@link attackAverage} as "Titan +6, Beast +1" and "Hunter +5 against a monster" for a tooltip. */
+/** {@link attackAverage} as "Titan +6, Beast +1" and "Hunter +4 against a monster" for a tooltip. */
 export function attackAverageText(average: AttackAverage): { included: string; situational: string } {
 	const amount = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 	return {
