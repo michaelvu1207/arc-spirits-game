@@ -1,0 +1,31 @@
+{
+	"version": "0.3.12",
+	"createdAt": "2026-12-01T02:06:12.842Z",
+	"parent": "0.3.11",
+	"notes": "Snow Hunter (Hunter): 4 more damage against a monster (was 5). Nhal awakens from any status. Eagle Keeper (Falconer): gains a rune of the region it navigates to (not the Arcane Abyss), costs 3 Mountain Runes; the reward doubling is gone. Stubborn Prince is renamed Cocky Fighter (Prince): 5 more damage in every combat, discarded after a combat in which you defeat an enemy. Hollowbloom (Summoner): 5 VP in every Awakening Phase. Yak Herder costs 1 Mountain Rune (was 2). Solar Cleric (Cleric): 3 less damage for each unique relic (was 2). Powers: Forest Bounty gives no second augment slot, Mountain Bastion gives no VP above the cap of 10, Dark Bargain is removed (21 Powers). The printed cards of Nhal, Eagle Keeper, Cocky Fighter, Hollowbloom, Yak Herder, Solar Cleric and Snow Hunter still show the texts of 0.3.11.",
+	"sha256": "62debd6ef8b9839ff34c06edec23b15650dfa9702115e214a9b6d5ff5785dd3a",
+	"rulesHash": "43aa554051271faaa19ab67d32ab1f80551cf35555813327f07b3728be4f1fb7",
+	"art": {
+		"id": "2a71f0b3c409a450",
+		"files": 526
+	},
+	"counts": {
+		"hex_spirits": 64,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 109,
+		"icon_pool": 149,
+		"game_locations": 5,
+		"guardians": 10,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 14,
+		"monster_pools": 15,
+		"relics": 5,
+		"rules": 0,
+		"mat_items": 14,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-release/data"
+}
