@@ -153,7 +153,7 @@ def wrap_text(draw, text, font, max_width):
         if cur or not lines: lines.append(cur)
     return lines
 
-def back_text(kit, spec):
+def back_text(kit, spec, icon=True):
     """The back's text exactly as on the Figma backs: awaken header + requirement, class name, class description.
     Returns (RGBA image of the card, bottom of the awaken text in card px or None)."""
     man = json.load(open(os.path.join(kit, 'back_overlay', 'manifest.json'))); styles = man['type_styles']
@@ -184,13 +184,14 @@ def back_text(kit, spec):
             s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(spec.get('classDescPx') or BODY_PX)   # one fixed size, never shrunk (classDescPx: another size, for samples)
             font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); lh = size * 1.2
             isz = round(size * INLINE['size']); space = sc.textlength(' ', font=font)
+            TL = 957 if icon else 540   # left edge of the text: right of the class icon, or (no icon) inside the frame under the title
             words = class_words(kit, desc, size)   # one fixed size: no shrinking; a text that does not fit is reported
             def wlen(w):
                 if w.get('label'): return label_box(kit, w['label'], size)[0]
                 return sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w['seg'])
             lines = []; j = 0; y = 1408
             while j < len(words):   # wrap inside the hex, beside the class icon and right of the origin corner
-                yb = y + lh; left = max(957, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else 957
+                yb = y + lh; left = max(TL, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else TL
                 right = min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50); cur = []; cw = 0.0
                 while j < len(words):
                     if cur and words[j].get('brk'): break   # an ability with a trigger label starts its own line
@@ -199,7 +200,7 @@ def back_text(kit, spec):
                     else: break
                 lines.append((left, y, cur)); y += lh
             if y > 2235: WARNINGS.append(f'class text runs off the card ({len(lines)} lines)')
-            elif any(lft > 957 for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
+            elif any(lft > TL for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
             d = ImageDraw.Draw(cv); dim = tuple(int(c * 0.72) for c in fill[:3]) + tuple(fill[3:])
             for lft, yv, ws in lines:
                 x = lft + OX; ty = yv - 21 + OY
@@ -246,7 +247,7 @@ def inline_segments(word):
 # the start of its own line; "if ...," is drawn bold (a condition) and "(...)" dimmed (a limit or a reminder).
 LABELS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'text_labels.json')))
 LABEL_RX = re.compile(r"(?:^|(?<=[.!] ))([A-Z][A-Za-z0-9 ,'\u2019+-]{1,40}?):\s+")
-STYLE_RX = re.compile(r"(\([^)]*\)|\b[Ii]f [^,.:]+,)")
+STYLE_RX = re.compile(r"(\([^)]*\)[.,;]?|\b[Ii]f [^,.:]+,)")
 
 def ability_chunks(desc):
     """[(trigger or None, effect text)], in order. A text without "Trigger:" is one chunk without a trigger."""
@@ -347,7 +348,7 @@ def arcane(spec, kit, offs):
         img = blend(img, outline(kit, folder, offs, '', base), mode)
     else:
         img = img * 0.65                                                                              # 35 % dim behind the text
-        txt, awb = back_text(kit, spec)
+        txt, awb = back_text(kit, spec, icon=False)   # an arcane back has no class icon (Michael, 1 December 2026): the text takes the full width, as on the front
         if awb is not None:
             ap = layer(kit, folder, 'awaken_panel', offs); ap[min(CH, awb + 90):] = 0; img = over(img, ap)
         img = over(img, layer(kit, folder, 'class_panel', offs))
@@ -373,8 +374,6 @@ def arcane(spec, kit, offs):
         top(paste_layer(txt, 0, 0))
         for i, group in enumerate((spec.get('runes') or [])[:len(RUNE_SLOTS)]):
             top(paste_layer(rune_slot(group), *RUNE_SLOTS[i]))
-        sp = next((c for c in spec.get('classes', []) if c.get('special') and c.get('icon')), None)
-        if sp: top(paste_layer(contain(sp['icon'], 300, white=True), 552, 1439))
     return out
 
 def rune_slot(icons, s=300):
