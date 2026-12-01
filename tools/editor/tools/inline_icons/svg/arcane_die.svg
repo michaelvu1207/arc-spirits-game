@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<!-- arcane_die: inline icon for the printed class text (hex_generate.py). Edit freely; run make_inline_icons.py after. -->
+<defs>
+  <linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5d7e"/><stop offset="1" stop-color="#8a2be2"/></linearGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="in"><rect x="22" y="22" width="212" height="212" rx="48"/></clipPath>
+</defs>
+<rect x="10" y="10" width="236" height="236" rx="60" fill="#170b1e"/>
+<rect x="22" y="22" width="212" height="212" rx="48" fill="url(#face)"/>
+<g clip-path="url(#in)">
+  <path d="M22 190 Q128 236 234 190 L234 234 L22 234 Z" fill="#000" opacity=".22"/>
+  <ellipse cx="128" cy="128" rx="104" ry="38" transform="rotate(-45 128 128)" fill="none" stroke="#3a0b5c" stroke-width="12" opacity=".85"/><circle cx="62" cy="62" r="11" fill="#ffe36e"/><circle cx="196" cy="196" r="9" fill="#ffe36e"/>
+  <rect x="22" y="22" width="212" height="110" fill="url(#gloss)"/>
+</g>
+<g transform="rotate(45 128 128)" stroke="#170b1e" stroke-width="10" stroke-linejoin="round">
+  <path d="M128 30 L148 60 L148 152 L108 152 L108 60 Z" fill="#fffaf0"/>
+  <path d="M128 62 L128 146" stroke="#ff8fb0" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <rect x="80" y="150" width="96" height="20" rx="10" fill="#3a0b5c"/>
+  <rect x="117" y="170" width="22" height="34" rx="6" fill="#22063a"/>
+  <circle cx="128" cy="214" r="14" fill="#3a0b5c"/>
+</g>
+</svg>

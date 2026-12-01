@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<!-- augment: any Spirit Augment (the "?" hex). Run make_inline_icons.py after editing. -->
+<path d="M8 128 L68 22 L188 22 L248 128 L188 234 L68 234 Z" fill="#170b1e"/>
+<path d="M24 128 L76 36 L180 36 L232 128 L180 220 L76 220 Z" fill="#fffaf0"/>
+<path d="M44 128 L86 54 L170 54 L212 128 L170 202 L86 202 Z" fill="none" stroke="#c9a7ee" stroke-width="6"/>
+<path d="M102 104 a27 27 0 1 1 42 23 c-11 8 -16 14 -16 27" fill="none" stroke="#3a1a55" stroke-width="20" stroke-linecap="round"/>
+<circle cx="128" cy="184" r="12" fill="#3a1a55"/>
+</svg>
