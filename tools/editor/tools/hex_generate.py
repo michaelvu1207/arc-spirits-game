@@ -13,7 +13,8 @@ spec = { "template": "arcane" | "non-arcane", "origin": "Fire" | ... , "side": "
          "art": "/abs/art.png", "transform": {scale,x,y,flip} | null,
          "classes": [{"name","icon": "/abs" | null, "special": bool}], "runes": [["/abs", ...], ...],
          "awakenType": "text" | "rune_cost" | null, "awakenText": str | null, "className": str | null, "classDesc": str,
-         (an arcane front with a classDesc shows that text under a raised name plate instead of the class icons)
+         (an arcane front with a classDesc shows that text under the raised name instead of the class icons;
+          "frame": "soft" makes the variation with the quieter frame, see soft_frame)
          "kit": "/abs/references/hex_template", "out": "/abs/out.png", "preview": "/abs/out-preview.png" }
 """
 import argparse, json, math, os, sys
@@ -30,7 +31,7 @@ NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_
 NAME_COLOUR = (242, 242, 242)
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name sits this much higher
-FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.72}
+FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.5}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -93,7 +94,7 @@ def paste_layer(img, x, y):
 
 
 # ---------------------------------------------------------------- art
-def place_art(spec):
+def place_art(spec, fill=False):
     """Art on the card exactly as the art editor / old renderer places it: cover-fit, then scale and offset."""
     art = Image.open(spec['art']).convert('RGBA'); t = spec.get('transform') or {}
     k = max(CW / art.width, CH / art.height) * float(t.get('scale', 1) or 1)
@@ -101,7 +102,16 @@ def place_art(spec):
     ax = round(1502 - OX + float(t.get('x', 0) or 0) - sw / 2); ay = round(1505 - OY + float(t.get('y', 0) or 0) - sh / 2)
     a = art.resize((sw, sh), Image.Resampling.LANCZOS)
     if t.get('flip'): a = a.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    cv = Image.new('RGBA', (CW, CH), BACKING + (255,)); cv.alpha_composite(a, (ax, ay)) if ax >= 0 and ay >= 0 else cv.paste(a, (ax, ay), a)
+    cv = Image.new('RGBA', (CW, CH), BACKING + (255,))
+    if fill and (ax > 0 or ay > 0 or ax + sw < CW or ay + sh < CH):
+        # the art does not reach every edge of the card: behind it the same art, cover-fit and blurred, and the placed
+        # art fades into that over its last 120 px, so no bare backing and no hard edge shows
+        k0 = max(CW / art.width, CH / art.height); b = art.resize((round(art.width * k0) + 1, round(art.height * k0) + 1), Image.Resampling.BILINEAR)
+        cv.paste(b.crop(((b.width - CW) // 2, (b.height - CH) // 2, (b.width - CW) // 2 + CW, (b.height - CH) // 2 + CH)).filter(ImageFilter.GaussianBlur(45)))
+        fm = Image.new('L', (CW, CH), 0); ImageDraw.Draw(fm).rectangle((ax + 70 if ax > 0 else -200, ay + 70 if ay > 0 else -200, ax + sw - 70 if ax + sw < CW else CW + 200, ay + sh - 70 if ay + sh < CH else CH + 200), fill=255)
+        layer_a = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); layer_a.paste(a, (ax, ay)); al = ImageChops.multiply(layer_a.getchannel('A'), fm.filter(ImageFilter.GaussianBlur(35))); layer_a.putalpha(al)
+        cv.alpha_composite(layer_a)
+    else: cv.alpha_composite(a, (ax, ay)) if ax >= 0 and ay >= 0 else cv.paste(a, (ax, ay), a)
     return cv.convert('RGB')
 
 def gblur(im, radius):
@@ -259,38 +269,88 @@ def outline(kit, folder, offs, prefix, base):
 
 
 # ---------------------------------------------------------------- the cards
+def _spiral(cx, cy, r0, r1, a0, a1, n=140):
+    return [(cx + (r0 + (r1 - r0) * i / n) * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + (r0 + (r1 - r0) * i / n) * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+def _run(x0, x1, dip, y=0.0, n=70):                                # a level run with a slight dip, level at both ends
+    return [(x0 + (x1 - x0) * i / n, y + dip * (1 - math.cos(2 * math.pi * i / n)) / 2) for i in range(n + 1)]
+
+def _pen(d, pts, thin, thick, taper, ball, ss, xf=lambda p: p):
+    """One stroke as drawn with a broad pen held at 38 degrees: thick and thin by direction, fine towards both tips,
+    a ball at each tip. pts are in local coordinates, xf maps them onto the canvas, ss is the canvas' oversampling."""
+    pts = [xf(p) for p in pts]
+    seg = [math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1)]; total = sum(seg); s = 0.0
+    for i, (x, y) in enumerate(pts):
+        j = min(i, len(pts) - 2); ang = math.atan2(pts[j + 1][1] - pts[j][1], pts[j + 1][0] - pts[j][0])
+        w = thin + (thick - thin) * abs(math.sin(ang - math.radians(-38))) ** 1.3
+        w = thin * .7 + (w - thin * .7) * min(1.0, s / taper, (total - s) / taper)
+        w = w * ss / 2; d.ellipse((x * ss - w, y * ss - w, x * ss + w, y * ss + w), fill=255)
+        if i: d.line((pts[i - 1][0] * ss, pts[i - 1][1] * ss, x * ss, y * ss), fill=255, width=max(1, round(2 * w)))
+        if i < len(seg): s += seg[i]
+    for x, y in (pts[0], pts[-1]) if ball else ():
+        d.ellipse((x * ss - ball * ss, y * ss - ball * ss, x * ss + ball * ss, y * ss + ball * ss), fill=255)
+
+def _flourish(x0, x1, R, up, down, dip):
+    """Local points (the line is y = 0, the scrolls rise to negative y) of a flourish from x0 to x1: one stroke with a
+    scroll at each end and a twist in the middle (a loop up, then a loop down), and a hairline that weaves across it."""
+    xl, xr = x0 + R, x1 - R; xm = (xl + xr) / 2; g = up + 5
+    main = (_spiral(xl, -R, R * .14, R, 90 + 660, 90) + _run(xl, xm - g, dip) + _spiral(xm - g, -up, up, up, 90, -270, 70)
+            + _run(xm - g, xm + g, 0, n=12) + _spiral(xm + g, down, down, down, 270, 630, 60) + _run(xm + g, xr, dip) + _spiral(xr, -R, R, R * .14, 90, 90 - 660))
+    h0, h1 = xl + R * 1.7, xr - R * 1.7; c = R * .24; hy = R * .38; waves = max(3, 2 * round((h1 - h0) / (R * 14)) + 1); n = 40 * waves
+    hair = (_spiral(h0, hy + c, c * .45, c, 270 - 400, 270, 40)
+            + [(h0 + (h1 - h0) * i / n, hy - R * .3 * math.sin(waves * math.pi * i / n) * math.sin(math.pi * i / n) ** .5) for i in range(n + 1)]
+            + _spiral(h1, hy + c, c, c * .45, 270, 270 + 400, 40))
+    return main, hair
+
+def _glow(im, blur, strength):
+    return ImageChops.lighter(im.filter(ImageFilter.GaussianBlur(blur)).point(lambda p: int(p * strength)), im.filter(ImageFilter.GaussianBlur(0.6)))
+
 def name_flourish(width):
     """The line under the name of an arcane front (2026-11-30, in place of the name plate): a calligraphic flourish.
-    One stroke with a scroll at each end and a twist in the middle (a loop up, then a loop down), drawn as with a broad
-    pen (thick and thin by direction, fine at the ends, a ball at each tip), and a hairline that weaves across it.
-    Returns ('L' image, y of the line in it)."""
-    SS, H, LINE, R = 3, 170, 86, 37; rad = math.radians
-    def spiral(cx, cy, r0, r1, a0, a1, n=140):
-        return [(cx + (r0 + (r1 - r0) * i / n) * math.cos(rad(a0 + (a1 - a0) * i / n)), cy + (r0 + (r1 - r0) * i / n) * math.sin(rad(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
-    def run(x0, x1, dip, y=LINE, n=70):                            # a level run with a slight dip, level at both ends
-        return [(x0 + (x1 - x0) * i / n, y + dip * (1 - math.cos(2 * math.pi * i / n)) / 2) for i in range(n + 1)]
-    xl, xr = R + 10, width - R - 10; xm = (xl + xr) / 2
-    main = (spiral(xl, LINE - R, 5, R, 90 + 660, 90) + run(xl, xm - 26, 9) + spiral(xm - 26, LINE - 21, 21, 21, 90, -270, 70)
-            + run(xm - 26, xm + 26, 0, n=12) + spiral(xm + 26, LINE + 15, 15, 15, 270, 630, 60) + run(xm + 26, xr, 9) + spiral(xr, LINE - R, R, 5, 90, 90 - 660))
-    n = 90; x0, x1 = xl + R + 26, xr - R - 26                      # the hairline: three shallow waves from scroll to scroll, a small curl at each end
-    hair = (spiral(x0, LINE + 14 + 9, 4, 9, 270 - 400, 270, 40) + [(x0 + (x1 - x0) * i / n, LINE + 14 - 11 * math.sin(3 * math.pi * i / n) * math.sin(math.pi * i / n) ** .5) for i in range(n + 1)]
-            + spiral(x1, LINE + 14 + 9, 9, 4, 270, 270 + 400, 40))
-    im = Image.new('L', (width * SS, H * SS), 0); d = ImageDraw.Draw(im)
-    def stroke(pts, thin, thick, taper, ball):
-        seg = [math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1)]; total = sum(seg); s = 0.0
-        for i, (x, y) in enumerate(pts):
-            j = min(i, len(pts) - 2); ang = math.atan2(pts[j + 1][1] - pts[j][1], pts[j + 1][0] - pts[j][0])
-            w = thin + (thick - thin) * abs(math.sin(ang - rad(-38))) ** 1.3          # a broad pen held at 38 degrees
-            w = thin * .7 + (w - thin * .7) * min(1.0, s / taper, (total - s) / taper)   # fine towards both tips
-            w = w * SS / 2; d.ellipse((x * SS - w, y * SS - w, x * SS + w, y * SS + w), fill=255)
-            if i: d.line((pts[i - 1][0] * SS, pts[i - 1][1] * SS, x * SS, y * SS), fill=255, width=max(1, round(2 * w)))
-            if i < len(seg): s += seg[i]
-        for x, y in (pts[0], pts[-1]) if ball else ():
-            d.ellipse((x * SS - ball * SS, y * SS - ball * SS, x * SS + ball * SS, y * SS + ball * SS), fill=255)
-    stroke(main, 3.0, 15.0, 120.0, 5.5); stroke(hair, 2.2, 4.6, 40.0, 0)
-    im = im.resize((width, H), Image.Resampling.LANCZOS)
-    halo = im.filter(ImageFilter.GaussianBlur(6)).point(lambda p: int(p * 0.5))           # the same soft glow as the name
-    return ImageChops.lighter(halo, im.filter(ImageFilter.GaussianBlur(0.6))), LINE
+    Returns ('L' image with the name's soft glow, y of the line in it)."""
+    SS, H, LINE = 3, 170, 86
+    im = Image.new('L', (width * SS, H * SS), 0); d = ImageDraw.Draw(im); xf = lambda p: (p[0], p[1] + LINE)
+    main, hair = _flourish(10, width - 10, 37, 21, 15, 9)
+    _pen(d, main, 3.0, 15.0, 120.0, 5.5, SS, xf); _pen(d, hair, 2.2, 4.6, 40.0, 0, SS, xf)
+    return _glow(im.resize((width, H), Image.Resampling.LANCZOS), 6, 0.5), LINE
+
+# ---------------------------------------------------------------- the soft frame (a variation, spec "frame": "soft")
+SOFT_TINT = {'Fire': (214, 44, 52), 'Forest': (96, 158, 52), 'Mountain': (150, 162, 184), 'Water': (36, 116, 226), 'Sun': (246, 178, 22), 'Moon': (92, 64, 190), 'Eclipse': (120, 60, 170)}
+SOFT_RING = 50               # the ring's width (the standard frame's is about 135)
+def soft_frame(img, art, rim, origin):
+    """The quieter frame (Michael, 2026-12-01: keep the original shape and the origin's cut-out, but minimal, less loud and
+    part of the artwork). A narrow ring along the hex edge and the standard frame's origin box are not painted over the art: there
+    the art itself shows, blurred like frosted glass and tinted with the origin's colour (Hard Light; the kit's rim colours
+    as accents). The tint fades a little way into the picture, and one thin light line marks the shape."""
+    yy, xx = np.mgrid[0:CH, 0:CW].astype(np.float32); px, py = xx - CW / 2, yy - CH / 2
+    d = CH / 2 - np.maximum.reduce([np.abs(py), np.abs(px * 0.866 + py * 0.5), np.abs(px * 0.866 - py * 0.5)])     # distance from the hex edge
+    box = np.clip((yy - 1890) / 4 + .5, 0, 1) * np.clip((1110 + (yy - 1900) * 0.57 - xx) / 4 + .5, 0, 1)             # the origin box: the standard frame's top line and slanted side, out to the hex edge
+    m = np.maximum(np.clip((SOFT_RING + 3 - d) / 6, 0, 1), box); mi = Image.fromarray(np.clip(m * 255, 0, 255).astype(np.uint8))
+    # the origin's colour by direction from the centre
+    Q = 4; N = 720; idx = (((np.arctan2(py[::Q, ::Q], px[::Q, ::Q]) + np.pi) / (2 * np.pi)) * N).astype(int) % N
+    r = rim[::Q, ::Q]; w = r[..., 3].ravel(); k = np.exp(-0.5 * (np.minimum(np.arange(N), N - np.arange(N)) / 22.0) ** 2); K = np.fft.rfft(k)
+    circ = lambda v: np.fft.irfft(np.fft.rfft(v) * K, N); den = circ(np.bincount(idx.ravel(), w, N)) + 1e-6
+    pal = np.stack([circ(np.bincount(idx.ravel(), r[..., c].ravel() * w, N)) / den for c in range(3)], -1)
+    pal = np.clip(pal * 0.3 + np.array(SOFT_TINT.get(origin, (128, 128, 128)), np.float32) / 255 * 0.7, 0, 1)
+    col = np.asarray(Image.fromarray((pal[idx] * 255).astype(np.uint8)).resize((CW, CH), Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(10)), np.float32) / 255
+    frost = np.asarray(gblur(art, 70), np.float32) / 255; img = img * (1 - m[..., None]) + frost * m[..., None]
+    soft = np.asarray(mi.filter(ImageFilter.GaussianBlur(36)), np.float32) / 255
+    img = blend(img, np.concatenate([col, np.clip(m * 0.7 + soft * (1 - m) * 0.5, 0, 1)[..., None]], -1), 'hard_light')
+    edge = np.clip(np.asarray(mi.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255 - m, 0, 1)[..., None] * 0.8
+    return img * (1 - edge) + (col * 0.3 + 0.7) * edge
+
+def text_shade(img, layers, strength):
+    """Darkens the art only around the text (Michael, 2026-12-01: no dark fade over the whole lower half): a soft cloud in
+    the shape of the name, the flourish and the text block, weaker where the art is dark already."""
+    Q = 4; a = np.max([l[..., 3] for l in layers], 0)
+    m = Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8)).resize((CW // Q, CH // Q), Image.Resampling.BILINEAR).point(lambda p: min(255, p * 4))
+    m = m.filter(ImageFilter.MaxFilter(23)).filter(ImageFilter.GaussianBlur(15))
+    lum = Image.fromarray(np.clip(img @ np.array([.3, .59, .11], np.float32) * 255, 0, 255).astype(np.uint8)).resize((CW // Q, CH // Q), Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(18))
+    big = lambda x: np.asarray(x.resize((CW, CH), Image.Resampling.BICUBIC), np.float32) / 255
+    need = np.clip((big(lum) - 0.12) / 0.4, 0.35, 1.0)
+    tight = np.asarray(Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(7)), np.float32) / 255      # right around the letters
+    s = np.clip(big(m) * strength * need + np.clip(tight * 1.6, 0, 1) * 0.45 * need, 0, 0.85)[..., None]
+    return img * (1 - s) + (np.array(BACKING, np.float32) / 255) * s
 
 def plate_points(w):
     return [(0, 0), (w - 83, 0), (w, 143), (w - 83, 286), (165.7, 286)]
@@ -298,22 +358,30 @@ def plate_points(w):
 def arcane(spec, kit, offs):
     side = spec['side']; folder = 'arcane/' + spec['origin']
     if not os.path.isdir(os.path.join(kit, folder)): folder = 'arcane/Fire'
-    art = place_art(spec)
     desc = (spec.get('classDesc') or '').strip() if side == 'front' else ''     # a front with the class description: name higher, a flourish under it, text below
-    up = FRONT_UP if desc else 0; dx = 0
-    if side == 'front': art_b = progressive_blur(art, y0=1500 - up)
+    up = FRONT_UP if desc else 0; soft = spec.get('frame') == 'soft' and side == 'front' and bool(desc)
+    art = place_art(spec, fill=bool(desc))                                      # a front with text has no dark fade any more, so bare backing would show
+    if side == 'front': art_b = progressive_blur(art)
     else: art_b = art
     img = np.asarray(art_b, np.float32) / 255
-    band = layer(kit, 'shared', 'bandmask', offs)[..., 3:4]
-    img = img * (1 - band) + (np.asarray(gblur(art, 110), np.float32) / 255) * band            # edge blur, outer 25% of the hex
-    fs = layer(kit, 'shared', 'frameshape', offs)[..., 3]
+    if not soft:
+        band = layer(kit, 'shared', 'bandmask', offs)[..., 3:4]
+        img = img * (1 - band) + (np.asarray(gblur(art, 110), np.float32) / 255) * band        # edge blur, outer 25% of the hex
+    fs = layer(kit, 'shared', 'frameshape', offs)[..., 3]; words = []
     if side == 'front':
-        if desc:                                                                # dark behind the name and the text: grows above the name, then stays
-            ys = np.arange(CH, dtype=np.float32); sh = np.clip((ys - (1495 - up - 230)) / 330, 0, 1) * FRONT_TEXT['shade']
-            img = img * (1 - sh[:, None, None]) + (np.array(BACKING, np.float32) / 255) * sh[:, None, None]
+        nm = name_mask(kit, spec['name'].upper()); w = nm.width + 316
+        n = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n.putalpha(nm)
+        if desc:                                                                # no plate (Michael, 2026-11-30): the name and a flourish under it, both centred on the hex; then the text
+            T = FRONT_TEXT; fl, line = name_flourish(max(T['flourish_min'], nm.width - 20)); f = Image.new('RGBA', fl.size, NAME_COLOUR + (0,)); f.putalpha(fl)
+            ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up)
+            words = [paste_layer(n, round(CW / 2 - nm.width / 2), round(1638 - up - nm.height / 2)), paste_layer(f, round(CW / 2 - fl.width / 2), T['flourish_y'] - up - line), f32(ft)]
+            img = text_shade(img, words, T['shade'])                            # dark only around the words
+        else: words = [paste_layer(n, 431, round(1638 - nm.height / 2))]
+    if soft:                                                                    # the variation with the quieter frame
+        img = soft_frame(img, art, layer(kit, folder, 'rim', offs), spec['origin'])
+    elif side == 'front':
         img = over(img, layer(kit, folder, 'borders', offs))
         img = blend(img, layer(kit, folder, 'rim', offs), 'hard_light')
-        nm = name_mask(kit, spec['name'].upper()); w = nm.width + 316
         if not desc:                                                            # the name plate (only a front without a class description still has it)
             pa = poly_alpha(plate_points(w), 255.85, 1495)[..., None]
             img = img * (1 - pa * 0.82)                                                               # under-shade, 82 % black
@@ -345,13 +413,7 @@ def arcane(spec, kit, offs):
         a = lay[..., 3:4]; out[..., :3] = out[..., :3] * (1 - a) + lay[..., :3] * a; out[..., 3:4] = out[..., 3:4] + a * (1 - out[..., 3:4])
     top(layer(kit, folder, 'origin_icon', offs))
     if side == 'front':
-        n = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n.putalpha(nm)
-        if desc:                                                                # no plate (Michael, 2026-11-30): the name and a flourish under it, both centred; then the text
-            T = FRONT_TEXT; top(paste_layer(n, round(CW / 2 - nm.width / 2), round(1638 - up - nm.height / 2)))   # centred on the hex (Michael, 2026-12-01)
-            fl, line = name_flourish(max(T['flourish_min'], nm.width - 20)); f = Image.new('RGBA', fl.size, NAME_COLOUR + (0,)); f.putalpha(fl)
-            top(paste_layer(f, round(CW / 2 - fl.width / 2), T['flourish_y'] - up - line))
-            ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up); top(f32(ft))
-        else: top(paste_layer(n, 431, round(1638 - nm.height / 2)))
+        for lay in words: top(lay)
         for i, c in enumerate([] if desc else [c for c in spec.get('classes', []) if c.get('icon')][:5]):
             top(paste_layer(contain(c['icon'], 300, white=True), 1290 + i * 290, 1940))
     else:

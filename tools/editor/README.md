@@ -73,12 +73,17 @@ The arcane and non-arcane hex spirits use the design made in Figma (file "ARC SP
   text changed, and makes those cards again. `NIJI_HEX_AUTOGEN=0` turns that off. `GET /api/game/hex-generate` shows the
   recent log and what is waiting; `POST /api/game/hex-generate { name, force }` makes one now (the art editor's Render does this).
 - `figma-<side>.png` (the cards exported from Figma) are only shown until the generator has made that card.
-- Arcane front since 2026-11-30 (Michael): no name plate. The name sits 300 px higher on a dark fade of the art, centred on the hex,
-  a drawn flourish runs under it (`name_flourish` in hex_generate.py: a pen stroke with a scroll at each end, a twist in the middle
-  and a hairline), and the class description is printed below, in place of the class icon (`FRONT_UP`, `FRONT_TEXT`,
-  `front_text`). Each line of the text starts at the slanted edge beside it: the left border, or the origin box for a long
-  text that goes on beside it (Storm King, Wolf Rider). A few long texts are set up to 12 % smaller to fit. The Figma page
-  still shows the old front, and the art editor's frame overlay (`editor-frame.png`) still shows the plate.
+- Arcane front since 2026-11-30 (Michael): no name plate. The name sits 300 px higher, centred on the hex, a drawn flourish
+  runs under it (`name_flourish` in hex_generate.py: a pen stroke with a scroll at each end, a twist in the middle and a
+  hairline), and the class description is printed below, in place of the class icon (`FRONT_UP`, `FRONT_TEXT`,
+  `front_text`). No dark fade over the lower half: the art is darkened only around the words (`text_shade`). Each line of
+  the text starts at the slanted edge beside it: the left border, or the origin box for a long text that goes on beside it
+  (Storm King, Wolf Rider). A few long texts are set up to 12 % smaller to fit. Art that does not reach every edge of the
+  card gets the same art, blurred, behind it (`place_art(fill=True)`). The Figma page still shows the old front, and the
+  art editor's frame overlay (`editor-frame.png`) still shows the plate.
+- A variation of the front, not in use: `"frame": "soft"` in the spec (`soft_frame`). The same shape as the standard frame
+  with its origin box, but a narrow ring of frosted, origin-tinted art and one thin light line in place of the painted
+  borders. Michael turned down a first try with a thin drawn line all around the hex (2026-12-01).
 - Sun and Moon are origins of their own (data and folders `assets/spirits/Sun`, `assets/spirits/Moon`, since 2026-11-11); the card look follows the origin.
 - A design change in Figma (not a data change) needs a new template kit: export the layers again (see hex_generate.py's header).
 - The heroes still use the old frame (tools/hex_render.py and the canvas icon placer).
