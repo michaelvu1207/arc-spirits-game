@@ -1,9 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-<!-- vp: Victory Points, the four-lobed token of the game. Run make_inline_icons.py after editing. -->
-<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a8a"/><stop offset="1" stop-color="#d9485f"/></linearGradient></defs>
-<circle cx="128" cy="64" r="60" fill="#170b1e"/><circle cx="192" cy="128" r="60" fill="#170b1e"/><circle cx="128" cy="192" r="60" fill="#170b1e"/><circle cx="64" cy="128" r="60" fill="#170b1e"/>
-<circle cx="128" cy="64" r="49" fill="url(#t)"/><circle cx="192" cy="128" r="49" fill="url(#t)"/><circle cx="128" cy="192" r="49" fill="url(#t)"/><circle cx="64" cy="128" r="49" fill="url(#t)"/>
-<rect x="88" y="88" width="80" height="80" fill="url(#t)" transform="rotate(45 128 128)"/>
-<circle cx="128" cy="64" r="27" fill="#22c1d6" stroke="#1b2440" stroke-width="9"/><circle cx="192" cy="128" r="27" fill="#22c1d6" stroke="#1b2440" stroke-width="9"/><circle cx="128" cy="192" r="27" fill="#22c1d6" stroke="#1b2440" stroke-width="9"/><circle cx="64" cy="128" r="27" fill="#22c1d6" stroke="#1b2440" stroke-width="9"/>
-<circle cx="128" cy="128" r="8" fill="#1b2440"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Victory Points</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <g transform="rotate(0 256 256)">
+    <polygon points="256,20 340,96 340,180 256,250 172,180 172,96" fill="#e8626a"/>
+    <polygon points="256,20 340,96 340,180 256,250" fill="#a8324a"/>
+    <polygon points="256,20 172,96 196,104 256,52" fill="#ffb3a7"/>
+    <polygon points="256,84 300,134 256,190 212,134" fill="#0b5563"/>
+    <polygon points="256,98 288,134 256,174 224,134" fill="#22b8cf"/>
+    <polygon points="256,98 224,134 256,174" fill="#99e9f2"/>
+  </g>
+  <g transform="rotate(90 256 256)">
+    <polygon points="256,20 340,96 340,180 256,250 172,180 172,96" fill="#e8626a"/>
+    <polygon points="256,20 340,96 340,180 256,250" fill="#a8324a"/>
+    <polygon points="256,20 172,96 196,104 256,52" fill="#ffb3a7"/>
+    <polygon points="256,84 300,134 256,190 212,134" fill="#0b5563"/>
+    <polygon points="256,98 288,134 256,174 224,134" fill="#22b8cf"/>
+    <polygon points="256,98 224,134 256,174" fill="#99e9f2"/>
+  </g>
+  <g transform="rotate(180 256 256)">
+    <polygon points="256,20 340,96 340,180 256,250 172,180 172,96" fill="#e8626a"/>
+    <polygon points="256,20 340,96 340,180 256,250" fill="#a8324a"/>
+    <polygon points="256,20 172,96 196,104 256,52" fill="#ffb3a7"/>
+    <polygon points="256,84 300,134 256,190 212,134" fill="#0b5563"/>
+    <polygon points="256,98 288,134 256,174 224,134" fill="#22b8cf"/>
+    <polygon points="256,98 224,134 256,174" fill="#99e9f2"/>
+  </g>
+  <g transform="rotate(270 256 256)">
+    <polygon points="256,20 340,96 340,180 256,250 172,180 172,96" fill="#e8626a"/>
+    <polygon points="256,20 340,96 340,180 256,250" fill="#a8324a"/>
+    <polygon points="256,20 172,96 196,104 256,52" fill="#ffb3a7"/>
+    <polygon points="256,84 300,134 256,190 212,134" fill="#0b5563"/>
+    <polygon points="256,98 288,134 256,174 224,134" fill="#22b8cf"/>
+    <polygon points="256,98 224,134 256,174" fill="#99e9f2"/>
+  </g>
+  <polygon points="256,226 286,256 256,286 226,256" fill="#5c1626"/>
 </svg>

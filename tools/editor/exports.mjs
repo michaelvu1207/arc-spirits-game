@@ -54,7 +54,7 @@ const iconFile = async (dir, name) => {
 //   gen-<side>.png    the card made by the generator (used once something changed)
 //   hexgen.json       { front: key, back: key } - the input keys the gen files were made from
 // The Figma export is only shown until the generator has made the card (the generator always uses the current data).
-const HEXGEN_VERSION = 3;   // 2, 3 (1 December 2026): words of the class text printed as icons (tools/inline_icons.json); 3 = icons redrawn as SVG
+const HEXGEN_VERSION = 4;   // 2 to 4 (1 December 2026): words of the class text printed as icons (tools/inline_icons.json); 4 = flat angular icons
 const KIT = join(ROOT, 'references/hex_template');
 const LAND = ['Fire', 'Forest', 'Mountain', 'Water'];
 /** Which template and which origin look a spirit uses (null = heroes, old frame). */

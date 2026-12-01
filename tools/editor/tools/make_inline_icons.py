@@ -13,6 +13,9 @@ History: 1 December 2026, Michael: "can you use custom icons instead of text?"; 
 icons? some of them like the dice have weird white outlines. you should redesign svgs for the attack dice and make
 them look cooler". The first dice were the game's die faces with the number painted out and a white rim; they are
 now drawn as SVG (a die face in the die's colours with a sword, dark outline).
+Then: "these icons are wayy to cute/curvy. match the style of our origin icons. and have them look more like league
+of legends icons": flat facets in three tones and straight edges like references/icons/origins_new/*.svg, a dark
+field with a coloured frame and a bright blade.
 Needs Pillow and cairosvg (cairosvg needs the cairo library: on macOS `brew install cairo` and
 DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib).
 """

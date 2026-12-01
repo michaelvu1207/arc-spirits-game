@@ -1,8 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-<!-- broken_barrier: a Broken Barrier (cracked heart). Run make_inline_icons.py after editing. -->
-<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6fb5"/><stop offset="1" stop-color="#b5179e"/></linearGradient></defs>
-<path d="M128 232 C44 166 16 116 16 80 C16 44 44 20 76 20 C100 20 118 32 128 52 C138 32 156 20 180 20 C212 20 240 44 240 80 C240 116 212 166 128 232 Z" fill="#170b1e"/>
-<path d="M128 232 C44 166 16 116 16 80 C16 44 44 20 76 20 C100 20 118 32 128 52 C138 32 156 20 180 20 C212 20 240 44 240 80 C240 116 212 166 128 232 Z" fill="url(#h)" transform="translate(128 128) scale(.89) translate(-128 -126)"/>
-<path d="M128 52 L104 98 L150 126 L112 164 L132 216" fill="none" stroke="#170b1e" stroke-width="14" stroke-linejoin="miter" stroke-linecap="round"/>
-<path d="M56 62 Q70 44 90 48" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Broken Barrier</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <g transform="translate(-12 0)">
+    <polygon points="256,128 192,56 112,56 40,136 40,232 256,472 224,352 288,272 216,208" fill="#e0389a"/>
+    <polygon points="40,136 112,56 192,56 256,128 150,140" fill="#ff9ad5"/>
+  </g>
+  <g transform="translate(12 6)">
+    <polygon points="256,128 320,56 400,56 472,136 472,232 256,472 224,352 288,272 216,208" fill="#8f1a6b"/>
+    <polygon points="320,56 400,56 472,136 372,150 256,128" fill="#e0389a"/>
+  </g>
 </svg>
