@@ -54,7 +54,7 @@ const iconFile = async (dir, name) => {
 //   gen-<side>.png    the card made by the generator (used once something changed)
 //   hexgen.json       { front: key, back: key } - the input keys the gen files were made from
 // The Figma export is only shown until the generator has made the card (the generator always uses the current data).
-const HEXGEN_VERSION = 14;   // 14 = the Cultivate and Rest labels carry the location icon; 2 to 13 (1 December 2026): icons in the class text, body text 8 pt, one Barrier icon, trigger labels, title = spirit name, no class icon on an arcane back; 13 = titles never shrink
+const HEXGEN_VERSION = 16;   // 16 = the new rune icons in the class text (15 is taken by the branch hero-arcane-kit); 14 = the Cultivate and Rest labels carry the location icon; 2 to 13 (1 December 2026): icons in the class text, body text 8 pt, one Barrier icon, trigger labels, title = spirit name, no class icon on an arcane back; 13 = titles never shrink
 const KIT = join(ROOT, 'references/hex_template');
 const LAND = ['Fire', 'Forest', 'Mountain', 'Water'];
 /** Which template and which origin look a spirit uses (null = heroes, old frame). */
