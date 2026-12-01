@@ -30,7 +30,7 @@ NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_
 NAME_COLOUR = (242, 242, 242)
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name plate sits this much higher
-FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 85, 'boxgap': 55, 'gap': 39, 'bottom': 2240, 'fill': (246, 236, 236, 255), 'shade': 0.72}
+FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'gap': 39, 'bottom': 2240, 'fill': (246, 236, 236, 255), 'shade': 0.72}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -199,21 +199,21 @@ def back_text(kit, spec):
 
 def front_text(kit, desc, y0):
     """The class description on an arcane front (2026-11-30, in place of the class icon): left-aligned lines from y0 down.
-    The lines above the origin box share one left edge; a long text goes on beside the box, each line starting at the
-    box's slanted edge (the text wraps around the box's corner).
+    Each line starts at the slanted edge beside it: the left border above the origin box, the box's edge beside the box
+    (so the text follows the hex and wraps around the box's corner; Michael, 2026-11-30).
     The right edge follows the inner border. A text that fits above the box when a little smaller ('tight') is made so,
     instead of leaving a word or two beside the box; otherwise it shrinks until it fits. Returns (RGBA card image, font size)."""
     T = FRONT_TEXT; size = T['size']; sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); words = desc.split()
     def fit(font, lh, beside=True):
         slots = []; y = y0
         while y + lh <= T['bottom']: slots.append((y, y + size * 1.05 > 1880)); y += lh      # (top, beside the origin box?); the box's top line is at y = 1890
-        wide = [y for y, low in slots if not low]
-        wl = 125 + (wide[-1] + lh - 1207) * 0.577 + T['pad'] if wide else 0
         lines = []; j = 0
         for y, low in slots if beside else [s for s in slots if not s[1]]:
-            # beside the box a line starts at the box's slanted edge (its outer line: x = 1110 at y = 1900, 0.57 px per px), measured at the baseline
-            left = 1110 + max(0.0, y + size * 0.99 - 1900) * 0.57 + T['boxgap'] if low else wl
-            right = 2656 - (y + lh - 1207) * 0.577 - T['pad']; cur = ''
+            # every line starts at the slanted edge beside it, measured at its baseline: the inner border line (x = 157 at the
+            # hex's middle, y = 1207, 0.577 px per px), or the origin box's outer line (x = 1110 at y = 1900, 0.57 px per px)
+            bl = y + size * 0.99
+            left = 1110 + max(0.0, bl - 1900) * 0.57 + T['boxgap'] if low else 157 + (bl - 1207) * 0.577 + T['pad']
+            right = 2631 - (y + lh - 1207) * 0.577 - T['padr']; cur = ''
             while j < len(words):
                 tt = (cur + ' ' + words[j]).strip()
                 if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
