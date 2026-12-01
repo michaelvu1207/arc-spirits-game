@@ -256,7 +256,20 @@ def label_box(kit, trigger, size):
     f = load_font(kit, 'Opsilon-Italic.ttf', size * 0.78); tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
     h = round(size * 1.12); sk = h * 0.22; pad = size * 0.32; tip = h * 0.42 if label_style(trigger)[1] else 0
     if label_icon(trigger): tw += round(size * LABEL_ICON) + size * 0.14   # the location's icon stands before the word
+    tw += label_number_box(kit, trigger, size)[0]                          # the rule number stands first, on a dark tab
     return tw + 2 * pad + sk + tip, h, sk, pad, tip, f
+
+def label_number(trigger):
+    """The step of the round at which the trigger happens (text_labels.json "numbers", the rulebook's numbering), or None."""
+    t = trigger.lower()
+    return next((n for m, n in LABELS.get('numbers', {}).items() if not m.startswith('_') and t.startswith(m.lower())), None)
+
+def label_number_box(kit, trigger, size):
+    """(width of the number tab, its font, the number); width 0 without a number."""
+    n = label_number(trigger)
+    if not n: return 0, None, None
+    f = load_font(kit, 'Opsilon-Regular.ttf', size * 0.66)
+    return ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(n, font=f) + size * 0.42, f, n
 
 LABEL_ICON = 1.2   # size of a label's icon, in text sizes (a little higher than the label, like a badge)
 def label_icon(trigger):
@@ -268,6 +281,11 @@ def draw_label(cv, kit, trigger, x, y, size):
     w, h, sk, pad, tip, f = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
     pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
     d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); tx = x + pad + sk / 2; ic = label_icon(trigger)
+    nw, nf, num = label_number_box(kit, trigger, size)
+    if num:   # the rule number on a dark tab at the label's left end, cut by the same slant
+        tab = nw + pad * 0.55; dark = tuple(int(c * 0.38) for c in colour)
+        d.polygon([(x + sk, y), (x + sk + tab, y), (x + tab, y + h), (x, y + h)], fill=dark + (255,))
+        d.text((x + sk / 2 + tab / 2, y + h / 2), num, font=nf, fill=(255, 255, 255, 255), anchor='mm'); tx += nw
     if ic:
         isz = round(size * LABEL_ICON); cv.alpha_composite(inline_icon(ic, isz), (round(tx - size * 0.1), round(y + h / 2 - isz / 2))); tx += isz + size * 0.04
     d.text((tx, y + h / 2), trigger.upper(), font=f, fill=(255, 255, 255, 255), anchor='lm')
