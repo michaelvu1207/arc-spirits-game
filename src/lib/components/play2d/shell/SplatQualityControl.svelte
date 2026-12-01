@@ -133,8 +133,6 @@
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
 		transition:
 			background 150ms ease,
 			color 150ms ease;

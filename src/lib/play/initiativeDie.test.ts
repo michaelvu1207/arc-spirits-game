@@ -148,12 +148,12 @@ describe('initiative: what the players read', () => {
 		expect(classText('Fighter', 1)).toBe('No effect at this count.');
 		expect(classText('Fighter', 3)).toBe('On Rest, gain 2 Basic Attack Dice.');
 		expect(classText('Fairy')).toBe("When Awakened, gain 1 Enchanted Attack for every spirit matching this Fairy's origin.");
-		expect(classText('Monk')).toBe('While you are not Evil and have no Cursed Spirits, take 2 less damage.');
+		expect(classText('Monk')).toBe('While not Evil with no Cursed Spirits, take 2 less damage.');
 		expect(classText('Huntress')).toBe("On this spirit's Awakening, gain 3 Arcane Attack Dice.");
 		expect(classText('Titan')).toBe('When you take damage, take 6 less. Gain 6 damage.');
 		expect(classText('Corruptor')).not.toMatch(/initiative/i);
-		expect(classText('Spellblade')).toBe('On Navigation Reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination.');
-		expect(classText('Assassin')).toBe('When you use a Power, deal 5 more damage this round. When you defeat an enemy, gain 1 random Power.');
+		expect(classText('Spellblade')).toBe('On Reveal, flip 2 Barriers of others here. You may change destination.');
+		expect(classText('Assassin')).toBe('Use a Power: +5 damage this round. Defeat an enemy: gain a Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
@@ -167,7 +167,7 @@ describe('initiative: what the players read', () => {
 	});
 });
 
-describe('firetailDamage: "In a round when another player is at your location, deal 4 more damage in combat." (Michael, 2026-11-26; 4 since 2026-11-28)', () => {
+describe('firetailDamage: "Deal 4 more damage while another player is at your location." (Michael, 2026-11-26; 4 since 2026-11-28)', () => {
 	/** A Firetail holder at the Arcane Abyss with 4 Exalted dice fights a monster; Blue is at `blueAt`. Returns the damage dealt. */
 	const fight = (blueAt: string | null, seed = 3) => {
 		const p = at(0, { navigationDestination: 'Arcane Abyss', spirits: [spirit(1, { Firetail: 1 })], monsterHand: [monster(60, 1)] } as never);
@@ -198,7 +198,7 @@ describe('firetailDamage: "In a round when another player is at your location, d
 		}
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Firetail')).toBe('In a round when another player is at your location, deal 4 more damage in combat.');
+		expect(classText('Firetail')).toBe('Deal 4 more damage while another player is at your location.');
 	});
 });
 
@@ -426,8 +426,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	});
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Paladin')).toBe("On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
-		expect(classText('Prince')).toBe('Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit.');
-		expect(classText('Bastion')).toBe("Halve incoming damage (round up) from a monster, or from a side with more initiative.");
+		expect(classText('Prince')).toBe('Deal 5 more damage. Discard this spirit after you defeat an enemy.');
+		expect(classText('Bastion')).toBe("Halve damage (round up) from monsters and from sides with more initiative.");
 		expect(classText('Feral')).toBe('When a monster or an Evil player attacks you, gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side who both hit have 2');

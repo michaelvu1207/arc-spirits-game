@@ -42,7 +42,7 @@
 			{/if}
 		</span>
 		<span class="head-text">
-			<span class="eyebrow">{prompt.source} · Resolve by hand</span>
+			<span class="game-eyebrow small eyebrow">{prompt.source} · Resolve by hand</span>
 			<p class="text">{prompt.text}</p>
 		</span>
 	</header>
@@ -121,11 +121,7 @@
 		min-width: 0;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.64rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--brand-amber-soft, #ffd56a);
+		--eyebrow: var(--brand-amber-soft, #ffd56a);
 	}
 	.text {
 		margin: 0;

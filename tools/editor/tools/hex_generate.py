@@ -16,8 +16,9 @@ spec = { "template": "arcane" | "non-arcane", "origin": "Fire" | ... , "side": "
          (an arcane front with a classDesc shows that text under the raised name instead of the class icons;
           "frame": "soft" makes the variation with the quieter frame, see soft_frame)
          "kit": "/abs/references/hex_template", "out": "/abs/out.png", "preview": "/abs/out-preview.png" }
+Words of the class text named in inline_icons.json are printed as icons (inline_icons/*.png, made by make_inline_icons.py).
 """
-import argparse, json, math, os, sys
+import argparse, json, math, os, re, sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -29,6 +30,12 @@ DIFF_TARGET = {'Fire': (180, 41, 41), 'Mountain': (150, 155, 165), 'Water': (45,
 FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 26), 'Eclipse': (58, 34, 92)}  # Normal-blend origins
 NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_pt': 181.87399314424766}
 NAME_COLOUR = (242, 242, 242)
+HEX_INCHES = 2.54            # printed width of a hex, point to point (print-hex-spirits/README.md)
+BODY_PT = 8.0                # the one size of the body text on a back (Michael, 1 December 2026: "we have to make the font
+                             # bigger. we should have 1 consistent size", then "i like 8pt"). It never shrinks: a text that
+                             # does not fit is reported in "warnings" and must be shortened.
+BODY_PX = BODY_PT / 72 * CW / HEX_INCHES
+WARNINGS = []
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name sits this much higher
 FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.5}
@@ -159,7 +166,7 @@ def wrap_text(draw, text, font, max_width):
         if cur or not lines: lines.append(cur)
     return lines
 
-def back_text(kit, spec):
+def back_text(kit, spec, icon=True):
     """The back's text exactly as on the Figma backs: awaken header + requirement, class name, class description.
     Returns (RGBA image of the card, bottom of the awaken text in card px or None)."""
     man = json.load(open(os.path.join(kit, 'back_overlay', 'manifest.json'))); styles = man['type_styles']
@@ -171,11 +178,10 @@ def back_text(kit, spec):
         cv.alpha_composite(Image.open(os.path.join(kit, 'back_overlay', tf)).convert('RGBA'), (T0['bbox'][0], T0['bbox'][1])); awb = 719
         if aw == 'text' and (spec.get('awakenText') or '').strip():
             s = st('REQUIREMENT'); x1, y1, x2, y2 = s['box_bounds']; width, height = x2 - x1, y2 - y1
-            size = float(s['visual_pt']); lead = float(s.get('auto_leading') or 1.2); fill = tuple(s['fill'])
+            size = BODY_PX; lead = float(s.get('auto_leading') or 1.2); fill = tuple(s['fill'])   # the one body size; it never shrinks
             sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); text = spec['awakenText'].lstrip()
-            font = load_font(kit, 'Lato-Regular.ttf', size); lines = wrap_text(sc, text, font, width); guard = 0
-            while len(lines) * size * lead > height + 4 and size > 48 and guard < 12:
-                size *= 0.94; font = load_font(kit, 'Lato-Regular.ttf', size); lines = wrap_text(sc, text, font, width); guard += 1
+            font = load_font(kit, 'Lato-Regular.ttf', size); lines = wrap_text(sc, text, font, width)
+            if len(lines) * size * lead > height + 4: WARNINGS.append(f'awaken text leaves its panel ({len(lines)} lines; {int((height + 4) // (size * lead))} fit)')
             l = Image.new('RGBA', (3000, 3000), fill[:3] + (0,)); d = ImageDraw.Draw(l)
             for i, line in enumerate(lines): d.text((x1 + width / 2, y1 + i * size * lead), line, font=font, fill=fill, anchor='mt')
             bb = l.getchannel('A').getbbox()
@@ -188,60 +194,156 @@ def back_text(kit, spec):
         ImageDraw.Draw(cv).text((float(s['left']), float(s['baseline'])), text, font=font, fill=tuple(s['fill']), anchor='ls')
         desc = (spec.get('classDesc') or '').strip()
         if desc:
-            s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(s['visual_pt'])
-            while True:   # wrap inside the hex, beside the class icon and right of the origin corner; shrink until it fits
-                font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); lh = size * 1.2
-                words = desc.split(); lines = []; j = 0; y = 1408
-                while j < len(words):
-                    yb = y + lh; left = max(957, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else 957
-                    right = min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50); cur = ''
-                    while j < len(words):
-                        tt = (cur + ' ' + words[j]).strip()
-                        if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
-                        else: break
-                    lines.append((left, y, cur)); y += lh
-                if y <= 2235 or size < 70: break
-                size -= 3
-            d = ImageDraw.Draw(cv)
-            for lft, yv, sx in lines: d.text((lft + OX, yv - 21 + OY), sx, font=font, fill=fill)
+            s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(spec.get('classDescPx') or BODY_PX)   # one fixed size, never shrunk (classDescPx: another size, for samples)
+            TL = 957 if icon else 540   # left edge of the text: right of the class icon, or (no icon) inside the frame under the title
+            def edges(yb):   # wrap inside the hex, beside the class icon and right of the origin corner
+                return (max(TL, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else TL), min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50)
+            lines, lh = class_lines(kit, desc, size, 1408, edges)   # one fixed size: no shrinking; a text that does not fit is reported
+            y = 1408 + len(lines) * lh
+            if y > 2235: WARNINGS.append(f'class text runs off the card ({len(lines)} lines)')
+            elif any(lft > TL for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
+            draw_class_lines(cv, kit, lines, size, fill, OX, OY - 21)
     return cv.crop((OX, OY, OX + CW, OY + CH)), awb
 
 
+# ---------------------------------------------------------------- icons inside the class text
+# Words of the class text printed as an icon (inline_icons.json: rules and icon size; inline_icons/*.png: the icons,
+# made by make_inline_icons.py). Michael, 1 December 2026: "can you use custom icons instead of text? like Spirit
+# Augment should be the ? spirit augment, basic attack dice should show the picture of a face".
+INLINE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inline_icons')
+INLINE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inline_icons.json')))
+INLINE_RX = [(re.compile(r'(?<![\w{])(?:' + r[0] + r')(?![\w}])', re.I), r[2] if len(r) > 2 else '{' + r[1] + '}') for r in INLINE['rules']]
+
+def inline_marked(text):
+    """The text with every phrase of the rules replaced by {icon} (or by the rule's own replacement text).
+    Names already in braces stay."""
+    for rx, repl in INLINE_RX: text = rx.sub(repl, text)
+    return text
+
+def inline_segments(word):
+    """One word as [('t', text) | ('i', icon name)], e.g. '{augment}.' -> [('i', 'augment'), ('t', '.')]."""
+    out = []
+    for part in re.split(r'(\{[a-z0-9_]+\})', word):
+        if not part: continue
+        name = part[1:-1] if part.startswith('{') and part.endswith('}') else None
+        out.append(('i', name) if name and os.path.exists(os.path.join(INLINE_DIR, name + '.png')) else ('t', part))
+    return out
+
+# ---------------------------------------------------------------- trigger labels, conditions and limits in the class text
+# A class text is a list of abilities "Trigger: effect." (text_labels.json). The trigger is drawn as a slanted label at
+# the start of its own line; "if ...," is drawn bold (a condition) and "(...)" dimmed (a limit or a reminder).
+LABELS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'text_labels.json')))
+LABEL_RX = re.compile(r"(?:^|(?<=[.!] ))([A-Z][A-Za-z0-9 ,'\u2019+-]{1,40}?):\s+")
+STYLE_RX = re.compile(r"(\([^)]*\)[.,;]?|\b[Ii]f [^,.:]+,)")
+
+def ability_chunks(desc):
+    """[(trigger or None, effect text)], in order. A text without "Trigger:" is one chunk without a trigger."""
+    ms = list(LABEL_RX.finditer(desc))
+    if not ms: return [(None, desc)]
+    out = [(None, desc[:ms[0].start()].strip())] if ms[0].start() > 0 else []
+    for i, m in enumerate(ms):
+        out.append((m.group(1), desc[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(desc)].strip()))
+    return out
+
+def label_style(trigger):
+    t = trigger.lower(); flat = any(t == f.lower() for f in LABELS['flat'])
+    for g in LABELS['groups'].values():
+        if any(t.startswith(m.lower()) for m in g['match']): return tuple(g['colour']), not flat
+    return tuple(LABELS['groups'][LABELS['default']]['colour']), not flat
+
+def label_box(kit, trigger, size):
+    """(width, height, skew, padding, tip, font) of a trigger label at the given text size."""
+    f = load_font(kit, 'Opsilon-Italic.ttf', size * 0.78); tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
+    h = round(size * 1.12); sk = h * 0.22; pad = size * 0.32; tip = h * 0.42 if label_style(trigger)[1] else 0
+    return tw + 2 * pad + sk + tip, h, sk, pad, tip, f
+
+def draw_label(cv, kit, trigger, x, y, size):
+    w, h, sk, pad, tip, f = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
+    pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
+    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); d.text((x + pad + sk / 2, y + h / 2), trigger.upper(), font=f, fill=(255, 255, 255, 255), anchor='lm')
+    return w
+
+def class_words(kit, desc, size):
+    """The class text as words for the wrapper: {'seg': [...], 'style': None | 'bold' | 'dim'} and {'label': trigger, 'brk': True}."""
+    words = []
+    for trigger, body in ability_chunks(desc):
+        first = len(words)
+        if trigger: words.append({'label': trigger})
+        for part in STYLE_RX.split(inline_marked(body)):
+            style = 'dim' if part.startswith('(') else 'bold' if STYLE_RX.fullmatch(part) else None
+            words += [{'seg': inline_segments(w), 'style': style} for w in part.split()]
+        if trigger and len(words) > first: words[first]['brk'] = True
+    return words
+
+
+# ---------------------------------------------------------------- the class text: one layout for the back and the arcane front
+# Michael, 1 December 2026: "the text should be same on front/back". Both sides wrap and draw it with these two functions.
+def _class_font(kit, size):
+    font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    return font, sc, round(size * INLINE['size']), sc.textlength(' ', font=font)
+
+def class_lines(kit, desc, size, y0, edges, max_lines=None):
+    """Wraps the class text from y0 down. edges(baseline y) -> (left, right) of the room on that line.
+    An ability with a trigger label starts its own line. Returns ([(left, top, words)], line height)."""
+    font, sc, isz, space = _class_font(kit, size); lh = size * 1.2
+    words = class_words(kit, desc, size)
+    def wlen(w):
+        if w.get('label'): return label_box(kit, w['label'], size)[0]
+        return sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w['seg'])
+    lines = []; j = 0; y = y0
+    while j < len(words):
+        left, right = edges(y + lh); cur = []; cw = 0.0
+        while j < len(words):
+            if cur and words[j].get('brk'): break
+            nw = cw + (space if cur else 0) + wlen(words[j])
+            if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
+            else: break
+        lines.append((left, y, cur)); y += lh
+    return lines, lh
+
+def draw_class_lines(cv, kit, lines, size, fill, dx=0, dy=0):
+    """Draws wrapped class text (from class_lines) on cv, moved by (dx, dy): labels, bold conditions, dimmed limits, icons."""
+    font, sc, isz, space = _class_font(kit, size)
+    d = ImageDraw.Draw(cv); dim = tuple(int(c * 0.72) for c in fill[:3]) + tuple(fill[3:])
+    for lft, yv, ws in lines:
+        x = lft + dx; ty = yv + dy
+        for i, w in enumerate(ws):
+            if i: x += space
+            if w.get('label'):
+                x += draw_label(cv, kit, w['label'], x, ty + size * 0.06, size); continue
+            for k, t in w['seg']:
+                if k == 't':
+                    if w.get('style') == 'bold': d.text((x, ty), t, font=font, fill=fill, stroke_width=max(1, round(size * 0.02)), stroke_fill=fill)
+                    else: d.text((x, ty), t, font=font, fill=dim if w.get('style') == 'dim' else fill)
+                    x += sc.textlength(t, font=font)
+                else:   # an icon, centred on the middle of the lower-case letters
+                    x += size * 0.04; ic = inline_icon(t, isz); cy = ty + size * 0.62
+                    cv.alpha_composite(ic, (round(x), round(cy - isz / 2))); x += isz + size * 0.04
+
+_icon_cache = {}
+def inline_icon(name, px):
+    if (name, px) not in _icon_cache:
+        _icon_cache[(name, px)] = Image.open(os.path.join(INLINE_DIR, name + '.png')).convert('RGBA').resize((px, px), Image.Resampling.LANCZOS)
+    return _icon_cache[(name, px)]
+
+
 def front_text(kit, desc, y0):
-    """The class description on an arcane front (2026-11-30, in place of the class icon): left-aligned lines from y0 down.
+    """The class text on an arcane front (2026-11-30, in place of the class icon), from y0 down. Since 1 December 2026
+    ("the text should be same on front/back") it is wrapped and drawn by class_lines / draw_class_lines, the same code as
+    the back: trigger labels, bold conditions, dimmed limits, icons, one fixed size (BODY_PX) that never shrinks.
     Each line starts at the slanted edge beside it: the left border above the origin box, the box's edge beside the box
-    (so the text follows the hex and wraps around the box's corner; Michael, 2026-11-30).
-    The right edge follows the inner border. A text that fits above the box when a little smaller ('tight') is made so,
-    instead of leaving a word or two beside the box; otherwise it shrinks until it fits. Returns (RGBA card image, font size)."""
-    T = FRONT_TEXT; size = T['size']; sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); words = desc.split()
-    def fit(font, lh, beside=True):
-        slots = []; y = y0
-        while y + lh <= T['bottom']: slots.append((y, y + size * 1.05 > 1880)); y += lh      # (top, beside the origin box?); the box's top line is at y = 1890
-        lines = []; j = 0
-        for y, low in slots if beside else [s for s in slots if not s[1]]:
-            # every line starts at the slanted edge beside it, measured at its baseline: the inner border line (x = 157 at the
-            # hex's middle, y = 1207, 0.577 px per px), or the origin box's outer line (x = 1110 at y = 1900, 0.57 px per px)
-            bl = y + size * 0.99
-            left = 1110 + max(0.0, bl - 1900) * 0.57 + T['boxgap'] if low else 157 + (bl - 1207) * 0.577 + T['pad']
-            right = 2631 - (y + lh - 1207) * 0.577 - T['padr']; cur = ''
-            while j < len(words):
-                tt = (cur + ' ' + words[j]).strip()
-                if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
-                else: break
-            if cur: lines.append((left, y, cur))
-        return lines if j >= len(words) else None
-    lines = None
-    while size >= T['tight'] and lines is None:
-        font = load_font(kit, 'Lato-Regular.ttf', size); lines = fit(font, size * T['leading'], beside=False)
-        if lines is None: size -= 2
-    if lines is None: size = T['size']
-    while lines is None:
-        font = load_font(kit, 'Lato-Regular.ttf', size); lines = fit(font, size * T['leading'])
-        if lines is not None or size <= T['min']: break
-        size -= 2
-    if lines is None: raise SystemExit('front text does not fit at the smallest size: ' + desc)
-    cv = Image.new('RGBA', (CW, CH), T['fill'][:3] + (0,)); d = ImageDraw.Draw(cv)
-    for lft, yv, sx in lines: d.text((lft, yv), sx, font=font, fill=T['fill'])
+    (so the text follows the hex and wraps around the box's corner; Michael, 2026-11-30); the right edge follows the inner
+    border. A text that runs past the bottom is drawn anyway and reported in WARNINGS. Returns (RGBA card image, size)."""
+    T = FRONT_TEXT; size = BODY_PX; lh = size * 1.2
+    def edges(yb):
+        y = yb - lh; bl = y + size * 0.99; low = y + size * 1.05 > 1880          # beside the origin box? (its top line is at y = 1890)
+        # the inner border line (x = 157 at the hex's middle, y = 1207, 0.577 px per px), or the origin box's outer line (x = 1110 at y = 1900)
+        left = 1110 + max(0.0, bl - 1900) * 0.57 + T['boxgap'] if low else 157 + (bl - 1207) * 0.577 + T['pad']
+        return left, 2631 - (y + lh - 1207) * 0.577 - T['padr']
+    lines, lh = class_lines(kit, desc, size, y0, edges)
+    if y0 + len(lines) * lh > T['bottom']: WARNINGS.append(f'front class text runs off the card ({len(lines)} lines; {int((T["bottom"] - y0) // lh)} fit)')
+    cv = Image.new('RGBA', (CW, CH), T['fill'][:3] + (0,))
+    draw_class_lines(cv, kit, lines, size, T['fill'])
     return cv, size
 
 
@@ -395,7 +497,7 @@ def arcane(spec, kit, offs):
         img = blend(img, outline(kit, folder, offs, '', base), mode)
     else:
         img = img * 0.65                                                                              # 35 % dim behind the text
-        txt, awb = back_text(kit, spec)
+        txt, awb = back_text(kit, spec, icon=False)   # an arcane back has no class icon (Michael, 1 December 2026): the text takes the full width, as on the front
         if awb is not None:
             ap = layer(kit, folder, 'awaken_panel', offs); ap[min(CH, awb + 90):] = 0; img = over(img, ap)
         img = over(img, layer(kit, folder, 'class_panel', offs))
@@ -420,8 +522,6 @@ def arcane(spec, kit, offs):
         top(paste_layer(txt, 0, 0))
         for i, group in enumerate((spec.get('runes') or [])[:len(RUNE_SLOTS)]):
             top(paste_layer(rune_slot(group), *RUNE_SLOTS[i]))
-        sp = next((c for c in spec.get('classes', []) if c.get('special') and c.get('icon')), None)
-        if sp: top(paste_layer(contain(sp['icon'], 300, white=True), 552, 1439))
     return out
 
 def rune_slot(icons, s=300):
@@ -464,7 +564,7 @@ def main():
     os.makedirs(os.path.dirname(spec['out']), exist_ok=True)
     tmp = spec['out'] + '.tmp.png'; im.save(tmp, compress_level=6); os.replace(tmp, spec['out'])
     if spec.get('preview'): im.resize((696, round(696 * CH / CW)), Image.Resampling.LANCZOS).save(spec['preview'], optimize=True)
-    print(json.dumps({'ok': True, 'out': spec['out'], **({'textSize': spec['_textSize']} if '_textSize' in spec else {})}))
+    print(json.dumps({'ok': True, 'out': spec['out'], 'warnings': WARNINGS}))
 
 if __name__ == '__main__':
     main()

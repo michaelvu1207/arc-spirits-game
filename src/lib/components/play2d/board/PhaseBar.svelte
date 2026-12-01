@@ -46,7 +46,7 @@
 
 <div class="phase-bar" data-testid="phase-bar" data-phase={phase} data-round={round}>
 	<div class="round">
-		<span class="round-eyebrow">Round</span>
+		<span class="game-eyebrow quiet round-eyebrow">Round</span>
 		<span class="round-num" data-testid="round-num">{round}</span>
 	</div>
 	<span class="divider"></span>
@@ -93,13 +93,6 @@
 		gap: 0.5rem;
 		line-height: 1;
 		flex-shrink: 0;
-	}
-	.round-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.85rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.5);
 	}
 	.round-num {
 		font-family: var(--font-display);

@@ -100,7 +100,7 @@
 		<section class="hall-unavailable" data-testid="hall-unavailable-state">
 			<div class="hall-mark"><GameIcon name="guardians" size={34} /></div>
 			<div class="hall-copy">
-				<p class="state-eyebrow">Hall remains open</p>
+				<p class="game-eyebrow small state-eyebrow">Hall remains open</p>
 				<h2>Live standings are unavailable</h2>
 				<p>
 					The ladder could not be reached, but the rest of the game is ready. Try again or choose
@@ -238,13 +238,6 @@
 		display: block;
 		margin-top: 10px;
 		color: var(--brand-coral, #ff704d);
-	}
-	.state-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.68rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff) !important;
 	}
 	.hall-actions {
 		grid-column: 2;

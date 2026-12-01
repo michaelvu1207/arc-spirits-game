@@ -306,12 +306,12 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
 		Mage: "On this spirit's Awakening, gain 3 Arcane Attack Dice.",
-		Chorus: 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
+		Chorus: 'When you awaken a spirit, restore all your Barrier and gain 2 Max Barrier.',
 		Shieldbearer: 'When you take damage, if your Barrier is full, take 5 less.',
 		Nomad: 'You may do ALL location interactions up to two times.',
-		Gardener: 'In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		Cleric: "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
-		Bastion: "Halve incoming damage (round up) from a monster, or from a side with more initiative."
+		Gardener: 'Awakening Phase: if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
+		Cleric: "Awakening: gain 1 relic. Take 3 less damage per unique Relic.",
+		Bastion: "Halve damage (round up) from monsters and from sides with more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);

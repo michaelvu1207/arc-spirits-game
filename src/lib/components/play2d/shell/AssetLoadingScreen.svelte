@@ -15,7 +15,7 @@
 
 <div class="loading-screen" role="status" aria-live="polite">
 	<div class="panel">
-		<div class="eyebrow">Arc Spirits</div>
+		<div class="game-eyebrow eyebrow">Arc Spirits</div>
 		<h1>Loading…</h1>
 
 		<div class="bar" class:indeterminate={!determinate}>
@@ -40,11 +40,6 @@
 	}
 
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.32em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #24d4ff);
 		margin-bottom: 10px;
 	}
 

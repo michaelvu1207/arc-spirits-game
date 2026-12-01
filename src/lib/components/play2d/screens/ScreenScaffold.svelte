@@ -41,7 +41,7 @@
 
 		<header class="head">
 			<div class="head-text">
-				<div class="eyebrow">{eyebrow}</div>
+				<div class="game-eyebrow eyebrow">{eyebrow}</div>
 				<h1 class="title brand-flame-text">{title}</h1>
 				{#if subtitle}
 					<p class="subtitle">
@@ -130,11 +130,6 @@
 		min-width: 0;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.36em;
-		text-transform: uppercase;
-		color: var(--brand-cyan);
 		margin-bottom: 8px;
 	}
 	.title {

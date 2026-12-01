@@ -1,0 +1,12 @@
+{
+ "_about": "Trigger labels of the class text on a printed hex back (hex_generate.py). A class text is written as abilities of the form 'Trigger: effect.'; the printer draws each trigger as a slanted label at the start of its own line, pointed into the effect (after Riftbound's arrowed keyword backers), and the colour says WHEN it happens. 'match' = the start of the trigger text, case-insensitive; the first group that matches wins; 'default' is used otherwise. A trigger in 'flat' is drawn without a point (it is not a trigger: the ability is always on). A text without any 'Trigger:' prints as plain text. Michael, 1 December 2026: 'I like our ideas for the arc spirit back', 'when I awaken, [any] awaken, and awakening phase'.",
+ "flat": ["Passive"],
+ "default": "action",
+ "groups": {
+  "once":   {"colour": [214, 160, 30],  "match": ["When I awaken"]},
+  "round":  {"colour": [150, 80, 220],  "match": ["Awakening Phase"]},
+  "combat": {"colour": [200, 50, 70],   "match": ["Combat", "Before rolling", "Defeat", "Against", "Attacked", "Damage a player", "Overkill"]},
+  "always": {"colour": [110, 110, 125], "match": ["Passive"]},
+  "action": {"colour": [40, 150, 90],   "match": ["Any awaken", "Cultivate", "Rest", "Enter", "Reveal", "Gain", "Use a Power", "When you corrupt", "Discarded"]}
+ }
+}

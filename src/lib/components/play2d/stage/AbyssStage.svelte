@@ -848,9 +848,6 @@
 		font: inherit;
 		text-align: center;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 	}
 	.obj:disabled {
 		cursor: not-allowed;
@@ -1179,9 +1176,6 @@
 		justify-content: center;
 		gap: 0.6rem;
 		min-height: 0;
-	}
-	.ghost {
-		touch-action: manipulation;
 	}
 	.ghost img {
 		width: 1.3em;

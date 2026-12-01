@@ -378,7 +378,7 @@
 		<!-- ── Left: the scoreboard ──────────────────────────────────────────── -->
 		<div class="board" data-testid="postgame-board">
 			<div class="board-head">
-				<span class="board-eyebrow">Final Standings</span>
+				<span class="game-eyebrow small magenta board-eyebrow">Final Standings</span>
 				<h1 class="board-title">Scoreboard</h1>
 			</div>
 
@@ -435,7 +435,7 @@
 		<!-- ── Right: the victory emblem ─────────────────────────────────────── -->
 		{#if me}
 			<aside class="spotlight" style="--accent: {me.accent}; --place: {placeAccent(me.placement)}" aria-label="Your result" data-testid="postgame-spotlight">
-				<span class="spot-eyebrow">{myWon ? 'Champion' : 'Your Result'}</span>
+				<span class="game-eyebrow small spot-eyebrow">{myWon ? 'Champion' : 'Your Result'}</span>
 				<div class="victory-spirit"><LowPolySpiritStage moment={myWon ? 'victory' : 'reward'} guardianName={me.name} accent={me.accent} compact /></div>
 
 				<!-- The player's icon, hex-cut, set inside the placement hexagon. -->
@@ -581,13 +581,6 @@
 		gap: 0.7rem;
 	}
 	.board-head { display: flex; flex-direction: column; gap: 0.1rem; flex: 0 0 auto; }
-	.board-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.66rem;
-		letter-spacing: 0.34em;
-		text-transform: uppercase;
-		color: var(--brand-magenta-soft, #ff7fd9);
-	}
 	.board-title {
 		margin: 0;
 		font-family: var(--font-display);
@@ -736,11 +729,7 @@
 		padding: 0.5rem;
 	}
 	.spot-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.7rem;
-		letter-spacing: 0.34em;
-		text-transform: uppercase;
-		color: color-mix(in srgb, var(--place) 60%, #fff 40%);
+		--eyebrow: color-mix(in srgb, var(--place) 60%, #fff 40%);
 	}
 
 	/* ── Signature: the player's icon hex-cut inside the placement hexagon ───── */

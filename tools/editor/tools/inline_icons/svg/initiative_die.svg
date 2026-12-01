@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Initiative Die</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). The Initiative Die is a 12-sided die: a pentagon face in the middle and five faces around it, flat tones like the origin icons, with a lightning bolt. Run make_inline_icons.py after editing. -->
+  <polygon points="256.0,128.0 377.7,216.4 484.3,181.8 397.1,61.8 256.0,16.0" fill="#1c9fd8"/>
+  <polygon points="377.7,216.4 331.2,359.6 397.1,450.2 484.3,330.2 484.3,181.8" fill="#0b5f8f"/>
+  <polygon points="331.2,359.6 180.8,359.6 114.9,450.2 256.0,496.0 397.1,450.2" fill="#0a4a70"/>
+  <polygon points="180.8,359.6 134.3,216.4 27.7,181.8 27.7,330.2 114.9,450.2" fill="#4fc3ef"/>
+  <polygon points="134.3,216.4 256.0,128.0 256.0,16.0 114.9,61.8 27.7,181.8" fill="#8fe3ff"/>
+  <polygon points="256.0,128.0 377.7,216.4 331.2,359.6 180.8,359.6 134.3,216.4" fill="#062a3d"/>
+  <polygon points="296.0,112.0 184.0,278.0 248.0,278.0 216.0,400.0 328.0,234.0 264.0,234.0" fill="#ffffff"/>
+  <polygon points="296.0,112.0 184.0,278.0 248.0,278.0 264.0,234.0" fill="#c9f1ff"/>
+</svg>

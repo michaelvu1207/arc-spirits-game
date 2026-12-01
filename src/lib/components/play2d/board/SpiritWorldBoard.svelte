@@ -680,7 +680,6 @@
 		box-sizing: border-box;
 		touch-action: none;
 		cursor: pointer;
-		-webkit-tap-highlight-color: transparent;
 	}
 
 	/* ── Mobile carousel: horizontal swipe pager ───────────────────────────── */
@@ -714,7 +713,6 @@
 		-webkit-overflow-scrolling: touch;
 		touch-action: none;
 		overscroll-behavior-x: contain;
-		user-select: none;
 		scrollbar-width: none;
 		transform-style: preserve-3d;
 	}

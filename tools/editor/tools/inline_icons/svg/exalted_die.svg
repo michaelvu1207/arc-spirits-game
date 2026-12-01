@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Exalted Attack Dice</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <polygon points="112,28 400,28 484,112 484,400 400,484 112,484 28,400 28,112" fill="#f0810f"/>
+  <polygon points="28,400 28,112 112,28 400,28" fill="#ffd43b"/>
+  <polygon points="130,66 382,66 446,130 446,382 382,446 130,446 66,382 66,130" fill="#5c2600"/>
+  <polygon points="130,66 382,66 66,382 66,130" fill="#7a3400"/>
+  <clipPath id="f"><polygon points="130,66 382,66 446,130 446,382 382,446 130,446 66,382 66,130"/></clipPath>
+  <g clip-path="url(#f)">
+  <polygon points="256,256 506.392,326.026 482.57,383.538" fill="#a34a00"/>
+  <polygon points="256,256 383.538,482.57 326.026,506.392" fill="#a34a00"/>
+  <polygon points="256,256 185.974,506.392 128.462,482.57" fill="#a34a00"/>
+  <polygon points="256,256 29.4298,383.538 5.60766,326.026" fill="#a34a00"/>
+  <polygon points="256,256 5.60766,185.974 29.4298,128.462" fill="#a34a00"/>
+  <polygon points="256,256 128.462,29.4298 185.974,5.60766" fill="#a34a00"/>
+  <polygon points="256,256 326.026,5.60766 383.538,29.4298" fill="#a34a00"/>
+  <polygon points="256,256 482.57,128.462 506.392,185.974" fill="#a34a00"/>
+  </g>
+  <g transform="rotate(45 256 256)">
+    <polygon points="256,70 222,150 232,300 256,300" fill="#ffd43b"/>
+    <polygon points="256,70 290,150 280,300 256,300" fill="#ffffff"/>
+    <polygon points="256,288 340,262 358,292 294,330 256,320 218,330 154,292 172,262" fill="#f0810f"/>
+    <polygon points="256,288 340,262 358,292 294,330 256,320" fill="#ffd43b"/>
+    <polygon points="243,320 269,320 267,396 245,396" fill="#f0810f"/>
+    <polygon points="256,384 284,414 256,448 228,414" fill="#ffd43b"/>
+  </g>
+</svg>

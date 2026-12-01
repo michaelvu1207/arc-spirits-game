@@ -639,6 +639,35 @@ function startWatchdog() {
 	}, WATCHDOG_TICK_MS);
 }
 
+// ── Hidden-tab heartbeat ────────────────────────────────────────────────────
+// A browser slows the timers of a hidden tab (after some minutes, to about one a minute), so
+// the poll stops telling the server that this player is here: the seat would show as away and
+// then as free to take back (seatPresence.ts, SEAT_TAKEBACK_AWAY_MS). A worker's timers are not
+// slowed, so while the tab is hidden a worker ticks and the poll runs whenever the page's own
+// timer has fallen behind. A tab the system has frozen (a phone that put the browser to sleep)
+// sends nothing, and that player really is away.
+const HIDDEN_BEAT_MS = 10_000;
+let hiddenBeat: Worker | null = null;
+function setHiddenBeat(on: boolean) {
+	if (!browser || typeof Worker === 'undefined') return;
+	try {
+		if (!hiddenBeat) {
+			if (!on) return;
+			const source =
+				'let t=0;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}';
+			hiddenBeat = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+			hiddenBeat.onmessage = () => {
+				if (document.visibilityState !== 'hidden') return;
+				if (Date.now() - lastOkAt >= HIDDEN_BEAT_MS - 1_000) void refresh();
+			};
+		}
+		hiddenBeat.postMessage(on ? HIDDEN_BEAT_MS : 0);
+	} catch {
+		// No workers here (an old browser, a strict policy): the page's own poll is all there is.
+		hiddenBeat = null;
+	}
+}
+
 function bindLifecycle() {
 	if (!browser || lifecycleBound) return;
 	lifecycleBound = true;
@@ -654,7 +683,9 @@ function bindLifecycle() {
 	};
 	window.addEventListener('online', wake);
 	document.addEventListener('visibilitychange', () => {
-		if (document.visibilityState === 'visible') wake();
+		const visible = document.visibilityState === 'visible';
+		setHiddenBeat(!visible && !!room?.roomCode && room.status !== 'closed');
+		if (visible) wake();
 	});
 }
 
@@ -667,6 +698,7 @@ function disconnect() {
 	commandsInFlight = 0;
 	navigationSeq += 1;
 	clearTimers();
+	setHiddenBeat(false);
 	closeChannel();
 	stopTransport();
 	isConnected = false;
@@ -720,6 +752,8 @@ function connect() {
 	if (!browser || !room?.roomCode) return;
 	bindLifecycle();
 	clearTimers();
+	// A room opened in a tab that is already hidden (a reload behind another tab).
+	setHiddenBeat(document.visibilityState === 'hidden');
 	ensureChatRoom(room.roomCode);
 	// Retired credentials must not linger in browser profiles.
 	purgeLegacyCredentialStorage();

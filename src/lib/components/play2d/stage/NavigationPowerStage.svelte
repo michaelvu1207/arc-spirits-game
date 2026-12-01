@@ -163,7 +163,7 @@
 	onEscape={mustAnswer || busy ? null : onCancel}
 >
 	<header class="power-head">
-		<span class="eyebrow">Navigation Power</span>
+		<span class="game-eyebrow eyebrow">Navigation Power</span>
 		<h2>{title}</h2>
 	</header>
 	{#if error}<p class="power-error" role="alert">{error}</p>{/if}
@@ -400,13 +400,6 @@
 		justify-items: center;
 		gap: 0.2rem;
 		text-align: center;
-	}
-	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.72rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff);
 	}
 	h2 {
 		margin: 0;

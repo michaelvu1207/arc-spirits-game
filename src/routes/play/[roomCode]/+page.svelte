@@ -248,9 +248,15 @@
 	// Keep one invitation ready, so "Copy link" copies at once (a browser refuses to copy
 	// after a wait).
 	let privateInviteWanted = $state(0);
+	/** A running game in which some player's seat can be asked for (they dropped). */
+	const someoneDropped = $derived(
+		room?.status === 'active' && room.activeSeats.some((seat) => room?.seats[seat]?.canTakeBack)
+	);
 	$effect(() => {
 		void privateInviteWanted;
-		if (!browser || !isLobby || !isPrivateRoom || !invitations || !isMember) return;
+		// In a running game the link is for a player who dropped (SeatTakeback): have one ready
+		// as soon as somebody's seat can be asked for.
+		if (!browser || !(isLobby || someoneDropped) || !isPrivateRoom || !invitations || !isMember) return;
 		if (privateInvite !== null) return;
 		// Untracked: the room changes on every update, and that must not make a new invitation.
 		untrack(() => void makePrivateInvite());
@@ -701,6 +707,18 @@
 			takebackBusy = false;
 		}
 	}
+	/** Copy the link that lets a dropped player open this game again (SeatTakeback). */
+	async function copyRejoinLink(): Promise<boolean> {
+		try {
+			const url = inviteUrl || (isPrivateRoom ? await makePrivateInvite() : '');
+			if (!url) return false;
+			await navigator.clipboard.writeText(url);
+			inviteHandedOut();
+			return true;
+		} catch {
+			return false;
+		}
+	}
 	async function answerSeat(seat: SeatColor, allow: boolean) {
 		if (takebackBusy) return;
 		takebackBusy = true;
@@ -1145,7 +1163,7 @@
 			{#if !assetState.imagesReady}
 				<AssetLoadingScreen progress={assetState.imageProgress} dataReady={assetState.isLoaded} />
 			{:else}
-				<GameBoard2D {room} {member} assets={assetState} />
+				<GameBoard2D {room} {member} assets={assetState} onCopyGameLink={canInvite ? copyRejoinLink : null} />
 				<SeatTakeback
 					{room}
 					{mySeat}
@@ -1153,6 +1171,7 @@
 					error={takebackError}
 					onAsk={askForSeat}
 					onAnswer={answerSeat}
+					onCopyLink={canInvite ? copyRejoinLink : null}
 				/>
 			{/if}
 		</div>

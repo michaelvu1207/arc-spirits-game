@@ -473,9 +473,6 @@
 		cursor: pointer;
 		border-radius: 999px;
 		min-height: var(--lb-row-min-h, 44px);
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 		transition: transform 120ms ease;
 	}
 	@media (hover: hover) and (pointer: fine) {

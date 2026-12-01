@@ -13,7 +13,7 @@
 	import type { AwakenGrant } from '$lib/play/types';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { originRuneOptions } from '$lib/play/locationInteractions';
-	import { attackDieImageUrl, iconPoolUrl, RESOURCE_ICON_IDS, storageUrl } from '../helpers';
+	import { attackDieImageUrl, fixedGainLabel, iconPoolUrl, RESOURCE_ICON_IDS, storageUrl } from '../helpers';
 	import CommitBar from './frame/CommitBar.svelte';
 
 	interface Props {
@@ -98,16 +98,6 @@
 		}
 		return out;
 	});
-	function fixedLabel(grant: AwakenGrant): string {
-		if (grant.kind === 'vp') return `${grant.amount} Victory Point${grant.amount === 1 ? '' : 's'}`;
-		if (grant.kind === 'attackDice') {
-			const tier = grant.tier.charAt(0).toUpperCase() + grant.tier.slice(1);
-			return `${grant.amount} ${tier} Attack di${grant.amount === 1 ? 'e' : 'ce'}`;
-		}
-		if (grant.kind === 'augment') return `${grant.amount} Spirit Augment${grant.amount === 1 ? '' : 's'}`;
-		return '';
-	}
-
 	/** What the player tapped, by line; untouched lines fall back to DEFAULT_PICK. */
 	let tapped = $state<Record<string, string>>({});
 	const pickOf = (unit: Unit): string | null => tapped[unit.id] ?? DEFAULT_PICK[unit.kind];
@@ -143,7 +133,7 @@
 					{grant.source}
 				</span>
 				<span class="gain">
-					{fixedLabel(grant)}{#if grant.kind === 'vp' && grant.note}<small> · {grant.note}</small>{/if}
+					{fixedGainLabel(grant)}{#if grant.kind === 'vp' && grant.note}<small> · {grant.note}</small>{/if}
 				</span>
 			</div>
 		{/each}
@@ -160,7 +150,7 @@
 					{#each unit.options as option (option.key)}
 						<button
 							type="button"
-							class="option"
+							class="game-pill option"
 							class:on={chosen === option.key}
 							aria-pressed={chosen === option.key}
 							aria-label={option.label}
@@ -252,23 +242,11 @@
 		flex-wrap: wrap;
 		gap: 0.35rem;
 	}
+	/* The options are the shared pills (controls.css). Here: an icon leads, so less padding on
+	   its side; and once a line is chosen, the options not taken step back. */
 	.option {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-height: 44px;
-		padding: 0.25rem 0.7rem 0.25rem 0.35rem;
-		border: 1px solid rgb(255 255 255 / 0.16);
-		border-radius: 9999px;
-		background: rgb(12 7 24 / 0.6);
-		color: var(--color-parchment, #d8cfee);
-		font: inherit;
-		font-size: 0.85rem;
-		cursor: pointer;
+		padding-left: 0.35rem;
 		opacity: 0.6;
-		transition:
-			transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-			opacity 140ms ease;
 	}
 	.option img,
 	.glyph {
@@ -286,22 +264,10 @@
 		opacity: 1;
 		border-color: rgb(255 186 61 / 0.55);
 	}
-	.option.on {
-		opacity: 1;
-		border-color: var(--brand-cyan, #5cdfff);
-		color: #fff;
-	}
+	.option.on,
 	.option:hover:not(:disabled),
 	.option:focus-visible {
 		opacity: 1;
-		transform: translateY(-2px);
-	}
-	.option:focus-visible {
-		outline: 2px solid var(--brand-cyan, #5cdfff);
-		outline-offset: 2px;
-	}
-	.option:active:not(:disabled) {
-		transform: scale(0.97);
 	}
 	@keyframes line-in {
 		from {
@@ -316,9 +282,6 @@
 	@media (prefers-reduced-motion: reduce) {
 		.line {
 			animation: none;
-		}
-		.option {
-			transition: none;
 		}
 	}
 	/* A rune line has six options: on a narrow stage the names drop, the icons stay. */

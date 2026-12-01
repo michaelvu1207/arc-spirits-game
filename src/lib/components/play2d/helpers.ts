@@ -3,7 +3,7 @@ import { meaningFor } from '$lib/play/locationInteractions';
 /** Shared helpers for the 2D play board. */
 import { gameImageUrl } from '$lib/storageImages';
 import type { HexSpiritAsset, IconPoolEntry, MatAsset, MatSlotSnapshot } from '$lib/types';
-import type { DiceTier, SeatColor } from '$lib/play/types';
+import type { AwakenGrant, DiceTier, SeatColor } from '$lib/play/types';
 import { getAssetState } from '$lib/stores/assetStore.svelte';
 
 /** icon_pool ids for the core resource icons shown on the player bar. */
@@ -260,4 +260,23 @@ const STATUS_ACCENT: Record<string, string> = {
 export function statusAccent(token: string | null | undefined): string {
 	if (!token) return ACCENT_FALLBACK;
 	return STATUS_ACCENT[token.toLowerCase()] ?? ACCENT_FALLBACK;
+}
+
+/** The words for a Benefits gain that asks nothing of the player ("1 Victory Point"). */
+export function fixedGainLabel(grant: AwakenGrant): string {
+	if (grant.kind === 'vp') return `${grant.amount} Victory Point${grant.amount === 1 ? '' : 's'}`;
+	if (grant.kind === 'attackDice') {
+		const tier = grant.tier.charAt(0).toUpperCase() + grant.tier.slice(1);
+		return `${grant.amount} ${tier} Attack di${grant.amount === 1 ? 'e' : 'ce'}`;
+	}
+	if (grant.kind === 'augment') return `${grant.amount} Spirit Augment${grant.amount === 1 ? '' : 's'}`;
+	return '';
+}
+
+/** The icon of the class with this name, or null (class cards and prompts show it as a header). */
+export function classIconByName(assets: ReturnType<typeof getAssetState>, className: string): string | null {
+	for (const cls of assets.classTraits.values()) {
+		if (cls.name === className) return storageUrl(cls.icon_png ?? null);
+	}
+	return null;
 }

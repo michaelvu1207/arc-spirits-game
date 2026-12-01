@@ -231,9 +231,6 @@
 		color: var(--color-parchment, #d8cfee);
 		cursor: pointer;
 		backdrop-filter: blur(8px);
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 		transition:
 			border-color 160ms ease,
 			color 160ms ease,

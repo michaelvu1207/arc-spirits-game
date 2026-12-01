@@ -54,7 +54,7 @@ const iconFile = async (dir, name) => {
 //   gen-<side>.png    the card made by the generator (used once something changed)
 //   hexgen.json       { front: key, back: key } - the input keys the gen files were made from
 // The Figma export is only shown until the generator has made the card (the generator always uses the current data).
-const HEXGEN_VERSION = 1;
+const HEXGEN_VERSION = 12;   // 2 to 12 (1 December 2026): icons in the class text, body text 8 pt, one Barrier icon, trigger labels, title = spirit name; 12 = no class icon on an arcane back
 const KIT = join(ROOT, 'references/hex_template');
 const LAND = ['Fire', 'Forest', 'Mountain', 'Water'];
 /** Which template and which origin look a spirit uses (null = heroes, old frame). */
@@ -70,8 +70,8 @@ async function hexInputs(m, side, mt) {
   const spec = { ...k, side, name: m.name, art: abs(m.art), transform: m.transform ?? null,
     classes: m.classes.map((c) => ({ name: c.name, icon: abs(c.icon), special: c.special })),
     runes: side === 'back' ? m.runes.map((g) => g.map(abs)) : [], awakenType: side === 'back' ? m.awakenType : null,
-    awakenText: side === 'back' ? m.awakenText : null, className: side === 'back' ? m.className : null,
-    classDesc: side === 'back' || k.template === 'arcane' ? m.classDesc : null };   // an arcane front shows the class description too (2026-11-30)
+    awakenText: side === 'back' ? m.awakenText : null, className: side === 'back' && m.className ? m.name : null,   // the back's title is the spirit's name (Michael, 1 December 2026: "only spirit name shows instead of class name")
+     classDesc: side === 'back' || k.template === 'arcane' ? m.classDesc : null };   // an arcane front shows the class description too (2026-11-30)
   if (side === 'front') { delete spec.runes; }
   const files = [m.art, ...m.classes.map((c) => c.icon), ...(side === 'back' ? m.runes.flat() : [])].filter(Boolean);
   const key = createHash('sha1').update(JSON.stringify([HEXGEN_VERSION, spec, await Promise.all(files.map(mt))])).digest('hex').slice(0, 16);

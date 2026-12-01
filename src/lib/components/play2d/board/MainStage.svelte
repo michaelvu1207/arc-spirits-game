@@ -1,22 +1,20 @@
 <script lang="ts">
-	import type { AwakenCostSlot, AwakenDiscardRef, SpectatorProjection, SeatColor, NavigationDestination, PendingDecision, PlayerProjection } from '$lib/play/types';
-	import { RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
+	/**
+	 * The centre stage: it decides WHAT owns the stage right now and draws the title line over
+	 * it. Each thing that can own it is a component of its own under ../stage (the awakening
+	 * offers, a forced discard, the augment placement, the Abyss, the draw tray …); the layout
+	 * classes they share are in ../stage/scene.css. Rules: docs/play-stage-rules.md.
+	 */
+	import type { AwakenDiscardRef, SpectatorProjection, SeatColor, NavigationDestination, PlayerProjection } from '$lib/play/types';
+	import { RUNE_CARRY_LIMIT } from '$lib/play/types';
 	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
-	import { SPIRIT_AUGMENT_CLASSES, isSpiritAugmentClass } from '$lib/play/augments';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
-	import {
-		buildLocationInteractions,
-		isAbyssSummonRow,
-		locationCostRequiresSelection,
-		meaningFor,
-		type LocationInteraction
-	} from '$lib/play/locationInteractions';
-	import { decisionPickerSpec } from '$lib/play/decisionPicker';
+	import { buildLocationInteractions, type LocationInteraction } from '$lib/play/locationInteractions';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
-	import { attackDieImageUrl, augmentIconForClass, runeIconUrl, playerRing, spiritBackImageUrl, storageUrl } from '../helpers';
-	import HexGrid from '$lib/components/HexGrid.svelte';
+	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
+	import '../stage/scene.css';
 	import SpiritWorldBoard from './SpiritWorldBoard.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
 	import ConfirmDestinationCircle from '../stage/ConfirmDestinationCircle.svelte';
@@ -24,20 +22,19 @@
 	import CombatOverlay from '../stage/CombatOverlay.svelte';
 	import LocationInteractionMenu from '../stage/LocationInteractionMenu.svelte';
 	import ActionResult from '../stage/ActionResult.svelte';
-	import StageFrame from '../stage/frame/StageFrame.svelte';
-	import SourcePanel from '../stage/frame/SourcePanel.svelte';
-	import CandidateRack from '../stage/frame/CandidateRack.svelte';
-	import CommitBar from '../stage/frame/CommitBar.svelte';
-	import type { MeterSlot, RackCandidate } from '../stage/frame/types';
 	import MonsterRewards from '../stage/MonsterRewards.svelte';
 	import AwakenRewardClaim from '../stage/AwakenRewardClaim.svelte';
-	import DecisionCard from '../stage/DecisionCard.svelte';
-	import ManualPromptCard from '../stage/ManualPromptCard.svelte';
+	import AwakeningStage from '../stage/AwakeningStage.svelte';
+	import AugmentPlacement from '../stage/AugmentPlacement.svelte';
+	import CorruptionDiscard from '../stage/CorruptionDiscard.svelte';
+	import RuneDiscard from '../stage/RuneDiscard.svelte';
+	import DecisionCards from '../stage/DecisionCards.svelte';
 	import InfiltratorSwap from '../stage/InfiltratorSwap.svelte';
 	import AbyssStage, { type AbyssAction, type AbyssView, type KeepOptions } from '../stage/AbyssStage.svelte';
+	import { abyssActionButtons, abyssRowNeedsMenu } from '../stage/abyssSurface';
 	import EncounterStage from '../stage/EncounterStage.svelte';
+	import { encounterTargetCards, encounterTargetSeats, encounterVoters } from '../stage/encounterSurface';
 	import type { SeatAffordances } from '$lib/play/viewV2';
-	import { iconPoolUrl } from '../helpers';
 
 	export type ActiveAction = 'rest' | 'cultivate' | 'combat' | 'reward' | null;
 
@@ -106,6 +103,11 @@
 			corruptRunePicks: number[],
 			fallenPotential: number
 		) => void;
+		/** The Benefits claim asks nothing and the board is taking it: show no claim page. */
+		benefitsTakenForMe?: boolean;
+		/** Something the player was just given with nothing to choose: it takes the title line
+		 *  for a few seconds (the board decides for how long). */
+		notice?: { title: string; lines: string[] } | null;
 		/** Resolve an opt-in/choice class ability card. */
 		onResolveDecision: (
 			decisionId: string,
@@ -171,6 +173,8 @@
 		onAttackGroup,
 		onPass,
 		onClaimAwakenReward,
+		benefitsTakenForMe = false,
+		notice = null,
 		onResolveDecision,
 		onDismissManual,
 		onConfirmManualAwaken,
@@ -197,394 +201,28 @@
 	const pendingReward = $derived(myPlayer?.pendingReward ?? null);
 	const myReady = $derived(myPlayer?.phaseReady ?? false);
 
-	/** The unawakened (face-down) back-side art for the spirit in this slot. */
-	function spiritArt(slotIndex: number): string | null {
-		const id = myPlayer?.spirits.find((s) => s.slotIndex === slotIndex)?.id;
-		return id ? spiritBackImageUrl(id) : null;
-	}
-
-	// Summon-style card flourishes for awakenable spirits.
-	function spins(slotIndex: number): boolean {
-		return slotIndex % 3 === 0;
-	}
-	const isFinePointer =
-		typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
-	function tilt(event: PointerEvent) {
-		if (!isFinePointer) return;
-		const card = event.currentTarget as HTMLElement;
-		const inner = card.querySelector('.tiltable') as HTMLElement | null;
-		if (!inner) return;
-		const r = card.getBoundingClientRect();
-		const px = (event.clientX - r.left) / r.width - 0.5;
-		const py = (event.clientY - r.top) / r.height - 0.5;
-		inner.style.transform = `rotateY(${px * 26}deg) rotateX(${-py * 26}deg) scale(1.06)`;
-	}
-	function untilt(event: PointerEvent) {
-		if (!isFinePointer) return;
-		const inner = (event.currentTarget as HTMLElement).querySelector(
-			'.tiltable'
-		) as HTMLElement | null;
-		if (inner) inner.style.transform = '';
-	}
-
-	// ── Benefits / Awakening / Cleanup action data ───────────────────────────
+	// ── What the Benefits / Awakening / Cleanup steps hold for this seat (the title line reads
+	// these; the pieces themselves are AwakenRewardClaim, AwakeningStage and RuneDiscard) ──
 	const awakenReward = $derived(myPlayer?.pendingAwakenReward ?? null);
-	function classIconFor(className: string): string | null {
-		for (const cls of assets.classTraits.values()) {
-			if (cls.name === className) return storageUrl(cls.icon_png ?? null);
-		}
-		return null;
-	}
 	const awakeningChoices = $derived(myPlayer?.pendingDecisions ?? []);
-	// W2b: engine picker requirements (§5.4), keyed by decisionId — ship on the
-	// 'decision' pendingWork descriptor. That descriptor exists only in Awakening
-	// (pendingWork mirrors seatHasResolutionWork), but decisions also fire in the
-	// Location phase (Arcane Alchemist's onCultivate) — there we call the engine's OWN
-	// decisionPickerSpec helper directly, the same single source the reducer
-	// validates against, so eligibility still cannot drift.
-	const decisionPickerSpecs = $derived(
-		seatAffordances?.pendingWork?.find((w) => w.kind === 'decision')?.pickerSpecs ?? []
-	);
-	function pickerSpecFor(decision: PendingDecision) {
-		const wired = decisionPickerSpecs.find((s) => s.decisionId === decision.id);
-		if (wired) return wired;
-		return myPlayer ? decisionPickerSpec(decision, myPlayer) : null;
-	}
 	const awakenOffers = $derived(myPlayer?.awakenOffers ?? []);
-	const awakenLocked = $derived(myPlayer?.awakenLocked ?? []);
 	const manualPrompts = $derived(myPlayer?.manualPrompts ?? []);
-
-	// ── W1a payment takeover (plans/ux-overhaul.md §4.2) ─────────────────────
-	// Eligibility is engine-owned: `offer.costSlots` lists every held item that can
-	// satisfy each required unit. The payment rack renders ONLY that union — an
-	// "Any Rune" cost must not show relics, even as dimmed cards. Because costSlots
-	// scan the full held-mat array, eligible overflow runes beyond carry capacity are
-	// still selectable. Scripted handlers ship no costSlots; their `options` are precise.
-	let pickingSlot = $state<number | null>(null);
-	/** The staged discard per cost-meter slot; nothing mutates until Confirm. */
-	let awakenFilled = $state<(AwakenDiscardRef | null)[]>([]);
-	/** "X or Y" awaken costs (Keeper of the Twin Pyres): which way to pay the open offer. */
-	let pickingWay = $state(0);
-	const pickingRawOffer = $derived(
-		pickingSlot === null ? null : (awakenOffers.find((o) => o.slotIndex === pickingSlot) ?? null)
-	);
-	const pickingOffer = $derived.by(() => {
-		const offer = pickingRawOffer;
-		const way = offer?.alternatives?.[pickingWay];
-		return offer && way
-			? { ...offer, discardCount: way.discardCount, options: way.options, costSlots: undefined }
-			: offer;
-	});
-	function chooseWay(index: number) {
-		pickingWay = index;
-		awakenFilled = Array.from({ length: pickingRawOffer?.alternatives?.[index]?.discardCount ?? 0 }, () => null);
-	}
-	$effect(() => {
-		if (pickingSlot !== null && !pickingOffer) {
-			pickingSlot = null;
-			awakenFilled = [];
-		}
-	});
-	const awakenCostSlots = $derived<AwakenCostSlot[] | null>(
-		pickingOffer?.costSlots?.length ? pickingOffer.costSlots : null
-	);
-	const awakenSlotCount = $derived(
-		awakenCostSlots ? awakenCostSlots.length : (pickingOffer?.discardCount ?? 0)
-	);
-	// Keep the staged-slot array in lockstep with the open offer's cost shape.
-	$effect(() => {
-		if (pickingOffer && awakenFilled.length !== awakenSlotCount) {
-			awakenFilled = Array.from({ length: awakenSlotCount }, () => null);
-		}
-	});
-
-	function refKey(ref: AwakenDiscardRef): string {
-		if (ref.kind === 'augment') return 'augment';
-		if (ref.kind === 'attackDie') return `attackDie:${ref.instanceId}`;
-		return `${ref.kind}:${ref.slotIndex}`;
-	}
-	function matIconById(runeId: string | undefined): string | null {
-		return runeId ? storageUrl(assets.matAssets.get(runeId)?.icon_path ?? null) : null;
-	}
-	/** Resolve a discard ref to its display identity: prefer the offer's own option
-	 *  entry (label + runeId), then the live mats / spirits snapshots. */
-	function refDisplay(ref: AwakenDiscardRef, labelHint?: string): { label: string; image: string | null; group: string } {
-		const opt = pickingOffer?.options.find((o) => refKey(o.ref) === refKey(ref));
-		if (ref.kind === 'spirit') {
-			const spirit = myPlayer?.spirits.find((s) => s.slotIndex === ref.slotIndex);
-			const label = labelHint ?? opt?.label ?? spirit?.name ?? 'Spirit';
-			return {
-				label,
-				image: spirit ? spiritBackImageUrl(spirit.id) : null,
-				group: `spirit:${spirit?.id ?? ref.slotIndex}`
-			};
-		}
-		if (ref.kind === 'rune') {
-			const mat = myPlayer?.mats.find((m) => m.slotIndex === ref.slotIndex);
-			const label = labelHint ?? opt?.label ?? mat?.name ?? 'Rune';
-			const runeId = opt?.runeId ?? mat?.id;
-			return {
-				label,
-				image: runeIconUrl(assets, {
-					slotIndex: ref.slotIndex,
-					hasRune: true,
-					id: runeId,
-					name: label,
-					type: mat?.type ?? (/relic/i.test(label) ? 'relic' : 'rune')
-				}),
-				group: runeId ?? `rune-name:${label}`
-			};
-		}
-		if (ref.kind === 'attackDie') {
-			const die = myPlayer?.attackDice.find((candidate) => candidate.instanceId === ref.instanceId);
-			const tier = die?.tier ?? 'basic';
-			return {
-				label: labelHint ?? opt?.label ?? `${tier[0].toUpperCase()}${tier.slice(1)} Attack die`,
-				image: attackDieImageUrl(assets, tier),
-				group: `attackDie:${ref.instanceId}`
-			};
-		}
-		return { label: labelHint ?? 'Augment', image: null, group: 'augment' };
-	}
-
-	type AwakenGroup = {
-		key: string;
-		label: string;
-		image: string | null;
-		refs: AwakenDiscardRef[];
-		eligible: boolean;
-		reason?: string;
-	};
-	const awakenGroups = $derived.by<AwakenGroup[]>(() => {
-		const offer = pickingOffer;
-		if (!offer) return [];
-		const groups = new Map<string, AwakenGroup>();
-		const add = (ref: AwakenDiscardRef, eligible: boolean, labelHint?: string, reason?: string) => {
-			const d = refDisplay(ref, labelHint);
-			const existing = groups.get(d.group);
-			if (existing) {
-				if (!existing.refs.some((r) => refKey(r) === refKey(ref))) existing.refs.push(ref);
-				return;
-			}
-			groups.set(d.group, {
-				key: d.group,
-				label: d.label,
-				image: d.image,
-				refs: [ref],
-				eligible,
-				reason
-			});
-		};
-		if (awakenCostSlots) {
-			for (const slot of awakenCostSlots) for (const ref of slot.eligibleRefs) add(ref, true);
-		} else {
-			for (const opt of offer.options) add(opt.ref, true, opt.label);
-		}
-		return [...groups.values()];
-	});
-
-	function awakenSlotAccepts(slotIndex: number, ref: AwakenDiscardRef): boolean {
-		if (!awakenCostSlots) return true;
-		const slot = awakenCostSlots[slotIndex];
-		return !!slot && slot.eligibleRefs.some((r) => refKey(r) === refKey(ref));
-	}
-	function tapAwakenGroup(key: string) {
-		const group = awakenGroups.find((g) => g.key === key);
-		if (!group || !group.eligible) return;
-		const usedKeys = new Set(awakenFilled.filter((r): r is AwakenDiscardRef => !!r).map(refKey));
-		// Stage one more copy from this card into the first open slot that accepts it…
-		for (const ref of group.refs) {
-			if (usedKeys.has(refKey(ref))) continue;
-			const si = awakenFilled.findIndex((f, i) => !f && awakenSlotAccepts(i, ref));
-			if (si >= 0) {
-				awakenFilled = awakenFilled.map((f, i) => (i === si ? ref : f));
-				return;
-			}
-		}
-		// …or, with nothing left to stage, tapping the card un-stages all its copies.
-		const groupKeys = new Set(group.refs.map(refKey));
-		awakenFilled = awakenFilled.map((f) => (f && groupKeys.has(refKey(f)) ? null : f));
-	}
-	const awakenCandidates = $derived<RackCandidate[]>(
-		awakenGroups.map((g) => {
-			const groupKeys = new Set(g.refs.map(refKey));
-			const selected = awakenFilled.filter((f) => f && groupKeys.has(refKey(f))).length;
-			return {
-				key: g.key,
-				label: g.label,
-				image: g.image,
-				count: g.refs.length,
-				selected,
-				eligible: g.eligible,
-				reason: g.reason
-			};
-		})
-	);
-	const awakenMeter = $derived<MeterSlot[]>(
-		Array.from({ length: awakenSlotCount }, (_, i) => {
-			const cs = awakenCostSlots?.[i];
-			const filled = awakenFilled[i];
-			const d = filled ? refDisplay(filled) : null;
-			return {
-				need: cs?.need ?? 'Discard',
-				needIcon: matIconById(cs?.needRuneId),
-				filled: d ? { label: d.label, icon: d.image } : null
-			};
-		})
-	);
-	const awakenFilledCount = $derived(awakenFilled.filter(Boolean).length);
-	const pickingArt = $derived(pickingSlot === null ? null : spiritArt(pickingSlot));
-
-	function clickOffer(offer: PlayerProjection['awakenOffers'][number]) {
-		if (offer.requiresSelection) {
-			pickingSlot = offer.slotIndex;
-			pickingWay = 0;
-			awakenFilled = [];
-			return;
-		}
-		onAwaken(offer.slotIndex);
-	}
-	function confirmAwakenPick() {
-		const offer = pickingOffer;
-		if (!offer) return;
-		const refs = awakenFilled.filter((r): r is AwakenDiscardRef => !!r);
-		if (refs.length !== awakenSlotCount) return;
-		onAwaken(offer.slotIndex, refs);
-		pickingSlot = null;
-		awakenFilled = [];
-	}
-	function cancelPick() {
-		pickingSlot = null;
-		awakenFilled = [];
-	}
+	const runeOverLimit = $derived((myPlayer?.mats ?? []).filter((r) => r.hasRune).length > RUNE_CARRY_LIMIT);
 
 	// The board parks pass-turn while a takeover is staging a decision.
+	/** The awaken payment picker is open (AwakeningStage tells us). */
+	let awakenPicking = $state(false);
 	let interactionArmed = $state(false);
 	let showInfiltrator = $state(false);
 	// The Abyss deck picker and reveal are one decision: pass-turn waits until it closes.
 	let abyssView = $state<AbyssView>('home');
 	const takeoverOpen = $derived(
-		pickingSlot !== null || interactionArmed || showInfiltrator || abyssView !== 'home'
+		awakenPicking || interactionArmed || showInfiltrator || abyssView !== 'home'
 	);
 	$effect(() => {
 		onTakeoverOpenChange?.(takeoverOpen);
 	});
 
-	// W2b: a decision's class (for the ability-card art header) is recovered from
-	// its `kind` ("arcMageTrade" → "Arcane Alchemist") by prefix-matching the class-trait
-	// catalog. Purely cosmetic — never a rules derivation.
-	function decisionClassName(kind: string): string | null {
-		const norm = kind.toLowerCase();
-		let best: string | null = null;
-		for (const cls of assets.classTraits.values()) {
-			const name = cls.name;
-			if (!name) continue;
-			const flat = name.toLowerCase().replace(/[^a-z]/g, '');
-			if (flat && norm.startsWith(flat) && (!best || name.length > best.length)) best = name;
-		}
-		return best;
-	}
-
-	const heldRunes = $derived((myPlayer?.mats ?? []).filter((r) => r.hasRune));
-	const runeOverLimit = $derived(heldRunes.length > RUNE_CARRY_LIMIT);
-
-	// ── W2c staged rune-overflow discard (commit bar, undo before Confirm) ────
-	const overflowCount = $derived(Math.max(0, heldRunes.length - RUNE_CARRY_LIMIT));
-	/** §5.4 overflow extension: engine-owned held-slot list (fallback = own mats). */
-	const overflowWork = $derived(
-		seatAffordances?.pendingWork?.find((w) => w.kind === 'overflow') ?? null
-	);
-	const overflowRunes = $derived.by(() => {
-		const engineSlots = overflowWork?.heldRuneSlotIndexes;
-		if (!engineSlots) return heldRunes;
-		const bySlot = new Map(heldRunes.map((r) => [r.slotIndex, r]));
-		return engineSlots
-			.map((s) => bySlot.get(s))
-			.filter((r): r is (typeof heldRunes)[number] => !!r);
-	});
-	let stagedRunes = $state<number[]>([]);
-	function toggleRuneStage(slotIndex: number) {
-		if (busy) return;
-		if (stagedRunes.includes(slotIndex)) {
-			stagedRunes = stagedRunes.filter((s) => s !== slotIndex);
-		} else if (stagedRunes.length < overflowCount) {
-			stagedRunes = [...stagedRunes, slotIndex];
-		}
-	}
-	const overflowMeter = $derived<MeterSlot[]>(
-		Array.from({ length: overflowCount }, (_, i) => {
-			const rune = stagedRunes[i] !== undefined
-				? heldRunes.find((r) => r.slotIndex === stagedRunes[i])
-				: null;
-			return {
-				need: 'Rune',
-				needIcon: null,
-				filled: rune ? { label: rune.name ?? 'Rune', icon: runeIconUrl(assets, rune) } : null
-			};
-		})
-	);
-	function confirmRuneDiscard() {
-		if (busy || stagedRunes.length !== overflowCount) return;
-		onDiscardRunes([...stagedRunes]);
-		stagedRunes = [];
-	}
-	// Drop stale stages if the rack changes out from under the selection.
-	$effect(() => {
-		const held = new Set(heldRunes.map((r) => r.slotIndex));
-		if (stagedRunes.some((s) => !held.has(s)))
-			stagedRunes = stagedRunes.filter((s) => held.has(s));
-		if (stagedRunes.length > overflowCount) stagedRunes = stagedRunes.slice(0, overflowCount);
-	});
-
-	// ── W2c staged corruption discard (commit bar, undo before Confirm) ───────
-	const corruptionCount = $derived(myPlayer?.pendingCorruptionDiscard?.count ?? 0);
-	const corruptionReason = $derived(myPlayer?.pendingCorruptionDiscard?.reason ?? null);
-	/** §5.4 corruptionDiscard extension: engine-owned eligible slots + reason copy. */
-	const corruptionWork = $derived(
-		seatAffordances?.pendingWork?.find((w) => w.kind === 'corruptionDiscard') ?? null
-	);
-	const corruptionEligibleSlots = $derived(corruptionWork?.eligibleSpiritSlots);
-	let stagedCorruption = $state<number[]>([]);
-	function toggleCorruptionStage(slotIndex: number) {
-		if (busy) return;
-		if (stagedCorruption.includes(slotIndex)) {
-			stagedCorruption = stagedCorruption.filter((s) => s !== slotIndex);
-		} else if (stagedCorruption.length < corruptionCount) {
-			stagedCorruption = [...stagedCorruption, slotIndex];
-		}
-	}
-	function spiritMeterIcon(slotIndex: number): string | null {
-		const spirit = myPlayer?.spirits.find((s) => s.slotIndex === slotIndex);
-		if (!spirit) return null;
-		if (spirit.isFaceDown) return spiritBackImageUrl(spirit.id);
-		return spiritImages.get(spirit.id) ?? spiritBackImageUrl(spirit.id);
-	}
-	const corruptionMeter = $derived<MeterSlot[]>(
-		Array.from({ length: corruptionCount }, (_, i) => {
-			const slot = stagedCorruption[i];
-			const spirit =
-				slot !== undefined ? myPlayer?.spirits.find((s) => s.slotIndex === slot) : null;
-			return {
-				need: 'Spirit',
-				needIcon: null,
-				filled: spirit
-					? { label: spirit.name, icon: slot !== undefined ? spiritMeterIcon(slot) : null }
-					: null
-			};
-		})
-	);
-	function confirmCorruptionDiscard() {
-		if (busy || stagedCorruption.length !== corruptionCount) return;
-		onDiscardSpirits([...stagedCorruption]);
-		stagedCorruption = [];
-	}
-	$effect(() => {
-		const owned = new Set((myPlayer?.spirits ?? []).map((s) => s.slotIndex));
-		if (stagedCorruption.some((s) => !owned.has(s)))
-			stagedCorruption = stagedCorruption.filter((s) => owned.has(s));
-		if (stagedCorruption.length > corruptionCount)
-			stagedCorruption = stagedCorruption.slice(0, corruptionCount);
-	});
 
 	// A full board lets a summon replace a spirit: the summon tray asks which spirit leaves. From the affordances; before they arrive, from
 	// the board this seat sees.
@@ -630,139 +268,25 @@
 			? buildLocationInteractions(myLocationAsset?.reward_rows, myLocationAsset?.name ?? undefined)
 			: []
 	);
-	function abyssRowNeedsMenu(row: LocationInteraction): boolean {
-		return (
-			row.gains.some((g) => g.type === 'chooseRune') ||
-			locationCostRequiresSelection(row.cost, myPlayer?.mats ?? [])
-		);
-	}
-	const abyssActions = $derived.by<AbyssAction[]>(() => {
-		const used = myPlayer?.actionsUsedThisRound ?? [];
-		const allowance = 1 + (myPlayer?.extraActions?.locationInteraction ?? 0);
-		const affordances = new Map(
-			(seatAffordances?.locationInteractions ?? []).map((a) => [a.rowIndex, a])
-		);
-		return abyssRows.flatMap((row) => {
-			const left =
-				row.kind === 'trade'
-					? Infinity
-					: allowance - used.filter((a) => a === `row:${row.rowIndex}`).length;
-			if (left <= 0) return [];
-			const token = row.gainTokens.find((t): t is string => typeof t === 'string');
-			const label =
-				row.gainTokens
-					.map((t) => (typeof t === 'string' ? meaningFor(t)?.label : 'Choose one'))
-					.filter(Boolean)
-					.join(' + ') || 'Location action';
-			return [
-				{
-					key: String(row.rowIndex),
-					label: Number.isFinite(left) && left > 1 ? `${label} ×${left}` : label,
-					icon: token ? iconPoolUrl(assets.iconPool, token) : null,
-					// The Arcane Abyss Summon action uses a battle action:
-					// without affordances yet, the battle actions left decide.
-					disabled:
-						affordances.get(row.rowIndex)?.affordable === false ||
-						(abyssBattle.summonUsesOne && isAbyssSummonRow(row) && abyssBattle.left <= 0),
-					...(abyssBattle.summonUsesOne && isAbyssSummonRow(row)
-						? { note: abyssBattle.left > 0 ? 'uses your battle action' : 'no battle action left' }
-						: {}),
-					testid: `interaction-${row.rowIndex}`
-				}
-			];
-		});
-	});
+	const abyssActions = $derived<AbyssAction[]>(
+		abyssActionButtons({
+			rows: abyssRows,
+			player: myPlayer,
+			affordances: seatAffordances,
+			assets,
+			battle: abyssBattle
+		})
+	);
 	function runAbyssAction(key: string) {
 		const row = abyssRows.find((r) => String(r.rowIndex) === key);
 		if (!row || busy) return;
-		if (abyssRowNeedsMenu(row)) abyssMenuOpen = true;
+		if (abyssRowNeedsMenu(row, myPlayer)) abyssMenuOpen = true;
 		else onResolveInteraction(row.rowIndex, [], []);
 	}
 	$effect(() => {
 		// Leaving the Abyss (or the phase) closes the fallback menu.
 		if (!myLocationConfig?.combatOnly || room.phase !== 'location') abyssMenuOpen = false;
 	});
-	const spiritAugmentsBySlot = $derived.by(() => {
-		const map = new Map<number, { runeId: string; name: string; icon: string | null }[]>();
-		for (const att of myPlayer?.spiritAugmentAttachments ?? []) {
-			const className = typeof att.className === 'string' ? att.className : null;
-			if (!className) continue;
-			const arr = map.get(att.spiritSlotIndex) ?? [];
-			arr.push({
-				runeId: att.runeId,
-				name: `${className} Augment`,
-				icon: augmentIconForClass(assets, className)
-			});
-			map.set(att.spiritSlotIndex, arr);
-		}
-		return map;
-	});
-	const faceDownBackImageBySlot = $derived.by(() => {
-		const map = new Map<number, string>();
-		for (const s of myPlayer?.spirits ?? []) {
-			if (s.isFaceDown) map.set(s.slotIndex, spiritBackImageUrl(s.id));
-		}
-		return map;
-	});
-
-	const pendingAugments = $derived(myPlayer?.unplacedAugments ?? []);
-	const currentAugment = $derived(pendingAugments[0] ?? null);
-	// ── W2e: placement eligibility is ENGINE-OWNED (§5.4 augment extension) — the
-	// client `isAugmentEligible` re-derivation is gone (S5). One entry per unplaced
-	// augment, order-matched to `unplacedAugments` (runeId re-checked defensively).
-	const augmentWork = $derived(
-		seatAffordances?.pendingWork?.find((w) => w.kind === 'augment') ?? null
-	);
-	const engineAugment = $derived.by(() => {
-		const list = augmentWork?.augments;
-		if (!list?.length || !currentAugment) return null;
-		return list.find((a) => a.runeId === currentAugment.runeId) ?? list[0];
-	});
-	const designatedAugmentClass = $derived.by(() => {
-		const id = currentAugment?.classId;
-		if (!id) return null;
-		const name = assets.classTraits.get(id)?.name;
-		return name && isSpiritAugmentClass(name) ? name : null;
-	});
-	const augmentClassNames = $derived(
-		engineAugment?.classChoices ??
-			(designatedAugmentClass ? [designatedAugmentClass] : [...SPIRIT_AUGMENT_CLASSES])
-	);
-	const augmentChoices = $derived(
-		augmentClassNames.map((className) => ({
-			className,
-			icon: augmentIconForClass(assets, className)
-		}))
-	);
-	let pickedAugmentClass = $state<string | null>(null);
-	const armedAugmentClass = $derived(
-		augmentClassNames.length === 1 ? augmentClassNames[0] : pickedAugmentClass
-	);
-
-	const augmentEligibleSlots = $derived(engineAugment?.eligibleSpiritSlots ?? []);
-	const augmentSlotReasons = $derived(engineAugment?.slotReasons ?? {});
-	const noAugmentTarget = $derived(pendingAugments.length > 0 && augmentEligibleSlots.length === 0);
-	function dropAugmentOn(slotIndex: number) {
-		if (busy || !currentAugment || !armedAugmentClass || !augmentEligibleSlots.includes(slotIndex))
-			return;
-		onPlaceAugment(0, currentAugment.runeId, slotIndex, armedAugmentClass);
-		pickedAugmentClass = null;
-	}
-	// Button honesty (F6): forfeiting live augments takes a confirm beat; the
-	// no-target state admits what it does in one step (there is nothing to place).
-	let forfeitArmed = $state(false);
-	$effect(() => {
-		if (pendingAugments.length === 0) forfeitArmed = false;
-	});
-	function forfeitAugments() {
-		if (busy) return;
-		if (!noAugmentTarget && !forfeitArmed) {
-			forfeitArmed = true;
-			return;
-		}
-		forfeitArmed = false;
-		onDiscardAugments();
-	}
 
 	// ── 'Ram': Location-phase dice swap (W2d — InfiltratorSwap takeover) ──
 	// The opportunity is ENGINE-OWNED (§5.4 `SeatAffordances.infiltratorSwap`,
@@ -807,57 +331,13 @@
 			: null
 	);
 
-	const myDestination = $derived(myPlayer?.navigationDestination ?? null);
-	const amEvil = $derived(myPlayer ? isEvilAlignment(myPlayer.statusLevel) : false);
-	// ── W2d encounter surface. Targets/votes are ENGINE-OWNED (§5.4
-	// `SeatAffordances.encounter`, voluntary so it rides beside pendingWork); the
-	// fallback mirrors the projection-derived set the old chips used, for views
-	// that predate the affordance (spectator-style renders never take this branch).
+	// ── The encounter surface (who can be attacked, who has voted): stage/encounterSurface.ts ──
 	const encounterWork = $derived(seatAffordances?.encounter ?? null);
-	const encounterTargets = $derived.by(() => {
-		if (encounterWork) return encounterWork.eligibleTargets;
-		if (!amEvil || !myDestination || myDestination === 'Arcane Abyss') return [] as SeatColor[];
-		return room.activeSeats.filter(
-			(s) =>
-				s !== mySeat &&
-				room.players[s]?.navigationDestination === myDestination &&
-				!isEvilAlignment(room.players[s]?.statusLevel ?? 0)
-		);
-	});
-	function guardianArt(seat: SeatColor): string | null {
-		const name = room.players[seat]?.selectedGuardian;
-		const g = name ? assets.guardianAssets.get(name) : null;
-		return storageUrl(g?.icon_image_path ?? g?.chibi_image_path ?? null);
-	}
-	const encounterTargetCards = $derived(
-		encounterTargets.map((seat) => ({
-			seat,
-			name: room.players[seat]?.displayName ?? seat,
-			accent: playerRing(room, seat),
-			art: guardianArt(seat)
-		}))
-	);
+	const encounterTargets = $derived(encounterTargetSeats(room, mySeat, myPlayer, encounterWork));
+	const encounterTargetCardList = $derived(encounterTargetCards(room, assets, encounterTargets));
+	const encounterVoterList = $derived(encounterVoters(room, mySeat, myPlayer, encounterWork));
 	const myEncounterVote = $derived(myPlayer?.encounterVote ?? null);
-	/** Every Evil player here (me included) — the set whose unanimous "attack"
-	 *  fires the strike; `voted` = has cast the attack vote. */
-	const encounterVoters = $derived.by(() => {
-		if (!myDestination) return [];
-		const evilHere = room.activeSeats.filter(
-			(s) =>
-				room.players[s]?.navigationDestination === myDestination &&
-				isEvilAlignment(room.players[s]?.statusLevel ?? 0)
-		);
-		const pending = encounterWork?.votesPending;
-		return evilHere.map((seat) => ({
-			seat,
-			name: room.players[seat]?.displayName ?? seat,
-			accent: playerRing(room, seat),
-			voted: pending
-				? !pending.includes(seat)
-				: (room.players[seat]?.encounterVote ?? null) === 'attack',
-			isMe: seat === mySeat
-		}));
-	});
+
 
 	const needsCorruptionDiscard = $derived(
 		activeAction !== 'combat' && (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0
@@ -922,12 +402,12 @@
 		}
 		if (room.phase === 'benefits') {
 			if (myReady) return 'Waiting for Players.';
-			return awakenReward ? 'Claim Benefits.' : '';
+			return awakenReward && !benefitsTakenForMe ? 'Claim Benefits.' : '';
 		}
 		if (room.phase === 'awakening') {
 			if (myReady) return 'Waiting for Players.';
 			if (awakeningChoices.length > 0 || manualPrompts.length > 0) return 'Resolve Ability.';
-			if (pickingOffer || awakenOffers.length > 0) return 'Awaken Spirits.';
+			if (awakenOffers.length > 0) return 'Awaken Spirits.';
 			return '';
 		}
 		if (room.phase === 'cleanup') {
@@ -955,12 +435,17 @@
 	>
 		<div
 			class="main-instruction"
-			class:blank={!mainInstruction}
+			class:blank={!mainInstruction && !notice}
+			class:notice={!!notice}
 			bind:offsetHeight={instructionHeight}
 			data-testid="main-scene-instruction"
 			aria-live="polite"
 		>
-			{mainInstruction}
+			{#if notice}
+				<span data-testid="gain-note">{notice.title}: {notice.lines.join(' ')}</span>
+			{:else}
+				{mainInstruction}
+			{/if}
 		</div>
 		<div class="view-body">
 			{#if holdRealmEntry}
@@ -997,140 +482,33 @@
 					/>
 				{/if}
 			{:else if needsCorruptionDiscard}
-				<!-- W2c: forced corruption discard, STAGED — marks accumulate on the hex board
-		     and nothing is sent back to the bag until the commit bar confirms (undo by
-		     tapping a marked hex again). Surfaced in-stage in whatever phase it's
-		     pending (combat sets it in location/encounter). -->
-				<div class="scene-flow board-decision corruption-decision" data-testid="corruption-discard">
-					<p class="scene-prompt danger">
-						{corruptionReason ?? corruptionWork?.reason ?? 'You were corrupted'} — mark
-						{corruptionCount}
-						spirit{corruptionCount === 1 ? '' : 's'} to send back to the bag.
-					</p>
-					<div class="scene-hex-wrap" data-testid="corruption-discard-hexes">
-						<HexGrid
-							spirits={myPlayer?.spirits ?? []}
-							spiritAssets={spiritImages}
-							backImageBySlot={faceDownBackImageBySlot}
-							augmentsBySlot={spiritAugmentsBySlot}
-							discardMode={!busy}
-							stagedSlots={stagedCorruption}
-							discardEligibleSlots={corruptionEligibleSlots}
-							onDiscard={toggleCorruptionStage}
-						/>
-					</div>
-					<CommitBar
-						slots={corruptionMeter}
-						confirmLabel={`Discard ${stagedCorruption.length}/${corruptionCount} spirit${corruptionCount === 1 ? '' : 's'}`}
-						confirmDisabled={stagedCorruption.length !== corruptionCount}
-						confirmTestid="corruption-confirm"
-						onConfirm={confirmCorruptionDiscard}
+				<!-- The forced corruption discard, in whatever phase it is owed (a fight sets it in
+				     location or encounter). -->
+				<CorruptionDiscard {myPlayer} {assets} {spiritImages} {seatAffordances} {busy} {onDiscardSpirits} />
+			{:else if needsAugmentPlacement}
+				<!-- Spirit Augment placement: pick an augment icon, then a spirit. -->
+				<AugmentPlacement
+					{myPlayer}
+					{assets}
+					{spiritImages}
+					{seatAffordances}
+					{busy}
+					{onPlaceAugment}
+					{onDiscardAugments}
+				/>
+			{:else if needsAbilityDecision}
+				<!-- W2b: decisions as ability cards — class art header, prompt headline,
+				     full-width choice rows; pickers (Arcane Alchemist dice) live inside the card. -->
+				<div class="scene-flow decision-flow" data-testid="decision-cards">
+					<DecisionCards
+						{myPlayer}
+						{assets}
+						{seatAffordances}
 						{busy}
-						accent="var(--color-blood, #e05858)"
+						testidPrefix="decision"
+						onResolve={onResolveDecision}
 					/>
 				</div>
-				{:else if needsAugmentPlacement}
-					<!-- Spirit Augment placement — in-stage (pick an augment icon, click a spirit). -->
-					<div class="scene-flow board-decision augment-decision" data-testid="augment-placement">
-						<p class="scene-prompt">
-							{pendingAugments.length} augment{pendingAugments.length === 1 ? '' : 's'} to place{currentAugment?.boundLabel
-								? ` for ${currentAugment.boundLabel}`
-								: ''}.
-						</p>
-						<div class="aug-list" data-testid="augment-icons">
-							{#each augmentChoices as a (a.className)}
-								<button
-									type="button"
-									class="aug-icon"
-									class:armed={armedAugmentClass === a.className}
-									disabled={busy || augmentClassNames.length === 1}
-									title={a.className}
-									aria-pressed={armedAugmentClass === a.className}
-									data-testid={`augment-icon-${a.className}`}
-									onclick={() =>
-										(pickedAugmentClass = pickedAugmentClass === a.className ? null : a.className)}
-								>
-									{#if a.icon}<img src={a.icon} alt={a.className} />{:else}<span class="aug-fb"
-											>{a.className}</span
-										>{/if}
-								</button>
-							{/each}
-						</div>
-						<p class="scene-hint">
-							{#if armedAugmentClass}
-								Click a spirit to place the <strong>{armedAugmentClass}</strong> augment{currentAugment?.boundLabel
-									? ` on ${currentAugment.boundLabel}`
-									: ''}.
-							{:else}
-								Click an augment, then a spirit on your board.
-							{/if}
-						</p>
-						<div class="scene-hex-wrap">
-							<HexGrid
-								spirits={myPlayer?.spirits ?? []}
-								spiritAssets={spiritImages}
-								backImageBySlot={faceDownBackImageBySlot}
-								augmentsBySlot={spiritAugmentsBySlot}
-								augmentDropMode={!busy && armedAugmentClass !== null}
-								augmentEligibleSlots={augmentEligibleSlots}
-								slotReasons={augmentSlotReasons}
-								onDropAugment={dropAugmentOn}
-							/>
-						</div>
-						<div class="scene-actions">
-							{#if noAugmentTarget}
-								<span class="scene-note" data-testid="augment-no-target">
-									No spirit can hold {pendingAugments.length === 1 ? 'this augment' : 'these augments'}.
-								</span>
-							{:else if forfeitArmed}
-								<span class="scene-note" data-testid="augment-forfeit-warning">
-									{pendingAugments.length === 1 ? 'This augment' : `These ${pendingAugments.length} augments`}
-									will be destroyed, not saved.
-								</span>
-								<button
-									type="button"
-									class="game-btn ghost ghost-btn"
-									disabled={busy}
-									data-testid="augment-keep-placing"
-									onclick={() => (forfeitArmed = false)}>Keep placing</button
-								>
-							{/if}
-							<!-- Button honesty (F6): "Done" never silently destroys augments — the
-							     label says forfeit, and forfeiting live targets takes a confirm beat. -->
-							<button
-								type="button"
-								class="game-btn primary-btn"
-								class:amber={noAugmentTarget || forfeitArmed}
-								disabled={busy}
-								data-testid="augment-done"
-								onclick={forfeitAugments}
-								>{noAugmentTarget
-									? `Discard ${pendingAugments.length} & continue`
-									: forfeitArmed
-										? `Really forfeit ${pendingAugments.length}?`
-										: `Forfeit ${pendingAugments.length} unplaced`}</button
-							>
-						</div>
-					</div>
-				{:else if needsAbilityDecision}
-					<!-- W2b: decisions as ability cards — class art header, prompt headline,
-					     full-width choice rows; pickers (Arcane Alchemist dice) live inside the card. -->
-					<div class="scene-flow decision-flow" data-testid="decision-cards">
-						{#each awakeningChoices as choice (choice.id)}
-							{@const cls = decisionClassName(choice.kind)}
-							<DecisionCard
-								decision={choice}
-								pickerSpec={pickerSpecFor(choice)}
-								attackDice={myPlayer?.attackDice ?? []}
-								dieImage={(tier) => attackDieImageUrl(assets, tier)}
-								classIcon={cls ? classIconFor(cls) : null}
-								sourceLabel={choice.sourceLabel ?? cls}
-								{busy}
-								testidPrefix="decision"
-								onResolve={onResolveDecision}
-							/>
-						{/each}
-					</div>
 			{:else if room.phase === 'encounter'}
 				{#if encounterTargets.length > 0}
 					<!-- W2d: targets as guardian-portrait cards, Attack/Hold in the commit bar,
@@ -1138,8 +516,8 @@
 					     stage AFTER voting (readiness flips then) so the aggressor watches the
 					     ally votes come in instead of a blank waiting screen. -->
 					<EncounterStage
-						targets={encounterTargetCards}
-						voters={encounterVoters}
+						targets={encounterTargetCardList}
+						voters={encounterVoterList}
 						myVote={myEncounterVote}
 						{busy}
 						onAttack={onAttackGroup}
@@ -1260,7 +638,7 @@
 									targets={infiltratorTargets}
 									myDice={infiltratorWork?.myDice ?? []}
 									dieImage={(tier) => attackDieImageUrl(assets, tier)}
-									classIcon={classIconFor('Ram')}
+									classIcon={classIconByName(assets, 'Ram')}
 									{busy}
 									onConfirm={(swaps) => {
 										onInfiltratorSwap(swaps);
@@ -1272,7 +650,7 @@
 								{#if canInfiltrate}
 									<button
 										type="button"
-										class="infil-open"
+										class="game-btn ghost infil-open"
 										disabled={busy}
 										data-testid="infiltrator-open"
 										onclick={() => (showInfiltrator = true)}
@@ -1295,208 +673,31 @@
 						</div>
 					</div>
 				{/if}
-				{:else if room.phase === 'benefits'}
-					{#if awakenReward}
-						<!-- The Benefits claim, inline: one line per gain, the options of each Cursed
-						     Spirit side by side (AwakenRewardClaim). -->
-						<AwakenRewardClaim grants={awakenReward.grants} {assets} {busy} onClaim={onClaimAwakenReward} />
-					{/if}
-				{:else if room.phase === 'awakening'}
-				{#if awakeningChoices.length > 0 || pickingOffer || awakenOffers.length > 0 || awakenLocked.length > 0 || manualPrompts.length > 0}
-					<div class="scene-flow" class:takeover-host={!!pickingOffer} data-testid="awakening-actions">
-						{#if pickingOffer}
-							<!-- W1a payment takeover: the stage becomes the picker. Selections stage
-							     into the cost meter; nothing is spent until Confirm sends the exact
-							     refs (the engine rejects any that don't satisfy the cost). -->
-							<StageFrame
-								accent="var(--brand-magenta, #ff2bc7)"
-								testid="awaken-discard-pick"
-								onEscape={busy ? null : cancelPick}
-							>
-								{#snippet source()}
-									<SourcePanel
-										title={pickingOffer.spiritName}
-										subtitle={pickingOffer.requirement}
-										image={pickingArt}
-										imageAlt={pickingOffer.spiritName}
-										flip
-									/>
-								{/snippet}
-								{#if (pickingRawOffer?.alternatives?.length ?? 0) > 1}
-									<div class="pay-ways" role="group" aria-label="Choose how to pay">
-										{#each pickingRawOffer?.alternatives ?? [] as way, w (way.label)}
-											<button
-												type="button"
-												class="pay-way"
-												class:active={w === pickingWay}
-												data-testid={`awaken-way-${w}`}
-												disabled={busy}
-												onclick={() => chooseWay(w)}>{way.label}</button
-											>
-										{/each}
-									</div>
-								{/if}
-								<p class="rack-hint">
-									Tap {awakenSlotCount === 1 ? 'the item' : `${awakenSlotCount} items`} to pay with —
-									locked cards can't pay this cost.
-								</p>
-								<CandidateRack
-									candidates={awakenCandidates}
-									onTap={tapAwakenGroup}
-									disabled={busy}
-									testidPrefix="discard-option"
-									ariaLabel="Choose which items to discard"
-								/>
-								{#snippet bar()}
-									<CommitBar
-										slots={awakenMeter}
-										confirmLabel={`Discard ${awakenFilledCount}/${awakenSlotCount} & Awaken`}
-										confirmDisabled={awakenFilledCount !== awakenSlotCount}
-										confirmTestid="awaken-discard-confirm"
-										onConfirm={confirmAwakenPick}
-										onCancel={cancelPick}
-										{busy}
-									/>
-								{/snippet}
-							</StageFrame>
-						{:else}
-							{#each awakeningChoices as choice (choice.id)}
-								{@const cls = decisionClassName(choice.kind)}
-								<DecisionCard
-									decision={choice}
-									pickerSpec={pickerSpecFor(choice)}
-									attackDice={myPlayer?.attackDice ?? []}
-									dieImage={(tier) => attackDieImageUrl(assets, tier)}
-									classIcon={cls ? classIconFor(cls) : null}
-									sourceLabel={choice.sourceLabel ?? cls}
-									{busy}
-									testidPrefix="ability-choice"
-									onResolve={onResolveDecision}
-								/>
-							{/each}
-
-							{#if awakenOffers.length > 0 || awakenLocked.length > 0}
-								<!-- Everything that could ever flip is on stage: eligible offers lit,
-								     locked spirits dimmed with the requirement they still need. -->
-								<div class="offer-grid" data-testid="awaken-offers">
-									{#each awakenOffers as offer, i (offer.slotIndex)}
-										{@const art = spiritArt(offer.slotIndex)}
-										<button
-											type="button"
-											class="offer"
-											class:spin={spins(offer.slotIndex)}
-											style="--i: {i}; --art: {art ? `url('${art}')` : 'none'};"
-											data-testid={`awaken-${offer.slotIndex}`}
-											disabled={busy}
-											onclick={() => clickOffer(offer)}
-											onpointermove={tilt}
-											onpointerleave={untilt}
-										>
-											<span class="floater">
-												<span class="tiltable">
-													<span class="aura" aria-hidden="true"></span>
-													{#if art}
-														<img src={art} alt={offer.spiritName} loading="lazy" />
-													{:else}
-														<span class="offer-glyph" aria-hidden="true">✦</span>
-													{/if}
-													<span class="sheen" aria-hidden="true"></span>
-												</span>
-											</span>
-											<span class="offer-name">{offer.spiritName}</span>
-											<span class="offer-req">
-												{offer.discardCount > 0 ? offer.requirement : 'Free — tap to awaken'}
-											</span>
-										</button>
-									{/each}
-									{#each awakenLocked as locked, i (locked.slotIndex)}
-										{@const art = spiritArt(locked.slotIndex)}
-										<div
-											class="offer locked"
-											style="--i: {awakenOffers.length + i}; --art: {art ? `url('${art}')` : 'none'};"
-											data-testid={`awaken-locked-${locked.slotIndex}`}
-										>
-											<span class="floater still">
-												<span class="tiltable">
-													{#if art}
-														<img src={art} alt={locked.spiritName} loading="lazy" />
-													{:else}
-														<span class="offer-glyph" aria-hidden="true">✦</span>
-													{/if}
-													<span class="offer-lock" aria-hidden="true">
-														<svg viewBox="0 0 24 24" width="13" height="13">
-															<path
-																d="M7 10V7a5 5 0 0 1 10 0v3"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2.4"
-																stroke-linecap="round"
-															/>
-															<rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor" />
-														</svg>
-													</span>
-												</span>
-											</span>
-											<span class="offer-name">{locked.spiritName}</span>
-											<span class="offer-req need">Needs: {locked.requirement}</span>
-										</div>
-									{/each}
-								</div>
-							{/if}
-
-							{#each manualPrompts as prompt (prompt.id)}
-								<ManualPromptCard
-									{prompt}
-									classIcon={classIconFor(prompt.source)}
-									{busy}
-									onDismiss={onDismissManual}
-									onConfirmAwaken={onConfirmManualAwaken}
-								/>
-							{/each}
-						{/if}
-					</div>
+			{:else if room.phase === 'benefits'}
+				{#if awakenReward && !benefitsTakenForMe}
+					<!-- The Benefits claim, inline: one line per gain, the options of each Cursed
+					     Spirit side by side (AwakenRewardClaim). -->
+					<AwakenRewardClaim grants={awakenReward.grants} {assets} {busy} onClaim={onClaimAwakenReward} />
 				{/if}
-				{:else if room.phase === 'cleanup'}
-					{#if runeOverLimit}
-						<!-- W2c: overflow trimming is STAGED — crossed runes accumulate and nothing
-						     is discarded until the commit bar confirms (tap again to keep). -->
-						<section class="scene-panel overflow" data-testid="rune-discard">
-							<p class="scene-prompt overflow-note">
-								Only {RUNE_CARRY_LIMIT} runes carry over — mark {overflowCount} to discard.
-							</p>
-							<!-- The grid scrolls; the commit bar stays pinned below it. -->
-							<div class="rune-scroll">
-								<div class="rune-grid">
-									{#each overflowRunes as rune (rune.slotIndex)}
-										{@const url = runeIconUrl(assets, rune)}
-										{@const isStaged = stagedRunes.includes(rune.slotIndex)}
-										<button
-											type="button"
-											class="rune-pick"
-											class:staged={isStaged}
-											disabled={busy}
-											aria-pressed={isStaged}
-											title={isStaged ? `Keep ${rune.name ?? 'rune'}` : `Discard ${rune.name ?? 'rune'}`}
-											data-testid={`discard-rune-${rune.slotIndex}`}
-											onclick={() => toggleRuneStage(rune.slotIndex)}
-										>
-											{#if url}<img src={url} alt={rune.name ?? 'Rune'} />{/if}
-											<span class="x" aria-hidden="true">✕</span>
-										</button>
-									{/each}
-								</div>
-							</div>
-							<CommitBar
-								slots={overflowMeter}
-								confirmLabel={`Discard ${stagedRunes.length}/${overflowCount} rune${overflowCount === 1 ? '' : 's'}`}
-								confirmDisabled={stagedRunes.length !== overflowCount}
-								confirmTestid="rune-discard-confirm"
-								onConfirm={confirmRuneDiscard}
-								{busy}
-								accent="var(--brand-coral, #ff704d)"
-							/>
-						</section>
-					{/if}
+			{:else if room.phase === 'awakening'}
+				<!-- Ability cards, the spirits that can awaken (and the locked ones), reminders;
+				     a cost with a choice opens the payment picker in place. -->
+				<AwakeningStage
+					{myPlayer}
+					{assets}
+					{seatAffordances}
+					{busy}
+					{onAwaken}
+					{onResolveDecision}
+					{onDismissManual}
+					{onConfirmManualAwaken}
+					onPickingChange={(open) => (awakenPicking = open)}
+				/>
+			{:else if room.phase === 'cleanup'}
+				{#if runeOverLimit}
+					<!-- More runes than carry over: staged marks, then one confirm. -->
+					<RuneDiscard {myPlayer} {assets} {seatAffordances} {busy} {onDiscardRunes} />
+				{/if}
 			{/if}
 		</div>
 	</div>
@@ -1566,10 +767,26 @@
 		line-height: 1.1;
 		text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
 		pointer-events: none;
-		user-select: none;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* What was just given (a Benefits claim with nothing to choose) takes the line for a few
+	   seconds: smaller, so a whole sentence fits, and in the colour of a reward. */
+	.main-instruction.notice {
+		font-size: clamp(1rem, 1.9vw, 1.5rem);
+		color: var(--brand-amber-soft, #ffd56a);
+	}
+	.main-instruction.notice > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		animation: notice-in var(--m-move) var(--ease-out) both;
+	}
+	@keyframes notice-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
 	}
 	.view-body {
 		--stage-content-top-inset: calc(
@@ -1587,9 +804,37 @@
 		align-items: center;
 		justify-content: center;
 		gap: var(--stage-view-gap, 1rem);
+		position: relative;
 		overflow: hidden;
-		padding-top: var(--stage-content-top-inset);
+		--view-pad-top: var(--stage-content-top-inset);
+		padding-top: var(--view-pad-top);
 	}
+	/* One owner at a time (rule 1). A piece that is leaving may still be playing its own exit
+	   (the monster screen's cards fade for about 0.2 s), and until that ends it is still here,
+	   in front of the new owner. It must not hold its place meanwhile: the new owner would be
+	   drawn underneath it and jump up when it goes. So everything but the newest piece is
+	   lifted out of the flow at once (it stays where it was: an absolute child of a flex box
+	   is placed as if it were alone) and fades, and the new owner starts in its final place. */
+	.view > .view-body > :global(:not(:last-child)) {
+		position: absolute;
+		/* Its percentages now count from the body's whole box, padding included: keep the
+		   height it had inside the padding. */
+		max-height: calc(100% - var(--view-pad-top));
+		pointer-events: none;
+		animation: owner-leave var(--m-quick) var(--ease-out) forwards;
+	}
+	@keyframes owner-leave {
+		to {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.view > .view-body > :global(:not(:last-child)) {
+			animation: none;
+			visibility: hidden;
+		}
+	}
+
 	/* Content-sized stages (location action cards, draw tray, combat, results, decision
 	   cards, offers, waiting text …): the title and the content sit together as ONE block
 	   in the vertical middle of the play area. The title joins the grid flow, the content
@@ -1661,7 +906,8 @@
 		)
 		> .view-body {
 		grid-row: 3;
-		padding-top: var(--stage-view-gap, 1rem);
+		--view-pad-top: var(--stage-view-gap, 1rem);
+		padding-top: var(--view-pad-top);
 	}
 	/* Inside the realm the splat is sharp and full behind the HUD — a soft pool of
 	   shade under the centered content keeps it legible against the live world
@@ -1741,569 +987,12 @@
 		-webkit-overflow-scrolling: touch;
 		touch-action: pan-y;
 	}
-		.scene-flow {
-			box-sizing: border-box;
-			width: min(1120px, 100%);
-			min-height: 1px;
-			max-height: 100%;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			justify-content: center;
-			gap: clamp(0.8rem, 2.1vh, 1.35rem);
-			padding: clamp(0.25rem, 1.4vh, 0.9rem) clamp(0.25rem, 2vw, 1rem);
-			text-align: center;
-		}
-		.scene-panel {
-			box-sizing: border-box;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			justify-content: center;
-			gap: clamp(0.65rem, 1.7vh, 1rem);
-			width: min(860px, 100%);
-			min-height: 1px;
-			max-height: 100%;
-			text-align: center;
-		}
-		.primary-btn {
-			align-self: center;
-		}
-
-	.board-decision {
-		width: min(720px, 100%);
-		height: 100%;
-		justify-content: center;
-		gap: clamp(0.55rem, 1.6vh, 0.9rem);
-	}
-	.scene-hex-wrap {
-		flex: 1 1 auto;
-		min-height: 0;
-		width: 100%;
-		display: grid;
-		place-items: center;
-	}
-	.scene-hex-wrap :global(.hex-grid) {
-		width: 100%;
-		height: 100%;
-		max-height: 100%;
-	}
-	.scene-hint {
-		margin: 0;
-		font-size: clamp(0.78rem, 1.2vw, 0.9rem);
-		text-align: center;
-		color: var(--color-parchment, #d8cfee);
-	}
-	.scene-hint strong {
-		color: var(--brand-amber-soft, #ffd56a);
-	}
-	.scene-note {
-		font-size: clamp(0.74rem, 1vw, 0.86rem);
-		color: var(--brand-amber-soft, #ffd56a);
-		text-align: center;
-	}
-	.scene-actions {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.7rem;
-		flex-wrap: wrap;
-	}
-
-	.scene-prompt.danger {
-		color: var(--brand-coral, #ff704d);
-	}
-	.aug-list {
-		display: flex;
-		justify-content: center;
-		flex-wrap: wrap;
-		gap: clamp(0.55rem, 1.5vw, 0.85rem);
-	}
-	.aug-icon {
-		position: relative;
-		width: clamp(3.8rem, 8vw, 5rem);
-		height: clamp(3.8rem, 8vw, 5rem);
-		display: grid;
-		place-items: center;
-		padding: 0;
-		border: 0;
-		background: none;
-		cursor: pointer;
-		opacity: 0.86;
-		transition:
-			transform 140ms ease,
-			filter 140ms ease,
-			opacity 140ms ease;
-	}
-	.aug-icon:not(:disabled):hover {
-		transform: translateY(-2px) scale(1.05);
-		opacity: 1;
-	}
-	.aug-icon.armed {
-		opacity: 1;
-		transform: translateY(-3px) scale(1.06);
-		filter: drop-shadow(0 0 14px color-mix(in srgb, var(--brand-amber-soft, #ffd56a) 68%, transparent));
-	}
-	.aug-list:has(.aug-icon.armed) .aug-icon:not(.armed) {
-		opacity: 0.32;
-	}
-	.aug-icon.armed::after {
-		content: '✓';
-		position: absolute;
-		top: -0.3rem;
-		left: 50%;
-		width: 1.25rem;
-		height: 1.25rem;
-		border-radius: 50%;
-		display: grid;
-		place-items: center;
-		transform: translateX(-50%);
-		background: var(--brand-amber-soft, #ffd56a);
-		color: var(--color-void, #080510);
-		font-family: var(--font-display);
-		font-size: 0.82rem;
-		box-shadow:
-			0 0 0 2px rgba(8, 5, 16, 0.78),
-			0 0 14px color-mix(in srgb, var(--brand-amber-soft, #ffd56a) 64%, transparent);
-	}
-	.aug-icon:disabled {
-		cursor: not-allowed;
-	}
-	.aug-icon img {
-		width: 100%;
-		height: 100%;
-		object-fit: contain;
-		filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.48));
-	}
-	.aug-fb {
-		font-family: var(--font-display);
-		font-size: 0.58rem;
-		line-height: 1;
-		text-align: center;
-		color: var(--brand-amber-soft, #ffd56a);
-	}
-		.scene-prompt {
-			margin: 0;
-			max-width: 46rem;
-			font-size: clamp(0.98rem, 1.6vw, 1.35rem);
-			line-height: 1.35;
-			color: #fff;
-			text-wrap: balance;
-			text-shadow:
-				0 0 16px color-mix(in srgb, var(--brand-violet, #5a2bff) 62%, transparent),
-				0 2px 14px rgba(0, 0, 0, 0.55);
-		}
-		.decision-flow {
-			gap: clamp(0.6rem, 1.6vh, 1rem);
-			overflow-y: auto;
-			overscroll-behavior: contain;
-			-webkit-overflow-scrolling: touch;
-		}
-		.offer-grid {
-			display: flex;
-			gap: 1.4rem;
-			flex-wrap: nowrap;
-			justify-content: center;
-			align-items: center;
-			width: 100%;
-			min-height: clamp(8rem, 32vh, 15rem);
-			margin: 0 auto;
-			padding: 2.5rem 0;
-			perspective: 1200px;
-		perspective-origin: 50% 40%;
-	}
-	.offer {
-		display: block;
-		flex: 1 1 0;
-		min-width: 0;
-		max-width: 17rem;
-		padding: 0;
-		border: 0;
-		background: none;
-		cursor: pointer;
-		color: inherit;
-		font: inherit;
-		transform-style: preserve-3d;
-	}
-	.offer:disabled {
-		cursor: not-allowed;
-	}
-	.offer:disabled .floater {
-		opacity: 0.5;
-		animation-play-state: paused;
-	}
-	.floater {
-		display: block;
-		transform-style: preserve-3d;
-		animation:
-			summon-in var(--m-show) var(--ease-out) calc(var(--i) * 0.06s) both,
-			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.06s + 0.52s) infinite;
-	}
-	.offer.spin .floater {
-		animation:
-			summon-in-spin 0.62s var(--ease-out) calc(var(--i) * 0.06s) both,
-			float3d calc(5.5s + var(--i) * 0.5s) ease-in-out calc(var(--i) * 0.06s + 0.62s) infinite;
-	}
-	.tiltable {
-		position: relative;
-		display: block;
-		transform-style: preserve-3d;
-		transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-	}
-	.offer img {
-		display: block;
-		width: 100%;
-		height: auto;
-		object-fit: contain;
-		border-radius: 10px;
-		position: relative;
-		z-index: 1;
-		backface-visibility: hidden;
-		filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.55));
-		transition: filter 200ms ease;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.offer:hover img {
-			filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.6))
-				drop-shadow(0 0 22px color-mix(in srgb, var(--brand-magenta, #ff2bc7) 60%, transparent));
-		}
-	}
-	.offer-glyph {
-		display: grid;
-		place-items: center;
-		aspect-ratio: 13 / 17;
-		font-size: 2.2rem;
-		color: var(--brand-violet-soft, #b9a7ff);
-	}
-	.aura {
-		position: absolute;
-		inset: -14%;
-		z-index: 0;
-		border-radius: 50%;
-		background: radial-gradient(
-			circle,
-			color-mix(in srgb, var(--brand-violet, #5a2bff) 55%, transparent) 0%,
-			color-mix(in srgb, var(--brand-magenta, #ff2bc7) 28%, transparent) 45%,
-			transparent 70%
-		);
-		filter: blur(10px);
-		opacity: 0.55;
-		animation: aura-pulse 3.6s ease-in-out infinite;
-		transform: translateZ(-40px);
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.offer:hover .aura {
-			opacity: 0.9;
-		}
-	}
-	.sheen {
-		position: absolute;
-		inset: 0;
-		z-index: 2;
-		background: linear-gradient(
-			115deg,
-			transparent 30%,
-			rgba(255, 255, 255, 0.34) 47%,
-			rgba(180, 230, 255, 0.2) 53%,
-			transparent 70%
-		);
-		background-size: 280% 280%;
-		mix-blend-mode: screen;
-		opacity: 0;
-		pointer-events: none;
-		transition: opacity 200ms ease;
-		-webkit-mask-image: var(--art, none);
-		mask-image: var(--art, none);
-		-webkit-mask-size: contain;
-		mask-size: contain;
-		-webkit-mask-repeat: no-repeat;
-		mask-repeat: no-repeat;
-		-webkit-mask-position: center;
-		mask-position: center;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.offer:hover .sheen {
-			opacity: 1;
-			animation: sheen-sweep 1.1s ease-in-out;
-		}
-	}
-		/* ── W1a takeover host + offers spread chrome ─────────────────────────── */
-		.scene-flow.takeover-host {
-			height: 100%;
-			padding: 0;
-			gap: 0;
-		}
-		.pay-ways {
-			display: flex;
-			gap: 8px;
-			flex-wrap: wrap;
-			justify-content: center;
-		}
-		.pay-way {
-			padding: 6px 12px;
-			border-radius: 999px;
-			border: 1px solid rgba(255, 255, 255, 0.35);
-			background: rgba(0, 0, 0, 0.35);
-			color: inherit;
-			font: inherit;
-			cursor: pointer;
-		}
-		.pay-way.active {
-			border-color: var(--brand-magenta, #ff2bc7);
-			background: rgba(255, 43, 199, 0.25);
-		}
-		.rack-hint {
-			margin: 0;
-			font-size: clamp(0.78rem, 1.2vw, 0.92rem);
-			color: var(--color-parchment, #d8cfee);
-			text-align: center;
-		}
-		.offer-name {
-			display: block;
-			margin-top: 0.55rem;
-			font-family: var(--font-display);
-			font-size: clamp(0.66rem, 1.1vw, 0.8rem);
-			letter-spacing: 0.1em;
-			text-transform: uppercase;
-			color: #fff;
-			text-align: center;
-			text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
-		}
-		.offer-req {
-			display: block;
-			margin-top: 0.25rem;
-			margin-inline: auto;
-			width: fit-content;
-			max-width: 100%;
-			padding: 0.2rem 0.55rem;
-			border-radius: 999px;
-			font-size: clamp(0.62rem, 1vw, 0.72rem);
-			line-height: 1.3;
-			color: color-mix(in srgb, var(--brand-magenta, #ff2bc7) 45%, #fff 55%);
-			background: color-mix(in srgb, var(--brand-magenta, #ff2bc7) 12%, transparent);
-			border: 1px solid color-mix(in srgb, var(--brand-magenta, #ff2bc7) 35%, transparent);
-			text-align: center;
-		}
-		.offer-req.need {
-			color: var(--color-fog, #a49fc0);
-			background: rgba(255, 255, 255, 0.05);
-			border-color: rgba(255, 255, 255, 0.16);
-		}
-		/* A locked spirit is on stage but visibly not payable yet. */
-		.offer.locked {
-			cursor: default;
-		}
-		.offer.locked .tiltable {
-			opacity: 0.42;
-			filter: grayscale(0.8) saturate(0.5);
-		}
-		.offer.locked .offer-name {
-			color: var(--color-fog, #a49fc0);
-		}
-		.floater.still {
-			animation: summon-in var(--m-show) var(--ease-out) calc(var(--i) * 0.06s) both;
-		}
-		.offer-lock {
-			position: absolute;
-			right: 6%;
-			bottom: 6%;
-			z-index: 3;
-			width: 1.5rem;
-			height: 1.5rem;
-			display: grid;
-			place-items: center;
-			border-radius: 50%;
-			background: rgba(10, 6, 20, 0.92);
-			color: var(--color-fog, #b9b4cc);
-			box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.22);
-		}
-		.overflow-note {
-			color: var(--brand-coral, #ff704d);
-		}
-		.rune-grid {
-			display: flex;
-			flex-wrap: wrap;
-			justify-content: center;
-			gap: clamp(0.65rem, 2vw, 1rem);
-		}
-		.rune-pick {
-			position: relative;
-			display: grid;
-			place-items: center;
-			width: clamp(4rem, 11vw, 5.2rem);
-			height: clamp(4rem, 11vw, 5.2rem);
-			padding: 0.35rem;
-			border: 0;
-			background: transparent;
-			cursor: pointer;
-			transition:
-				transform 140ms ease,
-				filter 140ms ease,
-				opacity 140ms ease;
-		}
-		.rune-pick:not(:disabled):hover {
-			transform: translateY(-3px);
-			filter: drop-shadow(0 0 14px color-mix(in srgb, var(--brand-coral, #ff704d) 58%, transparent));
-		}
-	.rune-pick:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-		.rune-pick img {
-			width: 100%;
-			height: 100%;
-			object-fit: contain;
-			filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
-		}
-	.rune-pick .x {
-		position: absolute;
-		top: -8px;
-		right: -8px;
-		width: 20px;
-		height: 20px;
-		border-radius: 50%;
-		display: grid;
-		place-items: center;
-		font-size: 0.8rem;
-		color: #fff;
-		background: var(--brand-coral, #ff704d);
-		opacity: 0;
-		transition: opacity 140ms ease;
-	}
-	.rune-pick:not(:disabled):hover .x {
-		opacity: 1;
-	}
-	/* Staged for discard (W2c): the cross holds without hover and the art recedes —
-	   this rune WILL be lost when the commit bar confirms. Tap again to keep it. */
-	.rune-pick.staged .x {
-		opacity: 1;
-		box-shadow: 0 0 0 2px rgba(8, 5, 16, 0.8);
-	}
-	.rune-pick.staged img {
-		opacity: 0.45;
-		filter: grayscale(0.6) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
-	}
-	.rune-pick.staged {
-		filter: drop-shadow(0 0 12px color-mix(in srgb, var(--brand-coral, #ff704d) 45%, transparent));
-	}
-	.scene-panel.overflow {
-		width: min(860px, 100%);
-		height: 100%;
-		gap: clamp(0.65rem, 1.7vh, 1rem);
-	}
-	.rune-scroll {
-		flex: 1 1 auto;
-		min-height: 0;
-		width: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
+	/* A row of ability cards scrolls inside the stage (the column itself is scene.css). */
+	.decision-flow {
+		gap: clamp(0.6rem, 1.6vh, 1rem);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		-webkit-overflow-scrolling: touch;
-		touch-action: pan-y;
-	}
-	.rune-scroll .rune-grid {
-		max-height: 100%;
-		margin-block: auto;
-	}
-	.scene-panel.overflow :global(.commit-bar),
-	.scene-panel.overflow .overflow-note {
-		flex: none;
-	}
-	.corruption-decision :global(.commit-bar) {
-		flex: none;
-	}
-	@keyframes summon-in {
-		0% {
-			opacity: 0;
-			transform: translateY(190px) translateZ(-420px) rotateX(38deg) rotateZ(-10deg) scale(0.16);
-		}
-		45% {
-			opacity: 1;
-		}
-		72% {
-			transform: translateY(-10px) translateZ(0) rotateX(0) rotateZ(2deg) scale(1.09);
-		}
-		100% {
-			opacity: 1;
-			transform: translateY(0) translateZ(0) rotateX(0) rotateZ(0) scale(1);
-		}
-	}
-	@keyframes summon-in-spin {
-		0% {
-			opacity: 0;
-			transform: translateY(190px) translateZ(-420px) rotateY(-360deg) scale(0.16);
-		}
-		45% {
-			opacity: 1;
-		}
-		72% {
-			transform: translateY(-10px) translateZ(0) rotateY(0deg) scale(1.09);
-		}
-		100% {
-			opacity: 1;
-			transform: translateY(0) translateZ(0) rotateY(0deg) scale(1);
-		}
-	}
-	@keyframes float3d {
-		0% {
-			transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(-7deg) rotateX(3deg);
-		}
-		25% {
-			transform: translate3d(7px, -11px, 0) rotateZ(1.6deg) rotateY(6deg) rotateX(-2deg);
-		}
-		50% {
-			transform: translate3d(0, -17px, 0) rotateZ(0deg) rotateY(9deg) rotateX(-3deg);
-		}
-		75% {
-			transform: translate3d(-7px, -9px, 0) rotateZ(-1.6deg) rotateY(2deg) rotateX(2deg);
-		}
-		100% {
-			transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(-7deg) rotateX(3deg);
-		}
-	}
-	@keyframes aura-pulse {
-		0%,
-		100% {
-			opacity: 0.45;
-			transform: translateZ(-40px) scale(0.94);
-		}
-		50% {
-			opacity: 0.75;
-			transform: translateZ(-40px) scale(1.06);
-		}
-	}
-	@keyframes sheen-sweep {
-		0% {
-			background-position: 150% 0;
-		}
-		100% {
-			background-position: -150% 0;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.floater,
-		.aura {
-			animation: none;
-		}
-		}
-		@media (max-width: 600px) {
-			.scene-panel {
-				max-width: min(860px, 94vw);
-			}
-			.offer-grid {
-				flex-wrap: wrap;
-			gap: 1rem;
-			padding: 1.5rem 0.75rem;
-		}
-		.offer {
-			flex: 0 1 calc(50% - 0.5rem);
-			max-width: calc(50% - 0.5rem);
-			touch-action: manipulation;
-			-webkit-tap-highlight-color: transparent;
-			user-select: none;
-		}
 	}
 	.location-action-view {
 		box-sizing: border-box;
@@ -2346,28 +1035,7 @@
 		max-height: 100%;
 	}
 	.infil-open {
-		font: inherit;
-		font-family: var(--font-display);
-		font-size: 0.85rem;
-		letter-spacing: 0.04em;
-		padding: 0.6rem 1.1rem;
 		margin-bottom: 0.8rem;
-		border-radius: 10px;
-		border: 1px solid color-mix(in srgb, var(--brand-violet, #5a2bff) 60%, transparent);
-		background: color-mix(in srgb, var(--brand-violet, #5a2bff) 18%, rgba(15, 10, 28, 0.5));
-		color: #fff;
-		cursor: pointer;
-		transition:
-			transform 140ms ease,
-			box-shadow 140ms ease;
-	}
-	.infil-open:not(:disabled):hover {
-		transform: translateY(-2px);
-		box-shadow: 0 6px 18px color-mix(in srgb, var(--brand-violet, #5a2bff) 35%, transparent);
-	}
-	.infil-open:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 	.combat-stage {
 		display: flex;
@@ -2404,48 +1072,8 @@
 		.location-action-body {
 			gap: 0.45rem;
 		}
-		/* Augment placement must keep the hex board alive at ~390px height: compress
-		   the icon row + prompts so the board owns the remaining space. */
-		.aug-list {
-			gap: 0.35rem;
-		}
-		.aug-icon {
-			width: 2.3rem;
-			height: 2.3rem;
-		}
-		.board-decision {
-			gap: 0.3rem;
-		}
-		.board-decision .scene-prompt {
-			font-size: 0.82rem;
-			line-height: 1.2;
-		}
-		.board-decision .scene-hint {
-			font-size: 0.68rem;
-		}
-		.scene-hex-wrap {
-			min-height: 7.5rem;
-		}
-		/* Rune overflow: smaller tokens + tighter panel so grid AND commit bar fit. */
-		.scene-panel.overflow {
-			gap: 0.4rem;
-		}
-		.rune-grid {
-			gap: 0.4rem;
-		}
-		.rune-pick {
-			width: 2.7rem;
-			height: 2.7rem;
-			padding: 0.2rem;
-		}
-		.overflow-note {
-			font-size: 0.8rem;
-		}
 		.infil-open {
 			margin-bottom: 0.35rem;
-			padding: 0.45rem 0.8rem;
-			font-size: 0.72rem;
-			border-radius: 8px;
 		}
 		.combat-stage {
 			gap: 0.55rem;
@@ -2453,16 +1081,9 @@
 		}
 
 		}
-		@media (orientation: landscape) and (max-height: 520px) {
-			.scene-flow {
-				gap: 0.45rem;
-			}
-		.offer-grid {
-			gap: 0.75rem;
-			padding: 0.45rem 0.5rem;
-		}
-		.offer {
-			max-width: 10.5rem;
+	@media (orientation: landscape) and (max-height: 520px) {
+		.decision-flow {
+			gap: 0.45rem;
 		}
 	}
 </style>

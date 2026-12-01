@@ -310,7 +310,7 @@
 			class="head"
 			style="left: {px(headPos.x)}; top: {px(headPos.y)}; --fs: {px(Math.max(11, Math.min(15, S * 0.024)))}"
 		>
-			<span class="eyebrow">Destinations revealed</span>
+			<span class="game-eyebrow eyebrow">Destinations revealed</span>
 		</header>
 
 		<!-- The panel is the whole ring (1.2 × compass) so it stays inside the window. -->
@@ -492,11 +492,7 @@
 		animation: fade-in 260ms ease-out 60ms both;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
 		font-size: var(--fs);
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #24d4ff);
 	}
 	.panel {
 		position: absolute;

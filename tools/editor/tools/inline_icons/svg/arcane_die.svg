@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
+  <title>Arcane Attack Dice</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets like the origin icons, glitched: bands of the die are pushed sideways with a colour ghost. Run make_inline_icons.py after editing. -->
+  <defs>
+   <g id="die">
+    <polygon points="112,28 400,28 484,112 484,400 400,484 112,484 28,400 28,112" fill="#d1123f"/>
+    <polygon points="28,400 28,112 112,28 400,28" fill="#ff4fd0"/>
+    <polygon points="130,66 382,66 446,130 446,382 382,446 130,446 66,382 66,130" fill="#0b0210"/>
+    <polygon points="130,66 382,66 66,382 66,130" fill="#2b0a45"/>
+    <polygon points="150,90 159.899,140.101 210,150 159.899,159.899 150,210 140.101,159.899 90,150 140.101,140.101" fill="#ff2e4d"/>
+    <polygon points="372,328 379.778,364.222 416,372 379.778,379.778 372,416 364.222,379.778 328,372 364.222,364.222" fill="#9d4edd"/>
+    <polygon points="66,300 66,382 130,446 210,446" fill="#4a0f7a"/>
+    <g transform="rotate(45 256 256)">
+      <polygon points="256,70 222,150 232,300 256,300" fill="#ff4fd0"/>
+      <polygon points="256,70 290,150 280,300 256,300" fill="#ffe3f6"/>
+      <polygon points="256,288 340,262 358,292 294,330 256,320 218,330 154,292 172,262" fill="#d1123f"/>
+      <polygon points="256,288 340,262 358,292 294,330 256,320" fill="#ff4fd0"/>
+      <polygon points="243,320 269,320 267,396 245,396" fill="#d1123f"/>
+      <polygon points="256,384 284,414 256,448 228,414" fill="#ff4fd0"/>
+    </g>
+   </g>
+   <g id="shape"><polygon points="112,28 400,28 484,112 484,400 400,484 112,484 28,400 28,112"/></g>
+   <clipPath id="b0"><rect x="-100" y="0" width="712" height="112"/></clipPath>
+   <clipPath id="b1"><rect x="-100" y="112" width="712" height="48"/></clipPath>
+   <clipPath id="b2"><rect x="-100" y="160" width="712" height="126"/></clipPath>
+   <clipPath id="b3"><rect x="-100" y="286" width="712" height="40"/></clipPath>
+   <clipPath id="b4"><rect x="-100" y="326" width="712" height="78"/></clipPath>
+   <clipPath id="b5"><rect x="-100" y="404" width="712" height="36"/></clipPath>
+   <clipPath id="b6"><rect x="-100" y="440" width="712" height="72"/></clipPath>
+  </defs>
+  <g>
+    <g clip-path="url(#b1)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(-24 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(27.6 0)"/></g>
+    <g clip-path="url(#b3)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(24 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(-27.6 0)"/></g>
+    <g clip-path="url(#b5)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(-18 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(20.7 0)"/></g>
+    <g clip-path="url(#b0)"><use xlink:href="#die" transform="translate(0 0)"/></g>
+    <g clip-path="url(#b1)"><use xlink:href="#die" transform="translate(24 0)"/></g>
+    <g clip-path="url(#b2)"><use xlink:href="#die" transform="translate(0 0)"/></g>
+    <g clip-path="url(#b3)"><use xlink:href="#die" transform="translate(-24 0)"/></g>
+    <g clip-path="url(#b4)"><use xlink:href="#die" transform="translate(0 0)"/></g>
+    <g clip-path="url(#b5)"><use xlink:href="#die" transform="translate(18 0)"/></g>
+    <g clip-path="url(#b6)"><use xlink:href="#die" transform="translate(0 0)"/></g>
+    <rect x="0" y="196" width="56" height="14" fill="#ff2e4d"/><rect x="462" y="232" width="50" height="14" fill="#9d4edd"/><rect x="430" y="6" width="70" height="12" fill="#ff4fd0"/><rect x="6" y="494" width="110" height="12" fill="#9d4edd"/>
+  </g>
+</svg>

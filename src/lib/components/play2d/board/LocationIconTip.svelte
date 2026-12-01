@@ -13,7 +13,7 @@
 
 {#if tip}
 	<div class="icon-tip" data-testid="location-icon-tip" role="status" style="--accent: {accent}" use:portal>
-		<span class="eyebrow">{tip.place}</span>
+		<span class="game-eyebrow small eyebrow">{tip.place}</span>
 		<strong class="name">{tip.name}</strong>
 		<p class="about">{tip.about}</p>
 		{#if tip.row}<p class="row">{tip.row}</p>{/if}
@@ -40,11 +40,8 @@
 		animation: tip-in 120ms var(--ease-out) both;
 	}
 	.eyebrow {
+		--eyebrow: color-mix(in srgb, var(--accent) 75%, #fff);
 		display: block;
-		font-size: 0.66rem;
-		text-transform: uppercase;
-		letter-spacing: 0.15em;
-		color: color-mix(in srgb, var(--accent) 75%, #fff);
 	}
 	.name {
 		display: block;

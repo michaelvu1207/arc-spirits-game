@@ -136,11 +136,6 @@
 		text-transform: uppercase;
 		color: #fff;
 	}
-	.close {
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
-	}
 	.close:focus-visible {
 		outline: 2px solid var(--brand-magenta, #ff2bc7);
 		outline-offset: 2px;
@@ -166,9 +161,6 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 		transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
 	}
 	@media (hover: hover) and (pointer: fine) {

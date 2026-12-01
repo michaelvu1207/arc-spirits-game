@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Spirit Augment (any)</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <polygon points="136,48 376,48 496,256 376,464 136,464 16,256" fill="#f3f0ff"/>
+  <polygon points="496,256 376,464 136,464 160,422 352,422 448,256" fill="#b9a7e6"/>
+  <polygon points="16,256 136,48 376,48 352,90 160,90 64,256" fill="#ffffff"/>
+  <polyline points="186,206 186,170 226,130 286,130 326,170 326,214 256,268 256,306" fill="none" stroke="#3b1d6e" stroke-width="44" stroke-linejoin="miter"/>
+  <polygon points="256,330 288,362 256,394 224,362" fill="#3b1d6e"/>
+</svg>

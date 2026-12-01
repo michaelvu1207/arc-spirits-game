@@ -391,7 +391,6 @@
 		line-height: 1.15;
 		text-align: center;
 		cursor: pointer;
-		touch-action: manipulation;
 	}
 	.replace-spirit img {
 		width: 100%;
@@ -756,9 +755,6 @@
 		.card {
 			flex: 0 1 calc(50% - 0.5rem);
 			max-width: calc(50% - 0.5rem);
-			touch-action: manipulation;
-			-webkit-tap-highlight-color: transparent;
-			user-select: none;
 		}
 	}
 

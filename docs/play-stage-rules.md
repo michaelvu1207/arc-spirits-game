@@ -14,6 +14,10 @@ The centre of the screen (the stage) shows one thing. Nothing is drawn on top of
   `position: fixed` layer or `z-index`.
 - A screen inside the stage is one branch of the stage in `MainStage.svelte`. When two of
   them can be owed at once, the order is a function in `stagePriority.ts` with a test.
+- A screen that is leaving may play an exit of its own, but it does not hold its place while
+  it does: `MainStage.svelte` takes everything but the newest screen out of the layout at
+  once and fades it, so the new screen starts in its final place. Each screen therefore has
+  exactly one root element. Do not give a screen two roots.
 - Panels the player opens (chat, settings, the icon guide, the bag) are not moments: they
   may float, and the player closes them.
 
@@ -29,6 +33,16 @@ If the rules leave nothing to choose, the game gives the result and shows it; it
 ask the player to confirm. Example: a monster kill gives every reward on its card, so the
 board claims them at once and `MonsterRewards.svelte` shows what was gained on the fight
 screen. A step is only shown when it changes what the player gets.
+
+The Benefits step follows the same rule. A claim with a Cursed Spirit line in it asks
+something, so its page is shown (`AwakenRewardClaim.svelte`). A claim of fixed gains only
+(a King's point) is sent by the board at once, and what it gave takes the stage's title
+line for a few seconds (`notice` on `MainStage`). If that claim does not go through, the
+claim page comes back with its button.
+
+Nothing is floated over the lower centre of the board for a seated player: the pass button
+is there. A short message for a seated player goes in the stage's title line or along the
+top edge under the round bar (`SeatTakeback.svelte` does the second).
 
 ## 4. One tap per real choice
 
@@ -99,6 +113,9 @@ What a component author does:
 - A gesture of your own (swipe, hold) uses pointer events and sets `touch-action` on its
   own element. Do not add `touchstart` or `contextmenu` listeners to the document.
 - A tap target is at least 44 px in both directions.
+- Do not write `user-select: none`, `-webkit-tap-highlight-color`, `-webkit-touch-callout`,
+  `-webkit-user-drag` or `touch-action: manipulation` in a component: the page already has
+  them. `touch-action: none` or `pan-y` on a board or a list is the component's own and stays.
 
 ## 8. One look for controls
 
@@ -111,10 +128,13 @@ A component does not style its own action button. The shared classes are in
 | `game-btn ghost` | the other way out: Cancel, Back, Skip |
 | `game-btn amber` | a main action that is urgent or a reward |
 | `game-close` | the square "x" that closes a panel |
+| `game-pill` | one of several options side by side; `on` or `aria-pressed="true"` marks the chosen one |
+| `game-eyebrow` | the small spaced heading over a title or a group; add `small`, and `amber`, `magenta` or `quiet` for its colour |
 
-The component adds only what is special about the button's place (where it sits, an
+The component adds only what is special about the control's place (where it sits, an
 entrance animation, a glow). Size, shape, type, colours, the disabled look, the hover look
-and the press dip all come from the shared class.
+and the press dip all come from the shared class. A pill or a heading that must take the
+colour of its place sets `--pill` or `--eyebrow` and nothing else.
 
 ## Where the files are
 
@@ -122,10 +142,10 @@ Everything a player sees during a game is under `src/lib/components/play2d/`:
 
 | Folder | What is in it |
 | --- | --- |
-| `board/` | The frame of the game screen: `GameBoard2D` (the whole screen), `MainStage` (the centre), the realm map, the phase bar. |
-| `stage/` | Each thing that can own the centre: a fight, the Abyss, a Power choice, the destination reveal, rewards. `stagePriority.ts` decides which one shows. |
+| `board/` | The frame of the game screen: `GameBoard2D` (the whole screen: what is sent to the server, who owns the centre, the walk into a realm), `BoardFrame` (the three columns), `BoardTopBar` and `PhaseRail` (round, phase, controls and menu), `MainStage` (the centre: it picks what owns the stage and draws the title line), `PassTurn`, `RealmEnter`, the realm map. |
+| `stage/` | Each thing that can own the centre: a fight, the Abyss, a Power choice, the destination reveal, rewards, the awakening offers (`AwakeningStage`), a forced discard (`CorruptionDiscard`, `RuneDiscard`), augment placement. `stagePriority.ts` decides which one shows. `scene.css` holds the few layout classes these pieces share (`scene-flow`, `scene-panel`, `scene-prompt`, `board-decision`). |
 | `stage/frame/` | The shared parts every stage moment is built from: `StageFrame`, `CommitBar`, `CandidateRack`, `SourcePanel`. |
-| `seat/` | One player's own things: their board and History tab, runes, traits, held Powers, bags. |
+| `seat/` | One player's own things: their board and History tab, runes, traits, held Powers, bags; `SeatColumn` puts the last three in the board's left column. |
 | `pieces/` | Printed game pieces drawn the same everywhere: a monster card, a location card, a die. |
 | `hud/` | What sits around the edges: the leaderboard, chat, the guide, the legend, the end-of-game view. |
 | `shell/` | Outside a game: menus, the lobby, loading, the background. |
@@ -133,6 +153,14 @@ Everything a player sees during a game is under `src/lib/components/play2d/`:
 
 A new stage moment goes in `stage/` and is built from `stage/frame/`. A new piece of
 furniture for the edges goes in `hud/`.
+
+Logic that draws nothing sits in a `.ts` file beside the component that uses it, as plain
+functions of what the seat sees, so it can be read and tested without the screen:
+`board/locationContent.ts` (is anything left to do at the location), `board/sceneInput.ts`
+(the full-screen pointer surface), `stage/encounterSurface.ts`, `stage/abyssSurface.ts`,
+`hud/infoContext.ts` (which page of the guide fits). A watcher that needs Svelte's runes is a
+`.svelte.ts` file (`board/boardSounds.svelte.ts`: scene music and sound effects). `GameBoard2D`
+and `MainStage` stay the two places that decide; keep new markup and its styles out of them.
 
 ## Checking a change
 
