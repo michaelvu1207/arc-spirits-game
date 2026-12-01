@@ -7,6 +7,6 @@
   "round":  {"colour": [150, 80, 220],  "match": ["Awakening Phase"]},
   "combat": {"colour": [200, 50, 70],   "match": ["Combat", "Before rolling", "Defeat", "Against", "Attacked", "Damage a player", "Overkill"]},
   "always": {"colour": [110, 110, 125], "match": ["Always"]},
-  "action": {"colour": [40, 150, 90],   "match": ["Any awaken", "Cultivate", "Rest", "Enter", "Reveal", "Gain", "Use a Power", "Corrupted", "Discarded"]}
+  "action": {"colour": [40, 150, 90],   "match": ["Any awaken", "Cultivate", "Rest", "Enter", "Reveal", "Gain", "Use a Power", "When you corrupt", "Discarded"]}
  }
 }
