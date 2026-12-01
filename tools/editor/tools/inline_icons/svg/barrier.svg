@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Barrier</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). The ONE Barrier icon: the words say what happens to it ("restore 3", "gain 3 Max", "flip 2"). Flat facets like the origin icons. Run make_inline_icons.py after editing. -->
+  <polygon points="256,472 40,232 40,136 112,56 192,56 256,128 320,56 400,56 472,136 472,232" fill="#f3f0ff"/>
+  <polygon points="256,128 320,56 400,56 472,136 472,232 256,472" fill="#c9bdec"/>
+  <polygon points="320,56 400,56 472,136 372,150 256,128" fill="#e6dffa"/>
+  <polygon points="40,136 112,56 192,56 256,128 150,140" fill="#ffffff"/>
+</svg>
