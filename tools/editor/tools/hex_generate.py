@@ -14,8 +14,9 @@ spec = { "template": "arcane" | "non-arcane", "origin": "Fire" | ... , "side": "
          "classes": [{"name","icon": "/abs" | null, "special": bool}], "runes": [["/abs", ...], ...],
          "awakenType": "text" | "rune_cost" | null, "awakenText": str | null, "className": str | null, "classDesc": str,
          "kit": "/abs/references/hex_template", "out": "/abs/out.png", "preview": "/abs/out-preview.png" }
+Words of the class text named in inline_icons.json are printed as icons (inline_icons/*.png, made by make_inline_icons.py).
 """
-import argparse, json, os, sys
+import argparse, json, os, re, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -176,22 +177,62 @@ def back_text(kit, spec):
         desc = (spec.get('classDesc') or '').strip()
         if desc:
             s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(s['visual_pt'])
+            words = [inline_segments(w) for w in inline_marked(desc).split()]
             while True:   # wrap inside the hex, beside the class icon and right of the origin corner; shrink until it fits
                 font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); lh = size * 1.2
-                words = desc.split(); lines = []; j = 0; y = 1408
+                isz = round(size * INLINE['size']); space = sc.textlength(' ', font=font)
+                wlen = lambda w: sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w)
+                lines = []; j = 0; y = 1408
                 while j < len(words):
                     yb = y + lh; left = max(957, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else 957
-                    right = min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50); cur = ''
+                    right = min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50); cur = []; cw = 0.0
                     while j < len(words):
-                        tt = (cur + ' ' + words[j]).strip()
-                        if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
+                        nw = cw + (space if cur else 0) + wlen(words[j])
+                        if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
                         else: break
                     lines.append((left, y, cur)); y += lh
                 if y <= 2235 or size < 70: break
                 size -= 3
             d = ImageDraw.Draw(cv)
-            for lft, yv, sx in lines: d.text((lft + OX, yv - 21 + OY), sx, font=font, fill=fill)
+            for lft, yv, ws in lines:
+                x = lft + OX; ty = yv - 21 + OY
+                for i, w in enumerate(ws):
+                    if i: x += space
+                    for k, t in w:
+                        if k == 't': d.text((x, ty), t, font=font, fill=fill); x += sc.textlength(t, font=font)
+                        else:   # an icon, centred on the middle of the lower-case letters
+                            x += size * 0.04; ic = inline_icon(t, isz); cy = ty + size * 0.62
+                            cv.alpha_composite(ic, (round(x), round(cy - isz / 2))); x += isz + size * 0.04
     return cv.crop((OX, OY, OX + CW, OY + CH)), awb
+
+
+# ---------------------------------------------------------------- icons inside the class text
+# Words of the class text printed as an icon (inline_icons.json: rules and icon size; inline_icons/*.png: the icons,
+# made by make_inline_icons.py). Michael, 1 December 2026: "can you use custom icons instead of text? like Spirit
+# Augment should be the ? spirit augment, basic attack dice should show the picture of a face".
+INLINE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inline_icons')
+INLINE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inline_icons.json')))
+INLINE_RX = [(re.compile(r'(?<![\w{])(?:' + rx + r')(?![\w}])', re.I), name) for rx, name in INLINE['rules']]
+
+def inline_marked(text):
+    """The text with every phrase of the rules replaced by {icon}. Names already in braces stay."""
+    for rx, name in INLINE_RX: text = rx.sub('{' + name + '}', text)
+    return text
+
+def inline_segments(word):
+    """One word as [('t', text) | ('i', icon name)], e.g. '{augment}.' -> [('i', 'augment'), ('t', '.')]."""
+    out = []
+    for part in re.split(r'(\{[a-z0-9_]+\})', word):
+        if not part: continue
+        name = part[1:-1] if part.startswith('{') and part.endswith('}') else None
+        out.append(('i', name) if name and os.path.exists(os.path.join(INLINE_DIR, name + '.png')) else ('t', part))
+    return out
+
+_icon_cache = {}
+def inline_icon(name, px):
+    if (name, px) not in _icon_cache:
+        _icon_cache[(name, px)] = Image.open(os.path.join(INLINE_DIR, name + '.png')).convert('RGBA').resize((px, px), Image.Resampling.LANCZOS)
+    return _icon_cache[(name, px)]
 
 
 # ---------------------------------------------------------------- outline colour
