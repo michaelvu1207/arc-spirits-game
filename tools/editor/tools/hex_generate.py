@@ -16,9 +16,9 @@ spec = { "template": "arcane" | "non-arcane", "origin": "Fire" | ... , "side": "
          (an arcane front with a classDesc shows that text under a raised name plate instead of the class icons)
          "kit": "/abs/references/hex_template", "out": "/abs/out.png", "preview": "/abs/out-preview.png" }
 """
-import argparse, json, os, sys
+import argparse, json, math, os, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 CW, CH = 2784, 2414
 OX, OY = 110, 298            # card origin inside the old 3000 x 3000 PSD canvas (back text styles use PSD coordinates)
@@ -29,8 +29,8 @@ FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 
 NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_pt': 181.87399314424766}
 NAME_COLOUR = (242, 242, 242)
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
-FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name plate sits this much higher
-FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'gap': 39, 'bottom': 2240, 'fill': (246, 236, 236, 255), 'shade': 0.72}
+FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name sits this much higher
+FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'name_x': 300, 'flourish_x': 352, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.72}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -259,6 +259,39 @@ def outline(kit, folder, offs, prefix, base):
 
 
 # ---------------------------------------------------------------- the cards
+def name_flourish(width):
+    """The line under the name of an arcane front (2026-11-30, in place of the name plate): a calligraphic flourish.
+    One stroke with a scroll at each end and a twist in the middle (a loop up, then a loop down), drawn as with a broad
+    pen (thick and thin by direction, fine at the ends, a ball at each tip), and a hairline that weaves across it.
+    Returns ('L' image, y of the line in it)."""
+    SS, H, LINE, R = 3, 170, 86, 37; rad = math.radians
+    def spiral(cx, cy, r0, r1, a0, a1, n=140):
+        return [(cx + (r0 + (r1 - r0) * i / n) * math.cos(rad(a0 + (a1 - a0) * i / n)), cy + (r0 + (r1 - r0) * i / n) * math.sin(rad(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+    def run(x0, x1, dip, y=LINE, n=70):                            # a level run with a slight dip, level at both ends
+        return [(x0 + (x1 - x0) * i / n, y + dip * (1 - math.cos(2 * math.pi * i / n)) / 2) for i in range(n + 1)]
+    xl, xr = R + 10, width - R - 10; xm = (xl + xr) / 2
+    main = (spiral(xl, LINE - R, 5, R, 90 + 660, 90) + run(xl, xm - 26, 9) + spiral(xm - 26, LINE - 21, 21, 21, 90, -270, 70)
+            + run(xm - 26, xm + 26, 0, n=12) + spiral(xm + 26, LINE + 15, 15, 15, 270, 630, 60) + run(xm + 26, xr, 9) + spiral(xr, LINE - R, R, 5, 90, 90 - 660))
+    n = 90; x0, x1 = xl + R + 26, xr - R - 26                      # the hairline: three shallow waves from scroll to scroll, a small curl at each end
+    hair = (spiral(x0, LINE + 14 + 9, 4, 9, 270 - 400, 270, 40) + [(x0 + (x1 - x0) * i / n, LINE + 14 - 11 * math.sin(3 * math.pi * i / n) * math.sin(math.pi * i / n) ** .5) for i in range(n + 1)]
+            + spiral(x1, LINE + 14 + 9, 9, 4, 270, 270 + 400, 40))
+    im = Image.new('L', (width * SS, H * SS), 0); d = ImageDraw.Draw(im)
+    def stroke(pts, thin, thick, taper, ball):
+        seg = [math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1)]; total = sum(seg); s = 0.0
+        for i, (x, y) in enumerate(pts):
+            j = min(i, len(pts) - 2); ang = math.atan2(pts[j + 1][1] - pts[j][1], pts[j + 1][0] - pts[j][0])
+            w = thin + (thick - thin) * abs(math.sin(ang - rad(-38))) ** 1.3          # a broad pen held at 38 degrees
+            w = thin * .7 + (w - thin * .7) * min(1.0, s / taper, (total - s) / taper)   # fine towards both tips
+            w = w * SS / 2; d.ellipse((x * SS - w, y * SS - w, x * SS + w, y * SS + w), fill=255)
+            if i: d.line((pts[i - 1][0] * SS, pts[i - 1][1] * SS, x * SS, y * SS), fill=255, width=max(1, round(2 * w)))
+            if i < len(seg): s += seg[i]
+        for x, y in (pts[0], pts[-1]) if ball else ():
+            d.ellipse((x * SS - ball * SS, y * SS - ball * SS, x * SS + ball * SS, y * SS + ball * SS), fill=255)
+    stroke(main, 3.0, 15.0, 120.0, 5.5); stroke(hair, 2.2, 4.6, 40.0, 0)
+    im = im.resize((width, H), Image.Resampling.LANCZOS)
+    halo = im.filter(ImageFilter.GaussianBlur(6)).point(lambda p: int(p * 0.5))           # the same soft glow as the name
+    return ImageChops.lighter(halo, im.filter(ImageFilter.GaussianBlur(0.6))), LINE
+
 def plate_points(w):
     return [(0, 0), (w - 83, 0), (w, 143), (w - 83, 286), (165.7, 286)]
 
@@ -266,8 +299,8 @@ def arcane(spec, kit, offs):
     side = spec['side']; folder = 'arcane/' + spec['origin']
     if not os.path.isdir(os.path.join(kit, folder)): folder = 'arcane/Fire'
     art = place_art(spec)
-    desc = (spec.get('classDesc') or '').strip() if side == 'front' else ''     # a front with the class description: plate higher, text below
-    up = FRONT_UP if desc else 0; dx = round(up * 0.577)                        # the plate follows the slanted left border
+    desc = (spec.get('classDesc') or '').strip() if side == 'front' else ''     # a front with the class description: name higher, a flourish under it, text below
+    up = FRONT_UP if desc else 0; dx = 0
     if side == 'front': art_b = progressive_blur(art, y0=1500 - up)
     else: art_b = art
     img = np.asarray(art_b, np.float32) / 255
@@ -275,19 +308,20 @@ def arcane(spec, kit, offs):
     img = img * (1 - band) + (np.asarray(gblur(art, 110), np.float32) / 255) * band            # edge blur, outer 25% of the hex
     fs = layer(kit, 'shared', 'frameshape', offs)[..., 3]
     if side == 'front':
-        if desc:                                                                # dark behind the text: grows over the plate's height, then stays
-            ys = np.arange(CH, dtype=np.float32); sh = np.clip((ys - (1495 - up - 80)) / (286 + 80), 0, 1) * FRONT_TEXT['shade']
+        if desc:                                                                # dark behind the name and the text: grows above the name, then stays
+            ys = np.arange(CH, dtype=np.float32); sh = np.clip((ys - (1495 - up - 230)) / 330, 0, 1) * FRONT_TEXT['shade']
             img = img * (1 - sh[:, None, None]) + (np.array(BACKING, np.float32) / 255) * sh[:, None, None]
         img = over(img, layer(kit, folder, 'borders', offs))
         img = blend(img, layer(kit, folder, 'rim', offs), 'hard_light')
         nm = name_mask(kit, spec['name'].upper()); w = nm.width + 316
-        pa = poly_alpha(plate_points(w), 255.85 - dx, 1495 - up)[..., None]
-        img = img * (1 - pa * 0.82)                                                                   # under-shade, 82 % black
-        # the name plate texture, stretched to this plate's width like Figma does, Difference blend
-        pl = Image.open(os.path.join(kit, folder, 'plate.png')).convert('RGBA'); px, py = offs[folder]['plate']
-        pl = pl.resize((max(1, round(w)), pl.height), Image.Resampling.BILINEAR)   # stretched with the plate, like the Figma gradient
-        P = paste_layer(pl, px - dx, py - up); P[..., 3] = pa[..., 0] * (P[..., 3] > 0.02)
-        img = blend(img, P, 'difference')
+        if not desc:                                                            # the name plate (only a front without a class description still has it)
+            pa = poly_alpha(plate_points(w), 255.85, 1495)[..., None]
+            img = img * (1 - pa * 0.82)                                                               # under-shade, 82 % black
+            # the name plate texture, stretched to this plate's width like Figma does, Difference blend
+            pl = Image.open(os.path.join(kit, folder, 'plate.png')).convert('RGBA'); px, py = offs[folder]['plate']
+            pl = pl.resize((max(1, round(w)), pl.height), Image.Resampling.BILINEAR)   # stretched with the plate, like the Figma gradient
+            P = paste_layer(pl, px, py); P[..., 3] = pa[..., 0] * (P[..., 3] > 0.02)
+            img = blend(img, P, 'difference')
         img = over(img, layer(kit, folder, 'frame_under', offs))
         base, mode = base_colour(spec, art, fs, 0.4)
         img = blend(img, outline(kit, folder, offs, '', base), mode)
@@ -312,8 +346,12 @@ def arcane(spec, kit, offs):
     top(layer(kit, folder, 'origin_icon', offs))
     if side == 'front':
         n = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n.putalpha(nm)
-        top(paste_layer(n, 431 - dx, round(1638 - up - nm.height / 2)))
-        if desc: ft, spec['_textSize'] = front_text(kit, desc, 1495 - up + 286 + FRONT_TEXT['gap']); top(f32(ft))
+        if desc:                                                                # no plate (Michael, 2026-11-30): the name, a flourish under it, the text
+            T = FRONT_TEXT; top(paste_layer(n, T['name_x'], round(1638 - up - nm.height / 2)))
+            fl, line = name_flourish(max(T['flourish_min'], nm.width - 20)); f = Image.new('RGBA', fl.size, NAME_COLOUR + (0,)); f.putalpha(fl)
+            top(paste_layer(f, T['flourish_x'], T['flourish_y'] - up - line))
+            ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up); top(f32(ft))
+        else: top(paste_layer(n, 431, round(1638 - nm.height / 2)))
         for i, c in enumerate([] if desc else [c for c in spec.get('classes', []) if c.get('icon')][:5]):
             top(paste_layer(contain(c['icon'], 300, white=True), 1290 + i * 290, 1940))
     else:
