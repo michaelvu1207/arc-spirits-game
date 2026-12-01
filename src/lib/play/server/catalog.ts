@@ -128,7 +128,8 @@ export function buildPlayCatalog(assets: AssetsData): PlayCatalog {
 				...(typeof (monster as { initiative?: unknown }).initiative === 'number'
 					? { initiative: (monster as unknown as { initiative: number }).initiative }
 					: {}),
-				...((monster as { permanent?: unknown }).permanent === true ? { permanent: true } : {})
+				...((monster as { permanent?: unknown }).permanent === true ? { permanent: true } : {}),
+				...((monster as { always_in_pool?: unknown }).always_in_pool === true ? { alwaysInPool: true } : {})
 			}))
 			// The escalation ladder: weakest first. Sort by stage, then the difficulty
 			// rung (order_num) — every row shares the same name, so name can't order them.
