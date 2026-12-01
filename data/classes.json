@@ -16,7 +16,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Halve incoming damage (round up) from a monster, or from a side with more initiative."
+            "description": "Halve damage (round up) from monsters and from sides with more initiative."
           }
         ]
       }
@@ -113,7 +113,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the Awakening Phase, if you are Pure, gain 1 VP. If you are Evil, you must discard this spirit."
+            "description": "Awakening Phase: if Pure, gain 1 VP. If Evil, discard this spirit."
           }
         ]
       }
@@ -177,7 +177,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, every player must turn one of their awakened spirits face-down (their choice)."
+            "description": "On Awakening, each player turns 1 awakened spirit face-down."
           }
         ]
       }
@@ -509,7 +509,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On Navigation Reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination."
+            "description": "On Reveal, flip 2 Barriers of others here. You may change destination."
           }
         ]
       }
@@ -656,7 +656,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain an Exalted Attack Dice, you may gain 1 more. The extra dice does not cause this ability again."
+            "description": "When you gain an Exalted Attack Dice, you may gain 1 more (once each time)."
           }
         ]
       }
@@ -720,7 +720,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Before you roll in combat, you may discard attack dice. For each dice that you discard, deal 1 more damage."
+            "description": "Before rolling, you may discard attack dice: +1 damage each."
           }
         ]
       }
@@ -851,7 +851,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "While you are not Evil and have no Cursed Spirits, take 2 less damage."
+            "description": "While not Evil with no Cursed Spirits, take 2 less damage."
           }
         ]
       }
@@ -916,7 +916,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, you may convert 1 of your Spirit Augments into 1 Arcane Attack Dice (once a round)."
+            "description": "On Cultivate, you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once a round)."
           }
         ]
       }
@@ -949,7 +949,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment does not cause this ability again."
+            "description": "When you gain a Spirit Augment, gain 1 more of your choice (once per gain)."
           }
         ]
       }
@@ -1046,7 +1046,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Set your status to Fallen (this is not a corruption). Replace all Spirit World spirits with a random Arcane Abyss Spirit."
+            "description": "Become Fallen (no corruption). Swap Spirit World spirits for Abyss ones."
           }
         ]
       }
@@ -1139,7 +1139,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On rest, if you have 10 max barrier, you may restore 3 barrier. When discarded, restore 2 barrier."
+            "description": "On Rest at 10 Max Barrier: restore 3 Barrier. Discarded: restore 2 Barrier."
           }
         ]
       }
@@ -1181,7 +1181,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3."
+            "description": "Awakening: gain 1 relic. Take 3 less damage per unique Relic."
           }
         ]
       }
@@ -1412,7 +1412,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you use a Power, deal 5 more damage this round. When you defeat an enemy, gain 1 random Power."
+            "description": "Use a Power: +5 damage this round. Defeat an enemy: gain a Power."
           }
         ]
       }
@@ -1468,7 +1468,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the Awakening Phase, if you are not Evil and all your spirits are awakened, gain 1 Any basic Rune."
+            "description": "Awakening Phase: if not Evil and all your spirits are awake, gain 1 Any basic Rune."
           }
         ]
       }
@@ -1524,7 +1524,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."
+            "description": "Awakening Phase: you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."
           }
         ]
       }
@@ -1580,7 +1580,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Once a round, when you defeat a monster, you have 1 extra battle action."
+            "description": "Once a round, when you defeat a monster, take 1 extra battle action."
           }
         ]
       }
@@ -1608,7 +1608,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you enter a location where you were not last round, gain 2 Basic Attack Dice."
+            "description": "When you enter a location you were not at last round, gain 2 Basic Attack Dice."
           }
         ]
       }
@@ -1636,7 +1636,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit."
+            "description": "Deal 5 more damage. Discard this spirit after you defeat an enemy."
           }
         ]
       }
@@ -1692,7 +1692,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you navigate to the Mountain Region from a different location, choose one: restore 3 Barrier, gain 3 Max Barrier, gain 3 Basic Attack Dice, or gain 1 Spirit Augment of your choice."
+            "description": "Entering the Mountain Region: restore 3 Barrier or gain 3 Max Barrier, 3 Basic Attack Dice or 1 Spirit Augment."
           }
         ]
       }
@@ -1748,7 +1748,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In a round when another player is at your location, deal 4 more damage in combat."
+            "description": "Deal 4 more damage while another player is at your location."
           }
         ]
       }
@@ -1776,7 +1776,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier."
+            "description": "When you awaken a spirit, restore all your Barrier and gain 2 Max Barrier."
           }
         ]
       }
@@ -1804,7 +1804,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, you may restore 4 Barrier of another player's monster. If you do, restore 4 Barrier."
+            "description": "On Cultivate, you may restore 4 Barrier to another's monster and to you."
           }
         ]
       }
@@ -1862,7 +1862,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you deal damage to a player, reduce incoming damage by the same quantity."
+            "description": "When you damage a player, take that much less damage."
           }
         ]
       }
@@ -1920,7 +1920,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier."
+            "description": "Awakening Phase: if not Evil, restore 3 Barrier and gain 1 Max Barrier."
           }
         ]
       }
