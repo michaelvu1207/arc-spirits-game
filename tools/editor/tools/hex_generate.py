@@ -30,7 +30,7 @@ NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_
 NAME_COLOUR = (242, 242, 242)
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name sits this much higher
-FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'name_x': 300, 'flourish_x': 352, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.72}
+FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.72}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -346,10 +346,10 @@ def arcane(spec, kit, offs):
     top(layer(kit, folder, 'origin_icon', offs))
     if side == 'front':
         n = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n.putalpha(nm)
-        if desc:                                                                # no plate (Michael, 2026-11-30): the name, a flourish under it, the text
-            T = FRONT_TEXT; top(paste_layer(n, T['name_x'], round(1638 - up - nm.height / 2)))
+        if desc:                                                                # no plate (Michael, 2026-11-30): the name and a flourish under it, both centred; then the text
+            T = FRONT_TEXT; top(paste_layer(n, round(CW / 2 - nm.width / 2), round(1638 - up - nm.height / 2)))   # centred on the hex (Michael, 2026-12-01)
             fl, line = name_flourish(max(T['flourish_min'], nm.width - 20)); f = Image.new('RGBA', fl.size, NAME_COLOUR + (0,)); f.putalpha(fl)
-            top(paste_layer(f, T['flourish_x'], T['flourish_y'] - up - line))
+            top(paste_layer(f, round(CW / 2 - fl.width / 2), T['flourish_y'] - up - line))
             ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up); top(f32(ft))
         else: top(paste_layer(n, 431, round(1638 - nm.height / 2)))
         for i, c in enumerate([] if desc else [c for c in spec.get('classes', []) if c.get('icon')][:5]):
