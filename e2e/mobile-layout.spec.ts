@@ -105,6 +105,12 @@ async function refreshRoomPage(page: Page): Promise<void> {
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	await expect(async () => {
 		await getRoomView(page);
+		// One thing owns the centre at a time (docs/play-stage-rules.md, rule 1): while a
+		// Navigation Power is still to be chosen, that choice has the stage and the board is
+		// hidden under it. Keep the first Power, as a player would, and the board comes back.
+		if (await hasVisibleTestId(page, 'navigation-power-draft')) {
+			await page.getByTestId('navigation-power-draft').locator('button').first().click({ force: true });
+		}
 		if (!(await hasVisibleTestId(page, 'main-stage'))) {
 			throw new Error('Main stage is not visible yet.');
 		}
@@ -600,7 +606,10 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 		await enterLocationPhase(host, guest, 'Water Region');
 
 		await host.getByTestId('interaction-0').click({ force: true });
-		await expectMobileLayoutClear(host, 'summon draw tray', ['draw-tray']);
+		// A spirit draw has no large title (Michael, 2026-11-28): the tray names the bag itself.
+		await expectMobileLayoutClear(host, 'summon draw tray', ['draw-tray'], {
+			instructionRequired: false
+		});
 
 		await setupTwoPlayerGame(host, guest);
 		await refreshRoomPage(host);
