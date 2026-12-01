@@ -7,6 +7,7 @@
   ["Arcane Attack Dic?e|Arcane Attack", "arcane_die"],
   ["Exalted Attack Dic?e|Exalted Attack", "exalted_die"],
   ["Enchanted Attack Dic?e|Enchanted Attack", "enchanted_die"],
+  ["Initiative Di(?:e|ce)", "initiative_die"],
   ["restore (\\d+|all your) Barriers?", "restore_barrier", "restore \\1 {restore_barrier}"],
   ["flip (\\d+) Barriers?", "flip_barrier", "flip \\1 {flip_barrier}"],
   ["Max Barriers?", "max_barrier"],

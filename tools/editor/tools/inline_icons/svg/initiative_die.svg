@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Initiative Die</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons: the same die frame as the attack dice, with a lightning bolt for speed. Run make_inline_icons.py after editing. -->
+  <polygon points="112,28 400,28 484,112 484,400 400,484 112,484 28,400 28,112" fill="#1c9fd8"/>
+  <polygon points="28,400 28,112 112,28 400,28" fill="#8fe3ff"/>
+  <polygon points="130,66 382,66 446,130 446,382 382,446 130,446 66,382 66,130" fill="#062a3d"/>
+  <polygon points="130,66 382,66 66,382 66,130" fill="#0b3c56"/>
+  <polygon points="118,330 196,330 176,352 98,352" fill="#1c9fd8"/>
+  <polygon points="330,160 408,160 388,182 310,182" fill="#1c9fd8"/>
+  <polygon points="310,78 166,284 246,284 202,434 346,228 266,228" fill="#ffffff"/>
+  <polygon points="310,78 166,284 246,284 266,228" fill="#8fe3ff"/>
+</svg>
