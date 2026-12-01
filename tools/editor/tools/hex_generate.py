@@ -28,6 +28,12 @@ DIFF_TARGET = {'Fire': (180, 41, 41), 'Mountain': (150, 155, 165), 'Water': (45,
 FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 26), 'Eclipse': (58, 34, 92)}  # Normal-blend origins
 NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_pt': 181.87399314424766}
 NAME_COLOUR = (242, 242, 242)
+HEX_INCHES = 2.54            # printed width of a hex, point to point (print-hex-spirits/README.md)
+BODY_PT = 8.0                # the one size of the body text on a back (Michael, 1 December 2026: "we have to make the font
+                             # bigger. we should have 1 consistent size", then "i like 8pt"). It never shrinks: a text that
+                             # does not fit is reported in "warnings" and must be shortened.
+BODY_PX = BODY_PT / 72 * CW / HEX_INCHES
+WARNINGS = []
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 
 
@@ -159,11 +165,10 @@ def back_text(kit, spec):
         cv.alpha_composite(Image.open(os.path.join(kit, 'back_overlay', tf)).convert('RGBA'), (T0['bbox'][0], T0['bbox'][1])); awb = 719
         if aw == 'text' and (spec.get('awakenText') or '').strip():
             s = st('REQUIREMENT'); x1, y1, x2, y2 = s['box_bounds']; width, height = x2 - x1, y2 - y1
-            size = float(s['visual_pt']); lead = float(s.get('auto_leading') or 1.2); fill = tuple(s['fill'])
+            size = BODY_PX; lead = float(s.get('auto_leading') or 1.2); fill = tuple(s['fill'])   # the one body size; it never shrinks
             sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); text = spec['awakenText'].lstrip()
-            font = load_font(kit, 'Lato-Regular.ttf', size); lines = wrap_text(sc, text, font, width); guard = 0
-            while len(lines) * size * lead > height + 4 and size > 48 and guard < 12:
-                size *= 0.94; font = load_font(kit, 'Lato-Regular.ttf', size); lines = wrap_text(sc, text, font, width); guard += 1
+            font = load_font(kit, 'Lato-Regular.ttf', size); lines = wrap_text(sc, text, font, width)
+            if len(lines) * size * lead > height + 4: WARNINGS.append(f'awaken text leaves its panel ({len(lines)} lines; {int((height + 4) // (size * lead))} fit)')
             l = Image.new('RGBA', (3000, 3000), fill[:3] + (0,)); d = ImageDraw.Draw(l)
             for i, line in enumerate(lines): d.text((x1 + width / 2, y1 + i * size * lead), line, font=font, fill=fill, anchor='mt')
             bb = l.getchannel('A').getbbox()
@@ -176,7 +181,7 @@ def back_text(kit, spec):
         ImageDraw.Draw(cv).text((float(s['left']), float(s['baseline'])), text, font=font, fill=tuple(s['fill']), anchor='ls')
         desc = (spec.get('classDesc') or '').strip()
         if desc:
-            s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(s['visual_pt'])
+            s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(spec.get('classDescPx') or BODY_PX)   # one fixed size, never shrunk (classDescPx: another size, for samples)
             words = [inline_segments(w) for w in inline_marked(desc).split()]
             while True:   # wrap inside the hex, beside the class icon and right of the origin corner; shrink until it fits
                 font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); lh = size * 1.2
@@ -191,8 +196,9 @@ def back_text(kit, spec):
                         if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
                         else: break
                     lines.append((left, y, cur)); y += lh
-                if y <= 2235 or size < 70: break
-                size -= 3
+                if y > 2235: WARNINGS.append(f'class text runs off the card ({len(lines)} lines)')
+                elif any(lft > 957 for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
+                break
             d = ImageDraw.Draw(cv)
             for lft, yv, ws in lines:
                 x = lft + OX; ty = yv - 21 + OY
@@ -359,7 +365,7 @@ def main():
     os.makedirs(os.path.dirname(spec['out']), exist_ok=True)
     tmp = spec['out'] + '.tmp.png'; im.save(tmp, compress_level=6); os.replace(tmp, spec['out'])
     if spec.get('preview'): im.resize((696, round(696 * CH / CW)), Image.Resampling.LANCZOS).save(spec['preview'], optimize=True)
-    print(json.dumps({'ok': True, 'out': spec['out']}))
+    print(json.dumps({'ok': True, 'out': spec['out'], 'warnings': WARNINGS}))
 
 if __name__ == '__main__':
     main()
