@@ -59,7 +59,7 @@
   .summary { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 10px 0 2px; font-size: 12.5px; color: var(--dim); } .summary b { color: var(--text); font-weight: 600; }
   .pw { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; } .pw small { font-weight: 500; color: var(--dim); margin-left: 5px; }
   .jackpot { color: #f5c542; } .strong { color: var(--ok); } .average { color: var(--dim); } .weak { color: #e9a06b; } .trap { color: var(--bad); }
-  tr.inset td { background: rgba(240, 83, 45, .06); } tr.spacer td { height: 26px; border-bottom: 0; background: none; } .setname { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  tr.inset td { background: rgba(240, 83, 45, .06); } tr.spacer td { height: 26px; border-bottom: 0; background: none; } tr.grp td { padding: 22px 0 6px; border-bottom: 1px solid var(--line, rgba(128,128,128,.35)); background: none; font-weight: 600; font-size: 13.5px; } tr.grp small { font-weight: 400; color: var(--dim); margin-left: 10px; } td.ck { text-align: center; } .setname { font-size: 12px; color: var(--dim); white-space: nowrap; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: currentColor; margin-right: 5px; }
   .grow { display: inline-block; width: 54px; height: 6px; margin-left: 8px; vertical-align: middle; background: var(--line); border-radius: 3px; overflow: hidden; } .grow i { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
   tr.few td { opacity: .55; } th.gap, td.gap { padding-left: 26px; } th.r { text-align: right; }
@@ -313,6 +313,7 @@ async function load() {
   else if (table === 'bal_lines') { rows = []; await loadLines(); }
   else if (isBal()) { rows = []; await loadBalance(); }
   else rows = await get('/api/game/table?name=' + table);
+  if (table === 'monsters_v2') MON_POOLS = await get('/api/game/table?name=monster_pools').catch(() => []);
   if (table === 'origins') { const [icons, runes, relics] = await Promise.all([get('/api/game/origin-icons'), get('/api/game/table?name=runes'), get('/api/game/table?name=relics')]); ORIGIN = { icons, runes, relics }; }
   saved = JSON.stringify(rows);
   $('title').textContent = TITLE[table] ?? table;
@@ -323,25 +324,35 @@ async function load() {
 }
 // ---------- monsters: name, difficulty, health, damage, reward track ----------
 const tok = (id, ri, ti) => `<span class="tok" title="${esc(poolById[id]?.name ?? id)} · ${fmt(RV.values[id] ?? 0)} VP">${poolIcon[id] ? `<img src="${small(poolIcon[id])}" alt="">` : '?'}<button data-rm="${ri}:${ti}" title="Remove">×</button></span>`;
+let MON_POOLS = []; // monster_pools.json: cards of each class dealt into a game, by player count
+// How a card gets into a game: 0 = in every game (always_in_pool), 1 = the rest of its class's deck, 2 = the permanent monster (in no deck).
+const monGroup = (m) => (m.permanent ? 2 : m.always_in_pool ? 0 : 1);
+const poolSizes = (cls) => (Array.isArray(MON_POOLS) ? MON_POOLS : []).filter((p) => p.difficulty === cls).sort((a, b) => a.players - b.players);
+function monGroupTitle(cls, g, n, marked) {
+  if (g === 2) return `Always there, in no deck <small>${n} card${n === 1 ? '' : 's'} · a player takes it instead of drawing</small>`;
+  const sizes = poolSizes(cls), deck = sizes.length ? `the deck holds ${sizes.map((p) => p.size).join(' / ')} cards at ${sizes[0].players}–${sizes.at(-1).players} players` : 'every card is in the deck';
+  if (g === 0) return `Class ${cls} · in every game <small>${n} cards · ${deck}</small>`;
+  return marked ? `Class ${cls} · the rest of the deck, picked at random <small>${n} cards · ${sizes.length ? sizes.map((p) => `${Math.max(0, p.size - marked)}`).join(' / ') + ` of them at ${sizes[0].players}–${sizes.at(-1).players} players` : 'all of them'}</small>`
+    : `Class ${cls} · picked at random <small>${n} cards · ${deck}</small>`;
+}
 function paintMonsters() {
-  // Symmetric sets first (by class, difficulty, set, land), then an empty row, then the random section by difficulty.
+  // By class, then the cards that are in every game, then the rest of the deck, each by Health, Damage and land.
   const shown = [...rows.keys()].filter((i) => !stage || rows[i].stage === stage);
-  const byDiff = (a, b) => rows[a].stage - rows[b].stage || (rows[a].sub_difficulty ?? 0) - (rows[b].sub_difficulty ?? 0) || rows[a].order_num - rows[b].order_num;
-  const setIdx = shown.filter((i) => rows[i].set).sort((a, b) => rows[a].stage - rows[b].stage || (rows[a].sub_difficulty ?? 0) - (rows[b].sub_difficulty ?? 0) || rows[a].set.localeCompare(rows[b].set) || THEMES.indexOf(rows[a].theme) - THEMES.indexOf(rows[b].theme));
-  const randIdx = shown.filter((i) => !rows[i].set).sort(byDiff);
-  const order = [...setIdx, ...randIdx];
+  const order = shown.sort((a, b) => { const x = rows[a], y = rows[b]; return (monGroup(x) === 2) - (monGroup(y) === 2) || x.stage - y.stage || monGroup(x) - monGroup(y) || x.barrier - y.barrier || x.damage - y.damage || THEMES.indexOf(x.theme) - THEMES.indexOf(y.theme) || x.order_num - y.order_num; });
   const stats = order.map((i) => { const m = rows[i], v = trackValue(m.reward_track), e = expected(m.sub_difficulty), p = e ? (v - e) / e : 0; return { v, e, p, band: bandOf(p) }; });
-  const SPACER = '<tr class="spacer"><td colspan="12"></td></tr>';
   const count = Object.fromEntries(BANDS.map((b) => [b, stats.filter((x) => x.band === b).length]));
   const mean = stats.length ? stats.reduce((a, x) => a + x.p, 0) / stats.length : 0;
-  const nSet = order.filter((i) => rows[i].set).length;
-  const summary = `<div class="summary"><span>${stage ? `Class ${stage}` : 'All classes'}: <b>${order.length}</b> monsters</span><span><b>${nSet}</b> in symmetric sets, <b>${order.length - nSet}</b> random</span>${BANDS.map((b) => `<span class="${b}"><span class="dot"></span>${count[b]} ${b}</span>`).join('')}<span>mean power <b>${pct(mean)}</b></span><span>expected = ${fmt(RV.curve.a)} + ${fmt(RV.curve.b)} × difficulty</span></div>`;
-  return summary + `<table><thead><tr><th>Name</th>${stage ? '' : '<th>Class</th>'}<th title="Fight cost inside the class: 1–3, 4–8, 9–15">Difficulty</th><th title="The land the monster comes from; runes and relics on its track match it">Theme</th><th title="Symmetric set: four monsters, one per land, same stats and track">Set</th><th>Health</th><th>Damage</th><th>Reward track</th><th title="Sum of the reward values (VP)">Reward value</th><th title="Expected value for this difficulty">Expected</th><th title="(value − expected) / expected">Power</th><th></th></tr></thead><tbody>${order.map((i, k) => { const m = rows[i], st = stats[k]; return `${k === setIdx.length && setIdx.length && randIdx.length ? SPACER : ''}<tr data-i="${i}" class="${m.set ? 'inset' : ''}">
+  const perClass = [1, 2, 3].map((c) => order.filter((i) => rows[i].stage === c && !rows[i].permanent).length);
+  const summary = `<div class="summary"><span>${stage ? `Class ${stage}` : 'All classes'}: <b>${order.length}</b> monsters${stage ? '' : ` <small>(${perClass.join(' + ')}${order.some((i) => rows[i].permanent) ? ' + the permanent one' : ''})</small>`}</span>${BANDS.map((b) => `<span class="${b}"><span class="dot"></span>${count[b]} ${b}</span>`).join('')}<span>mean power <b>${pct(mean)}</b></span><span>expected = ${fmt(RV.curve.a)} + ${fmt(RV.curve.b)} × difficulty</span></div>`;
+  const cols = stage ? 11 : 12;
+  const head = (i) => { const m = rows[i], g = monGroup(m), same = order.filter((k) => (g === 2 ? monGroup(rows[k]) === 2 : rows[k].stage === m.stage && monGroup(rows[k]) === g)); return `<tr class="grp"><td colspan="${cols}">${monGroupTitle(m.stage, g, same.length, order.filter((k) => rows[k].stage === m.stage && monGroup(rows[k]) === 0).length)}</td></tr>`; };
+  const key = (i) => (monGroup(rows[i]) === 2 ? 'p' : rows[i].stage + ':' + monGroup(rows[i]));
+  return summary + `<table><thead><tr><th>Name</th>${stage ? '' : '<th>Class</th>'}<th title="In the deck of every game, at every player count. The other cards of the class fill the rest of the deck at random.">Every game</th><th title="Fight cost inside the class: 1–3, 4–8, 9–15">Difficulty</th><th title="The land the monster comes from; runes and relics on its track match it">Theme</th><th>Health</th><th>Damage</th><th>Reward track</th><th title="Sum of the reward values (VP)">Reward value</th><th title="Expected value for this difficulty">Expected</th><th title="(value − expected) / expected">Power</th><th></th></tr></thead><tbody>${order.map((i, k) => { const m = rows[i], st = stats[k]; return `${k === 0 || key(order[k - 1]) !== key(i) ? head(i) : ''}<tr data-i="${i}">
     <td><input class="name" data-f="name" value="${esc(m.name)}"></td>
     ${stage ? '' : `<td><select data-f="stage" data-num>${[1, 2, 3].map((s) => `<option value="${s}" ${m.stage === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>`}
+    <td class="ck">${m.permanent ? '' : `<input type="checkbox" data-f="always_in_pool" data-flag ${m.always_in_pool ? 'checked' : ''} aria-label="In every game">`}</td>
     <td><input class="num" type="number" min="1" max="15" data-f="sub_difficulty" data-num value="${m.sub_difficulty ?? ''}"></td>
     <td><select data-f="theme">${THEMES.map((t) => `<option ${m.theme === t ? 'selected' : ''}>${t}</option>`).join('')}${m.theme && !THEMES.includes(m.theme) ? `<option selected>${esc(m.theme)}</option>` : ''}</select></td>
-    <td><span class="setname">${esc(SETS.find((x) => x.id === m.set)?.name ?? '')}</span></td>
     <td><input class="num" type="number" min="1" data-f="barrier" data-num value="${m.barrier}"></td>
     <td><input class="num" type="number" min="0" data-f="damage" data-num value="${m.damage}"></td>
     <td><div class="track">${(m.reward_track ?? []).map((id, ti) => tok(id, i, ti)).join('')}<button class="add" data-add="${i}" title="Add a reward">+</button></div></td>
@@ -1296,7 +1307,8 @@ $('scroll').addEventListener('input', (e) => {
   if (el.dataset.curve) { RV.curve[el.dataset.curve] = Number(el.value) || 0; curveDirty = true; mark(); return; }
   const tr = el.closest('tr, article'); if (!tr) return;
   const r = rows[Number(tr.dataset.i)];
-  if (el.dataset.f) r[el.dataset.f] = el.hasAttribute('data-num') ? Number(el.value) : el.hasAttribute('data-list') ? el.value.split(',').map((x) => x.trim()).filter(Boolean) : el.value;
+  if (el.dataset.f && el.hasAttribute('data-flag')) { if (el.checked) r[el.dataset.f] = true; else delete r[el.dataset.f]; if (table === 'monsters_v2') { paint(); mark(); return; } }
+  else if (el.dataset.f) r[el.dataset.f] = el.hasAttribute('data-num') ? Number(el.value) : el.hasAttribute('data-list') ? el.value.split(',').map((x) => x.trim()).filter(Boolean) : el.value;
   if (el.dataset.ef) { const [i, ei, k] = el.dataset.ef.split(':'); const ef = rows[i].effect_schema[ei]; if (k === 'count') ef.count = /^\d+$/.test(el.value) ? Number(el.value) : el.value; else ef.effects = el.value.split('\n').filter((x) => x.trim()).map((d, n) => ({ ...(ef.effects?.[n] ?? { type: 'benefit' }), description: d })); }
   tr.classList.add('changed'); mark();
   if (tr.tagName === 'ARTICLE' && el.dataset.f === 'color') tr.style.setProperty('--cc', el.value);

@@ -175,6 +175,7 @@ const EDITABLE = ['monsters_v2', 'classes', 'origins', 'runes', 'relics', 'augme
 const REWARDS = join(GAME, 'reward_values.json'); // subjective reward values (VP) + the expected-value curve
 const DEFAULT_REWARDS = { curve: { a: 1, b: 0.4 }, bands: { jackpot: 0.5, strong: 0.2, weak: -0.2, trap: -0.5 }, values: {} };
 const loadRewards = async () => (existsSync(REWARDS) ? { ...DEFAULT_REWARDS, ...JSON.parse(await readFile(REWARDS, 'utf8')) } : DEFAULT_REWARDS);
+const READABLE = ['monster_pools']; // shown by the Monsters page, not edited there
 const tableName = (n) => EDITABLE.includes(String(n)) ? String(n) : null;
 
 // Symmetric reward sets (Michael, 2026-11-07): the four members of a set (one per land) share difficulty, health, damage and track;
@@ -230,7 +231,8 @@ export const routes = {
     return [200, { tokens: Object.keys(values).length }];
   },
   async 'GET /api/game/table'(_, url) {
-    const name = tableName(url.searchParams.get('name'));
+    const asked = String(url.searchParams.get('name'));
+    const name = tableName(asked) ?? (READABLE.includes(asked) ? asked : null);
     if (!name || !existsSync(join(GAME, `${name}.json`))) return [404, { error: 'Table not found.' }];
     return [200, JSON.parse(await readFile(join(GAME, `${name}.json`), 'utf8'))];
   },
