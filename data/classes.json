@@ -396,7 +396,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade an attack dice."
+            "description": "When you Cultivate, upgrade your weakest attack dice."
           }
         ],
         "count_translations": {
@@ -416,7 +416,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade an attack dice 2 times."
+            "description": "When you Cultivate, upgrade your weakest attack dice 2 times."
           }
         ]
       },
@@ -425,7 +425,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade an attack dice 3 times."
+            "description": "When you Cultivate, upgrade your weakest attack dice 3 times."
           }
         ]
       },
@@ -434,7 +434,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade an attack dice 5 times if you have a relic (any relic); 4 times if you have none."
+            "description": "When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none."
           }
         ]
       }

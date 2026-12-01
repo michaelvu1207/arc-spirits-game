@@ -241,9 +241,9 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(true);
 	});
 	it('the class texts in the game data say Cultivate', () => {
-		expect(classText('Elementalist', 2)).toBe('When you Cultivate, upgrade an attack dice.');
-		expect(classText('Elementalist', 4)).toBe('When you Cultivate, upgrade an attack dice 3 times.');
-		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade an attack dice 5 times if you have a relic (any relic); 4 times if you have none.');
+		expect(classText('Elementalist', 2)).toBe('When you Cultivate, upgrade your weakest attack dice.');
+		expect(classText('Elementalist', 4)).toBe('When you Cultivate, upgrade your weakest attack dice 3 times.');
+		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none.');
 	});
 });
 
