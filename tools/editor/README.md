@@ -75,7 +75,7 @@ The arcane and non-arcane hex spirits use the design made in Figma (file "ARC SP
 - `figma-<side>.png` (the cards exported from Figma) are only shown until the generator has made that card.
 - Arcane front since 2026-11-30 (Michael): the name plate sits 300 px higher and the class description is printed below it,
   in place of the class icon (`FRONT_UP`, `FRONT_TEXT` and `front_text` in hex_generate.py). The text is left-aligned above the
-  origin box; a long one goes on beside the box (two cards), and Wolf Rider's is set smaller (88 instead of 100 px). The Figma
+  origin box; a long one goes on beside the box, each line starting at the box's slanted edge (Storm King, Wolf Rider); Nhal, Rune Smith, Solar Cleric and Wolf Rider are set up to 10 % smaller to fit. The Figma
   page still shows the old front, and the art editor's frame overlay (`editor-frame.png`) still shows the plate at its old place.
 - Sun and Moon are origins of their own (data and folders `assets/spirits/Sun`, `assets/spirits/Moon`, since 2026-11-11); the card look follows the origin.
 - A design change in Figma (not a data change) needs a new template kit: export the layers again (see hex_generate.py's header).

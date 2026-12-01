@@ -30,7 +30,7 @@ NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_
 NAME_COLOUR = (242, 242, 242)
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name plate sits this much higher
-FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 85, 'gap': 39, 'bottom': 2240, 'fill': (246, 236, 236, 255), 'shade': 0.72}
+FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 85, 'boxgap': 55, 'gap': 39, 'bottom': 2240, 'fill': (246, 236, 236, 255), 'shade': 0.72}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -199,27 +199,27 @@ def back_text(kit, spec):
 
 def front_text(kit, desc, y0):
     """The class description on an arcane front (2026-11-30, in place of the class icon): left-aligned lines from y0 down.
-    The lines above the origin box share one left edge; a long text goes on beside the box, again with one left edge.
+    The lines above the origin box share one left edge; a long text goes on beside the box, each line starting at the
+    box's slanted edge (the text wraps around the box's corner).
     The right edge follows the inner border. A text that fits above the box when a little smaller ('tight') is made so,
     instead of leaving a word or two beside the box; otherwise it shrinks until it fits. Returns (RGBA card image, font size)."""
     T = FRONT_TEXT; size = T['size']; sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); words = desc.split()
     def fit(font, lh, beside=True):
         slots = []; y = y0
         while y + lh <= T['bottom']: slots.append((y, y + size * 1.05 > 1880)); y += lh      # (top, beside the origin box?); the box's top line is at y = 1890
-        wide = [y for y, low in slots if not low]; low = [y for y, low in slots if low]
+        wide = [y for y, low in slots if not low]
         wl = 125 + (wide[-1] + lh - 1207) * 0.577 + T['pad'] if wide else 0
-        for k in range(len(low) + 1 if beside else 1):                                      # as few lines beside the box as the text needs
-            nl = 1102 + max(0.0, low[k - 1] + lh - 1906) * 0.567 + T['pad'] if k else 0
-            lines = []; j = 0
-            for y, left in [(y, wl) for y in wide] + [(y, nl) for y in low[:k]]:
-                right = 2656 - (y + lh - 1207) * 0.577 - T['pad']; cur = ''
-                while j < len(words):
-                    tt = (cur + ' ' + words[j]).strip()
-                    if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
-                    else: break
-                if cur: lines.append((left, y, cur))
-            if j >= len(words): return lines
-        return None
+        lines = []; j = 0
+        for y, low in slots if beside else [s for s in slots if not s[1]]:
+            # beside the box a line starts at the box's slanted edge (its outer line: x = 1110 at y = 1900, 0.57 px per px), measured at the baseline
+            left = 1110 + max(0.0, y + size * 0.99 - 1900) * 0.57 + T['boxgap'] if low else wl
+            right = 2656 - (y + lh - 1207) * 0.577 - T['pad']; cur = ''
+            while j < len(words):
+                tt = (cur + ' ' + words[j]).strip()
+                if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
+                else: break
+            if cur: lines.append((left, y, cur))
+        return lines if j >= len(words) else None
     lines = None
     while size >= T['tight'] and lines is None:
         font = load_font(kit, 'Lato-Regular.ttf', size); lines = fit(font, size * T['leading'], beside=False)
