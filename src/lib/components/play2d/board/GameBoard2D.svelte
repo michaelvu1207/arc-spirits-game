@@ -34,7 +34,7 @@
 		NAVIGATION_MUSIC,
 		CLEANUP_MUSIC
 	} from '$lib/play/locations';
-	import { spiritImageMap, playerRing, storageUrl } from '../helpers';
+	import { fixedGainLabel, spiritImageMap, playerRing, storageUrl } from '../helpers';
 	import RoundBanner from './RoundBanner.svelte';
 	import PhaseBar from './PhaseBar.svelte';
 	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
@@ -81,9 +81,18 @@
 		room: SpectatorProjection;
 		member: Member;
 		assets: ReturnType<typeof getAssetState>;
+		/** Copy the link that opens this game (the page knows it: a private room's link is an
+		 *  invitation); true when copied. Absent where the room has no link to give. */
+		onCopyGameLink?: (() => Promise<boolean>) | null;
 	}
 
-	let { room, member, assets }: Props = $props();
+	let { room, member, assets, onCopyGameLink = null }: Props = $props();
+	/** null: not tried; then whether the last copy worked (the menu item says so for a moment). */
+	let gameLinkCopied = $state<boolean | null>(null);
+	async function copyGameLink() {
+		gameLinkCopied = (await onCopyGameLink?.()) ?? false;
+		setTimeout(() => (gameLinkCopied = null), 2500);
+	}
 	const e2eMode = browser && new URLSearchParams(window.location.search).has('e2e');
 	const forceStartCutscene =
 		browser && new URLSearchParams(window.location.search).has('showStartCutscene');
@@ -1113,6 +1122,67 @@
 		});
 	}
 
+	// ── Benefits with nothing to choose are taken at once ────────────────────────
+	// Rule 3 of docs/play-stage-rules.md: where the rules leave nothing to choose, the result
+	// is given and shown, with no page to confirm. A Benefits claim asks something only when a
+	// Cursed Spirit line is in it; a claim of fixed gains (a King's point) is sent here, and
+	// what it gave is shown for a few seconds in the stage's title line (MainStage `notice`):
+	// nothing floats over the board and nothing waits for it. If the claim does not go through,
+	// the claim page comes back with its button.
+	let benefitsClaimFailed = $state(false);
+	let benefitsAutoRound = -1;
+	let gainNote = $state<{ title: string; lines: string[] } | null>(null);
+	let gainNoteTimer: ReturnType<typeof setTimeout> | null = null;
+	function showGain(title: string, lines: string[]) {
+		if (gainNoteTimer) clearTimeout(gainNoteTimer);
+		gainNote = { title, lines };
+		gainNoteTimer = setTimeout(() => (gainNote = null), 5000);
+	}
+	const benefitsAskSomething = $derived(
+		(myPlayer?.pendingAwakenReward?.grants ?? []).some(
+			(grant) => grant.kind === 'taintedChoice' || grant.kind === 'corruptChoice' || grant.kind === 'fallenChoice'
+		)
+	);
+	/** A claim that needs no answer: MainStage shows no claim page for it. */
+	const benefitsTakenForMe = $derived(
+		!!myPlayer?.pendingAwakenReward && !benefitsAskSomething && !benefitsClaimFailed
+	);
+	$effect(() => {
+		const pending = myPlayer?.pendingAwakenReward;
+		if (!pending) {
+			benefitsClaimFailed = false;
+			return;
+		}
+		// Not while something else owns the centre (a reveal still playing): the gain is taken
+		// when the player can see it arrive.
+		if (!mySeat || room.phase !== 'benefits' || benefitsAskSomething || busy || moment !== null) return;
+		if (benefitsAutoRound === room.round) return;
+		benefitsAutoRound = room.round;
+		void takeBenefits(pending.grants.map((grant) => `${grant.source}: ${fixedGainLabel(grant)}`));
+	});
+	async function takeBenefits(fallbackLines: string[]) {
+		pendingAction = 'awaken-reward';
+		try {
+			await sendPlayCommand({
+				type: 'resolveAwakenReward',
+				taintedMaxBarrier: 0,
+				corruptMaxBarrier: 0,
+				corruptRunePicks: [],
+				fallenMaxBarrier: 0
+			});
+			playSfx('reward-pick');
+			// The engine's own words for what was given (they also say what a claim cost: an
+			// Evil King is discarded), when no later action has replaced them.
+			const last = myPlayer?.lastAction;
+			showGain('Benefits', last?.key === 'awaken-reward' && last.log.length ? last.log : fallbackLines);
+		} catch {
+			// Another tab of this seat may have claimed first; otherwise the claim page takes over.
+			if (myPlayer?.pendingAwakenReward) benefitsClaimFailed = true;
+		} finally {
+			pendingAction = null;
+		}
+	}
+
 	// Held runes/relics over the carry limit must be discarded before cleanup can end.
 	const runeOverflow = $derived(
 		(myPlayer?.mats ?? []).filter((r) => r.hasRune).length > RUNE_CARRY_LIMIT
@@ -1565,6 +1635,13 @@
 									{concedeArmed ? 'Confirm concede — irreversible' : 'Concede ranked seat'}
 								</button>
 							{/if}
+							{#if onCopyGameLink && room.status === 'active'}
+								<!-- For a friend who wants to watch, or a player who dropped and needs the way
+								     back in (SeatTakeback). -->
+								<button type="button" class="settings-item" role="menuitem" data-testid="copy-game-link" onclick={copyGameLink}>
+									{gameLinkCopied === null ? 'Copy link to this game' : gameLinkCopied ? '✓ Link copied' : 'Could not copy the link'}
+								</button>
+							{/if}
 							<a class="settings-item" href="/play" role="menuitem" data-testid="exit-game"
 								>Exit Game</a
 							>
@@ -1664,6 +1741,8 @@
 							onAttackGroup={attackGroup}
 							onPass={holdEncounter}
 							onClaimAwakenReward={claimAwakenReward}
+							{benefitsTakenForMe}
+							notice={gainNote}
 							onResolveDecision={resolveDecision}
 							onDismissManual={dismissManual}
 							onConfirmManualAwaken={confirmManualAwaken}
@@ -1787,7 +1866,7 @@
 		<!-- "Entering {Realm}" title rides above the dive. -->
 		<div class="realm-enter" style="--accent: {enterAccent}" aria-hidden="true">
 			<div class="realm-enter-label">
-				<span class="realm-enter-eyebrow">Entering</span>
+				<span class="game-eyebrow realm-enter-eyebrow">Entering</span>
 				<span class="realm-enter-name">{enteredRealm}</span>
 			</div>
 		</div>
@@ -1903,7 +1982,6 @@
 		z-index: 1;
 		pointer-events: none;
 		touch-action: none;
-		-webkit-tap-highlight-color: transparent;
 	}
 	.scene-input.active {
 		pointer-events: auto;
@@ -2001,11 +2079,7 @@
 		animation: realm-title 760ms var(--ease-out) forwards;
 	}
 	.realm-enter-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.42em;
-		text-transform: uppercase;
-		color: color-mix(in srgb, var(--accent) 75%, #fff);
+		--eyebrow: color-mix(in srgb, var(--accent) 75%, #fff);
 		text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 70%, transparent);
 	}
 	.realm-enter-name {
@@ -2566,8 +2640,6 @@
 			border: none;
 			background: none;
 			cursor: pointer;
-			touch-action: manipulation;
-			-webkit-tap-highlight-color: transparent;
 		}
 		.page-dot:focus-visible {
 			outline: 2px solid #fff;
@@ -2602,11 +2674,6 @@
 		.icon-btn,
 		.settings-item,
 		.pass-btn,
-		.page-dot {
-			touch-action: manipulation;
-			user-select: none;
-			-webkit-tap-highlight-color: transparent;
-		}
 		.settings-item {
 			padding: 12px 14px;
 			min-height: 44px;

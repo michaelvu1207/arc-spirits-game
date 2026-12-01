@@ -506,8 +506,6 @@
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
 		transition: background 140ms ease, color 140ms ease;
 	}
 	.stage-tab.active {
@@ -643,13 +641,9 @@
 		position: relative;
 		cursor: pointer;
 		touch-action: none;
-		user-select: none;
-		-webkit-user-select: none;
-		-webkit-touch-callout: none;
 	}
 	.dp-die.can-discard img {
 		pointer-events: none;
-		-webkit-user-drag: none;
 	}
 	.dp-die.holding::after {
 		content: '';
@@ -1054,8 +1048,6 @@
 		font-size: 0.85rem;
 		line-height: 1;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
 		transition: border-color 140ms ease, color 140ms ease;
 	}
 	@media (hover: hover) and (pointer: fine) {
@@ -1200,8 +1192,6 @@
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
 		transition: border-color 140ms ease, background 140ms ease;
 	}
 	.dc-keep:not(:disabled):hover {
@@ -1238,8 +1228,6 @@
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
 		transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 	}
 	.dc-discard:not(:disabled):hover {

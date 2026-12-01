@@ -482,11 +482,6 @@
 			inset 0 0 40px rgba(0, 0, 0, 0.6);
 	}
 	/* ── Touch / tap-target hardening ──────────────────────────────────────── */
-	.loc.selectable {
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
-	}
 
 	/* Icon hit areas: native size is 34px — boost to ≥44px on touch so fingers land. */
 	@media (pointer: coarse) {

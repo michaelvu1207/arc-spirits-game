@@ -503,8 +503,7 @@
 								{#each group.options as opt, oi (opt.runeId + oi)}
 									<button
 										type="button"
-										class="choice-chip"
-										class:picked={armedChoiceSel[gi] === oi}
+										class="game-pill choice-chip"
 										disabled={busy}
 										aria-pressed={armedChoiceSel[gi] === oi}
 										data-testid={`armed-choice-${gi}-${oi}`}
@@ -1096,42 +1095,7 @@
 		gap: 0.5rem;
 	}
 	.choice-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		min-height: 44px;
-		padding: 0.4rem 0.85rem;
-		border-radius: 12px;
-		border: 1.5px solid rgba(255, 255, 255, 0.2);
-		background: rgba(15, 10, 28, 0.5);
-		color: var(--color-bone, #efeaf7);
-		font-family: var(--font-display);
-		font-size: 0.72rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		cursor: pointer;
-		transition:
-			border-color 150ms ease,
-			background 150ms ease,
-			transform 150ms ease;
-	}
-	.choice-chip img {
-		width: 1.7rem;
-		height: 1.7rem;
-		object-fit: contain;
-	}
-	.choice-chip:not(:disabled):hover {
-		transform: translateY(-2px);
-		border-color: color-mix(in srgb, var(--accent, #5a2bff) 55%, #fff 20%);
-	}
-	.choice-chip.picked {
-		border-color: color-mix(in srgb, var(--accent, #5a2bff) 80%, #fff 15%);
-		background: color-mix(in srgb, var(--accent, #5a2bff) 22%, rgba(15, 10, 28, 0.5));
-		box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #5a2bff) 35%, transparent);
-	}
-	.choice-chip:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
+		--pill: var(--accent, #5a2bff);
 	}
 
 	/* ── Result body ───────────────────────────────────────────────────────── */
@@ -1275,9 +1239,6 @@
 			flex: 0 1 calc(50% - 0.375rem);
 			min-width: 0;
 			max-width: calc(50% - 0.375rem);
-			touch-action: manipulation;
-			-webkit-tap-highlight-color: transparent;
-			user-select: none;
 			/* Cut the heavy backdrop blur for perf on low-end phones: small radius,
 			   no saturate(), and a more opaque solid base so contrast is preserved. */
 			background: rgba(15, 10, 28, 0.72);

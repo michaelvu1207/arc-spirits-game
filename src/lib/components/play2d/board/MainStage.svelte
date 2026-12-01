@@ -106,6 +106,11 @@
 			corruptRunePicks: number[],
 			fallenPotential: number
 		) => void;
+		/** The Benefits claim asks nothing and the board is taking it: show no claim page. */
+		benefitsTakenForMe?: boolean;
+		/** Something the player was just given with nothing to choose: it takes the title line
+		 *  for a few seconds (the board decides for how long). */
+		notice?: { title: string; lines: string[] } | null;
 		/** Resolve an opt-in/choice class ability card. */
 		onResolveDecision: (
 			decisionId: string,
@@ -171,6 +176,8 @@
 		onAttackGroup,
 		onPass,
 		onClaimAwakenReward,
+		benefitsTakenForMe = false,
+		notice = null,
 		onResolveDecision,
 		onDismissManual,
 		onConfirmManualAwaken,
@@ -922,7 +929,7 @@
 		}
 		if (room.phase === 'benefits') {
 			if (myReady) return 'Waiting for Players.';
-			return awakenReward ? 'Claim Benefits.' : '';
+			return awakenReward && !benefitsTakenForMe ? 'Claim Benefits.' : '';
 		}
 		if (room.phase === 'awakening') {
 			if (myReady) return 'Waiting for Players.';
@@ -955,12 +962,17 @@
 	>
 		<div
 			class="main-instruction"
-			class:blank={!mainInstruction}
+			class:blank={!mainInstruction && !notice}
+			class:notice={!!notice}
 			bind:offsetHeight={instructionHeight}
 			data-testid="main-scene-instruction"
 			aria-live="polite"
 		>
-			{mainInstruction}
+			{#if notice}
+				<span data-testid="gain-note">{notice.title}: {notice.lines.join(' ')}</span>
+			{:else}
+				{mainInstruction}
+			{/if}
 		</div>
 		<div class="view-body">
 			{#if holdRealmEntry}
@@ -1272,7 +1284,7 @@
 								{#if canInfiltrate}
 									<button
 										type="button"
-										class="infil-open"
+										class="game-btn ghost infil-open"
 										disabled={busy}
 										data-testid="infiltrator-open"
 										onclick={() => (showInfiltrator = true)}
@@ -1296,7 +1308,7 @@
 					</div>
 				{/if}
 				{:else if room.phase === 'benefits'}
-					{#if awakenReward}
+					{#if awakenReward && !benefitsTakenForMe}
 						<!-- The Benefits claim, inline: one line per gain, the options of each Cursed
 						     Spirit side by side (AwakenRewardClaim). -->
 						<AwakenRewardClaim grants={awakenReward.grants} {assets} {busy} onClaim={onClaimAwakenReward} />
@@ -1327,8 +1339,8 @@
 										{#each pickingRawOffer?.alternatives ?? [] as way, w (way.label)}
 											<button
 												type="button"
-												class="pay-way"
-												class:active={w === pickingWay}
+												class="game-pill pay-way"
+												class:on={w === pickingWay}
 												data-testid={`awaken-way-${w}`}
 												disabled={busy}
 												onclick={() => chooseWay(w)}>{way.label}</button
@@ -1566,10 +1578,26 @@
 		line-height: 1.1;
 		text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
 		pointer-events: none;
-		user-select: none;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* What was just given (a Benefits claim with nothing to choose) takes the line for a few
+	   seconds: smaller, so a whole sentence fits, and in the colour of a reward. */
+	.main-instruction.notice {
+		font-size: clamp(1rem, 1.9vw, 1.5rem);
+		color: var(--brand-amber-soft, #ffd56a);
+	}
+	.main-instruction.notice > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		animation: notice-in var(--m-move) var(--ease-out) both;
+	}
+	@keyframes notice-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
 	}
 	.view-body {
 		--stage-content-top-inset: calc(
@@ -2040,17 +2068,7 @@
 			justify-content: center;
 		}
 		.pay-way {
-			padding: 6px 12px;
-			border-radius: 999px;
-			border: 1px solid rgba(255, 255, 255, 0.35);
-			background: rgba(0, 0, 0, 0.35);
-			color: inherit;
-			font: inherit;
-			cursor: pointer;
-		}
-		.pay-way.active {
-			border-color: var(--brand-magenta, #ff2bc7);
-			background: rgba(255, 43, 199, 0.25);
+			--pill: var(--brand-magenta, #ff2bc7);
 		}
 		.rack-hint {
 			margin: 0;
@@ -2300,9 +2318,6 @@
 		.offer {
 			flex: 0 1 calc(50% - 0.5rem);
 			max-width: calc(50% - 0.5rem);
-			touch-action: manipulation;
-			-webkit-tap-highlight-color: transparent;
-			user-select: none;
 		}
 	}
 	.location-action-view {
@@ -2346,28 +2361,7 @@
 		max-height: 100%;
 	}
 	.infil-open {
-		font: inherit;
-		font-family: var(--font-display);
-		font-size: 0.85rem;
-		letter-spacing: 0.04em;
-		padding: 0.6rem 1.1rem;
 		margin-bottom: 0.8rem;
-		border-radius: 10px;
-		border: 1px solid color-mix(in srgb, var(--brand-violet, #5a2bff) 60%, transparent);
-		background: color-mix(in srgb, var(--brand-violet, #5a2bff) 18%, rgba(15, 10, 28, 0.5));
-		color: #fff;
-		cursor: pointer;
-		transition:
-			transform 140ms ease,
-			box-shadow 140ms ease;
-	}
-	.infil-open:not(:disabled):hover {
-		transform: translateY(-2px);
-		box-shadow: 0 6px 18px color-mix(in srgb, var(--brand-violet, #5a2bff) 35%, transparent);
-	}
-	.infil-open:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 	.combat-stage {
 		display: flex;
@@ -2443,9 +2437,6 @@
 		}
 		.infil-open {
 			margin-bottom: 0.35rem;
-			padding: 0.45rem 0.8rem;
-			font-size: 0.72rem;
-			border-radius: 8px;
 		}
 		.combat-stage {
 			gap: 0.55rem;

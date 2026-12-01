@@ -94,7 +94,7 @@
 				<header class="pop-head">
 					<span class="avatar lg" aria-hidden="true">{initial}</span>
 					<div class="who">
-						<div class="eyebrow">{auth.isAnonymous ? 'Guest Spirit' : 'Spirit'}</div>
+						<div class="game-eyebrow small eyebrow">{auth.isAnonymous ? 'Guest Spirit' : 'Spirit'}</div>
 						{#if editingName}
 							<form class="name-form" onsubmit={saveName}>
 								<input
@@ -161,7 +161,7 @@
 			{:else}
 				<header class="pop-head solo">
 					<div class="who">
-						<div class="eyebrow">Spirit Unknown</div>
+						<div class="game-eyebrow small eyebrow">Spirit Unknown</div>
 						<div class="name">Not signed in</div>
 					</div>
 				</header>
@@ -358,11 +358,6 @@
 		min-width: 0;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.62rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: var(--brand-cyan);
 		margin-bottom: 5px;
 	}
 	.name-btn {

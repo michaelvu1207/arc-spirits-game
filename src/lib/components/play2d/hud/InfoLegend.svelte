@@ -517,7 +517,7 @@
 		<div class="legend-body">
 			<section class="legend-section screen-section" data-testid="info-screen-context">
 				<div class="section-head">
-					<span class="section-eyebrow">{screenInfo.eyebrow}</span><span class="section-rule"
+					<span class="game-eyebrow section-eyebrow">{screenInfo.eyebrow}</span><span class="section-rule"
 					></span>
 				</div>
 				<p class="section-note screen-summary">{screenInfo.summary}</p>
@@ -532,7 +532,7 @@
 			{#if resources.length > 0}
 				<section class="legend-section">
 					<div class="section-head">
-						<span class="section-eyebrow">Resources &amp; Rewards</span><span class="section-rule"
+						<span class="game-eyebrow section-eyebrow">Resources &amp; Rewards</span><span class="section-rule"
 						></span>
 					</div>
 					<div class="icon-list">
@@ -558,7 +558,7 @@
 			<!-- Player status / corruption -->
 			<section class="legend-section">
 				<div class="section-head">
-					<span class="section-eyebrow">Player Status</span><span class="section-rule"></span>
+					<span class="game-eyebrow section-eyebrow">Player Status</span><span class="section-rule"></span>
 				</div>
 				<p class="section-note">
 					Every player sits on a corruption ladder. Taking more combat damage than your remaining
@@ -587,7 +587,7 @@
 			{#if spiritActions.length > 0}
 				<section class="legend-section">
 					<div class="section-head">
-						<span class="section-eyebrow">Spirit World Actions</span><span class="section-rule"
+						<span class="game-eyebrow section-eyebrow">Spirit World Actions</span><span class="section-rule"
 						></span>
 					</div>
 					<div class="icon-list">
@@ -607,7 +607,7 @@
 			<!-- Attack dice -->
 			<section class="legend-section">
 				<div class="section-head">
-					<span class="section-eyebrow">Attack Dice</span><span class="section-rule"></span>
+					<span class="game-eyebrow section-eyebrow">Attack Dice</span><span class="section-rule"></span>
 				</div>
 				<p class="section-note">
 					Weakest → strongest. The number is each die’s average damage per roll.
@@ -695,11 +695,6 @@
 	}
 	.section-eyebrow {
 		flex: 0 0 auto;
-		font-family: var(--font-display);
-		font-size: 0.95rem;
-		letter-spacing: 0.22em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff);
 	}
 	.section-rule {
 		flex: 1 1 auto;

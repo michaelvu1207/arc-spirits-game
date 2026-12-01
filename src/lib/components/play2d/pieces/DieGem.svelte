@@ -107,9 +107,6 @@
 		border: 0;
 		background: transparent;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 		transition:
 			transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
 			filter 150ms ease,

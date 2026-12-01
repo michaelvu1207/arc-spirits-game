@@ -201,7 +201,7 @@
 		<div class="vignette" aria-hidden="true"></div>
 		{#if corruptionMoment}<div class="corruption-spirit"><LowPolySpiritStage moment="corruption" guardianName="Corrupted Spirit" accent="#ff5b6e" compact /></div>{/if}
 		<header class="head">
-			<span class="eyebrow">{myCombat.kind === 'pvp' ? 'Encounter' : 'Combat'}</span>
+			<span class="game-eyebrow magenta eyebrow">{myCombat.kind === 'pvp' ? 'Encounter' : 'Combat'}</span>
 			{#if myCombat.killed}<span class="badge">Monster slain</span>{/if}
 		</header>
 		{#if myCombat.monster}
@@ -388,11 +388,6 @@
 		align-items: baseline;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.85rem;
-		letter-spacing: 0.32em;
-		text-transform: uppercase;
-		color: var(--brand-magenta-soft, #ff7fd9);
 		text-shadow: 0 0 12px rgba(255, 43, 199, 0.6);
 	}
 	.badge {

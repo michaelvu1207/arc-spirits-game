@@ -595,7 +595,6 @@
 		border: 0;
 		background: transparent;
 		touch-action: none;
-		-webkit-tap-highlight-color: transparent;
 	}
 	.tip {
 		position: fixed;
@@ -674,7 +673,6 @@
 	.tip-close {
 		flex: 0 0 auto;
 		margin-left: auto;
-		touch-action: manipulation;
 	}
 	.tip-desc {
 		font-size: 0.9rem;
@@ -737,11 +735,6 @@
 	}
 
 	/* ── Touch hardening & mobile font-size floor ───────────────────────────── */
-	.trait {
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
-	}
 
 	/* On touch: make tapped row visually active (since hover doesn't stick). */
 	@media (pointer: coarse) {

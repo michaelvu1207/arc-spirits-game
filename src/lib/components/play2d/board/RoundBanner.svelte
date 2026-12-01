@@ -77,7 +77,7 @@
 	class:timing={showTimer}
 >
 	<div class="head">
-		<span class="eyebrow">Round</span>
+		<span class="game-eyebrow quiet eyebrow">Round</span>
 		<span class="num" data-testid="round-num">{round}</span>
 	</div>
 
@@ -136,13 +136,6 @@
 		align-items: baseline;
 		gap: 9px;
 		flex-shrink: 0;
-	}
-	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.5);
 	}
 	.num {
 		font-family: var(--font-display);

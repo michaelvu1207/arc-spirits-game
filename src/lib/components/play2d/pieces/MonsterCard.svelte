@@ -198,8 +198,6 @@
 		perspective: 900px;
 		color: #fff;
 		text-align: center;
-		user-select: none;
-		-webkit-user-select: none;
 	}
 	.flip {
 		position: absolute;

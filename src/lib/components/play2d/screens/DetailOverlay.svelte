@@ -32,7 +32,7 @@
 	<div class="panel" role="dialog" aria-modal="true" aria-label={title}>
 		<header class="head">
 			<div class="head-text">
-				{#if eyebrow}<div class="eyebrow">{eyebrow}</div>{/if}
+				{#if eyebrow}<div class="game-eyebrow eyebrow">{eyebrow}</div>{/if}
 				<h2 class="title">{title}</h2>
 			</div>
 			<div class="head-right">
@@ -100,11 +100,6 @@
 		min-width: 0;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.32em;
-		text-transform: uppercase;
-		color: var(--brand-cyan);
 		margin-bottom: 5px;
 	}
 	.title {

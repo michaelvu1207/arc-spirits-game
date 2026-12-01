@@ -155,7 +155,7 @@
 		<!-- ── Last games + placement distribution ────────────── -->
 		<section class="panel-block">
 			<div class="block-head">
-				<span class="block-eyebrow">Form</span>
+				<span class="game-eyebrow block-eyebrow">Form</span>
 				<span class="block-rule"></span>
 			</div>
 			<div class="form-grid">
@@ -197,7 +197,7 @@
 		<!-- ── Per-turn performance ───────────────────────────── -->
 		<section class="panel-block">
 			<div class="block-head">
-				<span class="block-eyebrow">Pace &amp; Economy</span>
+				<span class="game-eyebrow block-eyebrow">Pace &amp; Economy</span>
 				<span class="block-rule"></span>
 			</div>
 			<div class="sub-title">Per-Turn Performance</div>
@@ -239,7 +239,7 @@
 		{#if favoriteSpirits.length > 0}
 			<section class="panel-block">
 				<div class="block-head">
-					<span class="block-eyebrow">Affinity</span>
+					<span class="game-eyebrow block-eyebrow">Affinity</span>
 					<span class="block-rule"></span>
 				</div>
 				<div class="sub-title">Favorite Spirits</div>
@@ -261,7 +261,7 @@
 		<!-- ── Match history ──────────────────────────────────── -->
 		<section class="panel-block">
 			<div class="block-head">
-				<span class="block-eyebrow">Recent Games</span>
+				<span class="game-eyebrow block-eyebrow">Recent Games</span>
 				<span class="block-rule"></span>
 			</div>
 			<div class="sub-title">Match History</div>
@@ -334,13 +334,6 @@
 		align-items: center;
 		gap: 14px;
 		margin-bottom: 12px;
-	}
-	.block-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.32em;
-		text-transform: uppercase;
-		color: var(--brand-cyan);
 	}
 	.block-rule {
 		flex: 1;

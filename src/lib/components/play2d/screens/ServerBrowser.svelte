@@ -525,7 +525,7 @@
 		>
 			<header class="sheet-head">
 				<div>
-					<span class="sheet-eyebrow">New room</span>
+					<span class="game-eyebrow small sheet-eyebrow">New room</span>
 					<h2 class="sheet-title">Forge your lobby</h2>
 				</div>
 				<button class="sheet-close" type="button" onclick={closeSheet} aria-label="Close">✕</button>
@@ -1133,13 +1133,6 @@
 		justify-content: space-between;
 		gap: 14px;
 	}
-	.sheet-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.62rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: var(--brand-cyan);
-	}
 	.sheet-title {
 		margin: 5px 0 0;
 		font-family: var(--font-display);
@@ -1290,7 +1283,6 @@
 		align-items: center;
 		gap: 12px;
 		cursor: pointer;
-		user-select: none;
 	}
 	.toggle-row input {
 		position: absolute;

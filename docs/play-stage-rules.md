@@ -30,6 +30,16 @@ ask the player to confirm. Example: a monster kill gives every reward on its car
 board claims them at once and `MonsterRewards.svelte` shows what was gained on the fight
 screen. A step is only shown when it changes what the player gets.
 
+The Benefits step follows the same rule. A claim with a Cursed Spirit line in it asks
+something, so its page is shown (`AwakenRewardClaim.svelte`). A claim of fixed gains only
+(a King's point) is sent by the board at once, and what it gave takes the stage's title
+line for a few seconds (`notice` on `MainStage`). If that claim does not go through, the
+claim page comes back with its button.
+
+Nothing is floated over the lower centre of the board for a seated player: the pass button
+is there. A short message for a seated player goes in the stage's title line or along the
+top edge under the round bar (`SeatTakeback.svelte` does the second).
+
 ## 4. One tap per real choice
 
 When there is a choice, the options are side by side and one tap takes one. No "flip this
@@ -99,6 +109,9 @@ What a component author does:
 - A gesture of your own (swipe, hold) uses pointer events and sets `touch-action` on its
   own element. Do not add `touchstart` or `contextmenu` listeners to the document.
 - A tap target is at least 44 px in both directions.
+- Do not write `user-select: none`, `-webkit-tap-highlight-color`, `-webkit-touch-callout`,
+  `-webkit-user-drag` or `touch-action: manipulation` in a component: the page already has
+  them. `touch-action: none` or `pan-y` on a board or a list is the component's own and stays.
 
 ## 8. One look for controls
 
@@ -111,10 +124,13 @@ A component does not style its own action button. The shared classes are in
 | `game-btn ghost` | the other way out: Cancel, Back, Skip |
 | `game-btn amber` | a main action that is urgent or a reward |
 | `game-close` | the square "x" that closes a panel |
+| `game-pill` | one of several options side by side; `on` or `aria-pressed="true"` marks the chosen one |
+| `game-eyebrow` | the small spaced heading over a title or a group; add `small`, and `amber`, `magenta` or `quiet` for its colour |
 
-The component adds only what is special about the button's place (where it sits, an
+The component adds only what is special about the control's place (where it sits, an
 entrance animation, a glow). Size, shape, type, colours, the disabled look, the hover look
-and the press dip all come from the shared class.
+and the press dip all come from the shared class. A pill or a heading that must take the
+colour of its place sets `--pill` or `--eyebrow` and nothing else.
 
 ## Where the files are
 

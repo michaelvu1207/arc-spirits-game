@@ -36,7 +36,7 @@
 </script>
 
 <div class="confirmed" style="--accent: {accent}" data-testid="confirmed-destination">
-	<span class="eyebrow">You have chosen this location</span>
+	<span class="game-eyebrow eyebrow">You have chosen this location</span>
 	<h2 class="name">{destination}</h2>
 
 	{#if isAbyss}
@@ -111,13 +111,6 @@
 		backdrop-filter: blur(6px);
 		box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.8);
 		animation: confirm-in var(--m-move) var(--ease-out) both;
-	}
-	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.28em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff);
 	}
 	.name {
 		margin: 0;

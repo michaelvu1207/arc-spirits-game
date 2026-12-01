@@ -85,7 +85,7 @@
 			accent="var(--brand-amber)"
 		/>
 		<div class="summary-text">
-			<div class="winner-eyebrow">Winner</div>
+			<div class="game-eyebrow winner-eyebrow">Winner</div>
 			<div class="winner-name" class:dim={!hasWinner}>
 				{winnerName}
 			</div>
@@ -132,7 +132,7 @@
 	<!-- ── Final standings ────────────────────────────────────── -->
 	<section class="standings">
 		<div class="section-head">
-			<span class="section-eyebrow">Final Standings</span>
+			<span class="game-eyebrow section-eyebrow">Final Standings</span>
 			<span class="section-rule" aria-hidden="true"></span>
 		</div>
 
@@ -231,11 +231,7 @@
 		min-width: 0;
 	}
 	.winner-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.32em;
-		text-transform: uppercase;
-		color: var(--brand-amber-soft);
+		--eyebrow: var(--brand-amber-soft);
 		margin-bottom: 4px;
 	}
 	.winner-name {
@@ -315,13 +311,6 @@
 		align-items: center;
 		gap: 14px;
 		margin-bottom: 14px;
-	}
-	.section-eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: var(--brand-cyan);
 	}
 	.section-rule {
 		flex: 1;

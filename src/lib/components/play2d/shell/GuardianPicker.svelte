@@ -90,7 +90,7 @@
 	>
 		<header class="shead">
 			<div class="shead-text">
-				<div class="seyebrow">Character Select</div>
+				<div class="game-eyebrow small seyebrow">Character Select</div>
 				<h2>{title}</h2>
 				{#if subtitle}<p>{subtitle}</p>{/if}
 			</div>
@@ -237,13 +237,6 @@
 		justify-content: space-between;
 		gap: 16px;
 	}
-	.seyebrow {
-		font-family: var(--font-display);
-		font-size: 0.66rem;
-		letter-spacing: 0.32em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #24d4ff);
-	}
 	.shead h2 {
 		margin: 6px 0 0;
 		font-family: var(--font-display);
@@ -268,9 +261,6 @@
 		color: var(--color-parchment, #d8cfee);
 		font-size: 1rem;
 		cursor: pointer;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 		transition:
 			border-color 150ms ease,
 			color 150ms ease;
@@ -321,9 +311,6 @@
 		overflow: hidden;
 		cursor: pointer;
 		text-align: left;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		user-select: none;
 		transition:
 			transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
 			border-color 180ms ease,

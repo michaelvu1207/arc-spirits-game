@@ -12,7 +12,7 @@
 </script>
 
 <section class="result" data-testid="action-result">
-	<span class="eyebrow">{result?.label ?? 'Action'} complete</span>
+	<span class="game-eyebrow amber eyebrow">{result?.label ?? 'Action'} complete</span>
 	<ul class="log">
 		{#if lines.length > 0}
 			{#each lines as line, i (i)}
@@ -40,11 +40,6 @@
 		text-align: center;
 	}
 	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--brand-amber, #ffba3d);
 		text-shadow:
 			0 0 14px color-mix(in srgb, var(--brand-amber, #ffba3d) 46%, transparent),
 			0 2px 12px rgba(0, 0, 0, 0.55);

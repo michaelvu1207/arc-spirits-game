@@ -8,6 +8,10 @@
  *   game-btn ghost    the other way out: Cancel, Back, Skip
  *   game-btn amber    a main action that is urgent or a reward
  *   game-close        the square "x" that closes a panel
+ *   game-pill         one of several options side by side; `on` (or aria-pressed) marks the
+ *                     chosen one. Its colour is --pill (cyan unless the component sets it)
+ *   game-eyebrow      the small spaced heading over a title or a group; `small` for a
+ *                     tight place, `amber` / `magenta` / `quiet` for its colour, or --eyebrow
  *
  * Rules: docs/play-stage-rules.md, section 8. Speeds and curves: layout.css (--m-*, --ease-*).
  * The press dip and the hover-on-touch behaviour are global and need nothing here.
@@ -91,6 +95,75 @@
 .game-close:hover {
 	background: rgba(255, 255, 255, 0.12);
 	border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* ── A choice among options side by side ─────────────────────────────────── */
+.game-pill {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-height: 44px;
+	padding: 0.25rem 0.85rem;
+	border: 1px solid rgb(255 255 255 / 0.2);
+	border-radius: 999px;
+	background: rgb(12 7 24 / 0.6);
+	color: var(--color-parchment, #d8cfee);
+	font: inherit;
+	font-size: 0.85rem;
+	line-height: 1.15;
+	cursor: pointer;
+	transition:
+		background var(--m-quick) var(--ease-out),
+		border-color var(--m-quick) var(--ease-out),
+		color var(--m-quick) var(--ease-out),
+		opacity var(--m-quick) var(--ease-out),
+		scale var(--m-quick) var(--ease-pop);
+}
+.game-pill img {
+	width: 1.9rem;
+	height: 1.9rem;
+	object-fit: contain;
+}
+.game-pill:hover:not(:disabled) {
+	border-color: rgb(255 255 255 / 0.45);
+	color: #fff;
+}
+.game-pill.on,
+.game-pill[aria-pressed='true'] {
+	border-color: var(--pill, var(--brand-cyan, #5cdfff));
+	background: color-mix(in srgb, var(--pill, var(--brand-cyan, #5cdfff)) 18%, rgb(12 7 24 / 0.6));
+	color: #fff;
+}
+.game-pill:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.game-pill:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
+/* ── The small heading over a title or a group ───────────────────────────── */
+.game-eyebrow {
+	font-family: var(--font-display);
+	font-size: 0.8rem;
+	line-height: 1.25;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: var(--eyebrow, var(--brand-cyan, #5cdfff));
+}
+.game-eyebrow.small {
+	font-size: 0.66rem;
+}
+.game-eyebrow.amber {
+	--eyebrow: var(--brand-amber, #ffba3d);
+}
+.game-eyebrow.magenta {
+	--eyebrow: var(--brand-magenta-soft, #ff7fd9);
+}
+.game-eyebrow.quiet {
+	--eyebrow: rgb(255 255 255 / 0.5);
 }
 
 /* A short screen (a phone on its side): a little less padding, the same 44 px to hit. */

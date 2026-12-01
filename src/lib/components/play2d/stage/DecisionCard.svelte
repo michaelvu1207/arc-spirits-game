@@ -85,7 +85,7 @@
 			{/if}
 		</span>
 		<span class="head-text">
-			<span class="eyebrow">{sourceLabel ?? 'Class ability'}</span>
+			<span class="game-eyebrow small eyebrow">{sourceLabel ?? 'Class ability'}</span>
 			<p class="prompt">{decision.prompt}</p>
 		</span>
 	</header>
@@ -214,13 +214,6 @@
 		flex-direction: column;
 		gap: 0.28rem;
 		min-width: 0;
-	}
-	.eyebrow {
-		font-family: var(--font-display);
-		font-size: 0.66rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff);
 	}
 	.prompt {
 		margin: 0;
