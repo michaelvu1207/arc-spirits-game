@@ -255,12 +255,22 @@ def label_box(kit, trigger, size):
     """(width, height, skew, padding, tip, font) of a trigger label at the given text size."""
     f = load_font(kit, 'Opsilon-Italic.ttf', size * 0.78); tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
     h = round(size * 1.12); sk = h * 0.22; pad = size * 0.32; tip = h * 0.42 if label_style(trigger)[1] else 0
+    if label_icon(trigger): tw += round(size * LABEL_ICON) + size * 0.14   # the location's icon stands before the word
     return tw + 2 * pad + sk + tip, h, sk, pad, tip, f
+
+LABEL_ICON = 1.2   # size of a label's icon, in text sizes (a little higher than the label, like a badge)
+def label_icon(trigger):
+    """The icon of a location action's label (text_labels.json "icons": the same icon as on the Spirit World location), or None."""
+    t = trigger.lower()
+    return next((ic for m, ic in LABELS.get('icons', {}).items() if t.startswith(m.lower())), None)
 
 def draw_label(cv, kit, trigger, x, y, size):
     w, h, sk, pad, tip, f = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
     pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
-    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); d.text((x + pad + sk / 2, y + h / 2), trigger.upper(), font=f, fill=(255, 255, 255, 255), anchor='lm')
+    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); tx = x + pad + sk / 2; ic = label_icon(trigger)
+    if ic:
+        isz = round(size * LABEL_ICON); cv.alpha_composite(inline_icon(ic, isz), (round(tx - size * 0.1), round(y + h / 2 - isz / 2))); tx += isz + size * 0.04
+    d.text((tx, y + h / 2), trigger.upper(), font=f, fill=(255, 255, 255, 255), anchor='lm')
     return w
 
 def class_words(kit, desc, size):

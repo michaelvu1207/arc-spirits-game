@@ -35,6 +35,10 @@ def square(im):
 RUNES = {'fire_rune': 'Fire Rune.png', 'forest_rune': 'Plant Rune.png', 'mountain_rune': 'Mountain Rune.png', 'water_rune': 'Water Rune.png',
          'sun_rune': 'Sun Rune.png', 'moon_rune': 'Moon Rune.png', 'any_rune': 'Any basic rune.png'}
 
+# The icons of the location actions, as printed on the Spirit World locations (icon_pool.json: icon_guide_name "Cultivate" = activate,
+# "Rest" = rare_search_artifact). They stand in the trigger label of a location action (text_labels.json "icons").
+LOCATIONS = {'cultivate': 'activate.png', 'rest': 'rare_search_artifact.png'}
+
 if __name__ == '__main__':
     import cairosvg
     for f in sorted(glob.glob(os.path.join(OUT, 'svg', '*.svg'))):
@@ -42,5 +46,9 @@ if __name__ == '__main__':
         Image.open(io.BytesIO(png)).convert('RGBA').save(os.path.join(OUT, name + '.png'), optimize=True); print(name, '(svg)')
     for name, file in RUNES.items():
         p = os.path.join(SRC, 'runes', file)
+        if not os.path.exists(p): print(name, 'SKIPPED: no', p); continue
+        square(Image.open(p)).save(os.path.join(OUT, name + '.png'), optimize=True); print(name, '(game art)')
+    for name, file in LOCATIONS.items():
+        p = os.path.join(SRC, 'icon_pool', file)
         if not os.path.exists(p): print(name, 'SKIPPED: no', p); continue
         square(Image.open(p)).save(os.path.join(OUT, name + '.png'), optimize=True); print(name, '(game art)')
