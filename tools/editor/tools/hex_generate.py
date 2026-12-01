@@ -509,7 +509,7 @@ def arcane(spec, kit, offs):
             ft, spec['_textSize'] = front_text(kit, desc, T['text_y'] - up, corner=spec['origin'] not in NO_CORNER)
             words = [paste_layer(n, round(CW / 2 - nm.width / 2), round(1638 - up - nm.height / 2)), paste_layer(f, round(CW / 2 - fl.width / 2), T['flourish_y'] - up - line), f32(ft)]
             img = text_shade(img, words, T['shade'])                            # dark only around the words
-            if spec.get('frontShade') == 'lower':                                 # a SAMPLE option (not used by the editor): the lower half darkened as well, for light art
+            if spec.get('frontShade', 'lower' if spec['origin'] in NO_CORNER else None) == 'lower':   # the heroes (light art): the lower half darkened as well (Michael, 1 December 2026, version B); frontShade 'none' gives the lighter version A
                 g = np.clip((np.arange(CH, dtype=np.float32) - 1150) / 450, 0, 1)[:, None, None] * 0.8; img = img * (1 - g) + (np.array(BACKING, np.float32) / 255) * g
         else: words = [paste_layer(n, 431, round(1638 - nm.height / 2))]
     if soft:                                                                    # the variation with the quieter frame
