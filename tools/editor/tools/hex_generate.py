@@ -142,11 +142,11 @@ def load_font(kit, file, size):
 
 def name_mask(kit, text):
     """The spirit name in Opsilon Italic with its soft glow (same as the Figma name layers). Returns an 'L' image."""
-    GLOW, SOFTEN, HALO, MINPT, FITW = 7.0, 1.0, 0.70, 45, 1600.0
+    GLOW, SOFTEN, HALO, FITW = 7.0, 1.0, 0.70, 2100.0
     left, baseline, size = NAME_STYLE['left'], NAME_STYLE['baseline'], NAME_STYLE['visual_pt']
     font = load_font(kit, 'Opsilon-Italic.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
     tb = sc.textbbox((0, 0), text, font=font, anchor='ls'); tw = tb[2] - tb[0]
-    if tw > FITW: size = max(MINPT, size * (FITW / float(tw))); font = load_font(kit, 'Opsilon-Italic.ttf', size)
+    if tw > FITW: WARNINGS.append(f'the name is wider than its place on the front ({round(tw)} px; {round(FITW)} fit)')   # a name is never shrunk (Michael, 1 December 2026: "never shrink the spirit name titles")
     tb = sc.textbbox((left, baseline), text, font=font, anchor='ls'); pad = int(round(GLOW * 3)) + 16
     lx0, ly0, lx1, ly1 = int(tb[0]) - pad, int(tb[1]) - pad, int(tb[2]) + pad, int(tb[3]) + pad
     lay = Image.new('RGBA', (max(1, lx1 - lx0), max(1, ly1 - ly0)), (0, 0, 0, 0))
@@ -190,7 +190,7 @@ def back_text(kit, spec, icon=True):
     if spec.get('className'):
         s = st('CLASS_NAME'); size = float(s['visual_pt']); font = load_font(kit, 'Opsilon-Regular.ttf', size); text = spec['className'].upper()
         bbox = s['bbox']; max_w = max(8, int(bbox[2]) - int(bbox[0])); tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textbbox((0, 0), text, font=font)[2]
-        if tw > max_w * 1.15: size = max(40.0, size * (max_w / float(tw))); font = load_font(kit, 'Opsilon-Regular.ttf', size)
+        if float(s['left']) - OX + tw > 2300: WARNINGS.append(f'the title is wider than its bar on the back ({round(tw)} px)')   # one size for every title: it is never shrunk (Michael, 1 December 2026)
         ImageDraw.Draw(cv).text((float(s['left']), float(s['baseline'])), text, font=font, fill=tuple(s['fill']), anchor='ls')
         desc = (spec.get('classDesc') or '').strip()
         if desc:
