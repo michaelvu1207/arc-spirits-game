@@ -212,11 +212,12 @@ def back_text(kit, spec):
 # Augment should be the ? spirit augment, basic attack dice should show the picture of a face".
 INLINE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inline_icons')
 INLINE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inline_icons.json')))
-INLINE_RX = [(re.compile(r'(?<![\w{])(?:' + rx + r')(?![\w}])', re.I), name) for rx, name in INLINE['rules']]
+INLINE_RX = [(re.compile(r'(?<![\w{])(?:' + r[0] + r')(?![\w}])', re.I), r[2] if len(r) > 2 else '{' + r[1] + '}') for r in INLINE['rules']]
 
 def inline_marked(text):
-    """The text with every phrase of the rules replaced by {icon}. Names already in braces stay."""
-    for rx, name in INLINE_RX: text = rx.sub('{' + name + '}', text)
+    """The text with every phrase of the rules replaced by {icon} (or by the rule's own replacement text).
+    Names already in braces stay."""
+    for rx, repl in INLINE_RX: text = rx.sub(repl, text)
     return text
 
 def inline_segments(word):

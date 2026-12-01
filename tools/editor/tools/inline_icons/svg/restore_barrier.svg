@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Restore Barrier</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <g transform="translate(0 0) scale(0.86)">
+    <polygon points="256,472 40,232 40,136 112,56 192,56 256,128 320,56 400,56 472,136 472,232" fill="#f3f0ff"/>
+    <polygon points="256,128 320,56 400,56 472,136 472,232 256,472" fill="#c9bdec"/>
+    <polygon points="320,56 400,56 472,136 372,150 256,128" fill="#e6dffa"/>
+    <polygon points="40,136 112,56 192,56 256,128 150,140" fill="#ffffff"/>
+  </g>
+  <polygon points="384,268 476,360 476,410 384,318 292,410 292,360" fill="#1a1024" stroke="#1a1024" stroke-width="26" stroke-linejoin="miter"/>
+  <polygon points="384,268 476,360 476,410 384,318 292,410 292,360" fill="#46a83a"/>
+  <polygon points="384,268 476,360 476,410 384,318" fill="#c3ec6a"/>
+  <polygon points="384,352 476,444 476,494 384,402 292,494 292,444" fill="#1a1024" stroke="#1a1024" stroke-width="26" stroke-linejoin="miter"/>
+  <polygon points="384,352 476,444 476,494 384,402 292,494 292,444" fill="#46a83a"/>
+  <polygon points="384,352 476,444 476,494 384,402" fill="#c3ec6a"/>
+</svg>

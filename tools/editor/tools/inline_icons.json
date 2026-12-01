@@ -1,5 +1,5 @@
 {
- "_about": "Words of the class text that the printed hex shows as an icon (hex_generate.py). Each rule: a regular expression (case-insensitive, whole words) and the icon file in inline_icons/. The first rule that matches wins, so longer phrases come first. A text may also name an icon directly: {augment}. Remake the icons with make_inline_icons.py. Michael, 1 December 2026.",
+ "_about": "Words of the class text that the printed hex shows as an icon (hex_generate.py). Each rule: a regular expression (case-insensitive, whole words) and the icon file in inline_icons/. A rule may have a third element, the replacement text (\\1 = the first group of the expression, {name} = an icon); without it the whole match becomes the icon. The first rule that matches wins, so longer phrases come first. A text may also name an icon directly: {augment}. Remake the icons with make_inline_icons.py. Michael, 1 December 2026.",
  "size": 1.15,
  "rules": [
   ["Spirit Augments?", "augment"],
@@ -7,6 +7,9 @@
   ["Arcane Attack Dic?e|Arcane Attack", "arcane_die"],
   ["Exalted Attack Dic?e|Exalted Attack", "exalted_die"],
   ["Enchanted Attack Dic?e|Enchanted Attack", "enchanted_die"],
+  ["restore (\\d+|all your) Barriers?", "restore_barrier", "restore \\1 {restore_barrier}"],
+  ["flip (\\d+) Barriers?", "flip_barrier", "flip \\1 {flip_barrier}"],
+  ["Max Barriers?", "max_barrier"],
   ["Broken Barriers?", "broken_barrier"],
   ["Any basic Runes?", "any_rune"],
   ["Fire Runes?", "fire_rune"],

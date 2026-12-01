@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Flip a Barrier (take damage)</title>
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <g transform="translate(-14 0)">
+    <polygon points="256,128 192,56 112,56 40,136 40,232 256,472 224,352 288,272 216,208" fill="#f3f0ff"/>
+    <polygon points="40,136 112,56 192,56 256,128 150,140" fill="#ffffff"/>
+    <polygon points="40,232 256,472 224,352 120,250" fill="#c9bdec"/>
+  </g>
+  <g transform="translate(14 10)">
+    <polygon points="256,128 320,56 400,56 472,136 472,232 256,472 224,352 288,272 216,208" fill="#8f1a6b"/>
+    <polygon points="320,56 400,56 472,136 372,150 256,128" fill="#e0389a"/>
+  </g>
+</svg>
