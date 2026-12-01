@@ -182,30 +182,36 @@ def back_text(kit, spec):
         desc = (spec.get('classDesc') or '').strip()
         if desc:
             s = st('CLASS_DESC'); fill = tuple(s['fill'][:4]); size = float(spec.get('classDescPx') or BODY_PX)   # one fixed size, never shrunk (classDescPx: another size, for samples)
-            words = [inline_segments(w) for w in inline_marked(desc).split()]
-            while True:   # wrap inside the hex, beside the class icon and right of the origin corner; shrink until it fits
-                font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); lh = size * 1.2
-                isz = round(size * INLINE['size']); space = sc.textlength(' ', font=font)
-                wlen = lambda w: sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w)
-                lines = []; j = 0; y = 1408
+            font = load_font(kit, 'Lato-Regular.ttf', size); sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); lh = size * 1.2
+            isz = round(size * INLINE['size']); space = sc.textlength(' ', font=font)
+            words = class_words(kit, desc, size)   # one fixed size: no shrinking; a text that does not fit is reported
+            def wlen(w):
+                if w.get('label'): return label_box(kit, w['label'], size)[0]
+                return sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w['seg'])
+            lines = []; j = 0; y = 1408
+            while j < len(words):   # wrap inside the hex, beside the class icon and right of the origin corner
+                yb = y + lh; left = max(957, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else 957
+                right = min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50); cur = []; cw = 0.0
                 while j < len(words):
-                    yb = y + lh; left = max(957, 1091 + (yb - 1923) * 0.58 + 80) if yb > 1960 else 957
-                    right = min(2250, 2790 - (yb - 1210) * 0.5795 - 185 - 50); cur = []; cw = 0.0
-                    while j < len(words):
-                        nw = cw + (space if cur else 0) + wlen(words[j])
-                        if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
-                        else: break
-                    lines.append((left, y, cur)); y += lh
-                if y > 2235: WARNINGS.append(f'class text runs off the card ({len(lines)} lines)')
-                elif any(lft > 957 for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
-                break
-            d = ImageDraw.Draw(cv)
+                    if cur and words[j].get('brk'): break   # an ability with a trigger label starts its own line
+                    nw = cw + (space if cur else 0) + wlen(words[j])
+                    if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
+                    else: break
+                lines.append((left, y, cur)); y += lh
+            if y > 2235: WARNINGS.append(f'class text runs off the card ({len(lines)} lines)')
+            elif any(lft > 957 for lft, _, _ in lines): WARNINGS.append(f'class text runs beside the origin icon ({len(lines)} lines; 3 fit)')
+            d = ImageDraw.Draw(cv); dim = tuple(int(c * 0.72) for c in fill[:3]) + tuple(fill[3:])
             for lft, yv, ws in lines:
                 x = lft + OX; ty = yv - 21 + OY
                 for i, w in enumerate(ws):
                     if i: x += space
-                    for k, t in w:
-                        if k == 't': d.text((x, ty), t, font=font, fill=fill); x += sc.textlength(t, font=font)
+                    if w.get('label'):
+                        x += draw_label(cv, kit, w['label'], x, ty + size * 0.06, size); continue
+                    for k, t in w['seg']:
+                        if k == 't':
+                            if w.get('style') == 'bold': d.text((x, ty), t, font=font, fill=fill, stroke_width=max(1, round(size * 0.02)), stroke_fill=fill)
+                            else: d.text((x, ty), t, font=font, fill=dim if w.get('style') == 'dim' else fill)
+                            x += sc.textlength(t, font=font)
                         else:   # an icon, centred on the middle of the lower-case letters
                             x += size * 0.04; ic = inline_icon(t, isz); cy = ty + size * 0.62
                             cv.alpha_composite(ic, (round(x), round(cy - isz / 2))); x += isz + size * 0.04
@@ -234,6 +240,52 @@ def inline_segments(word):
         name = part[1:-1] if part.startswith('{') and part.endswith('}') else None
         out.append(('i', name) if name and os.path.exists(os.path.join(INLINE_DIR, name + '.png')) else ('t', part))
     return out
+
+# ---------------------------------------------------------------- trigger labels, conditions and limits in the class text
+# A class text is a list of abilities "Trigger: effect." (text_labels.json). The trigger is drawn as a slanted label at
+# the start of its own line; "if ...," is drawn bold (a condition) and "(...)" dimmed (a limit or a reminder).
+LABELS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'text_labels.json')))
+LABEL_RX = re.compile(r"(?:^|(?<=[.!] ))([A-Z][A-Za-z0-9 ,'\u2019+-]{1,40}?):\s+")
+STYLE_RX = re.compile(r"(\([^)]*\)|\b[Ii]f [^,.:]+,)")
+
+def ability_chunks(desc):
+    """[(trigger or None, effect text)], in order. A text without "Trigger:" is one chunk without a trigger."""
+    ms = list(LABEL_RX.finditer(desc))
+    if not ms: return [(None, desc)]
+    out = [(None, desc[:ms[0].start()].strip())] if ms[0].start() > 0 else []
+    for i, m in enumerate(ms):
+        out.append((m.group(1), desc[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(desc)].strip()))
+    return out
+
+def label_style(trigger):
+    t = trigger.lower(); flat = any(t == f.lower() for f in LABELS['flat'])
+    for g in LABELS['groups'].values():
+        if any(t.startswith(m.lower()) for m in g['match']): return tuple(g['colour']), not flat
+    return tuple(LABELS['groups'][LABELS['default']]['colour']), not flat
+
+def label_box(kit, trigger, size):
+    """(width, height, skew, padding, tip, font) of a trigger label at the given text size."""
+    f = load_font(kit, 'Opsilon-Italic.ttf', size * 0.78); tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
+    h = round(size * 1.12); sk = h * 0.22; pad = size * 0.32; tip = h * 0.42 if label_style(trigger)[1] else 0
+    return tw + 2 * pad + sk + tip, h, sk, pad, tip, f
+
+def draw_label(cv, kit, trigger, x, y, size):
+    w, h, sk, pad, tip, f = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
+    pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
+    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); d.text((x + pad + sk / 2, y + h / 2), trigger.upper(), font=f, fill=(255, 255, 255, 255), anchor='lm')
+    return w
+
+def class_words(kit, desc, size):
+    """The class text as words for the wrapper: {'seg': [...], 'style': None | 'bold' | 'dim'} and {'label': trigger, 'brk': True}."""
+    words = []
+    for trigger, body in ability_chunks(desc):
+        first = len(words)
+        if trigger: words.append({'label': trigger})
+        for part in STYLE_RX.split(inline_marked(body)):
+            style = 'dim' if part.startswith('(') else 'bold' if STYLE_RX.fullmatch(part) else None
+            words += [{'seg': inline_segments(w), 'style': style} for w in part.split()]
+        if trigger and len(words) > first: words[first]['brk'] = True
+    return words
 
 _icon_cache = {}
 def inline_icon(name, px):
