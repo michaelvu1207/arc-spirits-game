@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { fire, spirit } from './testHelpers';
 import type { MatSlotSnapshot } from '$lib/types';
 
-// Mage — "On this spirit's Awakening, gain 3 Arcane Attack Dice." and nothing else: there is no
+// Mage — "When I awaken: gain 3 Arcane Attack Dice." and nothing else: there is no
 // rune trade in the Awakening Phase. The dice come once, when the awakened spirit is itself a Mage.
 
 function rune(slotIndex: number): MatSlotSnapshot {

@@ -1,5 +1,5 @@
 /**
- * Huntress — "On this spirit's Awakening, gain 3 Arcane Attack Dice."
+ * Huntress — "When I awaken: gain 3 Arcane Attack Dice."
  *
  * No initiative: initiative is the die, no class gives a number.
  *

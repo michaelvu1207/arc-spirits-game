@@ -353,7 +353,7 @@ describe('Mage: 3 Arcane dice on its awakening (Michael, 2026-11-22: "nerf the m
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane', 'arcane']);
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(3);
-		expect(classText('Mage', 1)).toBe("On this spirit's Awakening, gain 3 Arcane Attack Dice.");
+		expect(classText('Mage', 1)).toBe("When I awaken: gain 3 Arcane Attack Dice.");
 	});
 });
 
