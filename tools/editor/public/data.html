@@ -1059,6 +1059,9 @@ function geStats(games) {
   const rounds = use.map((g) => g.rounds), gaps = use.map((g) => { const f = ends(g); return f[0] - f.at(-1); }), lead = use.map((g) => { const f = ends(g); return f[0] - (f[1] ?? f[0]); });
   const src = { mon: 0, pvp: 0, oth: 0 }, status = {};
   for (const g of use) for (const s of g.seats) { const p = s.rounds.at(-1); for (const k in src) src[k] += Math.max(0, p.src?.[k] ?? 0); const e = (status[p.st] ??= { n: 0, vp: 0, wins: 0 }); e.n++; e.vp += p.vp; e.wins += s.place === 1 ? 1 : 0; }
+  // The same count in the games that had an Evil player: a game counts when at least one of its players ended Fallen.
+  const evil = { games: 0, seats: 0, status: {} };
+  for (const g of use) { if (!g.seats.some((s) => s.rounds.at(-1).st === 'Fallen')) continue; evil.games++; for (const s of g.seats) { const p = s.rounds.at(-1), e = (evil.status[p.st] ??= { n: 0, vp: 0, wins: 0 }); evil.seats++; e.n++; e.vp += p.vp; e.wins += s.place === 1 ? 1 : 0; } }
   const lv = Object.fromEntries(GE_LEVELS.map((k) => [k, { f: 0, k: 0, kr: 0, cor: 0 }]));
   for (const g of games) for (const s of g.seats) for (const p of s.rounds) for (const a of p.acts ?? []) {
     const m = /^Fight (.+?) \(Difficulty (\d)/.exec(a.t); if (!m) continue;
@@ -1089,7 +1092,7 @@ function geStats(games) {
   // Awakened Arcane Abyss spirits: for every player the most they had awake (face-up) at one time, since a sacrifice can take one away again.
   const arcSet = GE.arcSet ??= new Set(GE.data.arcane ?? []);
   const arcane = use.flatMap((g) => g.seats.map((s) => Math.max(0, ...s.rounds.map((p) => (p.sp ?? []).filter((x) => arcSet.has(x.n) && !x.d).length))));
-  return { n: games.length, done: done.length, soFar: !done.length, rounds, gaps, lead, src, status, lv, places, left, start, first30, fights, builds, all, winners, blood, full, arcane, avg, seats: use.reduce((t, g) => t + g.seats.length, 0) };
+  return { n: games.length, done: done.length, soFar: !done.length, rounds, gaps, lead, src, status, evil, lv, places, left, start, first30, fights, builds, all, winners, blood, full, arcane, avg, seats: use.reduce((t, g) => t + g.seats.length, 0) };
 }
 function geSummary() {
   const meta = GE.index.find((x) => x.setup === GE.setup), games = GE.game ? [GE.data.games[GE.game - 1]].filter(Boolean) : GE.data.games;
@@ -1104,6 +1107,7 @@ function geSummary() {
   const bRow = (name, e, tip = '') => `<tr${tip ? ` title="${esc(tip)}"` : ''}><td>${esc(name)}</td><td>${e.n}</td><td>${t.soFar ? '–' : e.wins}</td><td>${ge1(t.avg(e.vp))}</td><td>${ge1(t.avg(e.a))}</td><td>${ge1(t.avg(e.b))}</td><td>${ge1(t.avg(e.c))}</td></tr>`;
   const dRow = (name, e) => `<tr><td>${name}</td>${e.dice.map((d) => `<td>${ge1(t.avg(d))}</td>`).join('')}<td>${ge1(t.avg(e.atk))}</td></tr>`;
   const kills = GE_LEVELS.reduce((n, k) => n + t.lv[k].k, 0);
+  const stTable = (st, seats) => `<table class="gsum-t"><thead><tr><th>Status</th><th>Players</th><th>Share</th><th title="Players of that status who finished first; players who tie both count">Wins</th><th title="Wins as a share of the players of that status. With four players, 25 % is even.">Win rate</th><th>Average points</th></tr></thead><tbody>${['Pure', 'Tainted', 'Corrupt', 'Fallen'].filter((k) => st[k]).map((k) => `<tr><td><i class="sw" style="--c:var(--st-${k.toLowerCase()})"></i>${k}</td><td>${st[k].n}</td><td>${Math.round(100 * st[k].n / seats)} %</td><td>${t.soFar ? '–' : st[k].wins}</td><td>${t.soFar ? '–' : `${Math.round(100 * st[k].wins / st[k].n)} %`}</td><td>${ge1(st[k].vp / st[k].n)}</td></tr>`).join('')}</tbody></table>`;
   return `<div class="gsum">
     <div class="gs-top"><b>${who} in numbers</b><button class="lnk" data-all="1" title="Every test side by side">Compare all tests</button></div>
     ${GE.game ? '' : `<small class="gsum-when">${esc(geWhen(meta))} · ${meta.games} games · ${esc(meta.table)}</small>`}
@@ -1132,7 +1136,10 @@ function geSummary() {
       <table class="gsum-t"><thead><tr><th>Average per player</th><th>Basic</th><th>Enchanted</th><th>Exalted</th><th>Arcane</th><th title="Average damage of one attack">Attack</th></tr></thead><tbody>${dRow('All players', t.all)}${t.winners.n ? dRow('Winners', t.winners) : ''}</tbody></table>
       <div class="gsum-note" style="margin-top:8px">${t.full} of ${t.seats} players reached 10 Exalted dice.${t.blood.on ? ` Arcane Blood was taken for ${t.blood.n} of ${kills} kills, by ${t.blood.who} players.` : ''}</div></div>
     <div><h3>How players ended</h3>
-      <table class="gsum-t"><thead><tr><th>Status</th><th>Players</th><th>Share</th><th title="Players of that status who finished first; players who tie both count">Wins</th><th title="Wins as a share of the players of that status. With four players, 25 % is even.">Win rate</th><th>Average points</th></tr></thead><tbody>${['Pure', 'Tainted', 'Corrupt', 'Fallen'].filter((k) => t.status[k]).map((k) => `<tr><td><i class="sw" style="--c:var(--st-${k.toLowerCase()})"></i>${k}</td><td>${t.status[k].n}</td><td>${Math.round(100 * t.status[k].n / t.seats)} %</td><td>${t.soFar ? '–' : t.status[k].wins}</td><td>${t.soFar ? '–' : `${Math.round(100 * t.status[k].wins / t.status[k].n)} %`}</td><td>${ge1(t.status[k].vp / t.status[k].n)}</td></tr>`).join('')}</tbody></table></div>
+      ${stTable(t.status, t.seats)}</div>
+    ${t.evil.games ? `<div><h3>How players ended, in games with an Evil player</h3>
+      ${stTable(t.evil.status, t.evil.seats)}
+      <div class="gsum-note" style="margin-top:8px">${t.evil.games} of ${t.done || t.n} games had at least one Evil player: a player who ended the game Fallen. In the rules only a Fallen player is Evil; Pure, Tainted and Corrupt players are Good.</div></div>` : ''}
     <div><h3>Monsters fought</h3>
       <table class="gsum-t"><thead><tr><th>Level</th><th>Fights</th><th>Kills</th><th title="Fights in which the monster's hit corrupted the player">Corrupted</th><th>Average kill round</th><th title="Cards left in the deck at the end, average per game">Left in the deck</th></tr></thead><tbody>${GE_LEVELS.map((k, i) => { const e = t.lv[k]; return `<tr><td>${k}</td><td>${e.f}</td><td>${e.k}</td><td>${e.cor}</td><td>${e.k ? ge1(e.kr / e.k) : '–'}</td><td>${i === 0 ? 'always there' : t.left[i - 1] == null ? '–' : `${ge1(t.left[i - 1])} of ${ge1(t.start[i - 1])}`}</td></tr>`; }).join('')}</tbody></table></div>
     </section>
