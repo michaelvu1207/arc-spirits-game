@@ -13,6 +13,7 @@ spec = { "template": "arcane" | "non-arcane", "origin": "Fire" | ... , "side": "
          "art": "/abs/art.png", "transform": {scale,x,y,flip} | null,
          "classes": [{"name","icon": "/abs" | null, "special": bool}], "runes": [["/abs", ...], ...],
          "awakenType": "text" | "rune_cost" | null, "awakenText": str | null, "className": str | null, "classDesc": str,
+         (an arcane front with a classDesc shows that text under a raised name plate instead of the class icons)
          "kit": "/abs/references/hex_template", "out": "/abs/out.png", "preview": "/abs/out-preview.png" }
 """
 import argparse, json, os, sys
@@ -28,6 +29,8 @@ FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 
 NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_pt': 181.87399314424766}
 NAME_COLOUR = (242, 242, 242)
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
+FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name plate sits this much higher
+FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 85, 'gap': 39, 'bottom': 2240, 'fill': (246, 236, 236, 255), 'shade': 0.72}
 
 
 # ---------------------------------------------------------------- small helpers
@@ -194,6 +197,44 @@ def back_text(kit, spec):
     return cv.crop((OX, OY, OX + CW, OY + CH)), awb
 
 
+def front_text(kit, desc, y0):
+    """The class description on an arcane front (2026-11-30, in place of the class icon): left-aligned lines from y0 down.
+    The lines above the origin box share one left edge; a long text goes on beside the box, again with one left edge.
+    The right edge follows the inner border. A text that fits above the box when a little smaller ('tight') is made so,
+    instead of leaving a word or two beside the box; otherwise it shrinks until it fits. Returns (RGBA card image, font size)."""
+    T = FRONT_TEXT; size = T['size']; sc = ImageDraw.Draw(Image.new('RGBA', (1, 1))); words = desc.split()
+    def fit(font, lh, beside=True):
+        slots = []; y = y0
+        while y + lh <= T['bottom']: slots.append((y, y + size * 1.05 > 1880)); y += lh      # (top, beside the origin box?); the box's top line is at y = 1890
+        wide = [y for y, low in slots if not low]; low = [y for y, low in slots if low]
+        wl = 125 + (wide[-1] + lh - 1207) * 0.577 + T['pad'] if wide else 0
+        for k in range(len(low) + 1 if beside else 1):                                      # as few lines beside the box as the text needs
+            nl = 1102 + max(0.0, low[k - 1] + lh - 1906) * 0.567 + T['pad'] if k else 0
+            lines = []; j = 0
+            for y, left in [(y, wl) for y in wide] + [(y, nl) for y in low[:k]]:
+                right = 2656 - (y + lh - 1207) * 0.577 - T['pad']; cur = ''
+                while j < len(words):
+                    tt = (cur + ' ' + words[j]).strip()
+                    if sc.textlength(tt, font=font) <= right - left or not cur: cur = tt; j += 1
+                    else: break
+                if cur: lines.append((left, y, cur))
+            if j >= len(words): return lines
+        return None
+    lines = None
+    while size >= T['tight'] and lines is None:
+        font = load_font(kit, 'Lato-Regular.ttf', size); lines = fit(font, size * T['leading'], beside=False)
+        if lines is None: size -= 2
+    if lines is None: size = T['size']
+    while lines is None:
+        font = load_font(kit, 'Lato-Regular.ttf', size); lines = fit(font, size * T['leading'])
+        if lines is not None or size <= T['min']: break
+        size -= 2
+    if lines is None: raise SystemExit('front text does not fit at the smallest size: ' + desc)
+    cv = Image.new('RGBA', (CW, CH), T['fill'][:3] + (0,)); d = ImageDraw.Draw(cv)
+    for lft, yv, sx in lines: d.text((lft, yv), sx, font=font, fill=T['fill'])
+    return cv, size
+
+
 # ---------------------------------------------------------------- outline colour
 def base_colour(spec, art_rgb, frameshape, factor):
     """Difference-blend origins: the solid base under the outline texture, per channel, so that |below - base| lands on
@@ -225,22 +266,27 @@ def arcane(spec, kit, offs):
     side = spec['side']; folder = 'arcane/' + spec['origin']
     if not os.path.isdir(os.path.join(kit, folder)): folder = 'arcane/Fire'
     art = place_art(spec)
-    if side == 'front': art_b = progressive_blur(art)
+    desc = (spec.get('classDesc') or '').strip() if side == 'front' else ''     # a front with the class description: plate higher, text below
+    up = FRONT_UP if desc else 0; dx = round(up * 0.577)                        # the plate follows the slanted left border
+    if side == 'front': art_b = progressive_blur(art, y0=1500 - up)
     else: art_b = art
     img = np.asarray(art_b, np.float32) / 255
     band = layer(kit, 'shared', 'bandmask', offs)[..., 3:4]
     img = img * (1 - band) + (np.asarray(gblur(art, 110), np.float32) / 255) * band            # edge blur, outer 25% of the hex
     fs = layer(kit, 'shared', 'frameshape', offs)[..., 3]
     if side == 'front':
+        if desc:                                                                # dark behind the text: grows over the plate's height, then stays
+            ys = np.arange(CH, dtype=np.float32); sh = np.clip((ys - (1495 - up - 80)) / (286 + 80), 0, 1) * FRONT_TEXT['shade']
+            img = img * (1 - sh[:, None, None]) + (np.array(BACKING, np.float32) / 255) * sh[:, None, None]
         img = over(img, layer(kit, folder, 'borders', offs))
         img = blend(img, layer(kit, folder, 'rim', offs), 'hard_light')
         nm = name_mask(kit, spec['name'].upper()); w = nm.width + 316
-        pa = poly_alpha(plate_points(w), 255.85, 1495)[..., None]
+        pa = poly_alpha(plate_points(w), 255.85 - dx, 1495 - up)[..., None]
         img = img * (1 - pa * 0.82)                                                                   # under-shade, 82 % black
         # the name plate texture, stretched to this plate's width like Figma does, Difference blend
         pl = Image.open(os.path.join(kit, folder, 'plate.png')).convert('RGBA'); px, py = offs[folder]['plate']
         pl = pl.resize((max(1, round(w)), pl.height), Image.Resampling.BILINEAR)   # stretched with the plate, like the Figma gradient
-        P = paste_layer(pl, px, py); P[..., 3] = pa[..., 0] * (P[..., 3] > 0.02)
+        P = paste_layer(pl, px - dx, py - up); P[..., 3] = pa[..., 0] * (P[..., 3] > 0.02)
         img = blend(img, P, 'difference')
         img = over(img, layer(kit, folder, 'frame_under', offs))
         base, mode = base_colour(spec, art, fs, 0.4)
@@ -266,8 +312,9 @@ def arcane(spec, kit, offs):
     top(layer(kit, folder, 'origin_icon', offs))
     if side == 'front':
         n = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n.putalpha(nm)
-        top(paste_layer(n, 431, round(1638 - nm.height / 2)))
-        for i, c in enumerate([c for c in spec.get('classes', []) if c.get('icon')][:5]):
+        top(paste_layer(n, 431 - dx, round(1638 - up - nm.height / 2)))
+        if desc: ft, spec['_textSize'] = front_text(kit, desc, 1495 - up + 286 + FRONT_TEXT['gap']); top(f32(ft))
+        for i, c in enumerate([] if desc else [c for c in spec.get('classes', []) if c.get('icon')][:5]):
             top(paste_layer(contain(c['icon'], 300, white=True), 1290 + i * 290, 1940))
     else:
         top(paste_layer(txt, 0, 0))
@@ -317,7 +364,7 @@ def main():
     os.makedirs(os.path.dirname(spec['out']), exist_ok=True)
     tmp = spec['out'] + '.tmp.png'; im.save(tmp, compress_level=6); os.replace(tmp, spec['out'])
     if spec.get('preview'): im.resize((696, round(696 * CH / CW)), Image.Resampling.LANCZOS).save(spec['preview'], optimize=True)
-    print(json.dumps({'ok': True, 'out': spec['out']}))
+    print(json.dumps({'ok': True, 'out': spec['out'], **({'textSize': spec['_textSize']} if '_textSize' in spec else {})}))
 
 if __name__ == '__main__':
     main()

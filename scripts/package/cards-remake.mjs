@@ -75,8 +75,9 @@ async function audit() {
 					if (!same(runes(s.runes), runes(m.runes))) why.push('rune cost');
 					if ((s.awakenText || null) !== (m.awakenText || null)) why.push('awaken text');
 					if ((s.className || null) !== (m.className || null)) why.push('class name');
-					if ((s.classDesc || null) !== (m.classDesc || null)) why.push('class text');
 				}
+				// the class text is on the back and, since 2026-11-30, on the arcane front (in place of the class icon)
+				if ((side === 'back' || m.kit.template === 'arcane') && (s.classDesc || null) !== (m.classDesc || null)) why.push('class text');
 			}
 			if (why.length) differ.set(m.name, [...(differ.get(m.name) ?? []), `${side}: ${why.join(', ')}`]);
 		}

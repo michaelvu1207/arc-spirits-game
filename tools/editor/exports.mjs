@@ -70,7 +70,8 @@ async function hexInputs(m, side, mt) {
   const spec = { ...k, side, name: m.name, art: abs(m.art), transform: m.transform ?? null,
     classes: m.classes.map((c) => ({ name: c.name, icon: abs(c.icon), special: c.special })),
     runes: side === 'back' ? m.runes.map((g) => g.map(abs)) : [], awakenType: side === 'back' ? m.awakenType : null,
-    awakenText: side === 'back' ? m.awakenText : null, className: side === 'back' ? m.className : null, classDesc: side === 'back' ? m.classDesc : null };
+    awakenText: side === 'back' ? m.awakenText : null, className: side === 'back' ? m.className : null,
+    classDesc: side === 'back' || k.template === 'arcane' ? m.classDesc : null };   // an arcane front shows the class description too (2026-11-30)
   if (side === 'front') { delete spec.runes; }
   const files = [m.art, ...m.classes.map((c) => c.icon), ...(side === 'back' ? m.runes.flat() : [])].filter(Boolean);
   const key = createHash('sha1').update(JSON.stringify([HEXGEN_VERSION, spec, await Promise.all(files.map(mt))])).digest('hex').slice(0, 16);
