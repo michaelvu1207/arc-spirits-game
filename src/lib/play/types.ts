@@ -756,6 +756,12 @@ export interface PlayCatalogMonster {
 	 *  a deck and never used up. At the Arcane Abyss a player may take a copy into the monster hand
 	 *  instead of drawing from a deck. While the catalog has one, empty decks do not end the game. */
 	permanent?: boolean;
+	/** In its difficulty's pool at every player count (monsters_v2 `always_in_pool: true`; Michael,
+	 *  2026-11-30): with limited pools (monsterPools) these cards are dealt first and only the other
+	 *  places of the pool are a random pick. The four Difficulty 1 cards of 2 VP and an Arcane Abyss
+	 *  Summon, and the four Difficulty 2 cards of 4 VP, a Summon and a rune, are the whole pool of a
+	 *  2-player game; every further player adds two of the other cards. */
+	alwaysInPool?: boolean;
 }
 
 /** A class trait carried into the engine, with its breakpoint effect schema intact. */

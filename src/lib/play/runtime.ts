@@ -1357,18 +1357,25 @@ export function monsterPoolSize(
 	return row && Number.isFinite(size) && size >= 0 ? Math.floor(size) : null;
 }
 
-/** The shuffled deck cut to the pool sizes: the first `size` cards of each difficulty. */
-function limitMonsterPools<T extends { difficulty?: number }>(
+/** The shuffled deck cut to the pool sizes. A card in `always` (PlayCatalogMonster.alwaysInPool) is
+ *  in its pool at every player count; the other places of a pool go to the first cards of that
+ *  difficulty in the shuffled order. The deck keeps its shuffled order. */
+function limitMonsterPools<T extends { id?: string; difficulty?: number }>(
 	deck: T[],
 	pools: MonsterPoolRow[] | undefined,
-	players: number
+	players: number,
+	always: ReadonlySet<string> = new Set()
 ): T[] {
 	if (!pools?.length) return deck;
+	const isAlways = (card: T) => card.id !== undefined && always.has(card.id);
 	const taken: Record<number, number> = {};
+	for (const card of deck) {
+		if (isAlways(card)) taken[card.difficulty ?? 1] = (taken[card.difficulty ?? 1] ?? 0) + 1;
+	}
 	return deck.filter((card) => {
 		const d = (card.difficulty ?? 1) as 1 | 2 | 3;
 		const size = monsterPoolSize(pools, players, d);
-		if (size === null) return true;
+		if (size === null || isAlways(card)) return true;
 		taken[d] = (taken[d] ?? 0) + 1;
 		return taken[d] <= size;
 	});
@@ -1783,8 +1790,13 @@ function reduceCommand(
 			);
 			// Limited pools (catalog.monsterPools): keep the first N cards of each difficulty in the
 			// shuffled order — a seeded random subset that draws no extra RNG, so a catalog without
-			// pools deals exactly as before.
-			const dealt = limitMonsterPools(monsterDeck, catalog.monsterPools, occupiedSeats.length);
+			// pools deals exactly as before. Cards marked alwaysInPool take their places first.
+			const dealt = limitMonsterPools(
+				monsterDeck,
+				catalog.monsterPools,
+				occupiedSeats.length,
+				new Set((catalog.monsters ?? []).filter((monster) => monster.alwaysInPool).map((monster) => monster.id))
+			);
 			state.bags.monsters = { count: dealt.length, contents: dealt };
 			state.monsterDecks = buildMonsterDecks(catalog, dealt);
 			const permanent = permanentMonsterOf(catalog);

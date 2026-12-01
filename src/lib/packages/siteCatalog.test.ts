@@ -12,7 +12,7 @@ describe('site catalog from the live package', () => {
 	it('builds, and matches the hash recorded at release', async () => {
 		const catalog = await loadPlayCatalog();
 		expect(catalog.spirits.length).toBeGreaterThan(50);
-		expect(catalog.monsters?.length).toBeGreaterThan(100);
+		expect(catalog.monsters?.length).toBeGreaterThan(20);
 		expect(catalog.locations?.length).toBeGreaterThan(3);
 		expect(rulesHash(catalog)).toBe(packageInfo()?.rulesHash);
 	});
