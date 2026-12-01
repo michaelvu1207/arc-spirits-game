@@ -28,17 +28,17 @@
    <clipPath id="b5"><rect x="-100" y="404" width="712" height="36"/></clipPath>
    <clipPath id="b6"><rect x="-100" y="440" width="712" height="72"/></clipPath>
   </defs>
-  <g transform="translate(256 256) scale(.84) translate(-256 -256)">
-    <g clip-path="url(#b1)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(-37.4 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(64.6 0)"/></g>
-    <g clip-path="url(#b3)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(44 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(-76 0)"/></g>
-    <g clip-path="url(#b5)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(-26.4 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(45.6 0)"/></g>
+  <g>
+    <g clip-path="url(#b1)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(-24 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(27.6 0)"/></g>
+    <g clip-path="url(#b3)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(24 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(-27.6 0)"/></g>
+    <g clip-path="url(#b5)"><use xlink:href="#shape" fill="#ff2e4d" transform="translate(-18 0)"/><use xlink:href="#shape" fill="#9d4edd" transform="translate(20.7 0)"/></g>
     <g clip-path="url(#b0)"><use xlink:href="#die" transform="translate(0 0)"/></g>
-    <g clip-path="url(#b1)"><use xlink:href="#die" transform="translate(34 0)"/></g>
+    <g clip-path="url(#b1)"><use xlink:href="#die" transform="translate(24 0)"/></g>
     <g clip-path="url(#b2)"><use xlink:href="#die" transform="translate(0 0)"/></g>
-    <g clip-path="url(#b3)"><use xlink:href="#die" transform="translate(-40 0)"/></g>
+    <g clip-path="url(#b3)"><use xlink:href="#die" transform="translate(-24 0)"/></g>
     <g clip-path="url(#b4)"><use xlink:href="#die" transform="translate(0 0)"/></g>
-    <g clip-path="url(#b5)"><use xlink:href="#die" transform="translate(24 0)"/></g>
+    <g clip-path="url(#b5)"><use xlink:href="#die" transform="translate(18 0)"/></g>
     <g clip-path="url(#b6)"><use xlink:href="#die" transform="translate(0 0)"/></g>
-    <rect x="-44" y="196" width="96" height="16" fill="#ff2e4d"/><rect x="470" y="232" width="84" height="14" fill="#9d4edd"/><rect x="452" y="64" width="70" height="12" fill="#ff4fd0"/><rect x="-30" y="448" width="110" height="12" fill="#9d4edd"/>
+    <rect x="0" y="196" width="56" height="14" fill="#ff2e4d"/><rect x="462" y="232" width="50" height="14" fill="#9d4edd"/><rect x="430" y="6" width="70" height="12" fill="#ff4fd0"/><rect x="6" y="494" width="110" height="12" fill="#9d4edd"/>
   </g>
 </svg>

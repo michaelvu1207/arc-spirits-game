@@ -1,13 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
   <title>Flip a Barrier (take damage)</title>
-  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets in three tones, like the origin icons. Run make_inline_icons.py after editing. -->
+  <!-- Inline icon for the printed class text (hex_generate.py). Flat facets like the origin icons; the broken part is glitched in the colours of the Arcane die (black, purple, pink, red). Run make_inline_icons.py after editing. -->
+  <defs>
+   <g id="h">
+    <g transform="translate(14 10)"><polygon points="256,128 320,56 400,56 472,136 472,232 256,472 224,352 288,272 216,208" fill="#4a0f7a"/><polygon points="320,56 400,56 472,136 372,150 256,128" fill="#9d4edd"/><polygon points="472,232 256,472 300,330 400,250" fill="#2b0a45"/></g>
+   </g>
+   <g id="hs"><g transform="translate(14 10)"><polygon points="256,128 320,56 400,56 472,136 472,232 256,472 224,352 288,272 216,208"/></g></g>
+   <clipPath id="b0"><rect x="-100" y="0" width="712" height="120"/></clipPath>
+   <clipPath id="b1"><rect x="-100" y="120" width="712" height="44"/></clipPath>
+   <clipPath id="b2"><rect x="-100" y="164" width="712" height="106"/></clipPath>
+   <clipPath id="b3"><rect x="-100" y="270" width="712" height="38"/></clipPath>
+   <clipPath id="b4"><rect x="-100" y="308" width="712" height="64"/></clipPath>
+   <clipPath id="b5"><rect x="-100" y="372" width="712" height="32"/></clipPath>
+   <clipPath id="b6"><rect x="-100" y="404" width="712" height="108"/></clipPath>
+  </defs>
   <g transform="translate(-14 0)">
     <polygon points="256,128 192,56 112,56 40,136 40,232 256,472 224,352 288,272 216,208" fill="#f3f0ff"/>
     <polygon points="40,136 112,56 192,56 256,128 150,140" fill="#ffffff"/>
     <polygon points="40,232 256,472 224,352 120,250" fill="#c9bdec"/>
   </g>
-  <g transform="translate(14 10)">
-    <polygon points="256,128 320,56 400,56 472,136 472,232 256,472 224,352 288,272 216,208" fill="#8f1a6b"/>
-    <polygon points="320,56 400,56 472,136 372,150 256,128" fill="#e0389a"/>
-  </g>
+  <g clip-path="url(#b1)"><use xlink:href="#hs" fill="#ff2e4d" transform="translate(-22 0)"/><use xlink:href="#hs" fill="#9d4edd" transform="translate(25.3 0)"/></g>
+  <g clip-path="url(#b3)"><use xlink:href="#hs" fill="#ff2e4d" transform="translate(24 0)"/><use xlink:href="#hs" fill="#9d4edd" transform="translate(-27.6 0)"/></g>
+  <g clip-path="url(#b5)"><use xlink:href="#hs" fill="#ff2e4d" transform="translate(-16 0)"/><use xlink:href="#hs" fill="#9d4edd" transform="translate(18.4 0)"/></g>
+  <g clip-path="url(#b0)"><use xlink:href="#h" transform="translate(0 0)"/></g>
+  <g clip-path="url(#b1)"><use xlink:href="#h" transform="translate(22 0)"/></g>
+  <g clip-path="url(#b2)"><use xlink:href="#h" transform="translate(0 0)"/></g>
+  <g clip-path="url(#b3)"><use xlink:href="#h" transform="translate(-24 0)"/></g>
+  <g clip-path="url(#b4)"><use xlink:href="#h" transform="translate(0 0)"/></g>
+  <g clip-path="url(#b5)"><use xlink:href="#h" transform="translate(16 0)"/></g>
+  <g clip-path="url(#b6)"><use xlink:href="#h" transform="translate(0 0)"/></g>
+  <rect x="456" y="286" width="56" height="12" fill="#ff2e4d"/><rect x="400" y="24" width="80" height="10" fill="#ff4fd0"/>
 </svg>
