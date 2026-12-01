@@ -27,7 +27,7 @@ OX, OY = 110, 298            # card origin inside the old 3000 x 3000 PSD canvas
 BACKING = (26, 26, 26)
 BLUR_K = 0.5                 # Figma blur radius -> gaussian sigma
 DIFF_TARGET = {'Fire': (180, 41, 41), 'Mountain': (150, 155, 165), 'Water': (45, 110, 200)}   # Difference-blend origins
-FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 26), 'Eclipse': (58, 34, 92)}  # Normal-blend origins
+FIXED_BASE = {'Forest': (116, 138, 56), 'Sun': (242, 184, 28), 'Moon': (16, 16, 26), 'Eclipse': (58, 34, 92), 'Heroes': (190, 208, 232)}  # Normal-blend origins; Heroes = the silver / pale blue of the old hero frame's rim (Michael, 1 December 2026: heroes "styled like the arcane spirits")
 NAME_STYLE = {'left': 656.409066055798, 'baseline': 2072.4574923083997, 'visual_pt': 181.87399314424766}
 NAME_COLOUR = (242, 242, 242)
 HEX_INCHES = 2.54            # printed width of a hex, point to point (print-hex-spirits/README.md)
@@ -445,7 +445,7 @@ def name_flourish(width):
     return _glow(im.resize((width, H), Image.Resampling.LANCZOS), 6, 0.5), LINE
 
 # ---------------------------------------------------------------- the soft frame (a variation, spec "frame": "soft")
-SOFT_TINT = {'Fire': (214, 44, 52), 'Forest': (96, 158, 52), 'Mountain': (150, 162, 184), 'Water': (36, 116, 226), 'Sun': (246, 178, 22), 'Moon': (92, 64, 190), 'Eclipse': (120, 60, 170)}
+SOFT_TINT = {'Fire': (214, 44, 52), 'Forest': (96, 158, 52), 'Mountain': (150, 162, 184), 'Water': (36, 116, 226), 'Sun': (246, 178, 22), 'Moon': (92, 64, 190), 'Eclipse': (120, 60, 170), 'Heroes': (170, 192, 224)}
 SOFT_RING = 50               # the ring's width (the standard frame's is about 135)
 def soft_frame(img, art, rim, origin):
     """The quieter frame (Michael, 2026-12-01: keep the original shape and the origin's cut-out, but minimal, less loud and

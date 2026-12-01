@@ -54,12 +54,13 @@ const iconFile = async (dir, name) => {
 //   gen-<side>.png    the card made by the generator (used once something changed)
 //   hexgen.json       { front: key, back: key } - the input keys the gen files were made from
 // The Figma export is only shown until the generator has made the card (the generator always uses the current data).
-const HEXGEN_VERSION = 17;   // 17 = rule numbers on the trigger labels; 16 = the new rune icons in the class text (15 is taken by the branch hero-arcane-kit); 14 = the Cultivate and Rest labels carry the location icon; 2 to 13 (1 December 2026): icons in the class text, body text 8 pt, one Barrier icon, trigger labels, title = spirit name, no class icon on an arcane back; 13 = titles never shrink
+const HEXGEN_VERSION = 18;   // 18 = the heroes are made on the arcane kit (colour set Heroes, no origin corner, lower half darkened on the front); 17 = rule numbers on the trigger labels; 16 = the new rune icons in the class text; 14 = the Cultivate and Rest labels carry the location icon; 2 to 13 (1 December 2026): icons in the class text, body text 8 pt, one Barrier icon, trigger labels, title = spirit name, no class icon on an arcane back; 13 = titles never shrink
 const KIT = join(ROOT, 'references/hex_template');
 const LAND = ['Fire', 'Forest', 'Mountain', 'Water'];
-/** Which template and which origin look a spirit uses (null = heroes, old frame). */
+/** Which template and which origin look a spirit uses. The heroes (no origin) use the arcane kit in the colour set Heroes
+ * (Michael, 1 December 2026: "they should have the same format as arcane abyss spirits", "the front side should be styled like the arcane spirits as well"). */
 function hexKit(m) {
-  if (!m.origin) return null;
+  if (!m.origin) return { template: 'arcane', origin: 'Heroes' };
   const origin = [...LAND, 'Sun', 'Moon'].includes(m.origin) ? m.origin : m.tier === 'royal_family' || m.subfolder === 'standalone' ? 'Eclipse' : m.subfolder === 'void' ? 'Moon' : 'Sun'; // Sun and Moon are origins of their own since 2026-11-11
   return { template: LAND.includes(m.origin) && m.cost < 7 ? 'non-arcane' : 'arcane', origin };
 }
@@ -304,7 +305,7 @@ export const routes = {
       if (existsSync(join(ROOT, folder))) for (const sub of ['', 'character design', 'portraits']) { const d = join(ROOT, folder, sub); if (existsSync(d)) for (const f of await imagesIn(d)) if (!/^(current|guide)\./.test(f)) images.push(sub ? `${sub}/${f}` : f); }
       const spiritPins = pins.filter((p) => p.startsWith(folder + '/')).map((p) => p.slice(folder.length + 1)).filter((p) => images.includes(p));
       const chosen = settings['hex-spirit']?.[name]?.art;
-      const art = chosen && images.includes(chosen) ? chosen : spiritPins.at(-1) ?? null;
+      const art = chosen && images.includes(chosen) ? chosen : spiritPins.at(-1) ?? (origin === null && existsSync(join(ROOT, folder, 'current.png')) ? 'current.png' : null); // a hero's art is its current.png unless one is pinned
       const special = cls.find((c) => c.is_special || c.class_type === 'special' || c.class_type === 'human');
       const classDesc = special ? (special.effect_schema ?? []).flatMap((b) => (b.effects ?? []).map((e) => e.description)).filter(Boolean).join(' ') || special.description || '' : '';
       const sub = place.tiers?.subfolders?.[name] ?? (cls.some((c) => c.id === ARCANE) ? 'florest' : place.tiers?.land_subfolder?.[origin] ?? null);
@@ -332,10 +333,10 @@ export const routes = {
     // finalKey changes when a base, the icons, the awaken data or the icon placement changes; then the page draws and saves again.
     // Arcane and non-arcane spirits are made in Figma (file ARC SPIRITS DESIGN (LATEST), page Hex Spirits): their exported cards
     // are references/hex_bases/<Name>/figma-<side>.png (+ preview) and are the finished hexes; the old frame is not used for them.
-    // Only the heroes (no Figma export) still use the old frame + icon placer below.
+    // The old frame + icon placer below is no longer used by any spirit (the heroes moved to the arcane kit, 1 December 2026).
     for (const m of out) {
       const dir = join(ROOT, 'references/hex_bases', clean(m.name)), mt = async (f) => (await stat(join(ROOT, f)).catch(() => null))?.mtimeMs ?? 0;
-      if (hexKit(m)) { // every spirit with an origin uses the Figma design (heroes keep the old frame)
+      if (hexKit(m)) { // every spirit uses the Figma design (the heroes too since 1 December 2026, colour set Heroes); the old frame below is kept for reference
         await hexState(m, dir, mt);
         continue;
       }
