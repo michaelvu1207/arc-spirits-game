@@ -1,0 +1,80 @@
+/*
+ * Scene layout: the few layout classes that several pieces of the centre stage share.
+ *
+ * MainStage picks which piece owns the stage (the awakening offers, a forced discard, the
+ * augment placement, a row of ability cards …). Each piece is its own component, but they
+ * stand on the same frame, and that frame is here so it is written once:
+ *
+ *   scene-flow       a centred column of things (a prompt, a board, a commit bar)
+ *   scene-panel      the same, narrower, for one list with a commit bar under it
+ *   scene-prompt     the sentence that says what is asked
+ *   board-decision   a scene-flow that fills the stage because it holds the player's hex
+ *                    board (MainStage keeps the title pinned on top for it)
+ *
+ * These are plain classes (not scoped to a component), loaded by MainStage. A component adds
+ * its own class next to one of them for what is special about it; its scoped rule wins.
+ */
+
+.scene-flow {
+	box-sizing: border-box;
+	width: min(1120px, 100%);
+	min-height: 1px;
+	max-height: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(0.8rem, 2.1vh, 1.35rem);
+	padding: clamp(0.25rem, 1.4vh, 0.9rem) clamp(0.25rem, 2vw, 1rem);
+	text-align: center;
+}
+.scene-panel {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(0.65rem, 1.7vh, 1rem);
+	width: min(860px, 100%);
+	min-height: 1px;
+	max-height: 100%;
+	text-align: center;
+}
+.board-decision {
+	width: min(720px, 100%);
+	height: 100%;
+	justify-content: center;
+	gap: clamp(0.55rem, 1.6vh, 0.9rem);
+}
+.scene-prompt {
+	margin: 0;
+	max-width: 46rem;
+	font-size: clamp(0.98rem, 1.6vw, 1.35rem);
+	line-height: 1.35;
+	color: #fff;
+	text-wrap: balance;
+	text-shadow:
+		0 0 16px color-mix(in srgb, var(--brand-violet, #5a2bff) 62%, transparent),
+		0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 600px) {
+	.scene-panel {
+		max-width: min(860px, 94vw);
+	}
+}
+/* A phone on its side: the hex board must keep its room, so the words around it shrink. */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+	.board-decision {
+		gap: 0.3rem;
+	}
+	.board-decision .scene-prompt {
+		font-size: 0.82rem;
+		line-height: 1.2;
+	}
+}
+@media (orientation: landscape) and (max-height: 520px) {
+	.scene-flow {
+		gap: 0.45rem;
+	}
+}

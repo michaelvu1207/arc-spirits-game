@@ -1,6 +1,18 @@
 <script lang="ts">
+	/**
+	 * The game board: the whole /play screen of a running game.
+	 *
+	 * It holds what belongs to the screen as a whole: which player is looked at, what is being
+	 * sent to the server, the walk from navigation into a realm (reveal, dive, splat), who owns
+	 * the centre (stagePriority.ts), and when a step is passed for the player. What is DRAWN is
+	 * in the pieces around it: BoardTopBar, PhaseRail, and inside BoardFrame's three columns
+	 * the SeatColumn, MainStage (or a player's CompositionStage) with PassTurn under it, and
+	 * the Leaderboard; then the overlays of a moment
+	 * (RealmEnter, DestinationReveal, GameStartCutscene). Listening-only logic sits beside it:
+	 * boardSounds.svelte.ts, sceneInput.ts, locationContent.ts, ../hud/infoContext.ts.
+	 */
 	import { onDestroy } from 'svelte';
-	import { showsAugmentPlacement, stageMoment } from '../stage/stagePriority';
+	import { stageMoment } from '../stage/stagePriority';
 	import { browser, dev } from '$app/environment';
 	import { sendPlayCommand, applyOptimistic, getPlayState, postPlayJson } from '$lib/stores/playStore.svelte';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -12,9 +24,8 @@
 		SeatColor,
 		SpectatorProjection
 	} from '$lib/play/types';
-	import { GAME_PHASES, RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
-	import { PHASE_LABELS } from '$lib/play/viewV2';
-	import { battleActionsOf, buildLocationInteractions, isAbyssSummonRow, monsterDrawsLeft } from '$lib/play/locationInteractions';
+	import { RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
+	import { battleActionsOf } from '$lib/play/locationInteractions';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
 	import type { NavigationPowerId } from '$lib/play/navigationPowers';
@@ -23,33 +34,27 @@
 		navigationPowerChoice,
 		type NavigationPowerFlow
 	} from '$lib/play/navigationPowerView';
-	import HeldPowers from '../seat/HeldPowers.svelte';
+	import SeatColumn from '../seat/SeatColumn.svelte';
 	import NavigationPowerStage from '../stage/NavigationPowerStage.svelte';
-	import {
-		LOCATION_ACCENT,
-		getLocationConfig,
-		splatFor,
-		worldMusicFor,
-		combatMusicFor,
-		NAVIGATION_MUSIC,
-		CLEANUP_MUSIC
-	} from '$lib/play/locations';
+	import { LOCATION_ACCENT, splatFor } from '$lib/play/locations';
 	import { fixedGainLabel, spiritImageMap, playerRing, storageUrl } from '../helpers';
-	import RoundBanner from './RoundBanner.svelte';
-	import PhaseBar from './PhaseBar.svelte';
-	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
+	import BoardTopBar from './BoardTopBar.svelte';
+	import PhaseRail from './PhaseRail.svelte';
+	import PassTurn from './PassTurn.svelte';
+	import BoardFrame from './BoardFrame.svelte';
+	import RealmEnter, { measurePortal, type PortalGeometry } from './RealmEnter.svelte';
+	import { watchBoardSounds, watchSceneMusic } from './boardSounds.svelte';
+	import { sceneInputSurface } from './sceneInput';
+	import { locationHasContent } from './locationContent';
 	import InfoLegend from '../hud/InfoLegend.svelte';
-	import type { InfoContextKey } from '../hud/InfoLegend.svelte';
+	import { infoContextFor } from '../hud/infoContext';
 	import Leaderboard from '../hud/Leaderboard.svelte';
-	import TraitTracker from '../seat/TraitTracker.svelte';
-	import MatSlots from '../seat/MatSlots.svelte';
 	import type { NavigationSceneControls } from './navigationSceneControls';
 	import MainStage, { type ActiveAction } from './MainStage.svelte';
 	import CompositionStage from '../seat/CompositionStage.svelte';
 	import DestinationReveal from '../stage/DestinationReveal.svelte';
 	import GameStartCutscene from '../stage/GameStartCutscene.svelte';
 	import SplatBackground from '../shell/SplatBackground.svelte';
-	import SplatQualityControl from '../shell/SplatQualityControl.svelte';
 	import { prefersReducedData } from '$lib/play/dataSaver';
 	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
 	import { pulseHaptic } from '$lib/stores/accessibilitySettings.svelte';
@@ -59,16 +64,10 @@
 	import PostGameView from '../hud/PostGameView.svelte';
 	import GuidedCoach from '../hud/GuidedCoach.svelte';
 	import GameChat from '../hud/GameChat.svelte';
-	import {
-		setMusic,
-		stopMusic,
-		playSfx,
-		toggleAudioMuted,
-		getGameAudio
-	} from '$lib/stores/gameAudio.svelte';
+	import { stopMusic, playSfx } from '$lib/stores/gameAudio.svelte';
 
-	const audioState = getGameAudio();
 	const playState = getPlayState();
+
 
 	interface Member {
 		id: string | null;
@@ -87,12 +86,6 @@
 	}
 
 	let { room, member, assets, onCopyGameLink = null }: Props = $props();
-	/** null: not tried; then whether the last copy worked (the menu item says so for a moment). */
-	let gameLinkCopied = $state<boolean | null>(null);
-	async function copyGameLink() {
-		gameLinkCopied = (await onCopyGameLink?.()) ?? false;
-		setTimeout(() => (gameLinkCopied = null), 2500);
-	}
 	const e2eMode = browser && new URLSearchParams(window.location.search).has('e2e');
 	const forceStartCutscene =
 		browser && new URLSearchParams(window.location.search).has('showStartCutscene');
@@ -158,7 +151,7 @@
 		// On mobile the three columns are full-width swipe pages; the composition fills
 		// the Stage page (the middle one). Tapping a player on the Leaderboard page
 		// auto-swipes to the Stage so their board is actually visible.
-		if (viewedSeat) goToPage(STAGE_PAGE);
+		if (viewedSeat) frame?.showStage();
 	}
 
 	// Drop back to the action grid whenever we leave the Location phase.
@@ -308,31 +301,15 @@
 	let enteredRealm = $state<string | null>(null);
 	let enterTimer: ReturnType<typeof setTimeout> | null = null;
 	// ── Portal-dive geometry ───────────────────────────────────────────────────
-	// The realm-enter dive grows a world-filled circle from the navigator's centre (where
-	// the "Going to" circle sits) out past the screen edges, so the picked world engulfs
-	// the view — "jumping into the hole". Captured the instant the enter beat begins (the
-	// stage cell is still mounted under the reveal overlay) so the portal opens from the
-	// right spot with no first-frame jump from a stale origin.
+	// The realm-enter dive (RealmEnter) grows a world-filled circle from the navigator's centre
+	// out past the screen edges. Its origin is measured from the stage cell the instant the
+	// enter beat begins (the cell is still mounted under the reveal overlay).
 	let stageCellEl = $state<HTMLDivElement | null>(null);
-	let portal = $state({ cx: 0, cy: 0, hole0: 0, coverR: 0 });
-	function measurePortal() {
-		const vw = window.innerWidth;
-		const vh = window.innerHeight;
-		// Fall back to the viewport centre if the stage cell isn't measurable yet, so the
-		// dive always blooms from a sane origin instead of a zero-radius (all-dark) window.
-		const r = stageCellEl?.getBoundingClientRect();
-		const cx = r ? r.left + r.width / 2 : vw / 2;
-		const cy = r ? r.top + r.height / 2 : vh / 2;
-		// Start ≈ the confirm circle's disc; grow until the circle clears the farthest
-		// viewport corner (so it fully covers the screen before handing off to the realm).
-		const span = r ? Math.min(r.width, r.height) : Math.min(vw, vh);
-		const hole0 = Math.max(70, span * 0.28);
-		const coverR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 12;
-		portal = { cx, cy, hole0, coverR };
-	}
+	let portal = $state<PortalGeometry>({ cx: 0, cy: 0, hole0: 0, coverR: 0 });
+
 
 	// ── Backdrop world continuity ─────────────────────────────────────────────
-	// The full-screen splat follows the MUSIC-continuity rule (see lastVisitedWorldMusic):
+	// The full-screen splat follows the MUSIC-continuity rule (see watchSceneMusic in boardSounds.svelte.ts):
 	// it shows the world the local player is engaged with and only CHANGES when they lock a
 	// NEW destination. So it never snaps back to the neutral wallpaper when the navigation
 	// phase re-opens between rounds, and backing out of a pick ("Change selection") leaves
@@ -388,44 +365,15 @@
 						: 'browse'
 	);
 
-	// ── Scene music ────────────────────────────────────────────────────────
-	// Per-location ambience (location/interaction phase) and combat themes
-	// (encounter phase, or a monster fight inside the location phase). The track
-	// maps are the single source of truth in locations.ts (worldMusicFor /
-	// combatMusicFor).
-	//
-	// Music continuity: a world's ambient theme keeps playing once you've VISITED
-	// that location — across the following cleanup and back through the navigation
-	// phase — until you step into your NEXT location. (Visit Mountain Region and its
-	// music plays until you next commit to a world.) Before any location is visited
-	// (round 1) we fall back to the navigation / cleanup scene themes.
-	let lastVisitedWorldMusic = $state<string | null>(null);
-	$effect(() => {
-		if (inRealm && activeDestination) {
-			// Recorded the moment the local player is inside their committed realm.
-			lastVisitedWorldMusic = worldMusicFor(activeDestination);
-		} else if (room.status !== 'active') {
-			lastVisitedWorldMusic = null; // reset on game end / leave
-		}
-	});
-	const sceneMusic = $derived.by<string | null>(() => {
-		if (room.status !== 'active') return null;
-		const dest = focusDestination as NavigationDestination | null;
-		if (room.phase === 'navigation') return lastVisitedWorldMusic ?? NAVIGATION_MUSIC;
-		if (room.phase === 'benefits' || room.phase === 'awakening' || room.phase === 'cleanup')
-			return lastVisitedWorldMusic ?? CLEANUP_MUSIC;
-		if (room.phase === 'encounter') return combatMusicFor(dest);
-		if (room.phase === 'location')
-			return activeAction === 'combat' ? combatMusicFor(dest) : worldMusicFor(dest);
-		return null;
-	});
-	$effect(() => {
-		setMusic(sceneMusic);
-	});
+	// ── Scene music (boardSounds.svelte.ts) ─────────────────────────────────────
+	watchSceneMusic(() => ({
+		room,
+		inRealm,
+		activeDestination,
+		focusDestination: focusDestination as NavigationDestination | null,
+		inCombat: activeAction === 'combat'
+	}));
 
-	// ── State-change sound effects ───────────────────────────────────────────
-	// Guards seed sentinels (no top-level reactive read) and prime on the first
-	// active frame so nothing fires spuriously on mount.
 	// ── Game-start cutscene ──────────────────────────────────────────────────
 	// A one-shot "here are your spirits — good luck" overlay shown once per game,
 	// to seated players, the first time navigation opens (round 1). Gated on gameId
@@ -487,75 +435,19 @@
 		})
 	);
 
-	let prevPhase = '';
-	let prevRound = -1;
-	let prevReveal = false;
-	let prevVp = -1;
-	let prevError: string | null = null;
-	$effect(() => {
-		if (room.status !== 'active') return;
-		if (prevRound < 0) {
-			prevRound = room.round;
-			prevPhase = room.phase;
-			prevReveal = room.revealedDestinations;
-			prevVp = myPlayer?.victoryPoints ?? 0;
-			return;
-		}
-		if (room.round !== prevRound) {
-			prevRound = room.round;
-			prevPhase = room.phase;
-			playSfx('round-start');
-		} else if (room.phase !== prevPhase) {
-			prevPhase = room.phase;
-			playSfx('phase-advance');
-		}
-		if (room.revealedDestinations && !prevReveal) {
-			playSfx('nav-reveal');
-			// Freeze occupancy at the reveal instant, then start the reveal → enter beat.
-			// JSON clone, not structuredClone: `room` is a Svelte reactive proxy and
-			// structuredClone throws DataCloneError on it. locationOccupancy is plain
+	// ── State-change sound effects (boardSounds.svelte.ts) ──────────────────────
+	watchBoardSounds(
+		() => ({ room, myPlayer, actionError }),
+		() => {
+			// Destinations were just revealed: freeze occupancy at this instant, then start the
+			// reveal → enter beat. JSON clone, not structuredClone: `room` is a Svelte reactive
+			// proxy and structuredClone throws DataCloneError on it. locationOccupancy is plain
 			// JSON-safe data (seat→destination map), so a JSON round-trip is a safe freeze.
 			revealOccupancy = JSON.parse(JSON.stringify(room.locationOccupancy ?? {}));
 			revealSeq = e2eMode ? 'idle' : 'reveal';
 		}
-		prevReveal = room.revealedDestinations;
-		const vp = myPlayer?.victoryPoints ?? 0;
-		if (vp > prevVp) playSfx('vp-gain');
-		prevVp = vp;
-	});
-	$effect(() => {
-		if (actionError && actionError !== prevError) playSfx('error');
-		prevError = actionError;
-	});
-	let prevStatus = -1;
-	let prevBarrier = -1;
-	let announcedWin = false;
-	$effect(() => {
-		if (room.status === 'finished') {
-			if (!announcedWin) {
-				announcedWin = true;
-				playSfx('victory');
-			}
-			return;
-		}
-		announcedWin = false;
-		if (room.status !== 'active') return;
-		const st = myPlayer?.statusLevel ?? 0;
-		const bar = myPlayer?.barrier ?? 0;
-		if (prevStatus < 0) {
-			prevStatus = st;
-			prevBarrier = bar;
-			return;
-		}
-		if (st !== prevStatus) {
-			prevStatus = st;
-			playSfx('status-change');
-		}
-		if (bar !== prevBarrier) {
-			prevBarrier = bar;
-			playSfx('potential-change');
-		}
-	});
+	);
+
 
 	// ── "Entering the realm" flourish (stage 'enter' of the choreography) ───────
 	// A one-shot iris + title beat that masks the reveal→HUD swap behind the dolly-in.
@@ -570,7 +462,7 @@
 	// the location auto-pass gate (shouldAutoPassLocation is keyed on revealSeq==='idle').
 	function beginEnterStage() {
 		enteredRealm = activeDestination;
-		measurePortal(); // capture the dive origin before the overlay renders
+		portal = measurePortal(stageCellEl); // capture the dive origin before the overlay renders
 		revealSeq = 'enter';
 		playSfx('realm-enter');
 		if (enterTimer) clearTimeout(enterTimer);
@@ -624,7 +516,6 @@
 	// above this surface and keep normal pointer behavior, while transparent HUD gaps
 	// fall through to this shared input layer.
 	let navSceneControls = $state<NavigationSceneControls | null>(null);
-	let scenePointerId: number | null = null;
 	const sceneInputActive = $derived(
 		navView === 'browse' &&
 			navOpen &&
@@ -636,125 +527,20 @@
 			!bagOpen &&
 			!showStartCutscene
 	);
+	/** What the full-screen pointer surface reads on each event (sceneInput.ts). */
+	const readSceneInput = () => ({ active: sceneInputActive, controls: navSceneControls });
 
-	function resetScenePointer() {
-		scenePointerId = null;
-	}
-
-	function beginScenePointer(event: PointerEvent) {
-		if (!sceneInputActive || !navSceneControls) return;
-		if (event.pointerType === 'mouse' && event.button !== 0) return;
-		scenePointerId = event.pointerId;
-		try {
-			(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-		} catch {
-			// Some WebKit paths reject capture from an ancestor; move/up still arrive via capture listeners.
-		}
-		navSceneControls.beginDrag(event.clientX, event.clientY);
-		event.preventDefault();
-		event.stopPropagation();
-	}
-
-	function moveScenePointer(event: PointerEvent) {
-		if (scenePointerId !== event.pointerId || !navSceneControls) return;
-		navSceneControls.moveDrag(event.clientX, event.clientY);
-		event.preventDefault();
-		event.stopPropagation();
-	}
-
-	function endScenePointer(event: PointerEvent) {
-		if (scenePointerId !== event.pointerId) return;
-		navSceneControls?.endDrag(event.clientX, event.clientY);
-		try {
-			(event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-		} catch {
-			// Matching the guarded capture path above.
-		}
-		resetScenePointer();
-		event.preventDefault();
-		event.stopPropagation();
-	}
-
-	function cancelScenePointer(event: PointerEvent) {
-		if (scenePointerId !== event.pointerId) return;
-		navSceneControls?.endDrag();
-		try {
-			(event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-		} catch {
-			// Matching the guarded capture path above.
-		}
-		resetScenePointer();
-		event.preventDefault();
-		event.stopPropagation();
-	}
-
-	function sceneInputSurface(node: HTMLElement) {
-		node.addEventListener('pointerdown', beginScenePointer);
-		node.addEventListener('pointermove', moveScenePointer);
-		node.addEventListener('pointerup', endScenePointer);
-		node.addEventListener('pointercancel', cancelScenePointer);
-		return {
-			destroy() {
-				node.removeEventListener('pointerdown', beginScenePointer);
-				node.removeEventListener('pointermove', moveScenePointer);
-				node.removeEventListener('pointerup', endScenePointer);
-				node.removeEventListener('pointercancel', cancelScenePointer);
-			}
-		};
-	}
-
-	// ── Mobile pager ──────────────────────────────────────────────────────────
-	// On a vertical phone the three columns (trait list · stage · leaderboard)
-	// become full-width horizontal swipe pages under the pinned nav bar. Desktop
-	// renders them as a 3-track grid and ignores all of this. The pattern mirrors
-	// the proven nav carousel in SpiritWorldBoard: definite sizing, min-width:0,
-	// scroll-snap, and a rAF-throttled scroll handler tracking the active page.
-	const TRAITS_PAGE = 0;
-	const STAGE_PAGE = 1;
-	const LEADER_PAGE = 2;
-	let isMobile = $state(false);
-	let pagerEl = $state<HTMLDivElement | null>(null);
-	let activePage = $state(STAGE_PAGE);
-	let didInitPager = false;
-	let pagerRaf = 0;
-
+	// ── The three columns (BoardFrame) ─────────────────────────────────────────
+	// The frame lays out the trait list, the stage and the players, and owns the paging of a
+	// narrow phone. The board asks it to bring the stage forward, and reads which side page
+	// is shown (for the icon guide).
+	let frame = $state<ReturnType<typeof BoardFrame> | null>(null);
+	let sidePage = $state<'traits' | 'players' | null>(null);
+	// On a paged phone the centre is its own swipe page: bring it forward when a choice opens there.
 	$effect(() => {
-		if (!browser) return;
-		const mql = window.matchMedia('(max-width: 600px)');
-		const sync = () => (isMobile = mql.matches);
-		sync();
-		mql.addEventListener('change', sync);
-		return () => mql.removeEventListener('change', sync);
+		if (moment === 'powerChoice') frame?.showStage();
 	});
 
-	// Default page = STAGE (the middle). Jump there the first time the pager lays
-	// out on mobile so the board — not the trait list — is shown first.
-	$effect(() => {
-		if (!isMobile || !pagerEl || didInitPager) return;
-		didInitPager = true;
-		activePage = STAGE_PAGE;
-		pagerEl.scrollLeft = STAGE_PAGE * pagerEl.clientWidth;
-	});
-
-	function onPagerScroll() {
-		if (pagerRaf || !pagerEl) return;
-		pagerRaf = requestAnimationFrame(() => {
-			pagerRaf = 0;
-			const el = pagerEl;
-			if (!el) return;
-			const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
-			if (idx !== activePage && idx >= 0 && idx <= LEADER_PAGE) activePage = idx;
-		});
-	}
-
-	function goToPage(i: number) {
-		if (!isMobile || !pagerEl) return;
-		pagerEl.scrollTo({ left: i * pagerEl.clientWidth, behavior: 'smooth' });
-	}
-	// On a phone the centre is its own swipe page: bring it forward when a choice opens there.
-	$effect(() => {
-		if (moment === 'powerChoice') goToPage(STAGE_PAGE);
-	});
 
 	async function runAction(label: string, work: () => Promise<unknown>) {
 		pendingAction = label;
@@ -1188,62 +974,22 @@
 		(myPlayer?.mats ?? []).filter((r) => r.hasRune).length > RUNE_CARRY_LIMIT
 	);
 
-	const infoContext = $derived.by<InfoContextKey>(() => {
-		if (room.status === 'finished') return 'postgame';
-		if (bagOpen) return 'bags';
-		if (settingsOpen) return 'settings';
-		if (isMobile && activePage === TRAITS_PAGE) return 'traits';
-		if (isMobile && activePage === LEADER_PAGE) return 'players';
-		if (!mySeat) return 'spectator';
-		if (viewedSeat) return 'composition';
-		if (navView === 'reveal') return 'destinationReveal';
-		if (navView === 'enter') return 'realmEntry';
-		if (navOpen) return myConfirmedDestination ? 'destinationLocked' : 'navigation';
+	const infoContext = $derived(
+		infoContextFor({
+			room,
+			mySeat,
+			myPlayer,
+			viewedSeat,
+			bagOpen,
+			settingsOpen,
+			sidePage,
+			navView,
+			navOpen,
+			confirmedDestination: myConfirmedDestination,
+			activeAction
+		})
+	);
 
-		const pendingCorruptionDiscard = (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0;
-		const pendingAugments = (myPlayer?.unplacedAugments?.length ?? 0) > 0;
-		const pendingDecisions = (myPlayer?.pendingDecisions?.length ?? 0) > 0;
-		if (activeAction !== 'combat' && pendingCorruptionDiscard) return 'corruptionDiscard';
-		// Same order as MainStage (stagePriority.ts): in Awakening a decision card comes first.
-		if (
-			pendingAugments &&
-			showsAugmentPlacement({
-				phase: room.phase,
-				activeAction,
-				unplacedAugments: myPlayer?.unplacedAugments?.length ?? 0,
-				pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0
-			})
-		) {
-			return 'augmentPlacement';
-		}
-		if (
-			activeAction !== 'combat' &&
-			(room.phase === 'location' || room.phase === 'encounter') &&
-			pendingDecisions
-		) {
-			return 'abilityDecision';
-		}
-
-		if (room.phase === 'encounter') return myPlayer?.phaseReady ? 'waiting' : 'encounter';
-		if (room.phase === 'location') {
-			if (myPlayer?.pendingDraw) return 'draw';
-			if (activeAction === 'combat') return myPlayer?.pendingReward ? 'reward' : 'combat';
-			if (myPlayer?.pendingReward) return 'reward';
-			if (activeAction === 'rest' || activeAction === 'cultivate' || activeAction === 'reward') {
-				return 'actionResult';
-			}
-			if (myPlayer?.phaseReady) return 'waiting';
-			if (myPlayer?.navigationDestination === 'Arcane Abyss') return 'abyssActions';
-			return 'locationActions';
-		}
-		if (room.phase === 'benefits') return myPlayer?.phaseReady ? 'waiting' : 'benefits';
-		if (room.phase === 'awakening') return myPlayer?.phaseReady ? 'waiting' : 'awakening';
-		if (room.phase === 'cleanup') {
-			if (runeOverflow) return 'runeCleanup';
-			return myPlayer?.phaseReady ? 'waiting' : 'cleanup';
-		}
-		return 'overview';
-	});
 
 	// ── "Pass turn" — the single per-phase "I'm done" control ───────────────
 	// An Evil player being offered the encounter Attack/Hold decision (co-located Good
@@ -1314,14 +1060,6 @@
 		else if (room.phase === 'cleanup') send('cleanup', { type: 'commitCleanup' });
 		else if (room.phase === 'encounter') send('pass', { type: 'passEncounter' });
 	}
-	// All six REAL engine phases — one rail node each, so the lit node/label is the
-	// true phase (Benefits/Awakening no longer read as "Cleanup"). Matches PhaseBar.
-	const PHASE_RAIL_STEPS = GAME_PHASES.map((p) => ({ key: p, label: PHASE_LABELS[p] }));
-	const railPhaseIndex = $derived(Math.max(0, GAME_PHASES.indexOf(room.phase)));
-	const railPhaseLabel = $derived(PHASE_RAIL_STEPS[railPhaseIndex]?.label ?? 'Navigation');
-	const railProgressPct = $derived(
-		PHASE_RAIL_STEPS.length <= 1 ? 100 : (railPhaseIndex / (PHASE_RAIL_STEPS.length - 1)) * 100
-	);
 	// Phase-aware label for the single "I'm done" footer control.
 	const passLabel = $derived(
 		room.phase === 'benefits'
@@ -1360,52 +1098,18 @@
 		const used = (myPlayer?.actionsUsedThisRound ?? []).filter((a) => a === 'combat').length;
 		return used >= (myPlayer ? battleActionsOf(myPlayer) : 1);
 	});
-	// True while the player's location still has SOMETHING to show — any unused, non-text
-	// interaction row (affordable or NOT), a pending draw/reward, or an unfought monster.
-	// Auto-pass keys off the ABSENCE of this, so we never silently skip a location while
-	// the player could still see/consider an interaction. Affordability is intentionally
-	// NOT a factor: the menu renders an unaffordable trade as a greyed "Can't afford" card,
-	// and hiding the whole location (so the player "couldn't do anything") was the bug.
-	const hasLocationContent = $derived.by(() => {
-		const dest = myPlayer?.navigationDestination ?? null;
-		if (room.phase !== 'location' || !myPlayer || !dest) return false;
-		if (myPlayer.pendingDraw || myPlayer.pendingReward) return true; // must resolve these
-		// A prospective trade is a real available action for both players. Keep
-		// counterparts at the location until they explicitly pass, so auto-pass
-		// cannot silently reject a proposal that is still being composed.
-		if (room.activeSeats.some((seat) => {
-			const peer = room.players[seat];
-			return peer?.navigationDestination === dest && (peer.navigationPowerTradeEnabled || peer.pendingNavigationTrade);
-		})) return true;
-		if (getLocationConfig(dest)?.combatOnly) {
-			// Monster cards: an open reveal, an unused draw, or a card in hand that can still
-			// be fought this round are all real options — never auto-pass past them.
-			if (myPlayer.pendingMonsterDraw?.cards.length) return true;
-			const hand = myPlayer.monsterHand ?? [];
-			const decksLeft = (room.monsterDecks ?? []).some((deck) => (deck.count ?? 0) > 0);
-			// A full hand may still draw from a deck when the drawn card can take a held card's
-			// place (one-card draws); the permanent monster always needs room in the hand.
-			const canDraw =
-				monsterDrawsLeft(myPlayer, room.round) > 0 &&
-				((decksLeft && (hand.length < MONSTER_HAND_LIMIT || !!myAbyss?.canReturnDraw)) ||
-					(!!room.permanentMonster && !room.permanentMonsterHeldBy && hand.length < MONSTER_HAND_LIMIT));
-			const canFight = !myCombatUsed && hand.some((card) => card.hp > 0);
-			// The Abyss's own location action (the Arcane Abyss Summon), while it is unused and,
-			// where it uses a battle action, while one is left.
-			const loc = assets.gameLocations.get(dest) ?? null;
-			const canAct = buildLocationInteractions(loc?.reward_rows, dest).some(
-				(it) =>
-					(it.kind === 'trade' ||
-						!(myPlayer.actionsUsedThisRound ?? []).includes(`row:${it.rowIndex}`)) &&
-					!(isAbyssSummonRow(it) && !!myAbyss?.summonUsesBattleAction && myAbyss.battleActionsLeft <= 0)
-			);
-			return canFight || canDraw || canAct;
-		}
-		const loc = assets.gameLocations.get(dest) ?? null;
-		return buildLocationInteractions(loc?.reward_rows, dest).some(
-			(it) => it.kind === 'trade' || !(myPlayer.actionsUsedThisRound ?? []).includes(`row:${it.rowIndex}`)
-		);
-	});
+	// True while the player's location still has SOMETHING to show (locationContent.ts).
+	// Auto-pass keys off the ABSENCE of this, so a location is never skipped silently while
+	// the player could still see or consider an interaction.
+	const hasLocationContent = $derived(
+		locationHasContent({
+			room,
+			player: myPlayer,
+			abyss: myAbyss,
+			combatUsed: myCombatUsed,
+			gameLocations: assets.gameLocations
+		})
+	);
 	const hasManualPrompts = $derived(
 		(myPlayer?.manualPrompts?.length ?? 0) > 0 || (myPlayer?.pendingDecisions?.length ?? 0) > 0
 	);
@@ -1481,7 +1185,7 @@
 		class:active={sceneInputActive}
 		aria-hidden="true"
 		data-testid="scene-input"
-		use:sceneInputSurface
+		use:sceneInputSurface={readSceneInput}
 	></div>
 
 	<!-- ── Floating HUD stack: the splat owns the full viewport, while traits, stage,
@@ -1489,387 +1193,161 @@
 	     fall through to the full-screen scene input during navigation. ── -->
 	<div class="shell">
 		<!-- ── Nav bar: round/phase/timer (centered) + game controls (right) ── -->
-		<header class="nav-bar">
-			<div class="nav-center">
-				<!-- Two versions of the top bar: the full phase tracker (round + all four
-				     phases with the current one lit + the navigation timer) on desktop/large
-				     screens; the compact banner on narrow/phone screens. -->
-				<div class="nav-full">
-					<PhaseBar
-						phase={room.phase}
-						round={room.round}
-						revealedDestinations={room.revealedDestinations}
-						navigationDeadline={room.navigationDeadline}
-					/>
-				</div>
-				<div class="nav-mini">
-					<RoundBanner
-						phase={room.phase}
-						round={room.round}
-						revealedDestinations={room.revealedDestinations}
-						navigationDeadline={room.navigationDeadline}
-					/>
-				</div>
-			</div>
-			<div class="nav-controls">
-				<button
-					type="button"
-					class="game-btn ghost ghost-btn icon-btn"
-					data-testid="toggle-info"
-					aria-label="Icon guide"
-					title="Icon guide — what the icons mean"
-					onclick={() => (infoOpen = true)}
-				>
-					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-						<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7" />
-						<circle cx="12" cy="8" r="1.15" fill="currentColor" />
-						<path
-							d="M12 11.2v5.2"
-							stroke="currentColor"
-							stroke-width="1.9"
-							stroke-linecap="round"
-						/>
-					</svg>
-				</button>
-				<button
-					type="button"
-					class="game-btn ghost ghost-btn icon-btn chat-toggle"
-					data-testid="toggle-chat"
-					aria-label="Room chat"
-					title="Room chat"
-					onclick={() => (chatOpen = true)}
-				>
-					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-						<path
-							d="M5 6.5h14v8H9l-4 3.5V6.5z"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linejoin="round"
-						/>
-						<path
-							d="M8 10h8M8 12.8h5"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linecap="round"
-						/>
-					</svg>
-					{#if playState.chatUnread > 0}
-						<span class="chat-badge" data-testid="chat-unread">{Math.min(playState.chatUnread, 9)}</span>
-					{/if}
-				</button>
-				<div class="settings-wrap">
-					<button
-						type="button"
-						class="game-btn ghost ghost-btn icon-btn"
-						data-testid="toggle-settings"
-						aria-haspopup="menu"
-						aria-expanded={settingsOpen}
-						aria-label="Settings"
-						title="Settings"
-						onclick={() => (settingsOpen = !settingsOpen)}
-					>
-						<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-							<path
-								d="M4 7h8M16 7h4M4 12h4M12 12h8M4 17h11M19 17h1"
-								stroke="currentColor"
-								stroke-width="1.7"
-								stroke-linecap="round"
-							/>
-							<circle cx="14" cy="7" r="2.1" stroke="currentColor" stroke-width="1.7" />
-							<circle cx="10" cy="12" r="2.1" stroke="currentColor" stroke-width="1.7" />
-							<circle cx="17" cy="17" r="2.1" stroke="currentColor" stroke-width="1.7" />
-						</svg>
-					</button>
-
-					{#if settingsOpen}
-						<!-- svelte-ignore a11y_no_static_element_interactions -->
-						<button
-							type="button"
-							class="settings-backdrop"
-							aria-label="Close settings"
-							onclick={() => (settingsOpen = false)}
-						></button>
-						<div class="settings-panel" role="menu" data-testid="settings-panel">
-							<span class="settings-title">Settings</span>
-							<button
-								type="button"
-								class="settings-item"
-								role="menuitem"
-								data-testid="toggle-bags"
-								onclick={() => {
-									settingsOpen = false;
-									bagOpen = true;
-								}}
-							>
-								Spirit bags
-							</button>
-							<button
-								type="button"
-								class="settings-item"
-								role="menuitem"
-								onclick={() => toggleAudioMuted()}
-							>
-								{audioState.muted ? 'Unmute audio' : 'Mute audio'}
-							</button>
-							<div class="settings-control">
-								<SplatQualityControl />
-							</div>
-							{#if isHost && room.status === 'active'}
-								<button
-									type="button"
-									class="settings-item"
-									role="menuitem"
-									data-testid="force-phase"
-									disabled={busy}
-									onclick={() => {
-										settingsOpen = false;
-										forceAdvance();
-									}}
-								>
-									Force phase ▶
-								</button>
-							{/if}
-							{#if room.mode === 'ranked' && room.status === 'active' && mySeat}
-								<button type="button" class="settings-item danger" role="menuitem"
-									data-testid="concede-ranked" disabled={busy} onclick={concedeRankedSeat}>
-									{concedeArmed ? 'Confirm concede — irreversible' : 'Concede ranked seat'}
-								</button>
-							{/if}
-							{#if onCopyGameLink && room.status === 'active'}
-								<!-- For a friend who wants to watch, or a player who dropped and needs the way
-								     back in (SeatTakeback). -->
-								<button type="button" class="settings-item" role="menuitem" data-testid="copy-game-link" onclick={copyGameLink}>
-									{gameLinkCopied === null ? 'Copy link to this game' : gameLinkCopied ? '✓ Link copied' : 'Could not copy the link'}
-								</button>
-							{/if}
-							<a class="settings-item" href="/play" role="menuitem" data-testid="exit-game"
-								>Exit Game</a
-							>
-						</div>
-					{/if}
-				</div>
-			</div>
-		</header>
+		<!-- ── Top bar: round/phase/timer (centred) + game controls and menu (right) ── -->
+		<BoardTopBar
+			{room}
+			{mySeat}
+			{isHost}
+			{busy}
+			chatUnread={playState.chatUnread}
+			bind:settingsOpen
+			{concedeArmed}
+			onInfo={() => (infoOpen = true)}
+			onChat={() => (chatOpen = true)}
+			onBags={() => (bagOpen = true)}
+			onForceAdvance={forceAdvance}
+			onConcede={concedeRankedSeat}
+			{onCopyGameLink}
+		/>
 
 		<GameChat variant="drawer" open={chatOpen} onClose={() => (chatOpen = false)} />
 
-		<div class="phase-rail" aria-label="Round {room.round}, {railPhaseLabel}">
-			<div class="phase-rail-inner">
-				<span class="rail-round">Round {room.round}</span>
-				<div class="rail-track" aria-hidden="true">
-					<span class="rail-fill" style="height: {railProgressPct}%"></span>
-					{#each PHASE_RAIL_STEPS as step, i (step.key)}
-						<span class="rail-node" class:active={i === railPhaseIndex}></span>
-					{/each}
-				</div>
-				<span class="rail-phase">{railPhaseLabel}</span>
-			</div>
-		</div>
+		<PhaseRail round={room.round} phase={room.phase} />
 
 		<!-- Icon guide — a full-screen reference of the game's icons and action types. -->
 		{#if infoOpen}
 			<InfoLegend {assets} context={infoContext} onClose={() => (infoOpen = false)} />
 		{/if}
 
-		<!-- ── Pager: trait list · stage · players. Grid on desktop, swipe on phone. ── -->
-		<div class="pager" bind:this={pagerEl} onscroll={onPagerScroll}>
-			<!-- LEFT — trait list (reflects the scouted player while scouting). The
-			     rune/relic carry slots sit as a row directly above it. -->
-			<div class="trait-col">
-				<div class="trait-center">
-					<HeldPowers {room} {mySeat} {busy} onOpen={(flow) => (powerFlow = flow)} />
-					{#if traitPlayer}
-						<div class="rune-row" data-testid="player-runes">
-							<MatSlots player={traitPlayer} {assets} orientation="row" />
-						</div>
-					{/if}
-					<div class="trait-host"><TraitTracker player={traitPlayer} {assets} /></div>
-				</div>
-			</div>
-
-			<!-- CENTER — the main stage (or a player's 7-hex composition), strictly
-			     clipped so it can never spill outside this cell. Pass-turn lives in the
-			     stage footer below it. -->
-			<div class="stage-cell" bind:this={stageCellEl}>
-				<div class="stage-main">
-					{#if viewedSeat}
-						<CompositionStage
+		<!-- ── The three columns: trait list · stage · players (BoardFrame lays them out). ── -->
+		<BoardFrame bind:this={frame} bind:stageCell={stageCellEl} bind:sidePage>
+			{#snippet left()}
+				<!-- The trait list reflects the scouted player while scouting; the rune/relic
+				     carry slots sit as a row directly above it. -->
+				<SeatColumn
+					{room}
+					{mySeat}
+					{busy}
+					player={traitPlayer}
+					{assets}
+					onOpenPower={(flow) => (powerFlow = flow)}
+				/>
+			{/snippet}
+			{#snippet stage()}
+				<!-- The main stage, or a player's 7-hex composition. -->
+				{#if viewedSeat}
+					<CompositionStage
+						{room}
+						{viewedSeat}
+						{mySeat}
+						{assets}
+						{spiritImages}
+						{busy}
+						onDiscardSpirit={discardSpirit}
+						onDiscardDie={discardAttackDie}
+						onPlaceAugment={placeAugment}
+					/>
+				{:else}
+					<MainStage
+						{room}
+						{mySeat}
+						{myPlayer}
+						{assets}
+						{spiritImages}
+						{activeAction}
+						canPick={canPickDestination}
+						{lockedDestination}
+						confirmedDestination={myConfirmedDestination}
+						onExitConfirmed={() => send('unlock', { type: 'unlockNavigation' })}
+						{inRealm}
+						holdRealmEntry={navView === 'reveal' || navView === 'enter'}
+						covered={moment === 'powerChoice'}
+						focusedDestination={browseFocus}
+						onHoverDestination={(d) => {
+							if (d && d !== hoveredDestination) playSfx('nav-hover', { volume: 0.4 });
+							hoveredDestination = d;
+						}}
+						onSelectDestination={handleSelectDestination}
+						onResolveInteraction={resolveInteraction}
+						onStartCombat={startCombat}
+						onKeepMonsterCard={keepMonsterCard}
+						onDrawMonsterCards={drawMonsterCards}
+						onClaimReward={claimReward}
+						{rewardClaimFailed}
+						onSummon={summonDraw}
+						onDiscard={discardDraws}
+						onRedraw={redrawDraws}
+						onContinue={continueAction}
+						onAwaken={awakenSpirit}
+						onDiscardRunes={discardRunes}
+						onInfiltratorSwap={infiltratorSwap}
+						onAttackGroup={attackGroup}
+						onPass={holdEncounter}
+						onClaimAwakenReward={claimAwakenReward}
+						{benefitsTakenForMe}
+						notice={gainNote}
+						onResolveDecision={resolveDecision}
+						onDismissManual={dismissManual}
+						onConfirmManualAwaken={confirmManualAwaken}
+						onPlaceAugment={placeAugment}
+						onDiscardAugments={discardAugments}
+						onDiscardSpirits={discardSpirits}
+						onSceneControls={(controls) => (navSceneControls = controls)}
+						{busy}
+						seatAffordances={myAffordances}
+						onTakeoverOpenChange={(open) => (stageTakeoverOpen = open)}
+					/>
+				{/if}
+				{#if moment === 'powerChoice' && powerChoice}
+					<!-- A Power choice owns the centre: the stage under it stays mounted (its
+					     staged picks survive) but is not drawn until the choice is answered. -->
+					<div class="stage-moment" data-testid="stage-moment-power">
+						<NavigationPowerStage
+							kind={powerChoice}
 							{room}
-							{viewedSeat}
 							{mySeat}
-							{assets}
-							{spiritImages}
 							{busy}
-							onDiscardSpirit={discardSpirit}
-							onDiscardDie={discardAttackDie}
-							onPlaceAugment={placeAugment}
+							destination={pendingPowerDestination}
+							error={actionError}
+							onCommit={commitNavigationPower}
+							onCancel={closePowerChoice}
+							onCommand={(command) => send('power', command)}
 						/>
-					{:else}
-						<MainStage
-							{room}
-							{mySeat}
-							{myPlayer}
-							{assets}
-							{spiritImages}
-							{activeAction}
-							canPick={canPickDestination}
-							{lockedDestination}
-							confirmedDestination={myConfirmedDestination}
-							onExitConfirmed={() => send('unlock', { type: 'unlockNavigation' })}
-							{inRealm}
-							holdRealmEntry={navView === 'reveal' || navView === 'enter'}
-							covered={moment === 'powerChoice'}
-							focusedDestination={browseFocus}
-							onHoverDestination={(d) => {
-								if (d && d !== hoveredDestination) playSfx('nav-hover', { volume: 0.4 });
-								hoveredDestination = d;
-							}}
-							onSelectDestination={handleSelectDestination}
-							onResolveInteraction={resolveInteraction}
-							onStartCombat={startCombat}
-							onKeepMonsterCard={keepMonsterCard}
-							onDrawMonsterCards={drawMonsterCards}
-							onClaimReward={claimReward}
-							{rewardClaimFailed}
-							onSummon={summonDraw}
-							onDiscard={discardDraws}
-							onRedraw={redrawDraws}
-							onContinue={continueAction}
-							onAwaken={awakenSpirit}
-							onDiscardRunes={discardRunes}
-							onInfiltratorSwap={infiltratorSwap}
-							onAttackGroup={attackGroup}
-							onPass={holdEncounter}
-							onClaimAwakenReward={claimAwakenReward}
-							{benefitsTakenForMe}
-							notice={gainNote}
-							onResolveDecision={resolveDecision}
-							onDismissManual={dismissManual}
-							onConfirmManualAwaken={confirmManualAwaken}
-							onPlaceAugment={placeAugment}
-							onDiscardAugments={discardAugments}
-							onDiscardSpirits={discardSpirits}
-							onSceneControls={(controls) => (navSceneControls = controls)}
-							{busy}
-							seatAffordances={myAffordances}
-							onTakeoverOpenChange={(open) => (stageTakeoverOpen = open)}
-						/>
-					{/if}
-					{#if moment === 'powerChoice' && powerChoice}
-						<!-- A Power choice owns the centre: the stage under it stays mounted (its
-						     staged picks survive) but is not drawn until the choice is answered. -->
-						<div class="stage-moment" data-testid="stage-moment-power">
-							<NavigationPowerStage
-								kind={powerChoice}
-								{room}
-								{mySeat}
-								{busy}
-								destination={pendingPowerDestination}
-								error={actionError}
-								onCommit={commitNavigationPower}
-								onCancel={closePowerChoice}
-								onCommand={(command) => send('power', command)}
-							/>
-						</div>
-					{/if}
-				</div>
-				<!-- Pass-turn: the single per-phase "I'm done" control, in the stage footer.
-				     When the engine says passing is illegal (or a takeover is staging), the
-				     button parks disabled WITH the reason instead of inviting a rejection. -->
-				<div class="stage-foot">
-					{#if canPassTurn}
-						<button
-							type="button"
-							class="game-btn pass-btn"
-							data-testid="pass-turn"
-							disabled={busy}
-							onclick={passTurn}
-						>
-							{passLabel}
-						</button>
-					{:else if passBlockedReason}
-						<span class="pass-blocked" data-testid="pass-blocked">
-							<button type="button" class="game-btn pass-btn" disabled title={passBlockedReason}>
-								{passLabel}
-							</button>
-							<span class="pass-blocked-reason">{passBlockedReason}</span>
-						</span>
-					{:else if !viewingProfile && mySeat && room.status === 'active' && myPlayer?.phaseReady && room.phase !== 'navigation'}
-						<span class="pass-waiting" data-testid="pass-waiting">Ready ✓</span>
-					{/if}
-				</div>
-			</div>
-
-			<!-- RIGHT — player list (leaderboard). -->
-			<div class="players-col">
+					</div>
+				{/if}
+			{/snippet}
+			{#snippet foot()}
+				<!-- Pass-turn: the single per-phase "I'm done" control, under the stage. -->
+				<PassTurn
+					canPass={canPassTurn}
+					blockedReason={passBlockedReason}
+					waiting={!viewingProfile &&
+						!!mySeat &&
+						room.status === 'active' &&
+						!!myPlayer?.phaseReady &&
+						room.phase !== 'navigation'}
+					label={passLabel}
+					{busy}
+					onPass={passTurn}
+				/>
+			{/snippet}
+			{#snippet right()}
 				<Leaderboard {room} {mySeat} {assets} activeSeat={viewedSeat} onSelectSeat={scoutSeat} />
-			</div>
-		</div>
-
-		<!-- ── Page dots (mobile only): Traits · Stage · Leaderboard. ── -->
-		<div class="page-dots" role="tablist" aria-label="Pages">
-			<button
-				type="button"
-				class="page-dot"
-				class:active={activePage === TRAITS_PAGE}
-				role="tab"
-				aria-selected={activePage === TRAITS_PAGE}
-				aria-label="Traits"
-				onclick={() => goToPage(TRAITS_PAGE)}
-			>
-				<span class="dot-mark"></span>
-			</button>
-			<button
-				type="button"
-				class="page-dot"
-				class:active={activePage === STAGE_PAGE}
-				role="tab"
-				aria-selected={activePage === STAGE_PAGE}
-				aria-label="Stage"
-				onclick={() => goToPage(STAGE_PAGE)}
-			>
-				<span class="dot-mark"></span>
-			</button>
-			<button
-				type="button"
-				class="page-dot"
-				class:active={activePage === LEADER_PAGE}
-				role="tab"
-				aria-selected={activePage === LEADER_PAGE}
-				aria-label="Leaderboard"
-				onclick={() => goToPage(LEADER_PAGE)}
-			>
-				<span class="dot-mark"></span>
-			</button>
-		</div>
+			{/snippet}
+		</BoardFrame>
 	</div>
 
 	<!-- ── Overlays: transient modals / FX above the frame ─────────────────── -->
 
 	<!-- ── "Entering the realm" flourish: iris sweep + title over the dolly-in ──
 	     Stage 'enter' of the choreography — runs only after the reveal is dismissed. -->
-	{#if moment === 'realmEnter'}
-		{@const enterAccent = LOCATION_ACCENT[enteredRealm as NavigationDestination] ?? '#8d8aa1'}
-		<!-- Portal dive: a world-filled circle blooms from the navigator's centre out to
-		     fill the screen — "jumping into the hole" of the world you locked in. A dark
-		     veil retracts through a growing circular window onto the splat (which sharpens
-		     and dollies in beneath it), so the picked world engulfs the view. When the dive
-		     completes it hands off to the realm (HUD rises); the fallback timer +
-		     onZoomSettled still guarantee the handoff if the animation event is missed. -->
-		<div
-			class="portal-dive"
-			style="--accent: {enterAccent}; --cx: {portal.cx}px; --cy: {portal.cy}px; --hole0: {portal.hole0}px; --coverR: {portal.coverR}px; --dive: {portal.coverR / Math.max(1, portal.hole0)};"
-			aria-hidden="true"
-		>
-			<div class="portal-veil" onanimationend={() => finishEnterStage()}></div>
-		</div>
-		<!-- "Entering {Realm}" title rides above the dive. -->
-		<div class="realm-enter" style="--accent: {enterAccent}" aria-hidden="true">
-			<div class="realm-enter-label">
-				<span class="game-eyebrow realm-enter-eyebrow">Entering</span>
-				<span class="realm-enter-name">{enteredRealm}</span>
-			</div>
-		</div>
+	{#if moment === 'realmEnter' && enteredRealm}
+		<RealmEnter
+			realm={enteredRealm}
+			accent={LOCATION_ACCENT[enteredRealm as NavigationDestination] ?? '#8d8aa1'}
+			{portal}
+			onDone={finishEnterStage}
+		/>
 	{/if}
 
 	<!-- ── Destination reveal: who went where. Its own beat, right after the
@@ -2005,333 +1483,10 @@
 		z-index: 13;
 	}
 
-	/* ── Realm-enter dive ("jumping into the hole") ───────────────────────────
-	   A dark veil over the whole frame with a circular window punched at the
-	   navigator's centre; the window grows from the "Going to" circle's size out
-	   past the screen, revealing the splat world (which sharpens + dollies in
-	   beneath). Above it the title rises, holds and lifts away — together they
-	   cover the carousel→HUD swap. pointer-events:none so nothing eats clicks. */
-
-	/* Registered so the gradient's hole radius can be ANIMATED (a plain custom
-	   property can't tween). Modern-browser feature; matches the WebGL splat baseline. */
-	.portal-dive {
-		position: absolute;
-		inset: 0;
-		z-index: 14;
-		pointer-events: none;
-		overflow: hidden;
-	}
-	/* Dark void with a see-through round window at (--cx,--cy) and a bright rim on its edge
-	   (the mouth of the portal). The window is drawn once, at the confirm circle's size, and
-	   the whole sheet is then scaled up until the window covers the screen. Only scale and
-	   fade move, so the graphics card does the dive without redrawing the screen each frame
-	   (the earlier version re-painted a full-screen gradient on every frame). The sheet is
-	   drawn at a third of its size and scaled up 3x, which keeps it small in memory. */
-	.portal-veil {
-		position: absolute;
-		left: var(--cx);
-		top: var(--cy);
-		--r: calc(var(--hole0) / 3);
-		width: calc(var(--coverR) * 2 / 3);
-		height: calc(var(--coverR) * 2 / 3);
-		margin: calc(var(--coverR) / -3) 0 0 calc(var(--coverR) / -3);
-		background: radial-gradient(
-			circle at center,
-			transparent 0 var(--r),
-			color-mix(in srgb, var(--accent) 60%, transparent) var(--r),
-			color-mix(in srgb, var(--accent) 18%, rgba(6, 4, 15, 0.97)) calc(var(--r) + 1.4px),
-			rgba(6, 4, 15, 0.97) calc(var(--r) + 8.7px)
-		);
-		transform: scale(3);
-		transform-origin: center;
-		will-change: transform, opacity;
-		animation: portal-dive 760ms var(--ease-in) forwards;
-	}
-	@keyframes portal-dive {
-		0% {
-			transform: scale(3);
-			opacity: 1;
-		}
-		68% {
-			opacity: 1;
-		}
-		100% {
-			transform: scale(calc(3 * var(--dive)));
-			opacity: 0;
-		}
-	}
-	.realm-enter {
-		position: absolute;
-		inset: 0;
-		z-index: 15;
-		display: grid;
-		place-items: center;
-		pointer-events: none;
-		overflow: hidden;
-	}
-	.realm-enter-label {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.25rem;
-		text-align: center;
-		animation: realm-title 760ms var(--ease-out) forwards;
-	}
-	.realm-enter-eyebrow {
-		--eyebrow: color-mix(in srgb, var(--accent) 75%, #fff);
-		text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 70%, transparent);
-	}
-	.realm-enter-name {
-		font-family: var(--font-display);
-		font-size: clamp(2.4rem, 6vw, 4.6rem);
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		line-height: 1;
-		color: #fff;
-		text-shadow:
-			0 0 30px color-mix(in srgb, var(--accent) 80%, transparent),
-			0 4px 24px rgba(0, 0, 0, 0.6);
-	}
-	@keyframes realm-title {
-		0% {
-			opacity: 0;
-			transform: translateY(18px) scale(0.96);
-		}
-		22% {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-		78% {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-14px) scale(1.03);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.portal-veil {
-			animation: none;
-			opacity: 0;
-		}
-		.realm-enter-label {
-			animation-duration: 1ms;
-		}
-	}
-
-	/* ── Nav bar: slim bounded bar across the top. RoundBanner centered, game
-	   controls (bags + settings) to the right. ── */
-	.nav-bar {
-		position: absolute;
-		inset: 0 0 auto;
-		z-index: 20;
-		display: flex;
-		/* Top-align so the banner pill hangs flush from the very top edge (no gap). */
-		align-items: flex-start;
-		gap: 0.75rem;
-		min-height: 52px;
-		padding: 0 0.75rem 0.45rem;
-		pointer-events: none;
-		/* Ethereal: only the faintest top-edge wash so the bar fades into the board
-		   rather than sitting on a heavy dark slab. */
-		background: linear-gradient(180deg, rgba(10, 7, 20, 0.28), transparent);
-	}
-	/* The RoundBanner self-positions absolute by default (it's normally a free
-	   floating element); inside the bar we host it inline, centered. */
-	.nav-center {
-		flex: 1 1 auto;
-		display: flex;
-		justify-content: center;
-		min-width: 0;
-	}
-	/* Two top-bar versions. Phone/narrow shows the compact banner; desktop (the grid
-	   layout, ≥601px) shows the full phase tracker instead. Both mount; only one shows. */
-	.nav-full {
-		display: none;
-	}
-	.nav-mini {
-		display: flex;
-		flex: 1;
-		min-width: 0;
-		justify-content: center;
-	}
-	@media (min-width: 601px) {
-		.nav-full {
-			display: flex;
-			flex: 1;
-			min-width: 0;
-			justify-content: center;
-		}
-		.nav-mini {
-			display: none;
-		}
-	}
-	.nav-center :global(.banner) {
-		position: static;
-		transform: none;
-		left: auto;
-	}
-	/* Re-anchor the banner's drop-in animation now that it isn't absolutely
-	   centered (the keyframes translate -50%/-100% for the old anchor). */
-	.nav-center :global(.banner),
-	.nav-center :global(.banner.urgent) {
-		animation: nav-banner-drop var(--m-scene) var(--ease-pop) both;
-	}
-	@keyframes nav-banner-drop {
-		from {
-			transform: translateY(-100%);
-			opacity: 0;
-		}
-		to {
-			transform: translateY(0);
-			opacity: 1;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.nav-center :global(.banner),
-		.nav-center :global(.banner.urgent) {
-			animation: none;
-		}
-	}
-	/* Controls float at the right edge, OUT of flow, so they never shrink the
-	   centring region of the banner (which would shove it off-centre). */
-	.nav-controls {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		right: 0.75rem;
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		z-index: 21;
-		pointer-events: auto;
-	}
 	.shell :global(.legend-backdrop) {
 		pointer-events: auto;
 	}
 
-	/* ── HUD body: floating trait list · stage · players over the full scene. ── */
-	.pager {
-		position: absolute;
-		inset: 0;
-		z-index: 2;
-		min-height: 0;
-		display: grid;
-		grid-template-columns: var(--left-w, 336px) minmax(0, 1fr) var(--right-w, 280px);
-		gap: 12px;
-		/* Extra horizontal inset gives the columns' glow/aura bleed somewhere to land before
-		   the frame's overflow:hidden clips it. */
-		padding: 60px 18px 8px;
-		align-items: stretch;
-		box-sizing: border-box;
-		overflow: hidden;
-		overscroll-behavior: none;
-		pointer-events: none;
-	}
-	/* Right HUD scrolls vertically over the live world (no panel chrome). The trait
-	   column does NOT scroll as a whole: its rune/relic row stays pinned and only the
-	   TraitTracker beneath it owns vertical scrolling. */
-	.players-col {
-		min-height: 0;
-		overflow-y: auto;
-		overflow-x: clip;
-		overflow-clip-margin: 22px;
-		overscroll-behavior: contain;
-		-webkit-overflow-scrolling: touch;
-		touch-action: pan-y;
-		scrollbar-width: none;
-		pointer-events: none;
-	}
-	.players-col::-webkit-scrollbar {
-		width: 0;
-		height: 0;
-	}
-	.trait-col {
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		/* Hug the content to the left so the trait list (and slot row) size to their own
-		   width instead of stretching across the column. */
-		align-items: flex-start;
-		overflow: visible;
-		pointer-events: none;
-	}
-	/* Rune slots + trait list, centred vertically on the left as one group.
-	   margin-block:auto centres them when there's spare height yet collapses to 0
-	   so the trait list scrolls from the top if the group outgrows the viewport. */
-	.trait-center {
-		margin-block: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		min-height: 0;
-		max-height: 100%;
-		overflow: hidden;
-	}
-	/* Rune/relic carry slots as a row directly above the trait list. */
-	.rune-row {
-		flex: 0 0 auto;
-		pointer-events: auto;
-	}
-	/* Trait list sizes to its content (so the group can centre), but this host is
-	   the scroll boundary for the list. The rune/relic row above it never moves. */
-	.trait-host {
-		flex: 1 1 auto;
-		min-height: 0;
-		display: flex;
-		overflow: hidden;
-		pointer-events: none;
-		overscroll-behavior: contain;
-	}
-	.trait-host :global(.traits) {
-		/* Only as wide as the longest trait row; rows then stretch to that shared width. */
-		width: max-content;
-		max-width: 100%;
-		pointer-events: auto;
-		overscroll-behavior: contain;
-		-webkit-overflow-scrolling: touch;
-		touch-action: pan-y;
-	}
-
-	/* Leaderboard: vertically centred on the right side of the board. The column is
-	   a flex track; margin-block:auto on the single child centres it when there's
-	   spare height, yet collapses to 0 so the column still scrolls from the top if
-	   the roster ever outgrows the viewport. */
-	.players-col {
-		display: flex;
-		flex-direction: column;
-	}
-	.players-col > :global(.leaderboard) {
-		margin-block: auto;
-		pointer-events: auto;
-	}
-
-	/* ── Stage cell: the center region. Strictly clips so its content can NEVER
-	   spill outside the frame (the grid max-content blowout trap). ── */
-	.stage-cell {
-		min-width: 0;
-		min-height: 0;
-		overflow: hidden;
-		overscroll-behavior: none;
-		touch-action: none;
-		display: flex;
-		flex-direction: column;
-		pointer-events: none;
-	}
-	.stage-main {
-		position: relative;
-		flex: 1 1 auto;
-		min-height: 0;
-		overflow: hidden;
-		overscroll-behavior: none;
-		touch-action: none;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		pointer-events: none;
-	}
 	.coach-host {
 		display: contents;
 	}
@@ -2350,201 +1505,6 @@
 		padding-top: var(--stage-instruction-top, 0.75rem);
 		pointer-events: auto;
 	}
-	.stage-main :global(.board) {
-		width: 100%;
-		pointer-events: auto;
-	}
-	.stage-main :global(button),
-	.stage-main :global(a),
-	.stage-main :global(input),
-	.stage-main :global(select),
-	.stage-main :global(textarea),
-	.stage-main :global([role='button']),
-	.stage-main :global([role='tab']),
-	.stage-main :global(.stage-card) {
-		pointer-events: auto;
-	}
-	/* Pass-turn footer — never stretches; sits centered under the stage. */
-	.stage-foot {
-		flex: 0 0 auto;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 0;
-		padding-top: 6px;
-		pointer-events: none;
-	}
-	.stage-foot > * {
-		pointer-events: auto;
-	}
-
-	/* ── Page dots (mobile only). Desktop hides them. ── */
-	.page-dots {
-		display: none;
-	}
-	.phase-rail {
-		display: none;
-	}
-	/* Ghost button — white hairline outline over faint glass, matching the
-	   RoundBanner / leaderboard treatment (no brand-magenta chrome). */
-	.ghost-btn {
-		flex: 0 0 auto;
-		text-decoration: none;
-	}
-
-	/* Settings menu (gear → dropdown holding Exit). */
-	.settings-wrap {
-		position: relative;
-		flex: 0 0 auto;
-	}
-	.icon-btn {
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 32px;
-		padding: 0;
-	}
-	.chat-toggle {
-		position: relative;
-	}
-	.chat-badge {
-		position: absolute;
-		top: -5px;
-		right: -5px;
-		display: grid;
-		place-items: center;
-		min-width: 17px;
-		height: 17px;
-		padding: 0 4px;
-		border-radius: 999px;
-		border: 1px solid rgba(5, 3, 16, 0.9);
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		font-family: var(--font-display);
-		font-size: 0.62rem;
-		line-height: 1;
-		font-variant-numeric: tabular-nums;
-		box-shadow: 0 0 14px rgba(255, 43, 199, 0.5);
-	}
-	.icon-btn svg {
-		width: 18px;
-		height: 18px;
-	}
-	.settings-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 30;
-		border: 0;
-		padding: 0;
-		margin: 0;
-		background: transparent;
-		cursor: default;
-	}
-	/* Settings dropdown — frosted glass card with a single white hairline,
-	   echoing the RoundBanner strip. */
-	.settings-panel {
-		position: absolute;
-		top: calc(100% + 8px);
-		right: 0;
-		z-index: 31;
-		min-width: 184px;
-		max-width: min(420px, calc(100vw - 24px));
-		max-height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		display: flex;
-		flex-direction: column;
-		gap: 7px;
-		padding: 10px;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		background: linear-gradient(180deg, rgba(10, 7, 20, 0.92), rgba(8, 5, 16, 0.88));
-		backdrop-filter: blur(10px);
-		-webkit-backdrop-filter: blur(10px);
-		box-shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.7);
-	}
-	.settings-title {
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.5);
-		padding: 2px 4px;
-	}
-	.settings-item {
-		display: block;
-		padding: 8px 10px;
-		border-radius: 4px;
-		border: 1px solid rgba(255, 255, 255, 0.12);
-		background: transparent;
-		color: rgba(255, 255, 255, 0.72);
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		text-decoration: none;
-		text-align: center;
-		cursor: pointer;
-		transition:
-			border-color 150ms ease,
-			color 150ms ease;
-	}
-	.settings-item:hover {
-		border-color: rgba(255, 255, 255, 0.4);
-		color: #fff;
-	}
-	.settings-control {
-		padding: 4px 2px 2px;
-	}
-
-	/* Pass-turn — a pill in the stage footer (never stretches; bounded by .stage-foot). */
-	.pass-btn {
-		box-shadow: 0 12px 26px -8px rgba(255, 43, 199, 0.55);
-		animation: pass-drop var(--m-move) var(--ease-pop) both;
-	}
-
-	@keyframes pass-drop {
-		from {
-			transform: translateY(8px);
-			opacity: 0;
-		}
-		to {
-			transform: translateY(0);
-			opacity: 1;
-		}
-	}
-	.pass-waiting {
-		padding: 7px 22px 9px;
-		font-family: var(--font-display);
-		font-size: 0.8rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #5cdfff);
-		background: linear-gradient(180deg, rgba(10, 7, 20, 0.6), rgba(8, 5, 16, 0.4));
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		border-radius: 12px;
-		backdrop-filter: blur(8px);
-		-webkit-backdrop-filter: blur(8px);
-	}
-	.pass-blocked {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.6rem;
-		min-width: 0;
-	}
-	/* The parked button must READ parked: kill the entry animation (its fill-mode
-	   would pin opacity at 1 and beat the :disabled dim). */
-	.pass-blocked .pass-btn {
-		animation: none;
-		box-shadow: none;
-	}
-	.pass-blocked-reason {
-		font-size: 0.74rem;
-		color: var(--brand-amber-soft, #ffd56a);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
 
 	.error {
 		position: absolute;
@@ -2557,154 +1517,6 @@
 		background: rgba(110, 18, 35, 0.65);
 		color: var(--color-parchment, #e7e0cf);
 		border-radius: 2px;
-	}
-
-	/* ──────────────────────────────────────────────────────────────────────────
-	   PHONE LAYOUT (≤600px). The desktop 3-track grid becomes a horizontal swipe
-	   pager of three full-width pages — Traits · Stage · Leaderboard — under the
-	   pinned nav bar. Page dots track / drive the active page. Mirrors the proven
-	   nav carousel in SpiritWorldBoard (definite sizing, min-width:0, scroll-snap).
-	   ────────────────────────────────────────────────────────────────────────── */
-	@media (max-width: 600px) {
-		/* The pager turns into a snap-scrolling row of three full-width pages. */
-		.pager {
-			display: flex;
-			gap: 0;
-			padding: 0;
-			overflow-x: auto;
-			overflow-y: hidden;
-			scroll-snap-type: x mandatory;
-			-webkit-overflow-scrolling: touch;
-			overscroll-behavior-x: contain;
-			scrollbar-width: none;
-		}
-		.pager::-webkit-scrollbar {
-			display: none;
-		}
-		/* Each column is one full-width page; the stage clips, the others scroll. */
-		.trait-col,
-		.stage-cell,
-		.players-col {
-			flex: 0 0 100%;
-			min-width: 0;
-			min-height: 0;
-			scroll-snap-align: start;
-			scroll-snap-stop: always;
-			box-sizing: border-box;
-		}
-		.trait-col,
-		.players-col {
-			-webkit-overflow-scrolling: touch;
-			padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-		}
-		.players-col {
-			overflow-y: auto;
-		}
-		.trait-col {
-			overflow: visible;
-		}
-		/* On a phone the trait page is full-width — keep the cards full-width too rather
-		   than shrink-wrapped (the desktop behaviour). */
-		.trait-col {
-			align-items: stretch;
-		}
-		.trait-host :global(.traits) {
-			width: 100%;
-			max-width: none;
-		}
-		/* Stage page keeps clipping; its main scrolls internally if needed. */
-		.stage-cell {
-			overflow-y: hidden;
-			padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-		}
-		.stage-main {
-			overflow-y: auto;
-			-webkit-overflow-scrolling: touch;
-		}
-
-		/* Page dots, pinned just under the pager. ≥44px tap targets. */
-		.page-dots {
-			flex: 0 0 auto;
-			display: flex;
-			gap: 4px;
-			justify-content: center;
-			align-items: center;
-			padding-bottom: env(safe-area-inset-bottom);
-		}
-		.page-dot {
-			display: grid;
-			place-items: center;
-			width: 44px;
-			height: 44px;
-			padding: 0;
-			border: none;
-			background: none;
-			cursor: pointer;
-		}
-		.page-dot:focus-visible {
-			outline: 2px solid #fff;
-			outline-offset: 2px;
-			border-radius: 10px;
-		}
-		.dot-mark {
-			width: 8px;
-			height: 8px;
-			border-radius: 50%;
-			background: rgba(255, 255, 255, 0.28);
-			transition:
-				background 160ms ease,
-				transform 160ms ease;
-		}
-		.page-dot.active .dot-mark {
-			background: var(--brand-magenta, #ff2bc7);
-			transform: scale(1.6);
-		}
-
-		/* Notch clearance for the nav bar; bump its icon buttons to ≥44px taps. */
-		.nav-bar {
-			padding-top: env(safe-area-inset-top);
-			padding-left: calc(0.75rem + env(safe-area-inset-left));
-			padding-right: calc(0.75rem + env(safe-area-inset-right));
-		}
-		.icon-btn {
-			width: 44px;
-			height: 44px;
-		}
-		.ghost-btn,
-		.icon-btn,
-		.settings-item,
-		.pass-btn,
-		.settings-item {
-			padding: 12px 14px;
-			min-height: 44px;
-		}
-		/* Active gameplay no longer pages between traits/stage/leaderboard; portrait
-		   remains rotate-gated, and landscape keeps all HUD regions visible. */
-		.pager {
-			display: grid;
-			grid-template-columns: var(--left-w, 336px) minmax(0, 1fr) var(--right-w, 280px);
-			gap: var(--hud-gap, 8px);
-			padding: 60px 12px calc(8px + env(safe-area-inset-bottom));
-			overflow: hidden;
-			scroll-snap-type: none;
-		}
-		.trait-col,
-		.stage-cell,
-		.players-col {
-			flex: initial;
-			scroll-snap-align: none;
-			scroll-snap-stop: normal;
-		}
-		.trait-col {
-			align-items: flex-start;
-		}
-		.trait-host :global(.traits) {
-			width: max-content;
-			max-width: 100%;
-		}
-		.page-dots {
-			display: none;
-		}
 	}
 
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
@@ -2766,159 +1578,6 @@
 		.shell {
 			box-sizing: border-box;
 			padding: 0;
-		}
-		.nav-bar {
-			position: absolute;
-			inset: 0 0 0 auto;
-			width: calc(var(--hud-safe-r) + var(--hud-rail-content-w));
-			min-height: 0;
-			padding: 0;
-			background: none;
-			pointer-events: none;
-			z-index: 24;
-		}
-		.nav-center {
-			display: none;
-		}
-		.nav-controls {
-			position: absolute;
-			top: var(--hud-pad-y);
-			left: auto;
-			right: calc(var(--hud-safe-r) + var(--hud-rail-content-w) + var(--hud-gap));
-			bottom: auto;
-			transform: none;
-			flex-direction: row;
-			gap: 0.3rem;
-			pointer-events: auto;
-			z-index: 26;
-		}
-		.icon-btn {
-			width: 30px;
-			height: 30px;
-			border-radius: 8px;
-			background: rgba(10, 7, 20, 0.3);
-		}
-		.phase-rail {
-			position: absolute;
-			top: 0;
-			right: 0;
-			bottom: 0;
-			z-index: 23;
-			width: calc(var(--hud-safe-r) + var(--hud-rail-content-w));
-			display: block;
-			box-sizing: border-box;
-			border-left: 1px solid rgba(255, 255, 255, 0.14);
-			background: linear-gradient(180deg, rgba(10, 7, 20, 0.72), rgba(8, 5, 16, 0.42));
-			backdrop-filter: blur(8px);
-			-webkit-backdrop-filter: blur(8px);
-			box-shadow: -16px 0 42px -30px rgba(0, 0, 0, 0.78);
-			pointer-events: none;
-		}
-		.phase-rail-inner {
-			width: var(--hud-rail-content-w);
-			height: 100%;
-			display: grid;
-			grid-template-rows: minmax(54px, 0.8fr) minmax(74px, 1.6fr) minmax(64px, 0.9fr);
-			justify-items: center;
-			align-items: center;
-			box-sizing: border-box;
-			padding-block: max(6px, var(--hud-safe-t)) max(6px, var(--hud-safe-b));
-		}
-		.rail-round,
-		.rail-phase {
-			font-family: var(--font-display);
-			font-size: 0.62rem;
-			letter-spacing: 0.16em;
-			text-transform: uppercase;
-			color: rgba(255, 255, 255, 0.72);
-			writing-mode: vertical-rl;
-			text-orientation: mixed;
-			line-height: 1;
-			white-space: nowrap;
-			text-shadow: 0 0 12px rgba(255, 255, 255, 0.12);
-		}
-		.rail-round {
-			color: rgba(255, 255, 255, 0.85);
-		}
-		.rail-track {
-			position: relative;
-			width: 2px;
-			height: 100%;
-			min-height: 82px;
-			border-radius: 999px;
-			background: rgba(255, 255, 255, 0.14);
-			overflow: visible;
-		}
-		.rail-fill {
-			position: absolute;
-			left: 0;
-			top: 0;
-			width: 100%;
-			min-height: 8px;
-			border-radius: inherit;
-			background: linear-gradient(180deg, #fff, var(--brand-cyan, #5cdfff));
-			box-shadow: 0 0 12px rgba(92, 223, 255, 0.55);
-		}
-		.rail-node {
-			position: absolute;
-			left: 50%;
-			width: 7px;
-			height: 7px;
-			border: 1px solid rgba(255, 255, 255, 0.42);
-			background: rgba(8, 5, 16, 0.86);
-			transform: translate(-50%, -50%) rotate(45deg);
-		}
-		.rail-node:nth-child(2) {
-			top: 0%;
-		}
-		.rail-node:nth-child(3) {
-			top: 33.333%;
-		}
-		.rail-node:nth-child(4) {
-			top: 66.667%;
-		}
-		.rail-node:nth-child(5) {
-			top: 100%;
-		}
-		.rail-node.active {
-			background: #fff;
-			border-color: transparent;
-			box-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
-		}
-		.pager {
-			grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
-			gap: var(--hud-gap);
-			padding: var(--hud-pad-y) calc(var(--hud-safe-r) + var(--hud-rail-content-w) + var(--hud-gap))
-				calc(var(--hud-pad-y) + var(--hud-safe-b)) var(--hud-pad-x);
-			overflow: hidden;
-		}
-		.stage-cell {
-			padding: 0;
-		}
-		.stage-main {
-			overflow: hidden;
-			overscroll-behavior: none;
-			touch-action: none;
-		}
-		.trait-col {
-			min-width: 0;
-			overflow-clip-margin: 0 22px 22px 0;
-		}
-		.trait-host :global(.traits) {
-			padding: 0.375rem 0.5rem 0.5rem 0;
-		}
-		.trait-host :global(.state-label) {
-			padding-left: 4px;
-		}
-		.players-col {
-			min-width: 0;
-			padding-right: 2px;
-		}
-		.stage-foot {
-			padding-top: 2px;
-		}
-		.pass-btn {
-			animation: none;
 		}
 		.error {
 			top: 50px;

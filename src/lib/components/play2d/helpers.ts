@@ -272,3 +272,11 @@ export function fixedGainLabel(grant: AwakenGrant): string {
 	if (grant.kind === 'augment') return `${grant.amount} Spirit Augment${grant.amount === 1 ? '' : 's'}`;
 	return '';
 }
+
+/** The icon of the class with this name, or null (class cards and prompts show it as a header). */
+export function classIconByName(assets: ReturnType<typeof getAssetState>, className: string): string | null {
+	for (const cls of assets.classTraits.values()) {
+		if (cls.name === className) return storageUrl(cls.icon_png ?? null);
+	}
+	return null;
+}
