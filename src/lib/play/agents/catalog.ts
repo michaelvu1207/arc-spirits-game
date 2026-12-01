@@ -22,6 +22,7 @@ import { LEGACY_RELIC_TOOL_VP, relicToolVpFromAbilities } from '../effects/relic
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { normalizeAwaken, type AwakenRuneInfo } from '../awakenConditions';
+import { BASE_RUNES } from '../baseRunes';
 import { currentClassName } from '../classNames';
 import { regionCatalog } from '../regionRules';
 import { REGION_ORIGIN_NAMES } from '../regions';
@@ -107,6 +108,13 @@ export function loadLocalDesignCatalog(
 	const mats = frozen.mats.map((mat) =>
 		mat.name === 'Teapot' ? { ...mat, name: 'Cleansing Teapot' } : mat
 	);
+	// Basic runes the engine knows and the frozen catalog predates (the Sun Rune and the Moon Rune
+	// of 2026-11-28). The site's catalog has them from the package's mat_items, so they are added
+	// here too: without them this catalog had 12 mats against the site's 14 and the release hash
+	// (packages/rulesHash.ts) could not match.
+	for (const [id, rune] of Object.entries(BASE_RUNES)) {
+		if (!mats.some((mat) => mat.id === id)) mats.push({ id, name: rune.name, kind: 'rune', originId: rune.originId });
+	}
 	// The Arcane Abyss actions: the local table's own `reward_rows` when it has them (an empty list
 	// means the Abyss has no action: Abyss Summons come from monster rewards only, 2026-11-20);
 	// tables written before that carry no such field and keep the frozen catalog's free Abyss Summon.
