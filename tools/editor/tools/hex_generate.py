@@ -258,18 +258,28 @@ def label_group(trigger):
     t = trigger.lower()
     return next((g for g in LABELS['groups'].values() if any(t.startswith(m.lower()) for m in g['match'])), LABELS['groups'][LABELS['default']])
 
-def glitch_fill(w, h, seed):
-    """The Combat label's fill: the Arcane colours (black-purple to pink-red) with a few torn bands moved sideways, as on the
-    Arcane die (Michael, 1 December 2026: 'a glitch color, kind of like how we're doing the arcane backdrop for spirits').
-    Returns (RGB array, list of (row from, row to, shift in px)): the caller moves the label's outline by the same bands."""
-    rng = np.random.default_rng(seed); x = np.linspace(0, 1, w)[None, :, None]
-    a = np.array([214, 36, 96], float); b = np.array([104, 30, 168], float)
-    img = np.repeat(a * (1 - x) + b * x, h, axis=0); bands = []
-    for _ in range(3):
-        y0 = int(rng.integers(0, max(1, h - 4))); bh = int(rng.integers(max(2, h // 9), max(3, h // 4))); sh = int(rng.choice([-1, 1]) * rng.integers(max(2, h // 8), max(3, h // 3)))
-        y1 = min(h, y0 + bh); img[y0:y1] = np.roll(img[y0:y1], sh, axis=1) * rng.choice([0.55, 1.0]) + np.array(rng.choice([[0, 0, 0], [60, 0, 40], [0, 30, 60]]), float)
-        bands.append((y0, y1, sh))
-    return np.clip(img, 0, 255).astype(np.uint8), bands
+def draw_glitch_label(cv, pts, h, seed):
+    """The Combat label, as on the player aide (which leads): the same outline shape as the other labels, a deep purple
+    body with fine scan lines, a thin BROKEN pink outline and a red ghost of it just behind (Michael, 1 December 2026:
+    'a glitch color, kind of like how we're doing the arcane backdrop for spirits')."""
+    BODY, PINK, RED, SCAN = (30, 7, 54), (255, 79, 208), (255, 46, 77), (74, 28, 120)
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]; pad = int(h * 0.3) + 2
+    ox, oy = int(min(xs)) - pad, int(min(ys)) - pad; W, H = int(max(xs) - min(xs)) + 2 * pad, int(max(ys) - min(ys)) + 2 * pad
+    loc = [(x - ox, y - oy) for x, y in pts]; rng = np.random.default_rng(seed)
+    m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).polygon(loc, fill=255)
+    body = Image.new('RGBA', (W, H), BODY + (255,)); bd = ImageDraw.Draw(body); step = max(3, round(h / 9))
+    for yy in range(0, H, step): bd.line([(0, yy), (W, yy)], fill=SCAN + (255,), width=max(1, round(h / 40)))
+    for _ in range(3):   # a few short bright dashes inside
+        yy = int(rng.integers(pad, H - pad)); x0 = int(rng.integers(pad, max(pad + 1, W - pad - int(h)))); bd.line([(x0, yy), (x0 + int(h * rng.uniform(0.3, 0.9)), yy)], fill=(168, 80, 230, 255), width=max(2, round(h / 22)))
+    body.putalpha(m); cv.alpha_composite(body, (ox, oy))
+    line = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ld = ImageDraw.Draw(line); lw = max(2, round(h * 0.055)); gh = h * 0.075
+    def edges(colour, dx, dy):
+        n = len(loc)
+        for k in range(n):
+            (x0, y0), (x1, y1) = loc[k], loc[(k + 1) % n]; a = float(rng.uniform(0.25, 0.6)); gap = float(rng.uniform(0.08, 0.16))
+            for t0, t1 in ((0.0, a), (a + gap, 1.0)):   # each edge in two strokes with a gap: the outline is broken
+                ld.line([(x0 + (x1 - x0) * t0 + dx, y0 + (y1 - y0) * t0 + dy), (x0 + (x1 - x0) * t1 + dx, y0 + (y1 - y0) * t1 + dy)], fill=colour + (255,), width=lw)
+    edges(RED, gh, gh); edges(PINK, 0, 0); cv.alpha_composite(line, (ox, oy))
 
 def label_number(trigger):
     """The step of the round at which the trigger happens (text_labels.json "numbers", the rulebook's numbering), or None."""
@@ -324,12 +334,7 @@ def draw_label(cv, kit, trigger, x, y, size):
     w, h, sk, g, tip, f, tab, isz = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
     pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
     d = ImageDraw.Draw(cv); grp = label_group(trigger); mid = y + h / 2; tx = x + sk / 2   # tx runs along the mid-line
-    if grp.get('glitch'):   # the outline filled with the Arcane colours; a few bands of fill and outline torn sideways
-        W = int(w + h) + 2; H = int(h); m = Image.new('L', (W, H), 0); off = h / 2
-        ImageDraw.Draw(m).polygon([(px - x + off, py - y) for px, py in pts], fill=255)
-        rgb, bands = glitch_fill(W, H, sum(map(ord, trigger)) + int(w)); ma = np.asarray(m).copy()
-        for y0, y1, sh in bands: ma[y0:y1] = np.roll(ma[y0:y1], sh // 2, axis=1)
-        cv.alpha_composite(Image.fromarray(np.dstack([rgb, ma]), 'RGBA'), (round(x - off), round(y)))
+    if grp.get('glitch'): draw_glitch_label(cv, pts, h, sum(map(ord, trigger)) + int(w))
     else: d.polygon(pts, fill=colour + (255,))
     if tab:   # the rule's code, centred in a dark tab cut by the same slant
         dark = tuple(int(c * 0.38) for c in colour)
