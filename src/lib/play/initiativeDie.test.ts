@@ -154,7 +154,7 @@ describe('initiative: what the players read', () => {
 		expect(classText('Nhal')).not.toMatch(/initiative/i);
 		expect(classText('Storm King')).toBe('Navigation: At the reveal, flip 2 Barriers of others here. You may change destination.');
 		expect(classText('Moonrend')).toBe('Combat: +5 damage in a round you use a Power. When you defeat a side, gain 1 Power.');
-		expect(navigationPowerById('sudden-strike')?.text).toBe('In your fights this round, your side has at least 1 initiative.');
+		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
 	it('the rules text explains the die and the chances by status', () => {

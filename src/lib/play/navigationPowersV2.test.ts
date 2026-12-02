@@ -186,13 +186,13 @@ describe('powerRework: niche Powers', () => {
 		expect(p.navigationPowerOffers).toEqual([]);
 		expect(p.unplacedAugments ?? []).toHaveLength(2);
 		expect(ownerAugmentCapacity(p, p.spirits[0])).toBe(1);
-		expect(navigationPowerById('forest-bounty-2')?.text).toBe('If you go to the Forest Region, gain 2 Spirit Augments of your choice at the reveal.');
+		expect(navigationPowerById('forest-bounty-2')?.text).toBe('If you go to the Forest Region, gain 2 Spirit Augments of your choice at the Navigation reveal.');
 	});
 	it('Mountain Bastion: +3 Max Barrier and full Barrier; no VP for what the cap of 10 cuts off', () => {
 		const { state, p } = setup('mountain-bastion-2', 'Mountain Region');
 		resolveNavigationPowerReveal(state, catalog);
 		expect([p.maxBarrier, p.barrier, p.victoryPoints]).toEqual([10, 10, 0]);
-		expect(navigationPowerById('mountain-bastion-2')?.text).toBe('If you go to the Mountain Region, at the reveal gain 3 Max Barrier and restore all your Barrier.');
+		expect(navigationPowerById('mountain-bastion-2')?.text).toBe('If you go to the Mountain Region, at the Navigation reveal gain 3 Max Barrier and restore all your Barrier.');
 		const low = setup('mountain-bastion-2', 'Mountain Region', { maxBarrier: 4, barrier: 1, brokenBarrier: 3 });
 		resolveNavigationPowerReveal(low.state, catalog);
 		expect([low.p.maxBarrier, low.p.barrier, low.p.victoryPoints]).toEqual([7, 7, 0]);
@@ -225,7 +225,7 @@ describe('powerRework: niche Powers', () => {
 	});
 	it('Sudden Strike: you gain the initiative, so you attack at the same time as the monster', () => {
 		expect(navigationPowerById('sudden-strike')?.text).toBe(
-			'In your fights this round, your side has at least 1 initiative.'
+			'In Combat this round, your side has at least 1 initiative.'
 		);
 		const fight = (power: NavigationPowerId | null) => {
 			const { state, p } = setup(power ?? 'battle-guard', 'Arcane Abyss', {
