@@ -98,14 +98,14 @@ describe('resolveLocationInteraction (engine)', () => {
 
 	test('each row is once-per-round', () => {
 		let s = atLocation('Forest Region');
-		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // free Rest
+		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // free Train
 		const again = applyGameCommand(s, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }, CATALOG);
 		expect(again.ok).toBe(false);
 		if (!again.ok) expect(again.error.code).toBe('action_used');
 	});
 
-	test('Rest restores Barrier by status (4 at Pure) and needs no barrier reward icons', () => {
-		let s = atLocation('Forest Region');
+	test('Rest (Mountain Region) restores Barrier by status (4 at Pure) and needs no barrier reward icons', () => {
+		let s = atLocation('Mountain Region');
 		expect(s.players.Red!.statusLevel ?? 0).toBe(0);
 		s.players.Red!.barrier = Math.max(0, s.players.Red!.maxBarrier - 5);
 		s.players.Red!.brokenBarrier = s.players.Red!.maxBarrier - s.players.Red!.barrier;
@@ -190,7 +190,7 @@ describe('resolveLocationInteraction (engine)', () => {
 
 	test('a row the location does not have is rejected', () => {
 		const s = atLocation('Mountain Region');
-		const res = applyGameCommand(s, RED, { type: 'resolveLocationInteraction', rowIndex: 1, choices: [] }, CATALOG);
+		const res = applyGameCommand(s, RED, { type: 'resolveLocationInteraction', rowIndex: 2, choices: [] }, CATALOG);
 		expect(res.ok).toBe(false);
 		if (!res.ok) expect(res.error.code).toBe('no_interaction');
 	});

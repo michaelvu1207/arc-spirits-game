@@ -5,8 +5,13 @@ import { normalizeRegionContent, regionText } from './regions';
 
 export const POWER_ICON = 'navigation-power';
 export const REPLACE_POWER_ICON = 'replace-navigation-power';
+/** Train: the Location action that fires the class benefits that say "When you Train" (Fighter).
+ *  App-defined token with no icon_pool row; its glyph is the bundled /icons/train.svg (a
+ *  placeholder until the real picture is drawn). */
+export const TRAIN_ICON = 'train';
 export const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
-const REST = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
+/** Rest: restores Barrier by status, nothing else (an action of the Mountain Region). */
+export const REST_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
@@ -14,7 +19,7 @@ const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
 /** The current map has exactly two actions per region, independent of legacy DB rows. */
 const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 	'Forest Region': [
-		{ type: 'gain', gain_icon_ids: [REST] },
+		{ type: 'gain', gain_icon_ids: [TRAIN_ICON] },
 		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [POWER_ICON] }
 	],
 	'Water Region': [
@@ -35,6 +40,7 @@ const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 		}
 	],
 	'Mountain Region': [
+		{ type: 'gain', gain_icon_ids: [REST_ICON] },
 		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [REPLACE_POWER_ICON] }
 	],
 	'Fire Region': [
@@ -74,29 +80,53 @@ export function regionCatalog<
 export function powerIconUrl(id: string): string | null {
 	if (id === POWER_ICON) return '/icons/navigation-power.svg';
 	if (id === REPLACE_POWER_ICON) return '/icons/replace-navigation-power.svg';
+	if (id === TRAIN_ICON) return '/icons/train.svg';
 	return null;
 }
 
-export const REGION_ACTIONS_VERSION = 3;
+export const REGION_ACTIONS_VERSION = 4;
+/**
+ * Old row index -> new row index, per Region, for each step of the action list. Version 3 had
+ * Rest at Forest row 0 and the replace trade at Mountain row 0; version 4 puts Train at Forest
+ * row 0 (Rest's old place) and Rest before the replace trade at the Mountain.
+ */
+const UPGRADE_STEPS: { to: number; indexes: Record<string, Record<number, number>> }[] = [
+	{
+		to: 3,
+		indexes: {
+			'Forest Region': { 1: 1, 2: 0 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Mountain Region': { 1: 0 },
+			'Fire Region': { 0: 1, 1: 0 }
+		}
+	},
+	{
+		to: 4,
+		indexes: {
+			'Forest Region': { 0: 0, 1: 1 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Mountain Region': { 0: 1 },
+			'Fire Region': { 0: 0, 1: 1 }
+		}
+	}
+];
 /** Keep actions already used in saved rounds attached to the surviving action. */
 export function upgradeRegionActionUses(state: PublicGameState): void {
 	if (state.regionActionsVersion === REGION_ACTIONS_VERSION) return;
-	const indexes: Record<string, Record<number, number>> = {
-		'Forest Region': { 1: 1, 2: 0 },
-		'Water Region': { 0: 0, 1: 1 },
-		'Mountain Region': { 1: 0 },
-		'Fire Region': { 0: 1, 1: 0 }
-	};
-	for (const player of Object.values(state.players ?? {})) {
-		if (!player) continue;
-		const map = indexes[regionText(player.navigationDestination ?? '')];
-		if (!map) continue;
-		player.actionsUsedThisRound = (player.actionsUsedThisRound ?? []).flatMap((key) => {
-			const match = /^row:(\d+)$/.exec(key);
-			if (!match) return [key];
-			const index = map[Number(match[1])];
-			return index === undefined ? [] : [`row:${index}`];
-		});
+	const from = state.regionActionsVersion ?? 0;
+	for (const step of UPGRADE_STEPS) {
+		if (from >= step.to) continue;
+		for (const player of Object.values(state.players ?? {})) {
+			if (!player) continue;
+			const map = step.indexes[regionText(player.navigationDestination ?? '')];
+			if (!map) continue;
+			player.actionsUsedThisRound = (player.actionsUsedThisRound ?? []).flatMap((key) => {
+				const match = /^row:(\d+)$/.exec(key);
+				if (!match) return [key];
+				const index = map[Number(match[1])];
+				return index === undefined ? [] : [`row:${index}`];
+			});
+		}
 	}
 	state.regionActionsVersion = REGION_ACTIONS_VERSION;
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Train">
+ <!-- PLACEHOLDER for the Train action icon (Forest Region). A plain flat mark: two crossed blades
+      and a chevron. Replace with the real picture when it is drawn. -->
+ <path d="M14 8l6 0 26 30-6 6Z" fill="#d9e4ff"/>
+ <path d="M50 8l-6 0-26 30 6 6Z" fill="#b8c8f0"/>
+ <path d="M10 44l10-4 4 4-4 10Z" fill="#ffcf6a"/>
+ <path d="M54 44l-10-4-4 4 4 10Z" fill="#ffcf6a"/>
+ <path d="M22 58l10-8 10 8-10-3Z" fill="#7fd18b"/>
+</svg>

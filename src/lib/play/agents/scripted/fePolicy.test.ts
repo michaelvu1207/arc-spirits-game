@@ -20,7 +20,7 @@ import {
 	fightOutcome,
 	relicRestGain,
 	relicWorth,
-	restDice,
+	trainDice,
 	situationOf,
 	upgradeRoom,
 	type FightSetup
@@ -47,8 +47,8 @@ describe('scripted Fighter + Elementalist: dice model', () => {
 		expect(upgradeRoom(['basic', 'enchanted', 'exalted'])).toBe(3);
 	});
 
-	it('reads the Fighter Rest dice from the engine: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
-		expect([0, 1, 2, 3, 4, 5, 6].map((f) => restDice(f))).toEqual([0, 0, 1, 2, 3, 5, 5]);
+	it('reads the Fighter Train dice from the engine: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
+		expect([0, 1, 2, 3, 4, 5, 6].map((f) => trainDice(f))).toEqual([0, 0, 1, 2, 3, 5, 5]);
 	});
 
 	it('computes an exact damage distribution', () => {

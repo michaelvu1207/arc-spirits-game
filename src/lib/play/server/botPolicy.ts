@@ -210,8 +210,8 @@ function locationInteractionsFor(catalog: PlayCatalog, destination: string): Loc
 
 /**
  * The Spirit World whose reward rows grant `action` for FREE (a `gain` row). Locations are
- * SPECIALIZED: Cultivate → Fire Region, Rest → Forest Region, Spirit World Summon → Tidal
- * Cove. Returns null if no location offers it free.
+ * SPECIALIZED: Cultivate → Fire Region, Train → Forest Region, Rest → Mountain Region, Spirit World
+ * Summon → Water Region. Returns null if no location offers it free.
  */
 function destinationOfferingAction(
 	catalog: PlayCatalog,
@@ -422,9 +422,14 @@ function chooseBuildDestination(
 		const d = legalDest(destinationOfferingAction(catalog, 'cultivate'));
 		if (d) return d;
 	}
-	// 3. Rest to build/upgrade dice, or restore barrier — but only up to COMBAT-READY (toughest monster
-	//    damage + 1), not to a bloated max barrier: restoring barrier past what survives the next hit
-	//    just burns Floral rounds (a max-barrier-10 build otherwise spends ~3 rounds topping 7→10 for nothing).
+	// 3. Train to build dice (Fighter: the Forest Region), then Rest to restore barrier (the Mountain
+	//    Region) — but only up to COMBAT-READY (toughest monster damage + 1), not to a bloated max
+	//    barrier: restoring barrier past what survives the next hit just burns rounds (a max-barrier-10
+	//    build otherwise spends ~3 rounds topping 7→10 for nothing).
+	if (profile.restForDice && hasTrainPayoff(player, profile)) {
+		const d = legalDest(destinationOfferingAction(catalog, 'train'));
+		if (d) return d;
+	}
 	if (profile.restForDice && hasRestPayoff(player, profile, maxLadderDamage(catalog) + 1)) {
 		const d = legalDest(destinationOfferingAction(catalog, 'rest'));
 		if (d) return d;
@@ -1701,10 +1706,16 @@ function hasRestPayoff(
 	// to "to full" for the built-out check). Restoring past combat-ready just burns Floral rounds.
 	const wounded = player.barrier < Math.min(player.maxBarrier, barrierCeiling);
 	return (
-		(!atDiceCap(player, profile) && fighter >= 2) ||
 		(elementalist >= 2 && hasUpgradable) || // count 1 upgrades nothing on the super-linear curve
 		(wounded && (healer >= HEALER_WANTED || soulWeaver >= SOUL_WEAVER_WANTED))
 	);
+}
+
+/** Train pays while the dice are below the cap and 2+ Fighters give dice on a Train. */
+function hasTrainPayoff(player: BotPlayer | undefined, profile: BotProfile): boolean {
+	if (!player) return false;
+	const fighter = awakenedClassCounts(player)['Fighter'] ?? 0;
+	return !atDiceCap(player, profile) && fighter >= 2;
 }
 
 /**
@@ -1716,7 +1727,7 @@ function isBuiltOut(player: BotPlayer | undefined, profile: BotProfile): boolean
 	if (!player) return false;
 	if (!atDiceCap(player, profile)) return false;
 	if (player.maxBarrier < profile.maxBarrierTarget) return false;
-	if (hasRestPayoff(player, profile)) return false;
+	if (hasRestPayoff(player, profile) || hasTrainPayoff(player, profile)) return false;
 	// Capped dice that are still BASIC/ENCHANTED are NOT built out: their TIER can still be
 	// upgraded, which is worth far more than another flat point and is the difference between a
 	// ~3.3-damage pool (10 basic) and a ~10-damage pool (10 exalted). So a PvE build with
@@ -2022,7 +2033,7 @@ export function planMediumPhaseActions(
 				break;
 			}
 			// Build at a SPECIALIZED Spirit World — each location offers exactly one build action
-			// (Cultivate @ Fire Region, Rest @ Forest Region, Summon @ Water Region), and you visit
+			// (Cultivate @ Fire Region, Train @ Forest Region, Rest @ Mountain Region, Summon @ Water Region), and you visit
 			// only ONE per round. Pick the action the build needs most right now.
 			const buildDest = chooseBuildDestination(working, seat, catalog, profile, rng);
 			if (buildDest) tryEmit({ type: 'lockNavigation', destination: buildDest });

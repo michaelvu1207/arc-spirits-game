@@ -11,14 +11,14 @@ import { botActorFor } from '../server/botPolicy';
 import { slotSatisfies } from '../locationInteractions';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from '../types';
 import { BudgetGuard } from './budget';
-import { loadFrozenCatalog } from './catalog';
+import { loadCatalogSpec, loadFrozenCatalog } from './catalog';
 import { buildDecision } from './decision';
 import { interactionSummary, interactionsAt } from './labels';
 import { LlmSeatController } from './llmSeat';
 import { monsterFactLines, paceLine } from './preview';
 import { parseAnswer, renderDecisionMessage } from './prompt';
 import { MockProvider } from './providers/mock';
-import { buildRulesBrief, restClasses } from './rulesBrief';
+import { buildRulesBrief, restClasses, trainClasses } from './rulesBrief';
 import { runAgentGame } from './runner';
 import { createAgentLobby, pickGuardians, seatsFor } from './setup';
 import { MemorySink, replayTranscript, type DecisionRecord } from './transcript';
@@ -93,10 +93,10 @@ describe('destination preview (navigation)', () => {
 		const red = state.players.Red!;
 		red.maxBarrier = 6;
 		red.barrier = 4;
-		const damaged = rowAt(facts(state).facts!, 'Forest Region', 1);
+		const damaged = rowAt(facts(state).facts!, 'Mountain Region', 1);
 		expect(damaged).toMatch(/Rest: possible; effect now: .*Barrier 4→6/);
 		red.barrier = 6;
-		const full = rowAt(facts(state).facts!, 'Forest Region', 1);
+		const full = rowAt(facts(state).facts!, 'Mountain Region', 1);
 		expect(full).toMatch(/Rest: possible/);
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
@@ -104,13 +104,13 @@ describe('destination preview (navigation)', () => {
 	it('the Mountain Power swap needs a held Power (the reducer reason is shown)', () => {
 		const state = newGame();
 		state.players.Red!.powerInventory = [];
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 1)).toMatch(
+		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
 			/NOT POSSIBLE now — You need a held Power to replace/
 		);
 		// Only a payment failure lists what pays the cost.
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 1)).not.toMatch(/that pays it/);
+		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).not.toMatch(/that pays it/);
 		state.players.Red!.powerInventory = ['battle-guard'];
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 1)).toMatch(
+		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
 			/possible; effect now: pay Any Rune/
 		);
 	});
@@ -270,20 +270,26 @@ describe('rules brief statements checked against the engine', () => {
 		expect(slotSatisfies({ hasRune: true, type: 'augment', name: 'X' } as never, req)).toBe(false);
 	});
 
-	it('Rest: Barrier by status (Pure 4) capped at Max Barrier; the On Rest classes are listed from the catalog', () => {
+	it('Rest: Barrier by status (Pure 4) capped at Max Barrier; the Rest and Train classes are listed from the catalog', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
-			'Rest restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier)'
+			'Rest (a Mountain Region action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier)'
 		);
+		expect(brief).toContain('Train (a Forest Region action) fires your active "When you Train" class effects');
 		for (const name of restClasses(catalog)) expect(brief).toContain(name);
+		// The game data (data/classes.json) prints Fighter on Train and Hero Mintyheart on Rest.
+		const local = loadCatalogSpec('local').catalog;
+		expect(trainClasses(local)).toEqual(['Fighter']);
+		expect(restClasses(local)).toContain('Hero Mintyheart');
+		expect(restClasses(local)).not.toContain('Fighter');
 		let state = newGame();
 		for (const seat of state.activeSeats)
-			state = apply(state, seat, { type: 'lockNavigation', destination: 'Forest Region' as never });
+			state = apply(state, seat, { type: 'lockNavigation', destination: 'Mountain Region' as never });
 		applyDeadlineAdvance(state, catalog);
 		const red = state.players.Red!;
 		expect(red.statusLevel ?? 0).toBe(0);
 		red.maxBarrier = 7;
-		const rest = interactionsAt(catalog, 'Forest Region').find(
+		const rest = interactionsAt(catalog, 'Mountain Region').find(
 			(i) => interactionSummary(i) === 'Rest'
 		);
 		expect(rest).toBeTruthy();

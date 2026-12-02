@@ -17,7 +17,7 @@ export interface LocationConfig {
 	/**
 	 * Abyss is combat-only (fight the monster). Every Spirit World location's available
 	 * actions ARE its DB reward rows (see `locationInteractions.ts` + `game_locations`):
-	 * Rest lives at Forest Region, Cultivate at Fire Region, Summon at Water Region, etc.
+	 * Train lives at Forest Region, Rest at Mountain Region, Cultivate at Fire Region, Summon at Water Region, etc.
 	 * There is NO generic always-available action set — reward-row interactions are the
 	 * only way to act at a location.
 	 */

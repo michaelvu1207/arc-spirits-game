@@ -25,7 +25,7 @@ import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
 import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
 import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
-import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
+import { applyTrigger, applyCultivate, applyRest, applyTrain, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
 import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw } from './locationInteractions';
@@ -660,6 +660,8 @@ function applyRewardGain(
 				log.push(abyssSummonLogLine(catalog));
 			} else if (gain.action === 'cultivate') {
 				applyCultivate(state, seat, log, { catalog });
+			} else if (gain.action === 'train') {
+				applyTrain(state, seat, log, { catalog });
 			} else {
 				applyRest(state, seat, log, { catalog });
 			}
@@ -3239,13 +3241,14 @@ function reduceCommand(
 			}
 
 			// Apply the gains in order. "or" gains consume the next `choices` entry.
-			// Repeated Cultivate/Rest tokens in one row collapse so each action fires
+			// Repeated Cultivate/Rest/Train tokens in one row collapse so each action fires
 			// ONCE: Cultivate resolves its pair-based rule plus onCultivate hooks; Rest
-			// fires onRest once. Summons stay per-token (each draws separately, possibly
+			// restores Barrier and fires onRest once; Train fires onTrain once. Summons stay per-token (each draws separately, possibly
 			// queued).
 			let choiceCursor = 0;
 			let cultivateTokens = 0;
 			let restTokens = 0;
+			let trainTokens = 0;
 			for (const gain of interaction.gains) {
 				switch (gain.type) {
 					case 'navigationPower': {
@@ -3271,6 +3274,8 @@ function reduceCommand(
 							log.push(abyssSummonLogLine(catalog));
 						} else if (gain.action === 'cultivate') {
 							cultivateTokens += 1;
+						} else if (gain.action === 'train') {
+							trainTokens += 1;
 						} else {
 							restTokens += 1;
 						}
@@ -3338,14 +3343,17 @@ function reduceCommand(
 				}
 			}
 
-			// Collapse repeated Cultivate and Rest into one action fire each. Cultivate's
-			// pair-based rune/restore rule resolves once; Rest intrinsically restores two
-			// barrier and fires all onRest abilities.
+			// Collapse repeated Cultivate, Rest and Train into one action fire each. Cultivate's
+			// pair-based rune/restore rule resolves once; Rest restores Barrier by status and
+			// fires the onRest abilities; Train fires the onTrain abilities (Fighter).
 			if (cultivateTokens > 0) {
 				applyCultivate(state, active.seatColor, log, { catalog });
 			}
 			if (restTokens > 0) {
 				applyRest(state, active.seatColor, log, { catalog });
+			}
+			if (trainTokens > 0) {
+				applyTrain(state, active.seatColor, log, { catalog });
 			}
 
 			// A trade just happened — fire the location-interaction hook carrying what

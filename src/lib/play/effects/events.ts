@@ -29,8 +29,10 @@ export type GameEvent =
 	| 'onSpiritDiscard'
 	/** The Cultivate action (Cultivator, Arcane Alchemist, Captain). */
 	| 'onCultivate'
-	/** The Rest action (Fighter, Elementalist, Healer, Mystic, Strategist, Sorcerer). */
+	/** The Rest action: restores Barrier by status (Hero Mintyheart). */
 	| 'onRest'
+	/** The Train action: fires the class benefits that say "When you Train" (Fighter). */
+	| 'onTrain'
 	/**
 	 * A location interaction — e.g. a rune/relic trade (Mage).
 	 * PLANNED SPLIT: a dedicated trade event carrying `{ given: { kind }, gained }`.
@@ -71,6 +73,7 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onSpiritDiscard',
 	'onCultivate',
 	'onRest',
+	'onTrain',
 	'onLocationInteraction',
 	'inCombat',
 	'onTakeDamage',

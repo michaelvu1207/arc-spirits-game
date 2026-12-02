@@ -36,6 +36,7 @@
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
+	import { REST_ICON, TRAIN_ICON } from '$lib/play/regionRules';
 
 	interface Props {
 		assets: ReturnType<typeof getAssetState>;
@@ -127,7 +128,7 @@
 			summary:
 				'Navigation is where each seated player chooses the realm they will visit this round.',
 			tips: [
-				'Spirit World realms offer action cards such as Summon, Cultivate and Rest.',
+				'Spirit World realms offer action cards such as Summon, Cultivate, Train and Rest.',
 				'At the Arcane Abyss you draw monster cards into your hand and fight them.',
 				'Locked destinations reveal together when everyone is ready or the timer expires.'
 			]
@@ -169,7 +170,7 @@
 			tips: [
 				'Summon actions add spirits to your board and may open a draw tray.',
 				'Cultivate converts matching origins into runes.',
-				'Rest grows your combat dice or Max Barrier through class effects.'
+				'Train grows your combat dice through class effects (Fighter); Rest restores Barrier by your status.'
 			]
 		},
 		abyssActions: {
@@ -447,9 +448,14 @@
 				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). With 5 or more, take that rune or the origin's relic instead (the relic one time; Sun and Moon have no relic). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
 			},
 			{
-				id: 'bdded3f5-e405-4b68-b63a-9f5c2139beea',
+				id: TRAIN_ICON,
+				label: 'Train',
+				desc: 'Trigger all of your Train class abilities; Fighter gains Basic Attack Dice at 2/3/4/5 traits. Train restores no Barrier.'
+			},
+			{
+				id: REST_ICON,
 				label: 'Rest',
-				desc: `${restText}, then trigger all of your Rest class abilities.`
+				desc: `${restText}, never above your Max Barrier. Nothing else happens.`
 			}
 		]
 			.map((e) => ({ ...e, url: iconPoolUrl(assets.iconPool, e.id) }))

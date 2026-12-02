@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './apply';
+import { applyTrigger, applyCultivate, applyRest, applyTrain, awakenedClassCounts } from './apply';
 import { MANUAL_CLASSES } from './registry';
 import { DECISION_RESOLVERS } from './decisions';
 import { buildEffectContext } from './context';
@@ -109,8 +109,8 @@ describe('awakenedClassCounts', () => {
 	});
 });
 
-describe('Rest effects', () => {
-	it('intrinsically restores barrier by status (4 at Pure) and fires every onRest class ability', () => {
+describe('Rest and Train effects', () => {
+	it('Rest restores barrier by status (4 at Pure) and gives a Fighter no dice (dice come on Train)', () => {
 		const p = makePlayer({
 			barrier: 1,
 			maxBarrier: 6,
@@ -121,15 +121,24 @@ describe('Rest effects', () => {
 		applyRest(makeState(p), 'Red', log);
 		expect(p.barrier).toBe(5);
 		expect(p.brokenBarrier).toBe(1);
-		expect(p.attackDice).toHaveLength(1);
+		expect(p.attackDice).toHaveLength(0);
 		expect(log).toContain('Restored 4 barrier.');
 		expect(log).toContain('Rested.');
 	});
 
-	it('Fighter grants basic attack dice', () => {
+	it('Train restores no barrier and fires the onTrain class abilities', () => {
+		const p = makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, 'A', { Fighter: 2 }, {})] });
+		const log: string[] = [];
+		applyTrain(makeState(p), 'Red', log);
+		expect(p.barrier).toBe(1);
+		expect(p.attackDice).toHaveLength(1);
+		expect(log).toContain('Trained.');
+	});
+
+	it('Fighter grants basic attack dice on Train', () => {
 		// Ladder 2/3/4/5 Fighters → +1/+2/+3/+5 basic dice: 4 Fighters → +3.
 		const p = makePlayer({ maxBarrier: 10, spirits: [spirit(1, 'A', { Fighter: 4 }, {})] });
-		applyTrigger(makeState(p), 'Red', 'onRest', []);
+		applyTrigger(makeState(p), 'Red', 'onTrain', []);
 		expect(p.attackDice).toHaveLength(3);
 		expect(p.attackDice.every((d) => d.tier === 'basic')).toBe(true);
 	});
@@ -137,7 +146,7 @@ describe('Rest effects', () => {
 	it('attack dice are capped at the flat 10, no longer by potential', () => {
 		// Low potential does not limit dice: Fighter 5 grants +5 from empty.
 		const p = makePlayer({ maxBarrier: 2, spirits: [spirit(1, 'A', { Fighter: 5 }, {})] });
-		applyTrigger(makeState(p), 'Red', 'onRest', []);
+		applyTrigger(makeState(p), 'Red', 'onTrain', []);
 		expect(p.attackDice).toHaveLength(5); // not capped at maxTokens=2
 
 		// The hard cap is 10: starting near it, a big grant tops out at 10.
@@ -149,7 +158,7 @@ describe('Rest effects', () => {
 			})),
 			spirits: [spirit(1, 'A', { Fighter: 5 }, {})]
 		});
-		applyTrigger(makeState(q), 'Red', 'onRest', []);
+		applyTrigger(makeState(q), 'Red', 'onTrain', []);
 		expect(q.attackDice).toHaveLength(10);
 	});
 

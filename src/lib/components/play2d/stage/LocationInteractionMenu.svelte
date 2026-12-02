@@ -383,7 +383,9 @@
 					? 'Cultivate'
 					: g.action === 'rest'
 						? 'Rest'
-						: 'Summon';
+						: g.action === 'train'
+							? 'Train'
+							: 'Summon';
 			}
 			return '';
 		});

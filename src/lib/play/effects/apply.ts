@@ -154,10 +154,10 @@ export function applyTrigger(
 }
 
 /**
- * Rest intrinsically restores Barrier by status (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt /
- * Fallen, see `restBarrier`), never above Max Barrier, then fires every `onRest` class ability.
- * The location row therefore needs only the Rest action icon; restoration is part of the action,
- * not a separate reward-icon gain.
+ * Rest restores Barrier by status (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt / Fallen, see
+ * `restBarrier`), never above Max Barrier, then fires the `onRest` class abilities (only Hero
+ * Mintyheart has one). Nothing else happens on a Rest: the class benefits that used to come with
+ * it (Fighter's dice) moved to Train. The location row needs only the Rest action icon.
  */
 export function applyRest(
 	state: PublicGameState,
@@ -176,6 +176,21 @@ export function applyRest(
 
 	applyTrigger(state, seat, 'onRest', log, opts);
 	log.push('Rested.');
+}
+
+/**
+ * Train: fires every `onTrain` class ability ("When you Train": Fighter's Basic Attack Dice and,
+ * at 5, the Spirit Augment). It restores no Barrier.
+ */
+export function applyTrain(
+	state: PublicGameState,
+	seat: SeatColor,
+	log: string[],
+	opts: TriggerOptions = {}
+): void {
+	if (!state.players[seat]) return;
+	applyTrigger(state, seat, 'onTrain', log, opts);
+	log.push('Trained.');
 }
 
 /**

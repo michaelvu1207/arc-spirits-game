@@ -678,7 +678,9 @@ function appendMonsterRewardSemantics(
 					spiritWorldSummon: 1,
 					abyssSummon: 2,
 					cultivate: 3,
-					rest: 4
+					rest: 4,
+					// Train shares Rest's feature slot (the encoder's width stays the same).
+					train: 4
 				}[effect.action];
 				x[slot] += countScale;
 				break;

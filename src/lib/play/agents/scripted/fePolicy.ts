@@ -1,6 +1,7 @@
 /**
  * Scripted Fighter + Elementalist player (no model). It plays one fixed build: Fighter to 5 for
- * attack dice on Rest, Elementalist to 5 for dice upgrades, and scores by killing monsters.
+ * attack dice on Train (the Forest Region), Elementalist to 5 for dice upgrades, and scores by
+ * killing monsters. It Rests (the Mountain Region) only for the Barrier a Rest restores.
  *
  * It reads only the seat's own projection (`seatProjection`, the data the LLM seats get as text)
  * and the catalog, and answers with one of the offered actions. Every decision the engine can
@@ -87,8 +88,8 @@ export interface FeParams {
 	/** Use a held relic tool that the Elementalist step needs only when its effect is worth this
 	 *  multiple of the relic's value. */
 	relicUse: number;
-	/** Multiplier on the dice value of a Rest while Fighter is below 5 (a Rest pays more once the
-	 *  build is done; below 1 builds first). */
+	/** Multiplier on the dice value of a Train while Fighter is below 5 (a Train pays more once the
+	 *  build is done; below 1 builds first). The name is kept from when the dice came on Rest. */
 	restBuilding: number;
 	/** 1: a class step is worth the best average of the steps up to a later breakpoint; 0: its own. */
 	lookahead: number;
@@ -224,14 +225,14 @@ export function classAmount(
 	return n;
 }
 
-/** Basic Attack dice a Rest gives at this Fighter count (as the engine computes them). */
-export function restDice(fighter: number, catalog?: unknown): number {
-	return classAmount(catalog, 'Fighter', 'onRest', fighter, 'gainAttackDice');
+/** Basic Attack dice a Train gives at this Fighter count (as the engine computes them). */
+export function trainDice(fighter: number, catalog?: unknown): number {
+	return classAmount(catalog, 'Fighter', 'onTrain', fighter, 'gainAttackDice');
 }
 
-/** Spirit Augments a Rest gives at this Fighter count. */
-function restAugments(s: Situation, fighter = s.fighter): number {
-	return classAmount(s.catalog, 'Fighter', 'onRest', fighter, 'gainAugment');
+/** Spirit Augments a Train gives at this Fighter count. */
+function trainAugments(s: Situation, fighter = s.fighter): number {
+	return classAmount(s.catalog, 'Fighter', 'onTrain', fighter, 'gainAugment');
 }
 
 /** Max Barrier a Cultivate gives at this Cultivator count. */
@@ -248,7 +249,7 @@ const CULTIVATOR_RELIC_AT = 5;
 const RELIC_MATS = [{ hasRune: true, type: 'relic' as const, slotIndex: 0 }];
 const NO_MATS: never[] = [];
 
-export type UpgradeAction = 'rest' | 'cultivate' | 'summon' | 'kill';
+export type UpgradeAction = 'rest' | 'train' | 'cultivate' | 'summon' | 'kill';
 
 /**
  * Dice upgrades Elementalist gives for one action at `count` Elementalists, as the engine gives
@@ -683,12 +684,13 @@ function restHeal(s: Situation, barrier = s.me.barrier): number {
 	return Math.max(0, Math.min(s.me.maxBarrier, barrier + heal) - barrier);
 }
 
-/** Dice after a Rest: the Fighter dice, then the Elementalist upgrades (relic held or not). */
-function tiersAfterRest(s: Situation, tiers = s.tiers): DiceTier[] {
+/** Dice after a Train: the Fighter dice, then the Elementalist upgrades of a Train (none in the
+ *  current rules: Elementalist upgrades on Cultivate). */
+function tiersAfterTrain(s: Situation, tiers = s.tiers): DiceTier[] {
 	return diceAfter(
 		tiers,
-		restDice(s.fighter, s.catalog),
-		elementalistUpgrades(s.catalog, 'rest', s.elementalist, s.relics > 0)
+		trainDice(s.fighter, s.catalog),
+		elementalistUpgrades(s.catalog, 'train', s.elementalist, s.relics > 0)
 	);
 }
 
@@ -728,11 +730,17 @@ function healValue(s: Situation, from: number, heal: number): number {
 	return (readiness(s, from + heal) - readiness(s, from)) * s.params.ready;
 }
 
-function restValue(s: Situation, barrier = s.me.barrier, tiers = s.tiers): number {
-	const after = tiersAfterRest(s, tiers);
+/** Value of a Rest: only the Barrier it restores. */
+function restValue(s: Situation, barrier = s.me.barrier): number {
+	return healValue(s, barrier, restHeal(s, barrier));
+}
+
+/** Value of a Train: the Fighter dice (and the augment at 5); it restores no Barrier. */
+function trainValue(s: Situation, tiers = s.tiers): number {
+	const after = tiersAfterTrain(s, tiers);
 	const building = s.fighter < TARGET ? s.params.restBuilding : 1;
-	let v = diceValueDelta(s, tiers, after) * building + healValue(s, barrier, restHeal(s, barrier));
-	const augs = restAugments(s);
+	let v = diceValueDelta(s, tiers, after) * building;
+	const augs = trainAugments(s);
 	if (augs > 0) v += augmentValue(s, augs);
 	return v;
 }
@@ -1020,10 +1028,10 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 		barrier += heal;
 	}
 	if (power === 'twin-rhythm') {
+		// "Rest once and Cultivate once": the Rest restores Barrier only (no Train).
 		const heal = restHeal(s, barrier);
-		value += restValue(s, barrier, tiers) + cultivateValue(s);
+		value += restValue(s, barrier) + cultivateValue(s);
 		barrier += heal;
-		tiers = tiersAfterRest(s, tiers);
 	}
 	if (power === 'tempered-dice') {
 		const after = diceAfter(tiers, 0, 5);
@@ -1067,10 +1075,10 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			break;
 		}
 		case 'Forest Region': {
-			value += restValue(s, barrier, tiers);
+			value += trainValue(s, tiers);
 			value += runeSpendValue(s, dest);
 			if (power === 'forest-bounty-2') value += augmentValue(s, 2);
-			why.push('rest');
+			why.push('train');
 			break;
 		}
 		case 'Water Region': {
@@ -1095,7 +1103,10 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			const held = s.me.powerInventory?.length ?? 0;
 			const runes = s.runes + (power === 'mountains-wealth' ? 2 : 0);
 			if (runes > 0 && held - (power ? 1 : 0) > 0) value += Math.min(runes, 3) * replaceValue(s);
-			why.push('mountain');
+			// Rest: the Barrier it restores (after a Mountain Bastion's restore, if any).
+			const bastion = power === 'mountain-bastion-2';
+			value += bastion ? 0 : restValue(s, barrier);
+			why.push('rest');
 			break;
 		}
 	}
@@ -1360,6 +1371,10 @@ function scoreLocationRow(s: Situation, label: string): { score: number; why: st
 	if (/Rest\b/.test(label)) {
 		const v = restValue(s);
 		return { score: v + 0.05, why: `rest (${v.toFixed(2)})` };
+	}
+	if (/Train\b/.test(label)) {
+		const v = trainValue(s);
+		return { score: v + 0.05, why: `train (${v.toFixed(2)})` };
 	}
 	if (/Spirit World Summon/.test(label)) return { score: 1, why: 'summon' };
 	if (/Cultivate/.test(label)) return { score: 0.5 + cultivateValue(s), why: 'cultivate' };

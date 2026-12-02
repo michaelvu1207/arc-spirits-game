@@ -58,14 +58,14 @@ describe('region rules', () => {
 		for (const name of ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region']) {
 			const loc = catalog.locations!.find((l) => l.name === name)!;
 			const rows = buildLocationInteractions(loc.rewardRows, name);
-		expect(rows).toHaveLength(name === 'Mountain Region' ? 1 : 2);
-			expect(rows.map((r) => r.rowIndex)).toEqual(name === 'Mountain Region' ? [0] : [0, 1]);
+		expect(rows).toHaveLength(2);
+			expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
 			expect(rows.some((r) => r.cost.some((c) => c.match === 'anyRelic'))).toBe(false);
 		}
 		const rows = (name: string) =>
 			buildLocationInteractions(catalog.locations!.find((l) => l.name === name)!.rewardRows, name);
 		expect(rows('Forest Region').map((r) => r.gains)).toMatchObject([
-			[{ type: 'action', action: 'rest' }],
+			[{ type: 'action', action: 'train' }],
 			[{ type: 'navigationPower', replace: false }]
 		]);
 		expect(rows('Water Region')[0].gains).toMatchObject([
@@ -77,7 +77,10 @@ describe('region rules', () => {
 				options: [{ name: 'Fighter' }, { name: 'Cultivator' }, { name: 'Beast' }]
 			}
 		]);
-		expect(rows('Mountain Region')[0].gains).toEqual([{ type: 'navigationPower', replace: true }]);
+		expect(rows('Mountain Region').map((r) => r.gains)).toEqual([
+			[{ type: 'action', action: 'rest' }],
+			[{ type: 'navigationPower', replace: true }]
+		]);
 		expect(rows('Fire Region').map((r) => r.gains)).toMatchObject([
 			[{ type: 'action', action: 'cultivate' }],
 			[{ type: 'chooseRune', options: [{ name: 'Cursed Spirit' }, { name: 'Elementalist' }, { name: 'Mystic' }] }]
@@ -148,14 +151,16 @@ describe('region rules', () => {
 	test('Mountain cannot consume a Rune when there is no Power to replace', () => {
 		const state = setup('Mountain Region');
 		state.players.Red!.powerInventory = [];
+		const replaceRow = rowAt('Mountain Region');
 		expect(
-			applyGameCommand(state, actor, { type: 'resolveLocationInteraction', rowIndex: 1 }, catalog)
+			applyGameCommand(state, actor, { type: 'resolveLocationInteraction', rowIndex: replaceRow }, catalog)
 				.ok
 		).toBe(false);
 		expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
-		expect(computeLocationInteractions(state, state.players.Red!, catalog)[0].affordable).toBe(
-			false
-		);
+		expect(
+			computeLocationInteractions(state, state.players.Red!, catalog).find((i) => i.rowIndex === replaceRow)!
+				.affordable
+		).toBe(false);
 	});
 	test('Mountain deadline resolution preserves the hand size', () => {
 		let state = run(setup('Mountain Region'), { type: 'acquireNavigationPower', runeSlot: 9 });
@@ -180,7 +185,7 @@ describe('region rules', () => {
 		const cases: [string, string[], string[]][] = [
 			['Forest Region', ['row:0', 'row:1', 'row:2'], ['row:1', 'row:0']],
 			['Water Region', ['row:0', 'row:1', 'row:2'], ['row:0', 'row:1']],
-			['Mountain Region', ['row:0', 'row:1', 'row:2'], ['row:0']],
+			['Mountain Region', ['row:0', 'row:1', 'row:2'], ['row:1']],
 			['Fire Region', ['row:0', 'row:1', 'row:2'], ['row:1', 'row:0']]
 		];
 		for (const [region, old, expected] of cases) {

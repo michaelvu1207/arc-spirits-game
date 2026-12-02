@@ -357,7 +357,8 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(3, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' })
 		]);
-		const row = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(r => r.rowIndex === 0)!;
+		// The Mountain Region: row 0 is Rest, the Power trade is the row with a cost.
+		const row = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(r => r.costSlots.length > 0)!;
 		expect(row.affordable).toBe(true);
 		expect(row.costSlots).toHaveLength(1);
 		expect(row.costSlots[0].wildcard).toBe(true);

@@ -1032,7 +1032,11 @@ function goodBuilderActionScore(
 			)
 		)
 			score += 160;
-		if (interaction?.gains.some((gain) => gain.type === 'action' && gain.action === 'rest'))
+		if (
+			interaction?.gains.some(
+				(gain) => gain.type === 'action' && (gain.action === 'rest' || gain.action === 'train')
+			)
+		)
 			score += 120;
 		if (interaction?.gains.some((gain) => gain.type === 'action' && gain.action === 'cultivate'))
 			score += 70;

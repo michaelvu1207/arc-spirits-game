@@ -675,7 +675,7 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 			break;
 		}
 		case 'Forest Region': {
-			applyRest(st, r);
+			// Train: the Beast plan has no Fighter dice, so a Train adds nothing to its board.
 			if (power === 'forest-bounty-2' && s.spirits.some((sp) => !sp.faceDown))
 				st.flat += POWER.bountyAugments * r.beastDamage;
 			value = after(s, st, r, depth);
@@ -703,6 +703,8 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 				st.vp += over;
 			}
 			if (power === 'mountains-wealth') st.runes += POWER.wealthRunes;
+			// Rest: restores Barrier by status.
+			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
@@ -958,6 +960,8 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 function scoreLocationRow(s: BeastSituation, label: string): { score: number; why: string } | null {
 	if (/Rest\b/.test(label))
 		return s.me.barrier < s.me.maxBarrier ? { score: 50, why: 'rest' } : null;
+	// Train is free; it pays only with 2+ Fighters (dice), and never hurts.
+	if (/Train\b/.test(label)) return { score: 50, why: 'train' };
 	if (/Spirit World Summon/.test(label)) return { score: 50, why: 'summon' };
 	if (/Cultivate/.test(label)) return { score: 50, why: 'cultivate' };
 	const augment = /gain (.+?) Spirit Augment/.exec(label)?.[1];

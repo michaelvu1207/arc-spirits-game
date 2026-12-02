@@ -1,11 +1,11 @@
 import { isWildRune } from './awakenConditions';
 import { BASE_RUNES } from './baseRunes';
 import { isNavigationPowerRune } from './navigationPowers';
-import { POWER_ICON, REPLACE_POWER_ICON, regionRewardRows } from './regionRules';
+import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
 /**
  * Location interactions — derived from each Spirit World location's DB reward
  * rows (`game_locations.reward_rows`). A location's available actions ARE its
- * reward rows: there are no generic Summon/Cultivate/Rest buttons. Each row is
+ * reward rows: there are no generic Summon/Cultivate/Rest/Train buttons. Each row is
  * one interaction:
  *   • gain  → resolve for free, receiving the listed icons.
  *   • trade → pay the cost icons (runes) to receive the gain icons.
@@ -27,7 +27,7 @@ import { POWER_ICON, REPLACE_POWER_ICON, regionRewardRows } from './regionRules'
 import type { GameLocationRewardRow, RewardIconToken, MatSlotSnapshot } from '$lib/types';
 import type { DiceTier } from './types';
 
-export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest';
+export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest' | 'train';
 
 /** Whether a location action is the Arcane Abyss Summon (it and a fight each use a battle action). */
 export const isAbyssSummonRow = (interaction: { gains: { type: string; action?: string }[] }): boolean =>
@@ -112,7 +112,6 @@ export type RewardIconMeaning =
 const SUMMON_ICON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
 const CULTIVATE_ICON = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
-const REST_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 const BARRIER_ICON = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const ARCANE_BARRIER_ICON = 'c22cda08-e1f7-42ba-934b-2e9ffd105c80';
 const AVATAR_BARRIER_ICON = '16daf8be-6ae0-4ace-b70c-cbb30e357664';
@@ -150,7 +149,10 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	[SUMMON_ICON]: { kind: 'action', action: 'spiritWorldSummon', label: 'Spirit World Summon' },
 	[ABYSS_SUMMON_ICON]: { kind: 'action', action: 'abyssSummon', label: 'Arcane Abyss Summon' },
 	[CULTIVATE_ICON]: { kind: 'action', action: 'cultivate', label: 'Cultivate' },
+	// Rest (Mountain Region): restores Barrier by status, nothing else. Train (Forest Region): fires
+	// the class benefits that say "When you Train" (Fighter). Train is an app-defined token.
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
+	[TRAIN_ICON]: { kind: 'action', action: 'train', label: 'Train' },
 
 	// The Avatar Barrier token adds one potential token (maximum barrier) without
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.

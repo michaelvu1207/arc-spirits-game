@@ -1551,7 +1551,7 @@ export type GameCommand =
 	// ── Location actions (P1) ─────────────────────────────────────────────
 	/**
 	 * Resolve a location reward row by index — the ONLY way to act at a Spirit World
-	 * location. Each location's available actions ARE its reward rows (Rest, Cultivate,
+	 * location. Each location's available actions ARE its reward rows (Rest, Train, Cultivate,
 	 * Summon, heals, trades are all rows); there are no generic always-available actions.
 	 * `choices[k]` selects which option to take for the k-th "or" gain in that row
 	 * (defaults to the first option). `costChoices` lets the player pick WHICH held

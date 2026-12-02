@@ -41,6 +41,7 @@ export function gainLabel(gain: GainEffect, choice?: number): string {
 			return (
 				{
 					rest: 'Rest',
+					train: 'Train',
 					cultivate: 'Cultivate',
 					spiritWorldSummon: 'Spirit World Summon',
 					abyssSummon: 'Arcane Abyss Summon'

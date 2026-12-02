@@ -84,7 +84,9 @@ const ACTION_ABOUT: Record<string, string> = {
 		'Draw 4 spirits from the Arcane Abyss, then summon up to 2. They arrive face-down; awaken them later to switch their traits on. It uses your battle action for the round.',
 	cultivate:
 		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. With 5 or more, take that rune or the origin's relic instead (the relic one time). Then your Cultivate class abilities trigger.",
-	rest: `${REST_TEXT}, then trigger all of your Rest class abilities.`
+	rest: `${REST_TEXT}, never above your Max Barrier. Nothing else happens.`,
+	train:
+		'Trigger all of your Train class abilities: Fighter gains Basic Attack Dice at 2/3/4/5 traits. Train restores no Barrier.'
 };
 
 /** A display name for one icon. */
