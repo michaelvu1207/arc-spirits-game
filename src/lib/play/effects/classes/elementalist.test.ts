@@ -6,7 +6,7 @@ import { nextId, createRng } from '../../rng';
 // Elementalist — on Cultivate, dice QUALITY upgrades on a ladder by Elementalist
 // count: 2/3/4/5 traits -> upgrade 1/2/3/5 times; the step at 5 counts only while the
 // player holds a relic (without one, 5 upgrade as 4 do). A lone Elementalist
-// (count 1) does nothing, and Rest upgrades nothing. Each "upgrade" steps the lowest basic/enchanted attack die up
+// (count 1) does nothing, and Train upgrades nothing. Each "upgrade" steps the lowest basic/enchanted attack die up
 // one tier (basic -> enchanted -> exalted); the generic ladder caps at exalted.
 //
 // UX channel: an engine action (upgradeDice) that surfaces as an
@@ -71,8 +71,8 @@ describe('Elementalist', () => {
 		expect(log.join("\n")).toContain('Upgraded 4 attack dice to a higher tier.');
 	});
 
-	it('Rest upgrades nothing', () => {
-		const { player, log } = fire({ 'Elementalist': 5 }, 'onRest', {
+	it('Train upgrades nothing', () => {
+		const { player, log } = fire({ 'Elementalist': 5 }, 'onTrain', {
 			player: { attackDice: basicDice(12), mats: [RELIC] }
 		});
 		expect(upgradedCount(player.attackDice)).toBe(0);

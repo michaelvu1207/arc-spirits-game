@@ -56,13 +56,6 @@ function abyssSummonAtAbyss(catalog: PlayCatalog): boolean {
 	return interactionsAt(catalog, 'Arcane Abyss').some((i) => i.gains.some((g) => g.type === 'action' && g.action === 'abyssSummon'));
 }
 
-/** Classes whose printed text has a Rest effect ("On Rest" / "When you Rest"), from the catalog. */
-export function restClasses(catalog: PlayCatalog): string[] {
-	return catalog.classes
-		.filter((k) => /\b(on|when you) rest\b/i.test(schemaText(k.effectSchema)))
-		.map((k) => k.name);
-}
-
 /** Classes whose printed text has a Train effect ("When you Train"), from the catalog. */
 export function trainClasses(catalog: PlayCatalog): string[] {
 	return catalog.classes
@@ -93,7 +86,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'',
 		'## Your resources',
 		`- Barrier is your health; Max Barrier is its capacity, at most ${MAX_BARRIER_CAP}. Damage turns Barrier into Broken Barrier.`,
-		`- Rest (a Mountain Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).join(', ') || 'none'}). It does nothing else: with full Barrier and no active Rest effect, Rest changes nothing.`,
+		`- Rest (a Mountain Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier). Nothing else happens and no class effect triggers on it: with full Barrier, Rest changes nothing.`,
 		`- Train (a Forest Region action) fires your active "When you Train" class effects (classes with one: ${trainClasses(catalog).join(', ') || 'none'}) and does nothing else: it restores no Barrier.`,
 		`- Attack dice: at most ${MAX_ATTACK_DICE}; a dice gain at ${MAX_ATTACK_DICE} dice is lost (upgrades still work). An upgrade raises your lowest Basic or Enchanted die one step (Basic → Enchanted → Exalted); it never makes an Arcane die. Faces: ${faces}. Your combat damage is the sum of your rolled dice plus bonuses.`,
 		'- "Any basic rune" costs are paid with one basic rune: an origin rune (e.g. Mountain Rune) or the wild Any Rune. Relics, Spirit Augments and class runes never pay them. "Any relic" costs take a relic only.',

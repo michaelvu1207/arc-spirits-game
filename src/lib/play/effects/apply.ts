@@ -154,16 +154,16 @@ export function applyTrigger(
 }
 
 /**
- * Rest restores Barrier by status (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt / Fallen, see
- * `restBarrier`), never above Max Barrier, then fires the `onRest` class abilities (only Hero
- * Mintyheart has one). Nothing else happens on a Rest: the class benefits that used to come with
- * it (Fighter's dice) moved to Train. The location row needs only the Rest action icon.
+ * Rest (Mountain Region) restores Barrier by status (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt /
+ * Fallen, see `restBarrier`), never above Max Barrier. Nothing else happens and nothing triggers
+ * on it: the class benefits of the old Rest belong to Train (the old action, renamed).
  */
 export function applyRest(
 	state: PublicGameState,
 	seat: SeatColor,
 	log: string[],
-	opts: TriggerOptions = {}
+	/** Unused: nothing triggers on a Rest. Kept so every location action has the same call. */
+	_opts: TriggerOptions = {}
 ): void {
 	const player = state.players[seat];
 	if (!player) return;
@@ -173,14 +173,13 @@ export function applyRest(
 	player.brokenBarrier = Math.max(0, player.maxBarrier - player.barrier);
 	const restored = player.barrier - before;
 	if (restored > 0) log.push(`Restored ${restored} barrier.`);
-
-	applyTrigger(state, seat, 'onRest', log, opts);
 	log.push('Rested.');
 }
 
 /**
- * Train: fires every `onTrain` class ability ("When you Train": Fighter's Basic Attack Dice and,
- * at 5, the Spirit Augment). It restores no Barrier.
+ * Train (Forest Region; the action called Rest until 2026-12-01): fires every `onTrain` class
+ * ability ("When you Train": Fighter's Basic Attack Dice and, at 5, the Spirit Augment; Hero
+ * Mintyheart's restore at 10 Max Barrier). It restores no Barrier by status.
  */
 export function applyTrain(
 	state: PublicGameState,
@@ -213,7 +212,7 @@ export function cultivateRuneMultiplier(
  * barrier on the 2/3/4/5 → +1/+2/+3/+5 ladder, while Elementalist, Master and other classes hook
  * into the same `onCultivate` event.
  *
- * Repeated Cultivate tokens collapse to a SINGLE call (like Rest fires `onRest`
+ * Repeated Cultivate tokens collapse to a SINGLE call (like Train fires `onTrain`
  * once), so there is no per-token multiplier. We still record the cultivate moment
  * for the text-awaken spirits that gate on it, then dispatch the class trigger.
  */

@@ -14,7 +14,7 @@ import type {
 	SeatColor
 } from './types';
 
-const REST = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
+const TRAIN = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const VP5 = '9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4';
 const ORIGINS = ['Forest Region', 'Fire Region', 'Mountain Region', 'Water Region'];
@@ -85,17 +85,17 @@ const CATALOG: PlayCatalog = {
 		{
 			name: 'Fire Region',
 			originId: RUNES[2].originId,
-			rewardRows: [{ type: 'gain', gain_icon_ids: [REST] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
+			rewardRows: [{ type: 'gain', gain_icon_ids: [TRAIN] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
 		},
 		{
 			name: 'Mountain Region',
 			originId: RUNES[1].originId,
-			rewardRows: [{ type: 'gain', gain_icon_ids: [REST] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
+			rewardRows: [{ type: 'gain', gain_icon_ids: [TRAIN] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
 		},
 		{
 			name: 'Water Region',
 			originId: RUNES[3].originId,
-			rewardRows: [{ type: 'gain', gain_icon_ids: [REST] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
+			rewardRows: [{ type: 'gain', gain_icon_ids: [TRAIN] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
 		}
 	]
 };
@@ -552,13 +552,16 @@ describe('Navigation Powers through live game commands', () => {
 		s = choose(s, 'Red');
 		expect(s.players.Red!.victoryPoints).toBe(2);
 	});
-	it('20 Rest twice heals eight Barrier through the real Rest effect', () => {
+	it('20 Train twice fires the real Train effect twice (Fighter dice) and restores no Barrier', () => {
 		let s = start();
 		s.players.Red!.barrier = 1;
 		s.players.Red!.brokenBarrier = 9;
+		s.players.Red!.attackDice = [];
+		s.players.Red!.spirits = [spirit(1, { classes: { Fighter: 2 } })];
 		s = reveal(s, 'fires-rhythm', 'Fire Region');
 		s = choose(s, 'Red', '2');
-		expect(s.players.Red!.barrier).toBe(9); // Rest restores 4 Barrier at Pure
+		expect(s.players.Red!.attackDice).toHaveLength(2); // 2 Fighters: 1 die per Train
+		expect(s.players.Red!.barrier).toBe(1);
 	});
 	it('21 Cultivate twice produces both rune grants', () => {
 		let s = start();

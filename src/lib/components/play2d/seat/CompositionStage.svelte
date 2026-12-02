@@ -246,7 +246,6 @@
 				? ` (Barrier is full; Rest restores ${rest.base} at this status)`
 				: ` (capped at Max Barrier; ${rest.base} at this status)`;
 		}
-		if (rest.optionalExtra > 0) text += `, and Hero Mintyheart may restore ${rest.optionalExtra} more`;
 		return text;
 	});
 
@@ -427,7 +426,7 @@
 					{#if rest}
 						<span class="dp-stat rest" class:capped={rest.capped} data-testid="profile-rest" title={restTitle} aria-label={restTitle}>
 							<span class="dp-stat-val">
-								{#if restIcon}<img class="dp-rest-icon" src={restIcon} alt="" />{/if}+{rest.restored}{#if rest.optionalExtra > 0}<span class="dp-rest-extra">+{rest.optionalExtra}</span>{/if}
+								{#if restIcon}<img class="dp-rest-icon" src={restIcon} alt="" />{/if}+{rest.restored}
 							</span>
 							<span class="dp-stat-label">{rest.capped ? (rest.restored === 0 ? 'rest (full)' : 'rest (capped)') : 'rest'}</span>
 						</span>
@@ -576,11 +575,6 @@
 		width: 1.25em;
 		height: 1.25em;
 		object-fit: contain;
-	}
-	.dp-rest-extra {
-		margin-left: 0.15rem;
-		font-size: 0.65em;
-		color: #8ff0b0;
 	}
 	/* Status reads in its alignment colour (green Pure → red Fallen). */
 	.dp-stat.status .dp-stat-val {

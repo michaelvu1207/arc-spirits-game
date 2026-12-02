@@ -5,13 +5,17 @@ import { normalizeRegionContent, regionText } from './regions';
 
 export const POWER_ICON = 'navigation-power';
 export const REPLACE_POWER_ICON = 'replace-navigation-power';
-/** Train: the Location action that fires the class benefits that say "When you Train" (Fighter).
- *  App-defined token with no icon_pool row; its glyph is the bundled /icons/train.svg (a
- *  placeholder until the real picture is drawn). */
-export const TRAIN_ICON = 'train';
+/**
+ * Train (Forest Region): the action that used to be called Rest, renamed (Michael, 2026-12-01:
+ * "throughout the game, change rest to train"). It keeps the old Rest icon row (icon pool
+ * `rare_search_artifact`) and every "When you Train" trigger, but restores no Barrier. Its picture
+ * is the bundled /icons/train.svg (the storage row still holds the old picture).
+ */
+export const TRAIN_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 export const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
-/** Rest: restores Barrier by status, nothing else (an action of the Mountain Region). */
-export const REST_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
+/** Rest (Mountain Region): a new action that only restores Barrier by status; nothing triggers on
+ *  it. App-defined token with no icon_pool row; its picture is the bundled /icons/rest.svg. */
+export const REST_ICON = 'rest';
 const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
@@ -81,14 +85,15 @@ export function powerIconUrl(id: string): string | null {
 	if (id === POWER_ICON) return '/icons/navigation-power.svg';
 	if (id === REPLACE_POWER_ICON) return '/icons/replace-navigation-power.svg';
 	if (id === TRAIN_ICON) return '/icons/train.svg';
+	if (id === REST_ICON) return '/icons/rest.svg';
 	return null;
 }
 
 export const REGION_ACTIONS_VERSION = 4;
 /**
  * Old row index -> new row index, per Region, for each step of the action list. Version 3 had
- * Rest at Forest row 0 and the replace trade at Mountain row 0; version 4 puts Train at Forest
- * row 0 (Rest's old place) and Rest before the replace trade at the Mountain.
+ * Rest at Forest row 0 and the replace trade at Mountain row 0; version 4 renames that Forest
+ * action Train (same row) and puts the new Rest before the replace trade at the Mountain.
  */
 const UPGRADE_STEPS: { to: number; indexes: Record<string, Record<number, number>> }[] = [
 	{

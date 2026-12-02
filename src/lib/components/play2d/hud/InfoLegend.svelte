@@ -170,7 +170,7 @@
 			tips: [
 				'Summon actions add spirits to your board and may open a draw tray.',
 				'Cultivate converts matching origins into runes.',
-				'Train grows your combat dice through class effects (Fighter); Rest restores Barrier by your status.'
+				'Train triggers your Train class effects (Fighter dice); Rest restores Barrier by your status.'
 			]
 		},
 		abyssActions: {
@@ -450,7 +450,7 @@
 			{
 				id: TRAIN_ICON,
 				label: 'Train',
-				desc: 'Trigger all of your Train class abilities; Fighter gains Basic Attack Dice at 2/3/4/5 traits. Train restores no Barrier.'
+				desc: 'Trigger all of your Train class abilities (Fighter gains Basic Attack Dice at 2/3/4/5 traits). Train restores no Barrier.'
 			},
 			{
 				id: REST_ICON,

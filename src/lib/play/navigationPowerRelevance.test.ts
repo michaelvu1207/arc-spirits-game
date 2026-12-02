@@ -32,7 +32,7 @@ const TABLE: Record<string, Row> = {
 	'tempered-dice': { only: null, why: '"When destinations are revealed, upgrade your Attack Dice": no location.' },
 	'soul-ward': { only: null, why: '"The first time you are Corrupted": PvP at any location.' },
 	'abyssal-reckoning-2': { only: null, why: '"When destinations are revealed, gain VP for your status": no location.' },
-	'twin-rhythm': { only: null, why: '"Rest once and Cultivate once, wherever you are".' }
+	'twin-rhythm': { only: null, why: '"Train once and Cultivate once, wherever you are".' }
 };
 
 describe('isNavigationPowerRelevant', () => {

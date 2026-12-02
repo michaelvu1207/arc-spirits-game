@@ -100,7 +100,7 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'fires-rhythm',
 		name: 'Fire’s Rhythm',
-		text: 'If you travel to the Fire region this turn, you may Rest twice.'
+		text: 'If you travel to the Fire region this turn, you may Train twice.'
 	},
 	{
 		id: 'forests-rhythm',
@@ -219,7 +219,7 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'twin-rhythm',
 		group: 'niche',
 		name: 'Twin Rhythm',
-		text: 'At the reveal, you may Rest once and Cultivate once, wherever you are.'
+		text: 'At the reveal, you may Train once and Cultivate once, wherever you are.'
 	}
 ] as const;
 

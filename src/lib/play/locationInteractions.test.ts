@@ -16,7 +16,7 @@ import {
 // fixtures encode the current map so the tests guard that every row resolves.
 const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const ABYSS = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
-const REST = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
+const TRAIN = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const BARRIER = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const AVATAR_BARRIER = '16daf8be-6ae0-4ace-b70c-cbb30e357664';
@@ -55,7 +55,7 @@ const CYBER_CITY_ROWS: GameLocationRewardRow[] = [
 const FLORAL_PATCH_ROWS: GameLocationRewardRow[] = [
 	{ type: 'trade', cost_icon_ids: [ANY_RELIC], gain_icon_ids: [AVATAR_BARRIER] },
 	{ type: 'trade', cost_icon_ids: [FOREST, FOREST], gain_icon_ids: [FLOWER] },
-	{ type: 'gain', gain_icon_ids: [REST] }
+	{ type: 'gain', gain_icon_ids: [TRAIN] }
 ];
 
 const LANTERN_CANYON_ROWS: GameLocationRewardRow[] = [
@@ -85,7 +85,8 @@ describe('meaningFor', () => {
 	test('classifies action / heal / wildcard / origin / special icons', () => {
 		expect(meaningFor(SUMMON)).toMatchObject({ kind: 'action', action: 'spiritWorldSummon' });
 		expect(meaningFor(ABYSS)).toMatchObject({ kind: 'action', action: 'abyssSummon' });
-		expect(meaningFor(REST)).toMatchObject({ kind: 'action', action: 'rest' });
+		expect(meaningFor(TRAIN)).toMatchObject({ kind: 'action', action: 'train' });
+		expect(meaningFor('rest')).toMatchObject({ kind: 'action', action: 'rest' });
 		expect(meaningFor(CULTIVATE)).toMatchObject({ kind: 'action', action: 'cultivate' });
 		expect(meaningFor(BARRIER)).toMatchObject({ kind: 'restoreBarrier' });
 		expect(meaningFor(AVATAR_BARRIER)).toMatchObject({ kind: 'gainMaxBarrier' });
@@ -199,12 +200,12 @@ describe('buildLocationInteractions — live map', () => {
 		expect(interactions[2].gains[0]).toMatchObject({ type: 'rune', rune: { name: 'Firecracker' } });
 	});
 
-	test('Forest Region: max-barrier trade, forest trade, and free Rest', () => {
+	test('Forest Region: max-barrier trade, forest trade, and free Train', () => {
 		const interactions = buildLocationInteractions(FLORAL_PATCH_ROWS);
 		expect(interactions).toHaveLength(3);
 		expect(interactions[0].gains).toEqual([{ type: 'gainMaxBarrier', amount: 1 }]);
 		expect(interactions[1].gains[0]).toMatchObject({ type: 'rune', rune: { name: 'Flower' } });
-		expect(interactions[2].gains).toEqual([{ type: 'action', action: 'rest' }]);
+		expect(interactions[2].gains).toEqual([{ type: 'action', action: 'train' }]);
 	});
 
 	test('text rows and fully-unresolvable rows are skipped', () => {

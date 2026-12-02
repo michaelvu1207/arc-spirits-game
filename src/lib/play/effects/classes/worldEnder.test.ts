@@ -103,11 +103,11 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.pendingDecisions).toEqual([]);
 	});
-	it('Hero Mintyheart: the Rest card gives no point', () => {
+	it('Hero Mintyheart: the Train card gives no point', () => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Hero Mintyheart': 1 })], maxBarrier: 10, barrier: 5, brokenBarrier: 5 });
 		const state = makeState(p);
-		applyTrigger(state, 'Red', 'onRest', []);
-		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onRest', log: [], traitCount: 0 });
+		applyTrigger(state, 'Red', 'onTrain', []);
+		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onTrain', log: [], traitCount: 0 });
 		DECISION_RESOLVERS.healerRestore(ctx, 'yes');
 		expect([p.victoryPoints, p.barrier]).toEqual([0, 8]);
 	});

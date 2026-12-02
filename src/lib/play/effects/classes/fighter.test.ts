@@ -14,7 +14,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { fire } from './testHelpers';
+import { fire, makePlayer, makeState, spirit } from './testHelpers';
+import { applyRest } from '../apply';
 
 /** Fire onTrain for a Red player whose single awakened spirit carries N Fighter traits. */
 function train(count: number) {
@@ -105,9 +106,12 @@ describe('Fighter', () => {
 		expect(log.some((l) => l.startsWith('Fighter:'))).toBe(false);
 	});
 
-	it('does not fire on Rest any more (Rest only restores Barrier)', () => {
-		const { player, log } = fire({ Fighter: 5 }, 'onRest');
+	it('a Rest (Mountain Region) gives no dice: only Barrier by status', () => {
+		const player = makePlayer({ barrier: 1, maxBarrier: 10, spirits: [spirit(1, { Fighter: 5 })] });
+		const log: string[] = [];
+		applyRest(makeState(player), 'Red', log);
 		expect(player.attackDice.length).toBe(0);
+		expect(player.barrier).toBe(5);
 		expect(log.some((l) => l.startsWith('Fighter:'))).toBe(false);
 	});
 });

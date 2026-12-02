@@ -642,7 +642,7 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 	if (power === 'ember-charge-2')
 		st.barrier = Math.min(st.maxBarrier, st.barrier + POWER.emberRestore);
 	if (power === 'twin-rhythm') {
-		applyRest(st, r);
+		// "Train once and Cultivate once": the Beast plan has no Fighter dice, so only the Cultivate counts.
 		applyCultivate(st, r);
 	}
 	if (power === 'watchful-eye-2') st.runes += 1;

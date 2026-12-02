@@ -301,15 +301,15 @@ describe('powerRework: niche Powers', () => {
 		});
 		expect(paid).toEqual([0, 1, 2, 4]);
 	});
-	it('Twin Rhythm rests once and cultivates once, wherever the player is', () => {
+	it('Twin Rhythm trains once and cultivates once, wherever the player is', () => {
 		const { state } = setup('twin-rhythm', 'Arcane Abyss');
 		resolveNavigationPowerReveal(state, catalog);
 		const calls: string[] = [];
 		const hooks: NavigationPowerHooks = {
-			rest: () => void calls.push('rest'),
+			train: () => void calls.push('train'),
 			cultivate: () => void calls.push('cultivate')
 		};
 		expect(choose(state, 'Red', 'accept', hooks).ok).toBe(true);
-		expect(calls).toEqual(['rest', 'cultivate']);
+		expect(calls).toEqual(['train', 'cultivate']);
 	});
 });

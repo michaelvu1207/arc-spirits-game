@@ -59,7 +59,7 @@ export interface NavigationPowerHooks {
 		catalog: PlayCatalog,
 		handIndex?: number
 	) => void;
-	rest?: (state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) => void;
+	train?: (state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) => void;
 	cultivate?: (state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) => void;
 }
 export const navigationPowerPlayer = (p: PrivatePlayerState) => p as NavigationPowerPlayer;
@@ -343,9 +343,9 @@ export function resolveNavigationPowerReveal(
 				break;
 			case 'fires-rhythm':
 				if (region(destination) === 'fire')
-					offer(state, seat, id, 'rest', [
-						{ id: '1', label: 'Rest once' },
-						{ id: '2', label: 'Rest twice' }
+					offer(state, seat, id, 'train', [
+						{ id: '1', label: 'Train once' },
+						{ id: '2', label: 'Train twice' }
 					]);
 				break;
 			case 'forests-rhythm':
@@ -428,7 +428,7 @@ export function resolveNavigationPowerReveal(
 				}
 				break;
 			case 'twin-rhythm':
-				acceptOffer(state, seat, id, 'rest-cultivate');
+				acceptOffer(state, seat, id, 'train-cultivate');
 				break;
 			case 'sudden-strike':
 			case 'unbroken-assault-2':
@@ -450,12 +450,15 @@ const OWNER_ONLY_OFFER_KINDS = new Set([
 	'exchange',
 	'convert-rune',
 	'execute',
+	'train-cultivate',
+	// The kinds' names before Rest was renamed Train (2026-12-01): offers saved in running games.
 	'rest-cultivate',
 	'awaken',
 	'defeat-monster',
 	'augment',
 	'bastion',
 	'random-powers',
+	'train',
 	'rest',
 	'cultivate',
 	'rune',
@@ -609,10 +612,11 @@ export function resolveNavigationPowerChoice(
 			hooks.defeatMonster(state, seat, catalog, index);
 			break;
 		}
+		case 'train-cultivate':
 		case 'rest-cultivate':
-			if (!hooks.rest || !hooks.cultivate)
+			if (!hooks.train || !hooks.cultivate)
 				return { ok: false, error: 'Location action is unavailable.' };
-			hooks.rest(state, seat, catalog);
+			hooks.train(state, seat, catalog);
 			hooks.cultivate(state, seat, catalog);
 			break;
 		case 'steal-augment': {
@@ -673,9 +677,10 @@ export function resolveNavigationPowerChoice(
 		case 'random-powers':
 			grantRandomNavigationPowers(state, seat, 3);
 			break;
+		case 'train':
 		case 'rest':
 		case 'cultivate': {
-			const callback = entry.kind === 'rest' ? hooks.rest : hooks.cultivate;
+			const callback = entry.kind === 'cultivate' ? hooks.cultivate : hooks.train;
 			if (!callback) return { ok: false, error: 'Location action is unavailable.' };
 			for (let i = 0; i < Number(optionId); i++) callback(state, seat, catalog);
 			break;

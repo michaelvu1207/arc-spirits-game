@@ -18,7 +18,7 @@ import { LlmSeatController } from './llmSeat';
 import { monsterFactLines, paceLine } from './preview';
 import { parseAnswer, renderDecisionMessage } from './prompt';
 import { MockProvider } from './providers/mock';
-import { buildRulesBrief, restClasses, trainClasses } from './rulesBrief';
+import { buildRulesBrief, trainClasses } from './rulesBrief';
 import { runAgentGame } from './runner';
 import { createAgentLobby, pickGuardians, seatsFor } from './setup';
 import { MemorySink, replayTranscript, type DecisionRecord } from './transcript';
@@ -270,18 +270,17 @@ describe('rules brief statements checked against the engine', () => {
 		expect(slotSatisfies({ hasRune: true, type: 'augment', name: 'X' } as never, req)).toBe(false);
 	});
 
-	it('Rest: Barrier by status (Pure 4) capped at Max Barrier; the Rest and Train classes are listed from the catalog', () => {
+	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, nothing triggers on it; the Train classes are listed from the catalog', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
 			'Rest (a Mountain Region action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier)'
 		);
 		expect(brief).toContain('Train (a Forest Region action) fires your active "When you Train" class effects');
-		for (const name of restClasses(catalog)) expect(brief).toContain(name);
-		// The game data (data/classes.json) prints Fighter on Train and Hero Mintyheart on Rest.
+		expect(brief).toContain('no class effect triggers on it');
+		// The game data (data/classes.json) prints Fighter and Hero Mintyheart on Train.
 		const local = loadCatalogSpec('local').catalog;
-		expect(trainClasses(local)).toEqual(['Fighter']);
-		expect(restClasses(local)).toContain('Hero Mintyheart');
-		expect(restClasses(local)).not.toContain('Fighter');
+		expect(trainClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart']);
+		expect(buildRulesBrief(local)).toMatch(/classes with one: (Fighter, Hero Mintyheart|Hero Mintyheart, Fighter)\)/);
 		let state = newGame();
 		for (const seat of state.activeSeats)
 			state = apply(state, seat, { type: 'lockNavigation', destination: 'Mountain Region' as never });

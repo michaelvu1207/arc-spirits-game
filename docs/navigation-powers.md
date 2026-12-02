@@ -12,7 +12,7 @@ This is the consumable Navigation Power catalog approved for implementation. The
 - Temporary combat modifiers expire after their applicable battle or round. Power dice are not permanent additions to the attack pool.
 - Powers acquired during resolution are inventory items for later Navigation; they cannot be committed after this round's destinations reveal.
 - A power's optional choices cannot retroactively change a locked destination.
-- Rest and Cultivate effects use the normal game functions and their normal class triggers; the two calls on cards 20 and 21 are two separate actions.
+- Train and Cultivate effects use the normal game functions and their normal class triggers; the two calls on cards 20 and 21 are two separate actions. (Train is the action called Rest until 2026-12-01.)
 - Direct-damage effects on cards 1 and 9 stay direct damage. Only the flat attack bonus on card 15 was converted to Attack Dice. Arcane Attack Dice have faces 1, 2, 2, 2, 2, 3, so two dice average 4 damage.
 
 ## Region compatibility
@@ -69,7 +69,7 @@ An origin's display-name migration must not disable an existing destination's tr
 
 19. **Duelist’s Prize** (`duelists-prize`) — If you fail to Corrupt or defeat an opponent this turn, you may gain 2 VP.
 
-20. **Fire’s Rhythm** (`fires-rhythm`) — If you travel to the Fire region this turn, you may Rest twice.
+20. **Fire’s Rhythm** (`fires-rhythm`) — If you travel to the Fire region this turn, you may Train twice.
 
 21. **Forest’s Rhythm** (`forests-rhythm`) — If you travel to the Forest region this turn, you may Cultivate twice.
 

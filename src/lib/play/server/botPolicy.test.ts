@@ -278,7 +278,7 @@ describe('bot policy — full simultaneous round loop', () => {
 // conditions) — it proves the phase machine. This sweep proves the SAME
 // all-legal-commands + phase-progression invariant holds with the full effect
 // framework + awakening gate switched ON: every starting spirit carries a real
-// class (so onRest/onCultivate/onMonsterKill/awakeningPhase effects fire) and the
+// class (so onTrain/onCultivate/onMonsterKill/awakeningPhase effects fire) and the
 // players hold face-down spirits with a mix of awaken conditions (free /
 // rune_cost / scripted text) plus enough runes/dice to pay them. The bots issue
 // `awakenSpirit` against the auto-eligible slots each cleanup, exercising the gate
@@ -385,7 +385,7 @@ describe('bot policy — Phase 7 integration sweep (effects + awakening ON)', ()
 		const catalog: PlayCatalog = structuredClone(FX_CATALOG);
 		// The game was started with the inert base CATALOG, so the face-up starting
 		// spirits carry no classes. Overlay a real class (+ shared origin) onto each
-		// so onRest/onCultivate/onMonsterKill/awakeningPhase effects fire every round.
+		// so onTrain/onCultivate/onMonsterKill/awakeningPhase effects fire every round.
 		for (const seat of state.activeSeats) {
 			const player = state.players[seat];
 			if (!player) continue;

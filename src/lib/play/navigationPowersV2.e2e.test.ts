@@ -163,15 +163,18 @@ describe('powerRework through the reducer', () => {
 		expect(red.pendingCorruptionDiscard?.count).toBe(1);
 	});
 
-	it('Twin Rhythm rests (and cultivates) at the Arcane Abyss', () => {
+	it('Twin Rhythm trains (and cultivates) at the Arcane Abyss', () => {
 		let s = start();
 		const red = s.players.Red!;
 		red.maxBarrier = 8;
 		red.barrier = 1;
 		red.brokenBarrier = red.maxBarrier - 1;
+		red.attackDice = [];
+		red.spirits = [{ ...red.spirits[0], slotIndex: 1, isFaceDown: false, classes: { Fighter: 3 } }];
 		s = reveal(s, 'twin-rhythm', 'Arcane Abyss');
 		s = answer(s, 'accept');
-		expect(s.players.Red!.barrier).toBe(5); // Rest restores 4 Barrier at Pure
+		expect(s.players.Red!.attackDice).toHaveLength(2); // Train: 3 Fighters give 2 dice
+		expect(s.players.Red!.barrier).toBe(1); // Train restores no Barrier
 		expect(s.players.Red!.navigationPowerOffers).toEqual([]);
 	});
 

@@ -46,7 +46,7 @@ const ANY_RUNE = '36aab6c9-b98c-4e84-b097-e743f45dde82';
 const ANY_RELIC = '6a85e06a-52cc-483c-aa59-38395a377307';
 const SPIRIT_WORLD_SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
-const REST = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
+const TRAIN = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 const BARRIER = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const FOREST_RUNE = '8dd2b283-122b-4965-9184-f1f84e1216f4';
 const ANIMAL_AUGMENT = '40934631-35fc-4936-943a-c607a9c607be';
@@ -421,7 +421,7 @@ describe('neural value action scoring', () => {
 				SPIRIT_WORLD_SUMMON,
 				ABYSS_SUMMON,
 				CULTIVATE,
-				REST,
+				TRAIN,
 				BARRIER,
 				FOREST_RUNE,
 				ANIMAL_AUGMENT,

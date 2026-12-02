@@ -1407,7 +1407,7 @@ function awakenedCultivators(player: BotPlayer): number {
 }
 
 /** Soft caps for a balanced tableau. Fighters are stacked HIGH then released (dice persist), because
- *  the onRest dice payoff is SUPER-LINEAR (counts 2/3/4/5 → +1/+2/+5/+10 dice): at 2 Fighters a Rest
+ *  the onTrain dice payoff is SUPER-LINEAR (counts 2/3/4/5 → +1/+2/+5/+10 dice): at 2 Fighters a Rest
  *  adds just 1 die → a ~9-Rest grind to fill the 10-cap (the dominant slow-game waste); at 4 it adds
  *  5 (2 Rests) and at 5 it fills the whole cap in ONE Rest. So recruit toward the breakpoint FIRST,
  *  then cull the spent Fighters for Elementalists/Spirit Animals. */
@@ -1711,11 +1711,17 @@ function hasRestPayoff(
 	);
 }
 
-/** Train pays while the dice are below the cap and 2+ Fighters give dice on a Train. */
+/** Train pays while the dice are below the cap and 2+ Fighters give dice on a Train, or when a
+ *  wounded Hero Mintyheart at 10 Max Barrier can restore 3 on it. */
 function hasTrainPayoff(player: BotPlayer | undefined, profile: BotProfile): boolean {
 	if (!player) return false;
-	const fighter = awakenedClassCounts(player)['Fighter'] ?? 0;
-	return !atDiceCap(player, profile) && fighter >= 2;
+	const counts = awakenedClassCounts(player);
+	const fighter = counts['Fighter'] ?? 0;
+	const healer = counts['Hero Mintyheart'] ?? 0;
+	return (
+		(!atDiceCap(player, profile) && fighter >= 2) ||
+		(healer >= HEALER_WANTED && player.maxBarrier >= 10 && player.barrier < player.maxBarrier)
+	);
 }
 
 /**

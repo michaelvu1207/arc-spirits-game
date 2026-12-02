@@ -3243,8 +3243,8 @@ function reduceCommand(
 			// Apply the gains in order. "or" gains consume the next `choices` entry.
 			// Repeated Cultivate/Rest/Train tokens in one row collapse so each action fires
 			// ONCE: Cultivate resolves its pair-based rule plus onCultivate hooks; Rest
-			// restores Barrier and fires onRest once; Train fires onTrain once. Summons stay per-token (each draws separately, possibly
-			// queued).
+			// restores Barrier by status once; Train fires onTrain once. Summons stay per-token
+			// (each draws separately, possibly queued).
 			let choiceCursor = 0;
 			let cultivateTokens = 0;
 			let restTokens = 0;
@@ -3344,8 +3344,8 @@ function reduceCommand(
 			}
 
 			// Collapse repeated Cultivate, Rest and Train into one action fire each. Cultivate's
-			// pair-based rune/restore rule resolves once; Rest restores Barrier by status and
-			// fires the onRest abilities; Train fires the onTrain abilities (Fighter).
+			// pair-based rune/restore rule resolves once; Rest restores Barrier by status (no
+			// trigger); Train fires the onTrain abilities (Fighter, Hero Mintyheart).
 			if (cultivateTokens > 0) {
 				applyCultivate(state, active.seatColor, log, { catalog });
 			}
@@ -3889,8 +3889,8 @@ const navigationPowerHooks = {
 		resetCombatFlags(p);
 		return takeDamage(p, amount, { state, seat }, log, catalog).barrierLost;
 	},
-	rest(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
-		applyRest(state, seat, [], { catalog });
+	train(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
+		applyTrain(state, seat, [], { catalog });
 	},
 	cultivate(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
 		applyCultivate(state, seat, [], { catalog });

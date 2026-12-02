@@ -29,9 +29,8 @@ export type GameEvent =
 	| 'onSpiritDiscard'
 	/** The Cultivate action (Cultivator, Arcane Alchemist, Captain). */
 	| 'onCultivate'
-	/** The Rest action: restores Barrier by status (Hero Mintyheart). */
-	| 'onRest'
-	/** The Train action: fires the class benefits that say "When you Train" (Fighter). */
+	/** The Train action (Forest Region; it was called Rest until 2026-12-01): Fighter, Hero
+	 *  Mintyheart. The Rest action (Mountain Region) restores Barrier only and fires no event. */
 	| 'onTrain'
 	/**
 	 * A location interaction — e.g. a rune/relic trade (Mage).
@@ -72,7 +71,6 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onSpiritSummon',
 	'onSpiritDiscard',
 	'onCultivate',
-	'onRest',
 	'onTrain',
 	'onLocationInteraction',
 	'inCombat',

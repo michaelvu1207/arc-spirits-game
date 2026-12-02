@@ -1095,7 +1095,7 @@
     "position": 1,
     "icon_emoji": "🛡️",
     "color": "#88a1d3",
-    "description": "Restores barriers when discarded, and can restore barriers and gain VP when resting at 10 Max Barrier.",
+    "description": "Restores barriers when discarded, and can restore barriers and gain VP when training at 10 Max Barrier.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:12.238861+00:00",
@@ -1107,7 +1107,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Location: When you Rest, if at 10 Max Barrier, restore 3 Barrier. When discarded, restore 2 Barrier."
+            "description": "Location: When you Train, if at 10 Max Barrier, restore 3 Barrier. When discarded, restore 2 Barrier."
           }
         ]
       }

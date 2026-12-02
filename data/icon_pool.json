@@ -2141,7 +2141,7 @@
    "resource",
    "icon_guide"
   ],
-  "description": "Restore Barrier by your status: Pure 4, Tainted 4, Corrupt 3, Fallen 2, never above your Max Barrier.",
+  "description": "Has no inherent benefit, but is used by many spirits to gain Max Barrier, attack dice, and to upgrade attack dice.",
   "icon_guide_position": 3,
   "icon_guide_name": "Rest",
   "icon_guide_group": "Action",

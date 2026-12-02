@@ -85,8 +85,7 @@ const ACTION_ABOUT: Record<string, string> = {
 	cultivate:
 		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. With 5 or more, take that rune or the origin's relic instead (the relic one time). Then your Cultivate class abilities trigger.",
 	rest: `${REST_TEXT}, never above your Max Barrier. Nothing else happens.`,
-	train:
-		'Trigger all of your Train class abilities: Fighter gains Basic Attack Dice at 2/3/4/5 traits. Train restores no Barrier.'
+	train: 'Trigger all of your Train class abilities. Train restores no Barrier.'
 };
 
 /** A display name for one icon. */

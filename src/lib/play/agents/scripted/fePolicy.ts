@@ -1028,10 +1028,9 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 		barrier += heal;
 	}
 	if (power === 'twin-rhythm') {
-		// "Rest once and Cultivate once": the Rest restores Barrier only (no Train).
-		const heal = restHeal(s, barrier);
-		value += restValue(s, barrier) + cultivateValue(s);
-		barrier += heal;
+		// "Train once and Cultivate once", wherever you are.
+		value += trainValue(s, tiers) + cultivateValue(s);
+		tiers = tiersAfterTrain(s, tiers);
 	}
 	if (power === 'tempered-dice') {
 		const after = diceAfter(tiers, 0, 5);
