@@ -43,23 +43,23 @@
  },
  {
   "id": "20ec3d5d-3fd8-4b5b-b75b-127acb325fff",
-  "name": "Lumina",
-  "origin_id": "36bd6a28-d5ae-4598-97ea-cec6a14b9c5e",
+  "name": "Illumina",
+  "origin_id": "1c54a70b-5ab2-4fca-b8b9-6e0cce2fefdc",
   "created_at": "2025-10-29T17:22:43.785262+00:00",
   "updated_at": "2026-08-18T01:27:20.606916+00:00",
   "image_mat_path": "guardians/20ec3d5d-3fd8-4b5b-b75b-127acb325fff/guardian_lumina_image_mat.png",
   "chibi_image_path": "guardians/20ec3d5d-3fd8-4b5b-b75b-127acb325fff/guardian_lumina_chibi.png",
   "icon_image_path": "guardians/20ec3d5d-3fd8-4b5b-b75b-127acb325fff/guardian_lumina_icon.png",
   "name_translations": {
-   "de": "Lumina",
-   "es": "Lumina",
-   "fr": "Lumina",
-   "it": "Lumina",
-   "ja": "ルミナ",
-   "ko": "루미나",
-   "pl": "Lumina",
-   "zh-Hans": "露米娜",
-   "zh-Hant": "露米娜"
+   "de": "Illumina",
+   "es": "Illumina",
+   "fr": "Illumina",
+   "it": "Illumina",
+   "ja": "イルミナ",
+   "ko": "일루미나",
+   "pl": "Illumina",
+   "zh-Hans": "伊露米娜",
+   "zh-Hant": "伊露米娜"
   }
  },
  {
