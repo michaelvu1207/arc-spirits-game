@@ -75,12 +75,12 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'battle-fury',
 		name: 'Battle Fury',
-		text: 'If you fight this round, you may roll 2 extra Arcane Attack Dice in that fight.'
+		text: 'In your fights this round, you may roll 2 extra Arcane Attack Dice.'
 	},
 	{
 		id: 'battle-guard',
 		name: 'Battle Guard',
-		text: 'If you fight this round, you may take 4 less damage in that fight.'
+		text: 'In your fights this round, you may take 4 less damage.'
 	},
 	{
 		id: 'battle-reward',
@@ -149,7 +149,7 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'watchful-eye-2',
 		group: 'general',
 		name: 'Watchful Eye',
-		text: 'At the reveal, gain 1 Rune of your choice. Then you may change 1 of your Runes into a Rune of your choice.'
+		text: 'At the reveal, you may gain 1 Rune of your choice. Then you may change 1 of your Runes into a Rune of your choice.'
 	},
 	{ id: 'thorn-ward', group: 'general' },
 	{ id: 'tidal-tempo', group: 'general' },
