@@ -305,13 +305,13 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
-		'Aureate Mage': "When I awaken: gain 3 Arcane Attack Dice.",
-		'Dawn Chorus': 'Any awaken: restore all your Barrier and gain 2 Max Barrier.',
-		'Dawn Knight': 'Passive: take 5 less damage while at full Barrier.',
-		'Dawnborn': 'Passive: you may do each location interaction twice.',
-		'Sunflower Maiden': 'Awakening Phase: if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		'Solar Cleric': "When I awaken: gain 1 Relic. Passive: take 3 less damage per unique Relic.",
-		'Elk Guardian': "Passive: take half damage from monsters and from more initiative."
+		'Aureate Mage': "Awakening: When I awaken, gain 3 Arcane Attack Dice.",
+		'Dawn Chorus': 'Awakening: When any spirit awakens, restore all your Barrier and gain 2 Max Barrier.',
+		'Dawn Knight': 'Combat: Take 5 less damage while at full Barrier.',
+		'Dawnborn': 'Location: You may do each location interaction twice.',
+		'Sunflower Maiden': 'Awakening: Each round, if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
+		'Solar Cleric': "Combat: Take 3 less damage per unique Relic. When I awaken, gain 1 Relic.",
+		'Elk Guardian': "Combat: Take half damage from monsters and from more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);
@@ -350,6 +350,6 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		expect(result.playerDamage).toBeGreaterThan(0);
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Mystic', 2)).toContain('In combat with a monster');
+		expect(classText('Mystic', 2)).toContain('Against a monster');
 	});
 });

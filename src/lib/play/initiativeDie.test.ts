@@ -146,15 +146,15 @@ describe('initiative: what the players read', () => {
 	});
 	it('the changed cards', () => {
 		expect(classText('Fighter', 1)).toBe('No effect at this count.');
-		expect(classText('Fighter', 3)).toBe('On Rest, gain 2 Basic Attack Dice.');
-		expect(classText('Fire Fairy')).toBe("When I awaken: gain 1 Enchanted Attack Dice per spirit of my origin.");
-		expect(classText('Mountain Monk')).toBe('Passive: take 2 less damage while not Evil with no Cursed Spirits.');
-		expect(classText('Tide Huntress')).toBe("When I awaken: gain 3 Arcane Attack Dice.");
-		expect(classText('Caldera')).toBe('Passive: +6 damage. Take 6 less damage.');
+		expect(classText('Fighter', 3)).toBe('Location: When you Rest, gain 2 Basic Attack Dice.');
+		expect(classText('Fire Fairy')).toBe("Awakening: When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin.");
+		expect(classText('Mountain Monk')).toBe('Combat: Take 2 less damage while not Evil with no Cursed Spirits.');
+		expect(classText('Tide Huntress')).toBe("Awakening: When I awaken, gain 3 Arcane Attack Dice.");
+		expect(classText('Caldera')).toBe('Combat: +6 damage. Take 6 less damage.');
 		expect(classText('Nhal')).not.toMatch(/initiative/i);
-		expect(classText('Storm King')).toBe('Reveal: flip 2 Barriers of others here. You may change destination.');
-		expect(classText('Moonrend')).toBe('Use a Power: +5 damage this round. Defeat an enemy: gain 1 Power.');
-		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, your side has at least 1 initiative.');
+		expect(classText('Storm King')).toBe('Navigation: At the reveal, flip 2 Barriers of others here. You may change destination.');
+		expect(classText('Moonrend')).toBe('Combat: +5 damage in a round you use a Power. When you defeat a side, gain 1 Power.');
+		expect(navigationPowerById('sudden-strike')?.text).toBe('In your fights this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
 	it('the rules text explains the die and the chances by status', () => {
@@ -198,7 +198,7 @@ describe('firetailDamage: "Deal 4 more damage while another player is at your lo
 		}
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Fire Fox')).toBe('Passive: +4 damage while another player is here.');
+		expect(classText('Fire Fox')).toBe('Combat: +4 damage while another player is here.');
 	});
 });
 
@@ -425,10 +425,10 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(twoOne).toBeGreaterThan(20);
 	});
 	it('the cards and the rules text in the words of the sum', () => {
-		expect(classText('Ash Paladin')).toBe("When I awaken: gain 1 Initiative Die and 2 Arcane Attack Dice.");
-		expect(classText('Cocky Fighter')).toBe('Passive: +5 damage. Defeat an enemy: discard this spirit.');
-		expect(classText('Elk Guardian')).toBe("Passive: take half damage from monsters and from more initiative.");
-		expect(classText('Feral Beast')).toBe('Attacked: if by a monster or an Evil player, gain 1 initiative.');
+		expect(classText('Ash Paladin')).toBe("Awakening: When I awaken, gain 1 Initiative Die and 2 Arcane Attack Dice.");
+		expect(classText('Cocky Fighter')).toBe('Combat: +5 damage. When you defeat a side, discard this spirit.');
+		expect(classText('Elk Guardian')).toBe("Combat: Take half damage from monsters and from more initiative.");
+		expect(classText('Feral Beast')).toBe('Combat: If attacked by a monster or an Evil player, gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side who both hit have 2');
 		expect(brief).toContain('The side with MORE initiative attacks first');

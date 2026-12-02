@@ -160,12 +160,12 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).toContain('you have 1 battle action each round');
 		expect(brief).toContain('with 1 battle action you either fight or take that action, never both');
 		expect(brief).toContain('a FIGHT uses a battle action, and so does the Arcane Abyss Summon action');
-		expect(brief).toContain('without battling it. This uses a battle action.');
+		expect(brief).toContain('without a fight. This uses a battle action.');
 		expect(brief).not.toContain('ONLY a monster reward');
 		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
 		// Since 2026-11-29 in a round when its owner uses a Power (Michael: "rework monster hunter such
 		// that if you use a power this turn, then you can attack again").
-		expect(brief).toContain('Use a Power: gain 1 battle action this round.');
+		expect(brief).toContain('Navigation: When you use a Power, gain 1 battle action this round.');
 		expect(brief).toContain('in a round when its owner uses a Power');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});
