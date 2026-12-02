@@ -531,7 +531,7 @@ describe('Relic tools — "You may <effect>, then discard this." (no VP side)', 
 		expect(offered(4).ids).toEqual(['2']); // 5 Forest spirits with the capstone: not enough
 		expect(offered(5).ids).toEqual(['2']); // 6
 		expect(offered(6).ids).toEqual(['1', '2']); // 7 with the capstone itself
-		expect(offered(4).prompt).toContain('full origin board');
+		expect(offered(4).prompt).toContain('awakened origin spirits');
 	});
 
 	it('each held relic tool is offered once (keep / effect; no VP option)', () => {

@@ -1457,6 +1457,28 @@ describe('AWAKEN_HANDLERS "Have 7 <Origin> Spirits." (no discard branch in the d
 	});
 });
 
+describe('AWAKEN_HANDLERS "Have 6 awakened <Origin> Spirits." (2 December 2026)', () => {
+	it('reads the word "awakened" from the text', () => {
+		expect(parseHaveOriginOrDiscard('Have 6 awakened Forest Spirits.')).toEqual({ need: 6, discard: 0, awakened: true });
+	});
+	it('only awakened spirits of the origin count; the face-down capstone does not count itself', () => {
+		const id = IDS.hollowbloom;
+		const self = { ...spirit(1, id, 'Florality, the Forest Queen'), cost: 9, origins: { 'Forest Region': 1 } };
+		expect(self.isFaceDown).toBe(true);
+		const forest = (n: number, faceDown: boolean) =>
+			Array.from({ length: n }, (_, i) => ({ ...spirit(i + 2, `f-${i}`, `Forest ${i}`, faceDown), cost: 3, origins: { 'Forest Region': 1 } }));
+		const catalog = { spirits: [{ id, name: 'Florality, the Forest Queen', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 6 awakened Forest Spirits.' } }] };
+		const check = (others: ReturnType<typeof forest>) => {
+			const player = makePlayer({ spirits: [self, ...others] });
+			return AWAKEN_HANDLERS[id].check({ ...handlerCtx(player, self), catalog } as ReturnType<typeof handlerCtx>);
+		};
+		expect(check(forest(6, true))).toEqual({ ok: false, reason: 'need_origin_spirits' });   // 7 Forest spirits, none awake
+		const five = forest(6, false); five[5].isFaceDown = true;
+		expect(check(five)).toEqual({ ok: false, reason: 'need_origin_spirits' });               // 5 awake + 1 face-down
+		expect(check(forest(6, false)).ok).toBe(true);                                           // the other 6 awake
+	});
+});
+
 describe('combat-event awaken progress (Hollow Eyes)', () => {
 	// Build a 2-player started game with a fixed seed so PvP damage is deterministic.
 	function startedPvpGame(seed: number): PublicGameState {

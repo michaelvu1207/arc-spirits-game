@@ -665,19 +665,26 @@ function discardAbyssSpirits(count: number): AwakenHandler {
  * The two numbers of a "Have N <Origin> Spirits, or discard M Arcane Abyss Spirits." text, or
  * null when the text does not have that shape.
  */
-export function parseHaveOriginOrDiscard(text: string | undefined): { need: number; discard: number } | null {
+export function parseHaveOriginOrDiscard(
+	text: string | undefined
+): { need: number; discard: number; awakened?: boolean } | null {
+	// "Have N awakened <Origin> Spirits" counts awakened spirits only (Michael, 2 December 2026: "for
+	// all capstone spirits, their awakening requirement should be 6 Awakened water/fire/etc spirits").
+	const awakened = /^\s*have\s+\d+\s+awakened\b/i.test(text ?? '') ? { awakened: true } : {};
 	const match = /\bhave\s+(\d+)\b[^.,]*?spirits?\s*,?\s*or\s+discard\s+(\d+)\s+arcane\s+abyss\s+spirits?/i.exec(text ?? '');
-	if (match) return { need: Number(match[1]), discard: Number(match[2]) };
-	// "Have N <Origin> Spirits." with no second half: the full origin board is the only way
+	if (match) return { need: Number(match[1]), discard: Number(match[2]), ...awakened };
+	// "Have N <Origin> Spirits." with no second half: the origin spirits are the only way
 	// (`discard` 0 = there is no discard branch).
 	const only = /^\s*have\s+(\d+)\b[^.,]*?spirits?\s*\.?\s*$/i.exec(text ?? '');
-	return only ? { need: Number(only[1]), discard: 0 } : null;
+	return only ? { need: Number(only[1]), discard: 0, ...awakened } : null;
 }
 
 /**
  * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Caldera, the Fire Queen; Zac, the Storm King;
  * Florality, the Forest Queen). The first branch is free once the player holds `need` spirits of the origin
- * (awakened or not; the spirit itself counts). Otherwise the cost is the Abyss-spirit discard.
+ * (awakened or not; the spirit itself counts). Since 2 December 2026 the game data reads "Have 6 awakened
+ * <Origin> Spirits.": with the word "awakened" only face-up spirits of the origin count (so the face-down
+ * capstone does not count itself). Otherwise the cost is the Abyss-spirit discard.
  * The two numbers are read from the catalog's awaken text (game data), so a data edit such as
  * "Have 5 …, or discard 2 …" is the rule; `need` / `discard` are used only when the text has no
  * numbers (the November 2026 text says 7 and 3, so old records replay unchanged).
@@ -685,12 +692,18 @@ export function parseHaveOriginOrDiscard(text: string | undefined): { need: numb
 function haveOriginOrDiscardAbyss(origin: string, need: number, discard: number): AwakenHandler {
 	const numbers = (ctx: AwakenHandlerContext) => {
 		const awaken = ctx.catalog.spirits.find((s) => s.id === ctx.spirit.id)?.awaken;
-		return parseHaveOriginOrDiscard(awaken?.kind === 'text' ? awaken.text : undefined) ?? { need, discard };
+		return (
+			parseHaveOriginOrDiscard(awaken?.kind === 'text' ? awaken.text : undefined) ??
+			({ need, discard } as { need: number; discard: number; awakened?: boolean })
+		);
 	};
 	const fallbackFor = (ctx: AwakenHandlerContext) => discardAbyssSpirits(numbers(ctx).discard);
 	const haveOrigin = (ctx: AwakenHandlerContext) =>
-		ctx.player.spirits.reduce((total, s) => total + ((s.origins?.[origin] ?? 0) > 0 ? 1 : 0), 0) >=
-		numbers(ctx).need;
+		ctx.player.spirits.reduce(
+			(total, s) =>
+				total + ((s.origins?.[origin] ?? 0) > 0 && (!numbers(ctx).awakened || !s.isFaceDown) ? 1 : 0),
+			0
+		) >= numbers(ctx).need;
 	return {
 		check(ctx) {
 			if (haveOrigin(ctx)) return { ok: true };

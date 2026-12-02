@@ -165,7 +165,7 @@ export function keepUnansweredRelicTools(player: PrivatePlayerState, log: string
 
 /** Added to the Cleansing Teapot text. */
 export const ORIGIN_BOARD_NOTE =
-	' It cannot awaken a spirit that needs a full origin board ("Have 7 … Spirits") unless you have that board.';
+	' It cannot awaken a spirit that needs awakened origin spirits ("Have 6 awakened … Spirits") unless you have them.';
 
 /**
  * True when `spirit`'s awakening text is "Have N <Origin> Spirits…" and the player holds fewer
