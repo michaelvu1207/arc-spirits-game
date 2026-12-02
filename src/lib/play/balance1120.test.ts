@@ -322,8 +322,8 @@ describe('Arcane Alchemist converts one augment a round (Michael, 2026-11-22)', 
 	});
 });
 
-describe('Twin Flame Keeper: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
-	const sentinel = () => makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
+describe('Raged Berserker: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
+	const sentinel = () => makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
 	it('five discarded dice are 5 more damage', () => {
 		const p = sentinel(), log: string[] = [];
 		useSentinelDiscard(p, log);
@@ -333,12 +333,12 @@ describe('Twin Flame Keeper: 1 damage for each die it discards (Michael, 2026-11
 		expect(log[0]).toContain('discarded 5 attack dice before the roll for 5 more damage');
 	});
 	it('in a fight: Beast 3 and five discarded dice deal 8 to a monster', () => {
-		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Twin Flame Keeper': 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
+		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Raged Berserker': 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
 		expect(16 - fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(8);
 	});
 	it('the class text, the decision card and its log line name the number', () => {
-		expect(classText('Twin Flame Keeper', 1)).toBe('Before rolling: you may discard attack dice for +1 damage each.');
-		const p = makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'basic') });
+		expect(classText('Raged Berserker', 1)).toBe('Before rolling: you may discard attack dice for +1 damage each.');
+		const p = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic') });
 		const state = makeState(p), log: string[] = [];
 		sentinelAbility[0].run!({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never);
 		expect(p.pendingDecisions!.find((d) => d.kind === SENTINEL_DISCARD_KIND)!.prompt).toContain('Each discarded die deals 1 more damage.');

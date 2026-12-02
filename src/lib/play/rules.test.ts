@@ -213,7 +213,7 @@ describe('"Have N <Origin> Spirits, or discard M Arcane Abyss Spirits."', () => 
 		)
 	});
 	const board = (fire: number, otherArcane: number) => {
-		const spirits = [spirit(1, { 'Caldera': 1 }, { faceDown: true })];
+		const spirits = [spirit(1, { 'Caldera, the Fire Queen': 1 }, { faceDown: true })];
 		spirits[0] = { ...spirits[0], id: CALDERA, cost: 9, origins: { 'Fire Region': 1 } };
 		for (let i = 0; i < fire - 1; i++)
 			spirits.push({ ...spirit(spirits.length + 1, {}), cost: 3, origins: { 'Fire Region': 1 } });
@@ -364,7 +364,7 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 2 VP more per Good 
 		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and 2 VP more per opponent corrupted in it.');
 		expect(brief).not.toContain('Each Good player in it gets');
 		expect(brief).toContain('each missing spirit costs 1 VP, even below 0 (VP can go negative).');
-		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Vespera': 1 })] });
+		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Overseer': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
 			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 2 VP more per Good player corrupted)'

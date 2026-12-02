@@ -176,14 +176,14 @@ export function useSentinelDiscard(
 	const chosen = new Set(player.sentinelDiscardIds ?? []);
 	if (chosen.size === 0) return;
 	player.sentinelDiscardIds = [];
-	if ((awakenedClassCounts(player)['Twin Flame Keeper'] ?? 0) < 1) return;
+	if ((awakenedClassCounts(player)['Raged Berserker'] ?? 0) < 1) return;
 	const before = player.attackDice.length;
 	player.attackDice = player.attackDice.filter((die) => !chosen.has(die.instanceId));
 	const discarded = before - player.attackDice.length;
 	if (discarded === 0) return;
 	player.discardDamageBonus = discarded * SENTINEL_DAMAGE_PER_DIE;
 	log.push(
-		`${seat ? `${seat} ` : ''}Twin Flame Keeper: discarded ${discarded} attack ${discarded === 1 ? 'die' : 'dice'} before the roll for ${player.discardDamageBonus} more damage.`
+		`${seat ? `${seat} ` : ''}Raged Berserker: discarded ${discarded} attack ${discarded === 1 ? 'die' : 'dice'} before the roll for ${player.discardDamageBonus} more damage.`
 	);
 }
 
@@ -425,7 +425,7 @@ export interface AttackAverage {
  * handlers:
  *  - the mean of each attack die;
  *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
- *  - Caldera +6, Beast +1 for each Beast trait, Mountain Goat +1 for each placed Spirit Augment;
+ *  - Caldera, the Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
@@ -455,15 +455,15 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		if (amount > 0) parts.push({ source, amount });
 	};
 	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
-	if (has('Caldera')) add('Caldera', TITAN_DAMAGE);
-	if (has('Cocky Fighter')) add('Cocky Fighter', PRINCE_DAMAGE);
+	if (has('Caldera, the Fire Queen')) add('Caldera, the Fire Queen', TITAN_DAMAGE);
+	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
 	add('Battle Fury', furyDice * arcaneMean);
 	// Sharpshooter: 2 more damage in a round when a Power is used (it is in play now, or not).
 	if (has('Hero Ivern') && player.navigationPower) add('Hero Ivern', SHARPSHOOTER_POWER_DAMAGE);
 	// Assassin: 5 more damage in a round when a Power is used.
-	if (has('Moonrend') && player.navigationPower) add('Moonrend', ASSASSIN_POWER_DAMAGE);
+	if (has('Moon Mercenary') && player.navigationPower) add('Moon Mercenary', ASSASSIN_POWER_DAMAGE);
 
 	const situational: AttackPart[] = [];
 	if (has('Hero Ivern') && !player.navigationPower)
@@ -472,8 +472,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Fire Fox'))
 		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Moonrend') && !player.navigationPower)
-		situational.push({ source: 'Moonrend', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Moon Mercenary') && !player.navigationPower)
+		situational.push({ source: 'Moon Mercenary', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -637,12 +637,12 @@ export function resolveEncounterCombat(
 			// The quantity is what this player deals in the exchange: already dealt when its side
 			// attacked first, else its locked roll.
 			let incoming = dmg;
-			if ((awakenedClassCounts(player)['Veiled Acolyte'] ?? 0) > 0) {
+			if ((awakenedClassCounts(player)['Fallen Princess'] ?? 0) > 0) {
 				const own = dealt.get(seat) ?? lockedRolls.get(seat) ?? 0;
 				const cut = Math.min(dmg, Math.max(0, own));
 				if (cut > 0) {
 					incoming = dmg - cut;
-					log.push(`${seat} Veiled Acolyte: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
+					log.push(`${seat} Fallen Princess: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
 				}
 			}
 			// opponentInitiative = the attacking SIDE's pooled total, so Bastion judges

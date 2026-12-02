@@ -503,7 +503,7 @@ describe('decision points the bots skip reach the agent', () => {
 			id: 'dec-sentinel',
 			source: 'class',
 			kind: 'sentinelDiscard',
-			prompt: 'Twin Flame Keeper: choose attack dice to discard before the roll of your next combat.',
+			prompt: 'Raged Berserker: choose attack dice to discard before the roll of your next combat.',
 			options: [
 				{ id: 'yes', label: 'Discard the chosen dice before my next combat roll' },
 				{ id: 'no', label: 'Discard nothing' }

@@ -338,7 +338,7 @@ describe('checkAwakenCondition', () => {
 	});
 
 	it('a text condition is never auto-satisfiable and carries the verbatim text', () => {
-		const player = makePlayer({ spirits: [spirit(1, 'txt', 'Tide Warden')] });
+		const player = makePlayer({ spirits: [spirit(1, 'txt', 'Shorekeeper')] });
 		const awaken: NormalizedAwaken = { kind: 'text', text: 'Discard 2 Teapots at the Water Region' };
 		const check = checkAwakenCondition(ctxFor(player, catalogWith('txt', awaken)), {
 			spirit: player.spirits[0]
@@ -1129,8 +1129,8 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 });
 
 describe('AWAKEN_HANDLERS discard-at-location', () => {
-	it('The Argent Loom: the Abyss visit while Fallen, and Fallen at the moment of awakening', () => {
-		const sp = { ...spirit(1, IDS.argentLoom, 'The Argent Loom'), cost: 7 };
+	it('Dark Loom: the Abyss visit while Fallen, and Fallen at the moment of awakening', () => {
+		const sp = { ...spirit(1, IDS.argentLoom, 'Dark Loom'), cost: 7 };
 		const handler = AWAKEN_HANDLERS[IDS.argentLoom];
 		// Fallen alone is not enough any more.
 		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 3 }), sp))).toEqual({
@@ -1245,7 +1245,7 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 		};
 		const payment = payAwakenCondition(ctx as never, { spirit: c.red.spirits[0] });
 		expect(payment).toEqual({ ok: true, discarded: [] });
-		expect(log).toEqual(['Discarded 5 attack dice to awaken Twin Flame Keeper.']);
+		expect(log).toEqual(['Discarded 5 attack dice to awaken Raged Berserker.']);
 	});
 
 	it('Keeper of the Twin Pyres: cannot pay (1 Fire Rune, 4 dice) → no offer and awakenSpirit fails', () => {
@@ -1281,7 +1281,7 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 			ok: false,
 			reason: 'water_region_without_interactions_required'
 		});
-		// Two rounds: like Nhal, the progress is kept into a later round until the spirit awakens.
+		// Two rounds: like The Corruptor, the progress is kept into a later round until the spirit awakens.
 		const later = endLocation('Fire Region', ['row:1'], ok);
 		expect(handler.check(handlerCtx(later, sp)).ok).toBe(true);
 		handler.pay(handlerCtx(later, sp));
@@ -1299,12 +1299,12 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 
 });
 
-describe('AWAKEN_HANDLERS alignment + cultivate (Vespera, Contessa id)', () => {
+describe('AWAKEN_HANDLERS alignment + cultivate (Overseer, Contessa id)', () => {
 	const cultivateState = (actor: PrivatePlayerState) =>
 		({ rng: createRng(1), players: { Red: actor }, activeSeats: ['Red'] as SeatColor[] }) as unknown as PublicGameState;
 
-	it('Vespera: cultivating while Fallen sets no flag any more; the Abyss visit does', () => {
-		const contessa = spirit(1, IDS.contessa, 'Vespera');
+	it('Overseer: cultivating while Fallen sets no flag any more; the Abyss visit does', () => {
+		const contessa = spirit(1, IDS.contessa, 'Overseer');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa] });
 
 		applyCultivate(cultivateState(actor), 'Red', []);
@@ -1326,8 +1326,8 @@ describe('AWAKEN_HANDLERS alignment + cultivate (Vespera, Contessa id)', () => {
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
-	it('Vespera: the Abyss visit while not Fallen, or with a fight, does NOT set the flag', () => {
-		const contessa = spirit(1, IDS.contessa, 'Vespera');
+	it('Overseer: the Abyss visit while not Fallen, or with a fight, does NOT set the flag', () => {
+		const contessa = spirit(1, IDS.contessa, 'Overseer');
 		for (const statusLevel of [0, 2]) {
 			const actor = makePlayer({ playerColor: 'Red', statusLevel, spirits: [contessa], navigationDestination: 'Arcane Abyss' });
 			recordAbyssVisitAwakenProgress(actor);
@@ -1338,8 +1338,8 @@ describe('AWAKEN_HANDLERS alignment + cultivate (Vespera, Contessa id)', () => {
 		expect(fought.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
-	it('Vespera: the owner must be Fallen at the moment of awakening', () => {
-		const sp = spirit(1, IDS.contessa, 'Vespera');
+	it('Overseer: the owner must be Fallen at the moment of awakening', () => {
+		const sp = spirit(1, IDS.contessa, 'Overseer');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 2, spirits: [sp] });
 		actor.awakenProgress = { [AWAKEN_PROGRESS_KEYS.contessa]: true };
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(handlerCtx(actor, sp))).toEqual({ ok: false, reason: 'fallen_required' });
@@ -1347,8 +1347,8 @@ describe('AWAKEN_HANDLERS alignment + cultivate (Vespera, Contessa id)', () => {
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(handlerCtx(actor, sp)).ok).toBe(true);
 	});
 
-	it('Nhal is the Moon exception: the flag alone awakens it, Fallen or not', () => {
-		const sp = spirit(1, IDS.shadowtaker, 'Nhal');
+	it('The Corruptor is the Moon exception: the flag alone awakens it, Fallen or not', () => {
+		const sp = spirit(1, IDS.shadowtaker, 'The Corruptor');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 0, spirits: [sp] });
 		expect(AWAKEN_HANDLERS[IDS.shadowtaker].check(handlerCtx(actor, sp))).toEqual({
 			ok: false,
@@ -1391,9 +1391,9 @@ describe('AWAKEN_HANDLERS origin cultivate progress', () => {
 
 describe('AWAKEN_HANDLERS "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits."', () => {
 	const cases = [
-		[IDS.caldera, 'Caldera', 'Fire Region'],
-		[IDS.stormKing, 'Storm King', 'Water Region'],
-		[IDS.hollowbloom, 'Hollowbloom', 'Forest Region']
+		[IDS.caldera, 'Caldera, the Fire Queen', 'Fire Region'],
+		[IDS.stormKing, 'Zac, the Storm King', 'Water Region'],
+		[IDS.hollowbloom, 'Florality, the Forest Queen', 'Forest Region']
 	] as const;
 	for (const [id, name, origin] of cases) {
 		it(`${name}: 7 ${origin} spirits (itself included) awaken it for free`, () => {
@@ -1437,12 +1437,12 @@ describe('AWAKEN_HANDLERS "Have 7 <Origin> Spirits." (no discard branch in the d
 		expect(parseHaveOriginOrDiscard('Have 7 Forest Spirits, or discard 3 Arcane Abyss Spirits.')).toEqual({ need: 7, discard: 3 });
 		expect(parseHaveOriginOrDiscard('Cultivate.')).toBeNull();
 	});
-	it('Hollowbloom: 3 spare Abyss spirits no longer awaken it; 7 Forest spirits do', () => {
+	it('Florality, the Forest Queen: 3 spare Abyss spirits no longer awaken it; 7 Forest spirits do', () => {
 		const id = IDS.hollowbloom;
-		const self = { ...spirit(1, id, 'Hollowbloom'), cost: 9, origins: { 'Forest Region': 1 } };
+		const self = { ...spirit(1, id, 'Florality, the Forest Queen'), cost: 9, origins: { 'Forest Region': 1 } };
 		const abyss = Array.from({ length: 3 }, (_, i) => ({ ...spirit(i + 2, `abyss-${i}`, `Abyss ${i}`, false), cost: 7 }));
 		const player = makePlayer({ spirits: [self, ...abyss] });
-		const catalog = { spirits: [{ id, name: 'Hollowbloom', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } }] };
+		const catalog = { spirits: [{ id, name: 'Florality, the Forest Queen', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } }] };
 		const ctx = { ...handlerCtx(player, self), catalog } as ReturnType<typeof handlerCtx>;
 		expect(AWAKEN_HANDLERS[id].check(ctx)).toEqual({ ok: false, reason: 'need_origin_spirits' });
 		expect(AWAKEN_HANDLERS[id].discardChoice?.(ctx) ?? null).toBeNull();
@@ -1705,7 +1705,7 @@ describe('manualAwaken command', () => {
 		const unscripted = checkCtx(player, 'x', { kind: 'text', text: 'bespoke' });
 		expect(needsManualAwaken(unscripted.ctx, { spirit: unscripted.spirit })).toBe(true);
 
-		const scriptedPlayer = makePlayer({ spirits: [spirit(1, IDS.moonrend, 'Moonrend')] });
+		const scriptedPlayer = makePlayer({ spirits: [spirit(1, IDS.moonrend, 'Moon Mercenary')] });
 		const scripted = checkCtx(scriptedPlayer, IDS.moonrend, {
 			kind: 'text',
 			text: 'Attack another player.'
@@ -1859,8 +1859,8 @@ describe('Phase 6 coverage closure', () => {
 	it('the Phase-6 interaction classes are all accounted for', () => {
 		// Monster Hunter is a handler (extraAction only with the fewest VP); Mage gains its dice on its own awakening.
 		expect(HANDLER_CLASSES.has('Hero Ironmane')).toBe(true);
-		expect(CLASS_EFFECTS['Dawnborn']).toBeDefined();
-		expect(MANUAL_CLASSES.has('Dawnborn')).toBe(false);
+		expect(CLASS_EFFECTS['Star Traveler']).toBeDefined();
+		expect(MANUAL_CLASSES.has('Star Traveler')).toBe(false);
 		expect(HANDLER_CLASSES.has('Aureate Mage')).toBe(true);
 		expect(MANUAL_CLASSES.has('Mountain Goat')).toBe(false);
 		expect(HANDLER_CLASSES.has('Mountain Goat')).toBe(true);
@@ -1878,7 +1878,7 @@ describe('Phase 6 coverage closure', () => {
 		// the picks — so it carries no declarative/handler/manual effect, yet is fully
 		// handled. Mirrors ENGINE_HANDLED_CLASSES in coverage.test.ts.
 		const ENGINE_HANDLED_CLASSES = new Set<string>([
-			'Hollowbloom',
+			'Florality, the Forest Queen',
 			'Cursed Spirit',
 			'Aurelion',
 			'Mystic',
@@ -1888,9 +1888,9 @@ describe('Phase 6 coverage closure', () => {
 			'Traveling Trader',
 			'Jungle Girl',
 			'Root Druid',
-			'Cocky Fighter',
+			'Fire Assassin',
 			'Moon Cultist',
-			'Veiled Acolyte',
+			'Fallen Princess',
 			// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 			'Yak Herder',
 			// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).

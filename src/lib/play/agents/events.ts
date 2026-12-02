@@ -12,6 +12,7 @@ import {
 	type SeatColor,
 	type SpectatorProjection
 } from '../types';
+import { listedName } from '../classNames';
 import { publicLabelFor } from './labels';
 
 interface EventEntry {
@@ -111,9 +112,9 @@ export function publicDiff(before: SpectatorProjection, after: SpectatorProjecti
 					!s.isFaceDown &&
 					b.spirits.some((x) => x.slotIndex === s.slotIndex && x.id === s.id && x.isFaceDown)
 			);
-			if (added.length) changes.push(`+spirit ${added.map((s) => s.name).join(', ')}`);
-			if (removed.length) changes.push(`-spirit ${removed.map((s) => s.name).join(', ')}`);
-			if (woke.length) changes.push(`awakened ${woke.map((s) => s.name).join(', ')}`);
+			if (added.length) changes.push(`+spirit ${added.map((s) => listedName(s.name)).join(', ')}`);
+			if (removed.length) changes.push(`-spirit ${removed.map((s) => listedName(s.name)).join(', ')}`);
+			if (woke.length) changes.push(`awakened ${woke.map((s) => listedName(s.name)).join(', ')}`);
 		}
 		if (changes.length) lines.push(`${seat}: ${changes.join('; ')}`);
 	}

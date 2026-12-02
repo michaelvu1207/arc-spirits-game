@@ -18,8 +18,8 @@ import { runesAreWild } from './matMatch';
  *   1. discard costs — Meteor Shower, Twin Pyres, the "or discard Abyss spirits" kings.
  *   2. cultivate progress — Contessa, Arcane Huntress and the three location
  *      Fairies. `applyCultivate` records the matching progress flags.
- *   3. event progress — Shadowtaker (Nhal), Traveling Trader and the Moon rework spirits
- *      (Moonrend, Night Witch, Moon Cultist, Veiled Acolyte); The Argent Loom checks Fallen. Every Moon awaken except Nhal
+ *   3. event progress — Shadowtaker (The Corruptor), Traveling Trader and the Moon rework spirits
+ *      (Moon Mercenary, Night Witch, Moon Cultist, Fallen Princess); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
  *      needs the owner Fallen at the moment of awakening ({@link fallenToAwaken}).
  *
  * Every spirit listed here is "scripted"; a text spirit NOT keyed here falls to
@@ -91,7 +91,7 @@ function selectionFrom(ctx: AwakenHandlerContext): AwakenDiscardRef[] | undefine
 
 export const AWAKEN_SPIRIT_IDS = {
 	arcaneHuntress: 'cafb6cfb-11f8-476c-a275-a5b8179630d2',
-	/** The Argent Loom (Sorcerer): "Be Evil in the Awakening Phase." */
+	/** Dark Loom (Sorcerer): "Be Evil in the Awakening Phase." */
 	argentLoom: 'e75cb10c-fee4-488b-a213-e663c0fecae7',
 	astrobiologist: '67c591ab-4227-4656-8697-247243975076',
 	/** Archived; retained only as a stable id for old replays/tests. */
@@ -103,7 +103,7 @@ export const AWAKEN_SPIRIT_IDS = {
 	lanternFairy: 'c0d12557-4615-4c60-a93c-622e5fc70eae',
 	meteorShower: '5dc44c85-8224-4c49-89ff-90a37aa10040',
 	shadowtaker: 'fc667265-edd6-4c28-b96e-6e505188ce72',
-	/** Moonrend, the Twice-Striking (Assassin): "Attack another player." */
+	/** Moon Mercenary (once Moonrend, the Twice-Striking; Assassin): "Attack another player." */
 	moonrend: 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 	tidalFairy: '36bb656c-49fe-4d50-a037-b29dbd1bfa91',
 	// "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (November 2026 catalog)
@@ -126,13 +126,13 @@ export const AWAKEN_SPIRIT_IDS = {
  * the producer and consumer never drift.
  */
 export const AWAKEN_PROGRESS_KEYS = {
-	/** Vespera (Contessa id): visited the Arcane Abyss without fighting while Fallen. */
+	/** Overseer (Contessa id): visited the Arcane Abyss without fighting while Fallen. */
 	contessa: 'awaken:contessa',
-	/** The Argent Loom: visited the Arcane Abyss without fighting while Fallen. */
+	/** Dark Loom: visited the Arcane Abyss without fighting while Fallen. */
 	argentLoom: 'awaken:argentLoom',
 	/** Cosmic Guardian: became corrupted during combat. */
 	cosmicGuardian: 'awaken:cosmicGuardian',
-	/** Nhal (Shadowtaker id): visited the Arcane Abyss without fighting (any status). */
+	/** The Corruptor (Shadowtaker id): visited the Arcane Abyss without fighting (any status). */
 	shadowtaker: 'awaken:shadowtaker',
 	/** Arcane Huntress: cultivated while Fallen with ≥10 max barrier. */
 	arcaneHuntress: 'awaken:arcaneHuntress',
@@ -145,7 +145,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Moonrend, Night Witch, Moon Cultist, Veiled Acolyte: visited the Arcane Abyss without
+	/** Moon Mercenary, Night Witch, Moon Cultist, Fallen Princess: visited the Arcane Abyss without
 	 *  fighting while Fallen (one flag for each spirit). */
 	moonrend: 'awaken:moonrend',
 	nightWitch: 'awaken:nightWitch',
@@ -159,7 +159,7 @@ export function isFallen(player: Pick<PrivatePlayerState, 'statusLevel'>): boole
 	return (player.statusLevel ?? 0) >= STATUS_LADDER.length - 1;
 }
 
-/** Moon spirits (Michael, 2026-11-12): "For all moon spirits you need to be fallen to awaken them." (Nhal excepted.)
+/** Moon spirits (Michael, 2026-11-12): "For all moon spirits you need to be fallen to awaken them." (The Corruptor excepted.)
  *  The owner must ALSO be Fallen at the moment of awakening, on top of the spirit's own text. */
 function fallenToAwaken(inner: AwakenHandler): AwakenHandler {
 	return {
@@ -186,7 +186,7 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
 }
 
 /**
- * The Abyss visit of the Moon spirits. Nhal: "Navigate to the Arcane Abyss, but don't fight the
+ * The Abyss visit of the Moon spirits. The Corruptor: "Navigate to the Arcane Abyss, but don't fight the
  * monster." (any status; Michael, 2026-11-30: "you should be able to use nhal from any status.") The six other Moon spirits (Michael, 2026-11-29: "the awakening
  * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
  * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
@@ -207,7 +207,7 @@ export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void
 	if (player.navigationDestination !== 'Arcane Abyss') return;
 	if ((player.actionsUsedThisRound ?? []).includes('combat')) return;
 	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
-		// Nhal: any status. The others: Fallen.
+		// The Corruptor: any status. The others: Fallen.
 		if (fallen && !isFallen(player)) continue;
 		recordAwakenProgress(player, spiritId, key);
 	}
@@ -215,10 +215,10 @@ export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void
 
 /**
  * Traveling Trader — "Navigate to the Water Region and do no location interactions." Same model
- * as Nhal ("Navigate to the Arcane Abyss, but don't fight the monster."): when the Location step
+ * as The Corruptor ("Navigate to the Arcane Abyss, but don't fight the monster."): when the Location step
  * ends (`enterBenefits`), a player who holds the spirit face-down, whose destination was the Water
  * Region and who did no location interaction gets a progress flag. The flag is kept until the
- * spirit awakens (like Nhal), so it can also awaken in a later round.
+ * spirit awakens (like The Corruptor), so it can also awaken in a later round.
  */
 export function recordTravelingTraderProgress(player: PrivatePlayerState): void {
 	if (player.navigationDestination !== 'Water Region') return;
@@ -560,7 +560,7 @@ const twinPyresHandler: AwakenHandler = {
 					);
 		const before = player.attackDice.length;
 		player.attackDice = player.attackDice.filter((die) => !ids.has(die.instanceId));
-		log.push(`Discarded ${before - player.attackDice.length} attack dice to awaken Twin Flame Keeper.`);
+		log.push(`Discarded ${before - player.attackDice.length} attack dice to awaken Raged Berserker.`);
 	},
 	discardChoice(ctx) {
 		const runes = fireRuneSlots(ctx.player);
@@ -675,8 +675,8 @@ export function parseHaveOriginOrDiscard(text: string | undefined): { need: numb
 }
 
 /**
- * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Caldera, Storm King,
- * Hollowbloom). The first branch is free once the player holds `need` spirits of the origin
+ * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Caldera, the Fire Queen; Zac, the Storm King;
+ * Florality, the Forest Queen). The first branch is free once the player holds `need` spirits of the origin
  * (awakened or not; the spirit itself counts). Otherwise the cost is the Abyss-spirit discard.
  * The two numbers are read from the catalog's awaken text (game data), so a data edit such as
  * "Have 5 …, or discard 2 …" is the rule; `need` / `discard` are used only when the text has no
@@ -726,10 +726,10 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// a rune cost. Their ids/keys stay above for old replays only.)
 
 	// ── Category 2: event progress flags ──────────────────────────────────────
-	// Moon: Nhal — "Navigate to the Arcane Abyss, but don't fight the monster." (any status,
+	// Moon: The Corruptor — "Navigate to the Arcane Abyss, but don't fight the monster." (any status,
 	// 2026-11-30). The six other Moon spirits — "Navigate to the Arcane Abyss while Fallen,
 	// but don't fight the monster.", and the owner must be Fallen at the moment of awakening too
-	// (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken them", Nhal excepted).
+	// (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken them", The Corruptor excepted).
 	[IDS.shadowtaker]: progressFlagHandler(KEYS.shadowtaker, 'abyss_without_combat_required'),
 	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'abyss_while_fallen_required')),
 	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'abyss_while_fallen_required')),

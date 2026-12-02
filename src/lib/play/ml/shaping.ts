@@ -169,7 +169,7 @@ export function buildPotential(p: PrivatePlayerState | undefined, w: ShapingWeig
 	const attack = Math.min(1, expectedAttack(p) / 20); // dice-pool expected roll (fight-winning engine power)
 	const cc = awakenedClassCounts(p);
 	const cultProg = Math.min(1, (cc['Cultivator'] ?? 0) / 5); // progress toward the 5-Cultivator maxBarrier breakpoint
-	const vpClass = Math.min(1, ((cc['Vespera'] ?? 0) + (cc['Aurelion'] ?? 0)) / 3); // +1 VP/round classes
+	const vpClass = Math.min(1, ((cc['Overseer'] ?? 0) + (cc['Aurelion'] ?? 0)) / 3); // +1 VP/round classes
 	return (
 		w.dice * dice +
 		w.maxBarrier * barrier +

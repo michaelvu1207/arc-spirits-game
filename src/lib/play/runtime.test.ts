@@ -104,7 +104,7 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-04',
 			name: 'Sun Herald',
 			cost: 4,
-			classes: { 'Solar Cleric': 2 },
+			classes: { 'Solar Guardian': 2 },
 			origins: { Dawn: 1 }
 		},
 		{
@@ -123,7 +123,7 @@ const CATALOG: PlayCatalog = {
 		},
 		{
 			id: 'spirit-07',
-			name: 'Tide Warden',
+			name: 'Shorekeeper',
 			cost: 2,
 			classes: { Guardian: 1 },
 			origins: { Tide: 2 }
@@ -182,7 +182,7 @@ const CATALOG: PlayCatalog = {
 		{ id: 'spirit-17', name: 'Gale Dancer', cost: 3, classes: { Scout: 1 }, origins: { Wind: 1 } },
 		{ id: 'spirit-18', name: 'Loam Tender', cost: 2, classes: { 'Root Druid': 1 }, origins: { Forest: 1 } },
 		{ id: 'spirit-19', name: 'Spark Wisp', cost: 1, classes: { 'Aureate Mage': 1 }, origins: { Cyber: 1 } },
-		{ id: 'spirit-20', name: 'Dawn Piper', cost: 3, classes: { 'Solar Cleric': 1 }, origins: { Dawn: 1 } },
+		{ id: 'spirit-20', name: 'Dawn Piper', cost: 3, classes: { 'Solar Guardian': 1 }, origins: { Dawn: 1 } },
 		{ id: 'spirit-21', name: 'Coral Scout', cost: 2, classes: { Scout: 1 }, origins: { Tide: 1 } },
 		{ id: 'spirit-22', name: 'Fen Warden', cost: 4, classes: { Guardian: 1 }, origins: { Forest: 1 } },
 		{ id: 'spirit-23', name: 'Mote Keeper', cost: 1, classes: { Sage: 1 }, origins: { Fate: 1 } },
@@ -1411,7 +1411,7 @@ describe('play runtime', () => {
 
 		const redPlayer = started.state.players.Red;
 		if (!redPlayer) throw new Error('Red player was not initialized.');
-		redPlayer.handDraws = [{ guid: 'draw-01', id: 'spirit-07', name: 'Tide Warden' }];
+		redPlayer.handDraws = [{ guid: 'draw-01', id: 'spirit-07', name: 'Shorekeeper' }];
 
 		const spectatorProjection = buildSessionProjection(started.state, {
 			role: 'spectator',
@@ -1560,14 +1560,14 @@ describe('P5 onSpiritSummon wiring', () => {
 		expect(state.players.Red!.stunImmune).toBe(false);
 	});
 
-	test('Hollowbloom: a discarded Arcane Abyss spirit pays nothing', () => {
+	test('Florality, the Forest Queen: a discarded Arcane Abyss spirit pays nothing', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
 		if (!started.ok) throw new Error(started.error.message);
 		const state = locationPhase(started.state, 'Water Region');
 		const player = state.players.Red!;
 		player.spirits = [
-			{ slotIndex: 4, id: 'as', name: 'Hollowbloom', cost: 7, classes: { 'Hollowbloom': 1 }, origins: {}, isFaceDown: false },
+			{ slotIndex: 4, id: 'as', name: 'Florality, the Forest Queen', cost: 7, classes: { 'Florality, the Forest Queen': 1 }, origins: {}, isFaceDown: false },
 			{ slotIndex: 6, id: 'abyss-b', name: 'Abyss B', cost: 8, classes: {}, origins: {}, isFaceDown: false }
 		];
 		const before = player.victoryPoints;
@@ -1682,7 +1682,7 @@ describe('P5 onStatusChange wiring (adjustStatus corrupts a player)', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
 		if (!started.ok) throw new Error(started.error.message);
-		const state = corrupt(started.state, { 'Nhal': 1 });
+		const state = corrupt(started.state, { 'The Corruptor': 1 });
 		expect(state.players.Red!.corruptedThisRound).toBe(true);
 	});
 
@@ -1925,7 +1925,7 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		// The old "+1 Arcane die after a corruption" (Corruptor) and "+6 VP at 24 VP while
 		// Good" (Relic Sentinel) claims are gone; their effects live in their class modules.
 		const corrupted = started();
-		corrupted.players.Red!.spirits = [classSpirit('Nhal')];
+		corrupted.players.Red!.spirits = [classSpirit('The Corruptor')];
 		corrupted.players.Red!.corruptedThisRound = true;
 		enterBenefits(corrupted, CATALOG);
 		expect(corrupted.players.Red!.pendingAwakenReward).toBeNull();
@@ -1939,13 +1939,13 @@ describe('Cursed Spirit cleanup claim flow', () => {
 
 	test('Queen gives no VP and no Benefits claim', () => {
 		const state = started();
-		state.players.Red!.spirits = [classSpirit('Vespera')];
+		state.players.Red!.spirits = [classSpirit('Overseer')];
 		enterBenefits(state, CATALOG);
 		// Queen is "When this spirit awakens, every player must turn one of their awakened
 		// spirits face-down": nothing in the Awakening Phase.
 		expect(state.players.Red!.victoryPoints).toBe(0);
 		const grants = state.players.Red!.pendingAwakenReward?.grants ?? [];
-		expect(grants.some((g) => g.source === 'Vespera')).toBe(false);
+		expect(grants.some((g) => g.source === 'Overseer')).toBe(false);
 	});
 
 	test('Cursed Spirit Corrupt choice grants the picked basic runes', () => {
@@ -2128,7 +2128,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		};
 		// Fallen, at the Abyss, no fight: every one of the six.
 		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).sort());
-		// Corrupt is not enough for these (it is for Nhal).
+		// Corrupt is not enough for these (it is for The Corruptor).
 		expect(endAt('Arcane Abyss', 2, [])).toEqual([]);
 		expect(endAt('Arcane Abyss', 3, ['combat'])).toEqual([]); // fought the monster
 		expect(endAt('Forest Region', 3, [])).toEqual([]); // not at the Abyss
@@ -2147,7 +2147,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(res.state.players.Red!.awakenProgress).toEqual({});
 	});
 
-	test('Nhal awaken: "Navigate to the Arcane Abyss, but don\'t fight the monster." (any status)', () => {
+	test('The Corruptor awaken: "Navigate to the Arcane Abyss, but don\'t fight the monster." (any status)', () => {
 		const NHAL = 'fc667265-edd6-4c28-b96e-6e505188ce72';
 		const endAtAbyss = (statusLevel: number, actions: string[]) => {
 			const state = started();

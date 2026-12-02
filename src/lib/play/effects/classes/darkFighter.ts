@@ -5,7 +5,7 @@ import type { ClassAbility, ClassHandler } from './types';
 /** Assassin's extra damage in a round when its owner uses a Power. */
 export const ASSASSIN_POWER_DAMAGE = 5;
 
-// Assassin (Moonrend) — "When you use a Power, deal 5 more damage this round. When you defeat an
+// Assassin (Moon Mercenary) — "When you use a Power, deal 5 more damage this round. When you defeat an
 // enemy, gain 1 random Power." An enemy is defeated when you defeat a monster or corrupt a player
 // (the card's summary says so; the short text fits the card). (Michael, 2026-11-29: "rework moonrend, his
 // ability should be when you use a power, gain 5 damage. when you kill an enemy, gain 1 power.")
@@ -19,7 +19,7 @@ const gainRandomPower = (reason: string): ClassHandler => (ctx) => {
 	if (powers.length === 0) return;
 	const power = powers[nextInt(ctx.state.rng, powers.length)];
 	(ctx.player.powerInventory ??= []).push(power.id);
-	ctx.log.push(`Moonrend: ${reason} — gained 1 random Power: ${power.name}.`);
+	ctx.log.push(`Moon Mercenary: ${reason} — gained 1 random Power: ${power.name}.`);
 };
 
 const onMonsterDefeated = gainRandomPower('defeated a monster');
@@ -31,7 +31,7 @@ export const ability: ClassAbility[] = [
 		run(ctx) {
 			if (!ctx.player.navigationPower) return;
 			ctx.player.combatDamageBonus += ASSASSIN_POWER_DAMAGE;
-			ctx.log.push(`Moonrend: you used a Power this round — ${ASSASSIN_POWER_DAMAGE} more damage.`);
+			ctx.log.push(`Moon Mercenary: you used a Power this round — ${ASSASSIN_POWER_DAMAGE} more damage.`);
 		}
 	},
 	{

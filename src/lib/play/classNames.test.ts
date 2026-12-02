@@ -8,7 +8,7 @@ import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 describe('renamed class identities', () => {
  it('resolves every previous name to an implemented class', () => {
   for(const previous of Object.keys(LEGACY_CLASS_NAMES)) {
-   // Names chain (Aquamaiden → Tide Warden); every chain ends at an implemented class, or at
+   // Names chain (Aquamaiden → Tide Warden → Shorekeeper); every chain ends at an implemented class, or at
    // one of the three classes that left the game on 1 December 2026.
    const current=currentClassName(previous);
    expect(LEGACY_CLASS_NAMES[current], `${previous} must resolve to a current name`).toBeUndefined();
@@ -18,12 +18,12 @@ describe('renamed class identities', () => {
   }
  });
  it('follows the November 2026 renames by class id (not by ability)', () => {
-  expect(currentClassName('Aquamaiden')).toBe('Tide Warden');
+  expect(currentClassName('Aquamaiden')).toBe('Shorekeeper');
   expect(currentClassName('Knight')).toBe('Mountain Monk');
   expect(currentClassName('Disruptor')).toBe('Mountain Monk');
   expect(currentClassName('Runic Bulwark')).toBe('Elk Guardian');
   expect(currentClassName('Tide Stalker')).toBe('Tide Huntress');
-  expect(currentClassName('Arcane Vanguard')).toBe('Storm King');
+  expect(currentClassName('Arcane Vanguard')).toBe('Zac, the Storm King');
   expect(currentClassName('Berserker')).toBe('Mountain Goat');
   expect(currentClassName('Wayfinder')).toBe('Traveling Trader');
   expect(currentClassName('Beast')).toBe('Beast');
@@ -41,12 +41,25 @@ describe('renamed class identities', () => {
   expect(player.spirits[0].classes['Mountain Goat']).toBe(2);
  });
  it('the class of an arcane spirit or a hero has the spirit name (1 December 2026)', () => {
-  expect(currentClassName('Prince')).toBe('Cocky Fighter');
+  expect(currentClassName('Prince')).toBe('Fire Assassin');
   expect(currentClassName('Healer')).toBe('Hero Mintyheart');
   expect(currentClassName('Ironmane')).toBe('Hero Ironmane');
-  // a new name is never read as an old one: Tide Warden was a class name before November too
+  // a new name is never read as an old one: The Corruptor was a class name before November too
   for(const name of new Set(Object.values(LEGACY_CLASS_NAMES))) if(!LEGACY_CLASS_NAMES[name]) expect(currentClassName(name)).toBe(name);
-  expect(currentClassName('Tide Warden')).toBe('Tide Warden');
+  expect(currentClassName('The Corruptor')).toBe('The Corruptor');
+ });
+ it('the 14 spirits renamed on 2 December 2026 keep their class: old saves read as the new names', () => {
+  expect(currentClassName('Vespera')).toBe('Overseer');
+  expect(currentClassName('Queen')).toBe('Overseer');
+  expect(currentClassName('Warden')).toBe('Shorekeeper');
+  expect(currentClassName('Storm King')).toBe('Zac, the Storm King');
+  expect(currentClassName('Titan')).toBe('Caldera, the Fire Queen');
+  expect(currentClassName('Caldera, the Fire Queen')).toBe('Caldera, the Fire Queen');
+  expect(currentClassName('Hollowbloom')).toBe('Florality, the Forest Queen');
+  expect(currentClassName('Abyss Harbinger')).toBe('The Corruptor');
+  expect(currentClassName('Corruptor')).toBe('The Corruptor');
+  expect(currentClassName('Nhal')).toBe('The Corruptor');
+  expect(currentClassCounts({'Veiled Acolyte':1,Acolyte:1,Fighter:1})).toEqual({'Fallen Princess':2,Fighter:1});
  });
  it('the old shared class Fairy becomes the class of that fairy', () => {
   expect(fairyClassFor({name:'Water Fairy',origins:{'Water Region':1}})).toBe('Water Fairy');

@@ -29,22 +29,22 @@ describe('average attack', () => {
 	});
 
 	it('Titan adds 6 and Beast 1 for each trait (the build in the report: 10 Basic dice)', () => {
-		const { player } = setup({ 'Caldera': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic);
+		const { player } = setup({ 'Caldera, the Fire Queen': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic);
 		const average = attackAverage(player);
 		expect(average.total).toBeCloseTo(10 / 3 + 6 + 1);
 		expect(average.parts).toEqual([
-			{ source: 'Caldera', amount: 6 },
+			{ source: 'Caldera, the Fire Queen', amount: 6 },
 			{ source: 'Beast', amount: 1 }
 		]);
 		// Firetail needs another player at the location: listed, not in the number.
 		expect(average.situational.map((part) => [part.source, part.amount])).toEqual([['Fire Fox', 4]]);
 		expect(attackAverageTitle(average)).toBe(
-			'Average attack 10.3: dice 3.3, Caldera +6, Beast +1. Not included: Fire Fox +4 with another player at your location.'
+			'Average attack 10.3: dice 3.3, Caldera, the Fire Queen +6, Beast +1. Not included: Fire Fox +4 with another player at your location.'
 		);
 	});
 
 	it('a class on a spirit that is not awake adds nothing', () => {
-		const { player } = setup({ 'Caldera': 1 }, tenBasic);
+		const { player } = setup({ 'Caldera, the Fire Queen': 1 }, tenBasic);
 		player.spirits[0]!.isFaceDown = true;
 		expect(expectedAttack(player)).toBeCloseTo(10 / 3);
 	});
@@ -66,18 +66,18 @@ describe('average attack', () => {
 	});
 
 	it('Hunter and Assassin are listed with their condition and are not in the number; Prince is in it', () => {
-		const { player } = setup({ 'Snow Hunter': 1, 'Cocky Fighter': 1, 'Moonrend': 1 }, ['exalted']);
+		const { player } = setup({ 'Snow Hunter': 1, 'Fire Assassin': 1, 'Moon Mercenary': 1 }, ['exalted']);
 		const average = attackAverage(player);
 		expect(average.total).toBeCloseTo(1.5 + 5);
-		expect(average.parts).toEqual([{ source: 'Cocky Fighter', amount: 5 }]);
+		expect(average.parts).toEqual([{ source: 'Fire Assassin', amount: 5 }]);
 		expect(average.situational.map((part) => `${part.source} +${part.amount} ${part.when}`)).toEqual([
 			'Snow Hunter +4 against a monster',
-			'Moonrend +5 in a round when you use a Power'
+			'Moon Mercenary +5 in a round when you use a Power'
 		]);
 	});
 
-	it('is the mean of the real monster fights (Caldera, Beast, Mountain Goat, Fire Salamander)', () => {
-		const classes = { 'Caldera': 1, Beast: 2, 'Mountain Goat': 1, 'Fire Salamander': 1 };
+	it('is the mean of the real monster fights (Caldera, the Fire Queen, Beast, Mountain Goat, Fire Salamander)', () => {
+		const classes = { 'Caldera, the Fire Queen': 1, Beast: 2, 'Mountain Goat': 1, 'Fire Salamander': 1 };
 		const tiers: DiceTier[] = ['basic', 'basic', 'enchanted', 'exalted', 'arcane'];
 		const patch: Partial<PrivatePlayerState> = {
 			maxBarrier: 30,
@@ -105,7 +105,7 @@ describe('average attack', () => {
 
 describe('the build in the report: Titan against a monster that deals 7', () => {
 	it('takes 1, is not corrupted, and the fight record says so', () => {
-		const { state, player } = setup({ 'Caldera': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic, {
+		const { state, player } = setup({ 'Caldera, the Fire Queen': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic, {
 			maxBarrier: 10,
 			barrier: 10,
 			statusLevel: 2,

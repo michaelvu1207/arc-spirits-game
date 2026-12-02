@@ -22,7 +22,7 @@ const corruptorAwakening: ClassHandler = (ctx) => {
 	const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 	if (slot == null) return;
 	const self = ctx.player.spirits.find((s) => s.slotIndex === slot);
-	if (!self || (self.classes?.['Nhal'] ?? 0) <= 0) return;
+	if (!self || (self.classes?.['The Corruptor'] ?? 0) <= 0) return;
 	const { player, state, log } = ctx;
 
 	const oldStatus = player.statusLevel;
@@ -33,7 +33,7 @@ const corruptorAwakening: ClassHandler = (ctx) => {
 		if (oldStatus < 1) player.becameTaintedThisRound = true;
 		if (oldStatus < 2) player.becameCorruptThisRound = true;
 		player.becameFallenThisRound = true;
-		log.push('Nhal: status drops to Fallen.');
+		log.push('The Corruptor: status drops to Fallen.');
 	}
 	const worldBag = state.bags?.hexSpirits;
 	const abyssBag = state.bags?.abyssFallen;
@@ -80,7 +80,7 @@ const corruptorAwakening: ClassHandler = (ctx) => {
 	shuffleBag(worldBag.contents, state.rng);
 	worldBag.count = worldBag.contents.length;
 	abyssBag.count = abyssBag.contents.length;
-	log.push(`Nhal: replaced Spirit World spirits — ${replaced.join(', ')}.`);
+	log.push(`The Corruptor: replaced Spirit World spirits — ${replaced.join(', ')}.`);
 };
 
 export const ability: ClassAbility[] = [{ on: 'awakening', run: corruptorAwakening }];

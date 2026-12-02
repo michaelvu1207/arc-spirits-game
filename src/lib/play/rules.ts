@@ -23,7 +23,7 @@ export function restBarrier(statusLevel: number): number {
 	return REST_BARRIER_BY_STATUS[Math.min(3, Math.max(0, statusLevel))];
 }
 
-/** Prince (Cocky Fighter): extra damage in every combat. */
+/** Prince (Fire Assassin): extra damage in every combat. */
 export const PRINCE_DAMAGE = 5;
 /** Paladin: initiative dice gained for good when the spirit awakens. */
 /** Spellblade: Barriers flipped on every other player at its owner's location at Navigation Reveal. */

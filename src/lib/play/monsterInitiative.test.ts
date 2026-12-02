@@ -114,11 +114,11 @@ describe('monster initiative', () => {
 		let first = 0;
 		let other = 0;
 		for (const seed of SEEDS) {
-			const { result, log } = fight(seed, { 'Cocky Fighter': 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
+			const { result, log } = fight(seed, { 'Fire Assassin': 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
 			if (result.attackedFirst) first += 1;
 			else other += 1;
 			expect(result.playerDamage).toBe(5);
-			expect(log).toContain('Cocky Fighter: 5 more damage.');
+			expect(log).toContain('Fire Assassin: 5 more damage.');
 		}
 		expect(first).toBeGreaterThan(50);
 		expect(other).toBeGreaterThan(50);

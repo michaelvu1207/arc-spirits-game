@@ -238,9 +238,9 @@ describe('Eagle Keeper (Eagle Keeper): "When you navigate to a region, gain 1 ru
 	});
 });
 
-describe('Cocky Fighter (Cocky Fighter): "After a combat in which you defeat an enemy, discard this spirit."', () => {
+describe('Fire Assassin (Fire Assassin): "After a combat in which you defeat an enemy, discard this spirit."', () => {
 	const CAT = falconerCatalog();
-	const prince = (faceDown = false) => ({ slotIndex: 1, id: 'cocky', name: 'Cocky Fighter', cost: 7, classes: { 'Cocky Fighter': 1 }, origins: {}, isFaceDown: faceDown });
+	const prince = (faceDown = false) => ({ slotIndex: 1, id: 'cocky', name: 'Fire Assassin', cost: 7, classes: { 'Fire Assassin': 1 }, origins: {}, isFaceDown: faceDown });
 	const other = { slotIndex: 2, id: 'other', name: 'Other', cost: 3, classes: {}, origins: {}, isFaceDown: false };
 
 	/** Both seats at the Arcane Abyss in the Location phase; Red holds the Prince and a monster card with `barrier`. */
@@ -270,19 +270,19 @@ describe('Cocky Fighter (Cocky Fighter): "After a combat in which you defeat an 
 		expect(s.combats.at(-1)!.killed).toBe(true);
 		expect(s.combats.at(-1)!.sides[0].damageDealt).toBe(5);
 		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
-		expect(s.combats.at(-1)!.log).toContain('Red Cocky Fighter: defeated an enemy — Cocky Fighter is discarded.');
+		expect(s.combats.at(-1)!.log).toContain('Red Fire Assassin: defeated an enemy — Fire Assassin is discarded.');
 	});
 
 	it('does not defeat the monster: the spirit stays', () => {
 		const s = monsterFight(9);
 		expect(s.combats.at(-1)!.killed).toBe(false);
-		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Cocky Fighter', 'Other']);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Fire Assassin', 'Other']);
 	});
 
 	it('face-down: no damage and no discard', () => {
 		const s = monsterFight(5, true);
 		expect(s.combats.at(-1)!.killed).toBe(false);
-		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Cocky Fighter', 'Other']);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Fire Assassin', 'Other']);
 	});
 
 	/** Fallen Red (the Prince's owner) attacks Good Blue, who has `blueBarrier` Barrier, at the Forest Region. */
@@ -318,13 +318,13 @@ describe('Cocky Fighter (Cocky Fighter): "After a combat in which you defeat an 
 		expect(combat.kind).toBe('pvp');
 		expect(combat.sides.find((x) => x.seat === 'Blue')!.corrupted).toBe(true);
 		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Other']);
-		expect(combat.log).toContain('Red Cocky Fighter: defeated an enemy — Cocky Fighter is discarded.');
+		expect(combat.log).toContain('Red Fire Assassin: defeated an enemy — Fire Assassin is discarded.');
 	});
 
 	it('the player is not corrupted: the spirit stays', () => {
 		const s = playerFight(10);
 		expect(s.combats.at(-1)!.sides.find((x) => x.seat === 'Blue')!.corrupted).toBeFalsy();
-		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Cocky Fighter', 'Other']);
+		expect(s.players.Red!.spirits.map((x) => x.name)).toEqual(['Fire Assassin', 'Other']);
 	});
 });
 

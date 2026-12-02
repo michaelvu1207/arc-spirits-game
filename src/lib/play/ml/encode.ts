@@ -49,29 +49,29 @@ const BARRIER_NORM = 20;
 // Frozen semantic ordering for the full engine-composition tail. Never derive this from catalog
 // array order: checkpoint meaning must remain stable across catalog serialization changes.
 const FULL_CLASS_FEATURES = [
-	'Hollowbloom',
+	'Florality, the Forest Queen',
 	'Hero Zarek',
-	'Solar Cleric',
-	'Tide Warden',
+	'Solar Guardian',
+	'Shorekeeper',
 	'Hero Nyra',
-	'The Argent Loom',
+	'Dark Loom',
 	'Woundreaver',
 	'Hero Captain',
-	'Dawnborn',
+	'Star Traveler',
 	'Cultivator',
 	'Cursed Spirit',
 	'Ash Paladin',
-	'Moonrend',
-	'Storm King',
+	'Moon Mercenary',
+	'Zac, the Storm King',
 	'Elk Guardian',
 	'Tide Huntress',
 	'Elementalist',
 	'Fairy',
 	'Yak Herder',
 	'Fighter',
-	'Twin Flame Keeper',
+	'Raged Berserker',
 	'Aurelion',
-	'Caldera',
+	'Caldera, the Fire Queen',
 	'Hero Mintyheart',
 	'Mountain Goat',
 	'Hero Ironmane',
@@ -82,9 +82,9 @@ const FULL_CLASS_FEATURES = [
 	'Mystic',
 	'Beast',
 	'Mountain Monk',
-	'Nhal',
+	'The Corruptor',
 	'Relic Envoy',
-	'Vespera',
+	'Overseer',
 	'Relic Sentinel'
 ] as const;
 const FULL_ORIGIN_FEATURES = [
@@ -245,12 +245,12 @@ function spiritRouteFeatures(classes: Record<string, number> | undefined): numbe
 		classFeature(classes, 'Elementalist', 5),
 		classFeature(classes, 'Hero Nyra'),
 		clamp01(sumClasses(classes, ['Fighter', 'Hero Zarek']) / 5),
-		clamp01(sumClasses(classes, ['Tide Huntress', ...FAIRY_CLASS_NAMES, 'Moonrend']) / 3),
+		clamp01(sumClasses(classes, ['Tide Huntress', ...FAIRY_CLASS_NAMES, 'Moon Mercenary']) / 3),
 		classFeature(classes, 'Cultivator', 5),
-		clamp01(sumClasses(classes, ['Vespera', 'Aurelion', 'Relic Sentinel', 'Hero Mintyheart']) / 3),
-		clamp01(sumClasses(classes, ['Cursed Spirit', 'Nhal', 'Ash Paladin']) / 3),
+		clamp01(sumClasses(classes, ['Overseer', 'Aurelion', 'Relic Sentinel', 'Hero Mintyheart']) / 3),
+		clamp01(sumClasses(classes, ['Cursed Spirit', 'The Corruptor', 'Ash Paladin']) / 3),
 		clamp01(sumClasses(classes, ['Mystic', 'Hero Ivern', 'Hero Ironmane']) / 3),
-		clamp01(sumClasses(classes, ['Hollowbloom', 'Root Druid', 'Mountain Monk', 'Aureate Mage']) / 3)
+		clamp01(sumClasses(classes, ['Florality, the Forest Queen', 'Root Druid', 'Mountain Monk', 'Aureate Mage']) / 3)
 	];
 }
 
@@ -378,7 +378,7 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	// the non-corrupt economy/class-win lines. Append-only.
 	const cc = me ? awakenedClassCounts(me) : {};
 	f.push(clamp01((cc['Cultivator'] ?? 0) / 5)); // 2/3/4/5 = maxBarrier breakpoints
-	f.push(clamp01((cc['Vespera'] ?? 0) / 3)); // +1 VP / round
+	f.push(clamp01((cc['Overseer'] ?? 0) / 3)); // +1 VP / round
 	f.push(clamp01((cc['Aurelion'] ?? 0) / 3)); // +1 VP / round
 	f.push(clamp01((cc['Relic Sentinel'] ?? 0) / 3)); // +6 VP capstone
 	f.push(clamp01((cc['Hero Mintyheart'] ?? 0) / 3)); // +1 VP on rest

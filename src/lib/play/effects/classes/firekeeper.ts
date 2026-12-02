@@ -30,14 +30,14 @@ const offerDiscardChoice: ClassHandler = (ctx) => {
 		source: 'class',
 		kind: SENTINEL_DISCARD_KIND,
 		prompt:
-			`Twin Flame Keeper: choose attack dice to discard before the roll of your next combat. Each discarded die deals ${perDie} more damage.` +
+			`Raged Berserker: choose attack dice to discard before the roll of your next combat. Each discarded die deals ${perDie} more damage.` +
 			(marked > 0 ? ` (Now chosen: ${marked}.)` : ''),
 		options: [
 			{ id: 'yes', label: 'Discard the chosen dice before my next combat roll' },
 			{ id: 'no', label: 'Discard nothing' }
 		]
 	});
-	log.push('Decision: Twin Flame Keeper — choose attack dice to discard before your next combat roll.');
+	log.push('Decision: Raged Berserker — choose attack dice to discard before your next combat roll.');
 };
 
 export const ability: ClassAbility[] = [{ on: 'awakeningPhase', run: offerDiscardChoice }];
@@ -50,8 +50,8 @@ export const decisions: ClassDecisions = {
 		ctx.player.sentinelDiscardIds = chosen;
 		ctx.log.push(
 			chosen.length > 0
-				? `Twin Flame Keeper: ${chosen.length} attack ${chosen.length === 1 ? 'die' : 'dice'} will be discarded before your next combat roll (+${chosen.length * SENTINEL_DAMAGE_PER_DIE} damage).`
-				: 'Twin Flame Keeper: no attack dice will be discarded.'
+				? `Raged Berserker: ${chosen.length} attack ${chosen.length === 1 ? 'die' : 'dice'} will be discarded before your next combat roll (+${chosen.length * SENTINEL_DAMAGE_PER_DIE} damage).`
+				: 'Raged Berserker: no attack dice will be discarded.'
 		);
 	}
 };

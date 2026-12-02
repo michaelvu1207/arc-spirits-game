@@ -81,8 +81,8 @@ describe('Aureate Mage', () => {
 	});
 });
 
-describe('Dawn Chorus', () => {
-	const chorus = () => makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, { 'Dawn Chorus': 1 })] });
+describe('Sun Chorus', () => {
+	const chorus = () => makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, { 'Sun Chorus': 1 })] });
 	it('restore all and gain 2 Max Barrier', () => {
 		const p = fire(chorus(), 'awakening', { slotIndex: 1 }).player;
 		expect([p.barrier, p.maxBarrier, p.brokenBarrier]).toEqual([8, 8, 0]);
@@ -102,8 +102,8 @@ describe('Dawn Knight', () => {
 	});
 });
 
-describe('Dawnborn', () => {
-	const nomad = () => makePlayer({ spirits: [spirit(1, { 'Dawnborn': 1 })] });
+describe('Star Traveler', () => {
+	const nomad = () => makePlayer({ spirits: [spirit(1, { 'Star Traveler': 1 })] });
 	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use is unchanged', () => {
 		const p = fire(nomad(), 'awakeningPhase').player;
 		expect(p.mats).toEqual([]);
@@ -122,8 +122,8 @@ describe('Sunflower Maiden', () => {
 	});
 });
 
-describe('Solar Cleric', () => {
-	const cleric = () => makePlayer({ spirits: [spirit(1, { 'Solar Cleric': 1 }), spirit(2, { Fighter: 1 })] });
+describe('Solar Guardian', () => {
+	const cleric = () => makePlayer({ spirits: [spirit(1, { 'Solar Guardian': 1 }), spirit(2, { Fighter: 1 })] });
 	it("a relic choice card (Cultivator's options) on this spirit's own awakening only", () => {
 		const { player, state } = fire(cleric(), 'awakening', { slotIndex: 1 });
 		const card = player.pendingDecisions[0];
@@ -136,7 +136,7 @@ describe('Solar Cleric', () => {
 			'Diamond Relic'
 		]);
 		const log = resolveFirst(state, '2');
-		expect(log).toContain('Solar Cleric: gained Firecracker Relic.');
+		expect(log).toContain('Solar Guardian: gained Firecracker Relic.');
 		expect(player.relics).toBe(1);
 		expect(player.mats[0]).toMatchObject({ name: 'Firecracker Relic', type: 'relic', relicTool: true });
 		expect(fire(cleric(), 'awakening', { slotIndex: 2 }).player.pendingDecisions).toHaveLength(0);
@@ -145,7 +145,7 @@ describe('Solar Cleric', () => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
-			spirits: [spirit(1, { 'Solar Cleric': 1 })],
+			spirits: [spirit(1, { 'Solar Guardian': 1 })],
 			mats: [{ slotIndex: 1, hasRune: true, name: 'Flower Relic', type: 'relic' }]
 		});
 		takeDamage(player, 5, { state: makeState(player), seat: 'Red', catalog: frozen }, []);
@@ -306,11 +306,11 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
 		'Aureate Mage': "When I awaken: gain 3 Arcane Attack Dice.",
-		'Dawn Chorus': 'Any awaken: restore all your Barrier and gain 2 Max Barrier.',
+		'Sun Chorus': 'Any awaken: restore all your Barrier and gain 2 Max Barrier.',
 		'Dawn Knight': 'Passive: take 5 less damage while at full Barrier.',
-		'Dawnborn': 'Passive: you may do each location interaction twice.',
+		'Star Traveler': 'Passive: you may do each location interaction twice.',
 		'Sunflower Maiden': 'Awakening Phase: if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		'Solar Cleric': "When I awaken: gain 1 Relic. Passive: take 3 less damage per unique Relic.",
+		'Solar Guardian': "When I awaken: gain 1 Relic. Passive: take 3 less damage per unique Relic.",
 		'Elk Guardian': "Passive: take half damage from monsters and from more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {

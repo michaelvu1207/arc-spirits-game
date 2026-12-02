@@ -10,7 +10,7 @@
 		{
 			"id": "fire",
 			"name": "Fire: Initiative and damage",
-			"text": "Collect Fire Region spirits and build high Initiative and combat damage (Ash Paladin, Cocky Fighter, Fire Fox, Fire Salamander, Fighter, Elementalist), then win by striking first and defeating monsters at the Arcane Abyss for VP."
+			"text": "Collect Fire Region spirits and build high Initiative and combat damage (Ash Paladin, Fire Assassin, Fire Fox, Fire Salamander, Fighter, Elementalist), then win by striking first and defeating monsters at the Arcane Abyss for VP."
 		},
 		{
 			"id": "water",
@@ -20,7 +20,7 @@
 		{
 			"id": "sun",
 			"name": "Sun: Purity and Barrier",
-			"text": "Collect Sun spirits and save Any Rune to awaken them (3 each), stay Pure, and keep your Barrier and Max Barrier high (Dawn Knight, Dawn Chorus, Solar Cleric, Sunflower Maiden) while Aurelion scores VP each round."
+			"text": "Collect Sun spirits and save Any Rune to awaken them (3 each), stay Pure, and keep your Barrier and Max Barrier high (Dawn Knight, Sun Chorus, Solar Guardian, Sunflower Maiden) while Aurelion scores VP each round."
 		},
 		{
 			"id": "forest",
@@ -35,7 +35,7 @@
 		{
 			"id": "moon",
 			"name": "Moon: Corruption and Initiative",
-			"text": "Collect Moon spirits and use corruption on purpose: become Fallen, then use Initiative and Moon classes (Moonrend, Night Witch, Veiled Acolyte, Moon Cultist, Vespera) to strike first and score VP."
+			"text": "Collect Moon spirits and use corruption on purpose: become Fallen, then use Initiative and Moon classes (Moon Mercenary, Night Witch, Fallen Princess, Moon Cultist, Overseer) to strike first and score VP."
 		},
 		{
 			"id": "fire-dice",

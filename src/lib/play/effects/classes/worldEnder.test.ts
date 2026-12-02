@@ -7,10 +7,10 @@ import { DECISION_RESOLVERS } from '../decisions';
 
 // Queen — "When this spirit awakens, every player must turn one of their awakened spirits
 // face-down (their choice)." No VP (Michael, 2026-11-18).
-describe('Vespera: every player turns one awakened spirit face-down', () => {
+describe('Overseer: every player turns one awakened spirit face-down', () => {
 	const setup = () => {
 		const red = makePlayer({
-			spirits: [spirit(1, { 'Vespera': 1 }, { name: 'Vespera' }), spirit(2, {}, { name: 'Red Two' }), spirit(3, {}, { name: 'Red Three', faceDown: true })]
+			spirits: [spirit(1, { 'Overseer': 1 }, { name: 'Overseer' }), spirit(2, {}, { name: 'Red Two' }), spirit(3, {}, { name: 'Red Three', faceDown: true })]
 		});
 		const blue = makePlayer({ playerColor: 'Blue', phaseReady: true, spirits: [spirit(1, {}, { name: 'Blue One' }), spirit(2, {}, { name: 'Blue Two' })] });
 		const green = makePlayer({ playerColor: 'Green', spirits: [spirit(1, {}, { name: 'Sleeper', faceDown: true })] });
@@ -50,7 +50,7 @@ describe('Vespera: every player turns one awakened spirit face-down', () => {
 });
 
 // Summoner (Michael, 2026-11-18).
-// Summoner (Hollowbloom): "In the Awakening Phase, gain 5 VP." since 2026-11-30; see abyssSummoner.test.ts.
+// Summoner (Florality, the Forest Queen): "In the Awakening Phase, gain 5 VP." since 2026-11-30; see abyssSummoner.test.ts.
 
 // Cultist (Michael, 2026-11-18).
 describe('Moon Cultist: no point when corrupted', () => {

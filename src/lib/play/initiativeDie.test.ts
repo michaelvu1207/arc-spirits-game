@@ -114,7 +114,7 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 		}
 	});
 	it('no class gives an initiative number', () => {
-		const p = at(0, { spirits: [spirit(1, { Fighter: 5, 'Forest Fairy': 1, 'Caldera': 1, 'Tide Huntress': 1, 'Mountain Monk': 1, 'Fire Fox': 1, 'Ash Paladin': 1 })], monsterHand: [monster(40, 1)] } as never);
+		const p = at(0, { spirits: [spirit(1, { Fighter: 5, 'Forest Fairy': 1, 'Caldera, the Fire Queen': 1, 'Tide Huntress': 1, 'Mountain Monk': 1, 'Fire Fox': 1, 'Ash Paladin': 1 })], monsterHand: [monster(40, 1)] } as never);
 		const res = fightMonster(makeState(p), 'Red', frozen, 0)!;
 		expect(res.log.join(' / ')).not.toMatch(/Gained \d+ initiative/);
 		expect([0, 1]).toContain(p.initiative);
@@ -150,10 +150,10 @@ describe('initiative: what the players read', () => {
 		expect(classText('Fire Fairy')).toBe("When I awaken: gain 1 Enchanted Attack Dice per spirit of my origin.");
 		expect(classText('Mountain Monk')).toBe('Passive: take 2 less damage while not Evil with no Cursed Spirits.');
 		expect(classText('Tide Huntress')).toBe("When I awaken: gain 3 Arcane Attack Dice.");
-		expect(classText('Caldera')).toBe('Passive: +6 damage. Take 6 less damage.');
-		expect(classText('Nhal')).not.toMatch(/initiative/i);
-		expect(classText('Storm King')).toBe('Reveal: flip 2 Barriers of others here. You may change destination.');
-		expect(classText('Moonrend')).toBe('Use a Power: +5 damage this round. Defeat an enemy: gain 1 Power.');
+		expect(classText('Caldera, the Fire Queen')).toBe('Passive: +6 damage. Take 6 less damage.');
+		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
+		expect(classText('Zac, the Storm King')).toBe('Reveal: flip 2 Barriers of others here. You may change destination.');
+		expect(classText('Moon Mercenary')).toBe('Use a Power: +5 damage this round. Defeat an enemy: gain 1 Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In your battles this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
@@ -311,12 +311,12 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(b.strikeFirstCharges).toBe(0);
 		}
 	});
-	it('Moonrend: no strike first (its damage needs a Power; see darkFighter.test.ts)', () => {
+	it('Moon Mercenary: no strike first (its damage needs a Power; see darkFighter.test.ts)', () => {
 		const seen = new Set<string>();
 		for (const seed of SEEDS.slice(0, 300)) {
-			const { r, b, log } = fight(seed, { red: { attackDice: dice(1), spirits: [spirit(1, { 'Moonrend': 1 })] }, blue: { attackDice: dice(5) } });
+			const { r, b, log } = fight(seed, { red: { attackDice: dice(1), spirits: [spirit(1, { 'Moon Mercenary': 1 })] }, blue: { attackDice: dice(5) } });
 			const e = r.initiativeRoll! <= 8 ? 1 : 0, g = b.initiativeRoll! <= 4 ? 1 : 0;
-			expect(log).not.toContain('Moonrend:');
+			expect(log).not.toContain('Moon Mercenary:');
 			expect(log).not.toContain('strike first');
 			expect(first(log)).toBe(e > g ? 'evil' : g > e ? 'good' : 'same');
 			seen.add(first(log));
@@ -413,11 +413,11 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	it('Bastion halves when the other side has more initiative; Prince deals 5 more either way', () => {
 		let halved = 0, twoOne = 0;
 		for (const seed of SEEDS) {
-			const { r, or, b, log } = fight(seed, { red: { spirits: [spirit(1, { 'Cocky Fighter': 1 })] }, blue: { spirits: [spirit(1, { 'Elk Guardian': 1 })] }, orange: {} });
+			const { r, or, b, log } = fight(seed, { red: { spirits: [spirit(1, { 'Fire Assassin': 1 })] }, blue: { spirits: [spirit(1, { 'Elk Guardian': 1 })] }, orange: {} });
 			const e = (r.initiativeRoll! <= 8 ? 1 : 0) + (or!.initiativeRoll! <= 8 ? 1 : 0), good = b.initiativeRoll! <= 4 ? 1 : 0;
 			const h = log.includes("The opponent's side has more initiative than yours — incoming damage is halved.");
 			expect(h).toBe(e > good);
-			expect(log).toContain('Cocky Fighter: 5 more damage.');
+			expect(log).toContain('Fire Assassin: 5 more damage.');
 			if (h) halved += 1;
 			if (e === 2 && good === 1 && h) twoOne += 1;
 		}
@@ -426,7 +426,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	});
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Ash Paladin')).toBe("When I awaken: gain 1 Initiative Die and 2 Arcane Attack Dice.");
-		expect(classText('Cocky Fighter')).toBe('Passive: +5 damage. Defeat an enemy: discard this spirit.');
+		expect(classText('Fire Assassin')).toBe('Passive: +5 damage. Defeat an enemy: discard this spirit.');
 		expect(classText('Elk Guardian')).toBe("Passive: take half damage from monsters and from more initiative.");
 		expect(classText('Feral Beast')).toBe('Attacked: if by a monster or an Evil player, gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);

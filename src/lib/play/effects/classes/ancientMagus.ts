@@ -3,7 +3,7 @@ import { gainChosenRelic, relicChoiceOptions } from './cultivator';
 import type { ClassAbility, ClassDecisions, ClassHandler } from './types';
 
 /**
- * Cleric (Solar Cleric) — "On this spirit's Awakening, gain 1 relic of your choice. For every unique
+ * Cleric (Solar Guardian) — "On this spirit's Awakening, gain 1 relic of your choice. For every unique
  * Relic you hold, reduce incoming damage by 3." (3 since 2026-11-30, Michael: "have solar cleric
  * reduce damage by 3 per relic"; it was 2.)
  *
@@ -43,22 +43,22 @@ const reduceByRelics: ClassHandler = (ctx) => {
 	const amount = unique * CLERIC_REDUCTION_PER_RELIC;
 	ctx.player.damageReduction += amount;
 	ctx.log.push(
-		`Solar Cleric: reduced incoming damage by ${amount} (${unique} unique relic${unique === 1 ? '' : 's'}).`
+		`Solar Guardian: reduced incoming damage by ${amount} (${unique} unique relic${unique === 1 ? '' : 's'}).`
 	);
 };
 
 const relicOnOwnAwakening: ClassHandler = (ctx) => {
 	const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 	const awakened = slot == null ? undefined : ctx.player.spirits.find((s) => s.slotIndex === slot);
-	if (!awakened || (awakened.classes?.['Solar Cleric'] ?? 0) <= 0) return;
+	if (!awakened || (awakened.classes?.['Solar Guardian'] ?? 0) <= 0) return;
 	ctx.player.pendingDecisions.push({
 		id: nextId(ctx.state.rng, 'dec'),
 		source: 'class',
 		kind: 'clericRelic',
-		prompt: 'Solar Cleric: choose any relic.',
+		prompt: 'Solar Guardian: choose any relic.',
 		options: relicChoiceOptions()
 	});
-	ctx.log.push('Solar Cleric: choose 1 relic.');
+	ctx.log.push('Solar Guardian: choose 1 relic.');
 };
 
 export const ability: ClassAbility[] = [
@@ -68,6 +68,6 @@ export const ability: ClassAbility[] = [
 
 export const decisions: ClassDecisions = {
 	clericRelic(ctx, optionId) {
-		gainChosenRelic(ctx, optionId, 'Solar Cleric');
+		gainChosenRelic(ctx, optionId, 'Solar Guardian');
 	}
 };

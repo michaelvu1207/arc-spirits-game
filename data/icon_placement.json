@@ -139,16 +139,16 @@
    "Hero Mintyheart": "human_enclave",
    "Hero Nyra": "human_enclave",
    "Hero Zarek": "human_enclave",
-   "Dawn Chorus": "abyss_void_astral",
+   "Sun Chorus": "abyss_void_astral",
    "Aureate Mage": "abyss_void_astral",
-   "Solar Cleric": "abyss_void_astral",
-   "Dawnborn": "abyss_void_astral",
+   "Solar Guardian": "abyss_void_astral",
+   "Star Traveler": "abyss_void_astral",
    "Aurelion": "abyss_void_astral",
-   "Moonrend": "abyss_void_astral",
-   "The Argent Loom": "abyss_void_astral",
+   "Moon Mercenary": "abyss_void_astral",
+   "Dark Loom": "abyss_void_astral",
    "Threefold Watcher": "abyss_void_astral",
-   "Nhal": "abyss_void_astral",
-   "Vespera": "abyss_void_astral"
+   "The Corruptor": "abyss_void_astral",
+   "Overseer": "abyss_void_astral"
   },
   "subfolders": {
    "Hero Captain": "standalone",
@@ -157,16 +157,16 @@
    "Hero Mintyheart": "standalone",
    "Hero Nyra": "standalone",
    "Hero Zarek": "standalone",
-   "Dawn Chorus": "astral",
+   "Sun Chorus": "astral",
    "Aureate Mage": "astral",
-   "Solar Cleric": "astral",
-   "Dawnborn": "astral",
+   "Solar Guardian": "astral",
+   "Star Traveler": "astral",
    "Aurelion": "astral",
-   "Moonrend": "void",
-   "The Argent Loom": "void",
+   "Moon Mercenary": "void",
+   "Dark Loom": "void",
    "Threefold Watcher": "void",
-   "Nhal": "void",
-   "Vespera": "void"
+   "The Corruptor": "void",
+   "Overseer": "void"
   },
   "land_subfolder": {
    "Fire": "lantern",
@@ -174,6 +174,6 @@
    "Mountain": "cyber",
    "Water": "tidal"
   },
-  "note2": "Frame = <tier>__<subfolder> in the old repo's scripts/_frame_cache. Hollowbloom (arcane) uses 'florest'."
+  "note2": "Frame = <tier>__<subfolder> in the old repo's scripts/_frame_cache. Florality, the Forest Queen (arcane) uses 'florest'."
  }
 }
