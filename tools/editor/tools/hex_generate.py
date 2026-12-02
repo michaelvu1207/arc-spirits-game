@@ -273,19 +273,29 @@ _tab_cache = {}
 def _label_fonts(kit, size):
     return load_font(kit, 'Opsilon-Italic.ttf', size * 0.78), load_font(kit, 'Opsilon-Regular.ttf', size * 0.66)   # the word, the code
 
-def label_tab_width(kit, size):
-    """Width of the dark code tab: the widest code in use + the margin; the same for every label."""
-    if size not in _tab_cache:
+def label_tab_width(kit, size, code='0'):
+    """Width of the dark code tab: the widest code of its kind + the margin. Two kinds, as on the aide: a round label's
+    single digit, and a combat label's C.x; within a kind every tab has the same width."""
+    kind = len(code) > 1
+    if (size, kind) not in _tab_cache:
         nf = _label_fonts(kit, size)[1]; sc = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
-        codes = {n for m, n in LABELS.get('numbers', {}).items() if not m.startswith('_')}
-        _tab_cache[size] = max((sc.textlength(n, font=nf) for n in codes), default=0) + round(size * 1.12) * LABEL_TAB_MARGIN * 2
-    return _tab_cache[size]
+        codes = {n for m, n in LABELS.get('numbers', {}).items() if not m.startswith('_') and (len(n) > 1) == kind}
+        _tab_cache[(size, kind)] = max((sc.textlength(n, font=nf) for n in codes), default=0) + round(size * 1.12) * LABEL_TAB_MARGIN * 2
+    return _tab_cache[(size, kind)]
+
+def label_icon_image(name, h):
+    """A label's icon fitted by height (the two Summon icons are wider than high)."""
+    if ('label', name, h) not in _icon_cache:
+        im = Image.open(os.path.join(INLINE_DIR, name + '.png')).convert('RGBA')
+        _icon_cache[('label', name, h)] = im.resize((max(1, round(h * im.width / im.height)), h), Image.Resampling.LANCZOS)
+    return _icon_cache[('label', name, h)]
 
 def label_box(kit, trigger, size):
     """(width, height, slant, gap, tip, word font, tab width, icon size) of a trigger label at the given text size."""
     f = _label_fonts(kit, size)[0]; tw = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(trigger.upper(), font=f)
     h = round(size * 1.12); sk = h * LABEL_SLANT; g = h * LABEL_GAP; tip = h * LABEL_TIP if label_style(trigger)[1] else 0
-    tab = label_tab_width(kit, size) if label_number(trigger) else 0; isz = round(h * LABEL_ICON) if label_icon(trigger) else 0
+    num = label_number(trigger); tab = label_tab_width(kit, size, num) if num else 0
+    isz = label_icon_image(label_icon(trigger), round(h * LABEL_ICON)).width if label_icon(trigger) else 0   # the icon's width
     return tab + g + (isz + g if isz else 0) + tw + g + sk + tip, h, sk, g, tip, f, tab, isz
 
 def _cap_text(d, x, ymid, text, font, anchor='l'):
@@ -303,7 +313,7 @@ def draw_label(cv, kit, trigger, x, y, size):
         _cap_text(d, tx + tab / 2, mid, label_number(trigger), _label_fonts(kit, size)[1], 'm'); tx += tab
     tx += g
     if isz:
-        cv.alpha_composite(inline_icon(label_icon(trigger), isz), (round(tx), round(mid - isz / 2))); tx += isz + g
+        ic = label_icon_image(label_icon(trigger), round(h * LABEL_ICON)); cv.alpha_composite(ic, (round(tx), round(mid - ic.height / 2))); tx += isz + g
     _cap_text(d, tx, mid, trigger.upper(), f)
     return w
 

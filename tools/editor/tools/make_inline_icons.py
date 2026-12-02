@@ -52,4 +52,6 @@ if __name__ == '__main__':
     for name, file in LOCATIONS.items():
         p = os.path.join(SRC, 'icon_pool', file)
         if not os.path.exists(p): print(name, 'SKIPPED: no', p); continue
-        square(Image.open(p)).save(os.path.join(OUT, name + '.png'), optimize=True); print(name, '(game art)')
+        im = Image.open(p).convert('RGBA'); im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox() or (0, 0, im.width, im.height))
+        im = square(im) if abs(im.width - im.height) < 0.15 * im.height else im.resize((round(S * im.width / im.height), S), Image.Resampling.LANCZOS)   # a wide picture (the two Summon icons) keeps its shape: a label icon is fitted by height
+        im.save(os.path.join(OUT, name + '.png'), optimize=True); print(name, '(game art)', im.size)
