@@ -505,11 +505,11 @@ describe('fightMonster', () => {
 		return state;
 	}
 
-	it('pvpVpForAttack: 2 VP for the attack, 2 VP more per corrupted Good player', () => {
-		expect(PVP_VP_PER_CORRUPTED).toBe(2);
+	it('pvpVpForAttack: 2 VP for the attack, 1 VP stolen from each corrupted Good player', () => {
+		expect(PVP_VP_PER_CORRUPTED).toBe(1);
 		expect(pvpVpForAttack(0)).toBe(2);
-		expect(pvpVpForAttack(1)).toBe(4);
-		expect(pvpVpForAttack(2)).toBe(6);
+		expect(pvpVpForAttack(1)).toBe(3);
+		expect(pvpVpForAttack(2)).toBe(4);
 		expect(pvpVpForAttack(-1)).toBe(2); // defensive clamp
 	});
 

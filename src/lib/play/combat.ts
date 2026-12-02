@@ -995,8 +995,9 @@ export function fightMonster(
 
 /**
  * VP an Evil attacker earns from an attack on players (Michael, 2026-11-28: "if a player enters a
- * pvp battle, they gain 2 VP, plus 2 VP per players corrupted"): 2 for the attack itself, plus 2 for
- * each opposing player corrupted in it. Good players get nothing for an exchange.
+ * pvp battle, they gain 2 VP, plus 2 VP per players corrupted"; 2 December 2026: 1 VP stolen per player corrupted
+ * instead): 2 for the attack itself, plus 1 stolen from each opposing player corrupted in it (the caller
+ * takes it from that player). Good players get nothing for an exchange.
  */
 export function pvpVpForAttack(corruptedOpponents: number): number {
 	return PVP_VP_ENGAGE + PVP_VP_PER_CORRUPTED * Math.max(0, corruptedOpponents);
@@ -1004,9 +1005,12 @@ export function pvpVpForAttack(corruptedOpponents: number): number {
 
 /** The Evil attacker's VP for the attack itself, whatever it does. */
 export const PVP_VP_ENGAGE = 2;
-/** The Evil attacker's further VP per Good player corrupted. */
-export const PVP_VP_PER_CORRUPTED = 2;
-/** The Evil attacker's VP per Good player corrupted (2). */
+/** VP the Evil attacker STEALS from each Good player corrupted in the attack: the corrupted player loses
+ *  it, the attacker gains it (Michael, 2 December 2026: "change the rule such that corrupting a player
+ *  steals 1 point from them, instead of just gaining 2 points per corrupt player"). With several Evil
+ *  attackers each one steals it; the loss is not stopped at 0 VP. */
+export const PVP_VP_PER_CORRUPTED = 1;
+/** The VP an Evil attacker steals from each Good player corrupted (1). */
 export function pvpVpPerCorrupted(catalog: unknown): number {
 	return PVP_VP_PER_CORRUPTED;
 }

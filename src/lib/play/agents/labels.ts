@@ -250,7 +250,7 @@ export function labelFor(
 			return `Shared Current: offer ${cmd.targetSeat} your ${give} for their ${get} (they must accept)`;
 		}
 		case 'initiatePvp': {
-			const pay = `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} VP more per Good player corrupted`;
+			const pay = `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each Good player corrupted`;
 			return `Attack the Good players at your location (PvP group attack${pay})`;
 		}
 		case 'passEncounter':

@@ -3677,6 +3677,17 @@ function resolveEncounterLocationIfReady(
 		if (!p) continue;
 		p.victoryPoints += pvpVpForAttack(corruptedGood);
 	}
+	// The VP per corrupted player is STOLEN (2 December 2026): each corrupted Good player loses it
+	// to every Evil attacker. Not stopped at 0 VP, like the other VP losses of a corruption.
+	const attackers = evilSeats.filter((s) => state.players[s]).length;
+	for (const side of combat.sides) {
+		if (side.side !== 'good' || !side.corrupted) continue;
+		const victim = state.players[side.seat];
+		if (!victim) continue;
+		const stolen = pvpVpPerCorrupted(catalog) * attackers;
+		victim.victoryPoints -= stolen;
+		combat.log.push(`${side.seat} was corrupted: ${stolen} VP stolen by the attacking side.`);
+	}
 	for (const side of combat.sides) {
 		if (!side.corrupted) continue;
 		const p = state.players[side.seat];

@@ -2051,7 +2051,7 @@ export function planMediumPhaseActions(
 		}
 
 		case 'encounter': {
-			// Evil aggressors launch the unanimous group attack (+2 VP each, +2 more per Good player corrupted) when Good players
+			// Evil aggressors launch the unanimous group attack (+2 VP each, 1 VP stolen from each Good player corrupted) when Good players
 			// share their location; the strike fires once every co-located Evil seat has voted
 			// to attack. PvE builds never initiate, so they just become ready.
 			if (profile.pursuePvp && canInitiatePvp(working, seat, catalog)) {

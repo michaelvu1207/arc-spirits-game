@@ -148,7 +148,7 @@ describe('group Encounter (PvP) combat', () => {
 		else expect(after.players.Blue!.barrier).toBeLessThan(blueBefore);
 	});
 
-	test('corrupting Good players grants the attacker 3 VP each', () => {
+	test('corrupting Good players steals 1 VP from each for the attacker', () => {
 		const state = intoEncounter(99, (s) => {
 			const red = s.players.Red!;
 			red.statusLevel = 3;
@@ -166,9 +166,11 @@ describe('group Encounter (PvP) combat', () => {
 
 		const after = apply(state, RED, { type: 'initiatePvp' });
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
-		// Both Good players corrupt (roll ≥ 3 vs barrier 2) → 2 × 3 VP.
+		// Both Good players corrupt (roll ≥ 3 vs barrier 2) → 2 VP for the attack + 1 VP stolen from each.
 		expect(pvp.sides.filter((s) => s.side === 'good' && s.corrupted)).toHaveLength(2);
-		expect(after.players.Red!.victoryPoints).toBe(6);
+		expect(after.players.Red!.victoryPoints).toBe(4);
+		expect(after.players.Blue!.victoryPoints).toBe(-1);
+		expect(after.players.Orange!.victoryPoints).toBe(-1);
 	});
 
 	test('non-unanimous: one Evil holds → no combat, no VP, no damage', () => {
