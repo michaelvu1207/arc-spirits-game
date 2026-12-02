@@ -1,4 +1,4 @@
-import { WILDCARD_MAT_IDS } from '../../awakenConditions';
+import { offerRuneOfChoice, RUNE_CHOICE_KIND } from '../runeChoice';
 import { isEvilAlignment } from '../../types';
 import type { ClassAbility } from './types';
 
@@ -13,8 +13,11 @@ export const ability: ClassAbility[] = [
 			const { player, log } = ctx;
 			if (isEvilAlignment(player.statusLevel)) return;
 			if (player.spirits.length === 0 || player.spirits.some((s) => s.isFaceDown)) return;
-			player.mats.push({ slotIndex: player.mats.length + 1, hasRune: true, id: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', type: 'rune' });
-			log.push('Ocean Princess: not Evil and every spirit awakened — gain 1 Any Rune.');
+			if (ctx.state.phase === 'cleanup') return; // the final-scoring pass of a finished game
+			// A rune of the player's choice, chosen now (2 December 2026: nobody holds a wild rune).
+			if ((player.pendingDecisions ?? []).some((d) => d.kind === RUNE_CHOICE_KIND && d.sourceLabel === 'Ocean Princess')) return;
+			log.push('Ocean Princess: not Evil and every spirit awakened — gain 1 rune of your choice.');
+			offerRuneOfChoice(ctx.state, player, 'Ocean Princess', log);
 		}
 	}
 ];

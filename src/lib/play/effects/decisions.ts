@@ -12,6 +12,7 @@ import type { EffectContext } from './context';
 import { CLASS_DECISIONS } from './abilities';
 import { decisions as RELIC_TOOL_DECISIONS } from './relicToolDecisions';
 import { decisions as ORIGIN_CULTIVATE_DECISIONS } from './originCultivate';
+import { decisions as RUNE_CHOICE_DECISIONS } from './runeChoice';
 
 export const DECISION_RESOLVERS: Record<
 	string,
@@ -21,5 +22,7 @@ export const DECISION_RESOLVERS: Record<
 	// Relic tools (origin relics) are not a class, but resolve through the same cards.
 	...RELIC_TOOL_DECISIONS,
 	// The Cultivate origin reward (rune or relic).
-	...ORIGIN_CULTIVATE_DECISIONS
+	...ORIGIN_CULTIVATE_DECISIONS,
+	// "Gain a rune of your choice" (Ocean Princess; a player mat with no rune of its own type).
+	...RUNE_CHOICE_DECISIONS
 };

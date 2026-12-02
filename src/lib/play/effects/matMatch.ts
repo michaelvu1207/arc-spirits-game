@@ -78,7 +78,9 @@ export function spendableMats(
 		const wayfinderWild = opts.runesWild === true && baseRuneIdForSlot(slot) !== null;
 		out.push({
 			arrayIndex,
-			wildRune: isWildRune(slot) || wayfinderWild,
+			// A held Any Rune no longer stands in for a named rune (2 December 2026: "there should not be a
+			// physical any rune piece"). One still held in a game started before that pays an "any rune" cost only.
+			wildRune: wayfinderWild,
 			slotIndex: slot.slotIndex,
 			instanceId: slot.guid,
 			id: slot.id,
@@ -108,7 +110,7 @@ function wildcardMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
 	// refused here: a player with the star and three basic runes could not pay the King's four
 	// (Michael, 2026-11-28: "how come this person can't awaken the king?").
 	if (req.runeId === WILDCARD_MAT_IDS.anyRune)
-		return mat.kind === 'rune' && (mat.wildRune === true || baseRuneIdForSlot(mat) !== null);
+		return mat.kind === 'rune' && (mat.wildRune === true || mat.id === WILDCARD_MAT_IDS.anyRune || baseRuneIdForSlot(mat) !== null);
 	if (req.runeId === WILDCARD_MAT_IDS.anyRelic) return mat.kind === 'relic';
 	return false;
 }

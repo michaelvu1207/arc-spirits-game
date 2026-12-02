@@ -571,8 +571,7 @@ export function slotSatisfies(slot: MatSlotSnapshot, req: CostRequirement, opts?
 	switch (req.match) {
 		case 'origin':
 			if (slot.originId === req.originId || slot.name === `${req.originName} Rune`) return true;
-			// A held Any Rune (the star) stands in for a rune of any origin.
-			if (isWildRune(slot)) return true;
+			// A held Any Rune no longer stands in for a rune of a named origin (2 December 2026).
 			return opts?.runesWild === true && isNavigationPowerRune(slot);
 		case 'specialRune':
 			return slot.id === req.runeId || slot.name === req.runeName;
