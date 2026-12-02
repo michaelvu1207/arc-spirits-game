@@ -57,6 +57,22 @@ def layer(kit, folder, name, offsets):
     out[y:y + h, x:x + w] = a[:CH - y, :CW - x]
     return out
 
+ORIGIN_CENTRE = {'arcane': (928, 2140), 'non-arcane': (872, 2195)}   # the middle of the origin corner box on each kit
+def origin_icon_layer(kit, folder, offsets):
+    """The origin icon, moved so that its drawn part is centred in the corner box: the same margin above and below,
+    and left and right (Michael, 2 December 2026: "make sure the origin icons are properly positioned in this corner
+    with balanced margins on all sides around the icon"). The kit's own offset put it against the box's top line."""
+    out = np.zeros((CH, CW, 4), np.float32)
+    off = offsets.get(folder, {}).get('origin_icon'); centre = ORIGIN_CENTRE.get(folder.split('/')[0])
+    if off is None: return out
+    im = Image.open(os.path.join(kit, folder, 'origin_icon.png')).convert('RGBA'); x, y = off
+    bb = im.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+    if centre and bb:
+        x = int(round(centre[0] - (bb[0] + bb[2]) / 2)); y = int(round(centre[1] - (bb[1] + bb[3]) / 2))
+    a = f32(im); h, w = a.shape[:2]
+    out[y:y + h, x:x + w] = a[:CH - y, :CW - x]
+    return out
+
 def over(dst, src, opacity=1.0):
     """Normal blend of a straight-alpha RGBA layer onto an opaque RGB canvas."""
     a = src[..., 3:4] * opacity
@@ -609,7 +625,7 @@ def arcane(spec, kit, offs):
     def top(lay):
         nonlocal out
         a = lay[..., 3:4]; out[..., :3] = out[..., :3] * (1 - a) + lay[..., :3] * a; out[..., 3:4] = out[..., 3:4] + a * (1 - out[..., 3:4])
-    top(layer(kit, folder, 'origin_icon', offs))
+    top(origin_icon_layer(kit, folder, offs))
     if side == 'front':
         for lay in words: top(lay)
         for i, c in enumerate([] if desc else [c for c in spec.get('classes', []) if c.get('icon')][:5]):
@@ -646,7 +662,7 @@ def non_arcane(spec, kit, offs):
     def top(lay):
         a = lay[..., 3:4]; out[..., :3] = out[..., :3] * (1 - a) + lay[..., :3] * a; out[..., 3:4] = out[..., 3:4] + a * (1 - out[..., 3:4])
     n2 = Image.new('RGBA', nm.size, NAME_COLOUR + (0,)); n2.putalpha(nm); top(paste_layer(n2, 483, round(1728 - nm.height / 2)))
-    top(layer(kit, folder, 'origin_icon', offs))
+    top(origin_icon_layer(kit, folder, offs))
     slots = [(1234, 2006), (1527, 1997), (1820, 1988)]
     for i, c in enumerate([c for c in spec.get('classes', []) if c.get('icon')][:3]):
         top(paste_layer(contain(c['icon'], 300), *slots[i]))
