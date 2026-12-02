@@ -1,14 +1,65 @@
 {
- "_about": "Trigger labels of the class text on a printed hex back (hex_generate.py). A class text is written as abilities of the form 'Trigger: effect.'; the printer draws each trigger as a slanted label at the start of its own line, pointed into the effect (after Riftbound's arrowed keyword backers), and the colour says WHEN it happens. 'match' = the start of the trigger text, case-insensitive; the first group that matches wins; 'default' is used otherwise. A trigger in 'flat' is drawn without a point (it is not a trigger: the ability is always on). A text without any 'Trigger:' prints as plain text. Michael, 1 December 2026: 'icons' = the trigger of a location action carries the icon of that action on the Spirit World locations (inline_icons/<name>.png), before the word (Michael, 1 December 2026: 'for location action related triggers, use the spirit world location icons'). Michael, 1 December 2026: 'I like our ideas for the arc spirit back', 'when I awaken, [any] awaken, and awakening phase'.",
- "icons": {"Cultivate": "cultivate", "Rest": "rest", "Spirit World Summon": "spirit_world_summon", "Arcane Abyss Summon": "arcane_abyss_summon"},
- "numbers": {"_about": "EMPTY since 1 December 2026: a label carries no code (Michael: 'Yeah, just generally get rid of tag numbers.'); a label is icon + word. The printer still draws a code tab for any trigger listed here ('Trigger start': 'code'), should codes come back. The order of the round and the three combat steps (Initiative, Attack, Defeat) are in balance/wording/TIMELINE.md."},
- "flat": ["Passive"],
- "default": "action",
+ "_about": "The labels of the class text on a printed hex (hex_generate.py). Since 1 December 2026 there are only FIVE: Navigation, Encounter, Location, Awakening and one Combat label (no Cleanup label: 'There should be no cleanup label. When you corrupt is considered a combat label.') (Michael: 'There should only be general phase labels of, like, 1 to 5, and then a combat label. Like, that should be it. Get rid of all other labels and rework the class descriptions.'). An ability is written 'Label: sentence.'; what used to be the label (when you Cultivate, when this spirit awakens, before rolling) is plain words in the sentence. A sentence without a label is a standing rule or fires in several phases, and prints as plain text. The label's colour is its phase's colour (the player aide leads: the same colours there); 'text' is the colour of the word (white when absent); 'glitch': true draws the label in the Arcane colours with torn bands, as the Arcane die. No codes or numbers on a label ('Yeah, just generally get rid of tag numbers.'); 'numbers' and 'icons' stay empty maps the printer still understands. 'match' = the start of the label, case-insensitive.",
+ "icons": {},
+ "numbers": {},
+ "flat": [],
+ "default": "location",
  "groups": {
-  "once":   {"colour": [214, 160, 30],  "match": ["When I awaken"]},
-  "round":  {"colour": [150, 80, 220],  "match": ["Awakening Phase"]},
-  "combat": {"colour": [200, 50, 70],   "match": ["Initiative", "Attack", "Defeat"]},
-  "always": {"colour": [110, 110, 125], "match": ["Passive"]},
-  "action": {"colour": [40, 150, 90],   "match": ["Any awaken", "Cultivate", "Rest", "Enter", "Reveal", "Gain", "Use a Power", "When you corrupt", "Discarded"]}
+  "navigation": {
+   "colour": [
+    168,
+    64,
+    74
+   ],
+   "match": [
+    "Navigation"
+   ]
+  },
+  "encounter": {
+   "colour": [
+    184,
+    146,
+    63
+   ],
+   "text": [
+    24,
+    32,
+    72
+   ],
+   "match": [
+    "Encounter"
+   ]
+  },
+  "location": {
+   "colour": [
+    61,
+    132,
+    99
+   ],
+   "match": [
+    "Location"
+   ]
+  },
+  "awakening": {
+   "colour": [
+    68,
+    89,
+    166
+   ],
+   "match": [
+    "Awakening"
+   ]
+  },
+  "combat": {
+   "colour": [
+    150,
+    30,
+    110
+   ],
+   "glitch": true,
+   "match": [
+    "Combat"
+   ]
+  }
  }
 }

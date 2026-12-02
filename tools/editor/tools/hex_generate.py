@@ -254,6 +254,23 @@ def label_style(trigger):
         if any(t.startswith(m.lower()) for m in g['match']): return tuple(g['colour']), not flat
     return tuple(LABELS['groups'][LABELS['default']]['colour']), not flat
 
+def label_group(trigger):
+    t = trigger.lower()
+    return next((g for g in LABELS['groups'].values() if any(t.startswith(m.lower()) for m in g['match'])), LABELS['groups'][LABELS['default']])
+
+def glitch_fill(w, h, seed):
+    """The Combat label's fill: the Arcane colours (black-purple to pink-red) with a few torn bands moved sideways, as on the
+    Arcane die (Michael, 1 December 2026: 'a glitch color, kind of like how we're doing the arcane backdrop for spirits').
+    Returns (RGB array, list of (row from, row to, shift in px)): the caller moves the label's outline by the same bands."""
+    rng = np.random.default_rng(seed); x = np.linspace(0, 1, w)[None, :, None]
+    a = np.array([214, 36, 96], float); b = np.array([104, 30, 168], float)
+    img = np.repeat(a * (1 - x) + b * x, h, axis=0); bands = []
+    for _ in range(3):
+        y0 = int(rng.integers(0, max(1, h - 4))); bh = int(rng.integers(max(2, h // 9), max(3, h // 4))); sh = int(rng.choice([-1, 1]) * rng.integers(max(2, h // 8), max(3, h // 3)))
+        y1 = min(h, y0 + bh); img[y0:y1] = np.roll(img[y0:y1], sh, axis=1) * rng.choice([0.55, 1.0]) + np.array(rng.choice([[0, 0, 0], [60, 0, 40], [0, 30, 60]]), float)
+        bands.append((y0, y1, sh))
+    return np.clip(img, 0, 255).astype(np.uint8), bands
+
 def label_number(trigger):
     """The step of the round at which the trigger happens (text_labels.json "numbers", the rulebook's numbering), or None."""
     t = trigger.lower()
@@ -298,15 +315,22 @@ def label_box(kit, trigger, size):
     isz = label_icon_image(label_icon(trigger), round(h * LABEL_ICON)).width if label_icon(trigger) else 0   # the icon's width
     return tab + g + (isz + g if isz else 0) + tw + g + sk + tip, h, sk, g, tip, f, tab, isz
 
-def _cap_text(d, x, ymid, text, font, anchor='l'):
+def _cap_text(d, x, ymid, text, font, anchor='l', fill=(255, 255, 255, 255)):
     """Draws text with its capitals centred on ymid (not the font's line box, which sits low for these faces)."""
     top = font.getbbox('H', anchor='ls')[1]   # negative: the height of a capital above the baseline
-    d.text((x, ymid - top / 2), text, font=font, fill=(255, 255, 255, 255), anchor=anchor + 's')
+    d.text((x, ymid - top / 2), text, font=font, fill=fill, anchor=anchor + 's')
 
 def draw_label(cv, kit, trigger, x, y, size):
     w, h, sk, g, tip, f, tab, isz = label_box(kit, trigger, size); colour, pointed = label_style(trigger); body = w - sk - tip
     pts = [(x + sk, y), (x + body + sk, y)] + ([(x + body + sk / 2 + tip, y + h / 2)] if pointed else []) + [(x + body, y + h), (x, y + h)]
-    d = ImageDraw.Draw(cv); d.polygon(pts, fill=colour + (255,)); mid = y + h / 2; tx = x + sk / 2   # tx runs along the mid-line
+    d = ImageDraw.Draw(cv); grp = label_group(trigger); mid = y + h / 2; tx = x + sk / 2   # tx runs along the mid-line
+    if grp.get('glitch'):   # the outline filled with the Arcane colours; a few bands of fill and outline torn sideways
+        W = int(w + h) + 2; H = int(h); m = Image.new('L', (W, H), 0); off = h / 2
+        ImageDraw.Draw(m).polygon([(px - x + off, py - y) for px, py in pts], fill=255)
+        rgb, bands = glitch_fill(W, H, sum(map(ord, trigger)) + int(w)); ma = np.asarray(m).copy()
+        for y0, y1, sh in bands: ma[y0:y1] = np.roll(ma[y0:y1], sh // 2, axis=1)
+        cv.alpha_composite(Image.fromarray(np.dstack([rgb, ma]), 'RGBA'), (round(x - off), round(y)))
+    else: d.polygon(pts, fill=colour + (255,))
     if tab:   # the rule's code, centred in a dark tab cut by the same slant
         dark = tuple(int(c * 0.38) for c in colour)
         d.polygon([(x + sk, y), (x + sk + tab, y), (x + tab, y + h), (x, y + h)], fill=dark + (255,))
@@ -314,7 +338,7 @@ def draw_label(cv, kit, trigger, x, y, size):
     tx += g
     if isz:
         ic = label_icon_image(label_icon(trigger), round(h * LABEL_ICON)); cv.alpha_composite(ic, (round(tx), round(mid - ic.height / 2))); tx += isz + g
-    _cap_text(d, tx, mid, trigger.upper(), f)
+    _cap_text(d, tx, mid, trigger.upper(), f, fill=tuple(grp.get('text', (255, 255, 255))) + (255,))
     return w
 
 def class_words(kit, desc, size):
