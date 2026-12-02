@@ -179,18 +179,18 @@
 		'Mountain Goat',
 		'Forest Fairy',
 		'Hero Ivern',
-		'Dawnborn',
+		'Star Traveler',
 		'Hero Ironmane',
-		'The Argent Loom',
+		'Dark Loom',
 		'Mystic',
-		'Hollowbloom',
+		'Florality, the Forest Queen',
 		'Rune Smith',
 		'Hero Mintyheart',
-		'Twin Flame Keeper',
+		'Raged Berserker',
 		'Aureate Mage',
 		'Cursed Spirit',
 		'Aurelion',
-		'Nhal'
+		'The Corruptor'
 	];
 	let debugClass = $state(DEBUG_CLASSES[0]);
 

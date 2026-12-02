@@ -239,6 +239,10 @@ LABELS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 LABEL_RX = re.compile(r"(?:^|(?<=[.!] ))([A-Z][A-Za-z0-9 ,'\u2019+-]{1,40}?):\s+")
 STYLE_RX = re.compile(r"(\([^)]*\)[.,;]?|\b[Ii]f [^,.:]+,)")
 
+INLINE_LABEL_RX = re.compile(r"^\[([A-Za-z]+)\]([.,;:!?]*)$")
+def is_label(word):
+    return any(word.lower() == m.lower() for g in LABELS['groups'].values() for m in g['match'])
+
 def ability_chunks(desc):
     """[(trigger or None, effect text)], in order. A text without "Trigger:" is one chunk without a trigger."""
     ms = list(LABEL_RX.finditer(desc))
@@ -347,14 +351,19 @@ def draw_label(cv, kit, trigger, x, y, size):
     return w
 
 def class_words(kit, desc, size):
-    """The class text as words for the wrapper: {'seg': [...], 'style': None | 'bold' | 'dim'} and {'label': trigger, 'brk': True}."""
+    """The class text as words for the wrapper: {'seg': [...], 'style': None | 'bold' | 'dim'} and {'label': trigger, 'brk': True}.
+    A label written inside the sentence as "[Combat]" is one word of its line ({'label': ..., 'tail': ','}, no 'brk')
+    (Michael, 2 December 2026: the labels "appear as part of the class description, similar to the power cards")."""
     words = []
     for trigger, body in ability_chunks(desc):
         first = len(words)
         if trigger: words.append({'label': trigger})
         for part in STYLE_RX.split(inline_marked(body)):
             style = 'dim' if part.startswith('(') else 'bold' if STYLE_RX.fullmatch(part) else None
-            words += [{'seg': inline_segments(w), 'style': style} for w in part.split()]
+            for w in part.split():
+                m = INLINE_LABEL_RX.match(w)   # a label inside the sentence: "In [Combat], +1 damage." (2 December 2026)
+                if m and is_label(m.group(1)): words.append({'label': m.group(1), 'tail': m.group(2)})
+                else: words.append({'seg': inline_segments(w), 'style': style})
         if trigger and len(words) > first: words[first]['brk'] = True
     return words
 
@@ -371,7 +380,7 @@ def class_lines(kit, desc, size, y0, edges, max_lines=None):
     font, sc, isz, space = _class_font(kit, size); lh = size * 1.2
     words = class_words(kit, desc, size)
     def wlen(w):
-        if w.get('label'): return label_box(kit, w['label'], size)[0]
+        if w.get('label'): return label_box(kit, w['label'], size)[0] + (sc.textlength(w['tail'], font=font) - size * 0.14 if w.get('tail') else 0)
         return sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w['seg'])
     lines = []; j = 0; y = y0
     while j < len(words):
@@ -393,7 +402,9 @@ def draw_class_lines(cv, kit, lines, size, fill, dx=0, dy=0):
         for i, w in enumerate(ws):
             if i: x += space
             if w.get('label'):
-                x += draw_label(cv, kit, w['label'], x, ty + size * 0.06, size); continue
+                x += draw_label(cv, kit, w['label'], x, ty + size * 0.06, size)
+                if w.get('tail'): x -= size * 0.14; d.text((x, ty), w['tail'], font=font, fill=fill); x += sc.textlength(w['tail'], font=font)   # the comma after a label in the sentence
+                continue
             for k, t in w['seg']:
                 if k == 't':
                     if w.get('style') == 'bold': d.text((x, ty), t, font=font, fill=fill, stroke_width=max(1, round(size * 0.02)), stroke_fill=fill)

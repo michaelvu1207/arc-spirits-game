@@ -13,6 +13,7 @@ import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { CURSED_SPIRIT_DICE_TIER } from '../rules';
+import { listedName } from '../classNames';
 
 /** Anything with per-seat player records: the full state or a seat's projection. Labels are
  *  always built from the ACTING seat's projection, so they cannot read hidden fields. */
@@ -92,7 +93,7 @@ export function spiritLine(spirit: {
 }): string {
 	const origins = Object.keys(spirit.origins ?? {}).join('/') || 'no origin';
 	const classes = Object.entries(spirit.classes ?? {})
-		.map(([name, n]) => (n > 1 ? `${name}×${n}` : name))
+		.map(([name, n]) => (n > 1 ? `${listedName(name)}×${n}` : listedName(name)))
 		.join(', ');
 	return `${spirit.name} (cost ${spirit.cost ?? '?'}, ${origins}${classes ? `; ${classes}` : ''})`;
 }
@@ -583,7 +584,7 @@ export function classCountsLine(player: SeatPlayer): string {
 	return (
 		Object.entries(counts)
 			.filter(([, n]) => n > 0)
-			.map(([name, n]) => `${name} ${n}`)
+			.map(([name, n]) => `${listedName(name)} ${n}`)
 			.join(', ') || 'none'
 	);
 }

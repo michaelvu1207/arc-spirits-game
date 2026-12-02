@@ -627,10 +627,10 @@ describe('Tide Huntress (awakening)', () => {
 	});
 });
 
-describe('Hollowbloom (runtime bag behavior)', () => {
+describe('Florality, the Forest Queen (runtime bag behavior)', () => {
 	it('does not use the obsolete Forest Region navigation trigger', () => {
 		const p = makePlayer({
-			spirits: [spirit(1, 'A', { 'Hollowbloom': 1 }, {})],
+			spirits: [spirit(1, 'A', { 'Florality, the Forest Queen': 1 }, {})],
 			navigationDestination: 'Forest Region'
 		});
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
@@ -639,7 +639,7 @@ describe('Hollowbloom (runtime bag behavior)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (opt-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Hollowbloom')).toBe(false);
+		expect(MANUAL_CLASSES.has('Florality, the Forest Queen')).toBe(false);
 	});
 });
 
@@ -651,9 +651,9 @@ describe('Yak Herder', () => {
 
 // ── P5: onNavigate coverage ───────────────────────────────────────────────────
 
-describe('Storm King (onNavigate)', () => {
+describe('Zac, the Storm King (onNavigate)', () => {
 	it('offers a change-destination decision without the removed +4 initiative', () => {
-		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Storm King': 1 }, {})] });
+		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Zac, the Storm King': 1 }, {})] });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
 		expect(p.initiative).toBe(0);
 		expect(p.manualPrompts.filter((m) => m.source === 'class')).toHaveLength(0);
@@ -664,7 +664,7 @@ describe('Storm King (onNavigate)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (built-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Storm King')).toBe(false);
+		expect(MANUAL_CLASSES.has('Zac, the Storm King')).toBe(false);
 	});
 });
 
@@ -720,7 +720,7 @@ describe('Abyss Harbinger (Awakening grant is a Cleanup claim)', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
 			corruptedThisRound: true,
-			spirits: [spirit(1, 'A', { 'Nhal': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'The Corruptor': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
 		// The Arcane die is now granted via the Cleanup claim (resolveAwakenReward),
@@ -767,7 +767,7 @@ describe('Awakening-Phase win-cons no longer auto-apply on the trigger', () => {
 		const red = makePlayer({
 			playerColor: 'Red',
 			statusLevel: 0,
-			spirits: [spirit(1, 'A', { 'Vespera': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'Overseer': 1 }, {})]
 		});
 		applyTrigger(makeState(red), 'Red', 'awakeningPhase', []);
 		expect(red.victoryPoints).toBe(0);

@@ -12,9 +12,9 @@ import { applyTrigger } from '../apply';
 import type { PublicGameState } from '../../types';
 import { ability } from './theCorruptor';
 
-describe('Nhal', () => {
+describe('The Corruptor', () => {
 	it('gives no initiative in combat', () => {
-		const { player, log } = fire({ 'Nhal': 1 }, 'inCombat', {
+		const { player, log } = fire({ 'The Corruptor': 1 }, 'inCombat', {
 			player: { initiative: 3 }
 		});
 		expect(player.initiative).toBe(3);
@@ -29,11 +29,11 @@ describe('Nhal', () => {
 		const player = makePlayer({
 			statusLevel: 0,
 			spirits: [
-				{ ...spirit(1, { 'Nhal': 1 }, { id: 'nhal', name: 'Nhal' }), cost: 7 },
+				{ ...spirit(1, { 'The Corruptor': 1 }, { id: 'nhal', name: 'The Corruptor' }), cost: 7 },
 				{ ...spirit(2, { Fighter: 1 }, { id: 'w1', name: 'World One', origins: { 'Fire Region': 1 } }), cost: 3 },
 				{ ...spirit(3, { 'Hero Mintyheart': 1 }, { id: 'hero', name: 'Hero Mintyheart' }), cost: 1 },
 				{ ...spirit(4, { Beast: 1 }, { id: 'w2', name: 'World Two' }), cost: 3 },
-				{ ...spirit(5, { 'Caldera': 1 }, { id: 'abyss', name: 'Abyss Old' }), cost: 9 }
+				{ ...spirit(5, { 'Caldera, the Fire Queen': 1 }, { id: 'abyss', name: 'Abyss Old' }), cost: 9 }
 			],
 			spiritAugmentAttachments: [
 				{ runeId: 'aug', spiritId: 'w1', spiritSlotIndex: 2, className: 'Fighter' }
@@ -78,7 +78,7 @@ describe('Nhal', () => {
 	});
 
 	it('is inactive when the Corruptor spirit is face-down (unawakened)', () => {
-		const { player, log } = fire({ 'Nhal': 1 }, 'awakening', {
+		const { player, log } = fire({ 'The Corruptor': 1 }, 'awakening', {
 			command: { slotIndex: 1 },
 			player: {
 				spirits: [
@@ -87,7 +87,7 @@ describe('Nhal', () => {
 						id: 's1',
 						name: 'Spirit 1',
 						cost: 2,
-						classes: { 'Nhal': 1 },
+						classes: { 'The Corruptor': 1 },
 						origins: {},
 						isFaceDown: true
 					}
@@ -95,7 +95,7 @@ describe('Nhal', () => {
 			}
 		});
 		expect(player.statusLevel).toBe(0);
-		expect(log.some((l) => l.includes('Nhal'))).toBe(false);
+		expect(log.some((l) => l.includes('The Corruptor'))).toBe(false);
 	});
 
 });

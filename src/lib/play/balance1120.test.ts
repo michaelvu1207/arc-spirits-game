@@ -194,9 +194,9 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 		expect([1, 2, 3, 4, 5].map((n) => maxBarrier(n))).toEqual([0, 1, 2, 3, 5]);
 	});
 	it('the class texts in the game data say so', () => {
-		expect(classText('Fighter', 4)).toBe('Location: When you Train, gain 3 Basic Attack Dice.');
+		expect(classText('Fighter', 4)).toBe('When you Train, gain 3 Basic Attack Dice.');
 		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any Spirit Augment');
-		expect(classText('Cultivator', 4)).toBe('Location: When you Cultivate, gain 3 Max Barrier.');
+		expect(classText('Cultivator', 4)).toBe('When you Cultivate, gain 3 Max Barrier.');
 		expect(classText('Cultivator', 5)).toContain('gain 5 Max Barrier');
 	});
 });
@@ -241,9 +241,9 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(true);
 	});
 	it('the class texts in the game data say Cultivate', () => {
-		expect(classText('Elementalist', 2)).toBe('Location: When you Cultivate, upgrade your weakest attack dice.');
-		expect(classText('Elementalist', 4)).toBe('Location: When you Cultivate, upgrade your weakest attack dice 3 times.');
-		expect(classText('Elementalist', 5)).toBe('Location: When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none.');
+		expect(classText('Elementalist', 2)).toBe('When you Cultivate, upgrade your weakest attack dice.');
+		expect(classText('Elementalist', 4)).toBe('When you Cultivate, upgrade your weakest attack dice 3 times.');
+		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none.');
 	});
 });
 
@@ -318,12 +318,12 @@ describe('Arcane Alchemist converts one augment a round (Michael, 2026-11-22)', 
 		expect(cultivate()).toBe(1);
 	});
 	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('Location: When you Cultivate, you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('When you Cultivate, you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once a round).');
 	});
 });
 
-describe('Twin Flame Keeper: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
-	const sentinel = () => makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
+describe('Raged Berserker: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
+	const sentinel = () => makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
 	it('five discarded dice are 5 more damage', () => {
 		const p = sentinel(), log: string[] = [];
 		useSentinelDiscard(p, log);
@@ -333,12 +333,12 @@ describe('Twin Flame Keeper: 1 damage for each die it discards (Michael, 2026-11
 		expect(log[0]).toContain('discarded 5 attack dice before the roll for 5 more damage');
 	});
 	it('in a fight: Beast 3 and five discarded dice deal 8 to a monster', () => {
-		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Twin Flame Keeper': 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
+		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Raged Berserker': 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
 		expect(16 - fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(8);
 	});
 	it('the class text, the decision card and its log line name the number', () => {
-		expect(classText('Twin Flame Keeper', 1)).toBe('Combat: Before rolling, you may discard attack dice for +1 damage each.');
-		const p = makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'basic') });
+		expect(classText('Raged Berserker', 1)).toBe('In [Combat], before rolling, you may discard attack dice for +1 damage each.');
+		const p = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic') });
 		const state = makeState(p), log: string[] = [];
 		sentinelAbility[0].run!({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never);
 		expect(p.pendingDecisions!.find((d) => d.kind === SENTINEL_DISCARD_KIND)!.prompt).toContain('Each discarded die deals 1 more damage.');
@@ -353,7 +353,7 @@ describe('Aureate Mage: 3 Arcane dice on its awakening (Michael, 2026-11-22: "ne
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane', 'arcane']);
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(3);
-		expect(classText('Aureate Mage', 1)).toBe("Awakening: When I awaken, gain 3 Arcane Attack Dice.");
+		expect(classText('Aureate Mage', 1)).toBe("When I awaken, gain 3 Arcane Attack Dice.");
 	});
 });
 

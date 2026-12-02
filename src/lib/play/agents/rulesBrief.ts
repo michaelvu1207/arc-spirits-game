@@ -29,6 +29,7 @@ import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { navigationPowerPool } from '../navigationPowers';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
+import { listedName } from '../classNames';
 import { buildMonsterRewards } from '../monsterRewards';
 import {
 	MAX_ATTACK_DICE,
@@ -87,7 +88,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'## Your resources',
 		`- Barrier is your health; Max Barrier is its capacity, at most ${MAX_BARRIER_CAP}. Damage turns Barrier into Broken Barrier.`,
 		`- Rest (a Mountain Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier). Nothing else happens and no class effect triggers on it: with full Barrier, Rest changes nothing.`,
-		`- Train (a Forest Region action) fires your active "When you Train" class effects (classes with one: ${trainClasses(catalog).join(', ') || 'none'}) and does nothing else: it restores no Barrier.`,
+		`- Train (a Forest Region action) fires your active "When you Train" class effects (classes with one: ${trainClasses(catalog).map(listedName).join(', ') || 'none'}) and does nothing else: it restores no Barrier.`,
 		`- Attack dice: at most ${MAX_ATTACK_DICE}; a dice gain at ${MAX_ATTACK_DICE} dice is lost (upgrades still work). An upgrade raises your lowest Basic or Enchanted die one step (Basic → Enchanted → Exalted); it never makes an Arcane die. Faces: ${faces}. Your combat damage is the sum of your rolled dice plus bonuses.`,
 		'- "Any basic rune" costs are paid with one basic rune: an origin rune (e.g. Mountain Rune) or the wild Any Rune. Relics, Spirit Augments and class runes never pay them. "Any relic" costs take a relic only.',
 		'- Location requirements: a "replace one of your Powers" action needs a Power you hold; a "gain" action works once per round; a "trade" action repeats while you can pay.',
@@ -109,7 +110,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'',
 		'## Spirits, classes, origins',
 		`- Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. The 4 are 3 spirits + 1 reward hex (a basic rune, restore 2 Barrier, or a Power draft); taking it uses one of the 2 picks. Arcane Abyss Summon: draw 4 from the Abyss bag, summon up to 2. Spirit World spirits enter AWAKE; Arcane (Abyss) spirits enter FACE-DOWN and must be awakened. Only awake spirits give their class abilities.`,
-		`- Bags: Spirit World = cost ${SPIRIT_WORLD_COST_MIN}-${SPIRIT_WORLD_COST_MAX} spirits; Abyss = every cost ${ARCANE_ABYSS_COST_MIN}-${ARCANE_ABYSS_COST_MAX} (Arcane) spirit of every origin, incl. all Sun and Moon. Arcane spirits come only from an Arcane Abyss Summon (or a Hollowbloom draw).${abyssSummonAtAbyss(catalog) ? (' BATTLE ACTIONS: you have 1 battle action each round. Fighting a monster card uses a battle action. The Arcane Abyss has an Arcane Abyss Summon action, and it uses a battle action too: with 1 battle action you either fight or take that action, never both. Hero Ironmane has 1 extra battle action (two fights, or one fight and the action) in a round when its owner uses a Power (plays one with the destination). The monster draw and the battle action count as location interactions: an effect that lets you do location interactions one more time (the Nomad ability, an active Power Tidal Tempo) also gives you 1 more monster draw in that visit and 1 more battle action that round. The Power Abyssal Execution uses a battle action. Drawing and keeping monster cards uses none. Monster rewards shown as "Abyss Summon" give further summons and use no battle action.') : ' An Arcane Abyss Summon is ONLY a monster reward (shown on the card as "Abyss Summon"): the Arcane Abyss itself has no summon action.'}`,
+		`- Bags: Spirit World = cost ${SPIRIT_WORLD_COST_MIN}-${SPIRIT_WORLD_COST_MAX} spirits; Abyss = every cost ${ARCANE_ABYSS_COST_MIN}-${ARCANE_ABYSS_COST_MAX} (Arcane) spirit of every origin, incl. all Sun and Moon. Arcane spirits come only from an Arcane Abyss Summon (or a draw of Florality, the Forest Queen).${abyssSummonAtAbyss(catalog) ? (' BATTLE ACTIONS: you have 1 battle action each round. Fighting a monster card uses a battle action. The Arcane Abyss has an Arcane Abyss Summon action, and it uses a battle action too: with 1 battle action you either fight or take that action, never both. Hero Ironmane has 1 extra battle action (two fights, or one fight and the action) in a round when its owner uses a Power (plays one with the destination). The monster draw and the battle action count as location interactions: an effect that lets you do location interactions one more time (the Nomad ability, an active Power Tidal Tempo) also gives you 1 more monster draw in that visit and 1 more battle action that round. The Power Abyssal Execution uses a battle action. Drawing and keeping monster cards uses none. Monster rewards shown as "Abyss Summon" give further summons and use no battle action.') : ' An Arcane Abyss Summon is ONLY a monster reward (shown on the card as "Abyss Summon"): the Arcane Abyss itself has no summon action.'}`,
 		'- Class abilities trigger at breakpoints of your count of that class among awake spirits plus placed Spirit Augments (texts below).',
 		`- Origins count every spirit you hold of that origin, awake or not. When you Cultivate, for each origin: ${Object.values(ORIGIN_REWARDS)[0].runeAt}+ spirits → 1 rune of that origin; ${Object.values(ORIGIN_REWARDS)[0].relicAt}+ spirits → you choose one reward on a card: that rune, or that origin's relic instead (the relic once per game; an unanswered card takes the relic) (${Object.entries(
 			ORIGIN_REWARDS
@@ -201,7 +202,7 @@ function cardText(catalog: PlayCatalog): string {
 	for (const spirit of catalog.spirits) {
 		const origin = Object.keys(spirit.origins ?? {}).join('/') || 'none';
 		const classes = Object.entries(spirit.classes ?? {})
-			.map(([n, c]) => (c > 1 ? `${n}×${c}` : n))
+			.map(([n, c]) => (c > 1 ? `${listedName(n)}×${c}` : listedName(n)))
 			.join(', ');
 		const awaken = !spirit.awaken
 			? 'none'

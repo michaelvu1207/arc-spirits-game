@@ -885,7 +885,7 @@ function goodBuilderClassScore(
 	vp: number
 ): number {
 	const awakened =
-		(counts['Vespera'] ?? 0) * 70 +
+		(counts['Overseer'] ?? 0) * 70 +
 		(counts['Relic Sentinel'] ?? 0) * (vp >= 20 ? 90 : 45) +
 		(counts['Hero Mintyheart'] ?? 0) * 38 +
 		(counts['Beast'] ?? 0) * 24 +
@@ -894,7 +894,7 @@ function goodBuilderClassScore(
 		(counts.Cultivator ?? 0) * 13 +
 		(counts['Mystic'] ?? 0) * 8;
 	const potential =
-		Math.max(0, (raw['Vespera'] ?? 0) - (counts['Vespera'] ?? 0)) * 30 +
+		Math.max(0, (raw['Overseer'] ?? 0) - (counts['Overseer'] ?? 0)) * 30 +
 		Math.max(0, (raw['Relic Sentinel'] ?? 0) - (counts['Relic Sentinel'] ?? 0)) * 26 +
 		Math.max(0, (raw['Hero Mintyheart'] ?? 0) - (counts['Hero Mintyheart'] ?? 0)) * 14 +
 		Math.max(0, (raw['Beast'] ?? 0) - (counts['Beast'] ?? 0)) * 10 +
@@ -911,7 +911,7 @@ function goodBuilderSpiritScore(
 	if (!spirit) return 0;
 	const cls = spirit.classes ?? {};
 	let score = 0;
-	score += (cls['Vespera'] ?? 0) * 40;
+	score += (cls['Overseer'] ?? 0) * 40;
 	score += (cls['Relic Sentinel'] ?? 0) * 34;
 	score += (cls['Hero Mintyheart'] ?? 0) * 24;
 	score += (cls['Beast'] ?? 0) * 18;
@@ -1103,7 +1103,7 @@ function classCountScoreForHp4Floor(
 	const fighter = counts.Fighter ?? 0;
 	const elementalist = counts['Elementalist'] ?? 0;
 	const worldGuardian = counts['Relic Sentinel'] ?? 0;
-	const worldEnder = counts['Vespera'] ?? 0;
+	const worldEnder = counts['Overseer'] ?? 0;
 	return (
 		Math.min(spiritAnimal, Math.max(4, hp + 1)) * 260 +
 		(cultivator >= 2 ? 900 : cultivator * (survivalShort ? 420 : 180)) +
@@ -1527,7 +1527,7 @@ function goodBuilderOracleDestinations(
 		(counts.Cultivator ?? 0) >= 2;
 	const damageShort = monsterHp > 0 && attack < monsterHp + 0.5 && firepower < threshold;
 	const wantsPassiveScorer =
-		(raw['Vespera'] ?? 0) <= 0 ||
+		(raw['Overseer'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 15) ||
 		((counts['Hero Mintyheart'] ?? 0) <= 0 && (player.maxBarrier ?? 0) >= 8);
 	const wantsTeam =
@@ -1625,7 +1625,7 @@ function goodBuilderSupportOracleDestinations(
 	const hasWorldGuardianFinish = (counts['Relic Sentinel'] ?? 0) > 0 && vp >= 24;
 	const hasHealerRestVp = (counts['Hero Mintyheart'] ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
 	const wantsScorer =
-		(raw['Vespera'] ?? 0) <= 0 || ((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12);
+		(raw['Overseer'] ?? 0) <= 0 || ((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12);
 	if (hasWorldGuardianFinish || hasHealerRestVp || needsRestore)
 		return ['Forest Region', 'Fire Region'];
 	if (farm.valid && farm.farmable && farm.opportunityVp > 0) {
@@ -1674,7 +1674,7 @@ function goodBuilderNoncontestSupportDestinations(
 		survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2;
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const wantsPassiveScorer =
-		(raw['Vespera'] ?? 0) <= 0 ||
+		(raw['Overseer'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12) ||
 		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 
@@ -1905,7 +1905,7 @@ function goodNonfallenFarmTargetPivotDestinations(
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const wantsScorer =
 		vp >= 18 ||
-		(raw['Vespera'] ?? 0) <= 0 ||
+		(raw['Overseer'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12) ||
 		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 	const needsDamage =
@@ -2109,7 +2109,7 @@ function goodNonfallenScoreFloorDestinations(
 
 	const wantsPassiveScorer =
 		vp >= 18 ||
-		(vp >= 12 && (raw['Vespera'] ?? 0) <= 0) ||
+		(vp >= 12 && (raw['Overseer'] ?? 0) <= 0) ||
 		(vp >= 15 && (raw['Relic Sentinel'] ?? 0) <= 0) ||
 		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 	if (wantsPassiveScorer) append('Forest Region');

@@ -11,9 +11,9 @@ import type { AttackDie } from '../../types';
 const dice = (...tiers: AttackDie['tier'][]): AttackDie[] =>
 	tiers.map((tier, i) => ({ instanceId: `d${i}`, tier }));
 
-describe('Twin Flame Keeper — choose attack dice to discard before the next combat roll', () => {
+describe('Raged Berserker — choose attack dice to discard before the next combat roll', () => {
 	it('offers a free-size dice picker in the Awakening Phase (no even-value rule any more)', () => {
-		const { player } = fire({ 'Twin Flame Keeper': 1 }, 'awakeningPhase', {
+		const { player } = fire({ 'Raged Berserker': 1 }, 'awakeningPhase', {
 			player: { attackDice: dice('basic', 'basic', 'arcane') }
 		});
 		const card = player.pendingDecisions.find((d) => d.kind === 'sentinelDiscard')!;
@@ -25,20 +25,20 @@ describe('Twin Flame Keeper — choose attack dice to discard before the next co
 		expect(validateDecisionSelection(spec, [])).toBe('invalid_selection');
 		expect(validateDecisionSelection(spec, ['x'])).toBe('invalid_selection');
 		// No in-combat flag is armed: the old "+3 on an even combat value" is gone.
-		const inCombat = fire({ 'Twin Flame Keeper': 1 }, 'inCombat').player;
+		const inCombat = fire({ 'Raged Berserker': 1 }, 'inCombat').player;
 		expect(inCombat.discardDamageBonus ?? 0).toBe(0);
 	});
 
 	it('no card without attack dice, or while the Sentinel spirit is face-down', () => {
-		expect(fire({ 'Twin Flame Keeper': 1 }, 'awakeningPhase').player.pendingDecisions).toHaveLength(0);
-		const faceDown = fire({ 'Twin Flame Keeper': 1 }, 'awakeningPhase', {
-			player: { attackDice: dice('basic'), spirits: [spirit(1, { 'Twin Flame Keeper': 1 }, { faceDown: true })] }
+		expect(fire({ 'Raged Berserker': 1 }, 'awakeningPhase').player.pendingDecisions).toHaveLength(0);
+		const faceDown = fire({ 'Raged Berserker': 1 }, 'awakeningPhase', {
+			player: { attackDice: dice('basic'), spirits: [spirit(1, { 'Raged Berserker': 1 }, { faceDown: true })] }
 		});
 		expect(faceDown.player.pendingDecisions).toHaveLength(0);
 	});
 
 	it('the choice is stored; "Discard nothing" clears it; unknown ids are ignored', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Twin Flame Keeper': 1 })], attackDice: dice('basic', 'enchanted') });
+		const player = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'enchanted') });
 		decisions.sentinelDiscard(ctxFor(player), 'yes', ['d0', 'zz']);
 		expect(player.sentinelDiscardIds).toEqual(['d0']);
 		decisions.sentinelDiscard(ctxFor(player), 'no');
@@ -49,7 +49,7 @@ describe('Twin Flame Keeper — choose attack dice to discard before the next co
 
 	it('before the roll: the chosen dice are discarded for good and deal 1 damage each', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, { 'Twin Flame Keeper': 1 })],
+			spirits: [spirit(1, { 'Raged Berserker': 1 })],
 			attackDice: dice('basic', 'basic', 'arcane'),
 			sentinelDiscardIds: ['d0', 'd1']
 		});
@@ -67,7 +67,7 @@ describe('Twin Flame Keeper — choose attack dice to discard before the next co
 
 	it('does nothing while the Sentinel is face-down at combat time (and drops the choice)', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, { 'Twin Flame Keeper': 1 }, { faceDown: true })],
+			spirits: [spirit(1, { 'Raged Berserker': 1 }, { faceDown: true })],
 			attackDice: dice('basic'),
 			sentinelDiscardIds: ['d0']
 		});

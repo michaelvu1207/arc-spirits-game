@@ -161,7 +161,7 @@ describe('Moon Cultist — "When you become Corrupted, you sacrifice no spirits.
 	});
 });
 
-describe('Veiled Acolyte — "When you deal damage to a player, reduce incoming damage by the same quantity."', () => {
+describe('Fallen Princess — "When you deal damage to a player, reduce incoming damage by the same quantity."', () => {
 	// The same seed with and without the Acolyte: it uses no random number, so both fights roll
 	// the same dice. Barrier 40 keeps both players far from corruption.
 	const dice = (prefix: string, tiers: AttackDie['tier'][]) => tiers.map((tier, i) => die(`${prefix}${i}`, tier));
@@ -173,7 +173,7 @@ describe('Veiled Acolyte — "When you deal damage to a player, reduce incoming 
 		const log = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']).log;
 		return { redLost: 40 - red.barrier, blueLost: 40 - blue.barrier, log };
 	}
-	const acolyte = [spirit(1, { 'Veiled Acolyte': 1 })];
+	const acolyte = [spirit(1, { 'Fallen Princess': 1 })];
 
 	it('the incoming damage is reduced by the damage the Acolyte\'s owner deals; its own damage lands in full', () => {
 		for (const [redTiers, blueTiers] of [
@@ -187,15 +187,15 @@ describe('Veiled Acolyte — "When you deal damage to a player, reduce incoming 
 			expect(withAcolyte.blueLost).toBe(plain.blueLost);
 			expect(withAcolyte.redLost).toBe(Math.max(0, plain.redLost - plain.blueLost));
 			expect(withAcolyte.log).toContain(
-				`Red Veiled Acolyte: deals ${plain.blueLost} damage — the incoming ${plain.redLost} is reduced to ${Math.max(0, plain.redLost - plain.blueLost)}.`
+				`Red Fallen Princess: deals ${plain.blueLost} damage — the incoming ${plain.redLost} is reduced to ${Math.max(0, plain.redLost - plain.blueLost)}.`
 			);
 		}
 	});
 	// Assassin: 5 more in a round when a Power is used. Titan: +6 damage.
 	it('deals less than it takes: only the difference lands', () => {
 		const { state, red } = pvp(
-			{ spirits: [spirit(1, { 'Veiled Acolyte': 1 }), spirit(2, { 'Moonrend': 1 })], navigationPower: 'forest-bounty' },
-			{ spirits: [spirit(1, { 'Caldera': 1 })], attackDice: [die('b1', 'basic')] }
+			{ spirits: [spirit(1, { 'Fallen Princess': 1 }), spirit(2, { 'Moon Mercenary': 1 })], navigationPower: 'forest-bounty' },
+			{ spirits: [spirit(1, { 'Caldera, the Fire Queen': 1 })], attackDice: [die('b1', 'basic')] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		const blueDealt = combat.sides.find((s) => s.seat === 'Blue')!.damageDealt;
@@ -203,16 +203,16 @@ describe('Veiled Acolyte — "When you deal damage to a player, reduce incoming 
 		expect(redDealt).toBe(5);
 		expect(blueDealt).toBeGreaterThanOrEqual(6);
 		expect(red.barrier).toBe(10 - (blueDealt - 5));
-		expect(combat.log).toContain(`Red Veiled Acolyte: deals 5 damage — the incoming ${blueDealt} is reduced to ${blueDealt - 5}.`);
+		expect(combat.log).toContain(`Red Fallen Princess: deals 5 damage — the incoming ${blueDealt} is reduced to ${blueDealt - 5}.`);
 	});
 	it('deals no damage, or is face-down: the full damage lands; no Barrier is restored any more', () => {
 		const plain = fight([], [], ['exalted', 'exalted']);
 		const noDamage = fight(acolyte, [], ['exalted', 'exalted']);
 		expect(plain.redLost).toBeGreaterThan(0);
 		expect(noDamage.redLost).toBe(plain.redLost);
-		expect(noDamage.log.some((l) => l.includes('Veiled Acolyte'))).toBe(false);
+		expect(noDamage.log.some((l) => l.includes('Fallen Princess'))).toBe(false);
 		const plainDice = fight([], ['basic'], ['exalted', 'exalted']);
-		const down = fight([spirit(1, { 'Veiled Acolyte': 1 }, { faceDown: true })], ['basic'], ['exalted', 'exalted']);
+		const down = fight([spirit(1, { 'Fallen Princess': 1 }, { faceDown: true })], ['basic'], ['exalted', 'exalted']);
 		expect(down.redLost).toBe(plainDice.redLost);
 	});
 	it('against a monster nothing is reduced', () => {
@@ -227,7 +227,7 @@ describe('Veiled Acolyte — "When you deal damage to a player, reduce incoming 
 	});
 });
 
-describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen, but don\'t fight the monster." (Nhal: while Corrupt or Fallen)', () => {
+describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen, but don\'t fight the monster." (The Corruptor: while Corrupt or Fallen)', () => {
 	const SIX = [
 		[IDS.moonrend, KEYS.moonrend],
 		[IDS.argentLoom, KEYS.argentLoom],
@@ -252,12 +252,12 @@ describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen,
 		return { player, spirits };
 	}
 
-	it('Fallen at the Abyss without a fight: all six, and Nhal', () => {
+	it('Fallen at the Abyss without a fight: all six, and The Corruptor', () => {
 		const { player, spirits } = visit({});
 		for (const target of spirits) expect(awakenCheck(player, target)).toEqual({ ok: true });
 	});
 
-	it('Corrupt (not Fallen): only Nhal', () => {
+	it('Corrupt (not Fallen): only The Corruptor', () => {
 		const { player, spirits } = visit({ statusLevel: 2 });
 		expect(Object.keys(player.awakenProgress)).toEqual([KEYS.shadowtaker]);
 		expect(awakenCheck(player, spirits[6])).toEqual({ ok: true });
@@ -272,7 +272,7 @@ describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen,
 
 	it('the old events do nothing: an attack, damage dealt and a corruption while Fallen set no flag', () => {
 		const held = SIX.map(([id], i) => faceDown(id, i + 2));
-		const hit = pvp({ statusLevel: 3, spirits: [spirit(1, { 'Caldera': 1 }), ...held] }, { spirits: held });
+		const hit = pvp({ statusLevel: 3, spirits: [spirit(1, { 'Caldera, the Fire Queen': 1 }), ...held] }, { spirits: held });
 		resolveEncounterCombat(hit.state, undefined, ['Blue'], ['Red']);
 		expect(hit.red.awakenProgress).toEqual({});
 		expect(hit.blue.awakenProgress).toEqual({});

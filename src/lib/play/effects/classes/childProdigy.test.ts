@@ -15,26 +15,26 @@ import { fire } from './testHelpers';
  * a "Gained 1 extra locationInteraction action(s)." log line (no silent no-op). The raised
  * allowance then surfaces in play as eligibility: each location row stays selectable a 2nd time.
  */
-describe('Dawnborn (onNavigate → +1 locationInteraction allowance, all rows twice)', () => {
+describe('Star Traveler (onNavigate → +1 locationInteraction allowance, all rows twice)', () => {
 	it('raises the per-row location-interaction allowance by exactly 1 on navigate', () => {
-		const { player } = fire({ 'Dawnborn': 1 }, 'onNavigate');
+		const { player } = fire({ 'Star Traveler': 1 }, 'onNavigate');
 		// base 1 + this grant = 2 ⇒ "do ALL location interactions up to two times".
 		expect(player.extraActions.locationInteraction).toBe(1);
 	});
 
 	it('surfaces to the player via a log line (no silent no-op)', () => {
-		const { log } = fire({ 'Dawnborn': 1 }, 'onNavigate');
+		const { log } = fire({ 'Star Traveler': 1 }, 'onNavigate');
 		expect(log.some((l) => /extra locationInteraction action/i.test(l))).toBe(true);
 	});
 
 	it('grants +1 (not stacking arbitrarily) — a single onNavigate yields allowance of 2 total', () => {
-		const { player } = fire({ 'Dawnborn': 1 }, 'onNavigate');
+		const { player } = fire({ 'Star Traveler': 1 }, 'onNavigate');
 		const rowAllowance = 1 + (player.extraActions.locationInteraction ?? 0);
 		expect(rowAllowance).toBe(2);
 	});
 
 	it('does not grant the allowance on an unrelated trigger', () => {
-		const { player } = fire({ 'Dawnborn': 1 }, 'onTakeDamage');
+		const { player } = fire({ 'Star Traveler': 1 }, 'onTakeDamage');
 		expect(player.extraActions.locationInteraction ?? 0).toBe(0);
 	});
 

@@ -1065,7 +1065,7 @@ function discardSpentPrinces(state: PublicGameState, seat: SeatColor, catalog: P
 	if (!player) return [];
 	const log: string[] = [];
 	for (const prince of awakePrinceSpirits(player)) {
-		log.push(`${seat} Cocky Fighter: defeated an enemy — ${prince.name} is discarded.`);
+		log.push(`${seat} Fire Assassin: defeated an enemy — ${prince.name} is discarded.`);
 		log.push(...discardBoardSpirit(state, seat, prince, catalog ?? EMPTY_CATALOG));
 	}
 	return log;
@@ -3459,7 +3459,7 @@ function reduceCommand(
 			}
 			const result = fightMonster(state, active.seatColor, catalog, command.handIndex);
 			if (!result) return failure('combat_failed', 'Combat could not be resolved.');
-			// Prince (Cocky Fighter): discarded after a combat in which its owner defeats the enemy.
+			// Prince (Fire Assassin): discarded after a combat in which its owner defeats the enemy.
 			if (result.killed) result.log.push(...discardSpentPrinces(state, active.seatColor, catalog));
 			active.player.actionsUsedThisRound.push('combat');
 			// Replace any prior combat entry for this seat with the fresh result.
@@ -3663,7 +3663,7 @@ function resolveEncounterLocationIfReady(
 	if (goodSeats.length === 0) return;
 
 	const combat = resolveEncounterCombat(state, catalog, evilSeats, goodSeats);
-	// Prince (Cocky Fighter): discarded after a combat in which its owner attacked and a player of
+	// Prince (Fire Assassin): discarded after a combat in which its owner attacked and a player of
 	// the other side was corrupted.
 	for (const side of combat.sides) {
 		if (!side.rolled) continue;

@@ -50,6 +50,6 @@ export const decisions: ClassDecisions = {
 		ctx.player.navigationDestination = dest;
 		ctx.player.pendingDestination = dest;
 		rebuildOccupancy(ctx);
-		ctx.log.push(`Storm King: changed destination to ${dest}.`);
+		ctx.log.push(`Zac, the Storm King: changed destination to ${dest}.`);
 	}
 };

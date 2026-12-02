@@ -4,7 +4,7 @@
  * Saved games and the live catalog keep class names (not ids) in `spirit.classes`, so a
  * rename in the database must be mapped here. Each entry maps a previous name to the name
  * that the SAME class row (same id) carries next; {@link currentClassName} follows the chain
- * (for example Aquamaiden → Tide Warden → Warden), so an old save resolves to today's name.
+ * (for example Aquamaiden → Tide Warden → Shorekeeper), so an old save resolves to today's name.
  */
 export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	// October 2026 rename (pre-August labels → August labels).
@@ -61,7 +61,8 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	'Soul Weaver': 'Mystic',
 	'Spirit Animal': 'Beast',
 	'Runic Bulwark': 'Bastion',
-	'The Corruptor': 'Corruptor',
+	// 'The Corruptor' → Corruptor was here; 'The Corruptor' is today's name again (2 December
+	// 2026, below), so that entry is gone and an old 'The Corruptor' reads as today's.
 	'Void Sovereign': 'Queen',
 	// Interim labels that the database carried before the November rename.
 	Knight: 'Monk',
@@ -121,12 +122,39 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Wanderer: 'Fox Wanderer',
 	Warden: 'Tide Warden',
 	Wildling: 'Jungle Girl',
-	Witch: 'Night Witch'
+	Witch: 'Night Witch',
+
+	// 2 December 2026 (Michael: "i changed the name of a lot of spirits in the data editor,
+	// propagate that name"): 14 arcane spirits have a new name, and their classes (same class ids)
+	// carry it. The entries above that end at one of these names follow on to the new name.
+	Vespera: 'Overseer',
+	'Tide Warden': 'Shorekeeper',
+	Dawnborn: 'Star Traveler',
+	'Storm King': 'Zac, the Storm King',
+	Caldera: 'Caldera, the Fire Queen',
+	'Twin Flame Keeper': 'Raged Berserker',
+	'The Argent Loom': 'Dark Loom',
+	Nhal: 'The Corruptor',
+	'Solar Cleric': 'Solar Guardian',
+	Hollowbloom: 'Florality, the Forest Queen',
+	Moonrend: 'Moon Mercenary',
+	'Cocky Fighter': 'Fire Assassin',
+	'Dawn Chorus': 'Sun Chorus',
+	'Veiled Acolyte': 'Fallen Princess'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that
  *  still has one reads its name and plays it as a class with no ability. */
 export const REMOVED_CLASS_NAMES = ['Relic Envoy', 'Relic Sentinel', 'Woundreaver'] as const;
+
+/**
+ * A spirit or class name as one item of a list joined with ", " or "; ". Since 2 December 2026
+ * some names have a comma ("Zac, the Storm King", "Caldera, the Fire Queen"); such a name is
+ * quoted, so the list still reads as one name per item.
+ */
+export function listedName(name: string): string {
+	return /[,;]/.test(name) ? `"${name}"` : name;
+}
 
 export function currentClassName(name: string): string {
 	let current = name;

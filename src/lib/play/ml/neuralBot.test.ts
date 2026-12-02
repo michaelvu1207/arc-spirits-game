@@ -142,9 +142,9 @@ describe('neural value action scoring', () => {
 			spirits: [
 				{
 					id: 'world-ender-a',
-					name: 'Vespera',
+					name: 'Overseer',
 					cost: 9,
-					classes: { 'Vespera': 1 },
+					classes: { 'Overseer': 1 },
 					origins: {}
 				},
 				{
@@ -157,7 +157,7 @@ describe('neural value action scoring', () => {
 			]
 		};
 		state.players.Red!.handDraws = [
-			{ guid: 'draw-a', id: 'world-ender-a', name: 'Vespera', cost: 9 },
+			{ guid: 'draw-a', id: 'world-ender-a', name: 'Overseer', cost: 9 },
 			{ guid: 'draw-b', id: 'golden-ruler-b', name: 'Aurelion', cost: 9 }
 		];
 
@@ -188,9 +188,9 @@ describe('neural value action scoring', () => {
 			{
 				slotIndex: 6,
 				id: 'dark-fighter',
-				name: 'Moonrend',
+				name: 'Moon Mercenary',
 				cost: 4,
-				classes: { 'Moonrend': 1 },
+				classes: { 'Moon Mercenary': 1 },
 				origins: {},
 				isFaceDown: true
 			}
@@ -205,7 +205,7 @@ describe('neural value action scoring', () => {
 		state.players.Red!.awakenOffers = [
 			{
 				slotIndex: 6,
-				spiritName: 'Moonrend',
+				spiritName: 'Moon Mercenary',
 				requirement: 'Discard 4 Attack Dice',
 				discardCount: 4,
 				requiresSelection: true,

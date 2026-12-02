@@ -7,6 +7,7 @@
 
 import { classCountsLine, monsterLine, spiritLine, type SeatPlayer } from './labels';
 import { buildSessionProjection } from '../runtime';
+import { listedName } from '../classNames';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
 import { INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
@@ -107,7 +108,7 @@ function ownSection(
 		);
 	if ((me.sentinelDiscardIds?.length ?? 0) > 0)
 		lines.push(
-			`  Twin Flame Keeper: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
+			`  Raged Berserker: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
 		);
 	lines.push(`  Spirits (${me.spirits.length}/${MAX_SPIRITS} slots):`);
 	for (const spirit of [...me.spirits].sort((a, b) => a.slotIndex - b.slotIndex)) {
@@ -203,7 +204,7 @@ function otherSection(seat: SeatColor, player: SeatPlayer, view: SpectatorProjec
 			: `at ${player.navigationDestination ?? 'none'}`;
 	const spirits = [...player.spirits]
 		.sort((a, b) => a.slotIndex - b.slotIndex)
-		.map((s) => `${s.name}${s.isFaceDown ? ' (face-down)' : ''}`);
+		.map((s) => `${listedName(s.name)}${s.isFaceDown ? ' (face-down)' : ''}`);
 	const lines = [
 		`${seat} (guardian ${player.selectedGuardian}): VP ${player.victoryPoints}; Barrier ${player.barrier}/${player.maxBarrier}; Status ${statusLine(player.statusLevel)}; dice ${diceLine(player)}; ${where}`,
 		`    spirits: ${spirits.join(', ') || 'none'}; active classes: ${classCountsLine(player)}; runes/relics: ${heldItems(player).length}`

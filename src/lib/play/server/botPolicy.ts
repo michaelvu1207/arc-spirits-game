@@ -716,7 +716,7 @@ export const RANDOM_PROFILE: BotProfile = {
 };
 
 /** Classes that always add raw combat power (flat damage and/or arcane dice). */
-const DAMAGE_CLASSES = ['Beast', 'Hero Ivern', 'The Argent Loom', 'Tide Huntress', 'Nhal'];
+const DAMAGE_CLASSES = ['Beast', 'Hero Ivern', 'Dark Loom', 'Tide Huntress', 'The Corruptor'];
 
 /**
  * The default strategic bot — a SAFE SCALER tuned for the escalating 8-rung ladder
@@ -1461,7 +1461,7 @@ function canRestoreBarrierViaEconomy(player: BotPlayer): boolean {
 function hasArcaneSource(player: BotPlayer): boolean {
 	if (player.attackDice.some((d) => d.tier === 'arcane')) return true;
 	const c = awakenedClassCounts(player);
-	return (c['Tide Huntress'] ?? 0) > 0 || (c['Nhal'] ?? 0) > 0;
+	return (c['Tide Huntress'] ?? 0) > 0 || (c['The Corruptor'] ?? 0) > 0;
 }
 
 /** Climb-compressors the bot fishes the Abyss for: mitigation, attack-first,
@@ -1469,11 +1469,11 @@ function hasArcaneSource(player: BotPlayer): boolean {
 function hasClimbCompressor(player: BotPlayer): boolean {
 	const c = awakenedClassCounts(player);
 	return (
-		(c['Tide Warden'] ?? 0) > 0 ||
-		(c['Caldera'] ?? 0) > 0 ||
-		(c['Twin Flame Keeper'] ?? 0) > 0 ||
+		(c['Shorekeeper'] ?? 0) > 0 ||
+		(c['Caldera, the Fire Queen'] ?? 0) > 0 ||
+		(c['Raged Berserker'] ?? 0) > 0 ||
 		(c['Mountain Monk'] ?? 0) > 0 ||
-		(c['Storm King'] ?? 0) > 0 ||
+		(c['Zac, the Storm King'] ?? 0) > 0 ||
 		(c['Guardian'] ?? 0) > 0 ||
 		(c['Root Druid'] ?? 0) > 0
 	);
@@ -1560,13 +1560,13 @@ function classNeedValue(
 			// 8-rung ladder in roughly half the Abyss visits. One is plenty; barrier can't usually
 			// fuel more than two fights between heals anyway. A top recruit (cheap, cost-1 Hero).
 			return c < 1 ? 9 : 0;
-		case 'Dawnborn':
+		case 'Star Traveler':
 			// ACTION ECONOMY: +1 of EVERY location interaction per round → ~doubles build throughput
 			// (rest/cultivate/summon twice per visit). The single biggest build-compressor; worth the
 			// Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
 			return c < 1 ? 9 : 0;
-		case 'Tide Warden':
-		case 'Caldera':
+		case 'Shorekeeper':
+		case 'Caldera, the Fire Queen':
 		case 'Mountain Monk':
 		case 'Guardian':
 			// CLIMB-COMPRESSORS — scalable/fixed combat mitigation.
@@ -1576,7 +1576,7 @@ function classNeedValue(
 			// fished copy usually strands FACE-DOWN (un-awakable) and blocks re-fishing. Value moderate:
 			// kept if drawn alongside nothing better, never fished-for as a primary plan.
 			return c < 1 ? 5 : 1;
-		case 'Twin Flame Keeper':
+		case 'Raged Berserker':
 			// November 2026: may discard attack dice before the roll for +2 damage each. Bots do
 			// not resolve the choice card (they discard nothing), so this weight is not re-tuned.
 			return c < 1 ? 5 : 1;
@@ -1584,11 +1584,11 @@ function classNeedValue(
 			// +4 combat initiative and wins initiative ties (November 2026). The weight below was tuned
 			// for the old max-barrier restore text and is not re-tuned yet.
 			return needMaxBarrier ? (c < 1 ? 8 : 1) : 2;
-		case 'Storm King':
+		case 'Zac, the Storm King':
 			return c < 1 ? 8 : 1;
 		case 'Root Druid':
 			return needDice || needMaxBarrier ? (c < 1 ? 7 : 2) : 1;
-		case 'Hollowbloom':
+		case 'Florality, the Forest Queen':
 			return c < 1 ? 7 : 2;
 		case 'Aureate Mage':
 			// BUILD-COMPRESSOR: trade a Rune → Enchanted die in the Awakening Phase — dice straight from

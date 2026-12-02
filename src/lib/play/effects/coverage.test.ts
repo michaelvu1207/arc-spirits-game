@@ -172,7 +172,7 @@ const ALL_CLASS_NAMES = CATALOG_CLASSES.map((c) => c.name);
  * stays declarative and is NOT listed here.)
  */
 const ENGINE_HANDLED_CLASSES = new Set<string>([
-	'Hollowbloom',
+	'Florality, the Forest Queen',
 	'Cursed Spirit',
 	'Aurelion',
 	'Rune Smith',
@@ -181,9 +181,9 @@ const ENGINE_HANDLED_CLASSES = new Set<string>([
 	'Traveling Trader', // matMatch.spendableMats — every rune pays as a wild rune
 	'Jungle Girl', // actions.gainAttackDice — +1 Exalted die per gain
 	'Root Druid', // actions.gainAttackDice — +1 Exalted die per Exalted die gained (Nov 12)
-	'Cocky Fighter', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
+	'Fire Assassin', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
 	'Moon Cultist', // types.setCorruptionDiscardObligation — 1 fewer sacrifice
-	'Veiled Acolyte', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
+	'Fallen Princess', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
 	// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 	'Yak Herder',
 	// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).

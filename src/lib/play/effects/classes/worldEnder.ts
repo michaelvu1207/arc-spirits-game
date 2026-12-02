@@ -24,8 +24,8 @@ export const ability: ClassAbility[] = [
 			const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
 			if (slot == null) return;
 			const queen = ctx.player.spirits.find((s) => s.slotIndex === slot);
-			if (!queen || (queen.classes?.['Vespera'] ?? 0) <= 0) return;
-			ctx.log.push(`Vespera: ${queen.name} awakened — every player must turn one awakened spirit face-down.`);
+			if (!queen || (queen.classes?.['Overseer'] ?? 0) <= 0) return;
+			ctx.log.push(`Overseer: ${queen.name} awakened — every player must turn one awakened spirit face-down.`);
 			for (const seat of ctx.state.activeSeats) {
 				const target = ctx.state.players[seat];
 				if (!target) continue;
@@ -38,7 +38,7 @@ export const ability: ClassAbility[] = [
 					id: nextId(ctx.state.rng, 'dec'),
 					source: 'class',
 					kind: QUEEN_UNAWAKEN_KIND,
-					prompt: `Vespera (${queen.name} awakened): you must turn one of your awakened spirits face-down. It stops counting for its classes until you awaken it again.`,
+					prompt: `Overseer (${queen.name} awakened): you must turn one of your awakened spirits face-down. It stops counting for its classes until you awaken it again.`,
 					options: choices.map((s) => ({ id: `slot:${s.slotIndex}`, label: `Turn ${s.name} (slot ${s.slotIndex}) face-down` })),
 					expiryOptionId: `slot:${fallback.slotIndex}`
 				});
@@ -54,10 +54,10 @@ export const decisions: ClassDecisions = {
 		const slot = Number(optionId.replace(/^slot:/, ''));
 		const spirit = ctx.player.spirits.find((s) => s.slotIndex === slot && !s.isFaceDown);
 		if (!spirit) {
-			ctx.log.push('Vespera: that spirit is not awake.');
+			ctx.log.push('Overseer: that spirit is not awake.');
 			return;
 		}
 		spirit.isFaceDown = true;
-		ctx.log.push(`Vespera: ${spirit.name} was turned face-down.`);
+		ctx.log.push(`Overseer: ${spirit.name} was turned face-down.`);
 	}
 };
