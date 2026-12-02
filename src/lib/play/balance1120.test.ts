@@ -337,7 +337,7 @@ describe('Raged Berserker: 1 damage for each die it discards (Michael, 2026-11-2
 		expect(16 - fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(8);
 	});
 	it('the class text, the decision card and its log line name the number', () => {
-		expect(classText('Raged Berserker', 1)).toBe('In [Combat], before rolling, you may discard attack dice for +1 damage each.');
+		expect(classText('Raged Berserker', 1)).toBe('Before rolling in [Combat], you may discard attack dice for +1 damage each.');
 		const p = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic') });
 		const state = makeState(p), log: string[] = [];
 		sentinelAbility[0].run!({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never);

@@ -16,7 +16,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], take half damage from monsters and from more initiative."
+            "description": "Take half damage from monsters and from more initiative."
           }
         ]
       }
@@ -145,7 +145,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], +1 damage per Spirit Augment on your spirits."
+            "description": "+1 damage per Spirit Augment on your spirits."
           }
         ]
       }
@@ -209,7 +209,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], when you overkill, gain 1 Max Barrier."
+            "description": "When you overkill, gain 1 Max Barrier."
           }
         ]
       }
@@ -273,7 +273,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], take 1 less damage per Water spirit."
+            "description": "Take 1 less damage per Water spirit."
           }
         ]
       }
@@ -476,7 +476,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Location] phase, you may do each location interaction twice."
+            "description": "You may do each location interaction twice."
           }
         ]
       }
@@ -688,7 +688,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], +6 damage. Take 6 less damage."
+            "description": "+6 damage. Take 6 less damage."
           }
         ]
       }
@@ -720,7 +720,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], before rolling, you may discard attack dice for +1 damage each."
+            "description": "Before rolling in [Combat], you may discard attack dice for +1 damage each."
           }
         ]
       }
@@ -851,7 +851,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], take 2 less damage while not Evil with no Cursed Spirits."
+            "description": "Take 2 less damage while not Evil with no Cursed Spirits."
           }
         ]
       }
@@ -1149,7 +1149,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], take 3 less damage per unique Relic. When I awaken, gain 1 Relic."
+            "description": "Take 3 less damage per unique Relic. When I awaken, gain 1 Relic."
           }
         ]
       }
@@ -1294,7 +1294,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], when you defeat a monster, gain 1 Power."
+            "description": "When you defeat a monster, gain 1 Power."
           }
         ]
       }
@@ -1326,7 +1326,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, gain 5 VP.",
+            "description": "When you Cultivate with 6 awakened Forest spirits, gain 4 VP.",
             "description_translations": {
               "de": "Erhalte 1 Arkaner Angriff für je 2 Arkane Tropfen, die du hast.",
               "es": "Obtén 1 Ataque Arcano por cada 2 Gotas Arcanas que tengas.",
@@ -1380,7 +1380,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], +5 damage if you used a Power. When you defeat a side, gain 1 Power."
+            "description": "+5 damage in a round you use a Power. When you defeat a side, gain 1 Power."
           }
         ]
       }
@@ -1408,7 +1408,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Navigation], when you enter a region, gain 1 Rune of that region."
+            "description": "When you enter a region, gain 1 Rune of that region."
           }
         ]
       }
@@ -1464,7 +1464,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], if attacked by a monster or an Evil player, gain 1 initiative."
+            "description": "If attacked in [Combat] by a monster or an Evil player, gain 1 initiative."
           }
         ]
       }
@@ -1548,7 +1548,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], when you defeat a monster, gain 1 battle action (once a round)."
+            "description": "When you defeat a monster, gain 1 battle action (once a round)."
           }
         ]
       }
@@ -1576,7 +1576,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Navigation], when you enter a new location, gain 2 Basic Attack Dice (not where you were last round)."
+            "description": "When you enter a new location, gain 2 Basic Attack Dice (not where you were last round)."
           }
         ]
       }
@@ -1604,7 +1604,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], +5 damage. When you defeat a side, discard this spirit."
+            "description": "+5 damage. When you defeat a side, discard this spirit."
           }
         ]
       }
@@ -1632,7 +1632,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat] against monsters, +4 damage."
+            "description": "+4 damage against monsters."
           }
         ]
       }
@@ -1660,7 +1660,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Navigation], when you enter Mountain, restore 3 Barrier or gain 3 Max Barrier, 3 Basic Attack Dice or 1 Spirit Augment."
+            "description": "When you enter Mountain, restore 3 Barrier or gain 3 Max Barrier, 3 Basic Attack Dice or 1 Spirit Augment."
           }
         ]
       }
@@ -1688,7 +1688,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], reroll each attack dice showing 0 (once)."
+            "description": "Reroll each attack dice showing 0, once per [Combat]."
           }
         ]
       }
@@ -1716,7 +1716,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], +4 damage while another player is here."
+            "description": "+4 damage while another player is here."
           }
         ]
       }
@@ -1801,7 +1801,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], when you corrupt, sacrifice no spirits."
+            "description": "When you corrupt, sacrifice no spirits."
           }
         ]
       }
@@ -1830,7 +1830,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], when you damage a player, take that much less damage."
+            "description": "When you damage a player in [Combat], take that much less damage."
           }
         ]
       }
@@ -1859,7 +1859,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], take 5 less damage while at full Barrier."
+            "description": "Take 5 less damage while at full Barrier."
           }
         ]
       }

@@ -307,11 +307,11 @@ describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
 		'Aureate Mage': "When I awaken, gain 3 Arcane Attack Dice.",
 		'Sun Chorus': 'When any spirit awakens, restore all your Barrier and gain 2 Max Barrier.',
-		'Dawn Knight': 'In [Combat], take 5 less damage while at full Barrier.',
-		'Star Traveler': 'In the [Location] phase, you may do each location interaction twice.',
+		'Dawn Knight': 'Take 5 less damage while at full Barrier.',
+		'Star Traveler': 'You may do each location interaction twice.',
 		'Sunflower Maiden': 'Each [Awakening] phase, if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		'Solar Guardian': "In [Combat], take 3 less damage per unique Relic. When I awaken, gain 1 Relic.",
-		'Elk Guardian': "In [Combat], take half damage from monsters and from more initiative."
+		'Solar Guardian': "Take 3 less damage per unique Relic. When I awaken, gain 1 Relic.",
+		'Elk Guardian': "Take half damage from monsters and from more initiative."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);
