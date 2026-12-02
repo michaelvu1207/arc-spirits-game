@@ -5,7 +5,7 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'thorn-ward',
 		name: 'Thorn Ward',
-		text: 'If another player enters your location this round, you may deal 1 damage to all opponents there. Gain 1 VP for each opponent damaged.'
+		text: 'If another player is at your location at the reveal, you may deal 1 damage to each other player there. Gain 1 VP for each player damaged.'
 	},
 	{
 		id: 'ember-charge',
@@ -15,12 +15,12 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'stone-shelter',
 		name: 'Stone Shelter',
-		text: 'If another player enters your location this round, you may steal 1 Rune from them. They choose the Rune.'
+		text: 'If another player is at your location at the reveal, you may steal 1 Rune from each other player there. They choose the Rune.'
 	},
 	{
 		id: 'tidal-tempo',
 		name: 'Tidal Tempo',
-		text: 'If another player enters your location this round, you may resolve each Location action one additional time.'
+		text: 'If another player is at your location at the reveal, you may use each location action one more time this round.'
 	},
 	{
 		id: 'shared-current',
@@ -75,12 +75,12 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'battle-fury',
 		name: 'Battle Fury',
-		text: 'If you engage in battle this turn, you may gain 2 Arcane Attack Dice for that battle.'
+		text: 'If you fight this round, you may roll 2 extra Arcane Attack Dice in that fight.'
 	},
 	{
 		id: 'battle-guard',
 		name: 'Battle Guard',
-		text: 'If you engage in battle this turn, you may reduce incoming damage by 4 for that battle.'
+		text: 'If you fight this round, you may take 4 less damage in that fight.'
 	},
 	{
 		id: 'battle-reward',
@@ -110,7 +110,7 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'mountains-wealth',
 		name: 'Mountain’s Wealth',
-		text: 'If you travel to the Mountain region this turn, you may gain 2 Runes of your choice.'
+		text: 'If you go to the Mountain Region, you may gain 2 Runes of your choice at the reveal.'
 	}
 ] as const;
 
@@ -130,26 +130,26 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'unbroken-assault-2',
 		group: 'general',
 		name: 'Unbroken Assault',
-		text: 'If you battle this round and do not defeat the monster (or corrupt a player), after that battle you may gain 4 Max Barrier and restore 4 Barrier.'
+		text: 'If you fight this round and your side does not defeat the opponent’s side, after that fight you may gain 4 Max Barrier and restore 4 Barrier.'
 	},
 	{
 		id: 'duelists-prize-2',
 		group: 'general',
 		name: 'Duelist’s Prize',
-		text: 'If you battle this round and do not defeat the monster (or corrupt a player), gain 2 VP after that battle.'
+		text: 'If you fight this round and your side does not defeat the opponent’s side, gain 2 VP after that fight.'
 	},
 	{
 		id: 'ember-charge-2',
 		group: 'general',
 		name: 'Ember Charge',
-		text: 'When destinations are revealed (before any battle), restore 5 Barrier.'
+		text: 'At the reveal, restore 5 Barrier.'
 	},
 	{ id: 'mountains-wealth', group: 'general' },
 	{
 		id: 'watchful-eye-2',
 		group: 'general',
 		name: 'Watchful Eye',
-		text: 'When destinations are revealed, gain 1 Rune of your choice. Then you may change 1 Rune you hold into a Rune of your choice.'
+		text: 'At the reveal, gain 1 Rune of your choice. Then you may change 1 of your Runes into a Rune of your choice.'
 	},
 	{ id: 'thorn-ward', group: 'general' },
 	{ id: 'tidal-tempo', group: 'general' },
@@ -158,68 +158,68 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'underdogs-oath',
 		group: 'general',
 		name: 'Underdog’s Oath',
-		text: 'When destinations are revealed, gain 1 VP for each player who has more VP than you.'
+		text: 'At the reveal, gain 1 VP for each player who has more VP than you.'
 	},
 	// ── Niche ──────────────────────────────────────────────────────────────────────────
 	{
 		id: 'cinder-awakening-2',
 		group: 'niche',
 		name: 'Cinder Awakening',
-		text: 'If you travel to the Fire Region this round, you may awaken 1 of your face-down Spirits whose awakening cost is Runes, without paying it.'
+		text: 'If you go to the Fire Region, at the reveal you may awaken 1 of your face-down spirits that awakens by paying Runes, without paying.'
 	},
 	{
 		id: 'forest-bounty-2',
 		group: 'niche',
 		name: 'Forest Bounty',
-		text: 'If you travel to the Forest Region this round, gain 2 Spirit Augments of your choice.'
+		text: 'If you go to the Forest Region, gain 2 Spirit Augments of your choice at the reveal.'
 	},
 	{
 		id: 'mountain-bastion-2',
 		group: 'niche',
 		name: 'Mountain Bastion',
-		text: 'If you travel to the Mountain Region this round, gain 3 Max Barrier and restore all your Barrier.'
+		text: 'If you go to the Mountain Region, at the reveal gain 3 Max Barrier and restore all your Barrier.'
 	},
 	{
 		id: 'tidal-calling',
 		group: 'niche',
 		name: 'Tidal Calling',
-		text: 'If you travel to the Water Region this round, your Spirit World Summons draw 8 instead of 4 (you still summon up to 2).'
+		text: 'When you make a Spirit World Summon in the Water Region this round, draw 8 instead of 4. You still summon up to 2.'
 	},
 	{
 		id: 'abyssal-execution-2',
 		group: 'niche',
 		name: 'Abyssal Execution',
-		text: 'If you travel to the Arcane Abyss this round, you may defeat a monster card in your hand that is at half its Barrier or less, without battling it. This is your battle for the round.'
+		text: 'If you go to the Arcane Abyss, at the reveal you may defeat a monster card in your hand that is at half its Barrier or less, without a fight. This uses a battle action.'
 	},
 	{
 		id: 'sudden-strike',
 		group: 'niche',
 		name: 'Sudden Strike',
-		text: 'In your battles this round, you strike first.'
+		text: 'In your fights this round, your side has at least 1 initiative.'
 	},
 	{
 		id: 'tempered-dice',
 		group: 'niche',
 		name: 'Tempered Dice',
-		text: 'When destinations are revealed, upgrade your Attack Dice 5 times. Each upgrade moves your lowest basic or enchanted die up one tier (basic → enchanted → exalted).'
+		text: 'At the reveal, upgrade your weakest attack dice 5 times. An upgrade turns Basic into Enchanted, or Enchanted into Exalted.'
 	},
 	{
 		id: 'soul-ward',
 		group: 'niche',
 		name: 'Soul Ward',
-		text: 'The first time you are Corrupted this round, you sacrifice no Spirits for it.'
+		text: 'The first time you are corrupted this round, sacrifice no spirits for it.'
 	},
 	{
 		id: 'abyssal-reckoning-2',
 		group: 'niche',
 		name: 'Abyssal Reckoning',
-		text: 'When destinations are revealed, gain VP for your status: Tainted 1, Corrupt 2, Fallen 4.'
+		text: 'At the reveal, gain VP for your status: Tainted 1, Corrupt 2, Fallen 4.'
 	},
 	{
 		id: 'twin-rhythm',
 		group: 'niche',
 		name: 'Twin Rhythm',
-		text: 'When destinations are revealed, you may Rest once and Cultivate once, wherever you are.'
+		text: 'At the reveal, you may Rest once and Cultivate once, wherever you are.'
 	}
 ] as const;
 
@@ -270,7 +270,7 @@ export function navigationPowerPool(
 }
 
 /** Sudden Strike in the wording of the rules: it makes a side with 0 initiative have 1 (never "strike first"). */
-const SUDDEN_STRIKE_DIE_TEXT = 'In your battles this round, your side has at least 1 initiative.';
+const SUDDEN_STRIKE_DIE_TEXT = 'In your fights this round, your side has at least 1 initiative.';
 const initiativeDieWording = (power: NavigationPowerDef): NavigationPowerDef =>
 	power.id === 'sudden-strike' ? { ...power, text: SUDDEN_STRIKE_DIE_TEXT } : power;
 /** Abyssal Execution uses a battle action (Michael, 2026-11-27: "worded as using a battle action"). */
