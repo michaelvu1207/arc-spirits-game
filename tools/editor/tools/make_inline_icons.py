@@ -37,8 +37,7 @@ RUNES = {'fire_rune': 'Fire Rune.png', 'forest_rune': 'Plant Rune.png', 'mountai
 
 # The icons of the location actions, as printed on the Spirit World locations (icon_pool.json: icon_guide_name "Cultivate" = activate,
 # "Rest" = rare_search_artifact). They stand in the trigger label of a location action (text_labels.json "icons").
-LOCATIONS = {'cultivate': 'activate.png', 'rest': 'rare_search_artifact.png',
-             'spirit_world_summon': 'spirit_world_summon.png', 'arcane_abyss_summon': 'abyss_sealed_summon.png'}   # the two Summon labels (Michael, 1 December 2026)
+LOCATIONS = {}   # 2 December 2026: train, cultivate, rest and the two Summon icons are the final flat set, copied in by hand (256 px); they are not remade from icon_pool
 
 if __name__ == '__main__':
     import cairosvg

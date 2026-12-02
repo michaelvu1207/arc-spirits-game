@@ -1,21 +1,86 @@
 {
- "_about": "Words of the class text that the printed hex shows as an icon (hex_generate.py). Each rule: a regular expression (case-insensitive, whole words) and the icon file in inline_icons/. A rule may have a third element, the replacement text (\\1 = the first group of the expression, {name} = an icon); without it the whole match becomes the icon. The first rule that matches wins, so longer phrases come first. A text may also name an icon directly: {augment}. Remake the icons with make_inline_icons.py. Michael, 1 December 2026. One icon for Barrier (Michael, 1 December 2026: \"There should only be one barrier icon\"): the words carry the action, \"restore 3 [barrier]\", \"gain 3 Max [barrier]\", \"flip 2 [barrier]\".",
+ "_about": "Words of the class text that the printed hex shows as an icon (hex_generate.py). Each rule: a regular expression (case-insensitive, whole words) and the icon file in inline_icons/. A rule may have a third element, the replacement text (\\1 = the first group of the expression, {name} = an icon); without it the whole match becomes the icon. The first rule that matches wins, so longer phrases come first. A text may also name an icon directly: {augment}. Remake the icons with make_inline_icons.py. Michael, 1 December 2026. One icon for Barrier (Michael, 1 December 2026: \"There should only be one barrier icon\"): the words carry the action, \"restore 3 [barrier]\", \"gain 3 Max [barrier]\", \"flip 2 [barrier]\". Location actions (Michael, 2 December 2026: \"replace the location actions like Train with the Train icon\"): Train, Cultivate, Rest, Spirit World Summon and Arcane Abyss Summon print as their flat location icon (the files come from the final flat set, location-icons-v3).",
  "size": 1.15,
  "rules": [
-  ["Spirit Augments?", "augment"],
-  ["Basic Attack Dic?e|Basic Attack", "basic_die"],
-  ["Arcane Attack Dic?e|Arcane Attack", "arcane_die"],
-  ["Exalted Attack Dic?e|Exalted Attack", "exalted_die"],
-  ["Enchanted Attack Dic?e|Enchanted Attack", "enchanted_die"],
-  ["Initiative Di(?:e|ce)", "initiative_die"],
-  ["Barriers?", "barrier"],
-  ["Any basic Runes?", "any_rune"],
-  ["Fire Runes?", "fire_rune"],
-  ["(?:Forest|Plant) Runes?", "forest_rune"],
-  ["Mountain Runes?", "mountain_rune"],
-  ["Water Runes?", "water_rune"],
-  ["Sun Runes?", "sun_rune"],
-  ["Moon Runes?", "moon_rune"],
-  ["VP", "vp"]
+  [
+   "Spirit World Summons?",
+   "spirit_world_summon"
+  ],
+  [
+   "Arcane Abyss Summons?",
+   "arcane_abyss_summon"
+  ],
+  [
+   "Train",
+   "train"
+  ],
+  [
+   "Cultivate",
+   "cultivate"
+  ],
+  [
+   "Rest",
+   "rest"
+  ],
+  [
+   "Spirit Augments?",
+   "augment"
+  ],
+  [
+   "Basic Attack Dic?e|Basic Attack",
+   "basic_die"
+  ],
+  [
+   "Arcane Attack Dic?e|Arcane Attack",
+   "arcane_die"
+  ],
+  [
+   "Exalted Attack Dic?e|Exalted Attack",
+   "exalted_die"
+  ],
+  [
+   "Enchanted Attack Dic?e|Enchanted Attack",
+   "enchanted_die"
+  ],
+  [
+   "Initiative Di(?:e|ce)",
+   "initiative_die"
+  ],
+  [
+   "Barriers?",
+   "barrier"
+  ],
+  [
+   "Any basic Runes?",
+   "any_rune"
+  ],
+  [
+   "Fire Runes?",
+   "fire_rune"
+  ],
+  [
+   "(?:Forest|Plant) Runes?",
+   "forest_rune"
+  ],
+  [
+   "Mountain Runes?",
+   "mountain_rune"
+  ],
+  [
+   "Water Runes?",
+   "water_rune"
+  ],
+  [
+   "Sun Runes?",
+   "sun_rune"
+  ],
+  [
+   "Moon Runes?",
+   "moon_rune"
+  ],
+  [
+   "VP",
+   "vp"
+  ]
  ]
 }
