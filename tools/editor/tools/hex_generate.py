@@ -251,6 +251,7 @@ def inline_segments(word):
 # ---------------------------------------------------------------- trigger labels, conditions and limits in the class text
 # A class text is a list of abilities "Trigger: effect." (text_labels.json). The trigger is drawn as a slanted label at
 # the start of its own line; "if ...," is drawn bold (a condition) and "(...)" dimmed (a limit or a reminder).
+ORPHAN_SHARE = 0.30          # a last line narrower than this share of its room is an orphan (class_lines)
 LABELS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'text_labels.json')))
 LABEL_RX = re.compile(r"(?:^|(?<=[.!] ))([A-Z][A-Za-z0-9 ,'\u2019+-]{1,40}?):\s+")
 STYLE_RX = re.compile(r"(\([^)]*\)[.,;]?|\b[Ii]f [^,.:]+,)")
@@ -407,6 +408,19 @@ def class_lines(kit, desc, size, y0, edges, max_lines=None):
             if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
             else: break
         lines.append((left, y, cur)); y += lh
+    # No orphan on the last line (2 December 2026: "never leave a lone icon, or an icon plus punctuation, or a single
+    # short word on the last line"): words move down from the line above until the last line is no longer an icon
+    # alone or a short stub, as long as they fit there and the line above keeps two words.
+    def width(ws): return sum(wlen(w) for w in ws) + space * max(0, len(ws) - 1)
+    def icon_only(w): return not w.get('label') and not any(k == 't' and re.search(r'\w', t) for k, t in w['seg'])
+    for _ in range(3):
+        if len(lines) < 2: break
+        (pl, py, prev), (ll, ly, last) = lines[-2], lines[-1]
+        l0, r0 = edges(ly + lh); room = r0 - l0
+        orphan = all(icon_only(w) for w in last) or width(last) < ORPHAN_SHARE * room
+        if not orphan or len(prev) < 3 or last[0].get('brk'): break
+        if width([prev[-1]] + last) > room: break
+        last.insert(0, prev.pop())
     return lines, lh
 
 def draw_class_lines(cv, kit, lines, size, fill, dx=0, dy=0):
