@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { applyDeadlineAdvance, applyGameCommand } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
 import { slotSatisfies } from '../locationInteractions';
+import { WILDCARD_MAT_IDS } from '../awakenConditions';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from '../types';
 import { BudgetGuard } from './budget';
 import { loadCatalogSpec, loadFrozenCatalog } from './catalog';
@@ -110,15 +111,18 @@ describe('destination preview (navigation)', () => {
 		// Only a payment failure lists what pays the cost.
 		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).not.toMatch(/that pays it/);
 		state.players.Red!.powerInventory = ['battle-guard'];
+		// Red's mat (Myrtle) is Forest: the starting rune is a Forest Rune.
 		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
-			/possible; effect now: pay Any Rune/
+			/possible; effect now: pay Forest Rune/
 		);
 	});
 
-	it('the starting Any Rune pays "Any basic rune"; without a rune the reason and holdings show', () => {
+	it('the starting rune (the mat\'s own) pays "Any basic rune"; without a rune the reason and holdings show', () => {
 		const state = newGame();
+		// Red's mat (Myrtle) is Forest: it starts with a Forest Rune (no wild Any Rune since 2 December 2026).
+		expect(state.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
 		expect(rowAt(facts(state).facts!, 'Forest Region', 2)).toMatch(
-			/possible; effect now: pay Any Rune/
+			/possible; effect now: pay Forest Rune/
 		);
 		for (const m of state.players.Red!.mats) m.hasRune = false;
 		expect(rowAt(facts(state).facts!, 'Forest Region', 2)).toMatch(
@@ -253,11 +257,13 @@ describe('rules brief statements checked against the engine', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain('"Any basic rune" costs are paid with one basic rune');
 		const req = { match: 'anyBasic' } as never;
-		const anyRune = newGame().players.Red!.mats.find(
-			(m) => m.hasRune && /any rune/i.test(m.name ?? '')
-		);
-		expect(anyRune).toBeTruthy();
-		expect(slotSatisfies(anyRune!, req)).toBe(true);
+		// Nobody starts with the wild Any Rune any more (2 December 2026): the starting rune is the
+		// mat's own (Red's Myrtle: Forest). One still held from an older game pays the cost.
+		const startRune = newGame().players.Red!.mats.find((m) => m.hasRune);
+		expect(startRune?.name).toBe('Forest Rune');
+		expect(slotSatisfies(startRune!, req)).toBe(true);
+		const anyRune = { slotIndex: 1, hasRune: true, id: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', type: 'rune' } as never;
+		expect(slotSatisfies(anyRune, req)).toBe(true);
 		expect(
 			slotSatisfies(
 				{ hasRune: true, type: 'rune', originId: 'o', name: 'Mountain Rune' } as never,

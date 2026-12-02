@@ -21,9 +21,9 @@ const ORIGINS = ['Forest Region', 'Fire Region', 'Mountain Region', 'Water Regio
 const RUNES = originRuneOptions();
 const CATALOG: PlayCatalog = {
 	guardians: [
-		{ id: 'g-red', name: 'Red Guard', originId: null },
-		{ id: 'g-blue', name: 'Blue Guard', originId: null },
-		{ id: 'g-orange', name: 'Orange Guard', originId: null }
+		{ id: 'g-red', name: 'Red Guard', originId: '178449e9-cc6b-45ab-8522-5183fe1d9307' /* Fire */ },
+		{ id: 'g-blue', name: 'Blue Guard', originId: '294cee31-a7ac-4292-9b61-d4293c05c146' /* Water */ },
+		{ id: 'g-orange', name: 'Orange Guard', originId: 'ad555f03-9b89-4a71-a47c-464fd67d2c05' /* Forest */ }
 	],
 	classes: SPIRIT_AUGMENT_CLASSES.map((name, i) => ({
 		id: `class-${i}`,

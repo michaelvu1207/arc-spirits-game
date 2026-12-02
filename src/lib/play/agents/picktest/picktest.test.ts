@@ -18,7 +18,7 @@ import { MemorySink, type TranscriptRecord } from '../transcript';
 import { extractSummonPoints, snapshotsAt, type SummonPoint } from './extract';
 import { prepareTest, recordedEvents, recordedPhaseIndex } from './request';
 import { stratifiedSample, wilson } from './stats';
-import { classify, desireStats, fitOf, parseDesire, type Offer } from './desire';
+import { classGrows, classify, desireStats, fitOf, parseDesire, type Offer } from './desire';
 
 const catalog: PlayCatalog = loadFrozenCatalog();
 
@@ -138,15 +138,18 @@ describe('pick test', () => {
 	});
 
 	it('marks fit by shared class or origin on the board', () => {
-		const p = points[0];
+		// The first summon point offering a spirit with a class that a second copy grows (the recorded
+		// game decides which spirits are offered, so the first offered spirit may have none).
+		const pick = points
+			.flatMap((point) => point.offered.map((offered) => ({ point, spirit: catalog.spirits.find((s) => s.id === offered)! })))
+			.map(({ point, spirit }) => ({ p: point, id: spirit.id, cls: Object.keys(spirit.classes).find((c) => classGrows(catalog, c, 1)) }))
+			.find((o) => o.cls);
+		expect(pick).toBeTruthy();
+		const { p, id, cls } = pick! as { p: SummonPoint; id: string; cls: string };
 		const snap = snapshotsAt(records, catalog, new Set([p.line])).get(p.line)!;
 		const board = snap.state.players[p.seat]!.spirits;
-		const id = p.offered[0];
-		const spirit = catalog.spirits.find((s) => s.id === id)!;
-		const cls = Object.keys(spirit.classes)[0];
 		const state = structuredClone(snap.state);
 		state.players[p.seat]!.spirits = [];
-		if (!cls) return;
 		expect(fitOf(state, p.seat, id, catalog).why.some((w) => w.startsWith('class:'))).toBe(false);
 		state.players[p.seat]!.spirits = [{ ...(board[0] ?? { slotIndex: 1, id: 'x', name: 'x', cost: 1, origins: {}, isFaceDown: false }), classes: { [cls]: 1 } }];
 		expect(fitOf(state, p.seat, id, catalog)).toMatchObject({ fits: true });

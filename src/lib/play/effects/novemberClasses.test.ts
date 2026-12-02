@@ -19,6 +19,7 @@ import {
 	takeDamage
 } from '../combat';
 import { WILDCARD_MAT_IDS } from '../awakenConditions';
+import { enterBenefits } from '../phases';
 import { upgradeRelicRuneSlots } from '../baseRunes';
 import { addGainedRune } from '../runtime';
 import { autoPickCostSlots, matchRewardCost, type CostRequirement } from '../locationInteractions';
@@ -178,18 +179,45 @@ describe('Elk Guardian — "If the opponent\'s side has more initiative than you
 });
 
 describe('Ocean Princess — "In the Awakening Phase, if you are not Evil and all your spirits are awakened, gain 1 Any basic Rune."', () => {
-	it('gains 1 Any Rune (and no VP) when Good and every spirit is awake', () => {
-		const { player } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
+	// 2 December 2026: "question mark means rune of your choice. there should not be a physical any
+	// rune piece" — the Princess offers a card (Fire, Forest, Mountain, Water) instead of a wild rune.
+	const RUNE_IDS = { Fire: '480cd5f7-adea-481d-8ea9-aad776599d7b', Forest: '34b2a963-f8c6-4fc0-8272-ddc50b0036a8', Mountain: '356f3ad2-4cac-4b69-a3cc-7559f8891d8e', Water: '5eba8681-16b8-4563-b017-22c80a84b35b' };
+	it('offers 1 rune of your choice (and no VP, no wild rune) when Good and every spirit is awake', () => {
+		const { player, state } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
 		expect(player.victoryPoints).toBe(0);
-		expect(player.mats).toHaveLength(1);
-		expect(player.mats[0]).toMatchObject({ id: WILDCARD_MAT_IDS.anyRune, type: 'rune', hasRune: true });
+		expect(player.mats).toHaveLength(0);
+		expect(player.pendingDecisions).toHaveLength(1);
+		const card = player.pendingDecisions[0];
+		expect(card).toMatchObject({ kind: 'runeOfChoice', sourceLabel: 'Ocean Princess', expiresAt: 'benefits', expiryOptionId: RUNE_IDS.Fire });
+		expect(card.options.map((o) => [o.id, o.label])).toEqual(Object.entries(RUNE_IDS).map(([name, id]) => [id, `${name} Rune`]));
+		// Answered: the chosen rune goes on the board.
+		const ctx = buildEffectContext({ state, seat: 'Red' as SeatColor, player, trigger: 'awakeningPhase', log: [], traitCount: 0 });
+		DECISION_RESOLVERS.runeOfChoice(ctx, RUNE_IDS.Water);
+		expect(player.mats).toEqual([
+			expect.objectContaining({ id: RUNE_IDS.Water, name: 'Water Rune', type: 'rune', hasRune: true })
+		]);
+		expect(player.mats.some((m) => m.id === WILDCARD_MAT_IDS.anyRune)).toBe(false);
+	});
+	it('an open card is not offered twice', () => {
+		const { player, state } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
+		applyTrigger(state, 'Red', 'awakeningPhase', []);
+		expect(player.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
+	});
+	it('unanswered, the card gives its first rune (Fire) at the next Benefits step', () => {
+		const { player, state } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
+		Object.assign(state, { status: 'active', phase: 'location', round: 1, combats: [] });
+		enterBenefits(state);
+		expect(player.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Fire Rune']);
+		// …and this round's Awakening Phase offers a fresh card (the Princess is still Good and awake).
+		expect(player.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
 	});
 	it('gains nothing while Evil, or with a face-down spirit', () => {
-		expect(fire({ 'Ocean Princess': 1 }, 'awakeningPhase', { player: { statusLevel: 3 } }).player.mats).toHaveLength(0);
+		const evil = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', { player: { statusLevel: 3 } }).player;
+		expect([evil.mats.length, evil.pendingDecisions.length]).toEqual([0, 0]);
 		const faceDown = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', {
 			player: { spirits: [spirit(1, { 'Ocean Princess': 1 }), spirit(2, {}, { faceDown: true })] }
 		});
-		expect(faceDown.player.mats).toHaveLength(0);
+		expect([faceDown.player.mats.length, faceDown.player.pendingDecisions.length]).toEqual([0, 0]);
 	});
 });
 

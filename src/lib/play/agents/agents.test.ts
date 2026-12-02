@@ -66,6 +66,14 @@ function draftPowers(state: PublicGameState): PublicGameState {
 }
 
 /** Lock destinations and reveal; returns the state in the Location phase (or later). */
+/** Answer every seat's starting "rune of your choice" card with its first rune (Fire). */
+function answerStartingRuneCards(state: PublicGameState): PublicGameState {
+	for (const seat of state.activeSeats)
+		for (const card of (state.players[seat]?.pendingDecisions ?? []).filter((d) => d.kind === 'runeOfChoice'))
+			state = apply(state, seat, { type: 'resolveDecision', decisionId: card.id, optionId: card.options[0].id });
+	return state;
+}
+
 function goTo(state: PublicGameState, where: Partial<Record<SeatColor, string>>): PublicGameState {
 	for (const seat of state.activeSeats) {
 		state = apply(state, seat, {
@@ -266,14 +274,20 @@ describe('hidden information', () => {
 		});
 		const decisions = sink.records.filter((r): r is DecisionRecord => r.type === 'decision');
 		// The second navigation decision of round 1 is taken after the other seat locked.
-		const second = decisions.filter((d) => d.round === 1 && d.kind === 'navigation')[1];
+		const navs = decisions.filter((d) => d.round === 1 && d.kind === 'navigation');
+		const second = navs[1];
 		const other = second.seat === 'Red' ? 'Blue' : 'Red';
-		const otherChoice = decisions.find(
-			(d) => d.round === 1 && d.kind === 'navigation' && d.seat === other
-		)!;
-		expect(second.prompt).toContain(`${other} locked a destination.`);
+		const otherChoice = navs[0];
+		expect(otherChoice.seat).toBe(other);
+		// The lock event reaches the second seat at its first decision after the lock: that may be
+		// another card it answers first (a mat with no rune of its own type starts with a "rune of
+		// your choice" card), so look from the lock to the second seat's navigation decision.
+		const afterLock = decisions.slice(decisions.indexOf(otherChoice) + 1, decisions.indexOf(second) + 1);
+		const seen = afterLock.filter((d) => d.seat === second.seat).map((d) => d.prompt).join('\n');
+		expect(seen).toContain(`${other} locked a destination.`);
 		const where = /Go to ([A-Za-z ]+?)( \(|$| and)/.exec(otherChoice.chosen.label)?.[1];
 		expect(where).toBeTruthy();
+		expect(seen).not.toContain(`${other} → ${where}`);
 		expect(second.prompt).not.toContain(`${other} → ${where}`);
 	}, 60_000);
 });
@@ -541,7 +555,9 @@ describe('decision points the bots skip reach the agent', () => {
 	});
 
 	it('every offered command is accepted by the reducer', () => {
-		let state = goTo(draftPowers(newGame(3, 47)), {
+		// None of the three mats (Lumina, Fjorn, Pixia) has a rune of its own type: answer their starting
+		// "rune of your choice" cards so the summon below is Red's only open choice.
+		let state = goTo(answerStartingRuneCards(draftPowers(newGame(3, 47))), {
 			Red: 'Water Region',
 			Blue: 'Fire Region',
 			Orange: 'Arcane Abyss'
@@ -569,7 +585,12 @@ describe('rules brief', () => {
 		expect(red.barrier).toBe(4);
 		expect(red.attackDice).toHaveLength(0);
 		expect(red.spirits).toHaveLength(4);
-		expect(red.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Any Rune']);
+		// The starting rune is the mat's own (2 December 2026). Red's mat (Human Avatar) has no rune of
+		// its type, so Red holds no rune and one "rune of your choice" card (Fire/Forest/Mountain/Water).
+		expect(red.mats.filter((m) => m.hasRune)).toEqual([]);
+		expect(red.pendingDecisions.map((d) => [d.kind, d.options.length])).toEqual([['runeOfChoice', 4]]);
+		// …and the brief must say so: it may not promise a wild Any Rune nobody holds.
+		expect(brief).not.toContain('one Any Rune');
 		expect(red.pendingPowerDrafts?.[0]).toHaveLength(3);
 		for (const power of ['Thorn Ward', 'Battle Fury', 'Mountain’s Wealth'])
 			expect(brief).toContain(power);

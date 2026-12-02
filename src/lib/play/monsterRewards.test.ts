@@ -58,8 +58,8 @@ const REWARD_TRACK = [VP_RAW, VP3, ABYSS_SUMMON, TEAPOT];
 
 const CATALOG: PlayCatalog = {
 	guardians: [
-		{ id: 'g-a', name: 'Red Guard', originId: 'o1' },
-		{ id: 'g-b', name: 'Blue Guard', originId: 'o2' }
+		{ id: 'g-a', name: 'Red Guard', originId: '178449e9-cc6b-45ab-8522-5183fe1d9307' /* Fire: starts with a Fire Rune */ },
+		{ id: 'g-b', name: 'Blue Guard', originId: '294cee31-a7ac-4292-9b61-d4293c05c146' /* Water: starts with a Water Rune */ }
 	],
 	mats: [],
 	classes: [],

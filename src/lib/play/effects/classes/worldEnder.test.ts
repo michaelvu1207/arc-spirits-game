@@ -134,10 +134,21 @@ describe('Princess gives a rune, not a point', () => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Ocean Princess': 1 })], ...extra });
 		const before = p.mats.length;
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
-		return [p.victoryPoints, p.mats.length - before];
+		return [p.victoryPoints, p.mats.length - before, p.pendingDecisions.filter((d) => d.kind === 'runeOfChoice').length];
 	};
-	it('1 Any Rune and no point; Evil: nothing', () => {
-		expect(phase()).toEqual([0, 1]);
-		expect(phase({ statusLevel: 3 })).toEqual([0, 0]);
+	// 2 December 2026: no wild Any Rune on the board; a card for 1 rune of the player's choice.
+	it('a rune-of-your-choice card, no rune on the board yet and no point; Evil: nothing', () => {
+		expect(phase()).toEqual([0, 0, 1]);
+		expect(phase({ statusLevel: 3 })).toEqual([0, 0, 0]);
+	});
+	it('answering the card puts the chosen rune on the board', () => {
+		const p = makePlayer({ spirits: [spirit(1, { 'Ocean Princess': 1 })] });
+		const state = makeState(p);
+		applyTrigger(state, 'Red', 'awakeningPhase', []);
+		const card = p.pendingDecisions.find((d) => d.kind === 'runeOfChoice')!;
+		const mountain = card.options.find((o) => o.label === 'Mountain Rune')!;
+		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'awakeningPhase', log: [], traitCount: 0 });
+		DECISION_RESOLVERS[card.kind](ctx, mountain.id);
+		expect(p.mats.map((m) => [m.name, m.hasRune])).toEqual([['Mountain Rune', true]]);
 	});
 });
