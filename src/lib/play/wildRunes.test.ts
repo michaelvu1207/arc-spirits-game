@@ -83,15 +83,12 @@ describe('held wild runes', () => {
 		expect(matchMatCost(twoAny, spendableMats([wild])).ok).toBe(false);
 	});
 
-	it('pays origin and any-basic location costs while preserving relic requirements', () => {
-		expect(slotSatisfies(wild, tidalCost)).toBe(true);
+	it('pays an any-basic location cost, never a named origin cost or a relic cost', () => {
+		expect(slotSatisfies(wild, tidalCost)).toBe(false);
 		expect(slotSatisfies(wild, { match: 'anyBasic', label: 'Any Rune' })).toBe(true);
 		expect(slotSatisfies(wild, { match: 'anyRelic', label: 'Any Relic' })).toBe(false);
-		expect(matchRewardCost([forestCost, tidalCost], [wild, forest])).toEqual({
-			ok: true,
-			consumedArrayIndexes: [1, 0]
-		});
-		expect(autoPickCostSlots([forestCost, tidalCost], [wild, forest])).toEqual([1, 0]);
+		// Forest + Tidal: the wild rune may not stand in for the Tidal Rune.
+		expect(matchRewardCost([forestCost, tidalCost], [wild, forest]).ok).toBe(false);
 		expect(matchRewardCost([forestCost, tidalCost], [wild]).ok).toBe(false);
 	});
 
