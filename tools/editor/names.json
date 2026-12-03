@@ -459,6 +459,242 @@
     "Thal, the End of Tides": {
       "name": "Thal, the End of Tides",
       "origin": null
+    },
+    "Ash Puff": {
+      "name": "Ash Puff",
+      "origin": "Fire"
+    },
+    "Mud Slime": {
+      "name": "Mud Slime",
+      "origin": "Water"
+    },
+    "Coal Beetle": {
+      "name": "Coal Beetle",
+      "origin": "Fire"
+    },
+    "Shade Blob": {
+      "name": "Shade Blob",
+      "origin": "Twilight Fairies"
+    },
+    "Fire Gnat": {
+      "name": "Fire Gnat",
+      "origin": "Fire"
+    },
+    "Fog Child": {
+      "name": "Fog Child",
+      "origin": "Mountain"
+    },
+    "Grey Moth": {
+      "name": "Grey Moth",
+      "origin": "Twilight Fairies"
+    },
+    "Angry Nettle": {
+      "name": "Angry Nettle",
+      "origin": "Forest"
+    },
+    "Lantern Ghost": {
+      "name": "Lantern Ghost",
+      "origin": "Fire"
+    },
+    "Swamp Imp": {
+      "name": "Swamp Imp",
+      "origin": "Water"
+    },
+    "Fat Tadpole": {
+      "name": "Fat Tadpole",
+      "origin": "Water"
+    },
+    "Lost Ghost": {
+      "name": "Lost Ghost",
+      "origin": "Mountain"
+    },
+    "Bone Puppy": {
+      "name": "Bone Puppy",
+      "origin": "Forest"
+    },
+    "Helmet Ghost": {
+      "name": "Helmet Ghost",
+      "origin": "Mountain"
+    },
+    "Frost Wisp": {
+      "name": "Frost Wisp",
+      "origin": "Mountain"
+    },
+    "Twig Imp": {
+      "name": "Twig Imp",
+      "origin": "Forest"
+    },
+    "Thorn Sprout": {
+      "name": "Thorn Sprout",
+      "origin": "Forest"
+    },
+    "Shy Crab": {
+      "name": "Shy Crab",
+      "origin": "Water"
+    },
+    "Sad Candle": {
+      "name": "Sad Candle",
+      "origin": "Fire"
+    },
+    "Ash Lynx": {
+      "name": "Ash Lynx",
+      "origin": "Fire"
+    },
+    "Rot Serpent": {
+      "name": "Rot Serpent",
+      "origin": "Forest"
+    },
+    "Bone Spider": {
+      "name": "Bone Spider",
+      "origin": "Twilight Fairies"
+    },
+    "Thorn Wyrm": {
+      "name": "Thorn Wyrm",
+      "origin": "Forest"
+    },
+    "Vulture King": {
+      "name": "Vulture King",
+      "origin": "Fire"
+    },
+    "Chain Ogre": {
+      "name": "Chain Ogre",
+      "origin": "Fire"
+    },
+    "Mantis Reaper": {
+      "name": "Mantis Reaper",
+      "origin": "Twilight Fairies"
+    },
+    "Lava Maw": {
+      "name": "Lava Maw",
+      "origin": "Fire"
+    },
+    "Tomb Golem": {
+      "name": "Tomb Golem",
+      "origin": "Mountain"
+    },
+    "Sewer Hydra": {
+      "name": "Sewer Hydra",
+      "origin": "Water"
+    },
+    "Ghost Stag": {
+      "name": "Ghost Stag",
+      "origin": "Forest"
+    },
+    "Screaming Shroud": {
+      "name": "Screaming Shroud",
+      "origin": "Mountain"
+    },
+    "Iron Hound": {
+      "name": "Iron Hound",
+      "origin": "Mountain"
+    },
+    "Starved Wolf": {
+      "name": "Starved Wolf",
+      "origin": "Mountain"
+    },
+    "Mirror Demon": {
+      "name": "Mirror Demon",
+      "origin": "Twilight Fairies"
+    },
+    "Rift Jackal": {
+      "name": "Rift Jackal",
+      "origin": "Twilight Fairies"
+    },
+    "Storm Toad": {
+      "name": "Storm Toad",
+      "origin": "Water"
+    },
+    "Bell Wraith": {
+      "name": "Bell Wraith",
+      "origin": "Water"
+    },
+    "Eel Queen": {
+      "name": "Eel Queen",
+      "origin": "Water"
+    },
+    "Poison Lotus": {
+      "name": "Poison Lotus",
+      "origin": "Forest"
+    },
+    "Morvath the Abyss Serpent": {
+      "name": "Morvath the Abyss Serpent",
+      "origin": null
+    },
+    "Kargoth the Eclipsed Tyrant": {
+      "name": "Kargoth the Eclipsed Tyrant",
+      "origin": null
+    },
+    "Volgrim the Fallen Sun": {
+      "name": "Volgrim the Fallen Sun",
+      "origin": null
+    },
+    "Solnyx the Eclipse Dragon": {
+      "name": "Solnyx the Eclipse Dragon",
+      "origin": null
+    },
+    "Vyrax the Bleeding Star": {
+      "name": "Vyrax the Bleeding Star",
+      "origin": null
+    },
+    "Oron the Weeping Moon": {
+      "name": "Oron the Weeping Moon",
+      "origin": null
+    },
+    "The Hungering Rift": {
+      "name": "The Hungering Rift",
+      "origin": null
+    },
+    "Sethra the Fate Weaver": {
+      "name": "Sethra the Fate Weaver",
+      "origin": null
+    },
+    "Nyxara the Nine Moons": {
+      "name": "Nyxara the Nine Moons",
+      "origin": null
+    },
+    "Selvane the Pale Moon King": {
+      "name": "Selvane the Pale Moon King",
+      "origin": null
+    },
+    "The Silent Choir": {
+      "name": "The Silent Choir",
+      "origin": null
+    },
+    "Eldergrim the Broken Oracle": {
+      "name": "Eldergrim the Broken Oracle",
+      "origin": null
+    },
+    "Pyrrhos the Black Sun Phoenix": {
+      "name": "Pyrrhos the Black Sun Phoenix",
+      "origin": null
+    },
+    "Zerathiel the Fallen Seraph": {
+      "name": "Zerathiel the Fallen Seraph",
+      "origin": null
+    },
+    "Tempestus the Star Eater": {
+      "name": "Tempestus the Star Eater",
+      "origin": null
+    },
+    "The Bell of the Void": {
+      "name": "The Bell of the Void",
+      "origin": null
+    },
+    "Malric the Hollow Saint": {
+      "name": "Malric the Hollow Saint",
+      "origin": null
+    },
+    "Argoth the All-Seeing": {
+      "name": "Argoth the All-Seeing",
+      "origin": null
+    },
+    "Charos the Soul Shepherd": {
+      "name": "Charos the Soul Shepherd",
+      "origin": null
+    },
+    "Gorm the Moon Eater": {
+      "name": "Gorm the Moon Eater",
+      "origin": null
     }
   }
 }
