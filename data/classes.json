@@ -491,7 +491,7 @@
   },
   {
     "id": "d94cc132-6e83-4527-9f15-2365fde69518",
-    "name": "Zac, the Storm King",
+    "name": "Storm King",
     "position": 45,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -671,7 +671,7 @@
   },
   {
     "id": "1f880d9d-f0e7-4d2b-8e50-ce9883b1c102",
-    "name": "Caldera, the Fire Queen",
+    "name": "Fire Queen",
     "position": 46,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -1309,7 +1309,7 @@
   },
   {
     "id": "91322cba-4201-48a3-86b1-2d6d034fce3f",
-    "name": "Florality, the Forest Queen",
+    "name": "Forest Queen",
     "position": 11,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",

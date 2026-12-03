@@ -23,7 +23,7 @@ describe('renamed class identities', () => {
   expect(currentClassName('Disruptor')).toBe('Mountain Monk');
   expect(currentClassName('Runic Bulwark')).toBe('Elk Guardian');
   expect(currentClassName('Tide Stalker')).toBe('Tide Huntress');
-  expect(currentClassName('Arcane Vanguard')).toBe('Zac, the Storm King');
+  expect(currentClassName('Arcane Vanguard')).toBe('Storm King');
   expect(currentClassName('Berserker')).toBe('Mountain Goat');
   expect(currentClassName('Wayfinder')).toBe('Traveling Trader');
   expect(currentClassName('Beast')).toBe('Beast');
@@ -52,10 +52,10 @@ describe('renamed class identities', () => {
   expect(currentClassName('Vespera')).toBe('Overseer');
   expect(currentClassName('Queen')).toBe('Overseer');
   expect(currentClassName('Warden')).toBe('Shorekeeper');
-  expect(currentClassName('Storm King')).toBe('Zac, the Storm King');
-  expect(currentClassName('Titan')).toBe('Caldera, the Fire Queen');
-  expect(currentClassName('Caldera, the Fire Queen')).toBe('Caldera, the Fire Queen');
-  expect(currentClassName('Hollowbloom')).toBe('Florality, the Forest Queen');
+  expect(currentClassName('Storm King')).toBe('Storm King');
+  expect(currentClassName('Titan')).toBe('Fire Queen');
+  expect(currentClassName('Fire Queen')).toBe('Fire Queen');
+  expect(currentClassName('Hollowbloom')).toBe('Forest Queen');
   expect(currentClassName('Abyss Harbinger')).toBe('The Corruptor');
   expect(currentClassName('Corruptor')).toBe('The Corruptor');
   expect(currentClassName('Nhal')).toBe('The Corruptor');

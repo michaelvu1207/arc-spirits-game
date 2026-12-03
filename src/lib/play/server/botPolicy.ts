@@ -1470,10 +1470,10 @@ function hasClimbCompressor(player: BotPlayer): boolean {
 	const c = awakenedClassCounts(player);
 	return (
 		(c['Shorekeeper'] ?? 0) > 0 ||
-		(c['Caldera, the Fire Queen'] ?? 0) > 0 ||
+		(c['Fire Queen'] ?? 0) > 0 ||
 		(c['Raged Berserker'] ?? 0) > 0 ||
 		(c['Mountain Monk'] ?? 0) > 0 ||
-		(c['Zac, the Storm King'] ?? 0) > 0 ||
+		(c['Storm King'] ?? 0) > 0 ||
 		(c['Guardian'] ?? 0) > 0 ||
 		(c['Root Druid'] ?? 0) > 0
 	);
@@ -1566,7 +1566,7 @@ function classNeedValue(
 			// Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
 			return c < 1 ? 9 : 0;
 		case 'Shorekeeper':
-		case 'Caldera, the Fire Queen':
+		case 'Fire Queen':
 		case 'Mountain Monk':
 		case 'Guardian':
 			// CLIMB-COMPRESSORS — scalable/fixed combat mitigation.
@@ -1584,11 +1584,11 @@ function classNeedValue(
 			// +4 combat initiative and wins initiative ties (November 2026). The weight below was tuned
 			// for the old max-barrier restore text and is not re-tuned yet.
 			return needMaxBarrier ? (c < 1 ? 8 : 1) : 2;
-		case 'Zac, the Storm King':
+		case 'Storm King':
 			return c < 1 ? 8 : 1;
 		case 'Root Druid':
 			return needDice || needMaxBarrier ? (c < 1 ? 7 : 2) : 1;
-		case 'Florality, the Forest Queen':
+		case 'Forest Queen':
 			return c < 1 ? 7 : 2;
 		case 'Aureate Mage':
 			// BUILD-COMPRESSOR: trade a Rune → Enchanted die in the Awakening Phase — dice straight from

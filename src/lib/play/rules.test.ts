@@ -213,7 +213,7 @@ describe('"Have N <Origin> Spirits, or discard M Arcane Abyss Spirits."', () => 
 		)
 	});
 	const board = (fire: number, otherArcane: number) => {
-		const spirits = [spirit(1, { 'Caldera, the Fire Queen': 1 }, { faceDown: true })];
+		const spirits = [spirit(1, { 'Fire Queen': 1 }, { faceDown: true })];
 		spirits[0] = { ...spirits[0], id: CALDERA, cost: 9, origins: { 'Fire Region': 1 } };
 		for (let i = 0; i < fire - 1; i++)
 			spirits.push({ ...spirit(spirits.length + 1, {}), cost: 3, origins: { 'Fire Region': 1 } });

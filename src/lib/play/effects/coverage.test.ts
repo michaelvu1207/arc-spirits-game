@@ -172,7 +172,7 @@ const ALL_CLASS_NAMES = CATALOG_CLASSES.map((c) => c.name);
  * stays declarative and is NOT listed here.)
  */
 const ENGINE_HANDLED_CLASSES = new Set<string>([
-	'Florality, the Forest Queen',
+	'Forest Queen',
 	'Cursed Spirit',
 	'Aurelion',
 	'Rune Smith',

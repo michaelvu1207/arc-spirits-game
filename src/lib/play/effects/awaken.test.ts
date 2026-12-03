@@ -1391,9 +1391,9 @@ describe('AWAKEN_HANDLERS origin cultivate progress', () => {
 
 describe('AWAKEN_HANDLERS "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits."', () => {
 	const cases = [
-		[IDS.caldera, 'Caldera, the Fire Queen', 'Fire Region'],
-		[IDS.stormKing, 'Zac, the Storm King', 'Water Region'],
-		[IDS.hollowbloom, 'Florality, the Forest Queen', 'Forest Region']
+		[IDS.caldera, 'Fire Queen', 'Fire Region'],
+		[IDS.stormKing, 'Storm King', 'Water Region'],
+		[IDS.hollowbloom, 'Forest Queen', 'Forest Region']
 	] as const;
 	for (const [id, name, origin] of cases) {
 		it(`${name}: 7 ${origin} spirits (itself included) awaken it for free`, () => {
@@ -1437,12 +1437,12 @@ describe('AWAKEN_HANDLERS "Have 7 <Origin> Spirits." (no discard branch in the d
 		expect(parseHaveOriginOrDiscard('Have 7 Forest Spirits, or discard 3 Arcane Abyss Spirits.')).toEqual({ need: 7, discard: 3 });
 		expect(parseHaveOriginOrDiscard('Cultivate.')).toBeNull();
 	});
-	it('Florality, the Forest Queen: 3 spare Abyss spirits no longer awaken it; 7 Forest spirits do', () => {
+	it('Forest Queen: 3 spare Abyss spirits no longer awaken it; 7 Forest spirits do', () => {
 		const id = IDS.hollowbloom;
-		const self = { ...spirit(1, id, 'Florality, the Forest Queen'), cost: 9, origins: { 'Forest Region': 1 } };
+		const self = { ...spirit(1, id, 'Forest Queen'), cost: 9, origins: { 'Forest Region': 1 } };
 		const abyss = Array.from({ length: 3 }, (_, i) => ({ ...spirit(i + 2, `abyss-${i}`, `Abyss ${i}`, false), cost: 7 }));
 		const player = makePlayer({ spirits: [self, ...abyss] });
-		const catalog = { spirits: [{ id, name: 'Florality, the Forest Queen', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } }] };
+		const catalog = { spirits: [{ id, name: 'Forest Queen', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } }] };
 		const ctx = { ...handlerCtx(player, self), catalog } as ReturnType<typeof handlerCtx>;
 		expect(AWAKEN_HANDLERS[id].check(ctx)).toEqual({ ok: false, reason: 'need_origin_spirits' });
 		expect(AWAKEN_HANDLERS[id].discardChoice?.(ctx) ?? null).toBeNull();
@@ -1463,11 +1463,11 @@ describe('AWAKEN_HANDLERS "Have 6 awakened <Origin> Spirits." (2 December 2026)'
 	});
 	it('only awakened spirits of the origin count; the face-down capstone does not count itself', () => {
 		const id = IDS.hollowbloom;
-		const self = { ...spirit(1, id, 'Florality, the Forest Queen'), cost: 9, origins: { 'Forest Region': 1 } };
+		const self = { ...spirit(1, id, 'Forest Queen'), cost: 9, origins: { 'Forest Region': 1 } };
 		expect(self.isFaceDown).toBe(true);
 		const forest = (n: number, faceDown: boolean) =>
 			Array.from({ length: n }, (_, i) => ({ ...spirit(i + 2, `f-${i}`, `Forest ${i}`, faceDown), cost: 3, origins: { 'Forest Region': 1 } }));
-		const catalog = { spirits: [{ id, name: 'Florality, the Forest Queen', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 6 awakened Forest Spirits.' } }] };
+		const catalog = { spirits: [{ id, name: 'Forest Queen', cost: 9, classes: {}, origins: {}, awaken: { kind: 'text', text: 'Have 6 awakened Forest Spirits.' } }] };
 		const check = (others: ReturnType<typeof forest>) => {
 			const player = makePlayer({ spirits: [self, ...others] });
 			return AWAKEN_HANDLERS[id].check({ ...handlerCtx(player, self), catalog } as ReturnType<typeof handlerCtx>);
@@ -1900,7 +1900,7 @@ describe('Phase 6 coverage closure', () => {
 		// the picks — so it carries no declarative/handler/manual effect, yet is fully
 		// handled. Mirrors ENGINE_HANDLED_CLASSES in coverage.test.ts.
 		const ENGINE_HANDLED_CLASSES = new Set<string>([
-			'Florality, the Forest Queen',
+			'Forest Queen',
 			'Cursed Spirit',
 			'Aurelion',
 			'Mystic',

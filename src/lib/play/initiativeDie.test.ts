@@ -114,7 +114,7 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 		}
 	});
 	it('no class gives an initiative number', () => {
-		const p = at(0, { spirits: [spirit(1, { Fighter: 5, 'Forest Fairy': 1, 'Caldera, the Fire Queen': 1, 'Tide Huntress': 1, 'Mountain Monk': 1, 'Fire Fox': 1, 'Ash Paladin': 1 })], monsterHand: [monster(40, 1)] } as never);
+		const p = at(0, { spirits: [spirit(1, { Fighter: 5, 'Forest Fairy': 1, 'Fire Queen': 1, 'Tide Huntress': 1, 'Mountain Monk': 1, 'Fire Fox': 1, 'Ash Paladin': 1 })], monsterHand: [monster(40, 1)] } as never);
 		const res = fightMonster(makeState(p), 'Red', frozen, 0)!;
 		expect(res.log.join(' / ')).not.toMatch(/Gained \d+ initiative/);
 		expect([0, 1]).toContain(p.initiative);
@@ -150,9 +150,9 @@ describe('initiative: what the players read', () => {
 		expect(classText('Fire Fairy')).toBe("When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin.");
 		expect(classText('Mountain Monk')).toBe('Take 2 less damage while not Evil with no Cursed Spirits.');
 		expect(classText('Tide Huntress')).toBe("When I awaken, gain 3 Arcane Attack Dice.");
-		expect(classText('Caldera, the Fire Queen')).toBe('+6 damage. Take 6 less damage.');
+		expect(classText('Fire Queen')).toBe('+6 damage. Take 6 less damage.');
 		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
-		expect(classText('Zac, the Storm King')).toBe('At the [Navigation] reveal, flip 2 Barriers of others here. You may change destination.');
+		expect(classText('Storm King')).toBe('At the [Navigation] reveal, flip 2 Barriers of others here. You may change destination.');
 		expect(classText('Moon Mercenary')).toBe('+5 damage in a round you use a Power. When you defeat a side, gain 1 Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');

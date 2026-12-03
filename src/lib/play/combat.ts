@@ -425,7 +425,7 @@ export interface AttackAverage {
  * handlers:
  *  - the mean of each attack die;
  *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
- *  - Caldera, the Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
+ *  - Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
@@ -455,7 +455,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		if (amount > 0) parts.push({ source, amount });
 	};
 	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
-	if (has('Caldera, the Fire Queen')) add('Caldera, the Fire Queen', TITAN_DAMAGE);
+	if (has('Fire Queen')) add('Fire Queen', TITAN_DAMAGE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));

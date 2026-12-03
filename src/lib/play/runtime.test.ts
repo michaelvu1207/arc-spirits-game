@@ -1560,14 +1560,14 @@ describe('P5 onSpiritSummon wiring', () => {
 		expect(state.players.Red!.stunImmune).toBe(false);
 	});
 
-	test('Florality, the Forest Queen: a discarded Arcane Abyss spirit pays nothing', () => {
+	test('Forest Queen: a discarded Arcane Abyss spirit pays nothing', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
 		if (!started.ok) throw new Error(started.error.message);
 		const state = locationPhase(started.state, 'Water Region');
 		const player = state.players.Red!;
 		player.spirits = [
-			{ slotIndex: 4, id: 'as', name: 'Florality, the Forest Queen', cost: 7, classes: { 'Florality, the Forest Queen': 1 }, origins: {}, isFaceDown: false },
+			{ slotIndex: 4, id: 'as', name: 'Forest Queen', cost: 7, classes: { 'Forest Queen': 1 }, origins: {}, isFaceDown: false },
 			{ slotIndex: 6, id: 'abyss-b', name: 'Abyss B', cost: 8, classes: {}, origins: {}, isFaceDown: false }
 		];
 		const before = player.victoryPoints;

@@ -80,8 +80,8 @@ describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die pe
 	it('no longer breaks a PvP initiative tie for its side', () => {
 		// Spellblade on both sides: each side has exactly 1 initiative (one die, or the ability). Tied at 1.
 		const { state } = pvp(
-			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Zac, the Storm King': 1 })] },
-			{ spirits: [spirit(1, { 'Zac, the Storm King': 1 })] }
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
+			{ spirits: [spirit(1, { 'Storm King': 1 })] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
@@ -89,8 +89,8 @@ describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die pe
 
 	it('both sides with a Paladin stay tied (simultaneous)', () => {
 		const { state } = pvp(
-			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Zac, the Storm King': 1 })] },
-			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Zac, the Storm King': 1 })] }
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
@@ -361,7 +361,7 @@ describe('Old Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier.
 describe('Jungle Girl — "Once a round, when you defeat a monster, you have 1 extra battle action."', () => {
 	// Titan: 6 damage with no dice, so a monster with 5 Barrier is defeated and one with 50 is not.
 	const hunter = (patch: Partial<PrivatePlayerState> = {}) =>
-		makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { 'Caldera, the Fire Queen': 1 })], monsterHand: [monster(0, 5)], ...patch });
+		makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { 'Fire Queen': 1 })], monsterHand: [monster(0, 5)], ...patch });
 
 	it('defeats a monster: 1 extra battle action', () => {
 		const player = hunter();
@@ -385,7 +385,7 @@ describe('Jungle Girl — "Once a round, when you defeat a monster, you have 1 e
 		expect(fightMonster(makeState(alive), 'Red', undefined, 0)!.killed).toBe(false);
 		expect(alive.extraActions.combat ?? 0).toBe(0);
 		expect(alive.wildlingActionUsed ?? false).toBe(false);
-		const down = hunter({ spirits: [spirit(1, { 'Jungle Girl': 1 }, { faceDown: true }), spirit(2, { 'Caldera, the Fire Queen': 1 })] });
+		const down = hunter({ spirits: [spirit(1, { 'Jungle Girl': 1 }, { faceDown: true }), spirit(2, { 'Fire Queen': 1 })] });
 		expect(fightMonster(makeState(down), 'Red', undefined, 0)!.killed).toBe(true);
 		expect(down.extraActions.combat ?? 0).toBe(0);
 	});
@@ -514,11 +514,11 @@ describe('Relic tools — "You may <effect>, then discard this." (no VP side)', 
 	};
 
 	it('the Teapot cannot awaken a "Have 7 <Origin> Spirits" spirit without that board', () => {
-		const capstone = { id: 'cap', name: 'Florality, the Forest Queen', cost: 9, classes: {}, origins: { 'Forest Region': 1 }, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } };
+		const capstone = { id: 'cap', name: 'Forest Queen', cost: 9, classes: {}, origins: { 'Forest Region': 1 }, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } };
 		const plain = { id: 'plain', name: 'Shorekeeper', cost: 7, classes: {}, origins: { 'Water Region': 1 }, awaken: { kind: 'text', text: 'Cultivate.' } };
 		const catalog = { ...NO_VP, spirits: [capstone, plain] } as unknown as PlayCatalog;
 		const board = (forest: number) => [
-			{ slotIndex: 1, id: 'cap', name: 'Florality, the Forest Queen', cost: 9, classes: {}, origins: { 'Forest Region': 1 }, isFaceDown: true },
+			{ slotIndex: 1, id: 'cap', name: 'Forest Queen', cost: 9, classes: {}, origins: { 'Forest Region': 1 }, isFaceDown: true },
 			{ slotIndex: 2, id: 'plain', name: 'Shorekeeper', cost: 7, classes: {}, origins: { 'Water Region': 1 }, isFaceDown: true },
 			...Array.from({ length: forest }, (_, i) => ({ slotIndex: 3 + i, id: `f${i}`, name: `Forest ${i}`, cost: 3, classes: {}, origins: { 'Forest Region': 1 }, isFaceDown: false }))
 		];

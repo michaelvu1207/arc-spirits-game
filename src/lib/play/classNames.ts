@@ -130,17 +130,22 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Vespera: 'Overseer',
 	'Tide Warden': 'Shorekeeper',
 	Dawnborn: 'Star Traveler',
-	'Storm King': 'Zac, the Storm King',
-	Caldera: 'Caldera, the Fire Queen',
+	Caldera: 'Fire Queen',
 	'Twin Flame Keeper': 'Raged Berserker',
 	'The Argent Loom': 'Dark Loom',
 	Nhal: 'The Corruptor',
 	'Solar Cleric': 'Solar Guardian',
-	Hollowbloom: 'Florality, the Forest Queen',
+	Hollowbloom: 'Forest Queen',
 	Moonrend: 'Moon Mercenary',
 	'Cocky Fighter': 'Fire Assassin',
 	'Dawn Chorus': 'Sun Chorus',
-	'Veiled Acolyte': 'Fallen Princess'
+	'Veiled Acolyte': 'Fallen Princess',
+
+	// 2 December 2026, later (Michael: "remoe the names from the queens and kings, like floralithy the
+	// forest qween becomes forest queen"): the three capstones are Storm King, Fire Queen, Forest Queen.
+	'Zac, the Storm King': 'Storm King',
+	'Caldera, the Fire Queen': 'Fire Queen',
+	'Florality, the Forest Queen': 'Forest Queen'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that
@@ -149,7 +154,7 @@ export const REMOVED_CLASS_NAMES = ['Relic Envoy', 'Relic Sentinel', 'Woundreave
 
 /**
  * A spirit or class name as one item of a list joined with ", " or "; ". Since 2 December 2026
- * some names have a comma ("Zac, the Storm King", "Caldera, the Fire Queen"); such a name is
+ * some names have a comma ("Storm King", "Fire Queen"); such a name is
  * quoted, so the list still reads as one name per item.
  */
 export function listedName(name: string): string {

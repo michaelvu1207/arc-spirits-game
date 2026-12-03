@@ -91,7 +91,7 @@ describe('Moon Mercenary', () => {
 		const alive = pvp(10);
 		expect(alive.b.barrier).toBe(5);
 		expect(alive.r.powerInventory ?? []).toEqual([]);
-		const down = pvp(1, { spirits: [spirit(1, { 'Moon Mercenary': 1 }, { faceDown: true }), spirit(2, { 'Caldera, the Fire Queen': 1 })] });
+		const down = pvp(1, { spirits: [spirit(1, { 'Moon Mercenary': 1 }, { faceDown: true }), spirit(2, { 'Fire Queen': 1 })] });
 		expect(down.combat.sides.find((s) => s.seat === 'Blue')!.corrupted).toBe(true);
 		expect(down.r.powerInventory ?? []).toEqual([]);
 	});

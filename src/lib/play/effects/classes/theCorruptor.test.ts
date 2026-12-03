@@ -33,7 +33,7 @@ describe('The Corruptor', () => {
 				{ ...spirit(2, { Fighter: 1 }, { id: 'w1', name: 'World One', origins: { 'Fire Region': 1 } }), cost: 3 },
 				{ ...spirit(3, { 'Hero Mintyheart': 1 }, { id: 'hero', name: 'Hero Mintyheart' }), cost: 1 },
 				{ ...spirit(4, { Beast: 1 }, { id: 'w2', name: 'World Two' }), cost: 3 },
-				{ ...spirit(5, { 'Caldera, the Fire Queen': 1 }, { id: 'abyss', name: 'Abyss Old' }), cost: 9 }
+				{ ...spirit(5, { 'Fire Queen': 1 }, { id: 'abyss', name: 'Abyss Old' }), cost: 9 }
 			],
 			spiritAugmentAttachments: [
 				{ runeId: 'aug', spiritId: 'w1', spiritSlotIndex: 2, className: 'Fighter' }

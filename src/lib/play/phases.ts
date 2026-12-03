@@ -244,7 +244,7 @@ export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCata
 	for (const seat of state.activeSeats) {
 		const owner = state.players[seat];
 		const here = owner?.navigationDestination;
-		if (!owner || !here || (awakenedClassCounts(owner)['Zac, the Storm King'] ?? 0) < 1) continue;
+		if (!owner || !here || (awakenedClassCounts(owner)['Storm King'] ?? 0) < 1) continue;
 		const flipped: string[] = [];
 		for (const other of state.activeSeats) {
 			const target = state.players[other];
@@ -255,9 +255,9 @@ export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCata
 			flipped.push(`${other} (${what}${corrupted ? ', corrupted' : ''})`);
 			target.lastAction = {
 				key: 'class:Spellblade',
-				label: 'Zac, the Storm King',
+				label: 'Storm King',
 				log: [
-					`${seat}'s Zac, the Storm King flipped ${what} of yours at Navigation Reveal${corrupted ? `: you are corrupted — status is now ${target.statusToken}` : ''}.`,
+					`${seat}'s Storm King flipped ${what} of yours at Navigation Reveal${corrupted ? `: you are corrupted — status is now ${target.statusToken}` : ''}.`,
 					...log
 				]
 			};
@@ -265,8 +265,8 @@ export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCata
 		if (flipped.length > 0)
 			owner.lastAction = {
 				key: 'class:Spellblade',
-				label: 'Zac, the Storm King',
-				log: [`Zac, the Storm King: flipped Barriers of ${flipped.join(', ')}.`]
+				label: 'Storm King',
+				log: [`Storm King: flipped Barriers of ${flipped.join(', ')}.`]
 			};
 	}
 }

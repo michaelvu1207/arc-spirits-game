@@ -195,7 +195,7 @@ describe('Fallen Princess — "When you deal damage to a player, reduce incoming
 	it('deals less than it takes: only the difference lands', () => {
 		const { state, red } = pvp(
 			{ spirits: [spirit(1, { 'Fallen Princess': 1 }), spirit(2, { 'Moon Mercenary': 1 })], navigationPower: 'forest-bounty' },
-			{ spirits: [spirit(1, { 'Caldera, the Fire Queen': 1 })], attackDice: [die('b1', 'basic')] }
+			{ spirits: [spirit(1, { 'Fire Queen': 1 })], attackDice: [die('b1', 'basic')] }
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		const blueDealt = combat.sides.find((s) => s.seat === 'Blue')!.damageDealt;
@@ -272,7 +272,7 @@ describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen,
 
 	it('the old events do nothing: an attack, damage dealt and a corruption while Fallen set no flag', () => {
 		const held = SIX.map(([id], i) => faceDown(id, i + 2));
-		const hit = pvp({ statusLevel: 3, spirits: [spirit(1, { 'Caldera, the Fire Queen': 1 }), ...held] }, { spirits: held });
+		const hit = pvp({ statusLevel: 3, spirits: [spirit(1, { 'Fire Queen': 1 }), ...held] }, { spirits: held });
 		resolveEncounterCombat(hit.state, undefined, ['Blue'], ['Red']);
 		expect(hit.red.awakenProgress).toEqual({});
 		expect(hit.blue.awakenProgress).toEqual({});

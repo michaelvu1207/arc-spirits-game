@@ -627,10 +627,10 @@ describe('Tide Huntress (awakening)', () => {
 	});
 });
 
-describe('Florality, the Forest Queen (runtime bag behavior)', () => {
+describe('Forest Queen (runtime bag behavior)', () => {
 	it('does not use the obsolete Forest Region navigation trigger', () => {
 		const p = makePlayer({
-			spirits: [spirit(1, 'A', { 'Florality, the Forest Queen': 1 }, {})],
+			spirits: [spirit(1, 'A', { 'Forest Queen': 1 }, {})],
 			navigationDestination: 'Forest Region'
 		});
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
@@ -639,7 +639,7 @@ describe('Florality, the Forest Queen (runtime bag behavior)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (opt-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Florality, the Forest Queen')).toBe(false);
+		expect(MANUAL_CLASSES.has('Forest Queen')).toBe(false);
 	});
 });
 
@@ -651,9 +651,9 @@ describe('Yak Herder', () => {
 
 // ── P5: onNavigate coverage ───────────────────────────────────────────────────
 
-describe('Zac, the Storm King (onNavigate)', () => {
+describe('Storm King (onNavigate)', () => {
 	it('offers a change-destination decision without the removed +4 initiative', () => {
-		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Zac, the Storm King': 1 }, {})] });
+		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Storm King': 1 }, {})] });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
 		expect(p.initiative).toBe(0);
 		expect(p.manualPrompts.filter((m) => m.source === 'class')).toHaveLength(0);
@@ -664,7 +664,7 @@ describe('Zac, the Storm King (onNavigate)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (built-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Zac, the Storm King')).toBe(false);
+		expect(MANUAL_CLASSES.has('Storm King')).toBe(false);
 	});
 });
 

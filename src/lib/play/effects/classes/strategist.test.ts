@@ -87,7 +87,7 @@ describe('Mountain Monk', () => {
 	});
 
 	it('stacks with Titan', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { 'Caldera, the Fire Queen': 1 })] });
+		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { 'Fire Queen': 1 })] });
 		startCombat(player);
 		expect(player.damageReduction).toBe(8);
 		expect(player.combatDamageBonus).toBe(6);

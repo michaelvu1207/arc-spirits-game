@@ -692,13 +692,13 @@ describe('Beast (inCombat)', () => {
 	});
 });
 
-describe('Caldera, the Fire Queen (inCombat)', () => {
+describe('Fire Queen (inCombat)', () => {
 	it('deflects 4 damage so a 4-damage hit is fully absorbed', () => {
 		const p = makePlayer({
 			barrier: 4,
 			maxBarrier: 4,
 			attackDice: [],
-			spirits: [spirit(1, { 'Caldera, the Fire Queen': 1 })]
+			spirits: [spirit(1, { 'Fire Queen': 1 })]
 		});
 		const monster = makeMonster({ hp: 10, maxHp: 10, damage: 4 });
 		const result = fightMonster(makeState(p, monster, 1), 'Red');
@@ -825,7 +825,7 @@ describe('per-combat flags reset between combats', () => {
 			barrier: 6,
 			maxBarrier: 6,
 			attackDice: [],
-			spirits: [spirit(1, { 'Caldera, the Fire Queen': 1 })]
+			spirits: [spirit(1, { 'Fire Queen': 1 })]
 		});
 		const monster = makeMonster({ hp: 100, maxHp: 100, damage: 4 });
 		const state = makeState(p, monster, 1);

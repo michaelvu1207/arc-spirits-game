@@ -1,6 +1,6 @@
 import type { ClassAbility } from './types';
 
-// Summoner (Florality, the Forest Queen) — "When you Cultivate with 6 awakened Forest spirits, gain 4 VP."
+// Summoner (Forest Queen) — "When you Cultivate with 6 awakened Forest spirits, gain 4 VP."
 // (Michael, 2 December 2026: "i thought florality 's ability was gain 4 VP when you cultivate with 6
 // awakened forest spirits", then "change the ability for florality to this".)
 // Awakened Forest spirits = your face-up spirits with the Forest Region origin; Florality herself is
@@ -21,13 +21,13 @@ export const ability: ClassAbility[] = [
 			).length;
 			if (forest < SUMMONER_FOREST_NEED) {
 				ctx.log.push(
-					`Florality, the Forest Queen: ${forest} awakened Forest spirits (needs ${SUMMONER_FOREST_NEED}) — no VP.`
+					`Forest Queen: ${forest} awakened Forest spirits (needs ${SUMMONER_FOREST_NEED}) — no VP.`
 				);
 				return;
 			}
 			ctx.player.victoryPoints += SUMMONER_CULTIVATE_VP;
 			ctx.log.push(
-				`Florality, the Forest Queen: Cultivated with ${forest} awakened Forest spirits — gain ${SUMMONER_CULTIVATE_VP} VP.`
+				`Forest Queen: Cultivated with ${forest} awakened Forest spirits — gain ${SUMMONER_CULTIVATE_VP} VP.`
 			);
 		}
 	}

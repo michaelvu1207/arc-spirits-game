@@ -50,7 +50,7 @@ describe('Overseer: every player turns one awakened spirit face-down', () => {
 });
 
 // Summoner (Michael, 2026-11-18).
-// Summoner (Florality, the Forest Queen): "In the Awakening Phase, gain 5 VP." since 2026-11-30; see abyssSummoner.test.ts.
+// Summoner (Forest Queen): "In the Awakening Phase, gain 5 VP." since 2026-11-30; see abyssSummoner.test.ts.
 
 // Cultist (Michael, 2026-11-18).
 describe('Moon Cultist: no point when corrupted', () => {

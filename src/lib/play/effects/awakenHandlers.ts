@@ -680,8 +680,8 @@ export function parseHaveOriginOrDiscard(
 }
 
 /**
- * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Caldera, the Fire Queen; Zac, the Storm King;
- * Florality, the Forest Queen). The first branch is free once the player holds `need` spirits of the origin
+ * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Fire Queen; Storm King;
+ * Forest Queen). The first branch is free once the player holds `need` spirits of the origin
  * (awakened or not; the spirit itself counts). Since 2 December 2026 the game data reads "Have 6 awakened
  * <Origin> Spirits.": with the word "awakened" only face-up spirits of the origin count (so the face-down
  * capstone does not count itself). Otherwise the cost is the Abyss-spirit discard.

@@ -183,7 +183,7 @@
 		'Hero Ironmane',
 		'Dark Loom',
 		'Mystic',
-		'Florality, the Forest Queen',
+		'Forest Queen',
 		'Rune Smith',
 		'Hero Mintyheart',
 		'Raged Berserker',

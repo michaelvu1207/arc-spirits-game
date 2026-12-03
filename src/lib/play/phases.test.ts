@@ -281,7 +281,7 @@ const toCleanup = (state: PublicGameState): PublicGameState => {
 describe('P5 onNavigate fires on reveal', () => {
 	test('Spellblade offers a destination change without adding initiative', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'Zac, the Storm King': 1 });
+		giveSpirit(state, 'Red', { 'Storm King': 1 });
 		expect(state.players.Red!.initiative).toBe(0);
 		state = lockBoth(state);
 		expect(state.revealedDestinations).toBe(true);
