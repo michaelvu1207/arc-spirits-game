@@ -6,7 +6,7 @@
 	"storageFolder": "card_images/monsters_v2/niji-2026-11-11",
 	"cards": {
 		"8cde1195-4834-59f9-83df-4ae2dedce108": {
-			"v": "7138c15401",
+			"v": "d3fea279fe",
 			"name": "Ash Puff",
 			"dbName": "Ashwisp",
 			"barrier": 2,
@@ -18,7 +18,7 @@
 			]
 		},
 		"48d957cd-97a7-5caa-b8e2-485181f63a23": {
-			"v": "b52c94aee2",
+			"v": "4f8048fb35",
 			"name": "Lantern Ghost",
 			"dbName": "Hollow Lantern",
 			"barrier": 2,
@@ -28,20 +28,8 @@
 				"54a61c34-6e05-44df-a4d1-115e004af31e"
 			]
 		},
-		"a9bc5fa3-5170-5592-a717-97515d9293ae": {
-			"v": "7b4425f013",
-			"name": "Coal Beetle",
-			"dbName": "Cinder Mite",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"3da4f41c-8239-5bf8-b09d-8c138ddbc272": {
-			"v": "4bfcd65e96",
+			"v": "b7c2c7ab0f",
 			"name": "Fog Child",
 			"dbName": "Fogkin",
 			"barrier": 2,
@@ -52,7 +40,7 @@
 			]
 		},
 		"7d8f53ad-6d28-5b4c-b7e6-d31b8d22753a": {
-			"v": "9b95cb6ace",
+			"v": "f3820c140c",
 			"name": "Swamp Imp",
 			"dbName": "Mire Imp",
 			"barrier": 2,
@@ -64,7 +52,7 @@
 			]
 		},
 		"1a01bab1-5cf8-53a3-bdeb-d04b792f4652": {
-			"v": "9e859c8d1f",
+			"v": "9f79979dbb",
 			"name": "Thorn Sprout",
 			"dbName": "Thornling",
 			"barrier": 2,
@@ -75,7 +63,7 @@
 			]
 		},
 		"b56af765-d6d1-5edf-a534-6c984baa9f01": {
-			"v": "a21497d838",
+			"v": "b50cbc2d5c",
 			"name": "Mud Slime",
 			"dbName": "Bog Whisperer",
 			"barrier": 2,
@@ -85,66 +73,8 @@
 				"54a61c34-6e05-44df-a4d1-115e004af31e"
 			]
 		},
-		"dfae932e-2061-581d-905f-101241124859": {
-			"v": "f5f081e23f",
-			"name": "Angry Nettle",
-			"dbName": "Grave Nettle",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"b3658bc0-85d7-5834-afe6-e574b1bddd61": {
-			"v": "688a938bd5",
-			"name": "Fire Gnat",
-			"dbName": "Ember Gnat",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"428ec936-0284-5cdf-ad37-6fa23f25d98c": {
-			"v": "855c937fc9",
-			"name": "Fat Tadpole",
-			"dbName": "Murk Tadpole",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"c0499da0-4e63-5f46-8263-2e2b2af8595b": {
-			"v": "e45cdae908",
-			"name": "Frost Wisp",
-			"dbName": "Shiver Wisp",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"56a47edc-107c-579e-a068-b35249cc54d3": {
-			"v": "0394a5e771",
-			"name": "Shy Crab",
-			"dbName": "Tidepool Lurker",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"cba5261d-692e-5cc2-b0c1-15dc83e3ba23": {
-			"v": "b8ca7da5e1",
+			"v": "c5f3db7ecb",
 			"name": "Twig Imp",
 			"dbName": "Splinter Imp",
 			"barrier": 3,
@@ -155,20 +85,8 @@
 				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
 			]
 		},
-		"fbfc1e93-f464-5135-a01f-d3d627c28a27": {
-			"v": "f0c04f9740",
-			"name": "Bone Puppy",
-			"dbName": "Rattlebone Pup",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"b2d1216e-93fd-50a2-918e-8f46acd0d9cd": {
-			"v": "7cb153aa80",
+			"v": "bb84abdc94",
 			"name": "Lost Ghost",
 			"dbName": "Pale Wanderer",
 			"barrier": 3,
@@ -178,89 +96,8 @@
 				"54a61c34-6e05-44df-a4d1-115e004af31e"
 			]
 		},
-		"1c55d18b-1c2e-56f4-8faf-040ea34dd070": {
-			"v": "f5cb1832c9",
-			"name": "Sad Candle",
-			"dbName": "Weeping Candle",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"dd26c307-ee4e-5add-a115-a74e8fee9165": {
-			"v": "fb1ed7a33a",
-			"name": "Helmet Ghost",
-			"dbName": "Rustveil Ghostling",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"130cceb0-4747-5875-aecd-7550bad22978": {
-			"v": "f837bcf190",
-			"name": "Soot Chick",
-			"dbName": "Soot Chick",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"0c370f46-e2ee-5bc6-9848-f6690e422d5e": {
-			"v": "db67b7ab12",
-			"name": "Puddle Frog",
-			"dbName": "Puddle Frog",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"8157fb5c-5627-5c9d-bab3-5bb6c62bb30c": {
-			"v": "b97696a5d5",
-			"name": "Acorn Imp",
-			"dbName": "Acorn Imp",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"fed09760-bb16-56e0-a2b3-087b8a33347e": {
-			"v": "6405e93d52",
-			"name": "Pebble Pup",
-			"dbName": "Pebble Pup",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"b3bfecd5-be70-570f-893c-74158a236abd": {
-			"v": "5263d5592f",
-			"name": "Candle Slug",
-			"dbName": "Candle Slug",
-			"barrier": 2,
-			"damage": 3,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"bec2f461-4b42-5f49-b1b7-22bb9853cab5": {
-			"v": "cc6d0b6048",
+			"v": "fb4f6297e1",
 			"name": "Kelp Wisp",
 			"dbName": "Kelp Wisp",
 			"barrier": 3,
@@ -271,7 +108,7 @@
 			]
 		},
 		"98be3d78-6765-5556-b4dc-1d32216339d2": {
-			"v": "94af732a13",
+			"v": "54384527b5",
 			"name": "Moss Mite",
 			"dbName": "Moss Mite",
 			"barrier": 3,
@@ -282,7 +119,7 @@
 			]
 		},
 		"f2b20a8d-cfa5-59d3-a822-7a8446ab2795": {
-			"v": "d09be5dfbf",
+			"v": "8f9ef5fcc3",
 			"name": "Rust Bat",
 			"dbName": "Rust Bat",
 			"barrier": 3,
@@ -293,54 +130,8 @@
 				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
 			]
 		},
-		"e948f154-6519-5eda-bd09-265554525abe": {
-			"v": "86bcfe11ae",
-			"name": "Spark Rat",
-			"dbName": "Spark Rat",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"1f856ff1-856c-54bb-831f-e8a58c85fa68": {
-			"v": "3a86049f0c",
-			"name": "Shell Snapper",
-			"dbName": "Shell Snapper",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"6ad2dc40-f4d1-5293-bd09-4ab89d39204b": {
-			"v": "dd9f2e9f7e",
-			"name": "Burr Hog",
-			"dbName": "Burr Hog",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
-		"2f19e7bf-6eb3-5c67-bf44-f263e68ee9eb": {
-			"v": "e5880702d0",
-			"name": "Tin Mole",
-			"dbName": "Tin Mole",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"cba43974-7092-53f5-9ecd-dabfd5c3e106": {
-			"v": "b58eb80803",
+			"v": "b08aab6934",
 			"name": "Charcoal Snail",
 			"dbName": "Charcoal Snail",
 			"barrier": 3,
@@ -350,31 +141,20 @@
 				"54a61c34-6e05-44df-a4d1-115e004af31e"
 			]
 		},
-		"799a3054-e61a-550a-9cfc-553c5e328396": {
-			"v": "8757b79b1f",
-			"name": "Drip Jelly",
-			"dbName": "Drip Jelly",
-			"barrier": 3,
-			"damage": 4,
+		"8e51a0ab-5694-5ae9-b49c-18df94ba0e07": {
+			"v": "60e857c51e",
+			"name": "Abyss Lurker",
+			"dbName": "Abyss Lurker",
+			"barrier": 1,
+			"damage": 3,
 			"stage": 1,
 			"rewards": [
-				"22e7f408-fa65-417e-a555-56ad87ecb428",
+				"70792514-aa43-4526-a7a4-0f1e4ca55d71",
 				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
 			]
 		},
-		"557fa43f-4b78-55d3-b490-160893389e46": {
-			"v": "edb252fdac",
-			"name": "Sap Beetle",
-			"dbName": "Sap Beetle",
-			"barrier": 3,
-			"damage": 4,
-			"stage": 1,
-			"rewards": [
-				"54a61c34-6e05-44df-a4d1-115e004af31e"
-			]
-		},
 		"264a3f63-32dd-5c13-bd9b-bf7f41b354f0": {
-			"v": "209a7dad67",
+			"v": "b24356d474",
 			"name": "Iron Hound",
 			"dbName": "Ironjaw Hound",
 			"barrier": 5,
@@ -384,53 +164,8 @@
 				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
 			]
 		},
-		"b4dda51d-a7c0-53d6-a1d1-fd695a18eb3b": {
-			"v": "0266d2c452",
-			"name": "Ash Lynx",
-			"dbName": "Ashen Lynx",
-			"barrier": 6,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"7248cdca-9b03-4951-bfba-a4d17f7b97c8"
-			]
-		},
-		"132c72d9-79d2-59de-81c9-06e8dc74dcfb": {
-			"v": "29c44d7b37",
-			"name": "Storm Toad",
-			"dbName": "Stormgut Toad",
-			"barrier": 5,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"4fbae830-18a4-5639-baf9-2442dcf9df32": {
-			"v": "cdf2e99b05",
-			"name": "Poison Lotus",
-			"dbName": "Venom Lotus",
-			"barrier": 5,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"ce92a25c-ad38-527d-8db6-3d8cb412fb32": {
-			"v": "acb2cbe1a2",
-			"name": "Starved Wolf",
-			"dbName": "Marrow Wolf",
-			"barrier": 6,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
 		"1167f217-40ad-5032-9ac6-f37c4319e039": {
-			"v": "68976080f0",
+			"v": "d67fe6821a",
 			"name": "Thorn Wyrm",
 			"dbName": "Bramble Wyrm",
 			"barrier": 6,
@@ -441,7 +176,7 @@
 			]
 		},
 		"005418cd-9cda-54a1-a7e9-13a493dbb03d": {
-			"v": "fba44ab3c5",
+			"v": "917aa6913b",
 			"name": "Vulture King",
 			"dbName": "Carrion Crown",
 			"barrier": 5,
@@ -451,31 +186,8 @@
 				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
 			]
 		},
-		"b98fb411-949b-5b46-b7d9-41a7836068f4": {
-			"v": "24340c9ca2",
-			"name": "Rot Serpent",
-			"dbName": "Blightfang",
-			"barrier": 6,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"33ee0aa7-7c91-5bf2-99e0-0445e41c1594": {
-			"v": "0d26cc7c37",
-			"name": "Ghost Stag",
-			"dbName": "Hollow Stag",
-			"barrier": 6,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
 		"e03ddf1a-7f2f-5fff-8d95-a657eae884c5": {
-			"v": "00af2f5932",
+			"v": "c667cec999",
 			"name": "Eel Queen",
 			"dbName": "Tidecaller Eel",
 			"barrier": 7,
@@ -483,45 +195,12 @@
 			"stage": 2,
 			"rewards": [
 				"8254dc80-329c-4fc8-872b-b0b765c7b888",
+				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e",
 				"4d34484d-4345-448d-b192-a425841ddbc4"
 			]
 		},
-		"c2ba64f6-9494-5144-a12f-6b16b7199c2d": {
-			"v": "9c86fbf431",
-			"name": "Tomb Golem",
-			"dbName": "Gravemoss Golem",
-			"barrier": 6,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"524a86a3-62f0-5ccf-a4ba-cb66ad20f7ee": {
-			"v": "419b17811f",
-			"name": "Chain Ogre",
-			"dbName": "Chainmaw Brute",
-			"barrier": 7,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"1da23d8b-37b6-5978-97b7-3cff7914eb6d": {
-			"v": "b56f7e9481",
-			"name": "Bell Wraith",
-			"dbName": "Sunken Bellwraith",
-			"barrier": 8,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"3d285c0a-684c-597b-bde7-eaeb4bb98c75": {
-			"v": "7ac45456a9",
+			"v": "224ac18d52",
 			"name": "Screaming Shroud",
 			"dbName": "Howling Shroud",
 			"barrier": 7,
@@ -532,7 +211,7 @@
 			]
 		},
 		"c90c8861-59ae-57af-88fb-258743308b9a": {
-			"v": "dde04e2928",
+			"v": "13d08bf84d",
 			"name": "Lava Maw",
 			"dbName": "Ember Maw",
 			"barrier": 8,
@@ -540,11 +219,12 @@
 			"stage": 2,
 			"rewards": [
 				"8254dc80-329c-4fc8-872b-b0b765c7b888",
+				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e",
 				"7248cdca-9b03-4951-bfba-a4d17f7b97c8"
 			]
 		},
 		"74b736da-ed46-5651-911e-52ac62a443b9": {
-			"v": "4900f34682",
+			"v": "1efa610c18",
 			"name": "Sewer Hydra",
 			"dbName": "Gutter Hydra",
 			"barrier": 8,
@@ -554,44 +234,8 @@
 				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
 			]
 		},
-		"3681d5b2-5a5b-5237-bd51-986dd6dffad0": {
-			"v": "78f634c7cb",
-			"name": "Cinder Boar",
-			"dbName": "Cinder Boar",
-			"barrier": 5,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"c073be08-ef9e-5108-85ee-ccc8e5472cf0": {
-			"v": "334db69a16",
-			"name": "Tide Crab",
-			"dbName": "Tide Crab",
-			"barrier": 5,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"54a24c53-6ba8-5b4f-9ea3-08d53b58badd": {
-			"v": "2b42115f5e",
-			"name": "Thorn Spider",
-			"dbName": "Thorn Spider",
-			"barrier": 5,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"8dd2b283-122b-4965-9184-f1f84e1216f4"
-			]
-		},
 		"33a1fded-4197-594c-9ca2-d50fb610ad1b": {
-			"v": "b7ad364968",
+			"v": "24ba24b679",
 			"name": "Iron Ram",
 			"dbName": "Iron Ram",
 			"barrier": 5,
@@ -599,22 +243,12 @@
 			"stage": 2,
 			"rewards": [
 				"8254dc80-329c-4fc8-872b-b0b765c7b888",
+				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e",
 				"87d1f1ad-9c0a-4a65-bb2b-16acebc2d019"
 			]
 		},
-		"c05a7a49-fe4b-50fb-825e-8d9345cd9854": {
-			"v": "d14e30dda8",
-			"name": "Ash Vulture",
-			"dbName": "Ash Vulture",
-			"barrier": 5,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
 		"af728cee-f437-5896-b286-23d6f635f669": {
-			"v": "ccb08bdcd8",
+			"v": "458d6076aa",
 			"name": "Reef Shark",
 			"dbName": "Reef Shark",
 			"barrier": 6,
@@ -625,7 +259,7 @@
 			]
 		},
 		"6bde0d70-b698-5f1a-a943-83191fef8912": {
-			"v": "a655f5adcb",
+			"v": "b67d51eeeb",
 			"name": "Bark Bear",
 			"dbName": "Bark Bear",
 			"barrier": 6,
@@ -633,69 +267,12 @@
 			"stage": 2,
 			"rewards": [
 				"8254dc80-329c-4fc8-872b-b0b765c7b888",
+				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e",
 				"8dd2b283-122b-4965-9184-f1f84e1216f4"
 			]
 		},
-		"dd611165-fdaa-5bc4-802e-ba6dbe3d0708": {
-			"v": "dd6eda3c1e",
-			"name": "Crystal Scorpion",
-			"dbName": "Crystal Scorpion",
-			"barrier": 6,
-			"damage": 5,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"4bf07425-07bc-5f44-8fe6-7e10dd8989e3": {
-			"v": "2e6216d248",
-			"name": "Magma Toad",
-			"dbName": "Magma Toad",
-			"barrier": 7,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"509d3d7d-6127-551a-8950-44fadc102e18": {
-			"v": "6632c9487c",
-			"name": "Drowned Knight",
-			"dbName": "Drowned Knight",
-			"barrier": 7,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"166a049b-48e4-581d-8d35-304aebad7cfe": {
-			"v": "9efa9dec9a",
-			"name": "Rot Troll",
-			"dbName": "Rot Troll",
-			"barrier": 7,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"923d6f00-a53b-5c16-b512-a01f584556a0": {
-			"v": "fbfd6ea5b3",
-			"name": "Cave Troll",
-			"dbName": "Cave Troll",
-			"barrier": 7,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"87d1f1ad-9c0a-4a65-bb2b-16acebc2d019"
-			]
-		},
 		"2deb0fae-a4db-526e-94ad-4007003e7649": {
-			"v": "c6d052684d",
+			"v": "b5efb8cac6",
 			"name": "Ember Serpent",
 			"dbName": "Ember Serpent",
 			"barrier": 7,
@@ -705,19 +282,8 @@
 				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
 			]
 		},
-		"9a8dd36b-5c8d-5ed3-b61b-321e72dadb85": {
-			"v": "dd4d81fde9",
-			"name": "Siren Eel",
-			"dbName": "Siren Eel",
-			"barrier": 7,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
 		"4f9682b4-a6a0-58cb-9c54-80fb0ca671f0": {
-			"v": "f1b5f92163",
+			"v": "dc8478055a",
 			"name": "Wasp Queen",
 			"dbName": "Wasp Queen",
 			"barrier": 8,
@@ -727,66 +293,8 @@
 				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
 			]
 		},
-		"cd61b619-7c02-5809-be73-964e9d1be353": {
-			"v": "7c0af1c072",
-			"name": "Scree Wyvern",
-			"dbName": "Scree Wyvern",
-			"barrier": 8,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"5fa3c847-3d7e-5307-a2a9-f2a2f8d65053": {
-			"v": "ac7a42e122",
-			"name": "Furnace Knight",
-			"dbName": "Furnace Knight",
-			"barrier": 8,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4"
-			]
-		},
-		"e3ee22e4-218f-5c4d-bbf2-b22468b84967": {
-			"v": "fcd01feebb",
-			"name": "Angler Horror",
-			"dbName": "Angler Horror",
-			"barrier": 8,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"4d34484d-4345-448d-b192-a425841ddbc4"
-			]
-		},
-		"c7df4aa9-a149-567d-8166-10bb9e154339": {
-			"v": "4580506aa7",
-			"name": "Hollow Treant",
-			"dbName": "Hollow Treant",
-			"barrier": 8,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"633b4f5c-bf36-5feb-9226-5fc90a00fb79": {
-			"v": "7a233e4281",
-			"name": "Quartz Golem",
-			"dbName": "Quartz Golem",
-			"barrier": 8,
-			"damage": 6,
-			"stage": 2,
-			"rewards": [
-				"8254dc80-329c-4fc8-872b-b0b765c7b888",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
 		"5edc8362-223c-5947-9c87-0d4f347e1580": {
-			"v": "e4ee62d784",
+			"v": "0e3445e860",
 			"name": "Pyrrhos the Black Sun Phoenix",
 			"dbName": "Ruin Phoenix",
 			"barrier": 24,
@@ -797,58 +305,8 @@
 				"8254dc80-329c-4fc8-872b-b0b765c7b888"
 			]
 		},
-		"46a741e7-55a4-5496-9ddf-ae05a2d0f943": {
-			"v": "469c26650b",
-			"name": "Eldergrim the Broken Oracle",
-			"dbName": "Rootrot Ancient",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"cd5cf13e-8052-54d9-a1b3-3743de30d6dd": {
-			"v": "daa4a50db5",
-			"name": "The Silent Choir",
-			"dbName": "Plague Choir",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"b9f528a0-ca6b-5759-a523-84e2fe257fa1": {
-			"v": "fd918dba31",
-			"name": "Charos the Soul Shepherd",
-			"dbName": "Void Shepherd",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
-		"ae89046c-752f-5635-9118-1471dfa07d40": {
-			"v": "0ec29cd4db",
-			"name": "Sethra the Fate Weaver",
-			"dbName": "Nightmare Loom",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
 		"c6b63cec-879e-5653-87b1-8dd472940c96": {
-			"v": "4ea6aed943",
+			"v": "c414f90220",
 			"name": "Nyxara the Nine Moons",
 			"dbName": "Obsidian Hydra",
 			"barrier": 24,
@@ -860,20 +318,8 @@
 				"36aab6c9-b98c-4e84-b097-e743f45dde82"
 			]
 		},
-		"b06f7ca6-463c-511e-b393-3d56c5a8ae8d": {
-			"v": "9fc6295f62",
-			"name": "The Bell of the Void",
-			"dbName": "The Drowned Bell",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
 		"d403f942-c55b-5ea1-9ae8-540955596813": {
-			"v": "2d31b2d7cc",
+			"v": "99bbb6aa4f",
 			"name": "Argoth the All-Seeing",
 			"dbName": "Thousand-Eye Warden",
 			"barrier": 24,
@@ -884,82 +330,8 @@
 				"8254dc80-329c-4fc8-872b-b0b765c7b888"
 			]
 		},
-		"cd8bb4dd-2d02-5a0f-809e-33a8eea42380": {
-			"v": "f4892fefae",
-			"name": "Oron the Weeping Moon",
-			"dbName": "Grief Titan",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"d0b90812-57a7-5c2d-959b-b8336a57a56d": {
-			"v": "15ae1029de",
-			"name": "Tempestus the Star Eater",
-			"dbName": "Storm-Eater",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"80bc9877-a7fb-5cf0-a11e-5203f103cb2b": {
-			"v": "108ac8389b",
-			"name": "Volgrim the Fallen Sun",
-			"dbName": "Cinder Colossus",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"dfecda2a-eb21-5b8e-9031-845252a0fd4c": {
-			"v": "2d948d6d5e",
-			"name": "Kargoth the Eclipsed Tyrant",
-			"dbName": "Ashfall Tyrant",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"f58692d3-842f-5344-a614-eb24a04b5005": {
-			"v": "571431f9f6",
-			"name": "Zerathiel the Fallen Seraph",
-			"dbName": "Starless Seraph",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"0a37b88a-005e-5d8c-8337-94246369bf1e": {
-			"v": "aed287ca9d",
-			"name": "Selvane the Pale Moon King",
-			"dbName": "Pale Monarch",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
 		"486af189-731a-5e3d-bbc6-a1b5803f3b36": {
-			"v": "3c4b46be7d",
+			"v": "9c8850e672",
 			"name": "Vyrax the Bleeding Star",
 			"dbName": "Gloamheart Dragon",
 			"barrier": 24,
@@ -970,21 +342,8 @@
 				"8254dc80-329c-4fc8-872b-b0b765c7b888"
 			]
 		},
-		"57a18e56-aef2-5475-9b4e-7ba83d42860d": {
-			"v": "cf964450b8",
-			"name": "Morvath the Abyss Serpent",
-			"dbName": "Abyss Leviathan",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
 		"ba8901d2-a0fa-5beb-8637-9cf51ff35225": {
-			"v": "5448949743",
+			"v": "94a70d91f6",
 			"name": "Solnyx the Eclipse Dragon",
 			"dbName": "Eclipse Wyrm",
 			"barrier": 24,
@@ -995,20 +354,8 @@
 				"8254dc80-329c-4fc8-872b-b0b765c7b888"
 			]
 		},
-		"9d8f60b7-cd15-5c0e-917f-93a989547e2d": {
-			"v": "fac2b19f22",
-			"name": "Malric the Hollow Saint",
-			"dbName": "The Hollow Regent",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
 		"9582adb2-56ae-5be3-9868-5e471ebb1088": {
-			"v": "c90d3f9500",
+			"v": "2614ab3563",
 			"name": "Gorm the Moon Eater",
 			"dbName": "World Gnawer",
 			"barrier": 24,
@@ -1018,267 +365,6 @@
 				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
 				"54a61c34-6e05-44df-a4d1-115e004af31e",
 				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"f877a5be-c8b0-51fa-8759-2d68839b4768": {
-			"v": "2105a7e933",
-			"name": "The Hungering Rift",
-			"dbName": "Maw of the Deep Rift",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"d000341c-43f0-57a3-947d-509daf4a73fa": {
-			"v": "b61403293c",
-			"name": "Umbra the Last Eclipse",
-			"dbName": "Umbra the Last Eclipse",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"18df8b38-59eb-56d9-9d54-4f17120adde6": {
-			"v": "f14fe7f7c2",
-			"name": "The Grinning Nova",
-			"dbName": "The Grinning Nova",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"e4bd4dd6-83ef-5c4f-9b90-91093156d2c8": {
-			"v": "00e337c487",
-			"name": "Vael the Moonless Tide",
-			"dbName": "Vael the Moonless Tide",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
-		"69c06d5d-9c93-5957-95d3-1bafda1e9b22": {
-			"v": "a002b84943",
-			"name": "Nihilor the Star Drinker",
-			"dbName": "Nihilor the Star Drinker",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"72cc9697-48df-59b3-a86c-ac424564e7d8": {
-			"v": "ad95748585",
-			"name": "Orthan the Iron Nebula",
-			"dbName": "Orthan the Iron Nebula",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"97216fe1-2a95-5cf5-96b5-ffbb7a0b1a4c": {
-			"v": "dc6c1cc0a8",
-			"name": "Lethe the Drowned Memory",
-			"dbName": "Lethe the Drowned Memory",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"f81abe89-b31d-5605-85a1-f3725236ec49": {
-			"v": "45124e5639",
-			"name": "Caeles the Shattered Sky",
-			"dbName": "Caeles the Shattered Sky",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"5cea54a7-f00e-567c-9375-6d1de4b996a8": {
-			"v": "56028c0637",
-			"name": "Xul the Bone Constellation",
-			"dbName": "Xul the Bone Constellation",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
-		"82da0be9-2cf9-5593-a110-1c0c1fccbd82": {
-			"v": "34eab0b081",
-			"name": "The Weeping Meteor",
-			"dbName": "The Weeping Meteor",
-			"barrier": 24,
-			"damage": 7,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"20a655d6-e395-5dc0-ae5f-08041984903f": {
-			"v": "840f07ed85",
-			"name": "Noctis the Hollow Moon",
-			"dbName": "Noctis the Hollow Moon",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
-		"81cfb7b5-809c-5f35-8517-ba1c37e5591a": {
-			"v": "a4c6292000",
-			"name": "Seraphel the Burnt Dawn",
-			"dbName": "Seraphel the Burnt Dawn",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"81dc864b-d684-500c-915b-2d7976ee0ea5": {
-			"v": "ba9d467b71",
-			"name": "Korrath the Chained Comet",
-			"dbName": "Korrath the Chained Comet",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"ec862516-14ff-57b3-9f9f-b41fc76ee9f8": {
-			"v": "922be79c5e",
-			"name": "Maw of Ten Thousand Teeth",
-			"dbName": "Maw of Ten Thousand Teeth",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"dfa884ae-9709-5853-93a3-212cf59051c4": {
-			"v": "f713987b52",
-			"name": "Ashkar, Herald of the Dead Sun",
-			"dbName": "Ashkar, Herald of the Dead Sun",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
-		"5a6014b1-a02d-5f10-b11e-2db71f74aa71": {
-			"v": "1b2aa83449",
-			"name": "Veyra the Starved Nebula",
-			"dbName": "Veyra the Starved Nebula",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"34cf472b-a219-5e0b-8e67-d1d05cd4db66": {
-			"v": "0b9aa812da",
-			"name": "Gravemind Colossus",
-			"dbName": "Gravemind Colossus",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"a4ce750e-8d5a-51e4-a920-427821c72978": {
-			"v": "fdc1c3d61f",
-			"name": "The Thousand-Hand Oracle",
-			"dbName": "The Thousand-Hand Oracle",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
-			]
-		},
-		"e69a7d80-1687-58ef-85d4-7921a59f0a0d": {
-			"v": "664103c480",
-			"name": "Omen the Last Light",
-			"dbName": "Omen the Last Light",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
-			]
-		},
-		"c8dfcd5f-a69e-5463-8d41-10063a175194": {
-			"v": "e0ba0cd0ba",
-			"name": "The Silent Zenith",
-			"dbName": "The Silent Zenith",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"54a61c34-6e05-44df-a4d1-115e004af31e",
-				"36aab6c9-b98c-4e84-b097-e743f45dde82"
-			]
-		},
-		"9e4c088d-76cc-581c-bfdf-c39d814370f4": {
-			"v": "28e5bd0578",
-			"name": "Thal, the End of Tides",
-			"dbName": "Thal, the End of Tides",
-			"barrier": 24,
-			"damage": 8,
-			"stage": 3,
-			"rewards": [
-				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
-				"8254dc80-329c-4fc8-872b-b0b765c7b888"
 			]
 		}
 	}

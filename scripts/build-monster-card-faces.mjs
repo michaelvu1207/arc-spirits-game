@@ -17,7 +17,12 @@
  *
  * Reads only; writes only the two outputs above. Needs `cwebp` (brew install webp).
  *
- *   node scripts/build-monster-card-faces.mjs [--art-root DIR] [--names FILE] [--width 600] [--quality 85] [--dry-run]
+ * Since 3 December 2026 the printed cards are the Figma exports (number + VP symbol design):
+ *   --figma DIR   DIR/manifest.json (name, dataName, class, hp, dmg, rewardIcons of each card) and
+ *                 DIR/cards/class<N>-<slug>.png. A monster is matched by its data name; the manifest
+ *                 takes the place of the generator's spec.json and no card.png comparison is made.
+ *
+ *   node scripts/build-monster-card-faces.mjs [--figma DIR] [--art-root DIR] [--names FILE] [--width 600] [--quality 85] [--dry-run]
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -42,6 +47,8 @@ const DATA_DIR = resolve(arg('data', dataDir()));
 const WIDTH = Number(arg('width', '600'));
 const QUALITY = Number(arg('quality', '85'));
 const DRY_RUN = process.argv.includes('--dry-run');
+const FIGMA_DIR = arg('figma', '') ? resolve(arg('figma', '')) : null;
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const EXPORTS_DIR = join(ART_ROOT, 'assets/exports/monster-cards');
 const SPECS_DIR = join(ART_ROOT, 'references/monster_cards');
@@ -64,23 +71,45 @@ async function main() {
 	]);
 	const iconName = new Map(iconPool.map((icon) => [icon.id, icon.name]));
 
+	const figma = FIGMA_DIR ? await readJson(join(FIGMA_DIR, 'manifest.json')) : null;
+	const figmaByData = new Map((figma ?? []).map((card) => [card.dataName ?? card.name, card]));
+
 	const cards = {};
 	const problems = [];
 	const jobs = [];
 	for (const row of [...monsters].sort((a, b) => a.stage - b.stage || a.order_num - b.order_num)) {
-		const display = names.monsters?.[row.name]?.name ?? row.name;
-		const png = join(EXPORTS_DIR, `${clean(display)}.png`);
-		const specFile = join(SPECS_DIR, clean(display), 'spec.json');
-		if (!existsSync(png) || !existsSync(specFile)) {
-			problems.push(`${display} (${row.name}): no export or spec, skipped`);
-			continue;
-		}
-		const spec = await readJson(specFile);
-		const source = await readFile(png);
-		const rendered = join(dirname(specFile), 'card.png');
-		if (existsSync(rendered) && sha256(await readFile(rendered)) !== sha256(source)) {
-			problems.push(`${display}: export differs from the generator's card.png (export is stale), skipped`);
-			continue;
+		let display, png, spec, source;
+		if (figma) {
+			let card = figmaByData.get(row.name);
+			// A card that is drawn but not in the manifest (Abyss Lurker): its file is named for the
+			// data name, and it prints the row's own values and every reward of its track.
+			const own = join(FIGMA_DIR, 'cards', `class${row.stage}-${slug(row.name)}.png`);
+			if (!card && existsSync(own)) {
+				const stems = (row.reward_track ?? []).map((token) => `${clean(iconName.get(token) ?? token)}.png`);
+				card = { name: row.name, class: row.stage, hp: row.barrier, dmg: row.damage, rewardIcons: stems };
+			}
+			png = card ? join(FIGMA_DIR, 'cards', `class${card.class}-${slug(card.name)}.png`) : null;
+			if (!card || !existsSync(png)) {
+				problems.push(`${row.name}: no Figma card, skipped`);
+				continue;
+			}
+			display = card.name;
+			spec = { name: card.name, health: card.hp, damage: card.dmg, classLabel: `CLASS ${card.class}`, rewards: card.rewardIcons ?? [] };
+		} else {
+			display = names.monsters?.[row.name]?.name ?? row.name;
+			png = join(EXPORTS_DIR, `${clean(display)}.png`);
+			const specFile = join(SPECS_DIR, clean(display), 'spec.json');
+			if (!existsSync(png) || !existsSync(specFile)) {
+				problems.push(`${display} (${row.name}): no export or spec, skipped`);
+				continue;
+			}
+			spec = await readJson(specFile);
+			source = await readFile(png);
+			const rendered = join(dirname(specFile), 'card.png');
+			if (existsSync(rendered) && sha256(await readFile(rendered)) !== sha256(source)) {
+				problems.push(`${display}: export differs from the generator's card.png (export is stale), skipped`);
+				continue;
+			}
 		}
 
 		// The printed reward icons, mapped back to their reward-track tokens (in order, each token once).
