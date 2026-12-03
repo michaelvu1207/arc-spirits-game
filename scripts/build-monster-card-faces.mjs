@@ -18,7 +18,8 @@
  * Reads only; writes only the two outputs above. Needs `cwebp` (brew install webp).
  *
  * Since 3 December 2026 the printed cards are the Figma exports (number + VP symbol design):
- *   --figma DIR   DIR/manifest.json (name, dataName, class, hp, dmg, rewardIcons of each card) and
+ *   --figma DIR   (default: <art root>/assets/exports/monster-cards-figma when it exists)
+ *                 DIR/manifest.json (name, dataName, class, hp, dmg, rewardIcons of each card) and
  *                 DIR/cards/class<N>-<slug>.png. A monster is matched by its data name; the manifest
  *                 takes the place of the generator's spec.json and no card.png comparison is made.
  *
@@ -47,7 +48,9 @@ const DATA_DIR = resolve(arg('data', dataDir()));
 const WIDTH = Number(arg('width', '600'));
 const QUALITY = Number(arg('quality', '85'));
 const DRY_RUN = process.argv.includes('--dry-run');
-const FIGMA_DIR = arg('figma', '') ? resolve(arg('figma', '')) : null;
+// Default: the Figma exports installed in the art folder, when they are there.
+const FIGMA_DEFAULT = join(ART_ROOT, 'assets/exports/monster-cards-figma');
+const FIGMA_DIR = arg('figma', '') ? resolve(arg('figma', '')) : existsSync(join(FIGMA_DEFAULT, 'manifest.json')) ? FIGMA_DEFAULT : null;
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const EXPORTS_DIR = join(ART_ROOT, 'assets/exports/monster-cards');
