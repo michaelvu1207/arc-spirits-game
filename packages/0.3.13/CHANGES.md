@@ -1,0 +1,417 @@
+# 0.3.13
+
+Train and Rest: the old Rest is Train (Forest), Rest is a Mountain action that restores Barrier by status. No wild rune: a rune of your choice instead, and players start with a rune of their mat's type. Nine guardians (Illumina, Petra, Nox, Eclipse, Pip new or renamed). Spirit renames incl. Storm King, Fire Queen, Forest Queen; classes carry the spirit's name. Capstones awaken with 6 awakened spirits of their origin. An Evil attacker steals 1 VP from each Good player it corrupts. 31 monsters with their printed names and cards. New card pictures, Barrier, rune and action icons; class and Power texts in the printed wording.
+
+Changes since 0.3.12: 109 changed, 6 added, 86 removed, 1 with new art only
+
+## Classes
+
+- **Elk Guardian**
+  - name: Bastion → Elk Guardian
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Halve incoming damage (round up) from a monster, or from a side with more initiat… → [{"count":1,"effects":[{"type":"benefit","description":"Take half damage from monsters and from more initiative."}]}]
+- **Fire Fairy**
+  - name: Fairy → Fire Fairy
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When Awakened, gain 1 Enchanted Attack for every spirit matching this Fairy's ori… → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin."}]}]
+- Added **Forest Fairy**
+- Added **Water Fairy**
+- **Mountain Goat**
+  - name: Ram → Mountain Goat
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In combat, deal 1 more damage for each Spirit Augment on your spirits."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"+1 damage per Spirit Augment on your spirits."}]}]
+- **Aurelion**
+  - name: King → Aurelion
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In the Awakening Phase, if you are Pure, gain 1 VP. If you are Evil, you must dis… → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if Pure, gain 1 VP. If Evil, discard this spirit."}]}]
+- **Hero Zarek**
+  - name: Battle Adept → Hero Zarek
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"If you overkill by 1 damage, gain 1 Max Barrier."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you overkill, gain 1 Max Barrier."}]}]
+- **Overseer**
+  - name: Queen → Overseer
+  - description: Gains VP during the Awakening Phase. → When it awakens, each player turns 1 awakened spirit face-down.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When this spirit awakens, every player must turn one of their awakened spirits fa… → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, each player turns 1 awakened spirit face-down."}]}]
+- **Shorekeeper**
+  - name: Warden → Shorekeeper
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you Take Damage, take 1 less for every Water Spirit."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Take 1 less damage per Water spirit."}]}]
+- **Fighter**
+  - description: Gains Basic Attack dice when you Rest. Higher trait counts grant more dice and a Spirit Augment. → Gains Basic Attack dice when you Train. Higher trait counts grant more dice and a Spirit Augment.
+  - effect_schema: [{"color":"bronze","count":1,"effects":[{"type":"benefit","description":"No effect at this count."}]},{"color":"bronze","count":2,"effect… → [{"color":"bronze","count":1,"effects":[{"type":"benefit","description":"No effect at this count."}]},{"color":"bronze","count":2,"effect…
+- **Elementalist**
+  - effect_schema: [{"color":"bronze","count":2,"effects":[{"type":"benefit","description":"When you Cultivate, upgrade an attack dice."}],"count_translatio… → [{"color":"bronze","count":2,"effects":[{"type":"benefit","description":"When you Cultivate, upgrade your weakest attack dice."}],"count_…
+- **Star Traveler**
+  - name: Nomad → Star Traveler
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"You may do ALL location interactions up to two times."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"You may do each location interaction twice."}]}]
+- **Storm King**
+  - name: Spellblade → Storm King
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On Navigation Reveal, flip 2 Barriers of all other players at your location (this… → [{"count":1,"effects":[{"type":"benefit","description":"At the [Navigation] reveal, flip 2 Barriers of others here. You may change destin…
+- **Mystic**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On a Spirit World or Abyss Summon, you may put all spirits back and draw again."}… → [{"count":1,"effects":[{"type":"benefit","description":"When you Summon (Spirit World or Arcane Abyss), you may put all spirits back and …
+- **Cursed Spirit**
+  - effect_schema: [{"count":"1+","effects":[{"type":"benefit","description":"If you become Tainted, in the Awakening Phase, gain 1 max barrier or 1 Basic A… → [{"count":"1+","effects":[{"type":"benefit","description":"In the [Awakening] phase, if you became Tainted this round, gain 1 Max Barrier…
+- **Root Druid**
+  - name: Druid → Root Druid
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you gain an Exalted Attack Dice, you may gain 1 more. The extra dice does no… → [{"count":1,"effects":[{"type":"benefit","description":"When you gain an Exalted die, gain 1 more (once per gain)."}]}]
+- **Fire Queen**
+  - name: Titan → Fire Queen
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you take damage, take 6 less. Gain 6 damage."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"+6 damage. Take 6 less damage."}]}]
+- **Raged Berserker**
+  - name: Sentinel → Raged Berserker
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Before you roll in combat, you may discard attack dice. For each dice that you di… → [{"count":1,"effects":[{"type":"benefit","description":"Before rolling in [Combat], you may discard attack dice for +1 damage each."}]}]
+- **Dark Loom**
+  - name: Sorcerer → Dark Loom
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In the Awakening Phase, if you are Evil, gain 1 Enchanted Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if Evil, gain 1 Enchanted Attack Dice."}]}]
+- **Cultivator**
+  - effect_schema: [{"count":2,"effects":[{"type":"benefit","description":"On Cultivate, gain 1 Max Barrier."}]},{"count":3,"effects":[{"type":"benefit","de… → [{"count":2,"effects":[{"type":"benefit","description":"When you Cultivate, gain 1 Max Barrier."}]},{"count":3,"effects":[{"type":"benefi…
+- **Mountain Monk**
+  - name: Monk → Mountain Monk
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"While you are not Evil and have no Cursed Spirits, take 2 less damage."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Take 2 less damage while not Evil with no Cursed Spirits."}]}]
+- **Yak Herder**
+  - name: Herder → Yak Herder
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Each of your Arcane spirits may hold up to 2 Spirit Augments."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Your Arcane spirits hold up to 2 Spirit Augments."}]}]
+- **Hero Nyra**
+  - name: Arcane Alchemist → Hero Nyra
+  - description: Converts four attack dice into an Arcane Attack die when you Cultivate. → Can turn a Spirit Augment into an Arcane Attack Dice when you Cultivate, once a round.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may convert 1 of your Spirit Augments into 1 Arcane Attac… → [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once…
+- **Rune Smith**
+  - name: Smith → Rune Smith
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you gain a Spirit Augment, you may gain 1 more of your choice. The extra aug… → [{"count":1,"effects":[{"type":"benefit","description":"When you gain a Spirit Augment, you may gain 1 more of your choice (once per gain…
+- **Tide Huntress**
+  - name: Huntress → Tide Huntress
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On this spirit's Awakening, gain 3 Arcane Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 3 Arcane Attack Dice."}]}]
+- **Aureate Mage**
+  - name: Mage → Aureate Mage
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On this spirit's Awakening, gain 3 Arcane Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 3 Arcane Attack Dice."}]}]
+- **The Corruptor**
+  - name: Corruptor → The Corruptor
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Set your status to Fallen (this is not a corruption). Replace all Spirit World sp… → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, become Fallen. Swap Spirit World spirits for Abyss ones."}]}]
+- **Hero Ironmane**
+  - name: Monster Hunter → Hero Ironmane
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power, you have 1 extra battle action this round."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power in the [Navigation] phase, gain 1 battle action this round."…
+- **Hero Mintyheart**
+  - name: Healer → Hero Mintyheart
+  - description: Restores barriers when discarded, and can restore barriers and gain VP when resting at 10 Max Barrier. → Restores Barrier when you Train at 10 Max Barrier, and when discarded.
+  - effect_schema: [{"color":"bronze","count":1,"effects":[{"type":"benefit","description":"On rest, if you have 10 max barrier, you may restore 3 barrier. … → [{"color":"bronze","count":1,"effects":[{"type":"benefit","description":"When you Train, if at 10 Max Barrier, restore 3 Barrier. When di…
+- **Solar Guardian**
+  - name: Cleric → Solar Guardian
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On this spirit's Awakening, gain 1 relic of your choice. For every unique Relic y… → [{"count":1,"effects":[{"type":"benefit","description":"Take 3 less damage per unique Relic. When I awaken, gain 1 Relic."}]}]
+- **Ash Paladin**
+  - name: Paladin → Ash Paladin
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On this spirit's Awakening, gain 1 Initiative Die permanently and 2 Arcane Attack… → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Initiative Die and 2 Arcane Attack Dice."}]}]
+- **Beast**
+  - description: Adds combat damage for each Spirit Animal trait. → Adds 1 combat damage for every Beast.
+  - effect_schema: [{"count":"1+","effects":[{"type":"benefit","description":"In combat, deal 1 damage for every Spirit Animal trait.","description_translat… → [{"count":"1+","effects":[{"type":"benefit","description":"In [Combat], +1 damage for every Beast.","description_translations":{"de":"Erh…
+- **Hero Ivern**
+  - name: Sharpshooter → Hero Ivern
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power, deal 2 more damage this round."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power in the [Navigation] phase, +2 damage this round."}]}]
+- **Hero Captain**
+  - name: Captain → Hero Captain
+  - description: Gains a Spirit Augment when cultivating with three Heroes, and an Enchanted Attack when discarded. → Gains a Power when you defeat a monster.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"After you defeat a monster, gain 1 random Power."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you defeat a monster, gain 1 Power."}]}]
+- **Forest Queen**
+  - name: Summoner → Forest Queen
+  - description: Gains 5 VP in every Awakening Phase. → Gains 4 VP when you Cultivate with 6 awakened Forest spirits.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In the Awakening Phase, gain 5 VP.","description_translations":{"de":"Erhalte 1 A… → [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate with 6 awakened Forest spirits, gain 4 VP.","description_trans…
+- **Moon Mercenary**
+  - name: Assassin → Moon Mercenary
+  - description: Deals 5 more damage in a round when you use a Power; gains a random Power when you defeat a monster or corrupt a player. → Deals 5 more damage in a round when you use a Power, and gains a Power when your side defeats the other side.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power, deal 5 more damage this round. When you defeat an enemy, ga… → [{"count":1,"effects":[{"type":"benefit","description":"+5 damage in a round you use a Power. When you defeat a side, gain 1 Power."}]}]
+- **Eagle Keeper**
+  - name: Falconer → Eagle Keeper
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you navigate to a region, gain 1 rune of that region."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you enter a region, gain 1 Rune of that region."}]}]
+- **Ocean Princess**
+  - name: Princess → Ocean Princess
+  - description: Gains VP while you are not Evil and all your spirits are awake. → Gains a rune of your choice in the Awakening phase while you are not Evil and all your spirits are awake.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In the Awakening Phase, if you are not Evil and all your spirits are awakened, ga… → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if not Evil with all spirits awake, gain 1 Any basic Rune…
+- **Feral Beast**
+  - name: Feral → Feral Beast
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When a monster or an Evil player attacks you, gain 1 initiative."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"If attacked in [Combat] by a monster or an Evil player, gain 1 initiative."}]}]
+- **Traveling Trader**
+  - name: Trader → Traveling Trader
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic A… → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic A…
+- **Old Master**
+  - name: Master → Old Master
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"On Cultivate, gain 2 Max Barrier or restore 2 Barrier."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, gain 2 Max Barrier or restore 2 Barrier."}]}]
+- **Jungle Girl**
+  - name: Wildling → Jungle Girl
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Once a round, when you defeat a monster, you have 1 extra battle action."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you defeat a monster, gain 1 battle action (once a round)."}]}]
+- **Fox Wanderer**
+  - name: Wanderer → Fox Wanderer
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you enter a location where you were not last round, gain 2 Basic Attack Dice… → [{"count":1,"effects":[{"type":"benefit","description":"When you enter a new location, gain 2 Basic Attack Dice (not where you were last …
+- **Fire Assassin**
+  - name: Prince → Fire Assassin
+  - description: Deals 5 more damage, and is discarded after a combat in which you defeat an enemy. → Deals 5 more damage, and is discarded after a combat in which your side defeats the other side.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Deal 5 more damage. After a combat in which you defeat an enemy, discard this spi… → [{"count":1,"effects":[{"type":"benefit","description":"+5 damage. When you defeat a side, discard this spirit."}]}]
+- **Snow Hunter**
+  - name: Hunter → Snow Hunter
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In combat with a monster, deal 4 more damage."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"+4 damage against monsters."}]}]
+- **Wolf Rider**
+  - name: Rider → Wolf Rider
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you navigate to the Mountain Region from a different location, choose one: r… → [{"count":1,"effects":[{"type":"benefit","description":"When you enter Mountain, restore 3 Barrier or gain 3 Max Barrier, 3 Basic Attack …
+- **Fire Salamander**
+  - name: Salamander → Fire Salamander
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In combat, roll again each attack dice that shows 0, once."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Reroll each attack dice showing 0, once per [Combat]."}]}]
+- **Fire Fox**
+  - name: Firetail → Fire Fox
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In a round when another player is at your location, deal 4 more damage in combat.… → [{"count":1,"effects":[{"type":"benefit","description":"+4 damage while another player is here."}]}]
+- **Sun Chorus**
+  - name: Chorus → Sun Chorus
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you awaken a spirit (this one included), restore all your Barrier and gain 2… → [{"count":1,"effects":[{"type":"benefit","description":"When any spirit awakens, restore all your Barrier and gain 2 Max Barrier."}]}]
+- **Night Witch**
+  - name: Witch → Night Witch
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may restore 4 Barrier of another player's monster. If you… → [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may restore 4 Barrier to you and to another's monster."}]}]
+- **Moon Cultist**
+  - name: Cultist → Moon Cultist
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you become Corrupted, you sacrifice no spirits."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you corrupt, sacrifice no spirits."}]}]
+- **Fallen Princess**
+  - name: Acolyte → Fallen Princess
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you deal damage to a player, reduce incoming damage by the same quantity."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you damage a player in [Combat], take that much less damage."}]}]
+- **Dawn Knight**
+  - name: Shieldbearer → Dawn Knight
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you take damage, if your Barrier is full, take 5 less."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Take 5 less damage while at full Barrier."}]}]
+- **Sunflower Maiden**
+  - name: Gardener → Sunflower Maiden
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"In the Awakening Phase, if you are not Evil, restore 3 Barrier and gain 1 Max Bar… → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if not Evil, restore 3 Barrier and gain 1 Max Barrier."}]}]
+- Removed **Relic Envoy**
+- Removed **Relic Sentinel**
+- Removed **Woundreaver**
+
+## Dice
+
+- **Basic Attack**
+  - description: Average Damage: 0.5 → Average Damage: 0.33
+- **Enchanted Attack**
+  - description: Average Damage: 1 → Average Damage: 0.5
+
+## Guardians
+
+- Added **Petra**
+- **Illumina**
+  - name: Lumina → Illumina
+  - origin_id: 36bd6a28-d5ae-4598-97ea-cec6a14b9c5e → Sun
+- Added **Nox**
+- Added **Eclipse**
+- Added **Pip**
+- Removed **Bubblepop**
+- Removed **Fjorn**
+- Removed **Prox**
+- Removed **Void Avatar**
+- Removed **Human Avatar**
+
+## Spirits
+
+- **Fire Queen**
+  - name: Caldera → Fire Queen
+  - awaken_condition: {"text":"Have 7 Fire Spirits.","type":"text"} → {"text":"Have 6 awakened Fire Spirits.","type":"text"}
+- **Storm King**
+  - awaken_condition: {"text":"Have 7 Water Spirits.","type":"text"} → {"text":"Have 6 awakened Water Spirits.","type":"text"}
+- **Water Fairy**
+  - traits: {"class_ids":["Fire Fairy"],"origin_ids":["Water"]} → {"class_ids":["Water Fairy"],"origin_ids":["Water"]}
+- **The Corruptor**
+  - name: Nhal → The Corruptor
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss; don't fight the monster."}
+- **Stone Fighter**
+  - name: Stone Fist → Stone Fighter
+- **Stone Keeper**
+  - name: Geode Keeper → Stone Keeper
+- **Sun Chorus**
+  - name: Dawn Chorus → Sun Chorus
+- **Moon Mercenary**
+  - name: Moonrend → Moon Mercenary
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss while Fallen, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss while Fallen. Do not fight."}
+- **Forest Queen**
+  - name: Hollowbloom → Forest Queen
+  - awaken_condition: {"text":"Have 7 Forest Spirits.","type":"text"} → {"text":"Have 6 awakened Forest Spirits.","type":"text"}
+- **Raged Berserker**
+  - name: Twin Flame Keeper → Raged Berserker
+  - awaken_condition: {"type":"text","text":"Discard 2 Fire Runes, or discard 5 of any attack dice."} → {"type":"text","text":"Discard 2 Fire Runes, or 5 of any attack dice."}
+- **Dark Loom**
+  - name: The Argent Loom → Dark Loom
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss while Fallen, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss while Fallen. Do not fight."}
+- **Solar Guardian**
+  - name: Solar Cleric → Solar Guardian
+- **Star Traveler**
+  - name: Dawnborn → Star Traveler
+- **Shorekeeper**
+  - name: Tide Warden → Shorekeeper
+- **Forest Fairy**
+  - traits: {"class_ids":["Fire Fairy"],"origin_ids":["Forest"]} → {"class_ids":["Forest Fairy"],"origin_ids":["Forest"]}
+- **Darkfire Spirit**
+  - name: Black Flame Novice → Darkfire Spirit
+- **Fire Fighter**
+  - name: Ash Blade → Fire Fighter
+- **Overseer**
+  - name: Vespera → Overseer
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss while Fallen, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss while Fallen. Do not fight."}
+- **Traveling Trader**
+  - awaken_condition: {"type":"text","text":"Navigate to the Water Region and do no location interactions."} → {"type":"text","text":"Go to the Water Region; do no interactions."}
+- **Fire Assassin**
+  - name: Cocky Fighter → Fire Assassin
+- **Night Witch**
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss while Fallen, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss while Fallen. Do not fight."}
+- **Moon Cultist**
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss while Fallen, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss while Fallen. Do not fight."}
+- **Fallen Princess**
+  - name: Veiled Acolyte → Fallen Princess
+  - awaken_condition: {"type":"text","text":"Navigate to the Arcane Abyss while Fallen, but don't fight the monster."} → {"type":"text","text":"Go to the Arcane Abyss while Fallen. Do not fight."}
+
+## Monster pools
+
+- **2 players, difficulty 3**
+  - size: 40 → 2
+- **3 players, difficulty 3**
+  - size: 40 → 3
+- **4 players, difficulty 3**
+  - size: 40 → 4
+- **5 players, difficulty 3**
+  - size: 40 → 5
+- **6 players, difficulty 3**
+  - size: 40 → 6
+
+## Monsters
+
+- **Vulture King**
+  - name: Carrion Crown → Vulture King
+- **Lava Maw**
+  - name: Ember Maw → Lava Maw
+  - reward_track: ["4vp","Rune: Lantern Lights"] → ["4vp","abyss_sealed_summon","Rune: Lantern Lights"]
+  - set: relic-guardians → —
+  - always_in_pool: — → true
+- **Sewer Hydra**
+  - name: Gutter Hydra → Sewer Hydra
+- **Eel Queen**
+  - name: Tidecaller Eel → Eel Queen
+  - reward_track: ["4vp","Rune: Tidal Tribe"] → ["4vp","abyss_sealed_summon","Rune: Tidal Tribe"]
+  - set: rune-wardens → —
+  - always_in_pool: — → true
+- **Screaming Shroud**
+  - name: Howling Shroud → Screaming Shroud
+  - set: rune-wardens → —
+- **Pyrrhos the Black Sun Phoenix**
+  - name: Ruin Phoenix → Pyrrhos the Black Sun Phoenix
+- **Ash Puff**
+  - name: Ashwisp → Ash Puff
+  - always_in_pool: — → true
+- **Lantern Ghost**
+  - name: Hollow Lantern → Lantern Ghost
+- **Fog Child**
+  - name: Fogkin → Fog Child
+  - set: rune-scouts → —
+- **Swamp Imp**
+  - name: Mire Imp → Swamp Imp
+  - set: rune-scouts → —
+  - always_in_pool: — → true
+- **Mud Slime**
+  - name: Bog Whisperer → Mud Slime
+- **Thorn Sprout**
+  - name: Thornling → Thorn Sprout
+  - set: rune-scouts → —
+- **Twig Imp**
+  - name: Splinter Imp → Twig Imp
+  - set: rune-keepers → —
+  - always_in_pool: — → true
+- **Lost Ghost**
+  - name: Pale Wanderer → Lost Ghost
+  - set: rune-keepers → —
+- **Iron Hound**
+  - name: Ironjaw Hound → Iron Hound
+- **Thorn Wyrm**
+  - name: Bramble Wyrm → Thorn Wyrm
+  - set: rune-hunters → —
+- **Nyxara the Nine Moons**
+  - name: Obsidian Hydra → Nyxara the Nine Moons
+- **Argoth the All-Seeing**
+  - name: Thousand-Eye Warden → Argoth the All-Seeing
+- **Vyrax the Bleeding Star**
+  - name: Gloamheart Dragon → Vyrax the Bleeding Star
+- **Solnyx the Eclipse Dragon**
+  - name: Eclipse Wyrm → Solnyx the Eclipse Dragon
+- **Gorm the Moon Eater**
+  - name: World Gnawer → Gorm the Moon Eater
+- **Rust Bat**
+  - always_in_pool: — → true
+- **Iron Ram**
+  - reward_track: ["4vp","Rune: Cyber City"] → ["4vp","abyss_sealed_summon","Rune: Cyber City"]
+  - always_in_pool: — → true
+- **Reef Shark**
+  - set: rune-hunters → —
+- **Bark Bear**
+  - reward_track: ["4vp","Rune: Forest"] → ["4vp","abyss_sealed_summon","Rune: Forest"]
+  - always_in_pool: — → true
+- **Wasp Queen**
+  - set: rune-wardens → —
+- Removed **Blightfang**
+- Removed **Hollow Stag**
+- Removed **Gravemoss Golem**
+- Removed **Chainmaw Brute**
+- Removed **Sunken Bellwraith**
+- Removed **Rootrot Ancient**
+- Removed **Plague Choir**
+- Removed **Void Shepherd**
+- Removed **Cinder Mite**
+- Removed **Grave Nettle**
+- Removed **Ember Gnat**
+- Removed **Murk Tadpole**
+- Removed **Shiver Wisp**
+- Removed **Tidepool Lurker**
+- Removed **Rattlebone Pup**
+- Removed **Weeping Candle**
+- Removed **Rustveil Ghostling**
+- Removed **Ashen Lynx**
+- Removed **Stormgut Toad**
+- Removed **Venom Lotus**
+- Removed **Marrow Wolf**
+- Removed **Nightmare Loom**
+- Removed **The Drowned Bell**
+- Removed **Grief Titan**
+- Removed **Storm-Eater**
+- Removed **Cinder Colossus**
+- Removed **Ashfall Tyrant**
+- Removed **Starless Seraph**
+- Removed **Pale Monarch**
+- Removed **Abyss Leviathan**
+- Removed **The Hollow Regent**
+- Removed **Maw of the Deep Rift**
+- Removed **Soot Chick**
+- Removed **Puddle Frog**
+- Removed **Acorn Imp**
+- Removed **Pebble Pup**
+- Removed **Candle Slug**
+- Removed **Spark Rat**
+- Removed **Shell Snapper**
+- Removed **Burr Hog**
+- Removed **Tin Mole**
+- Removed **Drip Jelly**
+- Removed **Sap Beetle**
+- Removed **Cinder Boar**
+- Removed **Tide Crab**
+- Removed **Thorn Spider**
+- Removed **Ash Vulture**
+- Removed **Crystal Scorpion**
+- Removed **Magma Toad**
+- Removed **Drowned Knight**
+- Removed **Rot Troll**
+- Removed **Cave Troll**
+- Removed **Siren Eel**
+- Removed **Scree Wyvern**
+- Removed **Furnace Knight**
+- Removed **Angler Horror**
+- Removed **Hollow Treant**
+- Removed **Quartz Golem**
+- Removed **Umbra the Last Eclipse**
+- Removed **The Grinning Nova**
+- Removed **Vael the Moonless Tide**
+- Removed **Nihilor the Star Drinker**
+- Removed **Orthan the Iron Nebula**
+- Removed **Lethe the Drowned Memory**
+- Removed **Caeles the Shattered Sky**
+- Removed **Xul the Bone Constellation**
+- Removed **The Weeping Meteor**
+- Removed **Noctis the Hollow Moon**
+- Removed **Seraphel the Burnt Dawn**
+- Removed **Korrath the Chained Comet**
+- Removed **Maw of Ten Thousand Teeth**
+- Removed **Ashkar, Herald of the Dead Sun**
+- Removed **Veyra the Starved Nebula**
+- Removed **Gravemind Colossus**
+- Removed **The Thousand-Hand Oracle**
+- Removed **Omen the Last Light**
+- Removed **The Silent Zenith**
+- Removed **Thal, the End of Tides**
+
