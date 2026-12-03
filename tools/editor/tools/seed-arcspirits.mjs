@@ -43,6 +43,8 @@ const originName = Object.fromEntries(origins.map((o) => [o.id, clean(o.name)]))
 // Guardians of other origins (Fjorn, Human Avatar) get no folder. This rule is for guardians only, not for spirits.
 const GUARDIAN_ORIGINS = ['Fire', 'Forest', 'Water', 'Mountain', 'Arcane Spirits', 'Twilight Fairies'];
 // Michael renamed these guardians in the workspace (2026-11-05). The game database still has the old names.
+// 2 December 2026: the game data (data/guardians.json) lists only the nine of the workspace (Eclipse, Embers, Illumina, Myrtle,
+// Nox, Petra, Pip, Pixia, Taron); this map only matters while the database still has the old rows.
 const GUARDIAN_NAMES = { Bubblepop: 'Petra', Taron: 'Taron', Prox: 'Nox', 'Void Avatar': 'Eclipse' };
 const HUMANS = 'Heroes'; // the Hero spirits have no origin in the game data; Michael's name for their folder
 

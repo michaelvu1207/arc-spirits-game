@@ -15,7 +15,7 @@ const have = new Set();
 // The start of each guardian guide, and the place line of each background, name the guardian.
 const G = join(ROOT, 'assets/guardians'), keys = [];
 for (const g of readdirSync(G)) if (existsSync(join(G, g, 'guide.txt'))) keys.push([`${g}, guardian of`, g]);
-const PLACES = { Embers: 'volcano', Myrtle: 'giant old trees', Taron: 'harbor town', Petra: 'mining village', Pixia: 'hidden glade', Lumina: 'temple city', Nox: 'indigo city', Eclipse: 'ruined observatory', Pip: 'roadside camp' };
+const PLACES = { Embers: 'volcano', Myrtle: 'giant old trees', Taron: 'harbor town', Petra: 'mining village', Pixia: 'hidden glade', Illumina: 'temple city', Nox: 'indigo city', Eclipse: 'ruined observatory', Pip: 'roadside camp' };
 const promptText = (p) => p.replace(/https?:\/\/\S+/g, '').replace(/\s--[a-z].*$/, '').trim();
 
 const uid = await niji.getUserId();
