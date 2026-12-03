@@ -109,6 +109,16 @@ export function buildImageIndex({ tables, extras, artDir, spiritNamesFile, ttsDi
 		ensurePath('classes', row, 'augment_token_path', token, `class_icons/${row.id}/local_augment_token.png`);
 	}
 
+	// guardians: a guardian with NO mat picture in the data takes the local mat export
+	// assets/exports/guardian-mats/mat-<name>.png when that file exists (3 December 2026: Petra,
+	// Taron, Nox, Eclipse and Pip have no picture). A guardian that has a path keeps its picture.
+	const matDir = dir('assets/exports/guardian-mats');
+	for (const row of tables.guardians ?? []) {
+		if (row.image_mat_path) continue;
+		const mat = fileIf(join(matDir, `mat-${String(row.name).toLowerCase()}.png`));
+		ensurePath('guardians', row, 'image_mat_path', mat, `guardians/${row.id}/local_mat.png`);
+	}
+
 	// origins
 	const originById = new Map();
 	for (const row of tables.origins ?? []) {
