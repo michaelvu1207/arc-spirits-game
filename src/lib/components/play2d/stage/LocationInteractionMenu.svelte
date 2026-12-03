@@ -91,11 +91,16 @@
 	}
 	// The action's word under the picture (3 December 2026: with Train and Rest both in the
 	// game a card must be readable without the tooltip). A choice group reads as its options.
+	/** "Cursed Spirit Augment / Mystic Augment" reads as "Spirit Augment: Cursed Spirit / Mystic". */
+	function orWord(labels: string[]): string {
+		const named = labels.filter(Boolean);
+		if (named.length > 1 && named.every((label) => label.endsWith(' Augment')))
+			return `Spirit Augment: ${named.map((label) => label.slice(0, -' Augment'.length)).join(' / ')}`;
+		return named.join(' / ');
+	}
 	function cardWord(interaction: LocationInteraction): string {
 		const words = interaction.gainTokens.map((token) =>
-			isOr(token)
-				? token.icon_ids.map((id) => tokenLabel(id)).filter(Boolean).join(' / ')
-				: tokenLabel(token)
+			isOr(token) ? orWord(token.icon_ids.map((id) => tokenLabel(id) ?? '')) : tokenLabel(token)
 		);
 		return words.filter(Boolean).join(' + ');
 	}
