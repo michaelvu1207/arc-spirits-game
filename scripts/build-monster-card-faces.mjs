@@ -72,7 +72,9 @@ async function main() {
 	const iconName = new Map(iconPool.map((icon) => [icon.id, icon.name]));
 
 	const figma = FIGMA_DIR ? await readJson(join(FIGMA_DIR, 'manifest.json')) : null;
-	const figmaByData = new Map((figma ?? []).map((card) => [card.dataName ?? card.name, card]));
+	// by the printed name first (the data names are the printed names since 3 December 2026), then
+	// by the manifest's older data name
+	const figmaByData = new Map([...(figma ?? []).map((card) => [card.dataName ?? card.name, card]), ...(figma ?? []).map((card) => [card.name, card])]);
 
 	const cards = {};
 	const problems = [];
