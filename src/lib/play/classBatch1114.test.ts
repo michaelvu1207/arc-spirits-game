@@ -152,8 +152,8 @@ const ACTORS = {
 const LURKER: PlayCatalogMonster = { id: 'perm', name: 'Abyss Lurker', damage: 1, barrier: 1, rewardTrack: [VP, ABYSS_SUMMON], dicePool: [], chooseAmount: 2, stage: 1, order: 9, initiative: 0, permanent: true };
 const falconerCatalog = (): PlayCatalog => ({
 	guardians: [
-		{ id: 'g-a', name: 'Myrtle', originId: 'o1' },
-		{ id: 'g-b', name: 'Nyra', originId: 'o2' }
+		{ id: 'g-a', name: 'Myrtle', originId: '178449e9-cc6b-45ab-8522-5183fe1d9307' /* Fire: starts with a Fire Rune */ },
+		{ id: 'g-b', name: 'Nyra', originId: '294cee31-a7ac-4292-9b61-d4293c05c146' /* Water: starts with a Water Rune */ }
 	],
 	mats: [],
 	classes: [],

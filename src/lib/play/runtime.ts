@@ -24,6 +24,7 @@ import {
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
 import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
+import { gainBaseRune, offerRuneOfChoice, runeIdOfOrigin } from './effects/runeChoice';
 import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
 import { applyTrigger, applyCultivate, applyRest, applyTrain, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
@@ -161,6 +162,19 @@ function createSeatRecord(guardianPool: string[]): Record<SeatColor, LobbySeatSt
 	return seats;
 }
 
+/**
+ * The starting rune (Michael, 2 December 2026: "players just start off with a rune of their origin
+ * type." / "their player mat type"): one rune of the origin of the player's mat (guardian). A mat
+ * whose origin has no rune (no origin, or one outside Fire, Forest, Mountain, Water, Sun, Moon)
+ * gets one rune of the player's choice instead. Nobody starts with a wild Any Rune any more.
+ */
+function giveStartingRune(state: PublicGameState, player: PrivatePlayerState, catalog: PlayCatalog): void {
+	const mat = catalog.guardians.find((g) => g.name === player.selectedGuardian);
+	const runeId = runeIdOfOrigin(mat?.originId);
+	if (runeId) gainBaseRune(player, runeId);
+	else offerRuneOfChoice(state, player, 'Starting rune', []);
+}
+
 function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePlayerState {
 	return {
 		playerColor: seatColor,
@@ -178,10 +192,9 @@ function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePl
 		spirits: [],
 		monsterHand: [],
 		pendingMonsterDraw: null,
-		// Every player begins with one flexible Any Rune.
-		mats: [
-			{ slotIndex: 1, hasRune: true, id: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', type: 'rune' }
-		],
+		// The starting rune is added at the start of the game (giveStartingRune): the rune of the
+		// player mat's type.
+		mats: [],
 		handDraws: [],
 		pendingDraw: null,
 		pendingReward: null,
@@ -1768,6 +1781,7 @@ function reduceCommand(
 
 			for (const seatColor of occupiedSeats) {
 				state.players[seatColor] = buildPlayerState(seatColor, state.seats[seatColor]);
+				giveStartingRune(state, state.players[seatColor]!, catalog);
 			}
 
 			state.bags.hexSpirits = {

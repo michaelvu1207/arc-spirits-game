@@ -15,7 +15,6 @@ import { enterBenefits, enterCleanup, enterLocation } from './phases';
 import { offerHeldRelicTools } from './effects/relicTools';
 import { applyTrigger } from './effects/apply';
 import { GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
-import { WILDCARD_MAT_IDS } from './awakenConditions';
 import type { GameActor, NavigationDestination, PlayCatalog, PublicGameState } from './types';
 import { MAX_ROUNDS } from './types';
 import type { GameLocationRewardRow } from '$lib/types';
@@ -344,10 +343,19 @@ describe('play runtime', () => {
 		expect(started.state.status).toBe('active');
 		expect(started.state.gameId).toMatch(/^game_/);
 		expect(started.state.round).toBe(1);
+		// The starting rune is the player mat's own (2 December 2026); no wild Any Rune. These mats'
+		// origins (Astral Zone, Arcane Abyss) have no rune, so each player holds no rune and one card:
+		// gain 1 rune of your choice (Fire, Forest, Mountain, Water), Fire if unanswered by Benefits.
 		for (const player of Object.values(started.state.players)) {
 			if (!player) continue;
-			expect(player.mats).toEqual([
-				{ slotIndex: 1, hasRune: true, id: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', type: 'rune' }
+			expect(player.mats).toEqual([]);
+			expect(player.pendingDecisions).toHaveLength(1);
+			expect(player.pendingDecisions[0]).toMatchObject({ kind: 'runeOfChoice', expiresAt: 'benefits' });
+			expect(player.pendingDecisions[0].options.map((o) => o.label)).toEqual([
+				'Fire Rune',
+				'Forest Rune',
+				'Mountain Rune',
+				'Water Rune'
 			]);
 		}
 

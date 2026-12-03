@@ -64,6 +64,11 @@ describe('action surface regressions', () => {
 	// available."), which stopped the game.
 	it('does not offer a Watchful Eye payment with a rune given away to Stone Shelter', () => {
 		let state = draftPowers(newGame(2, 7));
+		// A mat with no rune of its own type (Blue's) starts with a "rune of your choice" card;
+		// answer it so Blue holds the one rune the regression gives away.
+		for (const seat of state.activeSeats)
+			for (const card of (state.players[seat]?.pendingDecisions ?? []).filter((d) => d.kind === 'runeOfChoice'))
+				state = apply(state, seat, { type: 'resolveDecision', decisionId: card.id, optionId: card.options[0].id });
 		state.players.Red!.powerInventory = ['stone-shelter'];
 		state.players.Blue!.powerInventory = ['watchful-eye'];
 		state = apply(state, 'Red', {
