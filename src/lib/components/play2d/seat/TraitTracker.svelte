@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PhaseText from '$lib/components/PhaseText.svelte';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { PlayerProjection } from '$lib/play/types';
 	import type { ClassTrait, ClassBreakpoint, EffectEntry } from '$lib/types';
@@ -411,7 +412,7 @@
 				{#each detail.detailBps as bp (bp.key)}
 					<div class="bp-row">
 						<span class="bp-count {bp.colorClass}">{bp.count}</span>
-						{#if bp.desc}<div class="bp-desc">{bp.desc}</div>{/if}
+						{#if bp.desc}<div class="bp-desc"><PhaseText text={bp.desc} /></div>{/if}
 					</div>
 				{/each}
 			</div>

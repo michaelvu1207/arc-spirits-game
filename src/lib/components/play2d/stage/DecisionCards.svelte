@@ -11,7 +11,7 @@
 	import type { SeatAffordances } from '$lib/play/viewV2';
 	import { decisionPickerSpec } from '$lib/play/decisionPicker';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
-	import { attackDieImageUrl, classIconByName } from '../helpers';
+	import { attackDieImageUrl, classIconByName, iconPoolUrl, RESOURCE_ICON_IDS, storageUrl } from '../helpers';
 	import DecisionCard from './DecisionCard.svelte';
 
 	interface Props {
@@ -69,7 +69,8 @@
 		pickerSpec={pickerSpecFor(choice)}
 		attackDice={myPlayer?.attackDice ?? []}
 		dieImage={(tier) => attackDieImageUrl(assets, tier)}
-		classIcon={cls ? classIconByName(assets, cls) : null}
+		classIcon={cls ? classIconByName(assets, cls) : choice.kind === 'runeOfChoice' ? iconPoolUrl(assets.iconPool, RESOURCE_ICON_IDS.rune) : null}
+		optionIcon={(optionId) => (choice.kind === 'runeOfChoice' ? storageUrl(assets.matAssets.get(optionId)?.icon_path ?? null) : null)}
 		sourceLabel={choice.sourceLabel ?? cls}
 		{busy}
 		{testidPrefix}

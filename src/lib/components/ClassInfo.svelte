@@ -3,6 +3,7 @@
 	// does: its description and the effect at each count, from the card data. Where the tested
 	// rules give the class another ability, that ability is shown, with the live game's below it.
 	import InfoText from '$lib/components/InfoText.svelte';
+	import PhaseText from '$lib/components/PhaseText.svelte';
 	import { testRules } from '$lib/explorerBalance';
 	import { gameImageUrl } from '$lib/storageImages';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -27,7 +28,7 @@
 	{:else}
 		{#if cls?.description}<span class="line">{cls.description}</span>{/if}
 		{#each cls?.effect_schema ?? [] as bp, i (i)}
-			<span class="line"><b>{bp.count}</b> {(bp.effects ?? []).map((e) => e.description).filter(Boolean).join(' ') || bp.description || ''}</span>
+			<span class="line"><b>{bp.count}</b> <PhaseText text={(bp.effects ?? []).map((e) => e.description).filter(Boolean).join(' ') || bp.description || ''} /></span>
 		{/each}
 	{/if}
 	{#if cls?.footer}<span class="line dim">{cls.footer}</span>{/if}
