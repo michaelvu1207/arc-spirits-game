@@ -8,7 +8,7 @@
 		"8cde1195-4834-59f9-83df-4ae2dedce108": {
 			"v": "d3fea279fe",
 			"name": "Ash Puff",
-			"dbName": "Ashwisp",
+			"dbName": "Ash Puff",
 			"barrier": 2,
 			"damage": 3,
 			"stage": 1,
@@ -20,7 +20,7 @@
 		"48d957cd-97a7-5caa-b8e2-485181f63a23": {
 			"v": "4f8048fb35",
 			"name": "Lantern Ghost",
-			"dbName": "Hollow Lantern",
+			"dbName": "Lantern Ghost",
 			"barrier": 2,
 			"damage": 3,
 			"stage": 1,
@@ -31,7 +31,7 @@
 		"3da4f41c-8239-5bf8-b09d-8c138ddbc272": {
 			"v": "b7c2c7ab0f",
 			"name": "Fog Child",
-			"dbName": "Fogkin",
+			"dbName": "Fog Child",
 			"barrier": 2,
 			"damage": 3,
 			"stage": 1,
@@ -42,7 +42,7 @@
 		"7d8f53ad-6d28-5b4c-b7e6-d31b8d22753a": {
 			"v": "f3820c140c",
 			"name": "Swamp Imp",
-			"dbName": "Mire Imp",
+			"dbName": "Swamp Imp",
 			"barrier": 2,
 			"damage": 3,
 			"stage": 1,
@@ -54,7 +54,7 @@
 		"1a01bab1-5cf8-53a3-bdeb-d04b792f4652": {
 			"v": "9f79979dbb",
 			"name": "Thorn Sprout",
-			"dbName": "Thornling",
+			"dbName": "Thorn Sprout",
 			"barrier": 2,
 			"damage": 3,
 			"stage": 1,
@@ -65,7 +65,7 @@
 		"b56af765-d6d1-5edf-a534-6c984baa9f01": {
 			"v": "b50cbc2d5c",
 			"name": "Mud Slime",
-			"dbName": "Bog Whisperer",
+			"dbName": "Mud Slime",
 			"barrier": 2,
 			"damage": 3,
 			"stage": 1,
@@ -76,7 +76,7 @@
 		"cba5261d-692e-5cc2-b0c1-15dc83e3ba23": {
 			"v": "c5f3db7ecb",
 			"name": "Twig Imp",
-			"dbName": "Splinter Imp",
+			"dbName": "Twig Imp",
 			"barrier": 3,
 			"damage": 4,
 			"stage": 1,
@@ -88,7 +88,7 @@
 		"b2d1216e-93fd-50a2-918e-8f46acd0d9cd": {
 			"v": "bb84abdc94",
 			"name": "Lost Ghost",
-			"dbName": "Pale Wanderer",
+			"dbName": "Lost Ghost",
 			"barrier": 3,
 			"damage": 4,
 			"stage": 1,
@@ -156,7 +156,7 @@
 		"264a3f63-32dd-5c13-bd9b-bf7f41b354f0": {
 			"v": "b24356d474",
 			"name": "Iron Hound",
-			"dbName": "Ironjaw Hound",
+			"dbName": "Iron Hound",
 			"barrier": 5,
 			"damage": 5,
 			"stage": 2,
@@ -167,7 +167,7 @@
 		"1167f217-40ad-5032-9ac6-f37c4319e039": {
 			"v": "d67fe6821a",
 			"name": "Thorn Wyrm",
-			"dbName": "Bramble Wyrm",
+			"dbName": "Thorn Wyrm",
 			"barrier": 6,
 			"damage": 5,
 			"stage": 2,
@@ -178,7 +178,7 @@
 		"005418cd-9cda-54a1-a7e9-13a493dbb03d": {
 			"v": "917aa6913b",
 			"name": "Vulture King",
-			"dbName": "Carrion Crown",
+			"dbName": "Vulture King",
 			"barrier": 5,
 			"damage": 5,
 			"stage": 2,
@@ -189,7 +189,7 @@
 		"e03ddf1a-7f2f-5fff-8d95-a657eae884c5": {
 			"v": "c667cec999",
 			"name": "Eel Queen",
-			"dbName": "Tidecaller Eel",
+			"dbName": "Eel Queen",
 			"barrier": 7,
 			"damage": 6,
 			"stage": 2,
@@ -202,7 +202,7 @@
 		"3d285c0a-684c-597b-bde7-eaeb4bb98c75": {
 			"v": "224ac18d52",
 			"name": "Screaming Shroud",
-			"dbName": "Howling Shroud",
+			"dbName": "Screaming Shroud",
 			"barrier": 7,
 			"damage": 6,
 			"stage": 2,
@@ -213,7 +213,7 @@
 		"c90c8861-59ae-57af-88fb-258743308b9a": {
 			"v": "13d08bf84d",
 			"name": "Lava Maw",
-			"dbName": "Ember Maw",
+			"dbName": "Lava Maw",
 			"barrier": 8,
 			"damage": 6,
 			"stage": 2,
@@ -226,7 +226,7 @@
 		"74b736da-ed46-5651-911e-52ac62a443b9": {
 			"v": "1efa610c18",
 			"name": "Sewer Hydra",
-			"dbName": "Gutter Hydra",
+			"dbName": "Sewer Hydra",
 			"barrier": 8,
 			"damage": 6,
 			"stage": 2,
@@ -296,7 +296,7 @@
 		"5edc8362-223c-5947-9c87-0d4f347e1580": {
 			"v": "0e3445e860",
 			"name": "Pyrrhos the Black Sun Phoenix",
-			"dbName": "Ruin Phoenix",
+			"dbName": "Pyrrhos the Black Sun Phoenix",
 			"barrier": 24,
 			"damage": 7,
 			"stage": 3,
@@ -308,7 +308,7 @@
 		"c6b63cec-879e-5653-87b1-8dd472940c96": {
 			"v": "c414f90220",
 			"name": "Nyxara the Nine Moons",
-			"dbName": "Obsidian Hydra",
+			"dbName": "Nyxara the Nine Moons",
 			"barrier": 24,
 			"damage": 7,
 			"stage": 3,
@@ -321,7 +321,7 @@
 		"d403f942-c55b-5ea1-9ae8-540955596813": {
 			"v": "99bbb6aa4f",
 			"name": "Argoth the All-Seeing",
-			"dbName": "Thousand-Eye Warden",
+			"dbName": "Argoth the All-Seeing",
 			"barrier": 24,
 			"damage": 7,
 			"stage": 3,
@@ -333,7 +333,7 @@
 		"486af189-731a-5e3d-bbc6-a1b5803f3b36": {
 			"v": "9c8850e672",
 			"name": "Vyrax the Bleeding Star",
-			"dbName": "Gloamheart Dragon",
+			"dbName": "Vyrax the Bleeding Star",
 			"barrier": 24,
 			"damage": 8,
 			"stage": 3,
@@ -345,7 +345,7 @@
 		"ba8901d2-a0fa-5beb-8637-9cf51ff35225": {
 			"v": "94a70d91f6",
 			"name": "Solnyx the Eclipse Dragon",
-			"dbName": "Eclipse Wyrm",
+			"dbName": "Solnyx the Eclipse Dragon",
 			"barrier": 24,
 			"damage": 8,
 			"stage": 3,
@@ -357,7 +357,7 @@
 		"9582adb2-56ae-5be3-9868-5e471ebb1088": {
 			"v": "2614ab3563",
 			"name": "Gorm the Moon Eater",
-			"dbName": "World Gnawer",
+			"dbName": "Gorm the Moon Eater",
 			"barrier": 24,
 			"damage": 8,
 			"stage": 3,
