@@ -318,7 +318,7 @@ describe('Arcane Alchemist converts one augment a round (Michael, 2026-11-22)', 
 		expect(cultivate()).toBe(1);
 	});
 	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('When you Cultivate, you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('When you Cultivate, you may convert 1 of your Spirit Augments into 1 Arcane Attack Dice (once a round).');
 	});
 });
 
@@ -337,7 +337,7 @@ describe('Raged Berserker: 1 damage for each die it discards (Michael, 2026-11-2
 		expect(16 - fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(8);
 	});
 	it('the class text, the decision card and its log line name the number', () => {
-		expect(classText('Raged Berserker', 1)).toBe('Before rolling in [Combat], you may discard attack dice for +1 damage each.');
+		expect(classText('Raged Berserker', 1)).toBe('Before you roll in [Combat], you may discard attack dice. For each dice that you discard, deal 1 more damage.');
 		const p = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic') });
 		const state = makeState(p), log: string[] = [];
 		sentinelAbility[0].run!({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never);
@@ -353,7 +353,7 @@ describe('Aureate Mage: 3 Arcane dice on its awakening (Michael, 2026-11-22: "ne
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane', 'arcane']);
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(3);
-		expect(classText('Aureate Mage', 1)).toBe("When I awaken, gain 3 Arcane Attack Dice.");
+		expect(classText('Aureate Mage', 1)).toBe("When this spirit awakens, gain 3 Arcane Attack Dice.");
 	});
 });
 

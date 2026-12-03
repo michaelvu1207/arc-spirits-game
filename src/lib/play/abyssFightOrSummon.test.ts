@@ -165,7 +165,7 @@ describe('the working tables (lab/data)', () => {
 		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
 		// Since 2026-11-29 in a round when its owner uses a Power (Michael: "rework monster hunter such
 		// that if you use a power this turn, then you can attack again").
-		expect(brief).toContain('When you use a Power in the [Navigation] phase, gain 1 battle action this round.');
+		expect(brief).toContain('When you use a Power in the [Navigation] phase, you have 1 extra battle action this round.');
 		expect(brief).toContain('in a round when its owner uses a Power');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});

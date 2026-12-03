@@ -147,13 +147,13 @@ describe('initiative: what the players read', () => {
 	it('the changed cards', () => {
 		expect(classText('Fighter', 1)).toBe('No effect at this count.');
 		expect(classText('Fighter', 3)).toBe('When you Train, gain 2 Basic Attack Dice.');
-		expect(classText('Fire Fairy')).toBe("When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin.");
-		expect(classText('Mountain Monk')).toBe('Take 2 less damage while not Evil with no Cursed Spirits.');
-		expect(classText('Tide Huntress')).toBe("When I awaken, gain 3 Arcane Attack Dice.");
-		expect(classText('Fire Queen')).toBe('+6 damage. Take 6 less damage.');
+		expect(classText('Fire Fairy')).toBe("When this spirit awakens, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin.");
+		expect(classText('Mountain Monk')).toBe('While you are not Evil and have no Cursed Spirits, take 2 less damage.');
+		expect(classText('Tide Huntress')).toBe("When this spirit awakens, gain 3 Arcane Attack Dice.");
+		expect(classText('Fire Queen')).toBe('In [Combat], deal 6 more damage. When you take damage, take 6 less.');
 		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
-		expect(classText('Storm King')).toBe('At the [Navigation] reveal, flip 2 Barriers of others here. You may change destination.');
-		expect(classText('Moon Mercenary')).toBe('+5 damage in a round you use a Power. When you defeat a side, gain 1 Power.');
+		expect(classText('Storm King')).toBe('At the [Navigation] reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination.');
+		expect(classText('Moon Mercenary')).toBe('When you use a Power, deal 5 more damage this round. When you defeat a side, gain 1 random Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
@@ -198,7 +198,7 @@ describe('firetailDamage: "Deal 4 more damage while another player is at your lo
 		}
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Fire Fox')).toBe('+4 damage while another player is here.');
+		expect(classText('Fire Fox')).toBe('In a round when another player is at your location, deal 4 more damage in [Combat].');
 	});
 });
 
@@ -410,25 +410,25 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(Math.abs(same / 300 - 4 / 9)).toBeLessThan(0.08);
 		expect(Math.abs(first / 300 - 1 / 9)).toBeLessThan(0.06);
 	});
-	it('Bastion halves when the other side has more initiative; Prince deals 5 more either way', () => {
+	it('Elk Guardian halves when its side has at least 1 initiative; Fire Assassin deals 5 more either way', () => {
 		let halved = 0, twoOne = 0;
 		for (const seed of SEEDS) {
 			const { r, or, b, log } = fight(seed, { red: { spirits: [spirit(1, { 'Fire Assassin': 1 })] }, blue: { spirits: [spirit(1, { 'Elk Guardian': 1 })] }, orange: {} });
 			const e = (r.initiativeRoll! <= 8 ? 1 : 0) + (or!.initiativeRoll! <= 8 ? 1 : 0), good = b.initiativeRoll! <= 4 ? 1 : 0;
-			const h = log.includes("The opponent's side has more initiative than yours — incoming damage is halved.");
-			expect(h).toBe(e > good);
+			const h = log.includes('Elk Guardian: you have initiative — incoming damage is halved.');
+			expect(h).toBe(good >= 1);
 			expect(log).toContain('Fire Assassin: 5 more damage.');
 			if (h) halved += 1;
 			if (e === 2 && good === 1 && h) twoOne += 1;
 		}
-		expect(halved).toBeGreaterThan(200);
+		expect(halved).toBeGreaterThan(150); // the Pure die hits in 4 of 12 rolls: about 200 of 600
 		expect(twoOne).toBeGreaterThan(20);
 	});
 	it('the cards and the rules text in the words of the sum', () => {
-		expect(classText('Ash Paladin')).toBe("When I awaken, gain 1 Initiative Die and 2 Arcane Attack Dice.");
-		expect(classText('Fire Assassin')).toBe('+5 damage. When you defeat a side, discard this spirit.');
-		expect(classText('Elk Guardian')).toBe("Take half damage from monsters and from more initiative.");
-		expect(classText('Feral Beast')).toBe('If attacked in [Combat] by a monster or an Evil player, gain 1 initiative.');
+		expect(classText('Ash Paladin')).toBe("When this spirit awakens, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
+		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard this spirit.');
+		expect(classText('Elk Guardian')).toBe("In [Combat], if you have at least 1 initiative, halve incoming damage (round up).");
+		expect(classText('Feral Beast')).toBe('When a monster or an Evil player attacks you in [Combat], gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side who both hit have 2');
 		expect(brief).toContain('The side with MORE initiative attacks first');

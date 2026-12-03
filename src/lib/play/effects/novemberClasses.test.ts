@@ -110,10 +110,11 @@ describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die pe
 	});
 });
 
-describe('Elk Guardian — "If the opponent\'s side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."', () => {
-	it('halves a 5-damage hit to 3 when the opponent is faster', () => {
+describe('Elk Guardian — "In combat, if you have at least 1 initiative, halve incoming damage (round up)."', () => {
+	it('halves a 5-damage hit to 3 when you have initiative', () => {
 		const { state, red } = pvp({ spirits: [spirit(1, { 'Elk Guardian': 1 })], barrier: 10, maxBarrier: 10 }, { initiative: 5 });
 		resetCombatFlags(red);
+		red.initiative = 1; // the initiative die hit in this combat
 		takeDamage(red, 5, { state, seat: 'Red', opponent: 'Blue', opponentInitiative: 5 }, []);
 		expect(red.barrier).toBe(7);
 	});
@@ -159,20 +160,26 @@ describe('Raged Berserker — "Before you roll in combat, you may discard attack
 	});
 });
 
-describe('Elk Guardian — "If the opponent\'s side has more initiative than your side, or is a monster, when you Take Damage, half it (rounding up)."', () => {
-	it('halves a monster hit (monsters have infinite initiative)', () => {
-		const player = makePlayer({
-			barrier: 10,
-			maxBarrier: 10,
-			spirits: [spirit(1, { 'Elk Guardian': 1 })],
-			monsterHand: [monster(5, 99)]
-		});
-		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
-		expect(result.barrierLost).toBe(3); // ceil(5 / 2)
-		expect(player.barrier).toBe(7);
+describe('Elk Guardian — "In combat, if you have at least 1 initiative, halve incoming damage (round up)."', () => {
+	it('halves a monster hit when the initiative die hits, and not when it misses', () => {
+		const seen = new Set<number>();
+		for (let seed = 1; seed <= 60; seed += 1) {
+			const player = makePlayer({
+				barrier: 10,
+				maxBarrier: 10,
+				spirits: [spirit(1, { 'Elk Guardian': 1 })],
+				monsterHand: [monster(5, 99)]
+			});
+			const result = fightMonster(makeState(player, {}, seed), 'Red', undefined, 0)!;
+			const lost = (player.initiative ?? 0) >= 1 ? 3 : 5; // ceil(5 / 2) with initiative
+			expect(result.barrierLost).toBe(lost);
+			expect(player.barrier).toBe(10 - lost);
+			seen.add(lost);
+		}
+		expect([...seen].sort()).toEqual([3, 5]);
 	});
 
-	it('without Bastion the same monster hit lands in full', () => {
+	it('without Elk Guardian the same monster hit lands in full', () => {
 		const player = makePlayer({ barrier: 10, maxBarrier: 10, monsterHand: [monster(5, 99)] });
 		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.barrierLost).toBe(5);
 	});

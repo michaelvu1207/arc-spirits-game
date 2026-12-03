@@ -767,7 +767,7 @@ describe('Elk Guardian (onTakeDamage, HANDLER)', () => {
 		} as unknown as PublicGameState;
 	}
 
-	it('halves incoming damage (rounding up) when the opponent has higher initiative', () => {
+	it('halves incoming damage (rounding up) when you have at least 1 initiative', () => {
 		const defender = makePlayer({
 			playerColor: 'Blue',
 			barrier: 10,
@@ -782,15 +782,15 @@ describe('Elk Guardian (onTakeDamage, HANDLER)', () => {
 		expect(defender.barrier).toBe(7);
 	});
 
-	it('does NOT halve when the opponent has lower (or equal) initiative', () => {
+	it('does NOT halve when you have 0 initiative, whatever the opponent has', () => {
 		const defender = makePlayer({
 			playerColor: 'Blue',
 			barrier: 10,
 			maxBarrier: 10,
-			initiative: 5,
+			initiative: 0,
 			spirits: [spirit(1, { 'Elk Guardian': 1 })]
 		});
-		const attacker = makePlayer({ playerColor: 'Red', initiative: 1 });
+		const attacker = makePlayer({ playerColor: 'Red', initiative: 5 });
 		const state = twoSeatState(attacker, defender);
 		const r = takeDamage(defender, 5, { state, seat: 'Blue', opponent: 'Red' });
 		expect(r.barrierLost).toBe(5); // full damage

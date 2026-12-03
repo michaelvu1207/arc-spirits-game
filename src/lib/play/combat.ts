@@ -884,8 +884,8 @@ export function fightMonster(
 	let discarded = 0;
 	let deflected = 0;
 	/** The monster's attack. The take-damage context lets onTakeDamage class effects (Warden,
-	 *  Shieldbearer, Cleric, Relic Sentinel) fire before the hit is applied. Bastion halves every
-	 *  monster hit (`vsMonster`). */
+	 *  Shieldbearer, Cleric, Relic Sentinel) fire before the hit is applied. Elk Guardian halves the
+	 *  hit when the player has at least 1 initiative (`player.initiative`, set above). */
 	const monsterAttacks = (): void => {
 		const hit = takeDamage(
 			player,

@@ -526,7 +526,7 @@ describe('Cultivate: one reward per origin, the rune at 3+, the rune or the reli
 	});
 });
 
-describe('Mountain Goat: "Passive: +1 damage per Spirit Augment on your spirits."', () => {
+describe('Mountain Goat: "Passive: In [Combat], deal 1 more damage for each Spirit Augment on your spirits."', () => {
 	const ram = (augments: number, faceDown = false) =>
 		makePlayer({
 			spirits: [spirit(1, { 'Mountain Goat': 1 }, { faceDown }), spirit(2, { Fighter: 1 }), spirit(3, { Fighter: 1 }, { faceDown: true })],

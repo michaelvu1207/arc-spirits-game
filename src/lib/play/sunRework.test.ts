@@ -162,21 +162,29 @@ describe('Bastion against monsters', () => {
 			livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1,
 			...(initiative === undefined ? {} : { initiative })
 		}) as MonsterState;
-	const fight = (m: MonsterState) => {
+	const fight = (m: MonsterState, seed = 1) => {
 		const player = makePlayer({
 			barrier: 10,
 			maxBarrier: 10,
 			spirits: [spirit(1, { 'Forest Fairy': 1 }), spirit(2, { 'Elk Guardian': 1 })],
 			monsterHand: [m]
 		});
-		return fightMonster(makeState(player), 'Red', frozen, 0)!;
+		const result = fightMonster(makeState(player, {}, seed), 'Red', frozen, 0)!;
+		return { lost: result.barrierLost, initiative: player.initiative ?? 0 };
 	};
-	it('every monster hit is halved', () => {
-		expect(fight(monster(2)).barrierLost).toBe(5);
-		expect(fight(monster()).barrierLost).toBe(5);
+	it('a monster hit is halved when the player has at least 1 initiative, and lands in full at 0', () => {
+		const seen = new Set<number>();
+		for (let seed = 1; seed <= 60; seed += 1) {
+			for (const m of [monster(2), monster()]) {
+				const { lost, initiative } = fight(m, seed);
+				expect(lost).toBe(initiative >= 1 ? 5 : 10);
+				seen.add(lost);
+			}
+		}
+		expect([...seen].sort((a, b) => a - b)).toEqual([5, 10]);
 	});
-	it('PvP: lower opposing initiative is not halved', () => {
-		const player = makePlayer({ barrier: 10, maxBarrier: 10, initiative: 2, spirits: [spirit(1, { 'Elk Guardian': 1 })] });
+	it('PvP: with 0 initiative the hit is not halved', () => {
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, initiative: 0, spirits: [spirit(1, { 'Elk Guardian': 1 })] });
 		const state = makeState(player, { Blue: makePlayer({ playerColor: 'Blue' }) });
 		const r = takeDamage(player, 6, { state, seat: 'Red', catalog: frozen, opponent: 'Blue', opponentInitiative: 1 }, []);
 		expect(r.barrierLost).toBe(6);
@@ -305,13 +313,13 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
-		'Aureate Mage': "When I awaken, gain 3 Arcane Attack Dice.",
-		'Sun Chorus': 'When any spirit awakens, restore all your Barrier and gain 2 Max Barrier.',
-		'Dawn Knight': 'Take 5 less damage while at full Barrier.',
-		'Star Traveler': 'You may do each location interaction twice.',
-		'Sunflower Maiden': 'Each [Awakening] phase, if not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		'Solar Guardian': "Take 3 less damage per unique Relic. When I awaken, gain 1 Relic.",
-		'Elk Guardian': "Take half damage from monsters and from more initiative."
+		'Aureate Mage': "When this spirit awakens, gain 3 Arcane Attack Dice.",
+		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
+		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
+		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times.',
+		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
+		'Solar Guardian': "When this spirit awakens, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
+		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);
@@ -350,6 +358,6 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		expect(result.playerDamage).toBeGreaterThan(0);
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Mystic', 2)).toContain('against a monster');
+		expect(classText('Mystic', 2)).toContain('with a monster');
 	});
 });

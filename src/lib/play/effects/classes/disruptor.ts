@@ -1,26 +1,21 @@
 import type { ClassAbility, ClassHandler } from './types';
 
 /**
- * Bastion — "If the opponent's side has more initiative than your side, or is a monster, when you
- * Take Damage, half it (rounding up)." Every monster hit (`combat.vsMonster`) is halved. Against
- * a player it reads the opposing seat's stored initiative (or the group's pooled total via
- * `combat.opponentInitiative`); if it exceeds this player's, flag the halve.
+ * Elk Guardian — "In combat, if you have at least 1 initiative, halve incoming damage (round up)."
+ * (Michael, 3 December 2026: "Rework Elk Guardian, instead have it say that if you have a non-zero
+ * initiative, half damage".) The initiative is the one of this combat: in a monster fight the player's
+ * own, in a fight between players the pooled initiative of the player's side (`player.initiative`).
+ * A hit outside a combat (a Power's damage) carries no combat initiative and is not halved.
+ * Until 3 December 2026: every monster hit was halved, and a player's hit when the opposing side had
+ * more initiative.
  */
 const disruptorOnTakeDamage: ClassHandler = (ctx) => {
-	if (ctx.combat?.vsMonster) {
-		ctx.player.halveIncoming = true;
-		ctx.log.push('A monster attacks — incoming damage is halved.');
-		return;
-	}
-	const opponentSeat = ctx.combat?.opponent ?? ctx.opponent;
-	const opponent = opponentSeat ? ctx.state.players[opponentSeat] : undefined;
-	const opponentInitiative = ctx.combat?.opponentInitiative ?? opponent?.initiative;
-	if (opponentInitiative != null && opponentInitiative > ctx.player.initiative) {
-		ctx.player.halveIncoming = true;
-		ctx.log.push(
-			"The opponent's side has more initiative than yours — incoming damage is halved."
-		);
-	}
+	const inCombat =
+		ctx.combat?.vsMonster === true || ctx.combat?.opponentInitiative != null || (ctx.combat?.opponent ?? ctx.opponent) != null;
+	if (!inCombat) return;
+	if ((ctx.player.initiative ?? 0) < 1) return;
+	ctx.player.halveIncoming = true;
+	ctx.log.push('Elk Guardian: you have initiative — incoming damage is halved.');
 };
 
 export const ability: ClassAbility[] = [{ on: 'onTakeDamage', run: disruptorOnTakeDamage }];
