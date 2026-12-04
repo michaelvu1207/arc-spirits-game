@@ -38,7 +38,9 @@ BODY_PT = 8.0                # the one size of the body text on a back (Michael,
 BODY_PX = BODY_PT / 72 * CW / HEX_INCHES
 WARNINGS = []
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
-FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name sits this much higher
+FRONT_UP = 300 + round(BODY_PX * 1.2)   # arcane front with a class description (2026-11-30): the name sits this much higher.
+                             # One text line more since 3 December 2026 (Michael: "can you bring up the name plate so another line
+                             # can be displayed?"): five lines fit under the name, not four.
 FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.5}
 
 
