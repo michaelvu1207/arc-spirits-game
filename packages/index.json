@@ -1,5 +1,5 @@
 {
-	"live": "0.3.13",
+	"live": "0.3.14",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -726,6 +726,36 @@
 			"rulesHash": "63b5afba490a5dd4297010c3769a4504769e001378ef44b4928f0ac2ffd0d9e8",
 			"art": {
 				"id": "ac15a6e53b5ad452",
+				"files": 507
+			},
+			"counts": {
+				"hex_spirits": 64,
+				"classes": 54,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 149,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 14,
+				"monster_pools": 15,
+				"relics": 5,
+				"rules": 0,
+				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.14",
+			"createdAt": "2026-12-04T00:36:52.332Z",
+			"parent": "0.3.13",
+			"notes": "Fuller class texts with the phase written in the sentence; cards speak as I (When I awaken, discard me, my origin). Rule changes: Elk Guardian halves incoming damage in combat with at least 1 initiative; Storm King changes destination and gains 2 Arcane Attack Dice at the Navigation reveal (the Barrier flip is gone); Wolf Rider on Rest: 1 Spirit Augment or upgrade the weakest 3 attack dice; Aureate Mage and Tide Huntress gain 2 Arcane Attack Dice on awakening (was 3). All spirit card pictures remade.",
+			"sha256": "38aca56e7d82ddfaeba997a346a8d482c13c91df51c0aa79becafcc2301d9974",
+			"rulesHash": "56e396d28a3779fd645dbf7bd5c0a2700f28c1fba14e589f856975448f92c9fd",
+			"art": {
+				"id": "93aad5db3bef63d0",
 				"files": 507
 			},
 			"counts": {

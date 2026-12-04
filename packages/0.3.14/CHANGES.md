@@ -1,0 +1,109 @@
+# 0.3.14
+
+Fuller class texts with the phase written in the sentence; cards speak as I (When I awaken, discard me, my origin). Rule changes: Elk Guardian halves incoming damage in combat with at least 1 initiative; Storm King changes destination and gains 2 Arcane Attack Dice at the Navigation reveal (the Barrier flip is gone); Wolf Rider on Rest: 1 Spirit Augment or upgrade the weakest 3 attack dice; Aureate Mage and Tide Huntress gain 2 Arcane Attack Dice on awakening (was 3). All spirit card pictures remade.
+
+Changes since 0.3.13: 47 changed
+
+## Classes
+
+- **Elk Guardian**
+  - description: Halves incoming damage from monsters, and from players whose side has more initiative than yours. → Halves incoming damage in combat while you have at least 1 initiative.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Take half damage from monsters and from more initiative."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In [Combat], if you have at least 1 initiative, halve incoming damage (round up).…
+- **Fire Fairy**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin."…
+- **Forest Fairy**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin."…
+- **Water Fairy**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice per spirit of my origin."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin."…
+- **Mountain Goat**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"+1 damage per Spirit Augment on your spirits."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In [Combat], deal 1 more damage for each Spirit Augment on your spirits."}]}]
+- **Aurelion**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if Pure, gain 1 VP. If Evil, discard this spirit."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if you are Pure, gain 1 VP. If you are Evil, you must dis…
+- **Hero Zarek**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you overkill, gain 1 Max Barrier."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"If you overkill by 1 damage, gain 1 Max Barrier."}]}]
+- **Overseer**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, each player turns 1 awakened spirit face-down."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, every player must turn one of their awakened spirits face-down (th…
+- **Shorekeeper**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Take 1 less damage per Water spirit."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you take damage, take 1 less for every Water spirit."}]}]
+- **Star Traveler**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"You may do each location interaction twice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In the [Location] phase, you may do each location interaction up to two times."}]}]
+- **Storm King**
+  - description: Flips 2 Barriers of the other players at your location on Navigation Reveal, and can redirect navigation. → Can change your destination at the Navigation reveal, and gains 2 Arcane Attack Dice there.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"At the [Navigation] reveal, flip 2 Barriers of others here. You may change destin… → [{"count":1,"effects":[{"type":"benefit","description":"At the [Navigation] reveal, you may change your destination and gain 2 Arcane Att…
+- **Mystic**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you Summon (Spirit World or Arcane Abyss), you may put all spirits back and … → [{"count":1,"effects":[{"type":"benefit","description":"When you make a Spirit World Summon or an Arcane Abyss Summon, you may put all sp…
+- **Root Druid**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you gain an Exalted die, gain 1 more (once per gain)."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you gain an Exalted Attack Dice, you may gain 1 more. The extra dice does no…
+- **Fire Queen**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"+6 damage. Take 6 less damage."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In [Combat], deal 6 more damage. When you take damage, take 6 less."}]}]
+- **Raged Berserker**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Before rolling in [Combat], you may discard attack dice for +1 damage each."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Before you roll in [Combat], you may discard attack dice. For each dice that you …
+- **Dark Loom**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if Evil, gain 1 Enchanted Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if you are Evil, gain 1 Enchanted Attack Dice."}]}]
+- **Mountain Monk**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Take 2 less damage while not Evil with no Cursed Spirits."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"While you are not Evil and have no Cursed Spirits, take 2 less damage."}]}]
+- **Yak Herder**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Your Arcane spirits hold up to 2 Spirit Augments."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Each of your Arcane spirits may hold up to 2 Spirit Augments."}]}]
+- **Hero Nyra**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may turn 1 Spirit Augment into 1 Arcane Attack Dice (once… → [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may convert 1 of your Spirit Augments into 1 Arcane Attac…
+- **Rune Smith**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you gain a Spirit Augment, you may gain 1 more of your choice (once per gain… → [{"count":1,"effects":[{"type":"benefit","description":"When you gain a Spirit Augment, you may gain 1 more of your choice. The extra aug…
+- **Tide Huntress**
+  - description: Gains three Arcane Attack dice when awakened. → Gains 2 Arcane Attack Dice when awakened.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 3 Arcane Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 2 Arcane Attack Dice."}]}]
+- **Aureate Mage**
+  - description: Gains 3 Arcane Attack Dice when awakened. → Gains 2 Arcane Attack Dice when awakened.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 3 Arcane Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 2 Arcane Attack Dice."}]}]
+- **The Corruptor**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, become Fallen. Swap Spirit World spirits for Abyss ones."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, set your status to Fallen. Replace all Spirit World spirits with a…
+- **Hero Ironmane**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power in the [Navigation] phase, gain 1 battle action this round."… → [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power in the [Navigation] phase, you have 1 extra battle action th…
+- **Hero Mintyheart**
+  - effect_schema: [{"color":"bronze","count":1,"effects":[{"type":"benefit","description":"When you Train, if at 10 Max Barrier, restore 3 Barrier. When di… → [{"color":"bronze","count":1,"effects":[{"type":"benefit","description":"When you Train, if you have 10 Max Barrier, you may restore 3 Ba…
+- **Solar Guardian**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Take 3 less damage per unique Relic. When I awaken, gain 1 Relic."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 relic of your choice. For every unique Relic you hold, redu…
+- **Ash Paladin**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Initiative Die and 2 Arcane Attack Dice."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When I awaken, gain 1 Initiative Die permanently and 2 Arcane Attack Dice."}]}]
+- **Beast**
+  - effect_schema: [{"count":"1+","effects":[{"type":"benefit","description":"In [Combat], +1 damage for every Beast.","description_translations":{"de":"Erh… → [{"count":"1+","effects":[{"type":"benefit","description":"In [Combat], deal 1 more damage for every Beast.","description_translations":{…
+- **Hero Ivern**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power in the [Navigation] phase, +2 damage this round."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power in the [Navigation] phase, deal 2 more damage this round."}]}]
+- **Hero Captain**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you defeat a monster, gain 1 Power."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"After you defeat a monster, gain 1 random Power."}]}]
+- **Moon Mercenary**
+  - description: Deals 5 more damage in a round when you use a Power, and gains a Power when your side defeats the other side. → Gains 5 damage in a turn when you use a Power, and gains a Power when your side defeats the other side.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"+5 damage in a round you use a Power. When you defeat a side, gain 1 Power."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you use a Power, gain 5 damage this turn. When you defeat a side, gain 1 ran…
+- **Eagle Keeper**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you enter a region, gain 1 Rune of that region."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you navigate to a region, gain 1 Rune of that region."}]}]
+- **Ocean Princess**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if not Evil with all spirits awake, gain 1 Any basic Rune… → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if you are not Evil and all your spirits are awakened, ga…
+- **Feral Beast**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"If attacked in [Combat] by a monster or an Evil player, gain 1 initiative."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When a monster or an Evil player attacks you in [Combat], gain 1 initiative."}]}]
+- **Jungle Girl**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you defeat a monster, gain 1 battle action (once a round)."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Once a round, when you defeat a monster, you have 1 extra battle action."}]}]
+- **Fox Wanderer**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you enter a new location, gain 2 Basic Attack Dice (not where you were last … → [{"count":1,"effects":[{"type":"benefit","description":"When you enter a location where you were not last round, gain 2 Basic Attack Dice…
+- **Fire Assassin**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"+5 damage. When you defeat a side, discard this spirit."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In [Combat], deal 5 more damage. After a combat in which you defeat a side, disca…
+- **Snow Hunter**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"+4 damage against monsters."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In [Combat] with a monster, deal 4 more damage."}]}]
+- **Wolf Rider**
+  - description: Gains Barrier, Max Barrier, Basic Attack Dice or a Spirit Augment when you arrive at the Mountain Region. → Gains a Spirit Augment or upgrades your weakest 3 attack dice when you Rest.
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you enter Mountain, restore 3 Barrier or gain 3 Max Barrier, 3 Basic Attack … → [{"count":1,"effects":[{"type":"benefit","description":"When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice."}]}]
+- **Fire Salamander**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Reroll each attack dice showing 0, once per [Combat]."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In [Combat], roll again each attack dice that shows 0, once."}]}]
+- **Fire Fox**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"+4 damage while another player is here."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"In a round when another player is at your location, deal 4 more damage in [Combat…
+- **Sun Chorus**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When any spirit awakens, restore all your Barrier and gain 2 Max Barrier."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you awaken a spirit (this one included), restore all your Barrier and gain 2…
+- **Night Witch**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may restore 4 Barrier to you and to another's monster."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you Cultivate, you may restore 4 Barrier of another player's monster. If you…
+- **Moon Cultist**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you corrupt, sacrifice no spirits."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you become Corrupted, you sacrifice no spirits."}]}]
+- **Fallen Princess**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"When you damage a player in [Combat], take that much less damage."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you deal damage to a player in [Combat], reduce incoming damage by the same …
+- **Dawn Knight**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Take 5 less damage while at full Barrier."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"When you take damage, if your Barrier is full, take 5 less."}]}]
+- **Sunflower Maiden**
+  - effect_schema: [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if not Evil, restore 3 Barrier and gain 1 Max Barrier."}]}] → [{"count":1,"effects":[{"type":"benefit","description":"Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Bar…
+
