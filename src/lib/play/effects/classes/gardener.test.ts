@@ -7,7 +7,7 @@ import { fire, spirit } from './testHelpers';
  *  "In the Awakening Phase" class text. */
 describe('Sunflower Maiden', () => {
 	it('not Evil: restores 3 Barrier and gains 1 Max Barrier', () => {
-		for (const statusLevel of [0, 2]) {
+		for (const statusLevel of [0, 1]) {
 			const { player } = fire({ 'Sunflower Maiden': 1 }, 'awakeningPhase', { player: { statusLevel, barrier: 3, maxBarrier: 8 } });
 			expect(player.maxBarrier).toBe(9);
 			expect(player.barrier).toBe(7); // 3 + 3 restored + 1 new intact Max Barrier

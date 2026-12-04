@@ -739,7 +739,7 @@
     "position": 47,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains an Enchanted Attack Dice in the Awakening Phase while you are Fallen.",
+    "description": "Gains an Enchanted Attack Dice in the Awakening Phase while you are Evil.",
     "footer": "",
     "created_at": "2026-05-25T16:55:39.470035+00:00",
     "updated_at": "2026-10-16T04:45:18.454354+00:00",
@@ -752,7 +752,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are Fallen, gain 1 Enchanted Attack Dice."
+            "description": "Each [Awakening] phase, if you are Evil, gain 1 Enchanted Attack Dice."
           }
         ]
       }
@@ -838,7 +838,7 @@
     "position": 17,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Takes less damage while you are not Fallen and have no Cursed Spirits.",
+    "description": "Takes less damage while you are not Evil and have no Cursed Spirits.",
     "footer": "",
     "created_at": "2026-03-19T20:45:16.242334+00:00",
     "updated_at": "2026-10-16T04:45:14.823159+00:00",
@@ -851,7 +851,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "While you are not Fallen and have no Cursed Spirits, take 2 less damage."
+            "description": "While you are not Evil and have no Cursed Spirits, take 2 less damage."
           }
         ]
       }
@@ -1427,7 +1427,7 @@
     "position": 49,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains a rune of your choice in the Awakening phase while you are not Fallen and all your spirits are awake.",
+    "description": "Gains a rune of your choice in the Awakening phase while you are not Evil and all your spirits are awake.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1436,7 +1436,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are not Fallen and all your spirits are awakened, gain 1 rune of your choice."
+            "description": "Each [Awakening] phase, if you are not Evil and all your spirits are awakened, gain 1 rune of your choice."
           }
         ]
       }
@@ -1455,7 +1455,7 @@
     "position": 50,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains 1 initiative when a monster or a Fallen player attacks you.",
+    "description": "Gains 1 initiative when a monster or an Evil player attacks you.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1464,7 +1464,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When a monster or a Fallen player attacks you in [Combat], gain 1 initiative."
+            "description": "When a monster or an Evil player attacks you in [Combat], gain 1 initiative."
           }
         ]
       }
@@ -1879,7 +1879,7 @@
     "position": 67,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Restores Barrier in the Awakening Phase while you are not Fallen.",
+    "description": "Restores Barrier in the Awakening Phase while you are not Evil.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1888,7 +1888,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are not Fallen, restore 3 Barrier and gain 1 Max Barrier."
+            "description": "Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier."
           }
         ]
       }

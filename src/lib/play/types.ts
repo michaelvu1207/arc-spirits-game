@@ -234,10 +234,11 @@ export const STATUS_LADDER = ['Pure', 'Tainted', 'Corrupt', 'Fallen'] as const;
  */
 export const SPIRIT_LIMIT_BY_STATUS = [7, 7, 7, 7] as const;
 
-/** Only Fallen (3) is Evil-aligned; Pure/Tainted/Corrupt are Good. Drives player-vs-player
- *  combat: an Evil (Fallen) player may attack co-located Good players in the encounter phase. */
+/** TEST BRANCH test-corrupt-evil (Michael, 2026-12-03: "have the corrupt status be evil instead of
+ *  good"): Corrupt (2) and Fallen (3) are Evil-aligned; Pure and Tainted are Good. Drives
+ *  player-vs-player combat: an Evil player may attack co-located Good players in the encounter phase. */
 export function isEvilAlignment(statusLevel: number): boolean {
-	return statusLevel >= 3;
+	return statusLevel >= 2;
 }
 
 /** The spirit-board cap — flat now. Corruption no longer shrinks your slots by status; instead
@@ -347,7 +348,7 @@ export function settleUnpayableCorruptionDebt(
 	if ((player.spirits?.length ?? 0) > 0) return 0;
 	const vpCharged = debt.count;
 	const vp = (player.victoryPoints ?? 0) - vpCharged;
-	player.victoryPoints = opts?.vpBelowZero && isEvilAlignment(player.statusLevel) ? vp : Math.max(0, vp);
+	player.victoryPoints = opts?.vpBelowZero && player.statusLevel >= STATUS_LADDER.length - 1 ? vp : Math.max(0, vp);
 	player.pendingCorruptionDiscard = null;
 	return vpCharged;
 }

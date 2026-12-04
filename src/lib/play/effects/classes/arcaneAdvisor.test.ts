@@ -4,12 +4,14 @@ import { CLASS_DECISIONS } from '../abilities';
 
 /** Sorcerer — "In the Awakening Phase, if you are Evil, gain 1 Enchanted Attack Dice." */
 describe('Dark Loom', () => {
-	it('Evil: +1 Enchanted die in the Awakening Phase', () => {
-		const { player } = fire({ 'Dark Loom': 1 }, 'awakeningPhase', { player: { statusLevel: 3 } });
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['enchanted']);
+	it('Evil (Corrupt or Fallen): +1 Enchanted die in the Awakening Phase', () => {
+		for (const statusLevel of [2, 3]) {
+			const { player } = fire({ 'Dark Loom': 1 }, 'awakeningPhase', { player: { statusLevel } });
+			expect(player.attackDice.map((d) => d.tier)).toEqual(['enchanted']);
+		}
 	});
 	it('not Evil, or face-down: nothing', () => {
-		expect(fire({ 'Dark Loom': 1 }, 'awakeningPhase', { player: { statusLevel: 2 } }).player.attackDice).toHaveLength(0);
+		expect(fire({ 'Dark Loom': 1 }, 'awakeningPhase', { player: { statusLevel: 1 } }).player.attackDice).toHaveLength(0);
 		const faceDown = fire({}, 'awakeningPhase', {
 			player: { statusLevel: 3, spirits: [spirit(1, { 'Dark Loom': 1 }, { faceDown: true })] }
 		});
