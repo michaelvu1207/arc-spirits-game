@@ -315,7 +315,12 @@
 	});
 
 	// Spectators always see the read-only destination board.
-	const showNavBoard = $derived(room.phase === 'navigation' || !mySeat);
+	// A decision card that is open in the Navigation phase (the "rune of your choice" a player
+	// with no mat rune starts with, 2 December 2026) owns the stage before the destination pick.
+	const navDecision = $derived(
+		room.phase === 'navigation' && !!mySeat && (myPlayer?.pendingDecisions?.length ?? 0) > 0
+	);
+	const showNavBoard = $derived((room.phase === 'navigation' || !mySeat) && !navDecision);
 	// The play area's real size, so the summon tray can choose the card layout that gives
 	// the biggest cards (one row vs 2 x 2 …) from the space it truly has.
 	let viewWidth = $state(0);
@@ -354,7 +359,7 @@
 	);
 	const needsAbilityDecision = $derived(
 		activeAction !== 'combat' &&
-			(room.phase === 'location' || room.phase === 'encounter') &&
+			(room.phase === 'location' || room.phase === 'encounter' || navDecision) &&
 			(myPlayer?.pendingDecisions?.length ?? 0) > 0
 	);
 	/** The pending monster reward asks the player something (one of several, or a rune). */
@@ -373,7 +378,10 @@
 		}
 		if (needsCorruptionDiscard) return 'Discard Spirits.';
 		if (needsAugmentPlacement) return 'Place Augments.';
-		if (needsAbilityDecision) return 'Resolve Ability.';
+		if (needsAbilityDecision) {
+			const onlyRunes = (myPlayer?.pendingDecisions ?? []).every((d) => d.kind === 'runeOfChoice');
+			return onlyRunes ? 'Choose a Rune.' : 'Resolve Ability.';
+		}
 		if (room.phase === 'encounter') {
 			if (encounterTargets.length > 0) {
 				return myEncounterVote === 'attack' ? 'Waiting for Allies.' : 'Choose Encounter Action.';

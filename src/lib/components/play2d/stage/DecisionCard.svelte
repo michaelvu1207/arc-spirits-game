@@ -19,6 +19,8 @@
 		dieImage?: (tier: DiceTier) => string | null;
 		/** Class art for the header (resolved by the parent from the decision kind). */
 		classIcon?: string | null;
+		/** A picture for an option (the rune of a "rune of your choice" card), by option id. */
+		optionIcon?: (optionId: string) => string | null;
 		/** Header eyebrow ("Hero Nyra"); falls back to a generic label. */
 		sourceLabel?: string | null;
 		busy?: boolean;
@@ -34,6 +36,7 @@
 		attackDice,
 		dieImage = () => null,
 		classIcon = null,
+		optionIcon = () => null,
 		sourceLabel = null,
 		busy = false,
 		testidPrefix = 'decision',
@@ -148,6 +151,7 @@
 					disabled={busy}
 					onclick={() => resolve(option.id, false)}
 				>
+					{#if optionIcon(option.id)}<img class="opt-icon" src={optionIcon(option.id)} alt="" />{/if}
 					<span class="opt-label">{option.label}</span>
 					{#if option.id !== 'no'}<span class="opt-go" aria-hidden="true">→</span>{/if}
 				</button>
@@ -157,6 +161,12 @@
 </section>
 
 <style>
+	.opt-icon {
+		width: 1.9rem;
+		height: 1.9rem;
+		object-fit: contain;
+		flex: none;
+	}
 	/* An ability card: frosted panel, class art pinned to the header, options as
 	   tappable rows — the same visual family as the location interaction cards. */
 	.ability-card {

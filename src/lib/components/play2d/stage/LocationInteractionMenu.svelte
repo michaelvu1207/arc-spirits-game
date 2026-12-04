@@ -89,6 +89,21 @@
 	function tokenLabel(id: string): string | null {
 		return meaningFor(id)?.label ?? null;
 	}
+	// The action's word under the picture (3 December 2026: with Train and Rest both in the
+	// game a card must be readable without the tooltip). A choice group reads as its options.
+	/** "Cursed Spirit Augment / Mystic Augment" reads as "Spirit Augment: Cursed Spirit / Mystic". */
+	function orWord(labels: string[]): string {
+		const named = labels.filter(Boolean);
+		if (named.length > 1 && named.every((label) => label.endsWith(' Augment')))
+			return `Spirit Augment: ${named.map((label) => label.slice(0, -' Augment'.length)).join(' / ')}`;
+		return named.join(' / ');
+	}
+	function cardWord(interaction: LocationInteraction): string {
+		const words = interaction.gainTokens.map((token) =>
+			isOr(token) ? orWord(token.icon_ids.map((id) => tokenLabel(id) ?? '')) : tokenLabel(token)
+		);
+		return words.filter(Boolean).join(' + ');
+	}
 	// Icon sizing: a consistent set size for every icon, larger when an icon stands
 	// alone, and much larger for game-action tokens (Summon / Cultivate / Rest).
 	function iconSize(token: string, soloRow: boolean): 'act' | 'solo' | 'base' {
@@ -638,6 +653,9 @@
 									</div>
 								</div>
 
+								{#if cardWord(interaction)}
+									<span class="card-word" data-testid={`interaction-word-${interaction.rowIndex}`}>{cardWord(interaction)}</span>
+								{/if}
 								{#if isTrade}
 									<span class="repeat-chip" title="Repeatable — trade as often as you can pay the cost">
 										<span class="repeat-glyph" aria-hidden="true">↻</span>Repeatable
@@ -1114,6 +1132,18 @@
 	}
 
 	/* ── CTA footer ────────────────────────────────────────────────────────── */
+	.card-word {
+		font-family: var(--font-display);
+		font-size: 0.86rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		text-align: center;
+		line-height: 1.2;
+		color: var(--color-bone, #efeaf7);
+		max-width: 100%;
+		text-wrap: balance;
+	}
 	.cta {
 		display: inline-flex;
 		align-items: center;

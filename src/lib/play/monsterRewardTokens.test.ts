@@ -117,9 +117,9 @@ describe('reward token meanings', () => {
 		expect(meaningFor(token)).toMatchObject({ kind: 'attackDice', tier, amount: 1 });
 	});
 
-	test('every reward printed on the 108 exported cards has an engine meaning', () => {
+	test('every reward printed on the 31 exported cards has an engine meaning', () => {
 		const cards = Object.values((faces as { cards: Record<string, { name: string; rewards: string[] }> }).cards);
-		expect(cards.length).toBe(108);
+		expect(cards.length).toBe(31);
 		for (const card of cards) {
 			for (const token of card.rewards) {
 				expect(monsterGainFor(token), `${card.name}: ${token}`).not.toBeNull();

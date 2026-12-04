@@ -1,0 +1,67 @@
+<script lang="ts" module>
+	/** The phase words a card text carries in brackets ("Each [Awakening] phase, …"). */
+	const PHASES = ['Navigation', 'Encounter', 'Location', 'Awakening', 'Combat'] as const;
+	const TAG = new RegExp(`\\[(${PHASES.join('|')})\\]`, 'g');
+
+	export type PhasePart = { text: string; phase: boolean };
+
+	/** A card text cut at its bracketed phase words. */
+	export function phaseParts(text: string): PhasePart[] {
+		const parts: PhasePart[] = [];
+		let last = 0;
+		for (const match of text.matchAll(TAG)) {
+			if (match.index > last) parts.push({ text: text.slice(last, match.index), phase: false });
+			parts.push({ text: match[1], phase: true });
+			last = match.index + match[0].length;
+		}
+		if (last < text.length) parts.push({ text: text.slice(last), phase: false });
+		return parts;
+	}
+
+	/** The same text with the brackets removed (titles, aria labels). */
+	export function plainPhaseText(text: string): string {
+		return text.replace(TAG, '$1');
+	}
+</script>
+
+<script lang="ts">
+	// A class text of the cards. A phase word written in brackets is drawn as the phase tag of
+	// the printed card, in the words of the text (2 December 2026: the label is inside the sentence).
+	let { text }: { text: string } = $props();
+	const parts = $derived(phaseParts(text));
+</script>
+
+{#each parts as part, i (i)}{#if part.phase}<span class="phase-tag" data-phase={part.text}>{part.text}</span>{:else}{part.text}{/if}{/each}
+
+<style>
+	.phase-tag {
+		display: inline-block;
+		padding: 0 0.42em;
+		margin: 0 0.05em;
+		border-radius: 3px;
+		font-size: 0.82em;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		line-height: 1.45;
+		color: #fff;
+		background: #5b6170;
+		transform: skewX(-8deg);
+		white-space: nowrap;
+	}
+	.phase-tag[data-phase='Navigation'] {
+		background: #2f6fb3;
+	}
+	.phase-tag[data-phase='Encounter'] {
+		background: #8a5a2b;
+	}
+	.phase-tag[data-phase='Location'] {
+		background: #2f8a5b;
+	}
+	.phase-tag[data-phase='Awakening'] {
+		background: #8a4fb5;
+	}
+	.phase-tag[data-phase='Combat'] {
+		background: #b23b3b;
+	}
+</style>

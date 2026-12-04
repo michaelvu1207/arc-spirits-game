@@ -1,0 +1,36 @@
+{
+	"version": "0.3.13",
+	"createdAt": "2026-12-03T23:00:54.275Z",
+	"parent": "0.3.12",
+	"notes": "Train and Rest: the old Rest is Train (Forest), Rest is a Mountain action that restores Barrier by status. No wild rune: a rune of your choice instead, and players start with a rune of their mat's type. Nine guardians (Illumina, Petra, Nox, Eclipse, Pip new or renamed). Spirit renames incl. Storm King, Fire Queen, Forest Queen; classes carry the spirit's name. Capstones awaken with 6 awakened spirits of their origin. An Evil attacker steals 1 VP from each Good player it corrupts. 31 monsters with their printed names and cards. New card pictures, Barrier, rune and action icons; class and Power texts in the printed wording.",
+	"sha256": "4a3c6fea3111f13621074815bbe203945fd4b4e8e8dec76ab6701239cd1c2223",
+	"rulesHash": "63b5afba490a5dd4297010c3769a4504769e001378ef44b4928f0ac2ffd0d9e8",
+	"art": {
+		"id": "ac15a6e53b5ad452",
+		"files": 507,
+		"fromExports": 394,
+		"fromOldBucket": 113,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 64,
+		"classes": 54,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 149,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 14,
+		"monster_pools": 15,
+		"relics": 5,
+		"rules": 0,
+		"mat_items": 14,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-release/data"
+}
