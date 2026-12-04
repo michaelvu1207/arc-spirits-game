@@ -34,10 +34,8 @@ export const FERAL_INITIATIVE = 1;
 /** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
 export const PALADIN_AWAKEN_ARCANE_DICE = 2;
 
-/** Attack dice upgrades for each Cultivate at 2, 3, 4 and 5 Elementalists (5: with a relic). */
+/** Attack dice upgrades for each Cultivate at 2, 3, 4 and 5 Elementalists (no relic needed since 2026-12-03). */
 export const ELEMENTALIST_UPGRADES: readonly [number, number, number, number] = [1, 2, 3, 5];
-/** The upgrades of 5 Elementalists for a player who holds no relic. */
-export const ELEMENTALIST_NO_RELIC_UPGRADES = 4;
 
 /** Sentinel: damage for each attack die discarded before the roll. */
 export const SENTINEL_DAMAGE_PER_DIE = 1;

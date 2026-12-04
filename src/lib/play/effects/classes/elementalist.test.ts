@@ -22,7 +22,7 @@ function basicDice(n: number): AttackDie[] {
 	return Array.from({ length: n }, () => ({ instanceId: nextId(rng, 'die'), tier: 'basic' as const }));
 }
 
-/** One held relic (the step at 5 Elementalists needs it). */
+/** One held relic (the step at 5 Elementalists needed it until 2026-12-03). */
 const RELIC = { slotIndex: 1, hasRune: true, id: 'relic-1', name: 'A Relic', type: 'relic' as const };
 
 /** Count basic dice that were stepped up one tier (to enchanted) by the ladder. */
@@ -63,12 +63,12 @@ describe('Elementalist', () => {
 		expect(log.join("\n")).toContain('Upgraded 5 attack dice to a higher tier.');
 	});
 
-	it('count 5 without a relic upgrades as 4 do (4 dice)', () => {
+	it('count 5 without a relic also upgrades 5 dice (no relic needed since 2026-12-03)', () => {
 		const { player, log } = fire({ 'Elementalist': 5 }, 'onCultivate', {
 			player: { attackDice: basicDice(12) }
 		});
-		expect(upgradedCount(player.attackDice)).toBe(4);
-		expect(log.join("\n")).toContain('Upgraded 4 attack dice to a higher tier.');
+		expect(upgradedCount(player.attackDice)).toBe(5);
+		expect(log.join("\n")).toContain('Upgraded 5 attack dice to a higher tier.');
 	});
 
 	it('Train upgrades nothing', () => {

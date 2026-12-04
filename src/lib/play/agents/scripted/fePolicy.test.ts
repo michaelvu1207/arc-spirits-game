@@ -69,7 +69,7 @@ describe('scripted Fighter + Elementalist: rules read from the engine', () => {
 	const { catalog } = repoCatalog();
 	const relic = [{ hasRune: true, type: 'relic', slotIndex: 1 }];
 
-	it('Elementalist upgrades on Cultivate only: the engine helper decides, a relic gates the top step', () => {
+	it('Elementalist upgrades on Cultivate only: the engine helper decides; a relic changes nothing (since 2026-12-03)', () => {
 		for (let e = 0; e <= 6; e++) {
 			expect(elementalistUpgrades(catalog, 'cultivate', e, true)).toBe(
 				elementalistRestUpgrades(catalog, e, { mats: relic } as never)
@@ -85,9 +85,9 @@ describe('scripted Fighter + Elementalist: rules read from the engine', () => {
 		);
 		expect(
 			[0, 1, 2, 3, 4, 5, 6].map((e) => elementalistUpgrades(catalog, 'cultivate', e, false))
-		).toEqual([0, 0, 1, 2, 3, 4, 4]);
-		// The relic matters at 5 and not below.
-		expect(relicRestGain(catalog, 5)).toBe(1);
+		).toEqual([0, 0, 1, 2, 3, 5, 5]);
+		// A relic adds no upgrade at any count (it gave 1 more at 5 until 2026-12-03).
+		expect(relicRestGain(catalog, 5)).toBe(0);
 		expect(relicRestGain(catalog, 4)).toBe(0);
 	});
 
@@ -157,12 +157,12 @@ describe('scripted Fighter + Elementalist: relics', () => {
 		}
 	] as never;
 
-	it('a relic is worth keeping at Elementalist 5: the top step needs it', () => {
-		expect(relicWorth(situationOf(viewWith(5, [flower]), 'Red', catalog))).toBeGreaterThan(0);
+	it('a relic is worth nothing to the upgrades at Elementalist 5: the top step no longer needs it', () => {
+		expect(relicWorth(situationOf(viewWith(5, [flower]), 'Red', catalog))).toBe(0);
 	});
 
-	it('keeps its only relic at Elementalist 5', () => {
-		expect(chooseFeAction(viewWith(5, [flower]), 'Red', offers, catalog).id).toBe('a');
+	it('uses its only relic at Elementalist 5 as at any other count', () => {
+		expect(chooseFeAction(viewWith(5, [flower]), 'Red', offers, catalog).id).toBe('b');
 	});
 });
 

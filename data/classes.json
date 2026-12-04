@@ -434,7 +434,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none."
+            "description": "When you Cultivate, upgrade your weakest attack dice 5 times."
           }
         ]
       }

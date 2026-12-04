@@ -13,7 +13,6 @@ import { ALCHEMIST_AUGMENT_KIND, decisions as alchemistDecisions } from './effec
 import { SENTINEL_DISCARD_KIND, ability as sentinelAbility, decisions as sentinelDecisions } from './effects/classes/firekeeper';
 import {
 	CURSED_SPIRIT_DICE_TIER,
-	ELEMENTALIST_NO_RELIC_UPGRADES,
 	ELEMENTALIST_UPGRADES,
 	FAIRY_DICE_TIER,
 	MAGE_AWAKEN_ARCANE_DICE,
@@ -214,13 +213,12 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		expect([2, 3, 4, 5].map((n) => after(n, applyRest, [relic]))).toEqual([0, 0, 0, 0]);
 		expect(ELEMENTALIST_UPGRADES).toEqual([1, 2, 3, 5]);
 	});
-	it('the step at 5 needs a held relic (any relic); a rune is not one; without one, 5 upgrade 4 times', () => {
-		expect(after(5, applyCultivate)).toBe(4);
-		expect(after(5, applyCultivate, [rune])).toBe(4);
+	it('the step at 5 needs no relic (Michael, 2026-12-03): 5 upgrades with a relic, with a rune, with nothing', () => {
+		expect(after(5, applyCultivate)).toBe(5);
+		expect(after(5, applyCultivate, [rune])).toBe(5);
 		expect(after(5, applyCultivate, [relic])).toBe(5);
 		expect(after(4, applyCultivate, [relic])).toBe(3);
 		expect(after(4, applyCultivate)).toBe(3);
-		expect(ELEMENTALIST_NO_RELIC_UPGRADES).toBe(4);
 	});
 	it('a monster kill upgrades nothing', () => {
 		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })], mats: [relic] });
@@ -233,9 +231,9 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		// Two upgrades: the Basic die first, then one of the Enchanted dice.
 		expect(p.attackDice.map((d) => d.tier).sort()).toEqual(['enchanted', 'enchanted', 'exalted', 'exalted']);
 	});
-	it('ten Basic dice are ten Exalted dice after 5 Cultivates at 5 Elementalists without a relic', () => {
+	it('ten Basic dice are ten Exalted dice after 4 Cultivates at 5 Elementalists without a relic', () => {
 		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })] });
-		for (let i = 0; i < 4; i++) applyCultivate(makeState(p), 'Red', []);
+		for (let i = 0; i < 3; i++) applyCultivate(makeState(p), 'Red', []);
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(false);
 		applyCultivate(makeState(p), 'Red', []);
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(true);
@@ -243,7 +241,7 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 	it('the class texts in the game data say Cultivate', () => {
 		expect(classText('Elementalist', 2)).toBe('When you Cultivate, upgrade your weakest attack dice.');
 		expect(classText('Elementalist', 4)).toBe('When you Cultivate, upgrade your weakest attack dice 3 times.');
-		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none.');
+		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade your weakest attack dice 5 times.');
 	});
 });
 
