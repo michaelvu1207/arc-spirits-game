@@ -1455,7 +1455,7 @@
     "position": 50,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains 1 initiative when a monster or an Fallen player attacks you.",
+    "description": "Gains 1 initiative when a monster or a Fallen player attacks you.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1464,7 +1464,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When a monster or an Fallen player attacks you in [Combat], gain 1 initiative."
+            "description": "When a monster or a Fallen player attacks you in [Combat], gain 1 initiative."
           }
         ]
       }
