@@ -147,7 +147,7 @@ describe('initiative: what the players read', () => {
 	it('the changed cards', () => {
 		expect(classText('Fighter', 1)).toBe('No effect at this count.');
 		expect(classText('Fighter', 3)).toBe('When you Train, gain 2 Basic Attack Dice.');
-		expect(classText('Fire Fairy')).toBe("When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin.");
+		expect(classText('Fire Fairy')).toBe("When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin.");
 		expect(classText('Mountain Monk')).toBe('While you are not Evil and have no Cursed Spirits, take 2 less damage.');
 		expect(classText('Tide Huntress')).toBe("When I awaken, gain 2 Arcane Attack Dice.");
 		expect(classText('Fire Queen')).toBe('In [Combat], deal 6 more damage. When you take damage, take 6 less.');
@@ -427,7 +427,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	});
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Ash Paladin')).toBe("When I awaken, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
-		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard this spirit.');
+		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard me.');
 		expect(classText('Elk Guardian')).toBe("In [Combat], if you have at least 1 initiative, halve incoming damage (round up).");
 		expect(classText('Feral Beast')).toBe('When a monster or an Evil player attacks you in [Combat], gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);

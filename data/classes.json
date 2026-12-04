@@ -48,7 +48,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
+            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin."
           }
         ]
       }
@@ -80,7 +80,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
+            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin."
           }
         ]
       }
@@ -112,7 +112,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
+            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching my origin."
           }
         ]
       }
@@ -177,7 +177,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are Pure, gain 1 VP. If you are Evil, you must discard this spirit."
+            "description": "Each [Awakening] phase, if you are Pure, gain 1 VP. If you are Evil, you must discard me."
           }
         ]
       }
@@ -1604,7 +1604,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard this spirit."
+            "description": "In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard me."
           }
         ]
       }
