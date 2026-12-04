@@ -781,27 +781,6 @@ export function monsterBarrierLeft(monster: Pick<MonsterState, 'hp'>): number {
 	return Math.max(0, monster.hp);
 }
 
-/**
- * Flip `amount` of a player's Barrier tokens outside a combat (Spellblade at Navigation Reveal:
- * Michael, 2026-11-29: "flip 2 barriers of all players in your location (this doesn't count as
- * damage)" … "by this doesn't count as damage i mean it cannot be reduced"). Nothing reduces it;
- * a player whose last Barrier is flipped is corrupted as by any hit.
- */
-export function flipBarriers(
-	state: PublicGameState,
-	seat: SeatColor,
-	amount: number,
-	catalog: PlayCatalog | undefined,
-	log: string[]
-): { corrupted: boolean; barrierLost: number } {
-	const player = state.players[seat];
-	if (!player || amount <= 0) return { corrupted: false, barrierLost: 0 };
-	const { corrupted, barrierLost } = takeDamage(player, amount, { state, seat, catalog }, log, undefined, {
-		unreducible: true
-	});
-	return { corrupted, barrierLost };
-}
-
 /** The fight log line of a player whom the monster corrupted before the player's attack (read by agents/preview.ts). */
 export const LOG_CORRUPTED_BEFORE_ATTACK = 'You were corrupted before attacking, so you do not attack.';
 

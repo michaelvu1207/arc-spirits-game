@@ -2,18 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { fire, spirit } from './testHelpers';
 import type { MatSlotSnapshot } from '$lib/types';
 
-// Mage — "When I awaken: gain 3 Arcane Attack Dice." and nothing else: there is no
+// Mage — "When I awaken: gain 2 Arcane Attack Dice." and nothing else: there is no
 // rune trade in the Awakening Phase. The dice come once, when the awakened spirit is itself a Mage.
 
 function rune(slotIndex: number): MatSlotSnapshot {
 	return { slotIndex, hasRune: true, name: 'Rune', type: 'rune' };
 }
 
-describe('Aureate Mage (on its own awakening: 3 Arcane Attack Dice)', () => {
-	it('its own awakening gives 3 Arcane Attack Dice', () => {
+describe('Aureate Mage (on its own awakening: 2 Arcane Attack Dice)', () => {
+	it('its own awakening gives 2 Arcane Attack Dice', () => {
 		const { player, log } = fire({ 'Aureate Mage': 1 }, 'awakening', { command: { slotIndex: 1 } });
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane', 'arcane']);
-		expect(log.some((l) => l.includes('Gained 3 arcane attack dice.'))).toBe(true);
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane']);
+		expect(log.some((l) => l.includes('Gained 2 arcane attack dice.'))).toBe(true);
 	});
 
 	it('another spirit awakening gives nothing', () => {

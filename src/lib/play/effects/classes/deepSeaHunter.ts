@@ -1,13 +1,23 @@
 import { LOCATIONS } from '../../locations';
 import type { NavigationDestination, SeatColor } from '../../types';
+import { runAction } from '../actions';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Spellblade — "On Navigation Reveal, flip 2 Barriers of all other players at your location (this
-// cannot be reduced). Then you may change your destination." The Barrier flip is in phases.ts
-// (`spellbladeBarrierFlip`, right after this trigger); this file holds the change of destination.
-// Spellblade gives no initiative (it did until 2026-11-29).
+// Storm King — "At the Navigation reveal, you may change your destination and gain 2 Arcane Attack
+// Dice." (Michael, 3 December 2026: "Storm king should be at navigation reveal, you may change your
+// destination and gain 2 Arcane Attack Dice.") The dice come at every Navigation reveal, through the
+// normal gain path (the dice cap applies). Until 3 December 2026 the class flipped 2 Barriers of all
+// other players at the location instead of giving dice; that is gone.
+export const STORM_KING_ARCANE_DICE = 2;
+
 export const ability: ClassAbility[] = [
+	{
+		on: 'onNavigate',
+		run(ctx) {
+			runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: STORM_KING_ARCANE_DICE });
+		}
+	},
 	{
 		on: 'onNavigate',
 		breakpoints: [
@@ -17,7 +27,7 @@ export const ability: ClassAbility[] = [
 					{
 						kind: 'choose',
 						decisionKind: 'deepSeaHunterRedirect',
-						prompt: 'On Navigation Reveal, you may change your destination.',
+						prompt: 'At the Navigation reveal, you may change your destination.',
 						options: [
 							{ id: 'keep', label: 'Keep my destination' },
 							{ id: 'Forest Region', label: 'Move to Forest Region' },

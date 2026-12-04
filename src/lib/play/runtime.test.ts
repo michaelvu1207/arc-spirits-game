@@ -2179,47 +2179,79 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(endAtAbyss(2, ['combat'])).toBeUndefined();
 	});
 
-	test('Wolf Rider: round 1 at the Mountain Region counts as an arrival from a different location (Ram adds no card)', () => {
-		const state = started();
-		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 }), classSpirit(2, { 'Mountain Goat': 1 })];
-		p.pendingDecisions = [];
-		expect(p.previousDestination ?? null).toBeNull();
-		const at = locationPhase(state, 'Mountain Region');
-		const kinds = at.players.Red!.pendingDecisions.map((d) => d.kind).sort();
-		expect(kinds).toEqual(['riderMountain']);
-	});
-
-	test('Wolf Rider: an unanswered Mountain Region card resolves to the engine default at Benefits', () => {
+	// Wolf Rider (3 December 2026): "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3
+	// attack dice." Rest is the Mountain Region action (row 0); arriving there does nothing any more.
+	const restAtMountain = (setup: (p: NonNullable<PublicGameState['players']['Red']>) => void) => {
 		const state = started();
 		const p = state.players.Red!;
 		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 })];
-		p.barrier = 4;
-		p.maxBarrier = 6;
 		p.pendingDecisions = [];
-		p.navigationDestination = 'Mountain Region';
-		applyTrigger(state, 'Red', 'onNavigate', [], { catalog: CATALOG });
-		expect(p.pendingDecisions.map((d) => d.kind)).toEqual(['riderMountain']);
-		enterBenefits(state, CATALOG);
-		const after = state.players.Red!;
-		expect(after.pendingDecisions.some((d) => d.kind === 'riderMountain')).toBe(false);
-		expect([after.barrier, after.maxBarrier]).toEqual([7, 9]); // +3 Max Barrier
+		setup(p);
+		const at = locationPhase(state, 'Mountain Region');
+		const arrived = at.players.Red!.pendingDecisions.map((d) => d.kind);
+		const rested = applyGameCommand(at, red, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }, CATALOG);
+		if (!rested.ok) throw new Error(rested.error.message);
+		return { arrived, state: rested.state, p: rested.state.players.Red! };
+	};
+	const riderCards = (p: NonNullable<PublicGameState['players']['Red']>) => p.pendingDecisions.filter((d) => d.kind === 'riderRest');
+
+	test('Wolf Rider: arriving at the Mountain Region gives no card; Resting there gives one (Ram adds none)', () => {
+		const { arrived, p, state } = restAtMountain((q) => {
+			q.spirits = [classSpirit(1, { 'Wolf Rider': 1 }), classSpirit(2, { 'Mountain Goat': 1 })];
+			q.barrier = 1;
+		});
+		expect(arrived).not.toContain('riderRest');
+		expect(arrived).not.toContain('riderMountain');
+		expect(p.lastAction?.log).toContain('Rested.');
+		expect(p.barrier).toBeGreaterThan(1); // the Rest itself still restores Barrier
+		const cards = riderCards(p);
+		expect(cards).toHaveLength(1);
+		expect(cards[0]).toMatchObject({ expiresAt: 'benefits', expiryOptionId: 'auto' });
+		expect(cards[0].options.map((o) => o.id)).toEqual(['augment', 'upgrade']);
+		expect(state.players.Blue!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
+	});
+
+	test('Wolf Rider: an unanswered Rest card resolves to the engine default at Benefits', () => {
+		// Dice that can go up: the default is the upgrade (the 3 weakest, one step each).
+		const upgrade = restAtMountain((q) => {
+			q.attackDice = [
+				{ instanceId: 'a', tier: 'exalted' },
+				{ instanceId: 'b', tier: 'basic' },
+				{ instanceId: 'c', tier: 'enchanted' },
+				{ instanceId: 'd', tier: 'basic' },
+				{ instanceId: 'e', tier: 'enchanted' }
+			];
+		});
+		const augmentsBefore = (upgrade.p.unplacedAugments ?? []).length;
+		enterBenefits(upgrade.state, CATALOG);
+		const after = upgrade.state.players.Red!;
+		expect(riderCards(after)).toHaveLength(0);
+		expect(after.attackDice.map((d) => d.tier)).toEqual(['exalted', 'enchanted', 'exalted', 'enchanted', 'enchanted']);
+		expect((after.unplacedAugments ?? []).length).toBe(augmentsBefore);
+		// No die can go up: the default is the Spirit Augment.
+		const augment = restAtMountain((q) => {
+			q.attackDice = [{ instanceId: 'x', tier: 'arcane' }];
+		});
+		const before = (augment.p.unplacedAugments ?? []).length;
+		enterBenefits(augment.state, CATALOG);
+		const got = augment.state.players.Red!;
+		expect(riderCards(got)).toHaveLength(0);
+		expect((got.unplacedAugments ?? []).length).toBe(before + 1);
+		expect(got.attackDice.map((d) => d.tier)).toEqual(['arcane']);
 	});
 
 	test('Wolf Rider: an answered card applies once and leaves nothing to expire', () => {
-		const state = started();
-		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 })];
-		p.attackDice = [];
-		p.pendingDecisions = [];
-		p.navigationDestination = 'Mountain Region';
-		applyTrigger(state, 'Red', 'onNavigate', [], { catalog: CATALOG });
-		const card = p.pendingDecisions[0];
-		const res = applyGameCommand(state, red, { type: 'resolveDecision', decisionId: card.id, optionId: 'dice' }, CATALOG);
+		const { state, p } = restAtMountain((q) => {
+			q.attackDice = [{ instanceId: 'b', tier: 'basic' }];
+		});
+		const card = riderCards(p)[0];
+		const before = (p.unplacedAugments ?? []).length;
+		const res = applyGameCommand(state, red, { type: 'resolveDecision', decisionId: card.id, optionId: 'augment' }, CATALOG);
 		if (!res.ok) throw new Error(res.error.message);
-		const barrierBefore = res.state.players.Red!.barrier;
+		expect(riderCards(res.state.players.Red!)).toHaveLength(0);
 		enterBenefits(res.state, CATALOG);
-		expect(res.state.players.Red!.attackDice.filter((d) => d.tier === 'basic')).toHaveLength(3);
-		expect(res.state.players.Red!.barrier).toBe(barrierBefore);
+		const after = res.state.players.Red!;
+		expect((after.unplacedAugments ?? []).length).toBe(before + 1);
+		expect(after.attackDice.map((d) => d.tier)).toEqual(['basic']); // the engine did not also upgrade
 	});
 });

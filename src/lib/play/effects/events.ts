@@ -30,8 +30,10 @@ export type GameEvent =
 	/** The Cultivate action (Cultivator, Arcane Alchemist, Captain). */
 	| 'onCultivate'
 	/** The Train action (Forest Region; it was called Rest until 2026-12-01): Fighter, Hero
-	 *  Mintyheart. The Rest action (Mountain Region) restores Barrier only and fires no event. */
+	 *  Mintyheart. */
 	| 'onTrain'
+	/** The Rest action (Mountain Region): Wolf Rider (since 2026-12-03). */
+	| 'onRest'
 	/**
 	 * A location interaction — e.g. a rune/relic trade (Mage).
 	 * PLANNED SPLIT: a dedicated trade event carrying `{ given: { kind }, gained }`.
@@ -72,6 +74,7 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onSpiritDiscard',
 	'onCultivate',
 	'onTrain',
+	'onRest',
 	'onLocationInteraction',
 	'inCombat',
 	'onTakeDamage',

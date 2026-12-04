@@ -1,64 +1,55 @@
 import { nextId } from '../../rng';
+import { DICE_TIER_ORDER } from '../../types';
 import type { PrivatePlayerState } from '../../types';
 import { runAction } from '../actions';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Rider — "When you navigate to the Mountain Region from a different location, choose one:
-// restore 3 Barrier, gain 3 Max Barrier, gain 3 Basic Attack Dice, or gain 1 Spirit Augment of
-// your choice."
+// Wolf Rider — "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice."
+// (Michael, 3 December 2026: "reword wolf rider to, when you rest, gain 1 spirit augment or upgrade
+// the weakest 3 attack dice.")
 //
-// When destinations are revealed (`onNavigate`) and the owner's destination is the Mountain
-// Region, an awakened Rider gives one card, but only when the owner's location in the previous
-// round (`previousDestination`) was not the Mountain Region. Round 1 (no previous location)
-// counts; staying at the Mountain Region gives nothing (Michael, 2026-11-12). The card stays open through
-// the Encounter and Location Phases. "Choose one" is not optional: an unanswered card (bots
-// never answer) expires when the Benefits step starts and the engine applies `auto`.
-// The dice go through the normal gain path (cap, Druid); new Max Barrier arrives
-// intact (`gainMaxBarrier` raises the current barrier by the same amount).
+// Each Rest (Mountain Region, `onRest`) gives one card with the two options. The Spirit Augment is
+// of the player's choice, as before. The upgrade takes the three weakest attack dice that can still
+// go up and moves each of them one step (Basic -> Enchanted -> Exalted); as with every general
+// upgrade, a die never becomes Arcane this way. "Choose one" is not optional: an unanswered card
+// (bots never answer) expires when the Benefits step starts and the engine applies `auto`.
+// Until 3 December 2026: on arriving at the Mountain Region from a different location, choose one
+// of restore 3 Barrier, 3 Max Barrier, 3 Basic Attack Dice or 1 Spirit Augment.
 
-export const RIDER_DESTINATION = 'Mountain Region';
+/** How many attack dice one Wolf Rider upgrade moves up a step. */
+export const RIDER_UPGRADE_DICE = 3;
 
-/** Rider and Ram: the owner was at the Mountain Region in the previous round (so this is not an
- *  arrival "from a different location"). Round 1 has no previous location. */
-export function cameFromMountain(player: Pick<PrivatePlayerState, 'previousDestination'>): boolean {
-	return (player.previousDestination ?? null) === RIDER_DESTINATION;
+type RiderOption = 'augment' | 'upgrade';
+
+/** The attack dice a Wolf Rider upgrade would move: the weakest ones that can still go up. */
+export function riderUpgradeTargets(player: Pick<PrivatePlayerState, 'attackDice'>): PrivatePlayerState['attackDice'] {
+	const top = DICE_TIER_ORDER.indexOf('exalted');
+	return player.attackDice
+		.map((die, index) => ({ die, index, rank: DICE_TIER_ORDER.indexOf(die.tier) }))
+		.filter((d) => d.rank >= 0 && d.rank < top)
+		.sort((a, b) => a.rank - b.rank || a.index - b.index)
+		.slice(0, RIDER_UPGRADE_DICE)
+		.map((d) => d.die);
 }
-export const RIDER_AMOUNT = 3;
-const MAX_BARRIER_CAP = 10;
 
-type RiderOption = 'restore' | 'maxBarrier' | 'dice' | 'augment';
-
-/** The engine's pick for an unanswered card: the option that gives the most right now. Max
- *  Barrier also restores what it adds, so it wins while it adds at least as much as a restore. */
-export function riderDefaultOption(player: PrivatePlayerState): RiderOption {
-	const maxGain = Math.min(RIDER_AMOUNT, MAX_BARRIER_CAP - player.maxBarrier);
-	const restoreGain = Math.min(RIDER_AMOUNT, player.maxBarrier - player.barrier);
-	if (maxGain > 0 && maxGain >= restoreGain) return 'maxBarrier';
-	if (restoreGain > 0) return 'restore';
-	return 'dice';
+/** The engine's pick for an unanswered card: the upgrade when a die can go up, else the augment. */
+export function riderDefaultOption(player: Pick<PrivatePlayerState, 'attackDice'>): RiderOption {
+	return riderUpgradeTargets(player).length > 0 ? 'upgrade' : 'augment';
 }
 
 export const ability: ClassAbility[] = [
 	{
-		on: 'onNavigate',
+		on: 'onRest',
 		run(ctx) {
 			const { player, state } = ctx;
-			if (player.navigationDestination !== RIDER_DESTINATION) return;
-			if (cameFromMountain(player)) return;
-			player.pendingDecisions = (player.pendingDecisions ?? []).filter(
-				(d) => d.kind !== 'riderMountain'
-			);
-			player.pendingDecisions.push({
+			(player.pendingDecisions ??= []).push({
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
-				kind: 'riderMountain',
-				prompt: 'Wolf Rider: you navigated to the Mountain Region. Choose one.',
+				kind: 'riderRest',
+				prompt: 'Wolf Rider: you Rested. Choose one.',
 				options: [
-					{ id: 'restore', label: `Restore ${RIDER_AMOUNT} Barrier` },
-					{ id: 'maxBarrier', label: `Gain ${RIDER_AMOUNT} Max Barrier` },
-					{ id: 'dice', label: `Gain ${RIDER_AMOUNT} Basic Attack Dice` },
-					// Never the engine's own pick.
-					{ id: 'augment', label: 'Gain 1 Spirit Augment of your choice' }
+					{ id: 'augment', label: 'Gain 1 Spirit Augment of your choice' },
+					{ id: 'upgrade', label: `Upgrade your weakest ${RIDER_UPGRADE_DICE} attack dice` }
 				],
 				expiresAt: 'benefits',
 				expiryOptionId: 'auto'
@@ -68,23 +59,20 @@ export const ability: ClassAbility[] = [
 ];
 
 export const decisions: ClassDecisions = {
-	riderMountain(ctx, optionId) {
+	riderRest(ctx, optionId) {
 		const choice: RiderOption =
 			optionId === 'auto' ? riderDefaultOption(ctx.player) : (optionId as RiderOption);
 		if (optionId === 'auto') ctx.log.push('Wolf Rider: no choice made — the engine picks one.');
-		switch (choice) {
-			case 'restore':
-				runAction(ctx, { kind: 'restoreBarrier', amount: RIDER_AMOUNT });
-				break;
-			case 'maxBarrier':
-				runAction(ctx, { kind: 'gainMaxBarrier', amount: RIDER_AMOUNT });
-				break;
-			case 'dice':
-				runAction(ctx, { kind: 'gainAttackDice', tier: 'basic', amount: RIDER_AMOUNT });
-				break;
-			case 'augment':
-				runAction(ctx, { kind: 'gainAugment', amount: 1 });
-				break;
+		if (choice === 'augment') {
+			runAction(ctx, { kind: 'gainAugment', amount: 1 });
+			return;
 		}
+		const targets = riderUpgradeTargets(ctx.player);
+		for (const die of targets) die.tier = DICE_TIER_ORDER[DICE_TIER_ORDER.indexOf(die.tier) + 1];
+		ctx.log.push(
+			targets.length > 0
+				? `Wolf Rider: upgraded ${targets.length} attack ${targets.length === 1 ? 'die' : 'dice'} by one step.`
+				: 'Wolf Rider: no attack dice can be upgraded.'
+		);
 	}
 };

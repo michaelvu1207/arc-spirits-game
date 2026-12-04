@@ -616,13 +616,13 @@ describe('Fairy (awakening)', () => {
 });
 
 describe('Tide Huntress (awakening)', () => {
-	it('gains 3 Arcane attack dice on the awakening trigger', () => {
+	it('gains 2 Arcane attack dice on the awakening trigger', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
 			spirits: [spirit(1, 'A', { 'Tide Huntress': 1 }, {})]
 		});
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { slotIndex: 1 } });
-		expect(p.attackDice).toHaveLength(3);
+		expect(p.attackDice).toHaveLength(2);
 		expect(p.attackDice.every((d) => d.tier === 'arcane')).toBe(true);
 	});
 });

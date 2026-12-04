@@ -3,7 +3,7 @@ import { STATUS_LADDER, type PlaySpirit } from '../../types';
 import { isHeroSpirit } from '../heroes';
 import type { ClassAbility, ClassHandler } from './types';
 
-// Corruptor — "Set your status to Fallen (this is not a corruption). Replace all Spirit World
+// Corruptor — "Set your status to Fallen. Replace all Spirit World
 // spirits with a random Arcane Abyss Spirit."
 //
 // It runs when the Corruptor spirit itself awakens (`ctx.command.slotIndex`):

@@ -202,9 +202,9 @@ describe('hidden information', () => {
 			{
 				id: 'd-canary',
 				source: 'class',
-				kind: 'riderMountain',
+				kind: 'riderRest',
 				prompt: 'CANARY_DECISION',
-				options: [{ id: 'restore', label: 'CANARY_OPTION' }]
+				options: [{ id: 'augment', label: 'CANARY_OPTION' }]
 			}
 		];
 		blue.pendingReward = {
@@ -473,34 +473,35 @@ describe('decision points the bots skip reach the agent', () => {
 		expect(request(state, 'Red').kind).toBe('monster-reveal');
 	});
 
-	it('a Location-phase decision card (Rider) is answerable in the Location phase', () => {
-		const state = goTo(draftPowers(newGame(2, 44)), {
+	it('a Location-phase decision card (Wolf Rider, from a Rest) is answerable in the Location phase', () => {
+		let state = goTo(draftPowers(newGame(2, 44)), {
 			Red: 'Mountain Region',
 			Blue: 'Forest Region'
 		});
-		state.players.Red!.pendingDecisions.push({
-			id: 'dec-rider',
-			source: 'class',
-			kind: 'riderMountain',
-			prompt: 'Wolf Rider: you navigated to the Mountain Region. Choose one.',
-			options: [
-				{ id: 'restore', label: 'Restore 3 Barrier' },
-				{ id: 'maxBarrier', label: 'Gain 3 Max Barrier' },
-				{ id: 'dice', label: 'Gain 3 Basic Attack Dice' }
-			],
-			expiresAt: 'benefits',
-			expiryOptionId: 'auto'
+		expect(state.phase).toBe('location');
+		state.players.Red!.spirits.push({
+			slotIndex: 9,
+			id: 'wolf-rider',
+			name: 'Wolf Rider',
+			cost: 2,
+			classes: { 'Wolf Rider': 1 },
+			origins: {},
+			isFaceDown: false
 		});
+		// Arriving at the Mountain Region gives no card (until 3 December 2026 it did).
+		expect(state.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
+		state = apply(state, 'Red', { type: 'debugGrant', grant: { kind: 'attackDice', tier: 'basic', amount: 2 } });
+		state = apply(state, 'Red', { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // Rest
 		const req = request(state, 'Red');
 		const cards = req.actions.filter((a) => a.command.type === 'resolveDecision');
 		expect(cards.map((a) => a.label)).toEqual([
-			'Wolf Rider: you navigated to the Mountain Region. Choose one. → Restore 3 Barrier',
-			'Wolf Rider: you navigated to the Mountain Region. Choose one. → Gain 3 Max Barrier',
-			'Wolf Rider: you navigated to the Mountain Region. Choose one. → Gain 3 Basic Attack Dice'
+			'Wolf Rider: you Rested. Choose one. → Gain 1 Spirit Augment of your choice',
+			'Wolf Rider: you Rested. Choose one. → Upgrade your weakest 3 attack dice'
 		]);
 		expect(req.kind).toBe('decision-card');
-		const after = apply(state, 'Red', cards[2].command);
-		expect(after.players.Red!.attackDice.length).toBe(3);
+		const after = apply(state, 'Red', cards[1].command);
+		expect(after.players.Red!.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted']);
+		expect(after.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
 	});
 
 	it('the Sentinel dice picker offers each distinct dice choice', () => {

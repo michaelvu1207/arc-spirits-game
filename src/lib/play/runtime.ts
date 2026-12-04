@@ -3358,8 +3358,8 @@ function reduceCommand(
 			}
 
 			// Collapse repeated Cultivate, Rest and Train into one action fire each. Cultivate's
-			// pair-based rune/restore rule resolves once; Rest restores Barrier by status (no
-			// trigger); Train fires the onTrain abilities (Fighter, Hero Mintyheart).
+			// pair-based rune/restore rule resolves once; Rest restores Barrier by status and
+			// fires onRest (Wolf Rider); Train fires the onTrain abilities (Fighter, Hero Mintyheart).
 			if (cultivateTokens > 0) {
 				applyCultivate(state, active.seatColor, log, { catalog });
 			}

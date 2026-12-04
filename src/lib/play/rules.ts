@@ -26,8 +26,6 @@ export function restBarrier(statusLevel: number): number {
 /** Prince (Fire Assassin): extra damage in every combat. */
 export const PRINCE_DAMAGE = 5;
 /** Paladin: initiative dice gained for good when the spirit awakens. */
-/** Spellblade: Barriers flipped on every other player at its owner's location at Navigation Reveal. */
-export const SPELLBLADE_BARRIER_FLIP = 2;
 export const PALADIN_INITIATIVE_DICE = 1;
 /** Sharpshooter: more damage in a round when its owner uses a Power (Michael, 2026-11-29). */
 export const SHARPSHOOTER_POWER_DAMAGE = 2;
@@ -43,8 +41,8 @@ export const ELEMENTALIST_NO_RELIC_UPGRADES = 4;
 
 /** Sentinel: damage for each attack die discarded before the roll. */
 export const SENTINEL_DAMAGE_PER_DIE = 1;
-/** Mage: Arcane attack dice gained on its awakening. */
-export const MAGE_AWAKEN_ARCANE_DICE = 3;
+/** Aureate Mage: Arcane attack dice gained on its awakening (3 until 2026-12-03; Michael: "remove 1 dice from aureate mage"). */
+export const MAGE_AWAKEN_ARCANE_DICE = 2;
 
 /** Initiative is one die for each player, with this many sides. */
 export const INITIATIVE_DIE_SIDES = 12;

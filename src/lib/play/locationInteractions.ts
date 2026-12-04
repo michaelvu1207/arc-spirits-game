@@ -150,7 +150,7 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	[ABYSS_SUMMON_ICON]: { kind: 'action', action: 'abyssSummon', label: 'Arcane Abyss Summon' },
 	[CULTIVATE_ICON]: { kind: 'action', action: 'cultivate', label: 'Cultivate' },
 	// Train (Forest Region; the old Rest icon row): fires the "When you Train" class benefits.
-	// Rest (Mountain Region; an app-defined token): restores Barrier by status, nothing else.
+	// Rest (Mountain Region; an app-defined token): restores Barrier by status, then "When you Rest" (Wolf Rider).
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
 	[TRAIN_ICON]: { kind: 'action', action: 'train', label: 'Train' },
 

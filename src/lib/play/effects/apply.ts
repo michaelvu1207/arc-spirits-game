@@ -155,15 +155,15 @@ export function applyTrigger(
 
 /**
  * Rest (Mountain Region) restores Barrier by status (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt /
- * Fallen, see `restBarrier`), never above Max Barrier. Nothing else happens and nothing triggers
- * on it: the class benefits of the old Rest belong to Train (the old action, renamed).
+ * Fallen, see `restBarrier`), never above Max Barrier, then fires `onRest` ("When you Rest":
+ * Wolf Rider, since 2026-12-03). The class benefits of the old Rest belong to Train (the old
+ * action, renamed).
  */
 export function applyRest(
 	state: PublicGameState,
 	seat: SeatColor,
 	log: string[],
-	/** Unused: nothing triggers on a Rest. Kept so every location action has the same call. */
-	_opts: TriggerOptions = {}
+	opts: TriggerOptions = {}
 ): void {
 	const player = state.players[seat];
 	if (!player) return;
@@ -173,6 +173,7 @@ export function applyRest(
 	player.brokenBarrier = Math.max(0, player.maxBarrier - player.barrier);
 	const restored = player.barrier - before;
 	if (restored > 0) log.push(`Restored ${restored} barrier.`);
+	applyTrigger(state, seat, 'onRest', log, opts);
 	log.push('Rested.');
 }
 

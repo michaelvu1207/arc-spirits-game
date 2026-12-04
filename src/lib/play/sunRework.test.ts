@@ -70,9 +70,9 @@ describe('Aureate Mage', () => {
 			mats: [{ slotIndex: 1, hasRune: true, id: 'r1', name: 'Mountain Rune', type: 'rune' }]
 		});
 
-	it("3 Arcane dice on this spirit's own awakening only, and no Awakening Phase card", () => {
+	it("2 Arcane dice on this spirit's own awakening only, and no Awakening Phase card", () => {
 		const own = fire(mage(), 'awakening', { slotIndex: 1 }).player;
-		expect(own.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane', 'arcane']);
+		expect(own.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane']);
 		const other = fire(mage(), 'awakening', { slotIndex: 2 }).player;
 		expect(other.attackDice).toHaveLength(0);
 		const phase = fire(mage(), 'awakeningPhase').player;
@@ -313,7 +313,7 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
-		'Aureate Mage': "When this spirit awakens, gain 3 Arcane Attack Dice.",
+		'Aureate Mage': "When this spirit awakens, gain 2 Arcane Attack Dice.",
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
 		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times.',

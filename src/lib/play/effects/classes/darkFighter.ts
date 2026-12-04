@@ -5,7 +5,7 @@ import type { ClassAbility, ClassHandler } from './types';
 /** Assassin's extra damage in a round when its owner uses a Power. */
 export const ASSASSIN_POWER_DAMAGE = 5;
 
-// Assassin (Moon Mercenary) — "When you use a Power, deal 5 more damage this round. When you defeat an
+// Assassin (Moon Mercenary) — "When you use a Power, gain 5 damage this turn. When you defeat an
 // enemy, gain 1 random Power." An enemy is defeated when you defeat a monster or corrupt a player
 // (the card's summary says so; the short text fits the card). (Michael, 2026-11-29: "rework moonrend, his
 // ability should be when you use a power, gain 5 damage. when you kill an enemy, gain 1 power.")

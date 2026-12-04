@@ -1,103 +1,125 @@
 import { describe, expect, it } from 'vitest';
 import { ctxFor, fire, makePlayer, makeState, spirit } from './testHelpers';
-import { applyTrigger } from '../apply';
-import { decisions, riderDefaultOption } from './rider';
+import { applyRest, applyTrigger } from '../apply';
+import { decisions, RIDER_UPGRADE_DICE, riderDefaultOption, riderUpgradeTargets } from './rider';
 import { setCorruptionDiscardObligation } from '../../types';
-import type { PrivatePlayerState } from '../../types';
+import type { DiceTier, PrivatePlayerState } from '../../types';
 
-/** Rider — "When you navigate to the Mountain Region from a different location, choose one:
- *  restore 3 Barrier, gain 3 Max Barrier, gain 3 Basic Attack Dice, or gain 1 Spirit Augment of
- *  your choice." */
-function navigate(player: PrivatePlayerState, destination: string) {
-	player.navigationDestination = destination as PrivatePlayerState['navigationDestination'];
-	applyTrigger(makeState(player), 'Red', 'onNavigate', []);
-	return player.pendingDecisions.filter((d) => d.kind === 'riderMountain');
+/** Wolf Rider — "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice."
+ *  (Michael, 2026-12-03.) Until then: "When you navigate to the Mountain Region from a different
+ *  location, choose one: restore 3 Barrier, gain 3 Max Barrier, gain 3 Basic Attack Dice, or gain
+ *  1 Spirit Augment of your choice." */
+const dice = (...tiers: DiceTier[]) => tiers.map((tier, i) => ({ instanceId: `d${i}`, tier }));
+const tiers = (player: PrivatePlayerState) => player.attackDice.map((d) => d.tier);
+const rider = (patch: Partial<PrivatePlayerState> = {}) =>
+	makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], ...patch });
+
+/** One real Rest (the Mountain Region action); returns the Wolf Rider cards. */
+function rest(player: PrivatePlayerState, log: string[] = []) {
+	applyRest(makeState(player), 'Red', log);
+	return player.pendingDecisions.filter((d) => d.kind === 'riderRest');
 }
 
 function choose(player: PrivatePlayerState, optionId: string) {
-	decisions.riderMountain(ctxFor(player), optionId);
+	decisions.riderRest(ctxFor(player), optionId);
 }
 
 describe('Wolf Rider', () => {
-	it('Mountain Region: one card with the four options, ending at Benefits', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		const cards = navigate(player, 'Mountain Region');
+	it('a Rest gives one card with the two options, ending at Benefits', () => {
+		const player = rider();
+		const cards = rest(player);
 		expect(cards).toHaveLength(1);
-		expect(cards[0].options.map((o) => o.id)).toEqual(['restore', 'maxBarrier', 'dice', 'augment']);
-		expect(cards[0]).toMatchObject({ expiresAt: 'benefits', expiryOptionId: 'auto' });
+		expect(cards[0].options.map((o) => o.id)).toEqual(['augment', 'upgrade']);
+		expect(cards[0]).toMatchObject({ source: 'class', expiresAt: 'benefits', expiryOptionId: 'auto' });
+	});
+
+	it('the Rest still restores Barrier by status, and the card comes on top of it', () => {
+		const player = rider({ barrier: 1, maxBarrier: 8 });
+		const log: string[] = [];
+		expect(rest(player, log)).toHaveLength(1);
+		expect(player.barrier).toBe(5); // Pure: 4
+		expect(log.at(-1)).toBe('Rested.');
+	});
+
+	it('every Rest gives a card (no "from a different location" condition any more)', () => {
+		const player = rider({ previousDestination: 'Mountain Region' } as never);
+		expect(rest(player)).toHaveLength(1);
+		expect(rest(player)).toHaveLength(2);
 	});
 
 	it('gain 1 Spirit Augment of your choice (the type is chosen at placement)', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })] });
+		const player = rider({ attackDice: dice('basic') });
 		choose(player, 'augment');
 		expect(player.unplacedAugments).toHaveLength(1);
+		expect(tiers(player)).toEqual(['basic']);
 	});
 
-	it('restore 3 Barrier', () => {
-		const player = makePlayer({ barrier: 2, maxBarrier: 8, spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		choose(player, 'restore');
-		expect([player.barrier, player.maxBarrier]).toEqual([5, 8]);
+	it('upgrade: the 3 weakest dice each go up one step; stronger dice are left', () => {
+		const player = rider({ attackDice: dice('exalted', 'enchanted', 'basic', 'enchanted', 'basic', 'arcane') });
+		choose(player, 'upgrade');
+		// basic d2, basic d4 -> enchanted; the first enchanted (d1) -> exalted; d3 stays enchanted.
+		expect(tiers(player)).toEqual(['exalted', 'exalted', 'enchanted', 'enchanted', 'enchanted', 'arcane']);
+		expect(player.unplacedAugments ?? []).toHaveLength(0);
 	});
 
-	it('gain 3 Max Barrier (the new points arrive intact)', () => {
-		const player = makePlayer({ barrier: 2, maxBarrier: 8, spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		choose(player, 'maxBarrier');
-		expect([player.barrier, player.maxBarrier]).toEqual([4, 10]); // max capped at 10
+	it('upgrade never makes an Arcane die: Exalted and Arcane dice are not targets', () => {
+		const player = rider({ attackDice: dice('exalted', 'enchanted', 'arcane', 'exalted') });
+		expect(riderUpgradeTargets(player).map((d) => d.instanceId)).toEqual(['d1']);
+		const log: string[] = [];
+		decisions.riderRest({ ...ctxFor(player), log }, 'upgrade');
+		expect(tiers(player)).toEqual(['exalted', 'exalted', 'arcane', 'exalted']);
+		expect(log).toContain('Wolf Rider: upgraded 1 attack die by one step.');
+		expect(tiers(player)).not.toContain('enchanted');
 	});
 
-	it('gain 3 Basic Attack Dice, within the cap of 10', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		choose(player, 'dice');
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic', 'basic']);
-		const nearCap = makePlayer({
-			spirits: [spirit(1, { 'Wolf Rider': 1 })],
-			attackDice: Array.from({ length: 9 }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }))
-		});
-		choose(nearCap, 'dice');
-		expect(nearCap.attackDice).toHaveLength(10);
+	it(`upgrade moves at most ${RIDER_UPGRADE_DICE} dice, one step each (Basic never jumps to Exalted)`, () => {
+		expect(RIDER_UPGRADE_DICE).toBe(3);
+		const player = rider({ attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic') });
+		choose(player, 'upgrade');
+		expect(tiers(player)).toEqual(['enchanted', 'enchanted', 'enchanted', 'basic', 'basic']);
 	});
 
-	it('the dice go through the normal gain path (Wildling adds no die any more)', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 }), spirit(2, { 'Jungle Girl': 1 })] });
-		choose(player, 'dice');
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic', 'basic']);
+	it('upgrade with nothing to upgrade changes nothing and says so', () => {
+		const player = rider({ attackDice: dice('exalted', 'arcane') });
+		const log: string[] = [];
+		decisions.riderRest({ ...ctxFor(player), log }, 'upgrade');
+		expect(tiers(player)).toEqual(['exalted', 'arcane']);
+		expect(log).toContain('Wolf Rider: no attack dice can be upgraded.');
 	});
 
-	it('other locations: no card', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		expect(navigate(player, 'Forest Region')).toHaveLength(0);
-		expect(navigate(player, 'Arcane Abyss')).toHaveLength(0);
+	it('unanswered (bots): the engine upgrades when a die can go up, else gives the augment', () => {
+		expect(riderDefaultOption(makePlayer({ attackDice: dice('basic') }))).toBe('upgrade');
+		expect(riderDefaultOption(makePlayer({ attackDice: dice('exalted', 'arcane') }))).toBe('augment');
+		expect(riderDefaultOption(makePlayer({ attackDice: [] }))).toBe('augment');
+		const upgrader = rider({ attackDice: dice('basic', 'enchanted') });
+		choose(upgrader, 'auto');
+		expect([tiers(upgrader), (upgrader.unplacedAugments ?? []).length]).toEqual([['enchanted', 'exalted'], 0]);
+		const noDice = rider();
+		choose(noDice, 'auto');
+		expect(noDice.unplacedAugments).toHaveLength(1);
 	});
 
-	it('face-down Rider: no card', () => {
+	it('face-down Rider: a Rest gives no card', () => {
 		const player = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 }, { faceDown: true })] });
-		expect(navigate(player, 'Mountain Region')).toHaveLength(0);
+		expect(rest(player)).toHaveLength(0);
 	});
 
-	it('"from a different location": staying at the Mountain Region gives no card', () => {
-		const player = makePlayer({ barrier: 1, maxBarrier: 4, spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		expect(navigate(player, 'Mountain Region')).toHaveLength(1); // round 1: no previous location
-		choose(player, 'restore');
-		player.pendingDecisions = [];
-		player.previousDestination = 'Mountain Region';
-		expect(navigate(player, 'Mountain Region')).toHaveLength(0); // stayed
-		player.previousDestination = 'Forest Region';
-		expect(navigate(player, 'Mountain Region')).toHaveLength(1); // came from the Forest Region
-		choose(player, 'restore');
-		expect(player.barrier).toBe(4);
+	it('the old rule is gone: navigating to the Mountain Region gives no card', () => {
+		for (const previousDestination of [null, 'Forest Region']) {
+			const player = rider({ navigationDestination: 'Mountain Region' as never, previousDestination } as never);
+			applyTrigger(makeState(player), 'Red', 'onNavigate', []);
+			expect(player.pendingDecisions).toHaveLength(0);
+		}
 	});
 
-	it('unanswered (bots): the engine picks Max Barrier, else restore, else dice', () => {
-		expect(riderDefaultOption(makePlayer({ barrier: 4, maxBarrier: 6 }))).toBe('maxBarrier');
-		expect(riderDefaultOption(makePlayer({ barrier: 3, maxBarrier: 9 }))).toBe('restore');
-		expect(riderDefaultOption(makePlayer({ barrier: 10, maxBarrier: 10 }))).toBe('dice');
-		const player = makePlayer({ barrier: 4, maxBarrier: 6, spirits: [spirit(1, { 'Wolf Rider': 1 })] });
-		choose(player, 'auto');
-		expect([player.barrier, player.maxBarrier]).toEqual([7, 9]);
+	it('Train (Forest Region) is not a Rest: no card', () => {
+		const player = rider();
+		applyTrigger(makeState(player), 'Red', 'onTrain', []);
+		expect(player.pendingDecisions).toHaveLength(0);
 	});
 
-	it('the old rule is gone: a Rider does not lower the corruption sacrifice', () => {
-		const { player } = fire({ 'Wolf Rider': 1 }, 'onNavigate', {
+	it('an older rule stays gone: a Rider does not lower the corruption sacrifice', () => {
+		const { player } = fire({ 'Wolf Rider': 1 }, 'onRest', {
 			player: { corruptionCount: 1, spirits: [spirit(1, { 'Wolf Rider': 1 }), spirit(2, {})] }
 		});
 		setCorruptionDiscardObligation(player);

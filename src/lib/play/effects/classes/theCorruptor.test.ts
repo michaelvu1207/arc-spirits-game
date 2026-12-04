@@ -1,6 +1,6 @@
 /**
- * Corruptor — "Set your status to Fallen (this is not a corruption). Replace all Spirit World
- * spirits with a random Arcane Abyss Spirit."
+ * Corruptor — "When this spirit awakens, set your status to Fallen. Replace all Spirit World
+ * spirits with a random Arcane Abyss spirit." (text since 2026-12-03; the rule is unchanged)
  *   - No initiative: initiative is the die, no class gives a number.
  *   - On the Corruptor's own awakening: status → Fallen; each Spirit World spirit (not a Hero)
  *     goes back to the Spirit World bag and its slot takes the top Arcane Abyss card, face-down.

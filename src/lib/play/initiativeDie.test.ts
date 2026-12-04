@@ -149,11 +149,12 @@ describe('initiative: what the players read', () => {
 		expect(classText('Fighter', 3)).toBe('When you Train, gain 2 Basic Attack Dice.');
 		expect(classText('Fire Fairy')).toBe("When this spirit awakens, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin.");
 		expect(classText('Mountain Monk')).toBe('While you are not Evil and have no Cursed Spirits, take 2 less damage.');
-		expect(classText('Tide Huntress')).toBe("When this spirit awakens, gain 3 Arcane Attack Dice.");
+		expect(classText('Tide Huntress')).toBe("When this spirit awakens, gain 2 Arcane Attack Dice.");
 		expect(classText('Fire Queen')).toBe('In [Combat], deal 6 more damage. When you take damage, take 6 less.');
 		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
-		expect(classText('Storm King')).toBe('At the [Navigation] reveal, flip 2 Barriers of all other players at your location (this cannot be reduced). Then you may change your destination.');
-		expect(classText('Moon Mercenary')).toBe('When you use a Power, deal 5 more damage this round. When you defeat a side, gain 1 random Power.');
+		expect(classText('The Corruptor')).toBe('When this spirit awakens, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit.');
+		expect(classText('Storm King')).toBe('At the [Navigation] reveal, you may change your destination and gain 2 Arcane Attack Dice.');
+		expect(classText('Moon Mercenary')).toBe('When you use a Power, gain 5 damage this turn. When you defeat a side, gain 1 random Power.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});

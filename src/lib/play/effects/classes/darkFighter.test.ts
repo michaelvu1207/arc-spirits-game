@@ -5,8 +5,9 @@ import { fightMonster, resetCombatFlags, resolveEncounterCombat } from '../../co
 import { ASSASSIN_POWER_DAMAGE } from './darkFighter';
 import type { MonsterState, PrivatePlayerState } from '../../types';
 
-/** Assassin (Moon Mercenary) — "When you use a Power, deal 5 more damage this round. When you defeat an
- *  enemy, gain 1 random Power." An enemy: a monster defeated, or a player corrupted. (Michael, 2026-11-29.) */
+/** Assassin (Moon Mercenary) — "When you use a Power, gain 5 damage this turn. When you defeat a side,
+ *  gain 1 random Power." (text since 2026-12-03; the rule is unchanged.) A side is defeated: a monster
+ *  defeated, or a player corrupted. (Michael, 2026-11-29.) */
 
 function inCombat(me: Partial<PrivatePlayerState>) {
 	const red = makePlayer({ spirits: [spirit(1, { 'Moon Mercenary': 1 })], ...me });

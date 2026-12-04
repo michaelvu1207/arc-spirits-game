@@ -35,13 +35,13 @@ import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effec
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { pvpAllowedAt, SPELLBLADE_BARRIER_FLIP, VP_TO_WIN } from './rules';
+import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
 import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
 import { TRADER_KIND } from './effects/classes/trader';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
-import { advanceMonsterIfDefeated, flipBarriers } from './combat';
+import { advanceMonsterIfDefeated } from './combat';
 import {
 	resolveNavigationPowerReveal,
 	resolveNavigationPowerChoice
@@ -222,53 +222,15 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 
 	// onNavigate fires once per active player AFTER every destination is public, so
 	// co-location is correct (Rune Traveler shares its doubleRunes flag with the
-	// players already revealed at the same location). Manual destination-change (Spellblade) /
+	// players already revealed at the same location). Manual destination-change (Storm King) /
 	// Undercover prompts surface here too.
 	for (const seat of state.activeSeats) {
 		if (!state.players[seat]?.navigationDestination) continue;
 		applyTrigger(state, seat, 'onNavigate', [], { catalog });
 	}
-	spellbladeBarrierFlip(state, catalog);
 
 	resolveNavigationPowerReveal(state, catalog!);
 	enterEncounter(state, catalog);
-}
-
-/**
- * Spellblade: "On Navigation Reveal, flip 2 Barriers of all other players at your location (this
- * cannot be reduced). Then you may change your destination." (Michael, 2026-11-29.) It uses the
- * locations as revealed, before the owner's change of destination. A player whose last Barrier is
- * flipped is corrupted as by any hit. Each player involved reads what happened in `lastAction`.
- */
-export function spellbladeBarrierFlip(state: PublicGameState, catalog?: PlayCatalog): void {
-	for (const seat of state.activeSeats) {
-		const owner = state.players[seat];
-		const here = owner?.navigationDestination;
-		if (!owner || !here || (awakenedClassCounts(owner)['Storm King'] ?? 0) < 1) continue;
-		const flipped: string[] = [];
-		for (const other of state.activeSeats) {
-			const target = state.players[other];
-			if (other === seat || !target || target.navigationDestination !== here) continue;
-			const log: string[] = [];
-			const { barrierLost, corrupted } = flipBarriers(state, other, SPELLBLADE_BARRIER_FLIP, catalog, log);
-			const what = `${barrierLost} Barrier${barrierLost === 1 ? '' : 's'}`;
-			flipped.push(`${other} (${what}${corrupted ? ', corrupted' : ''})`);
-			target.lastAction = {
-				key: 'class:Spellblade',
-				label: 'Storm King',
-				log: [
-					`${seat}'s Storm King flipped ${what} of yours at Navigation Reveal${corrupted ? `: you are corrupted — status is now ${target.statusToken}` : ''}.`,
-					...log
-				]
-			};
-		}
-		if (flipped.length > 0)
-			owner.lastAction = {
-				key: 'class:Spellblade',
-				label: 'Storm King',
-				log: [`Storm King: flipped Barriers of ${flipped.join(', ')}.`]
-			};
-	}
 }
 
 /** Evil seats that share a location with a Good seat (potential PvP), in the four regions and

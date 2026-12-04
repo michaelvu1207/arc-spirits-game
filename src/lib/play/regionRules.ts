@@ -13,8 +13,8 @@ export const REPLACE_POWER_ICON = 'replace-navigation-power';
  */
 export const TRAIN_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 export const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
-/** Rest (Mountain Region): a new action that only restores Barrier by status; nothing triggers on
- *  it. App-defined token with no icon_pool row; its picture is the bundled /icons/rest.svg. */
+/** Rest (Mountain Region): restores Barrier by status, then fires `onRest` (Wolf Rider).
+ *  App-defined token with no icon_pool row; its picture is the bundled /icons/rest.svg. */
 export const REST_ICON = 'rest';
 const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';

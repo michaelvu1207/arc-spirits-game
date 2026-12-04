@@ -8,14 +8,14 @@
 import { describe, expect, it } from 'vitest';
 import { applyGameCommand, createLobbyState, monsterDifficulty } from './runtime';
 import { fightMonster, resetCombatFlags } from './combat';
-import { applyTrigger, cultivateRuneMultiplier } from './effects/apply';
+import { applyRest, applyTrigger, cultivateRuneMultiplier } from './effects/apply';
 import { augmentPlacementEligibility, ownerAugmentCapacity } from './augments';
 import { MAGE_AWAKEN_ARCANE_DICE } from './rules';
 import { readFileSync } from 'node:fs';
 import { ctxFor, makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { decisions as riderDecisions } from './effects/classes/rider';
 import { loadFrozenCatalog } from './agents/catalog';
-import type { GameCommand, PlayCatalog, PlayCatalogMonster, PublicGameState } from './types';
+import type { GameCommand, PlayCatalog, PlayCatalogMonster, PrivatePlayerState, PublicGameState } from './types';
 
 const frozen: PlayCatalog = loadFrozenCatalog();
 /** The printed text of `className` at `count`, from the game data. */
@@ -88,24 +88,33 @@ describe('herderArcaneAugments: each Arcane spirit may hold 2 Spirit Augments', 
 	});
 });
 
-describe('riderAugmentOption: the Mountain Region choice also offers 1 Spirit Augment', () => {
-	const arrive = () => {
+describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment (since 3 December 2026: "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice.")', () => {
+	const rest = (attackDice: PrivatePlayerState['attackDice'] = []) => {
+		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Mountain Region' as never, attackDice });
+		applyRest(makeState(p), 'Red', [], { catalog: frozen });
+		return { p, card: p.pendingDecisions.find((d) => d.kind === 'riderRest')! };
+	};
+	it('two options; the augment option gives 1 augment; the engine picks it only when no die can be upgraded', () => {
+		const { p, card } = rest();
+		expect(card.options.map((o) => o.id)).toEqual(['augment', 'upgrade']);
+		riderDecisions.riderRest({ ...ctxFor(p), catalog: frozen }, 'augment');
+		expect(p.unplacedAugments).toHaveLength(1);
+		const withDice = rest([{ instanceId: 'd', tier: 'basic' }]).p;
+		riderDecisions.riderRest({ ...ctxFor(withDice), catalog: frozen }, 'auto');
+		expect(withDice.unplacedAugments ?? []).toHaveLength(0);
+		expect(withDice.attackDice.map((d) => d.tier)).toEqual(['enchanted']);
+		const noUpgrade = rest([{ instanceId: 'd', tier: 'exalted' }]).p;
+		riderDecisions.riderRest({ ...ctxFor(noUpgrade), catalog: frozen }, 'auto');
+		expect(noUpgrade.unplacedAugments).toHaveLength(1);
+	});
+	it('navigating to the Mountain Region gives no card any more', () => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Mountain Region' as never });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', [], { catalog: frozen });
-		return { p, card: p.pendingDecisions.find((d) => d.kind === 'riderMountain')! };
-	};
-	it('four options, the augment option gives 1 augment; the engine never picks it', () => {
-		const { p, card } = arrive();
-		expect(card.options.map((o) => o.id)).toEqual(['restore', 'maxBarrier', 'dice', 'augment']);
-		riderDecisions.riderMountain({ ...ctxFor(p), catalog: frozen }, 'augment');
-		expect(p.unplacedAugments).toHaveLength(1);
-		const auto = arrive().p;
-		riderDecisions.riderMountain({ ...ctxFor(auto), catalog: frozen }, 'auto');
-		expect(auto.unplacedAugments ?? []).toHaveLength(0);
+		expect(p.pendingDecisions).toHaveLength(0);
 	});
 });
 
-describe('mageArcaneDice: on its awakening the Mage gives 3 Arcane Attack Dice, nothing else', () => {
+describe('mageArcaneDice: on its awakening the Mage gives 2 Arcane Attack Dice, nothing else', () => {
 	const awaken = () => {
 		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
@@ -116,11 +125,11 @@ describe('mageArcaneDice: on its awakening the Mage gives 3 Arcane Attack Dice, 
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', [], { catalog: frozen });
 		return p.pendingDecisions.filter((d) => d.kind === 'runeMageTrade').length;
 	};
-	it('3 Arcane dice and no rune trade card', () => {
-		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(3);
-		expect(awaken()).toEqual(['arcane', 'arcane', 'arcane']);
+	it('2 Arcane dice and no rune trade card', () => {
+		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(2);
+		expect(awaken()).toEqual(['arcane', 'arcane']);
 		expect(phaseCards()).toBe(0);
-		expect(classText('Aureate Mage', 1)).toBe("When this spirit awakens, gain 3 Arcane Attack Dice.");
+		expect(classText('Aureate Mage', 1)).toBe("When this spirit awakens, gain 2 Arcane Attack Dice.");
 	});
 	it('another spirit awakening gives no dice', () => {
 		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 }), spirit(2, { Fighter: 1 })] });

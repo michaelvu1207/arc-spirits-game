@@ -663,7 +663,7 @@ describe('Relic tools — "You may <effect>, then discard this." (no VP side)', 
 		offerHeldRelicTools(state, player, [], NO_VP);
 		resolve(player, state, `awaken:1:${CLEANSING_TEAPOT_ID}:2`);
 		expect(player.spirits[1].isFaceDown).toBe(false);
-		expect(player.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(3); // Huntress on awaken
+		expect(player.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(2); // Huntress on awaken
 		expect(player.maxBarrier).toBe(8); // Chorus: restore all Barrier, then 2 Max Barrier (intact)
 		expect(player.barrier).toBe(8);
 		expect(player.mats[0].hasRune).toBe(false);
