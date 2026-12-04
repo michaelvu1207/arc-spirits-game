@@ -5,7 +5,7 @@ import { applyTrigger } from '../apply';
 import { buildEffectContext } from '../context';
 import { DECISION_RESOLVERS } from '../decisions';
 
-// Queen — "When this spirit awakens, every player must turn one of their awakened spirits
+// Queen — "When I awaken, every player must turn one of their awakened spirits
 // face-down (their choice)." No VP (Michael, 2026-11-18).
 describe('Overseer: every player turns one awakened spirit face-down', () => {
 	const setup = () => {

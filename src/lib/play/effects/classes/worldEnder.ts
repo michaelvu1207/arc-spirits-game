@@ -2,7 +2,7 @@ import { nextId } from '../../rng';
 import type { PrivatePlayerState } from '../../types';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Queen — "When this spirit awakens, every player must turn one of their awakened spirits
+// Queen — "When I awaken, every player must turn one of their awakened spirits
 // face-down (their choice)." (Michael, 2026-11-18.) No VP. When the Queen spirit itself awakens,
 // every player (the owner too) gets a card that lists their awakened spirits; the Queen that just
 // awakened is not on her owner's card. A player with no awakened spirit to choose gets no card.

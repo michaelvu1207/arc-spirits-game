@@ -48,7 +48,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
+            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
           }
         ]
       }
@@ -80,7 +80,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
+            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
           }
         ]
       }
@@ -112,7 +112,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
+            "description": "When I awaken, gain 1 Enchanted Attack Dice for every spirit matching this Fairy's origin."
           }
         ]
       }
@@ -241,7 +241,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, every player must turn one of their awakened spirits face-down (their choice)."
+            "description": "When I awaken, every player must turn one of their awakened spirits face-down (their choice)."
           }
         ]
       }
@@ -981,7 +981,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 2 Arcane Attack Dice."
+            "description": "When I awaken, gain 2 Arcane Attack Dice."
           }
         ]
       }
@@ -1014,7 +1014,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 2 Arcane Attack Dice."
+            "description": "When I awaken, gain 2 Arcane Attack Dice."
           }
         ]
       }
@@ -1046,7 +1046,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit."
+            "description": "When I awaken, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit."
           }
         ]
       }
@@ -1149,7 +1149,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3."
+            "description": "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3."
           }
         ]
       }
@@ -1181,7 +1181,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When this spirit awakens, gain 1 Initiative Die permanently and 2 Arcane Attack Dice."
+            "description": "When I awaken, gain 1 Initiative Die permanently and 2 Arcane Attack Dice."
           }
         ]
       }

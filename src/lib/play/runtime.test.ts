@@ -1949,7 +1949,7 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		const state = started();
 		state.players.Red!.spirits = [classSpirit('Overseer')];
 		enterBenefits(state, CATALOG);
-		// Queen is "When this spirit awakens, every player must turn one of their awakened
+		// Queen is "When I awaken, every player must turn one of their awakened
 		// spirits face-down": nothing in the Awakening Phase.
 		expect(state.players.Red!.victoryPoints).toBe(0);
 		const grants = state.players.Red!.pendingAwakenReward?.grants ?? [];

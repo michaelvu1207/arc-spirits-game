@@ -2,7 +2,7 @@ import { runAction } from '../actions';
 import { MAGE_AWAKEN_ARCANE_DICE } from '../../rules';
 import type { ClassAbility } from './types';
 
-// Aureate Mage — "When this spirit awakens, gain 2 Arcane Attack Dice." (3 until 2026-12-03) and nothing else (no rune trade
+// Aureate Mage — "When I awaken, gain 2 Arcane Attack Dice." (3 until 2026-12-03) and nothing else (no rune trade
 // in the Awakening Phase). The dice come once, when the awakened spirit itself is a Mage.
 
 export const ability: ClassAbility[] = [

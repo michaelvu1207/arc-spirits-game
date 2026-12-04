@@ -129,7 +129,7 @@ describe('mageArcaneDice: on its awakening the Mage gives 2 Arcane Attack Dice, 
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(2);
 		expect(awaken()).toEqual(['arcane', 'arcane']);
 		expect(phaseCards()).toBe(0);
-		expect(classText('Aureate Mage', 1)).toBe("When this spirit awakens, gain 2 Arcane Attack Dice.");
+		expect(classText('Aureate Mage', 1)).toBe("When I awaken, gain 2 Arcane Attack Dice.");
 	});
 	it('another spirit awakening gives no dice', () => {
 		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 }), spirit(2, { Fighter: 1 })] });
