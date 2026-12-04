@@ -317,7 +317,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
 		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times.',
-		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
+		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Fallen, restore 3 Barrier and gain 1 Max Barrier.',
 		'Solar Guardian': "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
 		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
 	};

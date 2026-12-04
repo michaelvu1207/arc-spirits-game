@@ -4,7 +4,7 @@ import { applyTrigger } from '../apply';
 import { resetCombatFlags, takeDamage } from '../../combat';
 import type { PrivatePlayerState } from '../../types';
 
-/** Monk — "While you are not Evil and have no Cursed Spirits, take 2 less damage." No initiative.
+/** Monk — "While you are not Fallen and have no Cursed Spirits, take 2 less damage." No initiative.
  *  Checked when each combat starts; the reduction comes off each hit (like Titan). */
 function startCombat(player: PrivatePlayerState, opponent?: 'Blue') {
 	const state = makeState(player, opponent ? { Blue: makePlayer({ playerColor: 'Blue' }) } : {});

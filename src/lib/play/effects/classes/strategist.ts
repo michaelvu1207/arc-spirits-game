@@ -17,7 +17,7 @@ export function hasCursedSpirit(player: PrivatePlayerState): boolean {
 	return augmentContributions(player).some((a) => a.className === 'Cursed Spirit');
 }
 
-// Monk — "While you are not Evil and have no Cursed Spirits, take 2 less damage." Checked each
+// Monk — "While you are not Fallen and have no Cursed Spirits, take 2 less damage." Checked each
 // time a combat starts (`inCombat`, monster and PvP), so a change of alignment or of the spirit
 // line-up between two combats is picked up. Like Titan: the reduction comes off each hit taken in
 // that combat. Monk gives no initiative.
