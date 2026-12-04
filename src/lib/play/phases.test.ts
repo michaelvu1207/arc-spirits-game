@@ -365,11 +365,11 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 		expect(state.round).toBe(2);
 	});
 
-	test('Dawn Sovereign grants +1 VP at cleanup and self-discards while Evil', () => {
+	test('Aurelion grants +1 VP at cleanup and stays while Evil (the discard is at a corruption)', () => {
 		let state = startedGame();
 		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
-		state.players.Red!.statusLevel = 3; // Evil (Fallen) → must discard
+		state.players.Red!.statusLevel = 3; // Evil (Fallen), not corrupted this round
 		state = toCleanup(state);
 		state = apply(state, RED, {
 			type: 'resolveAwakenReward',
@@ -377,7 +377,7 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 			relicPicks: []
 		});
 		expect(state.players.Red!.victoryPoints).toBe(1);
-		expect(state.players.Red!.spirits).toHaveLength(0); // discarded on claim while Evil
+		expect(state.players.Red!.spirits).toHaveLength(1); // kept: no corruption happened
 	});
 
 	test('Dawn Sovereign grants +1 VP and keeps the spirit while Good', () => {
@@ -578,7 +578,7 @@ describe('all-Fallen end condition', () => {
 	});
 });
 
-describe('Aurelion: Pure only', () => {
+describe('Aurelion: 1 VP at every status (since 2026-12-03)', () => {
 	const kingGrant = (statusLevel: number) => {
 		const state = startedGame();
 		giveSpirit(state, 'Red', { 'Aurelion': 1 });
@@ -586,7 +586,7 @@ describe('Aurelion: Pure only', () => {
 		enterBenefits(state, CATALOG);
 		return (state.players.Red!.pendingAwakenReward?.grants ?? []).filter((g) => g.source === 'Aurelion').length;
 	};
-	test('Pure gets the point, Tainted and Corrupt nothing, Evil the discarding claim', () => {
-		expect([0, 1, 2, 3].map((s) => kingGrant(s))).toEqual([1, 0, 0, 1]);
+	test('Pure, Tainted, Corrupt and Fallen all get the point', () => {
+		expect([0, 1, 2, 3].map((s) => kingGrant(s))).toEqual([1, 1, 1, 1]);
 	});
 });

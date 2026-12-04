@@ -773,23 +773,6 @@ function applyAwakenRewardClaim(
 				runAction(ctx, { kind: 'gainAttackDice', tier: grant.tier, amount: grant.amount });
 		} else if (grant.kind === 'vp') {
 			if (grant.amount > 0) runAction(ctx, { kind: 'gainVP', amount: grant.amount });
-			// King: being Evil costs you one awakened King spirit.
-			if (grant.source === 'Aurelion' && isEvilAlignment(player.statusLevel)) {
-				const idx = player.spirits.findIndex(
-					(s) => !s.isFaceDown && (s.classes?.['Aurelion'] ?? 0) > 0
-				);
-				if (idx >= 0) {
-					const [discarded] = player.spirits.splice(idx, 1);
-					log.push(`Aurelion: you are evil — discarded ${discarded.name}.`);
-					const vpSettled = settleUnpayableCorruptionDebt(player, {
-						vpBelowZero: true
-					});
-					if (vpSettled > 0)
-						log.push(
-							`No spirits left for the corruption sacrifice — lost ${vpSettled} VP instead.`
-						);
-				}
-			}
 		}
 	}
 	player.pendingAwakenReward = null;

@@ -404,7 +404,6 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
  */
 function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 	const counts = awakenedClassCounts(player);
-	const evil = isEvilAlignment(player.statusLevel);
 	const grants: AwakenGrant[] = [];
 
 	// Cursed Spirit — one line per corruption stage entered this round, each ×N.
@@ -417,18 +416,12 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 		if (player.becameFallenThisRound)
 			grants.push({ kind: 'fallenChoice', amount: cursed, source: 'Cursed Spirit' });
 	}
-	// King — "In the Awakening Phase, if you are Pure, gain 1 VP. If you are Evil, you must discard
-	// this spirit." (balance test, 2026-11-19): the point is paid only to a Pure player; a Tainted
-	// or Corrupt King holder gets nothing, an Evil one is offered the claim (it discards the King;
-	// the self-discard is applied on claim).
-	const kingPays = player.statusLevel === 0 || evil;
-	if ((counts['Aurelion'] ?? 0) >= 1 && kingPays) {
-		grants.push({
-			kind: 'vp',
-			amount: 1,
-			source: 'Aurelion',
-			...(evil ? { note: 'You are Evil — claiming also discards Aurelion.' } : {})
-		});
+	// Aurelion — "Each Awakening phase, gain 1 VP. If you become Corrupted, you must discard me."
+	// (Michael, 2026-12-03.) The point is paid at every status; the discard happens at the
+	// corruption itself (effects/corruption.ts). Until then: 1 VP only while Pure, and an Evil
+	// holder discarded the spirit on claiming.
+	if ((counts['Aurelion'] ?? 0) >= 1) {
+		grants.push({ kind: 'vp', amount: 1, source: 'Aurelion' });
 	}
 	// (Corruptor's old "+1 Arcane die after a corruption" claim is not in the November 2026
 	// text; its effects live in effects/classes/theCorruptor.ts.)

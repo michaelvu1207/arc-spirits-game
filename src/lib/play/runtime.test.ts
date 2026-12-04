@@ -1916,17 +1916,17 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		expect(r.state.players.Red!.victoryPoints).toBe(vp0 + 1);
 	});
 
-	test('Dawn Sovereign while Evil discards a Dawn Sovereign spirit on claim', () => {
+	test('Aurelion while Evil: the claim has no note and keeps the spirit (discard is at a corruption)', () => {
 		const state = started();
 		state.players.Red!.spirits = [classSpirit('Aurelion')];
 		state.players.Red!.statusLevel = 3; // Fallen → Evil
 		enterBenefits(state, CATALOG);
 		const grant = state.players.Red!.pendingAwakenReward!.grants[0];
 		expect(grant).toMatchObject({ kind: 'vp', source: 'Aurelion' });
-		expect((grant as { note?: string }).note).toBeTruthy();
+		expect((grant as { note?: string }).note).toBeUndefined();
 		const r = claim(state);
 		if (!r.ok) throw new Error(r.error.message);
-		expect(r.state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(false);
+		expect(r.state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(true);
 	});
 
 	test('Corruptor and Relic Sentinel have no Benefits claims (November 2026 texts)', () => {
