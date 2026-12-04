@@ -399,6 +399,7 @@ def class_lines(kit, desc, size, y0, edges, max_lines=None):
     def wlen(w):
         if w.get('label'): return label_box(kit, w['label'], size)[0] + (sc.textlength(w['tail'], font=font) - size * 0.14 if w.get('tail') else 0)
         return sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w['seg'])
+    def icon_only(w): return not w.get('label') and not any(k == 't' and re.search(r'\w', t) for k, t in w['seg'])
     lines = []; j = 0; y = y0
     while j < len(words):
         left, right = edges(y + lh); cur = []; cw = 0.0
@@ -406,13 +407,16 @@ def class_lines(kit, desc, size, y0, edges, max_lines=None):
             if cur and words[j].get('brk'): break
             nw = cw + (space if cur else 0) + wlen(words[j])
             if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
-            else: break
+            else:
+                # An icon never starts a line: the word before it ("gain 1 [VP]") goes down with it
+                # (3 December 2026), as long as the line keeps a word.
+                if icon_only(words[j]) and len(cur) >= 2 and not cur[-1].get('label'): cur.pop(); j -= 1
+                break
         lines.append((left, y, cur)); y += lh
     # No orphan on the last line (2 December 2026: "never leave a lone icon, or an icon plus punctuation, or a single
     # short word on the last line"): words move down from the line above until the last line is no longer an icon
     # alone or a short stub, as long as they fit there and the line above keeps two words.
     def width(ws): return sum(wlen(w) for w in ws) + space * max(0, len(ws) - 1)
-    def icon_only(w): return not w.get('label') and not any(k == 't' and re.search(r'\w', t) for k, t in w['seg'])
     for _ in range(3):
         if len(lines) < 2: break
         (pl, py, prev), (ll, ly, last) = lines[-2], lines[-1]
