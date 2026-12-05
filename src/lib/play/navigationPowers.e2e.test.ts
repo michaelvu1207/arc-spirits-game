@@ -609,16 +609,17 @@ describe('Navigation Powers through live game commands', () => {
 		expect(s.winnerSeat).toBe('Red');
 		expect(s.players.Red!.victoryPoints).toBe(30);
 	});
-	it('Forest acquisition pays one Rune and gains one random Power without a draft', () => {
+	it('the Forest Region sells no Power: the Rune stays, no Power is gained', () => {
+  // Powers are out of the game since 2026-12-05: the Forest trade (one Rune -> one random Power) is gone.
   let s=start();giveRune(s,'Red');
   s=run(s,'Red',{type:'lockNavigation',destination:'Forest Region'});
   s=run(s,'Blue',{type:'lockNavigation',destination:'Water Region'});
   s=run(s,'Red',{type:'forceAdvancePhase'});
-  s=run(s,'Red',{type:'acquireNavigationPower',runeSlot:1});
-  expect(s.players.Red!.mats.filter(m=>m.hasRune)).toHaveLength(0);
-  expect(s.players.Red!.powerInventory).toHaveLength(1);
-  expect(s.players.Red!.pendingPowerDrafts).toEqual([]);
   expect(applyGameCommand(s,actor('Red'),{type:'acquireNavigationPower',runeSlot:1},CATALOG).ok).toBe(false);
+  expect(applyGameCommand(s,actor('Red'),{type:'resolveLocationInteraction',rowIndex:1,costChoices:[0]},CATALOG).ok).toBe(false);
+  expect(s.players.Red!.mats.filter(m=>m.hasRune)).toHaveLength(1);
+  expect(s.players.Red!.powerInventory ?? []).toEqual([]);
+  expect(s.players.Red!.pendingPowerDrafts ?? []).toEqual([]);
  });
 	it('an offer cannot be resolved by another seat, and malformed choices change nothing', () => {
 		let s = reveal(start(), 'ember-charge');
@@ -911,33 +912,32 @@ it('accepts an unchanged trade after JSONB reorders persisted object keys', () =
 	expect(s.players.Blue!.mats.find((m) => m.hasRune)?.id).toBe(RUNES[0].runeId);
 });
 
-it('accepts older Origin Runes and held wild runes for powers, but rejects Any Relic', () => {
-	let s = start();
-	s = reveal(s, 'ember-charge', 'Forest Region');
-	s = choose(s, 'Red');
+it('accepts older Origin Runes and held wild runes for an Any basic rune trade, but rejects Any Relic', () => {
+	// The Forest Power trade is gone (2026-12-05); the Water Region augment trade (row 1) has the
+	// same "Any basic rune" cost.
+	const atWater = () => {
+		let s = start();
+		s = run(s, 'Red', { type: 'lockNavigation', destination: 'Water Region' });
+		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Fire Region' });
+		return run(s, 'Red', { type: 'forceAdvancePhase' });
+	};
+	const trade: GameCommand = { type: 'resolveLocationInteraction', rowIndex: 1, choices: [0], costChoices: [0] };
+	let s = atWater();
 	giveRune(s, 'Red');
 	delete s.players.Red!.mats[0].type;
-	s = run(s, 'Red', { type: 'acquireNavigationPower', runeSlot: 1 });
-	expect(s.players.Red!.pendingPowerDrafts).toEqual([]);
-	expect(s.players.Red!.powerInventory).toHaveLength(1);
+	s = run(s, 'Red', trade);
+	expect(s.players.Red!.mats[0].hasRune).toBe(false);
 	for (const id of [
 		'19d72567-4ac8-4214-a21f-596bc88de8f7',
 		'7ca279f0-1ca8-484a-a86e-0a87aaa7b312'
 	]) {
-		let other = start();
-		other = reveal(other, 'ember-charge', 'Forest Region');
-		other = choose(other, 'Red');
+		const other = atWater();
 		other.players.Red!.mats = [
 			{ slotIndex: 1, id, hasRune: true, type: 'rune', originId: 'wildcard-origin' }
 		];
-		expect(
-			applyGameCommand(
-				other,
-				actor('Red'),
-				{ type: 'acquireNavigationPower', runeSlot: 1 },
-				CATALOG
-			).ok
-		).toBe(id === '7ca279f0-1ca8-484a-a86e-0a87aaa7b312');
+		expect(applyGameCommand(other, actor('Red'), trade, CATALOG).ok).toBe(
+			id === '7ca279f0-1ca8-484a-a86e-0a87aaa7b312'
+		);
 	}
 });
 

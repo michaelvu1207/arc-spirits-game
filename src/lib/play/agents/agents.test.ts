@@ -436,15 +436,18 @@ describe('decision points the bots skip reach the agent', () => {
 	const kinds = (state: PublicGameState, seat: SeatColor) =>
 		agentLegalCommands(state, seat, catalog).commands;
 
-	it('the opening Navigation Power draft offers all three cards', () => {
+	it('a new game opens with no Navigation Power draft (Powers are out of the game)', () => {
 		const state = newGame(2, 41);
 		const offered = kinds(state, 'Red');
-		expect(offered.filter((c) => c.type === 'chooseNavigationPower')).toHaveLength(3);
-		expect(request(state, 'Red').kind).toBe('power-draft');
+		expect(offered.filter((c) => c.type === 'chooseNavigationPower')).toEqual([]);
+		expect(offered.some((c) => c.type === 'lockNavigation' && !!c.navigationPowerId)).toBe(false);
+		expect(request(state, 'Red').kind).not.toBe('power-draft');
 	});
 
 	it('a held power can be committed with the destination', () => {
-		let state = draftPowers(newGame(2, 42));
+		// No game deals a Power any more; the dormant Power code is tested with one put in the hand.
+		let state = newGame(2, 42);
+		state.players.Red!.powerInventory = ['thorn-ward'];
 		const held = state.players.Red!.powerInventory![0];
 		const offered = kinds(state, 'Red').filter((c) => c.type === 'lockNavigation');
 		expect(offered.some((c) => c.type === 'lockNavigation' && c.navigationPowerId === held)).toBe(
@@ -592,9 +595,12 @@ describe('rules brief', () => {
 		expect(red.pendingDecisions.map((d) => [d.kind, d.options.length])).toEqual([['runeOfChoice', 4]]);
 		// …and the brief must say so: it may not promise a wild Any Rune nobody holds.
 		expect(brief).not.toContain('one Any Rune');
-		expect(red.pendingPowerDrafts?.[0]).toHaveLength(3);
+		// No Navigation Powers (2026-12-05): no opening draft, and the brief lists none.
+		expect(red.pendingPowerDrafts ?? []).toEqual([]);
+		expect(red.powerInventory ?? []).toEqual([]);
+		expect(brief).toContain('There are no Navigation Powers in this game.');
 		for (const power of ['Thorn Ward', 'Battle Fury', 'Mountain’s Wealth'])
-			expect(brief).toContain(power);
+			expect(brief).not.toContain(power);
 		for (const spirit of catalog.spirits) expect(brief).toContain(spirit.name);
 	});
 

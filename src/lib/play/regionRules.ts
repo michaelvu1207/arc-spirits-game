@@ -20,11 +20,12 @@ const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
 
-/** The current map has exactly two actions per region, independent of legacy DB rows. */
+/** The actions of each region, independent of legacy DB rows. Since 2026-12-05 no action gives or
+ *  replaces a Power (Michael: "completely get rid of power cards"): the Forest and the Mountain
+ *  Region have one action each. */
 const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 	'Forest Region': [
-		{ type: 'gain', gain_icon_ids: [TRAIN_ICON] },
-		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [POWER_ICON] }
+		{ type: 'gain', gain_icon_ids: [TRAIN_ICON] }
 	],
 	'Water Region': [
 		{ type: 'gain', gain_icon_ids: [SUMMON] },
@@ -44,8 +45,7 @@ const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 		}
 	],
 	'Mountain Region': [
-		{ type: 'gain', gain_icon_ids: [REST_ICON] },
-		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [REPLACE_POWER_ICON] }
+		{ type: 'gain', gain_icon_ids: [REST_ICON] }
 	],
 	'Fire Region': [
 		{ type: 'gain', gain_icon_ids: [CULTIVATE] },
@@ -89,11 +89,12 @@ export function powerIconUrl(id: string): string | null {
 	return null;
 }
 
-export const REGION_ACTIONS_VERSION = 4;
+export const REGION_ACTIONS_VERSION = 5;
 /**
  * Old row index -> new row index, per Region, for each step of the action list. Version 3 had
  * Rest at Forest row 0 and the replace trade at Mountain row 0; version 4 renames that Forest
  * action Train (same row) and puts the new Rest before the replace trade at the Mountain.
+ * Version 5 drops the two Power trades (Forest row 1, Mountain row 1).
  */
 const UPGRADE_STEPS: { to: number; indexes: Record<string, Record<number, number>> }[] = [
 	{
@@ -111,6 +112,15 @@ const UPGRADE_STEPS: { to: number; indexes: Record<string, Record<number, number
 			'Forest Region': { 0: 0, 1: 1 },
 			'Water Region': { 0: 0, 1: 1 },
 			'Mountain Region': { 0: 1 },
+			'Fire Region': { 0: 0, 1: 1 }
+		}
+	},
+	{
+		to: 5,
+		indexes: {
+			'Forest Region': { 0: 0 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Mountain Region': { 0: 0 },
 			'Fire Region': { 0: 0, 1: 1 }
 		}
 	}

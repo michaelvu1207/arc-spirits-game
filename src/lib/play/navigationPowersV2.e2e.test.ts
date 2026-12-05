@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyDeadlineAdvance, applyGameCommand } from './runtime';
-import { navigationPowerPool, type NavigationPowerId } from './navigationPowers';
+import type { NavigationPowerId } from './navigationPowers';
 import { createAgentLobby } from './agents/setup';
 import { loadFrozenCatalog } from './agents/catalog';
 import { agentLegalCommands } from './agents/actionSurface';
@@ -18,7 +18,6 @@ import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from './typ
 
 const catalog: PlayCatalog = loadFrozenCatalog();
 const SEATS: SeatColor[] = ['Red', 'Blue', 'Orange', 'Green'];
-const V2 = new Set(navigationPowerPool().map((p) => p.id));
 
 function run(s: PublicGameState, seat: SeatColor, cmd: GameCommand): PublicGameState {
 	const r = applyGameCommand(s, botActorFor(s, seat), cmd, catalog);
@@ -51,12 +50,12 @@ function answer(s: PublicGameState, optionId: string): PublicGameState {
 }
 
 describe('powerRework through the reducer', () => {
-	it('opening drafts and Forest random Powers come from the new set', () => {
+	it('a new game deals no opening draft and no Power (Powers are out of the game since 2026-12-05)', () => {
 		const s = start();
 		for (const seat of SEATS) {
-			const draft = s.players[seat]!.pendingPowerDrafts![0];
-			expect(draft).toHaveLength(3);
-			for (const id of draft) expect(V2.has(id)).toBe(true);
+			expect(s.players[seat]!.pendingPowerDrafts ?? []).toEqual([]);
+			expect(s.players[seat]!.powerInventory ?? []).toEqual([]);
+			expect(agentLegalCommands(s, seat, catalog).commands.some((c) => c.type === 'chooseNavigationPower')).toBe(false);
 		}
 	});
 

@@ -933,7 +933,7 @@ function runeSpendValue(s: Situation, dest: string, runes = s.runes): number {
 	if (runes <= 0) return 0;
 	const row = augmentRow(s, dest);
 	if (row.length) return Math.max(0, augmentValue(s, runes, row) - runes * s.params.rune);
-	if (dest === 'Forest Region') return Math.max(0, s.params.randomPower - s.params.rune) * runes;
+	// The Forest Region has no Power trade since 2026-12-05: its runes buy nothing there.
 	return 0;
 }
 

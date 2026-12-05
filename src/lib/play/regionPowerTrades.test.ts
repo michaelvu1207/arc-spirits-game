@@ -46,28 +46,37 @@ function setup(destination: string) {
 	});
 	return state;
 }
-function rowAt(destination: string) {
-	const loc = catalog.locations!.find((l) => l.name === destination)!;
-	return buildLocationInteractions(loc.rewardRows, destination).find((i) =>
-		i.gains.some((g) => g.type === 'navigationPower')
-	)!.rowIndex;
+/** An older saved game in the middle of a Mountain "replace a Power" draft (the trade is gone since
+ *  2026-12-05, but such a save must still finish). */
+function savedReplaceDraft() {
+	const state = setup('Mountain Region');
+	const p = state.players.Red!;
+	p.pendingPowerDrafts = [['battle-fury', 'ember-charge', 'tidal-tempo']];
+	p.pendingPowerReplacement = true;
+	p.actionsUsedThisRound = ['gain-power'];
+	return state;
 }
 
 describe('region rules', () => {
 	test('every region exposes the current action set', () => {
-		for (const name of ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region']) {
+		// Since 2026-12-05 no action gives or replaces a Power: Forest and Mountain have one action.
+		const counts: Record<string, number> = {
+			'Forest Region': 1,
+			'Water Region': 2,
+			'Mountain Region': 1,
+			'Fire Region': 2
+		};
+		for (const [name, count] of Object.entries(counts)) {
 			const loc = catalog.locations!.find((l) => l.name === name)!;
 			const rows = buildLocationInteractions(loc.rewardRows, name);
-		expect(rows).toHaveLength(2);
-			expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
+			expect(rows).toHaveLength(count);
+			expect(rows.map((r) => r.rowIndex)).toEqual([0, 1].slice(0, count));
 			expect(rows.some((r) => r.cost.some((c) => c.match === 'anyRelic'))).toBe(false);
+			expect(rows.some((r) => r.gains.some((g) => g.type === 'navigationPower'))).toBe(false);
 		}
 		const rows = (name: string) =>
 			buildLocationInteractions(catalog.locations!.find((l) => l.name === name)!.rewardRows, name);
-		expect(rows('Forest Region').map((r) => r.gains)).toMatchObject([
-			[{ type: 'action', action: 'train' }],
-			[{ type: 'navigationPower', replace: false }]
-		]);
+		expect(rows('Forest Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'train' }]]);
 		expect(rows('Water Region')[0].gains).toMatchObject([
 			{ type: 'action', action: 'spiritWorldSummon' }
 		]);
@@ -77,40 +86,28 @@ describe('region rules', () => {
 				options: [{ name: 'Fighter' }, { name: 'Cultivator' }, { name: 'Beast' }]
 			}
 		]);
-		expect(rows('Mountain Region').map((r) => r.gains)).toEqual([
-			[{ type: 'action', action: 'rest' }],
-			[{ type: 'navigationPower', replace: true }]
-		]);
+		expect(rows('Mountain Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
 		expect(rows('Fire Region').map((r) => r.gains)).toMatchObject([
 			[{ type: 'action', action: 'cultivate' }],
 			[{ type: 'chooseRune', options: [{ name: 'Cursed Spirit' }, { name: 'Elementalist' }, { name: 'Mystic' }] }]
 		]);
 	});
-	test.each(['resolveLocationInteraction', 'acquireNavigationPower'])(
-		'Forest %s immediately grants one random Power for one Rune',
-		(entry) => {
-			let state = setup('Forest Region');
-			const before = state.players.Red!.powerInventory!.length;
-			const command: GameCommand =
-				entry === 'acquireNavigationPower'
-					? { type: 'acquireNavigationPower', runeSlot: 9 }
-					: {
-							type: 'resolveLocationInteraction',
-							rowIndex: 1,
-							costChoices: [state.players.Red!.mats.length - 1]
-						};
-			const replay = run(state, command);
-			state = run(state, command);
-			const p = state.players.Red!;
-			expect(p.mats.at(-1)!.hasRune).toBe(false);
-			expect(p.powerInventory).toHaveLength(before + 1);
-			expect(p.powerInventory).toEqual(replay.players.Red!.powerInventory);
-			expect(p.pendingPowerDrafts).toEqual([]);
-			expect(p.lastAction?.log?.join(' ')).toContain('Gained 1 random Power');
-			expect(canApply(state, actor, { type: 'endLocationActions' }, catalog)).toBe(true);
+	test.each(['Forest Region', 'Mountain Region'])(
+		'%s rejects its removed Power trade (row 1) without spending the Rune',
+		(name) => {
+			const state = setup(name);
+			const command: GameCommand = {
+				type: 'resolveLocationInteraction',
+				rowIndex: 1,
+				costChoices: [state.players.Red!.mats.length - 1]
+			};
+			expect(applyGameCommand(state, actor, command, catalog).ok).toBe(false);
+			expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
+			expect(state.players.Red!.powerInventory).toEqual(['thorn-ward']);
+			expect(computeLocationInteractions(state, state.players.Red!, catalog).map((i) => i.rowIndex)).toEqual([0]);
 		}
 	);
-	test.each(['Water Region', 'Fire Region'])(
+	test.each(['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'])(
 		'%s cannot buy or replace Powers through the shortcut',
 		(name) => {
 			const state = setup(name);
@@ -131,13 +128,9 @@ describe('region rules', () => {
 			expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
 		}
 	);
-	test('Mountain requires an owned Power and atomically replaces it after a paid draft', () => {
-		let state = run(setup('Mountain Region'), { type: 'acquireNavigationPower', runeSlot: 9 });
+	test('a saved replace-a-Power draft still needs a held Power and replaces it atomically', () => {
+		let state = savedReplaceDraft();
 		const p = state.players.Red!;
-		expect(p.pendingPowerReplacement).toBe(true);
-		expect(p.powerInventory).toEqual(['thorn-ward']);
-		expect(p.pendingPowerDrafts![0]).toHaveLength(3);
-		expect(p.pendingPowerDrafts![0]).not.toContain('thorn-ward');
 		const powerId = p.pendingPowerDrafts![0][0];
 		expect(canApply(state, actor, { type: 'chooseNavigationPower', powerId }, catalog)).toBe(false);
 		expect(
@@ -148,22 +141,8 @@ describe('region rules', () => {
 		expect(state.players.Red!.powerInventory).toEqual([powerId]);
 		expect(state.players.Red!.pendingPowerReplacement).toBe(false);
 	});
-	test('Mountain cannot consume a Rune when there is no Power to replace', () => {
-		const state = setup('Mountain Region');
-		state.players.Red!.powerInventory = [];
-		const replaceRow = rowAt('Mountain Region');
-		expect(
-			applyGameCommand(state, actor, { type: 'resolveLocationInteraction', rowIndex: replaceRow }, catalog)
-				.ok
-		).toBe(false);
-		expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
-		expect(
-			computeLocationInteractions(state, state.players.Red!, catalog).find((i) => i.rowIndex === replaceRow)!
-				.affordable
-		).toBe(false);
-	});
-	test('Mountain deadline resolution preserves the hand size', () => {
-		let state = run(setup('Mountain Region'), { type: 'acquireNavigationPower', runeSlot: 9 });
+	test('a saved replace-a-Power draft resolves at the deadline and preserves the hand size', () => {
+		let state = savedReplaceDraft();
 		expect(getPowerAutoCommand(state, 'Red')).toMatchObject({
 			type: 'chooseNavigationPower',
 			replacePowerId: 'thorn-ward'
@@ -183,9 +162,10 @@ describe('region rules', () => {
 	});
 	test('saved action use follows the surviving action and migrates only once', () => {
 		const cases: [string, string[], string[]][] = [
-			['Forest Region', ['row:0', 'row:1', 'row:2'], ['row:1', 'row:0']],
+			// From the oldest saves: the Forest Rest (now Train) survives, the Power trades are dropped.
+			['Forest Region', ['row:0', 'row:1', 'row:2'], ['row:0']],
 			['Water Region', ['row:0', 'row:1', 'row:2'], ['row:0', 'row:1']],
-			['Mountain Region', ['row:0', 'row:1', 'row:2'], ['row:1']],
+			['Mountain Region', ['row:0', 'row:1', 'row:2'], []],
 			['Fire Region', ['row:0', 'row:1', 'row:2'], ['row:1', 'row:0']]
 		];
 		for (const [region, old, expected] of cases) {
@@ -196,6 +176,21 @@ describe('region rules', () => {
 			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
 			upgradeRegionActionUses(state);
 			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
+		}
+		// Version 4 -> 5: Train and Rest keep row 0, the used Power trade (row 1) is dropped.
+		const v4: [string, string[], string[]][] = [
+			['Forest Region', ['row:0', 'row:1'], ['row:0']],
+			['Water Region', ['row:0', 'row:1'], ['row:0', 'row:1']],
+			['Mountain Region', ['row:1', 'row:0'], ['row:0']],
+			['Fire Region', ['row:1', 'row:0'], ['row:1', 'row:0']]
+		];
+		for (const [region, old, expected] of v4) {
+			const state = setup(region);
+			state.regionActionsVersion = 4;
+			state.players.Red!.actionsUsedThisRound = old;
+			upgradeRegionActionUses(state);
+			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
+			expect(state.regionActionsVersion).toBe(5);
 		}
 	});
 	test('existing state and content convert names while preserving region occupancy', () => {

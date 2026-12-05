@@ -351,18 +351,18 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 }
 
 describe('computeAffordances — location interactions (§5.2)', () => {
-	test('a Power trade lists only held Origin Runes and costs one Rune', () => {
+	test('the Mountain Region has no Power trade: only Rest, which costs nothing', () => {
+		// Powers are out of the game since 2026-12-05: the replace-a-Power trade is gone, so held
+		// runes and a held Power open no paid row here.
 		const state = locationState([
 			mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(3, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' })
 		]);
-		// The Mountain Region: row 0 is Rest, the Power trade is the row with a cost.
-		const row = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(r => r.costSlots.length > 0)!;
-		expect(row.affordable).toBe(true);
-		expect(row.costSlots).toHaveLength(1);
-		expect(row.costSlots[0].wildcard).toBe(true);
-		expect(row.costSlots[0].eligibleMatSlotIndexes).toEqual([0, 1]);
+		const rows = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!;
+		expect(rows.map((r) => r.rowIndex)).toEqual([0]);
+		expect(rows[0].costSlots).toEqual([]);
+		expect(rows[0].affordable).toBe(true);
 	});
 
 	test('a region augment trade accepts Origin Runes instead of relics; its gain remains a choice group', () => {
@@ -392,7 +392,8 @@ describe('computeAffordances — location interactions (§5.2)', () => {
  });
  test('removed Mountain Barrier rewards do not leave a third affordance', () => {
   const rows=computeAffordances(locationState([]),'Red',LOC_CATALOG).locationInteractions!;
-  expect(rows.map(r=>r.rowIndex)).toEqual([0,1]);
+  // Only Rest is left at the Mountain (2026-12-05); the catalog's extra rows do not leak in.
+  expect(rows.map(r=>r.rowIndex)).toEqual([0]);
   expect(rows.every(r=>!r.noEffectNow)).toBe(true);
  });
 
@@ -402,6 +403,8 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 				{ slotIndex: 1, id: 'mi', name: 'Rune Smith', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
 			]
 		});
+		// The Mountain has no trade row any more (2026-12-05); the Fire Region's row 1 is an augment trade.
+		state.players.Red!.navigationDestination = 'Fire Region';
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
 			(r) => r.rowIndex === 1
 		)!;

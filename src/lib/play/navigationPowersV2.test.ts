@@ -100,10 +100,11 @@ describe('powerRework: the pool', () => {
 		expect(navigationPowerById('dark-bargain')?.name).toBe('Dark Bargain');
 		expect(buildRulesBrief(loadFrozenCatalog())).not.toContain('Dark Bargain');
 	});
-	it('is the set the agent brief lists', () => {
+	it('is not listed in the agent brief (Powers are out of the game since 2026-12-05)', () => {
 		const brief = buildRulesBrief(loadFrozenCatalog());
-		expect(brief).toContain('Underdog’s Oath');
+		for (const power of navigationPowerPool()) expect(brief).not.toContain(power.name);
 		expect(brief).not.toMatch(/If an Evil player enters/);
+		expect(brief).toContain('There are no Navigation Powers in this game.');
 	});
 });
 

@@ -1841,10 +1841,8 @@ function reduceCommand(
 			refillEmptyMarketSlots(state);
 			// Initialize the simultaneous round loop (round 1, navigation phase).
 			initRoundLoop(state);
-			for (const seat of state.activeSeats) {
-				const p = state.players[seat];
-				if (p) p.pendingPowerDrafts = [drawPowerChoices(state, [], catalog)];
-			}
+			// No starting Power: Powers are out of the game since 2026-12-05 (Michael: "completely get
+			// rid of power cards"). The Power code stays so that older saved games load and finish.
 			return success(state);
 		}
 

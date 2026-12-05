@@ -53,21 +53,15 @@ const actionRow = (destination: string, action: string) =>
 	);
 
 describe('Train and Rest are separate actions', () => {
-	test('the Forest Region offers Train and its Power trade, no Rest', () => {
+	test('the Forest Region offers only Train, no Rest', () => {
 		const rows = interactionsAt(catalog, 'Forest Region');
-		expect(rows.map((r) => r.gains)).toMatchObject([
-			[{ type: 'action', action: 'train' }],
-			[{ type: 'navigationPower', replace: false }]
-		]);
+		expect(rows.map((r) => r.gains)).toEqual([[{ type: 'action', action: 'train' }]]);
 		expect(actionRow('Forest Region', 'rest')).toBeUndefined();
 	});
 
-	test('the Mountain Region offers Rest and its replace-a-Power trade, no Train', () => {
+	test('the Mountain Region offers only Rest, no Train', () => {
 		const rows = interactionsAt(catalog, 'Mountain Region');
-		expect(rows.map((r) => r.gains)).toMatchObject([
-			[{ type: 'action', action: 'rest' }],
-			[{ type: 'navigationPower', replace: true }]
-		]);
+		expect(rows.map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
 		expect(actionRow('Mountain Region', 'train')).toBeUndefined();
 		for (const region of ['Water Region', 'Fire Region', 'Arcane Abyss']) {
 			expect(actionRow(region, 'rest')).toBeUndefined();

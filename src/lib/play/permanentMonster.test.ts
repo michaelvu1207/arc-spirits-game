@@ -106,7 +106,8 @@ describe('permanent monster', () => {
 		const red = s.players.Red!;
 		red.barrier = 10;
 		red.maxBarrier = 10;
-		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		// Exalted dice never roll 0 (faces 1-2): the 1-Barrier card dies whatever the seed rolls.
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
 		s = ok(s, cat, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
 		expect(s.players.Red!.monsterHand).toHaveLength(0);
 		expect(heldBy(s)).toBeUndefined();
@@ -132,7 +133,8 @@ describe('permanent monster', () => {
 		const red = s.players.Red!;
 		red.barrier = 10;
 		red.maxBarrier = 10;
-		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		// Exalted dice never roll 0 (faces 1-2): the 1-Barrier card dies whatever the seed rolls.
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
 		const vpBefore = red.victoryPoints;
 		s = ok(s, cat, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
 		expect(s.combats.find((c) => c.kind === 'monster')?.killed).toBe(true);
@@ -202,7 +204,8 @@ describe('a kill of the permanent monster gives one reward, the player\'s choice
 		const red = s.players.Red!;
 		red.barrier = 10;
 		red.maxBarrier = 10;
-		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		// Exalted dice never roll 0 (faces 1-2): the 1-Barrier card dies whatever the seed rolls.
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
 		s = ok(s, catalog, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
 		expect(s.combats.find((c) => c.kind === 'monster')?.killed).toBe(true);
 		return s;

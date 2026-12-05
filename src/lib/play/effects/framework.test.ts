@@ -525,19 +525,12 @@ function startedLocationGame(): PublicGameState {
 		SMOKE_CATALOG
 	);
 	if (!started.ok) throw new Error(started.error.message);
-	// The game starts with a Power choice for each player; take the first one offered.
-	const powerId = started.state.players.Red!.pendingPowerDrafts![0][0];
-	const chose = applyGameCommand(
-		started.state,
-		{ ...HOST, seatColor: 'Red' },
-		{ type: 'chooseNavigationPower', powerId },
-		SMOKE_CATALOG
-	);
-	if (!chose.ok) throw new Error(chose.error.message);
-	// Lock RED onto Forest Region (free Rest at row 0) so the later force-advance reveal
+	// No opening Power choice since 2026-12-05 (Powers are out of the game).
+	expect(started.state.players.Red!.pendingPowerDrafts ?? []).toEqual([]);
+	// Lock RED onto Forest Region (free Train at row 0) so the later force-advance reveal
 	// stands RED there rather than at a random destination.
 	const locked = applyGameCommand(
-		chose.state,
+		started.state,
 		{ ...HOST, seatColor: 'Red' },
 		{ type: 'lockNavigation', destination: 'Forest Region' },
 		SMOKE_CATALOG

@@ -60,11 +60,19 @@ const facts = (state: PublicGameState, seat: SeatColor = 'Red') =>
 		phaseDecisionIndex: 0
 	}).request;
 
-/** The preview line of action `n` at `destination`. */
-function rowAt(lines: string[], destination: string, n: number): string {
+/** The preview lines under `destination`, up to the next destination. */
+function section(lines: string[], destination: string): string[] {
 	const start = lines.findIndex((l) => l.trim() === `${destination}:`);
 	expect(start).toBeGreaterThanOrEqual(0);
-	const line = lines.slice(start + 1).find((l) => l.trim().startsWith(`(${n})`));
+	const indent = lines[start].length - lines[start].trimStart().length;
+	const rest = lines.slice(start + 1);
+	const end = rest.findIndex((l) => l.length - l.trimStart().length <= indent);
+	return end < 0 ? rest : rest.slice(0, end);
+}
+
+/** The preview line of action `n` at `destination` (never a row of the next destination). */
+function rowAt(lines: string[], destination: string, n: number): string {
+	const line = section(lines, destination).find((l) => l.trim().startsWith(`(${n})`));
 	expect(line).toBeTruthy();
 	return line!;
 }
@@ -102,30 +110,29 @@ describe('destination preview (navigation)', () => {
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
 
-	it('the Mountain Power swap needs a held Power (the reducer reason is shown)', () => {
+	it('the Forest and Mountain Regions show one action each and no Power trade', () => {
+		// Powers are out of the game since 2026-12-05: Forest is Train only, Mountain is Rest only,
+		// also for a seat that holds a Power.
 		const state = newGame();
-		state.players.Red!.powerInventory = [];
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
-			/NOT POSSIBLE now — You need a held Power to replace/
-		);
-		// Only a payment failure lists what pays the cost.
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).not.toMatch(/that pays it/);
-		state.players.Red!.powerInventory = ['battle-guard'];
-		// Red's mat (Myrtle) is Forest: the starting rune is a Forest Rune.
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
-			/possible; effect now: pay Forest Rune/
-		);
+		for (const held of [[], ['battle-guard' as const]]) {
+			state.players.Red!.powerInventory = held;
+			const lines = facts(state).facts!;
+			expect(section(lines, 'Forest Region').map((l) => l.trim().slice(0, 9))).toEqual(['(1) Train']);
+			expect(section(lines, 'Mountain Region').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest']);
+			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
+		}
 	});
 
 	it('the starting rune (the mat\'s own) pays "Any basic rune"; without a rune the reason and holdings show', () => {
 		const state = newGame();
 		// Red's mat (Myrtle) is Forest: it starts with a Forest Rune (no wild Any Rune since 2 December 2026).
 		expect(state.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
-		expect(rowAt(facts(state).facts!, 'Forest Region', 2)).toMatch(
+		// The Water Region augment trade costs "Any basic rune" (the Forest Power trade is gone).
+		expect(rowAt(facts(state).facts!, 'Water Region', 2)).toMatch(
 			/possible; effect now: pay Forest Rune/
 		);
 		for (const m of state.players.Red!.mats) m.hasRune = false;
-		expect(rowAt(facts(state).facts!, 'Forest Region', 2)).toMatch(
+		expect(rowAt(facts(state).facts!, 'Water Region', 2)).toMatch(
 			/NOT POSSIBLE now — You cannot pay the cost for that interaction; you hold nothing that pays it/
 		);
 	});

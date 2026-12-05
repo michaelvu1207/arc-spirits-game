@@ -160,7 +160,8 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).toContain('you have 1 battle action each round');
 		expect(brief).toContain('with 1 battle action you either fight or take that action, never both');
 		expect(brief).toContain('a FIGHT uses a battle action, and so does the Arcane Abyss Summon action');
-		expect(brief).toContain('without a fight. This uses a battle action.');
+		// Powers are out of the game (2026-12-05): no Power (Abyssal Execution) uses a battle action.
+		expect(brief).not.toMatch(/Abyssal Execution|uses a Power/);
 		expect(brief).not.toContain('ONLY a monster reward');
 		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
 		// Since 2026-12-05 in place of the monster draw (Michael: "instead of drawing a monster card,

@@ -329,7 +329,9 @@ describe('class texts in the game data (data/classes.json)', () => {
 // ── mysticMonstersOnly (Michael, 2026-11-21) ─────────────────────────────────
 
 describe('mysticMonstersOnly: Mystic strikes at the same time against monsters only', () => {
-	/** Red (Fallen, Mystic 2, Barrier 1) attacks; Blue is faster (2 Beasts) and corrupts Red first. */
+	/** Red (Fallen, Mystic 2, Barrier 1) attacks; the Good side is faster and Blue (2 Beasts) corrupts
+	 *  Red first. Blue and Orange each have Feral Beast (+1 initiative against an Evil attacker), so
+	 *  Good has at least 2 initiative and Red (one die) at most 1, whatever the dice roll. */
 	const slowMystic = (s: PublicGameState) => {
 		const red = s.players.Red!;
 		red.maxBarrier = 1;
@@ -337,11 +339,13 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		red.attackDice = arcaneDice(3);
 		red.spirits = [spirit(1, { Mystic: 2 })];
 		s.players.Blue!.attackDice = arcaneDice(1);
-		s.players.Blue!.spirits = [spirit(2, { Beast: 2 })];
+		s.players.Blue!.spirits = [spirit(2, { Beast: 2 }), spirit(3, { 'Feral Beast': 1 })];
+		s.players.Orange!.spirits = [spirit(4, { 'Feral Beast': 1 })];
 	};
 	const pvpLog = () => pvpExchange(slowMystic).combats.find((c) => c.kind === 'pvp')!.log.join('\n');
 	it('against players it is stunned like anyone else', () => {
 		const log = pvpLog();
+		expect(log).toContain('Feral Beast: an Evil player attacks — you gain 1 initiative.');
 		expect(log).toContain('Red is corrupted before attacking and does not attack.');
 		expect(log).not.toContain('Red attacks at the same time');
 	});

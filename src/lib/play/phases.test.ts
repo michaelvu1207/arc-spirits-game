@@ -209,7 +209,8 @@ describe('encounter / PvP', () => {
 		// Turn Red Evil (Fallen) with an attack die before the reveal fires.
 		state.players.Red!.statusLevel = 3;
 		state.players.Red!.statusToken = 'Fallen';
-		state.players.Red!.attackDice = [{ instanceId: 'a', tier: 'arcane' }];
+		// An Exalted die never rolls 0 (faces 1-2), so the strike lands whatever the seed rolls.
+		state.players.Red!.attackDice = [{ instanceId: 'a', tier: 'exalted' }];
 		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Mountain Region' });
 		state = apply(state, RED, { type: 'forceAdvancePhase' });
 		expect(state.phase).toBe('encounter');
