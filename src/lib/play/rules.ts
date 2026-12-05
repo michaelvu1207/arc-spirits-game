@@ -57,6 +57,14 @@ export const SACRIFICE_MAX = 4;
 
 /** Barrier a Difficulty 3 monster restores after a fight it survives. */
 export const DIFFICULTY_3_RESTORE = 5;
+/** Damage a FALLEN player deals less to a Difficulty 3 monster in each fight (Michael, 2026-12-05: "i dont think fallen
+ *  players should be defeating class 3 monsters ... they do 5 reduced damage to them"). The status counts as it is at the
+ *  start of the fight. */
+export const DIFFICULTY_3_FALLEN_REDUCTION = 5;
+/** Damage a Fallen player deals less to a monster card of `difficulty` (0: none). */
+export function difficulty3FallenReduction(difficulty: number | undefined): number {
+	return difficulty === 3 ? DIFFICULTY_3_FALLEN_REDUCTION : 0;
+}
 /** Barrier a monster card of `difficulty` restores after a fight it survives (0: none). */
 export function difficulty3Restore(difficulty: number | undefined): number {
 	return difficulty === 3 ? DIFFICULTY_3_RESTORE : 0;

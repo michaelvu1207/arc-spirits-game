@@ -859,7 +859,12 @@ export function fightMonster(
 				: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
 	);
 	// Lock the combat value before damage.
-	const rolledDamage = rollAttack(state, player, catalog);
+	// A Difficulty 3 card takes less damage from a Fallen player (the status at the start of the fight).
+	const fallenReduction = (player.statusLevel ?? 0) >= 3 ? (monster.fallenDamageReduction ?? 0) : 0;
+	const fullRoll = rollAttack(state, player, catalog);
+	const rolledDamage = Math.max(0, fullRoll - fallenReduction);
+	if (fallenReduction > 0)
+		log.push(`${monster.name}: you are Fallen — you deal ${fallenReduction} less damage to it (${fullRoll} becomes ${rolledDamage}).`);
 
 	const hpBeforeStrike = monsterBarrierLeft(monster);
 	let corrupted = false;

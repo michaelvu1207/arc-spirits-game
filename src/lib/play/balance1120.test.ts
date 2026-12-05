@@ -19,6 +19,8 @@ import {
 	REST_BARRIER_BY_STATUS,
 	SACRIFICE_MAX,
 	SENTINEL_DAMAGE_PER_DIE,
+	DIFFICULTY_3_FALLEN_REDUCTION,
+	difficulty3FallenReduction,
 	difficulty3Restore,
 	restBarrier
 } from './rules';
@@ -378,5 +380,40 @@ describe('the sacrifice of a corruption stops growing at 4 (Michael, 2026-11-26:
 	});
 	it('the rules text says where it stops', () => {
 		expect(buildRulesBrief(frozen)).toContain('4 for the 4th (and 4 for every corruption after your 4th: it stops growing there)');
+	});
+});
+
+describe('a Fallen player deals 5 less damage to a Difficulty 3 monster (Michael, 2026-12-05)', () => {
+	const d3 = (hp: number, less?: number) => ({ ...(monster(hp, 5, 100) as object), difficulty: 3, ...(less ? { fallenDamageReduction: less } : {}) }) as never;
+	/** `beast` Beast traits and no dice: exactly `beast` damage; Barrier 20 so the hit of 5 never corrupts. */
+	const fighter = (beast: number, statusLevel: number, card: never) =>
+		makePlayer({ barrier: 20, maxBarrier: 20, statusLevel, spirits: [spirit(1, { Beast: beast })], monsterHand: [card] });
+	it('Fallen: 9 damage becomes 4; Pure, Tainted and Corrupt deal all 9', () => {
+		const fallen = fighter(9, 3, d3(16, 5));
+		const result = fightMonster(makeState(fallen), 'Red')!;
+		expect(result.fought!.hp).toBe(12);
+		expect(result.log.some((l) => l.includes('you are Fallen — you deal 5 less damage to it (9 becomes 4)'))).toBe(true);
+		for (const statusLevel of [0, 1, 2]) {
+			const p = fighter(9, statusLevel, d3(16, 5));
+			expect(fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(7);
+		}
+	});
+	it('5 damage or less from a Fallen player does nothing, never less than 0', () => {
+		expect(fightMonster(makeState(fighter(5, 3, d3(16, 5))), 'Red')!.fought!.hp).toBe(16);
+		expect(fightMonster(makeState(fighter(2, 3, d3(16, 5))), 'Red')!.fought!.hp).toBe(16);
+	});
+	it('a card without the ability takes all the damage of a Fallen player', () => {
+		expect(fightMonster(makeState(fighter(9, 3, d3(16))), 'Red')!.fought!.hp).toBe(7);
+	});
+	it('on Difficulty 3 cards only, not on the permanent monster; the players are told', () => {
+		const m = (stage: number, permanent = false) => ({ id: `m${stage}`, name: 'M', damage: 5, barrier: 16, rewardTrack: [], dicePool: [], chooseAmount: 0, stage, order: 1, ...(permanent ? { permanent: true } : {}) }) as never;
+		expect(DIFFICULTY_3_FALLEN_REDUCTION).toBe(5);
+		expect([1, 2, 3].map((d) => difficulty3FallenReduction(d))).toEqual([0, 0, 5]);
+		expect(monsterCardFromCatalog(m(3), frozen).fallenDamageReduction).toBe(5);
+		expect(monsterCardFromCatalog(m(2), frozen).fallenDamageReduction).toBeUndefined();
+		expect(monsterCardFromCatalog(m(3, true), frozen).fallenDamageReduction).toBeUndefined();
+		expect(monsterLine(monsterCardFromCatalog(m(3), frozen))).toContain('a Fallen player deals 5 less damage to it');
+		expect(monsterLine(monsterCardFromCatalog(m(2), frozen))).not.toContain('Fallen player');
+		expect(buildRulesBrief(frozen)).toContain('DIFFICULTY 3 AND FALLEN: a player who is Fallen at the start of a fight deals 5 less damage');
 	});
 });

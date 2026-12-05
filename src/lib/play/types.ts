@@ -620,6 +620,9 @@ export interface MonsterState {
 	 * Written only on Difficulty 3 cards (not the permanent monster).
 	 */
 	restoreAfterCombat?: number;
+	/** The card's second ability: damage a Fallen player deals less to it in each fight. Written only on
+	 *  Difficulty 3 cards (not the permanent monster). */
+	fallenDamageReduction?: number;
 	rewardTrack: string[]; // icon_pool ids
 	chooseAmount: number; // rewards a kill grants (every resolvable token on the card)
 	/** Kills still needed to defeat THIS monster. Starts at the active player count; each

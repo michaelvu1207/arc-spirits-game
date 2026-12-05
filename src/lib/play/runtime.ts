@@ -15,6 +15,7 @@ import { applySpiritWorldReward, rewardEntries, type SpiritWorldRewardId } from 
 import { hashGameState } from './stateHash';
 import {
 	CURSED_SPIRIT_DICE_TIER,
+	difficulty3FallenReduction,
 	difficulty3Restore,
 	MONSTER_HAND_LIMIT,
 	permanentMonsterHolder,
@@ -1295,7 +1296,8 @@ export function monsterCardFromCatalog(
 		// A monster's initiative is not on the card: every monster has 1 (combat.ts MONSTER_INITIATIVE).
 		...(monster.permanent ? { permanent: true } : {}),
 		// The ability of a Difficulty 3 card that is not the permanent monster: Barrier restored after a fight it survives.
-		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {})
+		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {}),
+		...(!monster.permanent && difficulty3FallenReduction(difficulty) > 0 ? { fallenDamageReduction: difficulty3FallenReduction(difficulty) } : {})
 	};
 }
 

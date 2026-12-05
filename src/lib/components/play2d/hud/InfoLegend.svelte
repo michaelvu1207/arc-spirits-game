@@ -35,7 +35,7 @@
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
-	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
+	import { INITIATIVE_DIE_SIDES, difficulty3FallenReduction, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
 	import { REST_ICON } from '$lib/play/regionRules';
 
 	interface Props {
@@ -185,6 +185,9 @@
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
+					: []),
+				...(difficulty3FallenReduction(3) > 0
+					? [`A Fallen player deals ${difficulty3FallenReduction(3)} less damage to a Difficulty III monster.`]
 					: [])
 			]
 		},

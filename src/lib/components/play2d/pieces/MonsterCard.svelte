@@ -87,6 +87,8 @@
 	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. Every monster
 	 *  has 1 initiative, so the card shows no initiative number. */
 	const restores = $derived(card?.restoreAfterCombat ?? 0);
+	/** The card's second ability (Difficulty 3): damage a Fallen player deals less to it. */
+	const fallenLess = $derived(card?.fallenDamageReduction ?? 0);
 	const name = $derived(card ? displayName(card.name) : '');
 	/** The label describes what shows: the printed card can carry another name than the
 	 *  database row (Michael's card names; the rows are not renamed). */
@@ -167,6 +169,11 @@
 					{#if restores > 0}
 						<div class="ability" data-testid="monster-card-restores">
 							Restores {restores} Barrier after a fight it survives
+						</div>
+					{/if}
+					{#if fallenLess > 0}
+						<div class="ability" data-testid="monster-card-fallen-less">
+							A Fallen player deals {fallenLess} less damage to it
 						</div>
 					{/if}
 					{#if rewards.length > 0}
