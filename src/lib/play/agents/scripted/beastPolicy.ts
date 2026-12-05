@@ -18,6 +18,7 @@ import { awakenedClassCounts, cultivateRuneMultiplier } from '../../effects/appl
 import { selectBreakpoint, type EffectBreakpoint } from '../../effects/registry';
 import { DICE_TIER_FACES, expectedAttack } from '../../combat';
 import { SPIRIT_WORLD_BAG } from '../../bags';
+import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
 import { restBarrier, VP_TO_WIN } from '../../rules';
 import { summonDrawSizes } from '../../runtime';
@@ -768,7 +769,7 @@ function scoreAction(
 			const value = destinationValue(s, c.destination, c.navigationPowerId ?? null);
 			return {
 				score: value,
-				why: `go to ${c.destination}${c.navigationPowerId ? ` with ${c.navigationPowerId}` : ''} (plan ${value.toFixed(2)}, ${s.left} rounds)`
+				why: `go to ${locationLabel(c.destination)}${c.navigationPowerId ? ` with ${c.navigationPowerId}` : ''} (plan ${value.toFixed(2)}, ${s.left} rounds)`
 			};
 		}
 		case 'unlockNavigation':

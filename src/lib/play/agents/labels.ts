@@ -14,6 +14,7 @@ import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/r
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { CURSED_SPIRIT_DICE_TIER } from '../rules';
 import { listedName } from '../classNames';
+import { locationLabel } from '../locations';
 
 /** Anything with per-seat player records: the full state or a seat's projection. Labels are
  *  always built from the ACTING seat's projection, so they cannot read hidden fields. */
@@ -210,7 +211,7 @@ export function labelFor(
 			const where =
 				cmd.destination === 'Arcane Abyss'
 					? 'Arcane Abyss (monsters; Evil players hunt here too)'
-					: cmd.destination;
+					: locationLabel(cmd.destination);
 			const power = cmd.navigationPowerId ? navigationPowerById(cmd.navigationPowerId) : null;
 			return `Go to ${where}${power ? ` and commit your Power "${power.name}"` : ''}`;
 		}
@@ -259,7 +260,7 @@ export function labelFor(
 		case 'resolveLocationInteraction': {
 			const dest = me?.navigationDestination ?? '';
 			const interaction = interactionsAt(catalog, dest).find((i) => i.rowIndex === cmd.rowIndex);
-			if (!interaction) return `${dest} action ${cmd.rowIndex + 1}`;
+			if (!interaction) return `${locationLabel(dest)} action ${cmd.rowIndex + 1}`;
 			let cursor = 0;
 			let items = 0;
 			const gains = interaction.gains
@@ -277,7 +278,7 @@ export function labelFor(
 			// The Arcane Abyss Summon action uses a battle action.
 			const summonNote = dest === 'Arcane Abyss' && isAbyssSummonRow(interaction) ? battleActionNote(me, catalog, true, state.round) : '';
 			const noFight = summonNote ? ` (${summonNote})` : '';
-			return `${dest} action ${cmd.rowIndex + 1}: ${gains}${cost}${noFight}${carryWarning(me, items, interaction.cost.length)}`;
+			return `${locationLabel(dest)} action ${cmd.rowIndex + 1}: ${gains}${cost}${noFight}${carryWarning(me, items, interaction.cost.length)}`;
 		}
 		case 'spawnHandSpirit': {
 			const draw = me?.handDraws.find((d) => d.guid === cmd.guid);
@@ -524,7 +525,7 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 		case 'passEncounter':
 			return null;
 		case 'resolveLocationInteraction':
-			return `${seat} took a location action at ${actor?.navigationDestination ?? '?'}.`;
+			return `${seat} took a location action at ${locationLabel(actor?.navigationDestination ?? '?')}.`;
 		case 'spawnHandSpirit': {
 			if (cmd.replaceSlotIndex === undefined) return `${seat} summoned a spirit.`;
 			const old = actor?.spirits.find((s) => s.slotIndex === cmd.replaceSlotIndex);
@@ -576,7 +577,7 @@ export function destinationSummaries(catalog: PlayCatalog): string[] {
 			dest === 'Arcane Abyss'
 				? `; draw/keep/fight monster cards from your own hand${actions.length ? '. You have 1 battle action each round: a FIGHT uses a battle action, and so does the Arcane Abyss Summon action' : ''}`
 				: '';
-		return `${dest}: ${actions.join('; ') || 'no location actions'}${extra}`;
+		return `${locationLabel(dest)}: ${actions.join('; ') || 'no location actions'}${extra}`;
 	});
 }
 

@@ -6,7 +6,7 @@
 		NavigationDestination
 	} from '$lib/play/types';
 	import { SPIRIT_WORLD_ONLY } from '$lib/play/types';
-	import { LOCATIONS, LOCATION_ACCENT } from '$lib/play/locations';
+	import { LOCATIONS, LOCATION_ACCENT, locationLabel } from '$lib/play/locations';
 	import { decideNavMode, compassDiameter, type NavViewMode } from '$lib/play/viewMode';
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
 	import LocationCard from '../pieces/LocationCard.svelte';
@@ -646,7 +646,7 @@
 					type="button"
 					class="q-hit {arm.pos}"
 					data-testid="location-{arm.name}"
-					aria-label={arm.name}
+					aria-label={locationLabel(arm.name)}
 					disabled={!selectable}
 					onclick={() => pickRealm(arm.name)}
 					onpointerenter={() => selectable && onHover?.(arm.name)}

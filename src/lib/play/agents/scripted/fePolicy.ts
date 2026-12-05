@@ -19,6 +19,7 @@ import { elementalistRestUpgrades } from '../../effects/classes/elementalist';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from '../../effects/registry';
 import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/relicTools';
 import { isRelic, meaningFor } from '../../locationInteractions';
+import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
 import { MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
 import type {
@@ -1167,7 +1168,7 @@ function scoreAction(
 			const plan = destinationValue(s, c.destination, c.navigationPowerId ?? null);
 			return {
 				score: plan.value,
-				why: `go to ${c.destination}: ${plan.why} (${plan.value.toFixed(2)})`
+				why: `go to ${locationLabel(c.destination)}: ${plan.why} (${plan.value.toFixed(2)})`
 			};
 		}
 		case 'unlockNavigation':

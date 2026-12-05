@@ -26,6 +26,7 @@ import {
 	type LocationInteraction
 } from '../locationInteractions';
 import { navigationPowerById } from '../navigationPowers';
+import { locationLabel } from '../locations';
 import { hashString } from '../rng';
 import { applyGameCommand, monsterCardFromCatalog, monsterDifficulty } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
@@ -388,7 +389,7 @@ export function destinationPreviewLines(
 			catalog.locations?.find((l) => l.name === destination)?.rewardRows,
 			destination
 		);
-		out.push(`  ${destination}:`);
+		out.push(`  ${locationLabel(destination)}:`);
 		rows.forEach((row, i) => out.push(`    ${rowLine(s, seat, row, i + 1, catalog)}`));
 		if (destination === 'Arcane Abyss') {
 			const draws = ([1, 2, 3] as const).map((difficulty) => ({

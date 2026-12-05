@@ -1,4 +1,4 @@
-import { LOCATIONS } from '../../locations';
+import { LOCATIONS, LOCATION_LABEL, locationLabel } from '../../locations';
 import { RETIRED_DESTINATIONS, type NavigationDestination, type SeatColor } from '../../types';
 import { runAction } from '../actions';
 import type { EffectContext } from '../context';
@@ -30,9 +30,9 @@ export const ability: ClassAbility[] = [
 						prompt: 'At the Navigation reveal, you may change your destination.',
 						options: [
 							{ id: 'keep', label: 'Keep my destination' },
-							{ id: 'Forest Region', label: 'Move to Forest Region' },
-							{ id: 'Water Region', label: 'Move to Water Region' },
-							{ id: 'Fire Region', label: 'Move to Fire Region' },
+							{ id: 'Forest Region', label: `Move to ${LOCATION_LABEL['Forest Region']}` },
+							{ id: 'Water Region', label: `Move to ${LOCATION_LABEL['Water Region']}` },
+							{ id: 'Fire Region', label: `Move to ${LOCATION_LABEL['Fire Region']}` },
 							{ id: 'Arcane Abyss', label: 'Move to Arcane Abyss' }
 						]
 					}
@@ -61,6 +61,6 @@ export const decisions: ClassDecisions = {
 		ctx.player.navigationDestination = dest;
 		ctx.player.pendingDestination = dest;
 		rebuildOccupancy(ctx);
-		ctx.log.push(`Storm King: changed destination to ${dest}.`);
+		ctx.log.push(`Storm King: changed destination to ${locationLabel(dest)}.`);
 	}
 };

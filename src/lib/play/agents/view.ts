@@ -8,6 +8,7 @@
 import { classCountsLine, monsterLine, spiritLine, type SeatPlayer } from './labels';
 import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
+import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
 import { INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
@@ -182,11 +183,11 @@ function ownSection(
 	const destination =
 		view.phase === 'navigation' && !view.revealedDestinations
 			? me.pendingDestination
-				? `you locked ${me.pendingDestination} (secret until the reveal)`
+				? `you locked ${locationLabel(me.pendingDestination)} (secret until the reveal)`
 				: 'not chosen yet'
-			: (me.navigationDestination ?? 'none');
+			: locationLabel(me.navigationDestination ?? 'none');
 	lines.push(
-		`  Destination this round: ${destination}; previous: ${me.previousDestination ?? 'none'}`
+		`  Destination this round: ${destination}; previous: ${locationLabel(me.previousDestination ?? 'none')}`
 	);
 	const used = (me.actionsUsedThisRound ?? []).filter(
 		(k) => k.startsWith('row:') || k === 'combat' || k === 'gain-power'
@@ -201,7 +202,7 @@ function otherSection(seat: SeatColor, player: SeatPlayer, view: SpectatorProjec
 			? view.navigation?.[seat]?.locked
 				? 'has locked a secret destination'
 				: 'still choosing a destination'
-			: `at ${player.navigationDestination ?? 'none'}`;
+			: `at ${locationLabel(player.navigationDestination ?? 'none')}`;
 	const spirits = [...player.spirits]
 		.sort((a, b) => a.slotIndex - b.slotIndex)
 		.map((s) => `${listedName(s.name)}${s.isFaceDown ? ' (face-down)' : ''}`);
@@ -228,7 +229,7 @@ function tableSection(view: SpectatorProjection): string[] {
 	if (view.revealedDestinations || view.phase !== 'navigation') {
 		const occupancy = Object.entries(view.locationOccupancy ?? {})
 			.filter(([, seats]) => (seats?.length ?? 0) > 0)
-			.map(([loc, seats]) => `${loc}: ${seats!.join(', ')}`)
+			.map(([loc, seats]) => `${locationLabel(loc)}: ${seats!.join(', ')}`)
 			.join('; ');
 		if (occupancy) lines.push(`  Who is where: ${occupancy}`);
 	}

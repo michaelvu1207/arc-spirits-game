@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { applyDeadlineAdvance, applyGameCommand } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
 import type { PlayCatalog, PublicGameState, SeatColor } from '../types';
+import { locationLabel } from '../locations';
 import { loadRunCatalog } from './runCatalog';
 import type { GameSummary, SeatSummary } from './runner';
 import { createAgentLobby } from './setup';
@@ -429,7 +430,7 @@ export function buildStrategyReport(runDir: string, catalog?: PlayCatalog): Stra
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const place = (n: number) => ['1st', '2nd', '3rd', '4th', '5th', '6th'][n - 1] ?? `${n}th`;
 const shortPlace = (name: string | null) =>
-	name ? name.replace(' Region', '').replace('Arcane Abyss', 'Abyss') : '-';
+	name ? locationLabel(name).replace(' Region', '').replace('Arcane Abyss', 'Abyss') : '-';
 const cell = (text: string) => text.replaceAll('|', '/').replaceAll('\n', ' ');
 
 /** Plain, short markdown: the strategy table, then the winners' paths, then details. */

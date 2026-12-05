@@ -19,6 +19,7 @@
  */
 
 import type { SeatColor } from '../types';
+import { locationLabel } from '../locations';
 import { firstJsonObject, NOTE_LIMIT } from './prompt';
 import { resultLines, type GameOutcome } from './strategy';
 import type { SeatTrace } from './strategyReport';
@@ -79,7 +80,7 @@ export function freshDecisionMessage(decisionMessage: string, note: string | nul
 }
 
 const placeName = (name: string | null) =>
-	name ? name.replace(' Region', '').replace('Arcane Abyss', 'Abyss') : 'none';
+	name ? locationLabel(name).replace(' Region', '').replace('Arcane Abyss', 'Abyss') : 'none';
 
 /** What a seat did, in short lines, from its game trace (strategyReport.ts). */
 export function pathLines(trace: SeatTrace): string[] {

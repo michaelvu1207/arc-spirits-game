@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { powerIconUrl } from '$lib/play/regionRules';
+	import { locationLabel } from '$lib/play/locations';
 	import type { NavigationDestination } from '$lib/play/types';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
 	import { storageUrl } from '../helpers';
@@ -37,7 +38,7 @@
 
 <div class="confirmed" style="--accent: {accent}" data-testid="confirmed-destination">
 	<span class="game-eyebrow eyebrow">You have chosen this location</span>
-	<h2 class="name">{destination}</h2>
+	<h2 class="name">{locationLabel(destination)}</h2>
 
 	{#if isAbyss}
 		<span class="abyss-note">Draw a monster card · fight from your hand</span>

@@ -20,6 +20,7 @@
 		type NavigationPowerId
 	} from '$lib/play/navigationPowers';
 	import { isNavigationPowerRelevant } from '$lib/play/navigationPowerRelevance';
+	import { locationLabel } from '$lib/play/locations';
 	import {
 		navigationPowerAccess,
 		type NavigationPowerChoice
@@ -310,19 +311,19 @@
 		</div>
 	{:else if kind === 'destination' && destination}
 		<p class="lead">
-			{destination} · {usableInventory.length
+			{locationLabel(destination)} · {usableInventory.length
 				? 'Select one held Power, or keep them for later.'
-				: `None of your Powers can be used at the ${destination}. Lock the destination without one; they stay in your inventory.`}
+				: `None of your Powers can be used at the ${locationLabel(destination)}. Lock the destination without one; they stay in your inventory.`}
 		</p>
 		{#if hiddenCount && usableInventory.length}<p
 				class="muted"
 				data-testid="navigation-power-hidden-count"
 			>
 				{hiddenCount} Power{hiddenCount === 1 ? '' : 's'}
-				cannot be used at the {destination}.
+				cannot be used at the {locationLabel(destination)}.
 			</p>{/if}
 		{#if hiddenCommitted}<p class="muted" data-testid="navigation-power-hidden-committed">
-				{hiddenCommitted.name}, committed with your earlier destination, does nothing at the {destination}.
+				{hiddenCommitted.name}, committed with your earlier destination, does nothing at the {locationLabel(destination)}.
 				Choose again.
 			</p>{/if}
 		<div class="cards" data-testid="navigation-power-inventory">

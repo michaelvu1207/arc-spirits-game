@@ -102,10 +102,10 @@ describe('destination preview (navigation)', () => {
 		const red = state.players.Red!;
 		red.maxBarrier = 6;
 		red.barrier = 4;
-		const damaged = rowAt(facts(state).facts!, 'Forest Region', 1);
+		const damaged = rowAt(facts(state).facts!, 'Great Plains', 1);
 		expect(damaged).toMatch(/Rest: possible; effect now: .*Barrier 4→6/);
 		red.barrier = 6;
-		const full = rowAt(facts(state).facts!, 'Forest Region', 1);
+		const full = rowAt(facts(state).facts!, 'Great Plains', 1);
 		expect(full).toMatch(/Rest: possible/);
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
@@ -117,7 +117,7 @@ describe('destination preview (navigation)', () => {
 		for (const held of [[], ['battle-guard' as const]]) {
 			state.players.Red!.powerInventory = held;
 			const lines = facts(state).facts!;
-			expect(section(lines, 'Forest Region').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest']);
+			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest']);
 			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
 			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
 		}
@@ -128,11 +128,11 @@ describe('destination preview (navigation)', () => {
 		// Red's mat (Myrtle) is Forest: it starts with a Forest Rune (no wild Any Rune since 2 December 2026).
 		expect(state.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
 		// The Water Region augment trade costs "Any basic rune" (the Forest Power trade is gone).
-		expect(rowAt(facts(state).facts!, 'Water Region', 2)).toMatch(
+		expect(rowAt(facts(state).facts!, 'Spirit Sanctuary', 2)).toMatch(
 			/possible; effect now: pay Forest Rune/
 		);
 		for (const m of state.players.Red!.mats) m.hasRune = false;
-		expect(rowAt(facts(state).facts!, 'Water Region', 2)).toMatch(
+		expect(rowAt(facts(state).facts!, 'Spirit Sanctuary', 2)).toMatch(
 			/NOT POSSIBLE now — You cannot pay the cost for that interaction; you hold nothing that pays it/
 		);
 	});
@@ -286,11 +286,11 @@ describe('rules brief statements checked against the engine', () => {
 	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, then the Rest classes (listed from the catalog)', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
-			'Rest (the Forest Region action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
+			'Rest (the Great Plains action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
 		);
 		expect(brief).not.toMatch(/\bTrain\b/);
 		expect(brief).not.toMatch(/Mountain Region action/);
-		expect(brief).toContain('one of the three Spirit World regions');
+		expect(brief).toContain('one of the three Spirit World locations (Great Plains, Spirit Sanctuary, Mystical Forest)');
 		// The game data (data/classes.json) prints Fighter, Hero Mintyheart and Wolf Rider on Rest.
 		const local = loadCatalogSpec('local').catalog;
 		expect(restClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart', 'Wolf Rider']);

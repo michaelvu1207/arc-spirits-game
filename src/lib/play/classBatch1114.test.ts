@@ -222,7 +222,7 @@ describe('Eagle Keeper (Eagle Keeper): "When you navigate to a region, gain 1 ru
 		expect(navigate('Mountain Region').runes).toEqual([]);
 		expect(navigate('Water Region').runes).toEqual(['Water Rune']);
 		expect(navigate('Fire Region').runes).toEqual(['Fire Rune']);
-		expect(navigate('Fire Region').log).toEqual(['Eagle Keeper: navigated to the Fire Region — gained 1 Fire Rune.']);
+		expect(navigate('Fire Region').log).toEqual(['Eagle Keeper: navigated to the Mystical Forest — gained 1 Fire Rune.']);
 	});
 
 	it('nothing at the Arcane Abyss, and nothing while face-down', () => {

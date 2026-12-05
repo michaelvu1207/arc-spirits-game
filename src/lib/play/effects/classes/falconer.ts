@@ -1,4 +1,5 @@
 import { originRuneForName } from '../../locationInteractions';
+import { locationLabel } from '../../locations';
 import type { ClassAbility } from './types';
 
 // Falconer (Eagle Keeper) — "When you navigate to a region, gain 1 rune of that region."
@@ -29,7 +30,7 @@ export const ability: ClassAbility[] = [
 				classId: rune.classId ?? undefined,
 				special: rune.special
 			});
-			ctx.log.push(`Eagle Keeper: navigated to the ${region} — gained 1 ${rune.name}.`);
+			ctx.log.push(`Eagle Keeper: navigated to the ${locationLabel(region)} — gained 1 ${rune.name}.`);
 		}
 	}
 ];

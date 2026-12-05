@@ -6,7 +6,7 @@ baseline: when the rules change, play it again and compare.
 - `script:fe`, Fighter + Elementalist: Fighter 5 for attack dice on Rest, Elementalist 5 for dice
   upgrades, points from killing monsters. Policy: `src/lib/play/agents/scripted/fePolicy.ts`.
 - `script:beast`, Beast: three spirits of one origin so that Cultivate pays a rune, runes spent on
-  Beast Spirit Augments at the Water Region, Beast spirits from summons, Max Barrier from
+  Beast Spirit Augments at the Spirit Sanctuary (internally `'Water Region'`), Beast spirits from summons, Max Barrier from
   Cultivator traits and Powers, points from killing monsters with Beast's flat damage. It never
   attacks a player. Policy: `beastPolicy.ts`; its planning model: `beastPlan.ts`.
 

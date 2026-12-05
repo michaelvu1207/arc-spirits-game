@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locationLabel } from '$lib/play/locations';
 	import type { IconTip } from './locationIconTips';
 
 	let { tip, accent = '#5cdfff' }: { tip: IconTip | null; accent?: string } = $props();
@@ -13,7 +14,7 @@
 
 {#if tip}
 	<div class="icon-tip" data-testid="location-icon-tip" role="status" style="--accent: {accent}" use:portal>
-		<span class="game-eyebrow small eyebrow">{tip.place}</span>
+		<span class="game-eyebrow small eyebrow">{locationLabel(tip.place)}</span>
 		<strong class="name">{tip.name}</strong>
 		<p class="about">{tip.about}</p>
 		{#if tip.row}<p class="row">{tip.row}</p>{/if}

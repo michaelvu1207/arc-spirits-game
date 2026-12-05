@@ -40,6 +40,26 @@ export const LOCATION_ACCENT: Record<NavigationDestination, string> = {
 	'Arcane Abyss': '#ff2bc7'
 };
 
+/**
+ * The name players and AI agents see for each location (owner rename, 2026-12-05). The keys are
+ * the internal identifiers, which stay as they are in state, saves, commands, bots and ML
+ * encodings. The same three strings are also ORIGIN names (spirit origins, runes): those keep
+ * their names, so never run origin text through this map.
+ */
+export const LOCATION_LABEL: Record<NavigationDestination, string> = {
+	'Forest Region': 'Great Plains',
+	'Water Region': 'Spirit Sanctuary',
+	'Fire Region': 'Mystical Forest',
+	'Arcane Abyss': 'Arcane Abyss'
+};
+
+/** The displayed name of a location; any other string (unknown or retired names) is returned as is. */
+export function locationLabel(name: string): string {
+	return Object.prototype.hasOwnProperty.call(LOCATION_LABEL, name)
+		? LOCATION_LABEL[name as NavigationDestination]
+		: name;
+}
+
 export function getLocationConfig(name: string): LocationConfig | null {
 	return (LOCATIONS as Record<string, LocationConfig>)[name] ?? null;
 }

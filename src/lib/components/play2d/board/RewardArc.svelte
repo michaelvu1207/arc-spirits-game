@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { powerIconUrl } from '$lib/play/regionRules';
+	import { locationLabel } from '$lib/play/locations';
 	import type { SeatColor, NavigationDestination } from '$lib/play/types';
 	import type {
 		GameLocationAsset,
@@ -238,7 +239,7 @@
 				dominant-baseline="middle"
 				style="--accent: {q.accent}"
 			>
-				<textPath href="#{q.titleId}" startOffset="50%">{q.name}</textPath>
+				<textPath href="#{q.titleId}" startOffset="50%">{locationLabel(q.name)}</textPath>
 			</text>
 		{/each}
 	</svg>

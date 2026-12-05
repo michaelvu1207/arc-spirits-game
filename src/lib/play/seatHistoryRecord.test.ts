@@ -4,6 +4,7 @@ import { buildDecision } from './agents/decision';
 import { seatsToAct } from './agents/seats';
 import { agentMemberId, createAgentLobby, pickGuardians, seatsFor } from './agents/setup';
 import { applyDeadlineAdvance, applyGameCommand } from './runtime';
+import { locationLabel } from './locations';
 import { visibleHistory } from './seatHistory';
 import { gainLines, publicChanges, recordStepHistory } from './seatHistoryRecord';
 import type { GameActor, GameCommand, PlayCatalog, PrivatePlayerState, PublicGameState, SeatColor } from './types';
@@ -127,7 +128,7 @@ describe('recordStepHistory', () => {
 		for (const seat of seats) {
 			const went = visibleHistory(state, seat).entries.filter((e) => e.kind === 'lockNavigation');
 			expect(went).toHaveLength(1);
-			expect(went[0].label).toBe(`Went to ${state.players[seat]!.navigationDestination}`);
+			expect(went[0].label).toBe(`Went to ${locationLabel(state.players[seat]!.navigationDestination!)}`);
 			expect(went[0]).toMatchObject({ round: 1, phase: 'navigation' });
 		}
 	});

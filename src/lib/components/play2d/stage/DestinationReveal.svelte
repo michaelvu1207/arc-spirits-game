@@ -3,7 +3,7 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { SpectatorProjection, SeatColor, NavigationDestination } from '$lib/play/types';
 	import { SPIRIT_WORLD_ONLY } from '$lib/play/types';
-	import { LOCATION_ACCENT } from '$lib/play/locations';
+	import { LOCATION_ACCENT, locationLabel } from '$lib/play/locations';
 	import { compassDiameter, COMPASS_CAP, MIN_CIRCLE_EXIT, RING_OVERHANG } from '$lib/play/viewMode';
 	import { playerRing, storageUrl } from '../helpers';
 	import {
@@ -362,7 +362,7 @@
 							dominant-baseline="middle"
 							style="--accent: {t.accent}; --t: {ms((p?.firstArrive ?? 0) - 80)}"
 						>
-							<textPath href="#{t.id}" startOffset="50%">{t.name}</textPath>
+							<textPath href="#{t.id}" startOffset="50%">{locationLabel(t.name)}</textPath>
 						</text>
 					{/each}
 				</svg>
@@ -399,7 +399,7 @@
 									class="tok"
 									data-testid="reveal-token-{t.seat}"
 									data-destination={t.dest}
-									title="{t.name} → {t.dest}"
+									title="{t.name} → {locationLabel(t.dest)}"
 									style="--d: {px(t.d)}; --seat: {t.accent}; --app: {ms(t.appear)}; --arr: {ms(t.arrive)}"
 								>
 									<span class="avatar">
@@ -453,7 +453,7 @@
 							{#if t.icon}<img src={t.icon} alt="" />{:else}{t.name.slice(0, 1)}{/if}
 						</span>
 						<span class="r-name">{t.seat === mySeat ? `You · ${t.name}` : t.name}</span>
-						<span class="r-dest">{#if (p?.count ?? 0) > 1}<span class="swords">⚔</span>{/if}{t.dest.replace(' Region', '')}</span>
+						<span class="r-dest">{#if (p?.count ?? 0) > 1}<span class="swords">⚔</span>{/if}{locationLabel(t.dest)}</span>
 					</li>
 				{/each}
 			</ol>

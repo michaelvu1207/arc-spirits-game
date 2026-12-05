@@ -29,12 +29,14 @@ import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
 import { listedName } from '../classNames';
+import { LOCATION_LABEL } from '../locations';
 import { buildMonsterRewards } from '../monsterRewards';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
 	RUNE_CARRY_LIMIT,
 	MAX_SPIRITS,
+	SPIRIT_WORLD_ONLY,
 	STATUS_LADDER,
 	type PlayCatalog
 } from '../types';
@@ -76,7 +78,7 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Otherwise the game ends after round ${MAX_ROUNDS}, or when every player is Fallen${(catalog.monsters ?? []).some((m) => m.permanent) ? '' : ', or when every monster card is defeated'}; then the most VP wins (ties: seat order).`,
 		'',
 		'## A round (6 phases; you act in each, then you finish/yield it)',
-		'1. Navigation: every player SECRETLY locks one destination — one of the three Spirit World regions (Forest, Water, Fire) or the Arcane Abyss. All destinations are revealed together.',
+		`1. Navigation: every player SECRETLY locks one destination — one of the three Spirit World locations (${SPIRIT_WORLD_ONLY.map((d) => LOCATION_LABEL[d]).join(', ')}) or the Arcane Abyss. All destinations are revealed together.`,
 		`2. Encounter: an Evil (Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. Everyone else passes.`,
 		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).',
 		'4. Benefits: claim Awakening-phase grants (e.g. Cursed Spirit); held relic tools are offered as decision cards.',
@@ -86,7 +88,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'',
 		'## Your resources',
 		`- Barrier is your health; Max Barrier is its capacity, at most ${MAX_BARRIER_CAP}. Damage turns Barrier into Broken Barrier.`,
-		`- Rest (the Forest Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).map(listedName).join(', ') || 'none'}).`,
+		`- Rest (the ${LOCATION_LABEL['Forest Region']} action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).map(listedName).join(', ') || 'none'}).`,
 		`- Attack dice: at most ${MAX_ATTACK_DICE}; a dice gain at ${MAX_ATTACK_DICE} dice is lost (upgrades still work). An upgrade raises your lowest Basic or Enchanted die one step (Basic → Enchanted → Exalted); it never makes an Arcane die. Faces: ${faces}. Your combat damage is the sum of your rolled dice plus bonuses.`,
 		'- "Any basic rune" costs are paid with one basic rune: any origin rune (e.g. Mountain Rune). Nobody holds a wild rune: a "rune of your choice" is chosen when you gain it, and a cost that names a rune takes that rune only. Relics, Spirit Augments and class runes never pay them. "Any relic" costs take a relic only.',
 		'- Location actions: a "gain" action works once per round; a "trade" action repeats while you can pay.',
@@ -110,6 +112,7 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. The 4 are 3 spirits + 1 reward hex (a basic rune or restore 2 Barrier); taking it uses one of the 2 picks. Arcane Abyss Summon: draw 4 from the Abyss bag, summon up to 2. Spirit World spirits enter AWAKE; Arcane (Abyss) spirits enter FACE-DOWN and must be awakened. Only awake spirits give their class abilities.`,
 		`- Bags: Spirit World = cost ${SPIRIT_WORLD_COST_MIN}-${SPIRIT_WORLD_COST_MAX} spirits; Abyss = every cost ${ARCANE_ABYSS_COST_MIN}-${ARCANE_ABYSS_COST_MAX} (Arcane) spirit of every origin, incl. all Sun and Moon. Arcane spirits come only from an Arcane Abyss Summon (or a draw of Forest Queen).${abyssSummonAtAbyss(catalog) ? (' BATTLE ACTIONS: you have 1 battle action each round. Fighting a monster card uses a battle action. The Arcane Abyss has an Arcane Abyss Summon action, and it uses a battle action too: with 1 battle action you either fight or take that action, never both. The monster draw and the battle action count as location interactions: an effect that lets you do location interactions one more time (the Nomad ability) also gives you 1 more monster draw in that visit and 1 more battle action that round. Drawing and keeping monster cards uses none. Monster rewards shown as "Abyss Summon" give further summons and use no battle action.') : ' An Arcane Abyss Summon is ONLY a monster reward (shown on the card as "Abyss Summon"): the Arcane Abyss itself has no summon action.'}`,
 		'- Class abilities trigger at breakpoints of your count of that class among awake spirits plus placed Spirit Augments (texts below).',
+		`- Origin names (Forest Region, Water Region, Fire Region, Mountain Region, Sun, Moon) name spirit origins and their runes and relics, never places: the only places you can go to are the four locations under "Locations and their actions" (the ${LOCATION_LABEL['Fire Region']} location is not the Forest Region origin).`,
 		`- Origins count every spirit you hold of that origin, awake or not. When you Cultivate, for each origin: ${Object.values(ORIGIN_REWARDS)[0].runeAt}+ spirits → 1 rune of that origin; ${Object.values(ORIGIN_REWARDS)[0].relicAt}+ spirits → you choose one reward on a card: that rune, or that origin's relic instead (the relic once per game; an unanswered card takes the relic) (${Object.entries(
 			ORIGIN_REWARDS
 		)
