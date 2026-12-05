@@ -654,6 +654,7 @@ function geBoard(p) {
     const pos = `left:${(1.5 * R * (q + 1)).toFixed(1)}px;top:${(h * (r + q / 2 + 1)).toFixed(1)}px;width:${w}px;height:${h.toFixed(1)}px`;
     return !sp ? `<span class="hx none" style="${pos}"></span>` : `<span class="hx ${sp.d ? 'zz' : ''}" style="${pos}" data-sp="${sp.s}" tabindex="0">${src ? `<img loading="lazy" src="${small(src, 160)}" alt="${esc(sp.n)}">` : `<i>${esc(sp.n)}</i>`}${sp.a?.length ? `<b>+${sp.a.length}</b>` : ''}</span>`; }).join('')}</div>`;
 }
+const GE_RENAMED = { 'Sun Chorus': 'Dawn Chorus', 'Star Traveler': 'Dawnborn', 'Moon Mercenary': 'Moonrend', 'Dark Loom': 'The Argent Loom', 'Darkfire Spirit': 'Black Flame Novice', 'Fallen Princess': 'Veiled Acolyte', 'Fire Assassin': 'Cocky Fighter', 'Fire Fighter': 'Ash Blade', 'Fire Queen': 'Caldera', 'Forest Queen': 'Hollowbloom', 'Overseer': 'Vespera', 'Raged Berserker': 'Twin Flame Keeper', 'Shorekeeper': 'Tide Warden', 'Solar Guardian': 'Solar Cleric', 'Stone Fighter': 'Stone Fist', 'Stone Keeper': 'Geode Keeper' };
 const STKEY = { Pure: 'pure', Tainted: 'tainted', Corrupt: 'corrupt', Fallen: 'fallen' };
 const stKey = (st) => STKEY[st] ?? 'pure';
 const setNav = (open) => { document.querySelector('.split').classList.toggle('nonav', !open); $('navToggle').title = open ? 'Hide the menu' : 'Show the menu'; $('navToggle').setAttribute('aria-expanded', open); };
@@ -680,6 +681,8 @@ async function loadLines(setup) {
     GE.runeIcon = { key, rune: Object.fromEntries(runes.map((r) => [key(r.name), poolIcon[r.icon]])), relic: Object.fromEntries(relics.map((r) => [key(r.name), poolIcon[r.icon]])) };
   }
   GE.hex ??= Object.fromEntries(((await get('/api/game/hex-spirits').catch(() => ({ spirits: [] }))).spirits ?? []).flatMap((x) => [[x.dbName, x], [x.name, x]]));
+  // Spirits renamed on 2 December 2026: a test played with the new name finds its picture when this page's own data still has the old one.
+  for (const [now, was] of Object.entries(GE_RENAMED)) if (!GE.hex[now] && GE.hex[was]) GE.hex[now] = GE.hex[was];
   GE.generic ??= new Set((await get('/api/game/table?name=classes').catch(() => [])).filter((c) => typeOf(c) === 'normal').map((c) => c.name));
   GE.sel = null; GE.hover = null; GE.game = 0; GE.r = 0; GE.at = Date.now();
   geBuildLines();
