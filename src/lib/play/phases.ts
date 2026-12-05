@@ -233,7 +233,7 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 	enterEncounter(state, catalog);
 }
 
-/** Evil seats that share a location with a Good seat (potential PvP), in the four regions and
+/** Evil seats that share a location with a Good seat (potential PvP), in the three regions and
  *  the Arcane Abyss (`pvpAllowedAt`). */
 export function encounterAggressors(
 	state: PublicGameState,

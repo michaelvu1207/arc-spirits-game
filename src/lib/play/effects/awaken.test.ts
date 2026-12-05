@@ -1544,7 +1544,7 @@ describe('combat-event awaken progress (Hollow Eyes)', () => {
 			const r = applyGameCommand(
 				s,
 				{ ...HOST, seatColor: seat },
-				{ type: 'lockNavigation', destination: 'Mountain Region' },
+				{ type: 'lockNavigation', destination: 'Fire Region' },
 				catalog
 			);
 			if (!r.ok) throw new Error(r.error.message);
@@ -1761,7 +1761,7 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 	it('Aureate Mage: grants per-trade now (no manual prompt on the bare end-of-location beat)', () => {
 		const { state, catalog } = startedClassGame({ 'Aureate Mage': 1 });
 		const red = state.players.Red!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		// Drive to the location phase so endLocationActions is legal.
 		state.phase = 'location';
 		red.phaseReady = false;
@@ -1786,11 +1786,11 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 		const blue = makePlayer({
 			playerColor: 'Blue',
 			statusLevel: 0,
-			navigationDestination: 'Mountain Region'
+			navigationDestination: 'Fire Region'
 		});
 		state.players.Blue = blue;
 		state.activeSeats = ['Red', 'Blue'];
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.attackDice = [{ instanceId: 'r0', tier: 'basic' }];
 		blue.attackDice = [{ instanceId: 'b0', tier: 'arcane' }];
 		state.phase = 'location';

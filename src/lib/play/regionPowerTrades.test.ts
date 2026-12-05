@@ -47,9 +47,10 @@ function setup(destination: string) {
 	return state;
 }
 /** An older saved game in the middle of a Mountain "replace a Power" draft (the trade is gone since
- *  2026-12-05, but such a save must still finish). */
+ *  2026-12-05, but such a save must still finish). The save loads at the Forest Region, where the
+ *  Mountain Region's players stand since it left the map (2026-12-05). */
 function savedReplaceDraft() {
-	const state = setup('Mountain Region');
+	const state = setup('Forest Region');
 	const p = state.players.Red!;
 	p.pendingPowerDrafts = [['battle-fury', 'ember-charge', 'tidal-tempo']];
 	p.pendingPowerReplacement = true;
@@ -59,13 +60,14 @@ function savedReplaceDraft() {
 
 describe('region rules', () => {
 	test('every region exposes the current action set', () => {
-		// Since 2026-12-05 no action gives or replaces a Power: Forest and Mountain have one action.
+		// Since 2026-12-05 no action gives or replaces a Power, and the Mountain Region is off the
+		// map: the Forest has one action (Rest).
 		const counts: Record<string, number> = {
 			'Forest Region': 1,
 			'Water Region': 2,
-			'Mountain Region': 1,
 			'Fire Region': 2
 		};
+		expect(catalog.locations!.map((l) => l.name)).not.toContain('Mountain Region');
 		for (const [name, count] of Object.entries(counts)) {
 			const loc = catalog.locations!.find((l) => l.name === name)!;
 			const rows = buildLocationInteractions(loc.rewardRows, name);
@@ -76,7 +78,7 @@ describe('region rules', () => {
 		}
 		const rows = (name: string) =>
 			buildLocationInteractions(catalog.locations!.find((l) => l.name === name)!.rewardRows, name);
-		expect(rows('Forest Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'train' }]]);
+		expect(rows('Forest Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
 		expect(rows('Water Region')[0].gains).toMatchObject([
 			{ type: 'action', action: 'spiritWorldSummon' }
 		]);
@@ -86,13 +88,12 @@ describe('region rules', () => {
 				options: [{ name: 'Fighter' }, { name: 'Cultivator' }, { name: 'Beast' }]
 			}
 		]);
-		expect(rows('Mountain Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
 		expect(rows('Fire Region').map((r) => r.gains)).toMatchObject([
 			[{ type: 'action', action: 'cultivate' }],
 			[{ type: 'chooseRune', options: [{ name: 'Cursed Spirit' }, { name: 'Elementalist' }, { name: 'Mystic' }] }]
 		]);
 	});
-	test.each(['Forest Region', 'Mountain Region'])(
+	test.each(['Forest Region'])(
 		'%s rejects its removed Power trade (row 1) without spending the Rune',
 		(name) => {
 			const state = setup(name);
@@ -107,7 +108,7 @@ describe('region rules', () => {
 			expect(computeLocationInteractions(state, state.players.Red!, catalog).map((i) => i.rowIndex)).toEqual([0]);
 		}
 	);
-	test.each(['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'])(
+	test.each(['Forest Region', 'Water Region', 'Fire Region'])(
 		'%s cannot buy or replace Powers through the shortcut',
 		(name) => {
 			const state = setup(name);
@@ -117,7 +118,7 @@ describe('region rules', () => {
 			expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
 		}
 	);
-	test.each(['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'])(
+	test.each(['Forest Region', 'Water Region', 'Fire Region'])(
 		'%s rejects removed row 2 without spending currency',
 		(name) => {
 			const state = setup(name);
@@ -162,22 +163,26 @@ describe('region rules', () => {
 	});
 	test('saved action use follows the surviving action and migrates only once', () => {
 		const cases: [string, string[], string[]][] = [
-			// From the oldest saves: the Forest Rest (now Train) survives, the Power trades are dropped.
+			// From the oldest saves: the Forest Rest (Train from 2026-12-01, Rest again since 2026-12-05)
+			// survives, the Power trades are dropped; a player at the Mountain moves to the Forest.
 			['Forest Region', ['row:0', 'row:1', 'row:2'], ['row:0']],
 			['Water Region', ['row:0', 'row:1', 'row:2'], ['row:0', 'row:1']],
 			['Mountain Region', ['row:0', 'row:1', 'row:2'], []],
 			['Fire Region', ['row:0', 'row:1', 'row:2'], ['row:1', 'row:0']]
 		];
+		const after = (region: string) => (region === 'Mountain Region' ? 'Forest Region' : region);
 		for (const [region, old, expected] of cases) {
 			const state = setup(region);
 			delete state.regionActionsVersion;
 			state.players.Red!.actionsUsedThisRound = old;
 			upgradeRegionActionUses(state);
 			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
+			expect(state.players.Red!.navigationDestination).toBe(after(region));
 			upgradeRegionActionUses(state);
 			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
 		}
-		// Version 4 -> 5: Train and Rest keep row 0, the used Power trade (row 1) is dropped.
+		// Version 4 -> 6: Train and Rest keep row 0, the used Power trade (row 1) is dropped; then
+		// the Mountain's Rest (row 0) becomes the Forest's Rest (row 0).
 		const v4: [string, string[], string[]][] = [
 			['Forest Region', ['row:0', 'row:1'], ['row:0']],
 			['Water Region', ['row:0', 'row:1'], ['row:0', 'row:1']],
@@ -190,7 +195,17 @@ describe('region rules', () => {
 			state.players.Red!.actionsUsedThisRound = old;
 			upgradeRegionActionUses(state);
 			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
-			expect(state.regionActionsVersion).toBe(5);
+			expect(state.players.Red!.navigationDestination).toBe(after(region));
+			expect(state.regionActionsVersion).toBe(6);
+		}
+		// Version 5 -> 6: rows stay; only the Mountain's players move to the Forest.
+		for (const [region, used] of [['Mountain Region', ['row:0']], ['Water Region', ['row:0', 'row:1']], ['Forest Region', []]] as const) {
+			const state = setup(region);
+			state.regionActionsVersion = 5;
+			state.players.Red!.actionsUsedThisRound = [...used];
+			upgradeRegionActionUses(state);
+			expect(state.players.Red!.actionsUsedThisRound).toEqual(used);
+			expect(state.players.Red!.navigationDestination).toBe(after(region));
 		}
 	});
 	test('existing state and content convert names while preserving region occupancy', () => {

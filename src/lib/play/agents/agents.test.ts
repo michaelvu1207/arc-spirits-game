@@ -478,8 +478,8 @@ describe('decision points the bots skip reach the agent', () => {
 
 	it('a Location-phase decision card (Wolf Rider, from a Rest) is answerable in the Location phase', () => {
 		let state = goTo(draftPowers(newGame(2, 44)), {
-			Red: 'Mountain Region',
-			Blue: 'Forest Region'
+			Red: 'Forest Region',
+			Blue: 'Water Region'
 		});
 		expect(state.phase).toBe('location');
 		state.players.Red!.spirits.push({
@@ -491,7 +491,7 @@ describe('decision points the bots skip reach the agent', () => {
 			origins: {},
 			isFaceDown: false
 		});
-		// Arriving at the Mountain Region gives no card (until 3 December 2026 it did).
+		// Arriving at the Forest Region gives no card; the Rest there does.
 		expect(state.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
 		state = apply(state, 'Red', { type: 'debugGrant', grant: { kind: 'attackDice', tier: 'basic', amount: 2 } });
 		state = apply(state, 'Red', { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // Rest

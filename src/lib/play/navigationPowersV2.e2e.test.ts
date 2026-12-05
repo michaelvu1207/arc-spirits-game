@@ -14,6 +14,7 @@ import { loadFrozenCatalog } from './agents/catalog';
 import { agentLegalCommands } from './agents/actionSurface';
 import { botActorFor } from './server/botPolicy';
 import { testMonsterCard } from './testing/monsterCards';
+import { restBarrier } from './rules';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from './types';
 
 const catalog: PlayCatalog = loadFrozenCatalog();
@@ -28,14 +29,14 @@ function start(seed = 11): PublicGameState {
 	const guardians = catalog.guardians.map((g) => g.name);
 	return createAgentLobby(catalog, seed, SEATS.map((seat, i) => ({ seat, guardian: guardians[i] })));
 }
-/** Skip the opening drafts, give Red `power`, send Red to `destination` (others to the Mountain). */
+/** Skip the opening drafts, give Red `power`, send Red to `destination` (others to the Forest). */
 function reveal(s: PublicGameState, power: NavigationPowerId, destination: string): PublicGameState {
 	for (const seat of SEATS) s.players[seat]!.pendingPowerDrafts = [];
 	s.players.Red!.powerInventory = [power];
 	for (const seat of SEATS)
 		s = run(s, seat, {
 			type: 'lockNavigation',
-			destination: (seat === 'Red' ? destination : 'Mountain Region') as never,
+			destination: (seat === 'Red' ? destination : 'Forest Region') as never,
 			...(seat === 'Red' ? { navigationPowerId: power } : {})
 		} as GameCommand);
 	if (!s.revealedDestinations) applyDeadlineAdvance(s, catalog);
@@ -60,7 +61,9 @@ describe('powerRework through the reducer', () => {
 	});
 
 	it("another seat's owner-only choice does not hold the table; the owner is held", () => {
-		const s = reveal(start(), 'mountains-wealth', 'Mountain Region');
+		// Watchful Eye's rune choice (Mountain's Wealth, used here before 2026-12-05, names the
+		// Mountain Region, which left the map).
+		const s = reveal(start(), 'watchful-eye-2', 'Water Region');
 		expect(offerOf(s)?.kind).toBe('rune');
 		// Blue has nothing to resolve: its Location step is not frozen by Red's rune choice.
 		const blue = applyGameCommand(structuredClone(s), botActorFor(s, 'Blue'), { type: 'endLocationActions' }, catalog);
@@ -76,7 +79,7 @@ describe('powerRework through the reducer', () => {
 	});
 
 	it('a choice that can hit other players still holds them, and names who is waited on', () => {
-		const s = reveal(start(), 'thorn-ward', 'Mountain Region');
+		const s = reveal(start(), 'thorn-ward', 'Forest Region');
 		expect(offerOf(s)?.kind).toBe('damage');
 		const blue = applyGameCommand(structuredClone(s), botActorFor(s, 'Blue'), { type: 'endLocationActions' }, catalog);
 		expect(blue.ok).toBe(false);
@@ -162,7 +165,7 @@ describe('powerRework through the reducer', () => {
 		expect(red.pendingCorruptionDiscard?.count).toBe(1);
 	});
 
-	it('Twin Rhythm trains (and cultivates) at the Arcane Abyss', () => {
+	it('Twin Rhythm trains (a Rest since 2026-12-05) and cultivates at the Arcane Abyss', () => {
 		let s = start();
 		const red = s.players.Red!;
 		red.maxBarrier = 8;
@@ -172,8 +175,8 @@ describe('powerRework through the reducer', () => {
 		red.spirits = [{ ...red.spirits[0], slotIndex: 1, isFaceDown: false, classes: { Fighter: 3 } }];
 		s = reveal(s, 'twin-rhythm', 'Arcane Abyss');
 		s = answer(s, 'accept');
-		expect(s.players.Red!.attackDice).toHaveLength(2); // Train: 3 Fighters give 2 dice
-		expect(s.players.Red!.barrier).toBe(1); // Train restores no Barrier
+		expect(s.players.Red!.attackDice).toHaveLength(2); // Rest: 3 Fighters give 2 dice
+		expect(s.players.Red!.barrier).toBe(1 + restBarrier(s.players.Red!.statusLevel ?? 0)); // and Barrier by status
 		expect(s.players.Red!.navigationPowerOffers).toEqual([]);
 	});
 

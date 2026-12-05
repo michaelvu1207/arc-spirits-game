@@ -19,7 +19,7 @@ import { LlmSeatController } from './llmSeat';
 import { monsterFactLines, paceLine } from './preview';
 import { parseAnswer, renderDecisionMessage } from './prompt';
 import { MockProvider } from './providers/mock';
-import { buildRulesBrief, trainClasses } from './rulesBrief';
+import { buildRulesBrief, restClasses } from './rulesBrief';
 import { runAgentGame } from './runner';
 import { createAgentLobby, pickGuardians, seatsFor } from './setup';
 import { MemorySink, replayTranscript, type DecisionRecord } from './transcript';
@@ -102,23 +102,23 @@ describe('destination preview (navigation)', () => {
 		const red = state.players.Red!;
 		red.maxBarrier = 6;
 		red.barrier = 4;
-		const damaged = rowAt(facts(state).facts!, 'Mountain Region', 1);
+		const damaged = rowAt(facts(state).facts!, 'Forest Region', 1);
 		expect(damaged).toMatch(/Rest: possible; effect now: .*Barrier 4→6/);
 		red.barrier = 6;
-		const full = rowAt(facts(state).facts!, 'Mountain Region', 1);
+		const full = rowAt(facts(state).facts!, 'Forest Region', 1);
 		expect(full).toMatch(/Rest: possible/);
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
 
-	it('the Forest and Mountain Regions show one action each and no Power trade', () => {
-		// Powers are out of the game since 2026-12-05: Forest is Train only, Mountain is Rest only,
-		// also for a seat that holds a Power.
+	it('the Forest Region shows one action (Rest) and no Power trade; the Mountain Region is gone', () => {
+		// Powers are out of the game since 2026-12-05, and Train and Rest merged into the Forest's
+		// Rest (the Mountain Region left the map), also for a seat that holds a Power.
 		const state = newGame();
 		for (const held of [[], ['battle-guard' as const]]) {
 			state.players.Red!.powerInventory = held;
 			const lines = facts(state).facts!;
-			expect(section(lines, 'Forest Region').map((l) => l.trim().slice(0, 9))).toEqual(['(1) Train']);
-			expect(section(lines, 'Mountain Region').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest']);
+			expect(section(lines, 'Forest Region').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest']);
+			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
 			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
 		}
 	});
@@ -283,25 +283,26 @@ describe('rules brief statements checked against the engine', () => {
 		expect(slotSatisfies({ hasRune: true, type: 'augment', name: 'X' } as never, req)).toBe(false);
 	});
 
-	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, nothing triggers on it; the Train classes are listed from the catalog', () => {
+	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, then the Rest classes (listed from the catalog)', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
-			'Rest (a Mountain Region action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier)'
+			'Rest (the Forest Region action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
 		);
-		expect(brief).toContain('Train (a Forest Region action) fires your active "When you Train" class effects');
-		expect(brief).toContain('no class effect triggers on it');
-		// The game data (data/classes.json) prints Fighter and Hero Mintyheart on Train.
+		expect(brief).not.toMatch(/\bTrain\b/);
+		expect(brief).not.toMatch(/Mountain Region action/);
+		expect(brief).toContain('one of the three Spirit World regions');
+		// The game data (data/classes.json) prints Fighter, Hero Mintyheart and Wolf Rider on Rest.
 		const local = loadCatalogSpec('local').catalog;
-		expect(trainClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart']);
-		expect(buildRulesBrief(local)).toMatch(/classes with one: (Fighter, Hero Mintyheart|Hero Mintyheart, Fighter)\)/);
+		expect(restClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart', 'Wolf Rider']);
+		expect(buildRulesBrief(local)).toMatch(/classes with one: [A-Za-z ,]+\)\./);
 		let state = newGame();
 		for (const seat of state.activeSeats)
-			state = apply(state, seat, { type: 'lockNavigation', destination: 'Mountain Region' as never });
+			state = apply(state, seat, { type: 'lockNavigation', destination: 'Forest Region' });
 		applyDeadlineAdvance(state, catalog);
 		const red = state.players.Red!;
 		expect(red.statusLevel ?? 0).toBe(0);
 		red.maxBarrier = 7;
-		const rest = interactionsAt(catalog, 'Mountain Region').find(
+		const rest = interactionsAt(catalog, 'Forest Region').find(
 			(i) => interactionSummary(i) === 'Rest'
 		);
 		expect(rest).toBeTruthy();

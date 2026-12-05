@@ -2,8 +2,8 @@
  * What a Rest would restore for a player right now, without applying it.
  *
  * Mirrors `applyRest` (effects/apply.ts): Rest restores `restBarrier(statusLevel)` Barrier
- * (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt / Fallen), never above Max Barrier, and nothing
- * else (Hero Mintyheart's opt-in restore belongs to Train since 2026-12-01).
+ * (4 / 4 / 3 / 2 at Pure / Tainted / Corrupt / Fallen), never above Max Barrier. The class
+ * benefits Rest fires after that are not counted: Hero Mintyheart's restore is an opt-in card.
  *
  * Uses public player fields only (barrier, maxBarrier, statusLevel), so it works for any seat in
  * a projection.

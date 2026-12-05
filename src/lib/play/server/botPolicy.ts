@@ -210,7 +210,7 @@ function locationInteractionsFor(catalog: PlayCatalog, destination: string): Loc
 
 /**
  * The Spirit World whose reward rows grant `action` for FREE (a `gain` row). Locations are
- * SPECIALIZED: Cultivate → Fire Region, Train → Forest Region, Rest → Mountain Region, Spirit World
+ * SPECIALIZED: Cultivate → Fire Region, Rest → Forest Region, Spirit World
  * Summon → Water Region. Returns null if no location offers it free.
  */
 function destinationOfferingAction(
@@ -422,12 +422,12 @@ function chooseBuildDestination(
 		const d = legalDest(destinationOfferingAction(catalog, 'cultivate'));
 		if (d) return d;
 	}
-	// 3. Train to build dice (Fighter: the Forest Region), then Rest to restore barrier (the Mountain
-	//    Region) — but only up to COMBAT-READY (toughest monster damage + 1), not to a bloated max
+	// 3. Rest to build dice (Fighter) and to restore barrier (both on the one Rest, the Forest
+	//    Region, since 2026-12-05) — the barrier only up to COMBAT-READY (toughest monster damage + 1), not to a bloated max
 	//    barrier: restoring barrier past what survives the next hit just burns rounds (a max-barrier-10
 	//    build otherwise spends ~3 rounds topping 7→10 for nothing).
 	if (profile.restForDice && hasTrainPayoff(player, profile)) {
-		const d = legalDest(destinationOfferingAction(catalog, 'train'));
+		const d = legalDest(destinationOfferingAction(catalog, 'rest'));
 		if (d) return d;
 	}
 	if (profile.restForDice && hasRestPayoff(player, profile, maxLadderDamage(catalog) + 1)) {
@@ -690,7 +690,7 @@ export interface BotProfile {
 	 *  committing to a boss rung (vs coin-flipping it). Default 0.95. */
 	bossDamageFactor?: number;
 	/**
-	 * Spread Spirit-World visits across the four locations (pick a RANDOM legal one) instead of
+	 * Spread Spirit-World visits across the three locations (pick a RANDOM legal one) instead of
 	 * always taking the first legal location. Pure heuristic bots otherwise all cluster on the
 	 * same first-legal Spirit World, which makes co-location (and thus a hunter's PvP) trivially
 	 * frequent. This flag is the robustness counterfactual: when targets spread out, how often can
@@ -1407,7 +1407,7 @@ function awakenedCultivators(player: BotPlayer): number {
 }
 
 /** Soft caps for a balanced tableau. Fighters are stacked HIGH then released (dice persist), because
- *  the onTrain dice payoff is SUPER-LINEAR (counts 2/3/4/5 → +1/+2/+5/+10 dice): at 2 Fighters a Rest
+ *  the onRest dice payoff is SUPER-LINEAR (counts 2/3/4/5 → +1/+2/+5/+10 dice): at 2 Fighters a Rest
  *  adds just 1 die → a ~9-Rest grind to fill the 10-cap (the dominant slow-game waste); at 4 it adds
  *  5 (2 Rests) and at 5 it fills the whole cap in ONE Rest. So recruit toward the breakpoint FIRST,
  *  then cull the spent Fighters for Elementalists/Spirit Animals. */
@@ -1711,8 +1711,8 @@ function hasRestPayoff(
 	);
 }
 
-/** Train pays while the dice are below the cap and 2+ Fighters give dice on a Train, or when a
- *  wounded Hero Mintyheart at 10 Max Barrier can restore 3 on it. */
+/** The class side of a Rest (Train until 2026-12-05) pays while the dice are below the cap and 2+
+ *  Fighters give dice on it, or when a wounded Hero Mintyheart at 10 Max Barrier can restore 3. */
 function hasTrainPayoff(player: BotPlayer | undefined, profile: BotProfile): boolean {
 	if (!player) return false;
 	const counts = awakenedClassCounts(player);
@@ -2039,7 +2039,7 @@ export function planMediumPhaseActions(
 				break;
 			}
 			// Build at a SPECIALIZED Spirit World — each location offers exactly one build action
-			// (Cultivate @ Fire Region, Train @ Forest Region, Rest @ Mountain Region, Summon @ Water Region), and you visit
+			// (Cultivate @ Fire Region, Rest @ Forest Region, Summon @ Water Region), and you visit
 			// only ONE per round. Pick the action the build needs most right now.
 			const buildDest = chooseBuildDestination(working, seat, catalog, profile, rng);
 			if (buildDest) tryEmit({ type: 'lockNavigation', destination: buildDest });

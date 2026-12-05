@@ -26,7 +26,7 @@ import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCA
 import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
 import { gainBaseRune, offerRuneOfChoice, runeIdOfOrigin } from './effects/runeChoice';
 import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
-import { applyTrigger, applyCultivate, applyRest, applyTrain, awakenedClassCounts } from './effects/apply';
+import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
 import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw } from './locationInteractions';
@@ -673,8 +673,6 @@ function applyRewardGain(
 				log.push(abyssSummonLogLine(catalog));
 			} else if (gain.action === 'cultivate') {
 				applyCultivate(state, seat, log, { catalog });
-			} else if (gain.action === 'train') {
-				applyTrain(state, seat, log, { catalog });
 			} else {
 				applyRest(state, seat, log, { catalog });
 			}
@@ -3236,14 +3234,13 @@ function reduceCommand(
 			}
 
 			// Apply the gains in order. "or" gains consume the next `choices` entry.
-			// Repeated Cultivate/Rest/Train tokens in one row collapse so each action fires
+			// Repeated Cultivate/Rest tokens in one row collapse so each action fires
 			// ONCE: Cultivate resolves its pair-based rule plus onCultivate hooks; Rest
-			// restores Barrier by status once; Train fires onTrain once. Summons stay per-token
+			// restores Barrier by status and fires onRest once. Summons stay per-token
 			// (each draws separately, possibly queued).
 			let choiceCursor = 0;
 			let cultivateTokens = 0;
 			let restTokens = 0;
-			let trainTokens = 0;
 			for (const gain of interaction.gains) {
 				switch (gain.type) {
 					case 'navigationPower': {
@@ -3269,8 +3266,6 @@ function reduceCommand(
 							log.push(abyssSummonLogLine(catalog));
 						} else if (gain.action === 'cultivate') {
 							cultivateTokens += 1;
-						} else if (gain.action === 'train') {
-							trainTokens += 1;
 						} else {
 							restTokens += 1;
 						}
@@ -3338,17 +3333,14 @@ function reduceCommand(
 				}
 			}
 
-			// Collapse repeated Cultivate, Rest and Train into one action fire each. Cultivate's
-			// pair-based rune/restore rule resolves once; Rest restores Barrier by status and
-			// fires onRest (Wolf Rider); Train fires the onTrain abilities (Fighter, Hero Mintyheart).
+			// Collapse repeated Cultivate and Rest into one action fire each. Cultivate's
+			// pair-based rune/restore rule resolves once; Rest restores Barrier by status, then
+			// fires onRest (Fighter, Hero Mintyheart, Wolf Rider).
 			if (cultivateTokens > 0) {
 				applyCultivate(state, active.seatColor, log, { catalog });
 			}
 			if (restTokens > 0) {
 				applyRest(state, active.seatColor, log, { catalog });
-			}
-			if (trainTokens > 0) {
-				applyTrain(state, active.seatColor, log, { catalog });
 			}
 
 			// A trade just happened — fire the location-interaction hook carrying what
@@ -3895,8 +3887,10 @@ const navigationPowerHooks = {
 		resetCombatFlags(p);
 		return takeDamage(p, amount, { state, seat }, log, catalog).barrierLost;
 	},
+	// Dormant Powers that say "Train" (Twin Rhythm, the Fire Region Train twice): Train merged
+	// into Rest on 2026-12-05, so their Train is a Rest.
 	train(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
-		applyTrain(state, seat, [], { catalog });
+		applyRest(state, seat, [], { catalog });
 	},
 	cultivate(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
 		applyCultivate(state, seat, [], { catalog });

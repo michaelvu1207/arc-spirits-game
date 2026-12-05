@@ -303,7 +303,8 @@ const BARRIER = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const SORCERER = 'c9b3225f-c8a9-4aa8-8e43-56c39cf68974';
 const STRATEGIST = '88facdb6-3374-4891-af8a-fca2e81b79ef';
 
-const LOC = 'Mountain Region';
+// The Forest Region (the Mountain Region until it left the map on 2026-12-05): one action, Rest.
+const LOC = 'Forest Region';
 const LOC_CATALOG: PlayCatalog = {
 	...CATALOG,
 	locations: [
@@ -351,7 +352,7 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 }
 
 describe('computeAffordances — location interactions (§5.2)', () => {
-	test('the Mountain Region has no Power trade: only Rest, which costs nothing', () => {
+	test('the Forest Region has no Power trade: only Rest, which costs nothing', () => {
 		// Powers are out of the game since 2026-12-05: the replace-a-Power trade is gone, so held
 		// runes and a held Power open no paid row here.
 		const state = locationState([
@@ -390,9 +391,9 @@ describe('computeAffordances — location interactions (§5.2)', () => {
   const rows=computeAffordances(funded,'Red',LOC_CATALOG).locationInteractions!;
   expect(rows.every(r=>r.affordable && r.repeatable && r.usesRemaining >= 1)).toBe(true);
  });
- test('removed Mountain Barrier rewards do not leave a third affordance', () => {
+ test('removed Barrier rewards do not leave a third affordance', () => {
   const rows=computeAffordances(locationState([]),'Red',LOC_CATALOG).locationInteractions!;
-  // Only Rest is left at the Mountain (2026-12-05); the catalog's extra rows do not leak in.
+  // Only Rest is left at the Forest (2026-12-05); the catalog's extra rows do not leak in.
   expect(rows.map(r=>r.rowIndex)).toEqual([0]);
   expect(rows.every(r=>!r.noEffectNow)).toBe(true);
  });
@@ -403,7 +404,7 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 				{ slotIndex: 1, id: 'mi', name: 'Rune Smith', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
 			]
 		});
-		// The Mountain has no trade row any more (2026-12-05); the Fire Region's row 1 is an augment trade.
+		// The Forest has no trade row (2026-12-05); the Fire Region's row 1 is an augment trade.
 		state.players.Red!.navigationDestination = 'Fire Region';
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
 			(r) => r.rowIndex === 1
@@ -652,10 +653,10 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const red = state.players.Red!;
 		const blue = state.players.Blue!;
 		red.statusLevel = 3; // Fallen ⇒ Evil
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.encounterVote = null;
 		blue.statusLevel = 0;
-		blue.navigationDestination = 'Mountain Region';
+		blue.navigationDestination = 'Fire Region';
 		expect(computeAffordances(state, 'Red', CATALOG).encounter).toEqual({
 			eligibleTargets: ['Blue'],
 			votesPending: ['Red']
@@ -668,7 +669,7 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const state = inPhase(4, 'location');
 		const red = state.players.Red!;
 		const blue = state.players.Blue!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.actionsUsedThisRound = [];
 	red.pendingPowerDrafts = [];
 	red.powerInventory = ['thorn-ward'];
@@ -677,7 +678,7 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 			{ slotIndex: 1, id: 'inf', name: 'Infil', cost: 2, classes: { 'Mountain Goat': 1 }, origins: {}, isFaceDown: false }
 		];
 		red.attackDice = [{ instanceId: 'r1', tier: 'basic' }];
-		blue.navigationDestination = 'Mountain Region';
+		blue.navigationDestination = 'Fire Region';
 		blue.attackDice = [
 			{ instanceId: 'b1', tier: 'enchanted' },
 			{ instanceId: 'b2', tier: 'exalted' }
@@ -691,10 +692,10 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const red = state.players.Red!;
 		clearWork(state, 'Red');
 		red.statusLevel = 3;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.encounterVote = null;
 		state.players.Blue!.statusLevel = 0;
-		state.players.Blue!.navigationDestination = 'Mountain Region';
+		state.players.Blue!.navigationDestination = 'Fire Region';
 		// An encounter opportunity exists, but the seat has NO resolution work.
 		expect(computeAffordances(state, 'Red', CATALOG).encounter).toBeDefined();
 		expect(seatHasResolutionWork(state, 'Red')).toBe(false);
@@ -782,7 +783,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 		const state = startedGame();
 		state.phase = 'location';
 		const red = state.players.Red!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.handDraws = [{ guid: 'g1', id: 's-1' }, { guid: 'g2', id: 's-2' }] as never;
 		const spawns = collect(state, 'Red').filter(
 			(c): c is Extract<GameCommand, { type: 'spawnHandSpirit' }> => c.type === 'spawnHandSpirit'
@@ -809,7 +810,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 		const state = startedGame();
 		state.phase = 'location';
 		const red = state.players.Red!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.spirits = [
 			{
 				slotIndex: 1,
@@ -825,7 +826,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 			{ instanceId: 'r1', tier: 'basic' },
 			{ instanceId: 'r2', tier: 'enchanted' }
 		];
-		state.players.Blue!.navigationDestination = 'Mountain Region';
+		state.players.Blue!.navigationDestination = 'Fire Region';
 		state.players.Blue!.attackDice = [
 			{ instanceId: 'b1', tier: 'basic' },
 			{ instanceId: 'b2', tier: 'exalted' }

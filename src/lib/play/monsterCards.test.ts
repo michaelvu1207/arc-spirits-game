@@ -195,7 +195,7 @@ describe('drawMonsterCards', () => {
 		const nav = started();
 		expect(rejectCode(nav, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('wrong_phase');
 
-		const elsewhere = toLocation(started(), 'Mountain Region', 'Arcane Abyss');
+		const elsewhere = toLocation(started(), 'Forest Region', 'Arcane Abyss');
 		expect(rejectCode(elsewhere, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('not_in_abyss');
 		// Blue, who is at the Abyss, may draw.
 		expect(seat(run(elsewhere, BLUE, { type: 'drawMonsterCards', difficulty: 1 }), 'Blue').pendingMonsterDraw?.cards).toHaveLength(1);
@@ -248,7 +248,7 @@ describe('drawMonsterCards', () => {
 		s = run(s, RED, { type: 'keepMonsterCard', index: 0 });
 		expect(rejectCode(s, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('monster_draw_used');
 
-		s = toLocation(finishRound(s), 'Arcane Abyss', 'Mountain Region');
+		s = toLocation(finishRound(s), 'Arcane Abyss', 'Forest Region');
 		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 1 });
 		expect(seat(s, 'Red').pendingMonsterDraw?.cards).toHaveLength(1);
 	});
@@ -285,10 +285,10 @@ describe('keepMonsterCard', () => {
 	});
 
 	test('the hand holds 1 card: with a held card the revealed card can only replace it', () => {
-		let s = toLocation(started(), 'Arcane Abyss', 'Mountain Region');
+		let s = toLocation(started(), 'Arcane Abyss', 'Forest Region');
 		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 1 });
 		s = run(s, RED, { type: 'keepMonsterCard', index: 0 });
-		s = toLocation(finishRound(s), 'Arcane Abyss', 'Mountain Region');
+		s = toLocation(finishRound(s), 'Arcane Abyss', 'Forest Region');
 		expect(hand(s, 'Red')).toHaveLength(1);
 		// A full hand may still draw, but the card only goes in the hand in place of the held one.
 		s = run(s, RED, { type: 'drawMonsterCards', difficulty: 2 });
@@ -355,7 +355,7 @@ describe('startCombat: fight a monster card from your hand', () => {
 		expect(dealt).toBeGreaterThan(0);
 		expect(hand(s, 'Red')[0].hp).toBe(Math.min(drawn.maxHp, drawn.maxHp - 6 - dealt + 5));
 		// A Difficulty 1 or 2 card has no such ability.
-		s = toLocation(finishRound(s), 'Arcane Abyss', 'Mountain Region');
+		s = toLocation(finishRound(s), 'Arcane Abyss', 'Forest Region');
 		s.players.Red!.monsterHand = [];
 		s = drawMonsterViaCommands(s, RED, CATALOG, { difficulty: 2 });
 		expect(hand(s, 'Red')[0].restoreAfterCombat).toBeUndefined();
@@ -447,7 +447,7 @@ describe('startCombat: fight a monster card from your hand', () => {
 	test('a card in the hand can only be fought at the Abyss', () => {
 		let s = toLocation(started());
 		s = drawMonsterViaCommands(s, RED, CATALOG);
-		s = toLocation(finishRound(s), 'Mountain Region', 'Arcane Abyss');
+		s = toLocation(finishRound(s), 'Forest Region', 'Arcane Abyss');
 		expect(hand(s, 'Red')).toHaveLength(1); // the hand carries across rounds
 		expect(rejectWithLegality(s, RED, { type: 'startCombat', handIndex: 0 })).toEqual({ code: 'not_in_abyss', legal: false });
 	});
@@ -521,7 +521,7 @@ describe('monster cards across the round boundary', () => {
 		expect(hand(s, 'Blue').map((c) => c.id)).toEqual(['second']);
 
 		// Next round Blue defeats it: now every deck and every hand is empty.
-		s = toLocation(s, 'Mountain Region', 'Arcane Abyss', two);
+		s = toLocation(s, 'Forest Region', 'Arcane Abyss', two);
 		s.players.Blue!.attackDice = arcaneDice(12); // ≥ 12 damage kills the 9-Barrier card
 		s = run(s, BLUE, { type: 'startCombat', handIndex: 0 }, two);
 		expect(hand(s, 'Blue')).toEqual([]);

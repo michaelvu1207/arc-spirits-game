@@ -85,7 +85,8 @@ describe('meaningFor', () => {
 	test('classifies action / heal / wildcard / origin / special icons', () => {
 		expect(meaningFor(SUMMON)).toMatchObject({ kind: 'action', action: 'spiritWorldSummon' });
 		expect(meaningFor(ABYSS)).toMatchObject({ kind: 'action', action: 'abyssSummon' });
-		expect(meaningFor(TRAIN)).toMatchObject({ kind: 'action', action: 'train' });
+		// The retired Train icon (2026-12-01 to 2026-12-05) reads as Rest in old rows.
+		expect(meaningFor(TRAIN)).toMatchObject({ kind: 'action', action: 'rest' });
 		expect(meaningFor('rest')).toMatchObject({ kind: 'action', action: 'rest' });
 		expect(meaningFor(CULTIVATE)).toMatchObject({ kind: 'action', action: 'cultivate' });
 		expect(meaningFor(BARRIER)).toMatchObject({ kind: 'restoreBarrier' });
@@ -200,12 +201,12 @@ describe('buildLocationInteractions — live map', () => {
 		expect(interactions[2].gains[0]).toMatchObject({ type: 'rune', rune: { name: 'Firecracker' } });
 	});
 
-	test('Forest Region: max-barrier trade, forest trade, and free Train', () => {
+	test('Forest Region (old live rows): max-barrier trade, forest trade, and free Rest (old Train icon)', () => {
 		const interactions = buildLocationInteractions(FLORAL_PATCH_ROWS);
 		expect(interactions).toHaveLength(3);
 		expect(interactions[0].gains).toEqual([{ type: 'gainMaxBarrier', amount: 1 }]);
 		expect(interactions[1].gains[0]).toMatchObject({ type: 'rune', rune: { name: 'Flower' } });
-		expect(interactions[2].gains).toEqual([{ type: 'action', action: 'train' }]);
+		expect(interactions[2].gains).toEqual([{ type: 'action', action: 'rest' }]);
 	});
 
 	test('text rows and fully-unresolvable rows are skipped', () => {

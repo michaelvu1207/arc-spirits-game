@@ -2180,14 +2180,14 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	});
 
 	// Wolf Rider (3 December 2026): "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3
-	// attack dice." Rest is the Mountain Region action (row 0); arriving there does nothing any more.
-	const restAtMountain = (setup: (p: NonNullable<PublicGameState['players']['Red']>) => void) => {
+	// attack dice." Rest is the Forest Region action (row 0; the Mountain Region's until 2026-12-05).
+	const restAtForest = (setup: (p: NonNullable<PublicGameState['players']['Red']>) => void) => {
 		const state = started();
 		const p = state.players.Red!;
 		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 })];
 		p.pendingDecisions = [];
 		setup(p);
-		const at = locationPhase(state, 'Mountain Region');
+		const at = locationPhase(state, 'Forest Region');
 		const arrived = at.players.Red!.pendingDecisions.map((d) => d.kind);
 		const rested = applyGameCommand(at, red, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }, CATALOG);
 		if (!rested.ok) throw new Error(rested.error.message);
@@ -2195,8 +2195,8 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	};
 	const riderCards = (p: NonNullable<PublicGameState['players']['Red']>) => p.pendingDecisions.filter((d) => d.kind === 'riderRest');
 
-	test('Wolf Rider: arriving at the Mountain Region gives no card; Resting there gives one (Ram adds none)', () => {
-		const { arrived, p, state } = restAtMountain((q) => {
+	test('Wolf Rider: arriving at the Forest Region gives no card; Resting there gives one (Ram adds none)', () => {
+		const { arrived, p, state } = restAtForest((q) => {
 			q.spirits = [classSpirit(1, { 'Wolf Rider': 1 }), classSpirit(2, { 'Mountain Goat': 1 })];
 			q.barrier = 1;
 		});
@@ -2213,7 +2213,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 
 	test('Wolf Rider: an unanswered Rest card resolves to the engine default at Benefits', () => {
 		// Dice that can go up: the default is the upgrade (the 3 weakest, one step each).
-		const upgrade = restAtMountain((q) => {
+		const upgrade = restAtForest((q) => {
 			q.attackDice = [
 				{ instanceId: 'a', tier: 'exalted' },
 				{ instanceId: 'b', tier: 'basic' },
@@ -2229,7 +2229,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(after.attackDice.map((d) => d.tier)).toEqual(['exalted', 'enchanted', 'exalted', 'enchanted', 'enchanted']);
 		expect((after.unplacedAugments ?? []).length).toBe(augmentsBefore);
 		// No die can go up: the default is the Spirit Augment.
-		const augment = restAtMountain((q) => {
+		const augment = restAtForest((q) => {
 			q.attackDice = [{ instanceId: 'x', tier: 'arcane' }];
 		});
 		const before = (augment.p.unplacedAugments ?? []).length;
@@ -2241,7 +2241,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	});
 
 	test('Wolf Rider: an answered card applies once and leaves nothing to expire', () => {
-		const { state, p } = restAtMountain((q) => {
+		const { state, p } = restAtForest((q) => {
 			q.attackDice = [{ instanceId: 'b', tier: 'basic' }];
 		});
 		const card = riderCards(p)[0];

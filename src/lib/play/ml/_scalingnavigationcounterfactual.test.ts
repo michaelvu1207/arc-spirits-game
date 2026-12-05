@@ -68,11 +68,11 @@ const ROLLOUT_FULL_LOOKAHEAD_DEPTH = 2;
 const ROLLOUT_FULL_LOOKAHEAD_BEAM = 8;
 const ROLLOUT_FULL_LOOKAHEAD_ROOT_BEAM = 24;
 const ROLLOUT_FULL_TARGET_TEMPERATURE = 0.25;
-const BUILD_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region', 'Mountain Region', 'Water Region'];
-const SCALING_OPTION_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Mountain Region', 'Fire Region'];
+const BUILD_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region', 'Water Region'];
+const SCALING_OPTION_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Fire Region'];
 const RESTORE_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region'];
-const CLOSER_DAMAGE_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Mountain Region', 'Fire Region'];
-const CLOSER_MAX_BARRIER_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Fire Region', 'Mountain Region'];
+const CLOSER_DAMAGE_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Fire Region'];
+const CLOSER_MAX_BARRIER_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Fire Region'];
 const CLOSER_RESTORE_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region'];
 const FARM_ACTION_TYPES = new Set<GameCommand['type']>([
 	'startCombat',
@@ -551,7 +551,7 @@ function navigationRootDestinations(
 			firepowerProb < 0.5
 		);
 		return damageDeficit
-			? ['Mountain Region', 'Water Region', 'Fire Region']
+			? ['Water Region', 'Fire Region']
 			: ['Forest Region', 'Fire Region'];
 	}
 	return undefined;

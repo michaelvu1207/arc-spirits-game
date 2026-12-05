@@ -6,7 +6,7 @@
 // - mat_items (runes and relics): the rows of the frozen ml/catalog.json, with the names from
 //   the local runes.json / relics.json. A rune or relic that is only in the local JSON is added.
 // - reward_row_assignments: only the Arcane Abyss row (the Abyss summon), from
-//   ml/catalog.json. The four regions get their rows from code (regionRewardRows).
+//   ml/catalog.json. The three regions get their rows from code (regionRewardRows).
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

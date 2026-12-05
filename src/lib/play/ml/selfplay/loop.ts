@@ -557,15 +557,14 @@ export function playPlannerSelfPlayGame(
 		opts.goodTargetActionDisciplineBySeat?.[seat] ?? opts.goodTargetActionDiscipline ?? false;
 	const navigationPolicyGate = opts.navigationPolicyGate ?? 'all';
 	const scalingNavigationPolicyGate = opts.scalingNavigationPolicyGate ?? 'route-option-scaling';
+	// The Mountain Region left the map on 2026-12-05; it was dropped from these route filters.
 	const buildOptionDestinations: NavigationDestination[] = [
 		'Fire Region',
 		'Forest Region',
-		'Mountain Region',
 		'Water Region'
 	];
 	const scalingOptionDestinations: NavigationDestination[] = [
 		'Water Region',
-		'Mountain Region',
 		'Fire Region'
 	];
 	const restoreOptionDestinations: NavigationDestination[] = ['Fire Region', 'Forest Region'];
@@ -576,32 +575,27 @@ export function playPlannerSelfPlayGame(
 	];
 	const closerDamageDestinations: NavigationDestination[] = [
 		'Water Region',
-		'Mountain Region',
 		'Fire Region'
 	];
 	const closerMaxBarrierDestinations: NavigationDestination[] = [
 		'Forest Region',
-		'Fire Region',
-		'Mountain Region'
+		'Fire Region'
 	];
 	const closerRestoreDestinations: NavigationDestination[] = ['Fire Region', 'Forest Region'];
 	const survivalRebuildDestinations: NavigationDestination[] = [
 		'Forest Region',
 		'Fire Region',
-		'Mountain Region',
 		'Water Region'
 	];
 	const survivalDamageDestinations: NavigationDestination[] = [
-		'Mountain Region',
 		'Water Region',
 		'Fire Region'
 	];
 	const survivalRestoreDestinations: NavigationDestination[] = ['Forest Region', 'Fire Region'];
-	const pureDamageBuildDestinations: NavigationDestination[] = ['Water Region', 'Mountain Region'];
+	const pureDamageBuildDestinations: NavigationDestination[] = ['Water Region'];
 	const pureEconomyBuildDestinations: NavigationDestination[] = [
 		'Fire Region',
-		'Water Region',
-		'Mountain Region'
+		'Water Region'
 	];
 	const fallenHuntMemory: Record<
 		string,

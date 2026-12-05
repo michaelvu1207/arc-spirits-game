@@ -90,7 +90,7 @@ describe('herderArcaneAugments: each Arcane spirit may hold 2 Spirit Augments', 
 
 describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment (since 3 December 2026: "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice.")', () => {
 	const rest = (attackDice: PrivatePlayerState['attackDice'] = []) => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Mountain Region' as never, attackDice });
+		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Forest Region', attackDice });
 		applyRest(makeState(p), 'Red', [], { catalog: frozen });
 		return { p, card: p.pendingDecisions.find((d) => d.kind === 'riderRest')! };
 	};
@@ -217,9 +217,9 @@ describe('Eagle Keeper (Eagle Keeper): "When you navigate to a region, gain 1 ru
 		return { runes: p.mats.filter((m) => m.hasRune).map((m) => m.name), log };
 	};
 
-	it('a rune of the region it navigates to: Forest, Mountain, Water, Fire', () => {
+	it('a rune of the region it navigates to: Forest, Water, Fire (the Mountain Region left the map on 2026-12-05)', () => {
 		expect(navigate('Forest Region').runes).toEqual(['Forest Rune']);
-		expect(navigate('Mountain Region').runes).toEqual(['Mountain Rune']);
+		expect(navigate('Mountain Region').runes).toEqual([]);
 		expect(navigate('Water Region').runes).toEqual(['Water Rune']);
 		expect(navigate('Fire Region').runes).toEqual(['Fire Rune']);
 		expect(navigate('Fire Region').log).toEqual(['Eagle Keeper: navigated to the Fire Region — gained 1 Fire Rune.']);

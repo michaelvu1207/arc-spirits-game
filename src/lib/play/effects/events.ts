@@ -29,10 +29,8 @@ export type GameEvent =
 	| 'onSpiritDiscard'
 	/** The Cultivate action (Cultivator, Arcane Alchemist, Captain). */
 	| 'onCultivate'
-	/** The Train action (Forest Region; it was called Rest until 2026-12-01): Fighter, Hero
-	 *  Mintyheart. */
-	| 'onTrain'
-	/** The Rest action (Mountain Region): Wolf Rider (since 2026-12-03). */
+	/** The Rest action (Forest Region): Fighter, Hero Mintyheart, Wolf Rider. (Train, its own
+	 *  event `onTrain` from 2026-12-01, merged back into Rest on 2026-12-05.) */
 	| 'onRest'
 	/**
 	 * A location interaction — e.g. a rune/relic trade (Mage).
@@ -76,7 +74,6 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onSpiritSummon',
 	'onSpiritDiscard',
 	'onCultivate',
-	'onTrain',
 	'onRest',
 	'onLocationInteraction',
 	'inCombat',

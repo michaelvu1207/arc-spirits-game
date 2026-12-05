@@ -23,7 +23,7 @@ import {
 	MAX_ROUNDS,
 	MAX_SPIRITS,
 	RUNE_CARRY_LIMIT,
-	ALL_DESTINATIONS,
+	ML_DESTINATION_SLOTS,
 	isEvilAlignment,
 	type GameCommand,
 	type MonsterState,
@@ -441,10 +441,11 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	// ordinary market row). This mirrors the lockNavigation destination one-hot in encodeAction.
 	// Append-only per the header rule.
 	const myDest = me?.navigationDestination ?? null;
+	// Frozen five slots (ML_DESTINATION_SLOTS): the retired Mountain Region slot stays, always 0.
 	const myDestIdx = myDest
-		? ALL_DESTINATIONS.indexOf(myDest as (typeof ALL_DESTINATIONS)[number])
+		? ML_DESTINATION_SLOTS.indexOf(myDest as (typeof ML_DESTINATION_SLOTS)[number])
 		: -1;
-	for (let i = 0; i < 5; i++) f.push(myDestIdx === i ? 1 : 0); // destination one-hot across ALL_DESTINATIONS
+	for (let i = 0; i < 5; i++) f.push(myDestIdx === i ? 1 : 0); // destination one-hot across ML_DESTINATION_SLOTS
 	f.push(myDest === 'Arcane Abyss' ? 1 : 0); // at-Abyss flag (mirrors lockNavigation encoding)
 
 	// ── Full engine-cycle state (obs v1.3). The previous compact block represented only
@@ -678,9 +679,7 @@ function appendMonsterRewardSemantics(
 					spiritWorldSummon: 1,
 					abyssSummon: 2,
 					cultivate: 3,
-					rest: 4,
-					// Train shares Rest's feature slot (the encoder's width stays the same).
-					train: 4
+					rest: 4
 				}[effect.action];
 				x[slot] += countScale;
 				break;
@@ -907,8 +906,9 @@ export function encodeAction(
 
 	switch (cmd.type) {
 		case 'lockNavigation': {
-			// Destination one-hot across the 5 destinations (slots p..p+4) + threat/colocation.
-			const di = ALL_DESTINATIONS.indexOf(cmd.destination as (typeof ALL_DESTINATIONS)[number]);
+			// Destination one-hot across the 5 frozen destination slots (p..p+4; the retired
+			// Mountain Region slot p+1 is never legal, so always 0) + threat/colocation.
+			const di = ML_DESTINATION_SLOTS.indexOf(cmd.destination as (typeof ML_DESTINATION_SLOTS)[number]);
 			if (di >= 0 && di < 5) f[p + di] = 1;
 			const isAbyss = cmd.destination === 'Arcane Abyss';
 			f[p + 5] = isAbyss ? 1 : 0;
@@ -918,7 +918,7 @@ export function encodeAction(
 			// How crowded the destination already is (other seats whose secret choice we can't
 			// see pre-reveal → 0; post-reveal occupancy if available).
 			const occ =
-				state.locationOccupancy?.[cmd.destination as (typeof ALL_DESTINATIONS)[number]] ?? [];
+				state.locationOccupancy?.[cmd.destination] ?? [];
 			f[p + 7] = clamp01(occ.length / SEAT_COLORS.length);
 			break;
 		}

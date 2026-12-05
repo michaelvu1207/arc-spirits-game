@@ -4,11 +4,12 @@ import type { ClassAbility } from './types';
 // Falconer (Eagle Keeper) — "When you navigate to a region, gain 1 rune of that region."
 // (Michael, 2026-11-30: "For eagle keeper, have it such that when they navigate to any region,
 // gain a rune of that location's type. (excluding the arcane abyss), it should cost 3 runes.")
-//  - A region is the Forest, Mountain, Water or Fire Region; the Arcane Abyss gives nothing.
+//  - A region is the Forest, Water or Fire Region (the Mountain Region left the map on
+//    2026-12-05); the Arcane Abyss gives nothing.
 //  - The rune is given at Navigation Reveal, for the destination the owner revealed.
 // Until 2026-11-30 the class doubled the rewards of one monster kill and was then discarded; that
 // is gone.
-export const FALCONER_REGIONS = ['Forest Region', 'Mountain Region', 'Water Region', 'Fire Region'];
+export const FALCONER_REGIONS = ['Forest Region', 'Water Region', 'Fire Region'];
 
 export const ability: ClassAbility[] = [
 	{

@@ -248,7 +248,6 @@ export function historyLabel(
 			const action = interaction?.gains.find((gain) => gain.type === 'action');
 			if (action?.type === 'action') {
 				if (action.action === 'rest') return 'Rested';
-				if (action.action === 'train') return 'Trained';
 				if (action.action === 'cultivate') return 'Cultivated';
 				if (action.action === 'spiritWorldSummon') return 'Began a Spirit World Summon';
 				if (action.action === 'abyssSummon') return 'Began an Arcane Abyss Summon';

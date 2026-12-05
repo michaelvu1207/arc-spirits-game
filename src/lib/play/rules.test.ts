@@ -67,7 +67,7 @@ describe('rules.ts', () => {
 	});
 
 	it('an Evil player may attack at every location, the Arcane Abyss too; a game is won at 30', () => {
-		expect(['Mountain Region', 'Fire Region', 'Arcane Abyss'].map(pvpAllowedAt)).toEqual([true, true, true]);
+		expect(['Forest Region', 'Fire Region', 'Arcane Abyss'].map(pvpAllowedAt)).toEqual([true, true, true]);
 		expect([null, undefined, ''].map(pvpAllowedAt)).toEqual([false, false, false]);
 		expect(VP_TO_WIN).toBe(30);
 	});
@@ -277,10 +277,10 @@ const PVP_CATALOG: PlayCatalog = {
 };
 const arcaneDice = (n: number) => Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
 
-/** Red (Fallen) attacks Blue and Orange (Good) in Mountain Region; `setup` shapes the sides. */
+/** Red (Fallen) attacks Blue and Orange (Good) in Fire Region; `setup` shapes the sides. */
 function pvpExchange(
 	setup: (s: PublicGameState) => void,
-	destination = 'Mountain Region',
+	destination = 'Fire Region',
 	attack = true
 ): PublicGameState {
 	const ok = (state: PublicGameState, actor: object, command: object) => {

@@ -675,9 +675,11 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 			break;
 		}
 		case 'Forest Region': {
-			// Train: the Beast plan has no Fighter dice, so a Train adds nothing to its board.
+			// Rest: restores Barrier by status. Its class benefits (Fighter dice) add nothing to the
+			// Beast plan's board. (Train and Rest merged here on 2026-12-05.)
 			if (power === 'forest-bounty-2' && s.spirits.some((sp) => !sp.faceDown))
 				st.flat += POWER.bountyAugments * r.beastDamage;
+			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
@@ -692,19 +694,6 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 		}
 		case 'Fire Region': {
 			applyCultivate(st, r);
-			value = after(s, st, r, depth);
-			break;
-		}
-		case 'Mountain Region': {
-			if (power === 'mountain-bastion-2') {
-				const over = Math.max(0, st.maxBarrier + POWER.bastionMaxBarrier - r.maxBarrierCap);
-				st.maxBarrier = Math.min(r.maxBarrierCap, st.maxBarrier + POWER.bastionMaxBarrier);
-				st.barrier = st.maxBarrier;
-				st.vp += over;
-			}
-			if (power === 'mountains-wealth') st.runes += POWER.wealthRunes;
-			// Rest: restores Barrier by status.
-			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
@@ -958,10 +947,8 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 }
 
 function scoreLocationRow(s: BeastSituation, label: string): { score: number; why: string } | null {
-	if (/Rest\b/.test(label))
-		return s.me.barrier < s.me.maxBarrier ? { score: 50, why: 'rest' } : null;
-	// Train is free; it pays only with 2+ Fighters (dice), and never hurts.
-	if (/Train\b/.test(label)) return { score: 50, why: 'train' };
+	// Rest is free: it restores Barrier and fires the class benefits (Fighter dice), never hurts.
+	if (/Rest\b/.test(label)) return { score: 50, why: 'rest' };
 	if (/Spirit World Summon/.test(label)) return { score: 50, why: 'summon' };
 	if (/Cultivate/.test(label)) return { score: 50, why: 'cultivate' };
 	const augment = /gain (.+?) Spirit Augment/.exec(label)?.[1];

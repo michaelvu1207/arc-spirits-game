@@ -212,7 +212,7 @@ const PVP_CATALOG: PlayCatalog = {
 };
 const arcaneDice = (n: number) => Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
 
-/** Red (Fallen) attacks Blue and Orange (Good) in Mountain Region; `setup` shapes the sides. */
+/** Red (Fallen) attacks Blue and Orange (Good) in Fire Region; `setup` shapes the sides. */
 function pvpExchange(setup: (s: PublicGameState) => void, catalog: PlayCatalog = PVP_CATALOG): PublicGameState {
 	const ok = (state: PublicGameState, actor: object, command: object) => {
 		const r = applyGameCommand(state, actor as never, command as never, catalog);
@@ -228,7 +228,7 @@ function pvpExchange(setup: (s: PublicGameState) => void, catalog: PlayCatalog =
 	state = ok(state, ACTORS.Orange, { type: 'selectGuardian', guardianName: 'Orro' });
 	state = ok(state, ACTORS.Red, { type: 'startGame', seed: 99 });
 	for (const seat of ['Red', 'Blue', 'Orange'] as const)
-		state = ok(state, ACTORS[seat], { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = ok(state, ACTORS[seat], { type: 'lockNavigation', destination: 'Fire Region' });
 	for (const seat of state.activeSeats) {
 		const p = state.players[seat]!;
 		p.spirits = [];

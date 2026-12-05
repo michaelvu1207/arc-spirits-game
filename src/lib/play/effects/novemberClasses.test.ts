@@ -426,7 +426,7 @@ describe('Jungle Girl — "Once a round, when you defeat a monster, you have 1 e
 	});
 	it('the old rule is gone: a gain of attack dice adds no Exalted die', () => {
 		const player = makePlayer({ spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { Fighter: 3 })] });
-		applyTrigger(makeState(player), 'Red', 'onTrain', []);
+		applyTrigger(makeState(player), 'Red', 'onRest', []);
 		// Fighter ×3 → 2 basic.
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
 	});

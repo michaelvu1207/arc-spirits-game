@@ -249,7 +249,7 @@ describe('bot policy — full simultaneous round loop', () => {
 		const locked = applyGameCommand(
 			state,
 			botActorFor(state, seat),
-			{ type: 'lockNavigation', destination: 'Mountain Region' },
+			{ type: 'lockNavigation', destination: 'Fire Region' },
 			CATALOG
 		);
 		expect(locked.ok).toBe(true);

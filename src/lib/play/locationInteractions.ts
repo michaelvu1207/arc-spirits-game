@@ -5,7 +5,7 @@ import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows
 /**
  * Location interactions — derived from each Spirit World location's DB reward
  * rows (`game_locations.reward_rows`). A location's available actions ARE its
- * reward rows: there are no generic Summon/Cultivate/Rest/Train buttons. Each row is
+ * reward rows: there are no generic Summon/Cultivate/Rest buttons. Each row is
  * one interaction:
  *   • gain  → resolve for free, receiving the listed icons.
  *   • trade → pay the cost icons (runes) to receive the gain icons.
@@ -27,7 +27,7 @@ import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows
 import type { GameLocationRewardRow, RewardIconToken, MatSlotSnapshot } from '$lib/types';
 import type { DiceTier } from './types';
 
-export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest' | 'train';
+export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest';
 
 /** Whether a location action is the Arcane Abyss Summon (it and a fight each use a battle action). */
 export const isAbyssSummonRow = (interaction: { gains: { type: string; action?: string }[] }): boolean =>
@@ -172,10 +172,11 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	[SUMMON_ICON]: { kind: 'action', action: 'spiritWorldSummon', label: 'Spirit World Summon' },
 	[ABYSS_SUMMON_ICON]: { kind: 'action', action: 'abyssSummon', label: 'Arcane Abyss Summon' },
 	[CULTIVATE_ICON]: { kind: 'action', action: 'cultivate', label: 'Cultivate' },
-	// Train (Forest Region; the old Rest icon row): fires the "When you Train" class benefits.
-	// Rest (Mountain Region; an app-defined token): restores Barrier by status, then "When you Rest" (Wolf Rider).
+	// Rest (Forest Region; an app-defined token): restores Barrier by status, then "When you Rest"
+	// (Fighter, Hero Mintyheart, Wolf Rider). The retired Train icon (Forest, 2026-12-01 to
+	// 2026-12-05; the old Rest icon row) still met in old data resolves to Rest.
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
-	[TRAIN_ICON]: { kind: 'action', action: 'train', label: 'Train' },
+	[TRAIN_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
 
 	// The Avatar Barrier token adds one potential token (maximum barrier) without
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.

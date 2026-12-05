@@ -56,10 +56,10 @@ function abyssSummonAtAbyss(catalog: PlayCatalog): boolean {
 	return interactionsAt(catalog, 'Arcane Abyss').some((i) => i.gains.some((g) => g.type === 'action' && g.action === 'abyssSummon'));
 }
 
-/** Classes whose printed text has a Train effect ("When you Train"), from the catalog. */
-export function trainClasses(catalog: PlayCatalog): string[] {
+/** Classes whose printed text has a Rest effect ("When you Rest"), from the catalog. */
+export function restClasses(catalog: PlayCatalog): string[] {
 	return catalog.classes
-		.filter((k) => /\b(on|when you) train\b/i.test(schemaText(k.effectSchema)))
+		.filter((k) => /\b(on|when you) rest\b/i.test(schemaText(k.effectSchema)))
 		.map((k) => k.name);
 }
 
@@ -76,7 +76,7 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Otherwise the game ends after round ${MAX_ROUNDS}, or when every player is Fallen${(catalog.monsters ?? []).some((m) => m.permanent) ? '' : ', or when every monster card is defeated'}; then the most VP wins (ties: seat order).`,
 		'',
 		'## A round (6 phases; you act in each, then you finish/yield it)',
-		'1. Navigation: every player SECRETLY locks one destination — one of the four Spirit World regions or the Arcane Abyss. All destinations are revealed together.',
+		'1. Navigation: every player SECRETLY locks one destination — one of the three Spirit World regions (Forest, Water, Fire) or the Arcane Abyss. All destinations are revealed together.',
 		`2. Encounter: an Evil (Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. Everyone else passes.`,
 		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).',
 		'4. Benefits: claim Awakening-phase grants (e.g. Cursed Spirit); held relic tools are offered as decision cards.',
@@ -86,8 +86,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'',
 		'## Your resources',
 		`- Barrier is your health; Max Barrier is its capacity, at most ${MAX_BARRIER_CAP}. Damage turns Barrier into Broken Barrier.`,
-		`- Rest (a Mountain Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier). Nothing else happens and no class effect triggers on it: with full Barrier, Rest changes nothing.`,
-		`- Train (a Forest Region action) fires your active "When you Train" class effects (classes with one: ${trainClasses(catalog).map(listedName).join(', ') || 'none'}) and does nothing else: it restores no Barrier.`,
+		`- Rest (the Forest Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).map(listedName).join(', ') || 'none'}).`,
 		`- Attack dice: at most ${MAX_ATTACK_DICE}; a dice gain at ${MAX_ATTACK_DICE} dice is lost (upgrades still work). An upgrade raises your lowest Basic or Enchanted die one step (Basic → Enchanted → Exalted); it never makes an Arcane die. Faces: ${faces}. Your combat damage is the sum of your rolled dice plus bonuses.`,
 		'- "Any basic rune" costs are paid with one basic rune: any origin rune (e.g. Mountain Rune). Nobody holds a wild rune: a "rune of your choice" is chosen when you gain it, and a cost that names a rune takes that rune only. Relics, Spirit Augments and class runes never pay them. "Any relic" costs take a relic only.',
 		'- Location actions: a "gain" action works once per round; a "trade" action repeats while you can pay.',

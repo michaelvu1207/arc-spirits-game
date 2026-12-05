@@ -8,7 +8,8 @@ import { ALL_DESTINATIONS, type NavigationDestination } from './types';
 import { navigationPowerPool } from './navigationPowers';
 import { isNavigationPowerRelevant } from './navigationPowerRelevance';
 
-type Row = { only: NavigationDestination | null; why: string };
+/** `only` may name the retired Mountain Region location: such a Power is hidden everywhere. */
+type Row = { only: NavigationDestination | 'Mountain Region' | null; why: string };
 
 /** Every Power in play. `only`: the one destination where it can do anything (null: anywhere). */
 const TABLE: Record<string, Row> = {
@@ -57,7 +58,7 @@ describe('isNavigationPowerRelevant', () => {
 	}
 
 	it('a location-bound Power names its location in its text', () => {
-		const word: Record<NavigationDestination, RegExp> = {
+		const word: Record<NavigationDestination | 'Mountain Region', RegExp> = {
 			'Forest Region': /Forest Region/i,
 			'Mountain Region': /Mountain Region/i,
 			'Water Region': /Water Region/i,

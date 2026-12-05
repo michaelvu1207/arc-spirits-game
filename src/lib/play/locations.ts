@@ -17,7 +17,8 @@ export interface LocationConfig {
 	/**
 	 * Abyss is combat-only (fight the monster). Every Spirit World location's available
 	 * actions ARE its DB reward rows (see `locationInteractions.ts` + `game_locations`):
-	 * Train lives at Forest Region, Rest at Mountain Region, Cultivate at Fire Region, Summon at Water Region, etc.
+	 * Rest lives at Forest Region, Cultivate at Fire Region, Summon at Water Region, etc. (The Mountain
+	 * Region location left the map on 2026-12-05; the Mountain origin stays.)
 	 * There is NO generic always-available action set — reward-row interactions are the
 	 * only way to act at a location.
 	 */
@@ -26,7 +27,6 @@ export interface LocationConfig {
 
 export const LOCATIONS: Record<NavigationDestination, LocationConfig> = {
 	'Forest Region': { name: 'Forest Region', origin: 'Forest', combatOnly: false },
-	'Mountain Region': { name: 'Mountain Region', origin: 'Mountain', combatOnly: false },
 	'Water Region': { name: 'Water Region', origin: 'Water', combatOnly: false },
 	'Fire Region': { name: 'Fire Region', origin: 'Fire', combatOnly: false },
 	'Arcane Abyss': { name: 'Arcane Abyss', origin: null, combatOnly: true }
@@ -35,7 +35,6 @@ export const LOCATIONS: Record<NavigationDestination, LocationConfig> = {
 /** Accent color per location, aligned with the brand palette. */
 export const LOCATION_ACCENT: Record<NavigationDestination, string> = {
 	'Forest Region': '#4cba6a',
-	'Mountain Region': '#5cdfff',
 	'Water Region': '#4d8bf0',
 	'Fire Region': '#ffba3d',
 	'Arcane Abyss': '#ff2bc7'
@@ -51,7 +50,6 @@ export function getLocationConfig(name: string): LocationConfig | null {
 
 /** Gaussian-splat world (static .spz under /static/splats) per destination. */
 export const SPLAT_BY_DESTINATION: Partial<Record<NavigationDestination, string>> = {
-	'Mountain Region': '/splats/cyber-city.spz',
 	'Forest Region': '/splats/forest-clearing.spz',
 	'Water Region': '/splats/underwater-cave.spz',
 	'Fire Region': '/splats/lantern-market.spz',
@@ -62,7 +60,6 @@ export const DEFAULT_SPLAT = '/splats/misty-valley.spz';
 
 /** Ambient world theme per destination (location/interaction phase). */
 export const WORLD_MUSIC: Partial<Record<NavigationDestination, string>> = {
-	'Mountain Region': '/music/worlds/cyber-city.mp3',
 	'Forest Region': '/music/worlds/forest-clearing.mp3',
 	'Water Region': '/music/worlds/underwater-cave.mp3',
 	'Fire Region': '/music/worlds/lantern-market.mp3',
@@ -72,7 +69,6 @@ export const DEFAULT_WORLD_MUSIC = '/music/worlds/misty-valley.mp3';
 
 /** Combat theme per destination (encounter phase / monster fight). */
 export const COMBAT_MUSIC: Partial<Record<NavigationDestination, string>> = {
-	'Mountain Region': '/music/combat/cyber-city.mp3',
 	'Forest Region': '/music/combat/floral-patch.mp3',
 	'Water Region': '/music/combat/tidal-cove.mp3',
 	'Fire Region': '/music/combat/lantern-canyon.mp3',

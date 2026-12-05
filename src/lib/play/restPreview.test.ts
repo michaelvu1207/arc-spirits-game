@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRest, applyTrain } from './effects/apply';
+import { applyRest } from './effects/apply';
 import { createRng } from './rng';
 import { restPreview } from './restPreview';
 import type { PlaySpirit, PrivatePlayerState, PublicGameState } from './types';
@@ -84,8 +84,8 @@ describe('restPreview matches a real Rest', () => {
 		['Fallen', { barrier: 0, maxBarrier: 8, statusLevel: 3 }],
 		['capped near Max Barrier', { barrier: 8, maxBarrier: 10, statusLevel: 0 }],
 		['full Barrier', { barrier: 6, maxBarrier: 6, statusLevel: 0 }],
-		['Fighters (Rest gives no dice)', { barrier: 3, maxBarrier: 9, spirits: [spirit(1, { Fighter: 4 })] }],
-		['Hero Mintyheart at 10 Max Barrier (its restore is on Train)', { barrier: 1, maxBarrier: 10, spirits: [spirit(1, { 'Hero Mintyheart': 1 })] }]
+		['Fighters (their dice do not change the Barrier)', { barrier: 3, maxBarrier: 9, spirits: [spirit(1, { Fighter: 4 })] }],
+		['Hero Mintyheart at 10 Max Barrier (its restore is an opt-in card)', { barrier: 1, maxBarrier: 10, spirits: [spirit(1, { 'Hero Mintyheart': 1 })] }]
 	];
 	for (const [name, overrides] of cases) {
 		it(name, () => {
@@ -101,14 +101,12 @@ describe('restPreview matches a real Rest', () => {
 		expect(preview).toMatchObject({ base: 4, restored: 0, capped: true });
 	});
 
-	it('Rest offers no Hero Mintyheart decision; Train does (and restores nothing by status)', () => {
+	it('Rest restores by status and offers the Hero Mintyheart card (not counted in the preview)', () => {
 		const overrides = { barrier: 1, maxBarrier: 10, spirits: [spirit(1, { 'Hero Mintyheart': 1 })] };
 		const rested = makePlayer(overrides);
+		expect(restPreview(makePlayer(overrides)).restored).toBe(4);
 		applyRest(state(rested), 'Red', []);
-		expect(rested.pendingDecisions.some((d) => d.kind === 'healerRestore')).toBe(false);
-		const trained = makePlayer(overrides);
-		applyTrain(state(trained), 'Red', []);
-		expect(trained.barrier).toBe(1);
-		expect(trained.pendingDecisions.some((d) => d.kind === 'healerRestore')).toBe(true);
+		expect(rested.barrier).toBe(5);
+		expect(rested.pendingDecisions.some((d) => d.kind === 'healerRestore')).toBe(true);
 	});
 });

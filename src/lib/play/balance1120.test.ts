@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DICE_TIER_FACES, expectedAttack, fightMonster, resetCombatFlags, rollAttack, takeDamage, useSentinelDiscard } from './combat';
 import { applyGameCommand, monsterCardFromCatalog } from './runtime';
-import { applyCultivate, applyRest, applyTrain, applyTrigger } from './effects/apply';
+import { applyCultivate, applyRest, applyTrigger } from './effects/apply';
 import { ALCHEMIST_AUGMENT_KIND, decisions as alchemistDecisions } from './effects/classes/arcMage';
 import { SENTINEL_DISCARD_KIND, ability as sentinelAbility, decisions as sentinelDecisions } from './effects/classes/firekeeper';
 import {
@@ -180,12 +180,12 @@ describe('Hero Zarek: no attack dice for a fight that does not kill', () => {
 describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 	const fighters = (n: number) => makePlayer({ spirits: [spirit(1, { Fighter: n })] });
 	const cultivators = (n: number) => makePlayer({ maxBarrier: 0, barrier: 0, spirits: [spirit(1, { Cultivator: n })] });
-	const trainDice = (n: number) => { const p = fighters(n); applyTrain(makeState(p), 'Red', []); return p.attackDice.length; };
+	const restDice = (n: number) => { const p = fighters(n); applyRest(makeState(p), 'Red', []); return p.attackDice.length; };
 	const maxBarrier = (n: number) => { const p = cultivators(n); applyCultivate(makeState(p), 'Red', []); return p.maxBarrier; };
-	it('Fighter on Train: 1, 2, 3, 5 Basic dice at 2, 3, 4, 5 (the Spirit Augment at 5 stays)', () => {
-		expect([1, 2, 3, 4, 5].map((n) => trainDice(n))).toEqual([0, 1, 2, 3, 5]);
+	it('Fighter on Rest: 1, 2, 3, 5 Basic dice at 2, 3, 4, 5 (the Spirit Augment at 5 stays)', () => {
+		expect([1, 2, 3, 4, 5].map((n) => restDice(n))).toEqual([0, 1, 2, 3, 5]);
 		const p = fighters(5), log: string[] = [];
-		applyTrain(makeState(p), 'Red', log);
+		applyRest(makeState(p), 'Red', log);
 		expect(p.attackDice.every((d) => d.tier === 'basic')).toBe(true);
 		expect(log.join(' ')).toMatch(/augment/i);
 	});
@@ -193,7 +193,7 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 		expect([1, 2, 3, 4, 5].map((n) => maxBarrier(n))).toEqual([0, 1, 2, 3, 5]);
 	});
 	it('the class texts in the game data say so', () => {
-		expect(classText('Fighter', 4)).toBe('When you Train, gain 3 Basic Attack Dice.');
+		expect(classText('Fighter', 4)).toBe('When you Rest, gain 3 Basic Attack Dice.');
 		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any Spirit Augment');
 		expect(classText('Cultivator', 4)).toBe('When you Cultivate, gain 3 Max Barrier.');
 		expect(classText('Cultivator', 5)).toContain('gain 5 Max Barrier');

@@ -10,10 +10,31 @@ import type { RngState } from './rng';
 import type { NavigationPowerOffer } from './navigationPowerEffects';
 
 export const SEAT_COLORS = ['Red', 'Blue', 'Orange', 'Green', 'Purple', 'Yellow'] as const;
-// The four Spirit World locations plus the Arcane Abyss. NOTE: historically this
+// The three Spirit World locations plus the Arcane Abyss. NOTE: historically this
 // list mixed the SW locations and the Abyss together; keep that for backward
 // compatibility, but prefer SPIRIT_WORLD_ONLY / ALL_DESTINATIONS below.
+// The Mountain Region left the map on 2026-12-05 (its Rest merged into the Forest's); the
+// Mountain ORIGIN (spirits, Mountain Rune) is unchanged.
 export const SPIRIT_WORLD_LOCATIONS = [
+	'Forest Region',
+	'Water Region',
+	'Fire Region',
+	'Arcane Abyss'
+] as const;
+
+/** The three navigable Spirit World locations (no Abyss). */
+export const SPIRIT_WORLD_ONLY = ['Forest Region', 'Water Region', 'Fire Region'] as const;
+
+/** Every destination a player can navigate to, including the Abyss. */
+export const ALL_DESTINATIONS = [...SPIRIT_WORLD_ONLY, 'Arcane Abyss'] as const;
+
+/**
+ * The five destination slots of the fixed-size ML encodings (feature one-hots, action
+ * indices), frozen from before the Mountain Region left the map. Trained weights depend on
+ * these positions: the 'Mountain Region' slot stays in place, always zero / never legal.
+ * Never use this list for rules, legality or UI.
+ */
+export const ML_DESTINATION_SLOTS = [
 	'Forest Region',
 	'Mountain Region',
 	'Water Region',
@@ -21,16 +42,10 @@ export const SPIRIT_WORLD_LOCATIONS = [
 	'Arcane Abyss'
 ] as const;
 
-/** The four navigable Spirit World locations (no Abyss). */
-export const SPIRIT_WORLD_ONLY = [
-	'Forest Region',
-	'Mountain Region',
-	'Water Region',
-	'Fire Region'
-] as const;
-
-/** Every destination a player can navigate to, including the Abyss. */
-export const ALL_DESTINATIONS = [...SPIRIT_WORLD_ONLY, 'Arcane Abyss'] as const;
+/** Destinations that left the map, and the location an old save's player stands at instead. */
+export const RETIRED_DESTINATIONS: Readonly<Record<string, NavigationDestination>> = {
+	'Mountain Region': 'Forest Region'
+};
 
 /** First player to reach this Victory Point total wins. */
 export const VP_TO_WIN = 30;
@@ -1551,7 +1566,7 @@ export type GameCommand =
 	// ── Location actions (P1) ─────────────────────────────────────────────
 	/**
 	 * Resolve a location reward row by index — the ONLY way to act at a Spirit World
-	 * location. Each location's available actions ARE its reward rows (Rest, Train, Cultivate,
+	 * location. Each location's available actions ARE its reward rows (Rest, Cultivate,
 	 * Summon, heals, trades are all rows); there are no generic always-available actions.
 	 * `choices[k]` selects which option to take for the k-th "or" gain in that row
 	 * (defaults to the first option). `costChoices` lets the player pick WHICH held

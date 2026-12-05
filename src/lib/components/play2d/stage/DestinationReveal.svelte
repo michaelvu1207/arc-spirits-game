@@ -39,11 +39,11 @@
 	// ── The compass: same quadrants as SpiritWorldBoard (tl, tr, bl, br around the hub) ──
 	const ABYSS: NavigationDestination = 'Arcane Abyss';
 	const s = SPIRIT_WORLD_ONLY;
+	// Three realms since the Mountain Region left the map (2026-12-05): the top-right quadrant is empty.
 	const ARMS: { pos: QuadPos; name: NavigationDestination }[] = [
 		{ pos: 'tl', name: s[0] },
-		{ pos: 'tr', name: s[1] },
-		{ pos: 'bl', name: s[2] },
-		{ pos: 'br', name: s[3] }
+		{ pos: 'bl', name: s[1] },
+		{ pos: 'br', name: s[2] }
 	];
 	const WEDGE_BY_POS: Record<QuadPos, string> = { tr: '0deg', br: '90deg', bl: '180deg', tl: '270deg' };
 
@@ -239,7 +239,7 @@
 		});
 	});
 	// Roster order: grouped by place (compass order), so meetings read as blocks.
-	const DEST_ORDER: NavigationDestination[] = [s[0], s[1], s[2], s[3], ABYSS];
+	const DEST_ORDER: NavigationDestination[] = [...s, ABYSS];
 	const rosterRows = $derived(
 		[...tokens].sort((a, b) => DEST_ORDER.indexOf(a.dest) - DEST_ORDER.indexOf(b.dest))
 	);

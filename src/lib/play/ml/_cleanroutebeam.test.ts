@@ -631,8 +631,8 @@ function routeActionBonus(
 				else score -= 2_500;
 			} else if (cmd.destination === 'Fire Region') {
 				score += (restoreDeficit ? 6_000 : 1_500) + (maxBarrierDeficit ? 2_500 : 0);
-			} else if (cmd.destination === 'Water Region' || cmd.destination === 'Mountain Region') {
-				score += (damageDeficit ? (cmd.destination === 'Water Region' ? 4_800 : 3_800) : 1_200) +
+			} else if (cmd.destination === 'Water Region') {
+				score += (damageDeficit ? 4_800 : 1_200) +
 					Math.max(0, attackDelta) * 900 +
 					Math.max(0, firepowerDelta) * 1_200;
 			} else if (cmd.destination === 'Forest Region') {

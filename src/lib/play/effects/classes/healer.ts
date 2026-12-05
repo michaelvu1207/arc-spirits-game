@@ -2,11 +2,11 @@ import { runAction } from '../actions';
 import { nextId } from '../../rng';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Healer (Hero Mintyheart) — "When you Train, if at 10 Max Barrier, restore 3 Barrier. When
-// discarded, restore 2 Barrier." No point (Michael, 2026-11-18). Rest was renamed Train
-// (Michael, 2026-12-01), so the opt-in now fires on Train.
+// Healer (Hero Mintyheart) — "When you Rest, if at 10 Max Barrier, restore 3 Barrier. When
+// discarded, restore 2 Barrier." No point (Michael, 2026-11-18). It fired on Train from 2026-12-01;
+// Train merged back into Rest on 2026-12-05.
 //
-// The discard restore fires on `onSpiritDiscard` while an awakened Healer is in play. The on-Train
+// The discard restore fires on `onSpiritDiscard` while an awakened Healer is in play. The on-Rest
 // opt-in (a bespoke `run` handler gated on the full 10 max barrier) offers the restore of 3 via
 // the `healerRestore` resolver.
 export const ability: ClassAbility[] = [
@@ -15,7 +15,7 @@ export const ability: ClassAbility[] = [
 		breakpoints: [{ count: 1, actions: [{ kind: 'restoreBarrier', amount: 2 }] }]
 	},
 	{
-		on: 'onTrain',
+		on: 'onRest',
 		run(ctx) {
 			const { player, log, state } = ctx;
 			// Gate: the reward is only available at the full 10 max barrier breakpoint.
@@ -29,13 +29,13 @@ export const ability: ClassAbility[] = [
 				id: nextId(state.rng, 'dec'),
 				source: 'class',
 				kind: 'healerRestore',
-				prompt: 'When you Train, you may restore 3 barrier.',
+				prompt: 'When you Rest, you may restore 3 barrier.',
 				options: [
 					{ id: 'yes', label: 'Restore 3 barrier' },
 					{ id: 'no', label: 'No' }
 				]
 			});
-			log.push('Decision: When you Train, restore 3 barrier?');
+			log.push('Decision: When you Rest, restore 3 barrier?');
 		}
 	}
 ];

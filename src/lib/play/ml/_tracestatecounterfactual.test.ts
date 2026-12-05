@@ -79,11 +79,11 @@ const FULL_LOOKAHEAD_DEPTH = 2;
 const FULL_LOOKAHEAD_BEAM = 8;
 const FULL_LOOKAHEAD_ROOT_BEAM = 24;
 const FULL_TARGET_TEMPERATURE = 0.25;
-const BUILD_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region', 'Mountain Region', 'Water Region'];
-const SCALING_OPTION_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Mountain Region', 'Fire Region'];
+const BUILD_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region', 'Water Region'];
+const SCALING_OPTION_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Fire Region'];
 const RESTORE_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region'];
-const CLOSER_DAMAGE_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Mountain Region', 'Fire Region'];
-const CLOSER_MAX_BARRIER_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Fire Region', 'Mountain Region'];
+const CLOSER_DAMAGE_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Fire Region'];
+const CLOSER_MAX_BARRIER_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Fire Region'];
 const CLOSER_RESTORE_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region'];
 const GOOD_TARGET_CONTROLLED_CORRUPT_FARM =
 	(process.env.ARC_GOOD_TARGET_CONTROLLED_CORRUPT_FARM ?? process.env.TRACEQ_GOOD_TARGET_CONTROLLED_CORRUPT_FARM ?? '0') === '1';
@@ -727,8 +727,8 @@ function goodTargetPivotDestinations(
 ): NavigationDestination[] {
 	const player = state.players[seat];
 	const monster = seatMonster(state, seat, catalog);
-	if (!player || !monster) return ['Water Region', 'Mountain Region', 'Fire Region', 'Forest Region'];
-	if ((player.statusLevel ?? 0) > 2) return ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'];
+	if (!player || !monster) return ['Water Region', 'Fire Region', 'Forest Region'];
+	if ((player.statusLevel ?? 0) > 2) return ['Forest Region', 'Water Region', 'Fire Region'];
 	if (shouldGoodTargetContinueAbyssFarm(state, seat, catalog, cfg)) return ['Arcane Abyss'];
 	const destinations: NavigationDestination[] = [];
 	const counts = awakenedClassCounts(player);
@@ -743,8 +743,8 @@ function goodTargetPivotDestinations(
 	const needsRestore = survivalTarget > 0 && maxBarrier >= survivalTarget && barrier < survivalTarget;
 	const needsMaxBarrier = survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2;
 	const conversion = hp4ConversionNeed(state, seat, catalog);
-	if (conversion.needCultivatorTicket) return conversion.hasRelic ? ['Water Region'] : ['Water Region', 'Mountain Region'];
-	if (conversion.needCultivate) return ['Fire Region', 'Water Region', 'Mountain Region'];
+	if (conversion.needCultivatorTicket) return ['Water Region'];
+	if (conversion.needCultivate) return ['Fire Region', 'Water Region'];
 	if ((player.victoryPoints ?? 0) >= 18 || ((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8)) appendDestination(destinations, 'Forest Region');
 	if (needsRestore) {
 		appendDestination(destinations, 'Forest Region');
@@ -753,11 +753,9 @@ function goodTargetPivotDestinations(
 	if (needsMaxBarrier) appendDestination(destinations, 'Fire Region');
 	if (needsDamage || (player.attackDice?.length ?? 0) < 2 || player.spirits.length < 6 || (counts['Beast'] ?? 0) < 2) {
 		appendDestination(destinations, 'Water Region');
-		appendDestination(destinations, 'Mountain Region');
 	}
 	appendDestination(destinations, 'Forest Region');
 	appendDestination(destinations, 'Water Region');
-	appendDestination(destinations, 'Mountain Region');
 	appendDestination(destinations, 'Fire Region');
 	return destinations;
 }
@@ -886,10 +884,10 @@ function rootDestinationsForGate(
 		return goodTargetPivotDestinations(state, seat, catalog, cfg);
 	}
 	if (gate === 'good-target-exposure') {
-		return ['Fire Region', 'Forest Region', 'Water Region', 'Mountain Region', 'Arcane Abyss'];
+		return ['Fire Region', 'Forest Region', 'Water Region', 'Arcane Abyss'];
 	}
 	if (gate === 'good-target-rendezvous-exposure') {
-		return ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region', 'Arcane Abyss'];
+		return ['Forest Region', 'Water Region', 'Fire Region', 'Arcane Abyss'];
 	}
 	if (gate === 'unsafe-firepower-build-option') {
 		return combatReadyButNeedsRestore(state, seat, catalog) ? RESTORE_OPTION_DESTINATIONS : BUILD_OPTION_DESTINATIONS;
@@ -936,7 +934,7 @@ function rootDestinationsForGate(
 		const attack = expectedAttack(player);
 		const firepowerProb = firepowerKillProbability(state, seat, catalog);
 		return monsterHp > 0 && (attack < monsterHp + 0.5 || firepowerProb < 0.5)
-			? ['Mountain Region', 'Water Region', 'Fire Region']
+			? ['Water Region', 'Fire Region']
 			: ['Forest Region', 'Fire Region'];
 	}
 	return undefined;
@@ -1034,15 +1032,15 @@ function hp4SurvivalOracleNavigation(
 			state,
 			seat,
 			catalog,
-			conversion.hasRelic ? ['Water Region'] : ['Water Region', 'Mountain Region']
+			['Water Region']
 		) ?? plannerNavigationCommand(state, seat, catalog, cfg, seed);
 	}
 	if (conversion.needCultivate) {
-		return firstLegalDestination(state, seat, catalog, ['Fire Region', 'Water Region', 'Mountain Region']) ??
+		return firstLegalDestination(state, seat, catalog, ['Fire Region', 'Water Region']) ??
 			plannerNavigationCommand(state, seat, catalog, cfg, seed);
 	}
 	if (needsMaxBarrier && cultivator >= 2) {
-		return firstLegalDestination(state, seat, catalog, ['Fire Region', 'Water Region', 'Mountain Region']) ??
+		return firstLegalDestination(state, seat, catalog, ['Fire Region', 'Water Region']) ??
 			plannerNavigationCommand(state, seat, catalog, cfg, seed);
 	}
 	if (needsDamage) {
@@ -1158,8 +1156,8 @@ function scriptedNavigationCommand(
 			plannerNavigationCommand(state, seat, catalog, cfg, seed);
 	}
 	if (script === 'expose-cyber') {
-		return firstLegalDestination(state, seat, catalog, ['Mountain Region']) ??
-			plannerNavigationCommand(state, seat, catalog, cfg, seed);
+		// The Mountain Region (Cyber City) left the map on 2026-12-05: the planner decides.
+		return plannerNavigationCommand(state, seat, catalog, cfg, seed);
 	}
 	if (script === 'expose-lantern') {
 		return firstLegalDestination(state, seat, catalog, ['Fire Region']) ??
@@ -1178,17 +1176,17 @@ function scriptedNavigationCommand(
 					state,
 					seat,
 					catalog,
-					conversion.hasRelic ? ['Water Region'] : ['Water Region', 'Mountain Region']
+					['Water Region']
 				) ?? plannerNavigationCommand(state, seat, catalog, cfg, seed);
 			}
 			if (conversion.needCultivate) {
-				return firstLegalDestination(state, seat, catalog, ['Fire Region', 'Water Region', 'Mountain Region']) ??
+				return firstLegalDestination(state, seat, catalog, ['Fire Region', 'Water Region']) ??
 					plannerNavigationCommand(state, seat, catalog, cfg, seed);
 			}
 			if (needsMaxBarrier || (counts.Cultivator ?? 0) < 2) {
 				const destinations: NavigationDestination[] = (counts.Cultivator ?? 0) >= 2
-					? ['Fire Region', 'Water Region', 'Mountain Region']
-					: ['Water Region', 'Mountain Region'];
+					? ['Fire Region', 'Water Region']
+					: ['Water Region'];
 				return firstLegalDestination(state, seat, catalog, destinations) ?? plannerNavigationCommand(state, seat, catalog, cfg, seed);
 			}
 			return abyss ?? plannerNavigationCommand(state, seat, catalog, cfg, seed);
