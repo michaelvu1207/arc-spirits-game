@@ -584,7 +584,8 @@ describe('fightMonster', () => {
 	it('Sharpshooter no longer attacks at the same time: corrupted first, the player does not attack', () => {
 		// Michael, 2026-11-29: "rework hero ivern to give you +2 damage for this turn if you use a power this turn".
 		let silenced = 0;
-		for (let seed = 1; seed <= 40; seed++) {
+		// A Pure die misses in 4 of 12 rolls: about 27 of 80 fights.
+		for (let seed = 1; seed <= 80; seed++) {
 			const p = makePlayer({ barrier: 1, attackDice: dice('arcane', 5), spirits: [spirit(1, { 'Hero Ivern': 1 })] });
 			const result = fightMonster(makeState(p, makeMonster({ hp: 3, maxHp: 3, damage: 5 }), seed), 'Red')!;
 			expect(result.corrupted).toBe(true);
@@ -594,7 +595,7 @@ describe('fightMonster', () => {
 				expect(result.killed).toBe(false);
 			}
 		}
-		expect(silenced).toBeGreaterThan(10);
+		expect(silenced).toBeGreaterThan(15);
 	});
 
 	it('Hero Ivern: 2 more damage in a fight with at least 1 initiative, none with 0', () => {

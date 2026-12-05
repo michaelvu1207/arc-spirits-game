@@ -33,10 +33,10 @@ const monster = (hp: number, damage: number) =>
 	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as never;
 
 describe('mysticSwap23: Mystic (2) attacks at the same time, Mystic (3) doubles Cultivate runes', () => {
-	/** A hit that corrupts: the player strikes back only with a simultaneous attack. */
+	/** A hit that corrupts: the player strikes back only with a simultaneous attack. Seed 2: the Pure die misses (a 9). */
 	const strikesBack = (mystic: number) => {
 		const p = makePlayer({ barrier: 1, maxBarrier: 1, attackDice: dice('arcane', 5), spirits: [spirit(1, { Mystic: mystic })], monsterHand: [monster(10, 5)] });
-		const result = fightMonster(makeState(p), 'Red', frozen, 0)!;
+		const result = fightMonster(makeState(p, {}, 2), 'Red', frozen, 0)!;
 		expect(result.corrupted).toBe(true);
 		return result.playerDamage > 0;
 	};

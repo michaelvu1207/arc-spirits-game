@@ -55,10 +55,10 @@ describe('rules.ts', () => {
 		expect([-1, 0, 1, 2, 3, 4].map(restBarrier)).toEqual([4, 4, 4, 3, 2, 2]);
 	});
 
-	it('the initiative die has 12 sides and hits on 4 / 6 / 7 / 8 of them by status', () => {
+	it('the initiative die has 12 sides and hits on 8 / 7 / 6 / 4 of them by status', () => {
 		expect(INITIATIVE_DIE_SIDES).toBe(12);
-		expect(INITIATIVE_HITS).toEqual([4, 6, 7, 8]);
-		expect([-1, 0, 1, 2, 3, 4].map(initiativeHits)).toEqual([4, 4, 6, 7, 8, 8]);
+		expect(INITIATIVE_HITS).toEqual([8, 7, 6, 4]);
+		expect([-1, 0, 1, 2, 3, 4].map(initiativeHits)).toEqual([8, 8, 7, 6, 4, 4]);
 	});
 
 	it('only a Difficulty 3 card restores Barrier after a fight, 5', () => {

@@ -231,7 +231,8 @@ describe('group Encounter (PvP) combat', () => {
 
 	test('a Good reduced past its barrier is stunned only when Evil attacked first', () => {
 		let first = 0, same = 0;
-		for (let seed = 1; seed <= 60; seed += 1) {
+		// Evil (one Fallen die, 4 of 12) attacks first only when both Pure dice (8 of 12) miss: 1 in 27.
+		for (let seed = 1; seed <= 300; seed += 1) {
 			const state = intoEncounter(seed, (s) => {
 				const red = s.players.Red!;
 				red.statusLevel = 3;

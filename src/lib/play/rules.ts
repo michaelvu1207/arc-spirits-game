@@ -44,8 +44,9 @@ export const MAGE_AWAKEN_ARCANE_DICE = 2;
 
 /** Initiative is one die for each player, with this many sides. */
 export const INITIATIVE_DIE_SIDES = 12;
-/** Sides of the initiative die that hit at Pure, Tainted, Corrupt and Fallen (a roll of that number or less hits). */
-export const INITIATIVE_HITS: readonly [number, number, number, number] = [4, 6, 7, 8];
+/** Sides of the initiative die that hit at Pure, Tainted, Corrupt and Fallen (a roll of that number or less hits).
+ *  Reversed on 2026-12-05 (was 4 / 6 / 7 / 8; Michael: "you have higher initiative if you're good", "i'm completely reversing the dice"). */
+export const INITIATIVE_HITS: readonly [number, number, number, number] = [8, 7, 6, 4];
 /** How many sides of the initiative die hit at status `statusLevel` (0 Pure, 1 Tainted, 2 Corrupt, 3 Fallen). */
 export function initiativeHits(statusLevel: number): number {
 	return INITIATIVE_HITS[Math.min(3, Math.max(0, statusLevel))];

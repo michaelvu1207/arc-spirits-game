@@ -48,7 +48,7 @@ const catalog: PlayCatalog = {
 	}))
 };
 
-function setup(id: NavigationPowerId, destination = 'Arcane Abyss', overrides = {}) {
+function setup(id: NavigationPowerId, destination = 'Arcane Abyss', overrides = {}, seed = 1) {
 	const p = makePlayer({
 		navigationPower: id,
 		navigationDestination: destination,
@@ -59,7 +59,7 @@ function setup(id: NavigationPowerId, destination = 'Arcane Abyss', overrides = 
 	});
 	const b = makePlayer({ playerColor: 'Blue', navigationDestination: 'Water Region', victoryPoints: 9 });
 	const g = makePlayer({ playerColor: 'Green', navigationDestination: 'Fire Region', victoryPoints: 5 });
-	const state = makeState(p, { Blue: b, Green: g });
+	const state = makeState(p, { Blue: b, Green: g }, seed);
 	state.activeSeats = ['Red', 'Blue', 'Green'];
 	state.round = 3;
 	return { state, p: navigationPowerPlayer(p), b: navigationPowerPlayer(b) };
@@ -236,7 +236,7 @@ describe('powerRework: niche Powers', () => {
 				brokenBarrier: 0,
 				spirits: [spirit(1, { Beast: 9 })], // 9 flat damage, no dice needed
 				monsterHand: [monster()]
-			});
+			}, 2); // seed 2: the Pure initiative die misses
 			resolveNavigationPowerReveal(state, catalog);
 			const result = fightMonster(state, 'Red', catalog, 0)!;
 			return { result, p };
