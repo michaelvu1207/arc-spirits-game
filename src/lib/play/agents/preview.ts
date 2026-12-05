@@ -42,7 +42,7 @@ import {
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
 import { interactionSummary, itemName } from './labels';
-import { MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
 
@@ -248,6 +248,10 @@ function rowLine(
 
 // ── Monster facts ───────────────────────────────────────────────────────────
 
+/** The fact for a card the seat cannot fight now (a Difficulty 3 card while Fallen): no trial fights. */
+const FALLEN_FACT =
+	'you are Fallen, so you CANNOT fight it (a Fallen player cannot fight a Difficulty 3 monster); you may still hold it, or put it back when you draw';
+
 /** Fight hand card `index` in `trials` copies of `s` (engine `fightMonster`, trial seeds). */
 function fightStats(
 	s: PublicGameState,
@@ -306,6 +310,10 @@ export function monsterFactLines(
 			: hypotheticalAt(s, seat, destination, catalog);
 	const lines: string[] = [];
 	hand.forEach((card, index) => {
+		if (cannotFightWhileFallen(base.players[seat], card)) {
+			lines.push(`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${FALLEN_FACT}`);
+			return;
+		}
 		const without = fightStats(base, seat, index, catalog, TRIALS, (k) =>
 			trialSeed(s, seat, `fight${index}`, k)
 		);
@@ -345,6 +353,10 @@ export function deckOddsLines(s: PublicGameState, seat: SeatColor, catalog: Play
 	for (const difficulty of [1, 2, 3] as const) {
 		const cards = (catalog.monsters ?? []).filter((m) => monsterDifficulty(m, catalog) === difficulty);
 		if (!cards.length) continue;
+		if (cards.every((monster) => cannotFightWhileFallen(me, monsterCardFromCatalog(monster, catalog)))) {
+			lines.push(`Difficulty ${difficulty} (${cards.length} cards): ${FALLEN_FACT}`);
+			continue;
+		}
 		let fights = 0;
 		let kills = 0;
 		let corrupted = 0;
@@ -438,6 +450,8 @@ function revealFactLines(state: PublicGameState, seat: SeatColor, catalog: PlayC
 	const me = state.players[seat];
 	const cards = me?.pendingMonsterDraw?.cards ?? [];
 	return cards.flatMap((card, i) => {
+		if (cannotFightWhileFallen(me, card))
+			return [`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${FALLEN_FACT}`];
 		const s = structuredClone(state);
 		const p = s.players[seat]!;
 		p.pendingMonsterDraw = null as never;

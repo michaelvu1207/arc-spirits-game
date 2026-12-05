@@ -35,7 +35,7 @@
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
-	import { INITIATIVE_DIE_SIDES, difficulty3FallenReduction, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
+	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
 	import { REST_ICON } from '$lib/play/regionRules';
 
 	interface Props {
@@ -186,9 +186,7 @@
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
 					: []),
-				...(difficulty3FallenReduction(3) > 0
-					? [`A Fallen player deals ${difficulty3FallenReduction(3)} less damage to a Difficulty III monster.`]
-					: [])
+				'A Fallen player cannot fight a Difficulty III monster (the Lurker and Difficulty I and II cards can be fought at every status). A player who becomes Fallen during a fight finishes that fight.'
 			]
 		},
 		draw: {

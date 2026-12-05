@@ -15,6 +15,7 @@ import { getPowerAutoCommand } from '../navigationPowerProgress';
 
 import { applyGameCommand, applyDeadlineAdvance } from '../runtime';
 import { canApply } from '../legality';
+import { cannotFightWhileFallen } from '../rules';
 import { createRng, nextInt, type RngState } from '../rng';
 import { getLocationConfig } from '../locations';
 import { ownerAugmentCapacity } from '../augments';
@@ -1228,10 +1229,14 @@ export interface KillProbabilityOptions {
 	monster?: MonsterState | null;
 }
 
-/** The cards a kill-probability call evaluates: the explicit card, else the seat's live hand. */
+/** The cards a kill-probability call evaluates: the explicit card, else the seat's live hand. A card
+ *  the seat cannot fight (a Difficulty 3 card while Fallen) is never a kill. */
 function killTargets(state: PublicGameState, seat: SeatColor, opts: KillProbabilityOptions): MonsterState[] {
-	if (opts.monster !== undefined) return isLiveMonster(opts.monster) ? [opts.monster] : [];
-	return (state.players[seat]?.monsterHand ?? []).filter(isLiveMonster);
+	const player = state.players[seat];
+	const fightable = (card: MonsterState | null | undefined): card is MonsterState =>
+		isLiveMonster(card) && !cannotFightWhileFallen(player, card);
+	if (opts.monster !== undefined) return fightable(opts.monster) ? [opts.monster] : [];
+	return (player?.monsterHand ?? []).filter(fightable);
 }
 
 /**
@@ -2802,7 +2807,10 @@ export function planBotPhaseActions(
 				// Arcane Abyss: draw a monster card into the hand if needed, then maybe fight one.
 				playMonsterCards(() => working, seat, catalog, tryEmit);
 				const hand = working.players[seat]?.monsterHand ?? [];
-				const live = hand.flatMap((card, handIndex) => (isLiveMonster(card) ? [handIndex] : []));
+				const player = working.players[seat];
+				const live = hand.flatMap((card, handIndex) =>
+					isLiveMonster(card) && !cannotFightWhileFallen(player, card) ? [handIndex] : []
+				);
 				const wantsFight = rng.chance();
 				// A random hand card (the RNG is only consulted when there is a real choice).
 				const handIndex = live.length > 1 ? pick(rng, live) : (live[0] ?? null);

@@ -20,8 +20,8 @@ import { DICE_TIER_FACES, expectedAttack } from '../../combat';
 import { SPIRIT_WORLD_BAG } from '../../bags';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { restBarrier, VP_TO_WIN } from '../../rules';
-import { summonDrawSizes } from '../../runtime';
+import { cannotFightWhileFallen, restBarrier, VP_TO_WIN } from '../../rules';
+import { monsterCardFromCatalog, summonDrawSizes } from '../../runtime';
 import { SPIRIT_WORLD_REWARD_IDS } from '../../spiritWorldRewards';
 import {
 	MAX_SPIRITS,
@@ -232,13 +232,16 @@ function rewardsOf(card: Pick<MonsterState, 'rewardTrack' | 'permanent'>): CardR
 }
 
 function planCard(
-	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty'>,
+	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty' | 'fallenCannotFight'>,
 	reduction: number,
 	params: BeastParams,
-	handIndex = -1
+	handIndex = -1,
+	/** The player's status: a Fallen player cannot fight a Difficulty 3 card. */
+	statusLevel = 0
 ): PlanCard {
 	const rewards = rewardsOf(card);
 	return {
+		...(cannotFightWhileFallen({ statusLevel }, card) ? { barred: true } : {}),
 		hp: Math.max(0, card.hp),
 		maxHp: card.maxHp,
 		hit: Math.max(0, card.damage - reduction),
@@ -399,10 +402,13 @@ export function beastSituation(
 				maxHp: m.barrier,
 				damage: m.damage,
 				rewardTrack: m.rewardTrack,
-				difficulty: m.stage as 1 | 2 | 3
+				difficulty: m.stage as 1 | 2 | 3,
+				fallenCannotFight: monsterCardFromCatalog(m, catalog).fallenCannotFight
 			},
 			reduction,
-			params
+			params,
+			-1,
+			me.statusLevel ?? 0
 		);
 		const same = deckTypes[m.stage].find(
 			(t) =>
@@ -485,7 +491,7 @@ export function beastSituation(
 		free: 0,
 		plain: 0,
 		runesPerCultivate: 0,
-		hand: (me.monsterHand ?? []).map((c, i) => planCard(c, reduction, params, i)),
+		hand: (me.monsterHand ?? []).map((c, i) => planCard(c, reduction, params, i, me.statusLevel ?? 0)),
 		pools
 	};
 	const flat = blank.flat;
@@ -817,7 +823,7 @@ function scoreAction(
 			if (!card) return { score: 1, why: 'keep' };
 			const worth = (m: MonsterState) => {
 				const st = cloneState(s.state);
-				applyAbyss(st, s.rules, planCard(m, 0, s.params), currentMods(s));
+				applyAbyss(st, s.rules, planCard(m, 0, s.params, -1, s.me.statusLevel ?? 0), currentMods(s));
 				return after(s, st);
 			};
 			const v = worth(card);

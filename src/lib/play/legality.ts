@@ -36,7 +36,7 @@ import type {
 } from './types';
 import { buildLocationInteractions, isAbyssSummonRow, matchRewardCost, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
-import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
+import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { navigationPowerBlockers } from './navigationPowerEffects';
 
@@ -199,6 +199,8 @@ export function canApply(
 			if (me.navigationDestination !== 'Arcane Abyss') return false;
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
+			// A Fallen player cannot fight a Difficulty 3 card.
+			if (cannotFightWhileFallen(me, card)) return false;
 			// The Arcane Abyss Summon action, once taken, holds the place of one fight.
 			if (monsterFightsLeft(me, true, state.round) <= 0) return false;
 			return undefined; // mutate-before-reject handler; all reachable rejects covered, defer on pass (1 candidate)

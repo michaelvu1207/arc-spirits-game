@@ -44,7 +44,6 @@ import { destinationSummaries, interactionsAt } from './labels';
 import {
 	INITIATIVE_DIE_SIDES,
 	MONSTER_HAND_LIMIT,
-	difficulty3FallenReduction,
 	difficulty3Restore,
 	initiativeHits,
 	restBarrier,
@@ -106,9 +105,7 @@ function coreRules(catalog: PlayCatalog): string {
 		...(difficulty3Restore(3) > 0
 			? [`- DIFFICULTY 3 ABILITY: every Difficulty 3 monster restores ${difficulty3Restore(3)} Barrier after a fight it survives (never above its full Barrier). Only the damage beyond ${difficulty3Restore(3)} stays on the card, so a fight that deals ${difficulty3Restore(3)} or less makes no progress, and chipping a Difficulty 3 card down over several fights costs far more hits than its Barrier suggests. Difficulty 1 and 2 cards and the permanent monster have no such ability: all damage stays on them.`]
 			: []),
-		...(difficulty3FallenReduction(3) > 0
-			? [`- DIFFICULTY 3 AND FALLEN: a player who is Fallen at the start of a fight deals ${difficulty3FallenReduction(3)} less damage to a Difficulty 3 monster in that fight (not to the permanent monster, not to Difficulty 1 and 2 cards). Pure, Tainted and Corrupt players deal their full damage.`]
-			: []),
+		'- DIFFICULTY 3 AND FALLEN: a Fallen player cannot fight a Difficulty 3 monster (the permanent monster and Difficulty 1 and 2 cards can be fought at every status; Pure, Tainted and Corrupt players fight Difficulty 3 cards as usual). A Fallen player may still draw, keep and hold a Difficulty 3 card, or put it back. A player who becomes Fallen during a fight finishes that fight.',
 		'- DRAWING ORDER: the monster decks are shared, so the players at the Arcane Abyss draw from them one after the other: the player with the FEWEST Victory Points at the start of the round first (equal points: table order, starting one seat later each round). You wait until every player ahead of you has drawn or has ended their Location turn. Fights are not ordered: you may fight cards you already hold at any time.' + ((catalog.monsters ?? []).some((m) => m.permanent) ? ' Taking the permanent monster needs no turn, but it is one card: while a player holds it, nobody else can take it.' : ''),
 		'- Fighting: choose a card from your hand. A monster has 1 initiative. You roll your initiative dice (one, more with Ash Paladin awakened) and each die that hits is 1 initiative. With MORE initiative than the monster (2 or more) you attack first, and a monster you defeat with that attack does not attack you at all. With the SAME (1) you and the monster attack at the same time: your damage lands even when its hit corrupts you. With NONE the monster attacks first, and if that hit corrupts you, you cannot attack back in this fight. So when a monster\'s hit (after reductions) is at least your current Barrier, your damage only counts when you have at least 1 initiative. Your damage lowers the card\'s Barrier; that damage stays on the card between fights. At Barrier 0 the card is defeated and you claim EVERY reward on it. Each fight uses a battle action: you have 1 each round (with Hero Ironmane awake you may take one more in place of your monster draw of the visit).',
 		'',

@@ -20,7 +20,7 @@ import { applyGameCommand, monsterCardFromCatalog } from '../runtime';
 import { monsterBarrierLeft } from '../combat';
 import { canApply } from '../legality';
 import { buildMonsterRewards } from '../monsterRewards';
-import { MONSTER_HAND_LIMIT } from '../rules';
+import { cannotFightWhileFallen, MONSTER_HAND_LIMIT } from '../rules';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import type { GameCommand, MonsterState, PlayCatalog, PublicGameState, RuntimeBagEntry, SeatColor } from '../types';
 
@@ -131,18 +131,20 @@ function weakestDeckCard(
 
 /**
  * The card in `seat`'s own monster hand it is most likely to kill, with its hand index; null for
- * an empty hand (or one holding only defeated cards). This is "the monster this seat would fight".
+ * an empty hand (or one holding only defeated cards, or cards it cannot fight). This is "the monster this seat would fight".
  */
 export function bestHandMonster(
 	state: PublicGameState,
 	seat: SeatColor,
 	catalog: PlayCatalog
 ): { card: MonsterState; handIndex: number; score: CardScore } | null {
-	const hand = state.players[seat]?.monsterHand ?? [];
+	const player = state.players[seat];
+	const hand = player?.monsterHand ?? [];
 	let best: { card: MonsterState; handIndex: number; score: CardScore } | null = null;
 	for (let handIndex = 0; handIndex < hand.length; handIndex++) {
 		const card = hand[handIndex];
-		if (!isLiveMonster(card)) continue;
+		// A Fallen player cannot fight a Difficulty 3 card: it is held, never the card to fight.
+		if (!isLiveMonster(card) || cannotFightWhileFallen(player, card)) continue;
 		const score = scoreCard(state, seat, catalog, card);
 		if (!best || compareScores(score, best.score) < 0) best = { card, handIndex, score };
 	}

@@ -11,7 +11,7 @@ import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
-import { INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { cannotFightWhileFallen, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 import { attackAverage, attackAverageText, expectedAttack } from '../combat';
 import {
 	MAX_ATTACK_DICE,
@@ -139,7 +139,11 @@ function ownSection(
 	);
 	const hand = me.monsterHand ?? [];
 	lines.push(`  Monster hand (${hand.length}/${MONSTER_HAND_LIMIT}): ${hand.length ? '' : 'empty'}`);
-	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}`));
+	hand.forEach((card, i) =>
+		lines.push(
+			`    [hand ${i + 1}] ${monsterLine(card)}${cannotFightWhileFallen(me, card) ? ' — you are Fallen: you cannot fight it' : ''}`
+		)
+	);
 	if (me.pendingMonsterDraw?.cards.length) {
 		lines.push('  Revealed monster cards (keep one):');
 		me.pendingMonsterDraw.cards.forEach((card, i) =>

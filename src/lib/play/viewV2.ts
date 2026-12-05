@@ -34,6 +34,7 @@ import type {
 import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import { abyssAffordance, type AbyssAffordance } from './abyssAffordance';
 import { canApply } from './legality';
+import { cannotFightWhileFallen } from './rules';
 import { seatHasResolutionWork } from './phases';
 import { buildSessionProjection, encounterEvilAggressorsAt, encounterGoodTargets } from './runtime';
 import { buildMonsterRewards } from './monsterRewards';
@@ -488,8 +489,11 @@ function representativeCommand(
 			return { type, difficulty: 1 };
 		case 'keepMonsterCard':
 			return { type, index: 0 };
-		case 'startCombat':
-			return { type, handIndex: 0 };
+		case 'startCombat': {
+			// Probe a card the seat may fight (a Fallen player cannot fight a Difficulty 3 card).
+			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0 && !cannotFightWhileFallen(player, card));
+			return { type, handIndex: Math.max(0, handIndex) };
+		}
 		case 'resolveMonsterReward':
 			return { type, picks: [] };
 		case 'resolveLocationInteraction':

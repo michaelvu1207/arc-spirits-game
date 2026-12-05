@@ -57,14 +57,21 @@ export const SACRIFICE_MAX = 4;
 
 /** Barrier a Difficulty 3 monster restores after a fight it survives. */
 export const DIFFICULTY_3_RESTORE = 5;
-/** Damage a FALLEN player deals less to a Difficulty 3 monster in each fight (Michael, 2026-12-05: "i dont think fallen
- *  players should be defeating class 3 monsters ... they do 5 reduced damage to them"). The status counts as it is at the
- *  start of the fight. */
-export const DIFFICULTY_3_FALLEN_REDUCTION = 5;
-/** Damage a Fallen player deals less to a monster card of `difficulty` (0: none). */
-export function difficulty3FallenReduction(difficulty: number | undefined): number {
-	return difficulty === 3 ? DIFFICULTY_3_FALLEN_REDUCTION : 0;
+/**
+ * A Fallen player cannot fight a Difficulty 3 monster (Michael, 2026-12-05: "i dont think fallen players should be
+ * defeating class 3 monsters"). It is checked when a fight would start: a player who becomes Fallen during a fight
+ * finishes that fight. The card carries the rule (`MonsterState.fallenCannotFight`, written on Difficulty 3 deck
+ * cards, never on the permanent monster), so a card from an older saved game, without the field, plays as before.
+ * Drawing, keeping, holding and putting back such a card are not affected.
+ */
+export function cannotFightWhileFallen(
+	player: { statusLevel?: number } | null | undefined,
+	card: { fallenCannotFight?: boolean } | null | undefined
+): boolean {
+	return !!card?.fallenCannotFight && (player?.statusLevel ?? 0) >= 3;
 }
+/** The reason given when {@link cannotFightWhileFallen} refuses a fight. */
+export const FALLEN_CANNOT_FIGHT_REASON = 'You are Fallen: a Fallen player cannot fight a Difficulty 3 monster.';
 /** Barrier a monster card of `difficulty` restores after a fight it survives (0: none). */
 export function difficulty3Restore(difficulty: number | undefined): number {
 	return difficulty === 3 ? DIFFICULTY_3_RESTORE : 0;

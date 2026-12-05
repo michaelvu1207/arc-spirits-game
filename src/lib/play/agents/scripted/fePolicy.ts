@@ -21,7 +21,8 @@ import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/relicTools';
 import { isRelic, meaningFor } from '../../locationInteractions';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
+import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
+import { monsterCardFromCatalog } from '../../runtime';
 import type {
 	AttackDie,
 	DiceTier,
@@ -588,6 +589,8 @@ export function killValue(s: Situation, card: MonsterState): number {
 
 /** Value of fighting `card` now with this setup (points-equivalents). */
 export function fightValue(s: Situation, card: MonsterState, setup: FightSetup): number {
+	// A Fallen player cannot fight a Difficulty 3 card: no fight, no value.
+	if (cannotFightWhileFallen(s.me, card)) return 0;
 	const o = fightOutcome(s, card, setup);
 	if (o.corrupted && !setup.strikeFirst) return -s.params.corruption;
 	const kv = killValue(s, card);
@@ -614,7 +617,8 @@ function deckCards(s: Situation, difficulty: 1 | 2 | 3): MonsterState[] {
 			livesRemaining: 1,
 			livesTotal: 1,
 			ladderIndex: 0,
-			ladderMax: 1
+			ladderMax: 1,
+			...(monsterCardFromCatalog(m, s.catalog).fallenCannotFight ? { fallenCannotFight: true as const } : {})
 		}));
 }
 
@@ -1062,7 +1066,7 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			if (power === 'duelists-prize-2' || power === 'unbroken-assault-2') {
 				// Pays when the battle does not kill (a corrupting hit too).
 				let bonus = 0;
-				const cards = [...(s.me.monsterHand ?? [])];
+				const cards = (s.me.monsterHand ?? []).filter((c) => !cannotFightWhileFallen(s.me, c));
 				for (const card of cards) {
 					const o = fightOutcome(s, card, setup);
 					const pay = power === 'duelists-prize-2' ? 2 : maxBarrierValue(s, 4);
