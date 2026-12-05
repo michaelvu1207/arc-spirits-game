@@ -1,19 +1,19 @@
-import { SHARPSHOOTER_POWER_DAMAGE } from '../../rules';
+import { IVERN_INITIATIVE_DAMAGE } from '../../rules';
 import type { ClassAbility } from './types';
 
-// Sharpshooter (Hero Ivern) — "When you use a Power, deal 2 more damage this round." (Michael,
-// 2026-11-29: "rework hero ivern to give you +2 damage for this turn if you use a power this turn",
-// then "Remove the discard part of sharpshooter".) A Power is used when it is played with the
-// destination and revealed: `navigationPower` holds it for the round. Until 2026-11-29 the class
-// also made its owner attack at the same time as an enemy that attacked first, and gave 1 Enchanted
-// Attack when discarded; both are gone.
+// Sharpshooter (Hero Ivern) — "In combat, if you have at least 1 initiative, deal 2 more damage."
+// (Michael, 2026-12-05: "hero ivern should be that when you have non-zero initiative in combat,
+// gain 2 damage"; Powers leave the game, so "when you use a Power" is gone.) It fires after the
+// initiative of the combat is known (`onInitiative`) and before the attack roll. `player.initiative`
+// is the number the combat uses: your own against a monster, your side's in a combat between
+// players.
 export const ability: ClassAbility[] = [
 	{
-		on: 'inCombat',
+		on: 'onInitiative',
 		run(ctx) {
-			if (!ctx.player.navigationPower) return;
-			ctx.player.combatDamageBonus += SHARPSHOOTER_POWER_DAMAGE;
-			ctx.log.push(`Hero Ivern: you used a Power this round — ${SHARPSHOOTER_POWER_DAMAGE} more damage.`);
+			if ((ctx.player.initiative ?? 0) <= 0) return;
+			ctx.player.combatDamageBonus += IVERN_INITIATIVE_DAMAGE;
+			ctx.log.push(`Hero Ivern: you have at least 1 initiative — ${IVERN_INITIATIVE_DAMAGE} more damage.`);
 		}
 	}
 ];

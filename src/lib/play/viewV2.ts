@@ -717,7 +717,7 @@ export function computeLocationInteractions(
 	// (the same gate as `resolveLocationInteraction` in legality.ts).
 	const summonNeedsBattleAction =
 		destination === 'Arcane Abyss' &&
-		monsterFightsLeft(player, true) <= 0;
+		monsterFightsLeft(player, true, state.round) <= 0;
 
 	return interactions.map((interaction) => {
 		const usedKey = `row:${interaction.rowIndex}`;

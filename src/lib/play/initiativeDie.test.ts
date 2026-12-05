@@ -154,7 +154,7 @@ describe('initiative: what the players read', () => {
 		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
 		expect(classText('The Corruptor')).toBe('When I awaken, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit.');
 		expect(classText('Storm King')).toBe('At the [Navigation] reveal, you may change your destination and gain 2 Arcane Attack Dice.');
-		expect(classText('Moon Mercenary')).toBe('When you use a Power, gain 5 damage this turn. When you defeat a side, gain 1 random Power.');
+		expect(classText('Moon Mercenary')).toBe('In [Combat], if you have at least 1 initiative, deal 5 more damage.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
@@ -312,12 +312,12 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(b.strikeFirstCharges).toBe(0);
 		}
 	});
-	it('Moon Mercenary: no strike first (its damage needs a Power; see darkFighter.test.ts)', () => {
+	it('Moon Mercenary: no strike first (its damage needs at least 1 initiative; see darkFighter.test.ts)', () => {
 		const seen = new Set<string>();
 		for (const seed of SEEDS.slice(0, 300)) {
 			const { r, b, log } = fight(seed, { red: { attackDice: dice(1), spirits: [spirit(1, { 'Moon Mercenary': 1 })] }, blue: { attackDice: dice(5) } });
 			const e = r.initiativeRoll! <= 8 ? 1 : 0, g = b.initiativeRoll! <= 4 ? 1 : 0;
-			expect(log).not.toContain('Moon Mercenary:');
+			expect(log.includes('Moon Mercenary:')).toBe(e >= 1);
 			expect(log).not.toContain('strike first');
 			expect(first(log)).toBe(e > g ? 'evil' : g > e ? 'good' : 'same');
 			seen.add(first(log));

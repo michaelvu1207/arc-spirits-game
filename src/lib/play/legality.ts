@@ -200,7 +200,7 @@ export function canApply(
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
 			// The Arcane Abyss Summon action, once taken, holds the place of one fight.
-			if (monsterFightsLeft(me, true) <= 0) return false;
+			if (monsterFightsLeft(me, true, state.round) <= 0) return false;
 			return undefined; // mutate-before-reject handler; all reachable rejects covered, defer on pass (1 candidate)
 		}
 		case 'drawMonsterCards': {
@@ -268,7 +268,7 @@ export function canApply(
 			if (
 				me.navigationDestination === 'Arcane Abyss' &&
 				isAbyssSummonRow(interaction) &&
-				monsterFightsLeft(me, true) <= 0
+				monsterFightsLeft(me, true, state.round) <= 0
 			)
 				return false;
 			if (interaction.gains.some(g => g.type === 'navigationPower' && g.replace) && !me.powerInventory?.length) return false;

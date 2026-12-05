@@ -597,16 +597,21 @@ describe('fightMonster', () => {
 		expect(silenced).toBeGreaterThan(10);
 	});
 
-	it('Hero Ivern: 2 more damage in a round when its owner uses a Power, none without one', () => {
-		const damage = (power: string | null, cls = 'Hero Ivern') => {
-			const p = makePlayer({ barrier: 9, attackDice: [], spirits: [spirit(1, { [cls]: 1 })], navigationPower: power } as never);
-			const result = fightMonster(makeState(p, makeMonster({ hp: 30, maxHp: 30, damage: 1 }), 2), 'Red')!;
-			return { dealt: result.playerDamage, log: result.log.join(' / ') };
+	it('Hero Ivern: 2 more damage in a fight with at least 1 initiative, none with 0', () => {
+		const damage = (seed: number, cls = 'Hero Ivern') => {
+			const p = makePlayer({ barrier: 9, attackDice: [], spirits: [spirit(1, { [cls]: 1 })] } as never);
+			const result = fightMonster(makeState(p, makeMonster({ hp: 30, maxHp: 30, damage: 1 }), seed), 'Red')!;
+			return { dealt: result.playerDamage, initiative: result.initiative, log: result.log.join(' / ') };
 		};
-		expect(damage('ember-charge-2').dealt).toBe(2);
-		expect(damage('ember-charge-2').log).toContain('Hero Ivern: you used a Power this round — 2 more damage.');
-		expect(damage(null).dealt).toBe(0);
-		expect(damage('ember-charge-2', 'Fighter').dealt).toBe(0);
+		const seen = new Set<number>();
+		for (let seed = 1; seed <= 40; seed += 1) {
+			const fight = damage(seed);
+			expect(fight.dealt).toBe(fight.initiative >= 1 ? 2 : 0);
+			expect(fight.log.includes('Hero Ivern: you have at least 1 initiative — 2 more damage.')).toBe(fight.initiative >= 1);
+			seen.add(fight.dealt);
+			expect(damage(seed, 'Fighter').dealt).toBe(0);
+		}
+		expect([...seen].sort()).toEqual([0, 2]);
 	});
 
 	it('Mystic ≥3 also grants simultaneous attack through corruption', () => {

@@ -71,8 +71,8 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat: { dealt: 5, overkill: 0, killed } });
 		return (p.powerInventory ?? []).length;
 	};
-	it('Hero Captain: a random Power after a kill, none after a fight that does not kill', () => {
-		expect(kill(true)).toBe(1);
+	it('Hero Captain: no Power after a kill (since 2026-12-05; see captain.test.ts)', () => {
+		expect(kill(true)).toBe(0);
 		expect(kill(false)).toBe(0);
 	});
 	it('Hero Captain: no augment on Cultivate', () => {

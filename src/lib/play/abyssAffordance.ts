@@ -7,7 +7,7 @@
  * reducer in runtime.ts stays the authority on every command.
  */
 import { abyssDrawBlockedBy, abyssDrawOrder } from './abyssDrawOrder';
-import { ABYSS_SUMMON_USED, battleActionsOf, monsterDrawsAllowed, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
+import { ABYSS_SUMMON_USED, battleActionsThisRound, monsterDrawsAllowed, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
 import type { PublicGameState, SeatColor } from './types';
 
 export interface AbyssAffordance {
@@ -51,8 +51,8 @@ export function abyssAffordance(
 	if (!player || state.phase !== 'location' || player.navigationDestination !== 'Arcane Abyss') return undefined;
 	const waitsOn = abyssDrawBlockedBy(catalog, state, seat);
 	return {
-		battleActionsLeft: Math.max(0, monsterFightsLeft(player, true)),
-		battleActions: battleActionsOf(player),
+		battleActionsLeft: Math.max(0, monsterFightsLeft(player, true, state.round)),
+		battleActions: battleActionsThisRound(player, state.round),
 		draws: monsterDrawsAllowed(player),
 		drawsLeft: monsterDrawsLeft(player, state.round),
 		summonUsesBattleAction: true,

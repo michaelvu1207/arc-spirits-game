@@ -50,28 +50,51 @@ type AbyssActor = {
 };
 const extraLocationUses = (player: AbyssActor): number => Math.max(0, player.extraActions?.locationInteraction ?? 0);
 
-/** Battle actions a player has each round: 1, plus a class's extra ones (Monster Hunter:
- *  `extraActions.combat`), plus one for each extra use of location interactions. */
+/** `extraActions` key set for the round while Hero Ironmane is awake: a monster draw that is not
+ *  made can be used as a battle action (Michael, 2026-12-05). */
+export const DRAW_AS_BATTLE = 'drawAsBattle';
+const drawsBecomeBattleActions = (player: AbyssActor): boolean => (player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0;
+
+/** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`),
+ *  plus one for each extra use of location interactions. Hero Ironmane's draws used as battle
+ *  actions are not in this number: see {@link monsterFightsLeft}. */
 export function battleActionsOf(player: AbyssActor): number {
 	return 1 + Math.max(0, player.extraActions?.combat ?? 0) + extraLocationUses(player);
 }
-/**
- * Battle actions a player has left this round. A fight uses one, and so does every Arcane Abyss
- * Summon action (`summonCounts`: the game always passes true).
- */
-export function monsterFightsLeft(player: AbyssActor, summonCounts: boolean): number {
+/** Battle actions used this round: fights, and Arcane Abyss Summon actions. */
+function battleActionsUsed(player: AbyssActor, summonCounts = true): number {
 	const used = player.actionsUsedThisRound ?? [];
 	const summons = summonCounts ? used.filter((a) => a === ABYSS_SUMMON_USED).length : 0;
-	return battleActionsOf(player) - used.filter((a) => a === 'combat').length - summons;
+	return used.filter((a) => a === 'combat').length + summons;
+}
+/** Monster draws of round `round` that were really made (or the permanent monster taken). */
+function monsterDrawsMade(player: AbyssActor, round: number): number {
+	return player.monsterDrawRound === round ? Math.max(1, player.monsterDrawCount ?? 1) : 0;
+}
+/**
+ * Battle actions a player has left in round `round`. A fight uses one, and so does every Arcane
+ * Abyss Summon action (`summonCounts`: the game always passes true). With Hero Ironmane awake,
+ * every monster draw not yet made counts as one more.
+ */
+export function monsterFightsLeft(player: AbyssActor, summonCounts: boolean, round: number): number {
+	const left = battleActionsOf(player) - battleActionsUsed(player, summonCounts);
+	if (!drawsBecomeBattleActions(player)) return left;
+	return left + Math.max(0, monsterDrawsAllowed(player) - monsterDrawsMade(player, round));
+}
+/** Battle actions of round `round` in all: the ones used and the ones left (Hero Ironmane: with the
+ *  monster draws that can still be, or were, used as battle actions). */
+export function battleActionsThisRound(player: AbyssActor, round: number): number {
+	return battleActionsUsed(player) + Math.max(0, monsterFightsLeft(player, true, round));
 }
 /** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses. */
 export function monsterDrawsAllowed(player: AbyssActor): number {
 	return 1 + extraLocationUses(player);
 }
-/** Monster draws the player has left in round `round`. */
+/** Monster draws the player has left in round `round`. With Hero Ironmane awake, each battle action
+ *  beyond the player's own ones was taken in place of a draw. */
 export function monsterDrawsLeft(player: AbyssActor, round: number): number {
-	const used = player.monsterDrawRound === round ? Math.max(1, player.monsterDrawCount ?? 1) : 0;
-	return Math.max(0, monsterDrawsAllowed(player) - used);
+	const traded = drawsBecomeBattleActions(player) ? Math.max(0, battleActionsUsed(player) - battleActionsOf(player)) : 0;
+	return Math.max(0, monsterDrawsAllowed(player) - monsterDrawsMade(player, round) - traded);
 }
 /** Record one monster draw (or taking the permanent monster) in round `round`. */
 export function countMonsterDraw(player: AbyssActor, round: number): void {

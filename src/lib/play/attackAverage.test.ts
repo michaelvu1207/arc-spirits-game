@@ -72,7 +72,7 @@ describe('average attack', () => {
 		expect(average.parts).toEqual([{ source: 'Fire Assassin', amount: 5 }]);
 		expect(average.situational.map((part) => `${part.source} +${part.amount} ${part.when}`)).toEqual([
 			'Snow Hunter +4 against a monster',
-			'Moon Mercenary +5 in a round when you use a Power'
+			'Moon Mercenary +5 with at least 1 initiative'
 		]);
 	});
 

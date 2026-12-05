@@ -3189,7 +3189,7 @@ function reduceCommand(
 			}
 			// A round at the Arcane Abyss is a fight OR the Arcane Abyss Summon action (one battle action).
 			const abyssChoice = destination === 'Arcane Abyss' && isAbyssSummonRow(interaction);
-			if (abyssChoice && monsterFightsLeft(player, true) <= 0) {
+			if (abyssChoice && monsterFightsLeft(player, true, state.round) <= 0) {
 				return failure('action_used', 'You have no battle action left this round: the Arcane Abyss Summon action uses a battle action.');
 			}
 
@@ -3446,7 +3446,7 @@ function reduceCommand(
 			if (hand[command.handIndex].hp <= 0) return failure('monster_defeated', 'This monster card is already defeated.');
 			// One battle action a round (Monster Hunter: one more); the Arcane Abyss Summon action,
 			// once taken, holds the place of one fight.
-			if (monsterFightsLeft(active.player, true) <= 0) {
+			if (monsterFightsLeft(active.player, true, state.round) <= 0) {
 				return failure(
 					'action_used',
 					active.player.actionsUsedThisRound.includes(ABYSS_SUMMON_USED)

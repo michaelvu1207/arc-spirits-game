@@ -1,50 +1,69 @@
 import { describe, it, expect } from 'vitest';
 import { ability } from './ironmane';
 import { fire, makePlayer } from './testHelpers';
+import {
+	ABYSS_SUMMON_USED,
+	DRAW_AS_BATTLE,
+	battleActionsThisRound,
+	countMonsterDraw,
+	monsterDrawsLeft,
+	monsterFightsLeft
+} from '../../locationInteractions';
 
 /**
- * Monster Hunter (Hero Ironmane) — "When you use a Power, you have 1 extra battle action this
- * round." (Michael, 2026-11-29: "rework monster hunter such that if you use a power this turn, then
- * you can attack again".)
+ * Monster Hunter (Hero Ironmane) — "At the Arcane Abyss, instead of drawing a monster card, you may
+ * take a battle action." (Michael, 2026-12-05: "instead of drawing a monster card, you may instead
+ * do a battle action in place of this action".)
  *
- * An `onNavigate` handler: when the owner's Power of the round is in `navigationPower`, it grants
- * `extraAction combat +1`. The runtime reads `combatAllowance = 1 + extraActions.combat`, and
- * `phases.ts` clears `extraActions` each round and fires `onNavigate` again, so the condition is
- * checked once a round and the allowance never goes above +1.
+ * An `onNavigate` handler sets `extraActions.drawAsBattle` for the round (`phases.ts` clears
+ * `extraActions` each round). With it, a monster draw that is not made counts as a battle action.
  */
-const other = (victoryPoints: number) => makePlayer({ playerColor: 'Blue', victoryPoints });
+const ROUND = 4;
 
-describe('Hero Ironmane: 1 extra battle action in a round when its owner uses a Power', () => {
-	it('a Power used this round: the extra battle action', () => {
-		const { player, log } = fire({ 'Hero Ironmane': 1 }, 'onNavigate', {
-			player: { navigationPower: 'ember-charge-2' } as never
-		});
-		expect(player.extraActions.combat).toBe(1);
-		expect(log.some((l) => /extra combat action/i.test(l))).toBe(true);
-	});
-
-	it('no Power this round: no extra battle action, and the log says why', () => {
-		const { player, log } = fire({ 'Hero Ironmane': 1 }, 'onNavigate');
+describe('Hero Ironmane: a battle action in place of the monster draw', () => {
+	it('sets the flag of the round at the Navigation Reveal, with or without a Power, and only once', () => {
+		const { player } = fire({ 'Hero Ironmane': 2 }, 'onNavigate');
+		expect(player.extraActions[DRAW_AS_BATTLE]).toBe(1);
 		expect(player.extraActions.combat ?? 0).toBe(0);
-		expect(log).toContain('Hero Ironmane: no Power used this round — no extra battle action.');
+		const none = fire({ 'Hero Ironmane': 1 }, 'onTakeDamage');
+		expect(none.player.extraActions[DRAW_AS_BATTLE] ?? 0).toBe(0);
 	});
 
-	it('Victory Points no longer matter', () => {
-		const most = fire({ 'Hero Ironmane': 1 }, 'onNavigate', {
-			player: { victoryPoints: 9, navigationPower: 'ember-charge-2' } as never,
-			extra: { Blue: other(2) }
-		});
-		expect(most.player.extraActions.combat).toBe(1);
-		const fewest = fire({ 'Hero Ironmane': 1 }, 'onNavigate', {
-			player: { victoryPoints: 1 },
-			extra: { Blue: other(8) }
-		});
-		expect(fewest.player.extraActions.combat ?? 0).toBe(0);
+	it('no draw made: two battle actions; the second one uses up the draw', () => {
+		const me = makePlayer({ extraActions: { [DRAW_AS_BATTLE]: 1 } });
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(2);
+		expect(battleActionsThisRound(me, ROUND)).toBe(2);
+		expect(monsterDrawsLeft(me, ROUND)).toBe(1);
+		me.actionsUsedThisRound.push('combat');
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(1);
+		expect(monsterDrawsLeft(me, ROUND)).toBe(1);
+		me.actionsUsedThisRound.push(ABYSS_SUMMON_USED);
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(0);
+		expect(monsterDrawsLeft(me, ROUND)).toBe(0);
+		expect(battleActionsThisRound(me, ROUND)).toBe(2);
 	});
 
-	it('does not grant the allowance on an unrelated trigger', () => {
-		const { player } = fire({ 'Hero Ironmane': 1 }, 'onTakeDamage');
-		expect(player.extraActions.combat ?? 0).toBe(0);
+	it('the draw made: one battle action, as for everyone', () => {
+		const me = makePlayer({ extraActions: { [DRAW_AS_BATTLE]: 1 } });
+		countMonsterDraw(me, ROUND);
+		expect(monsterDrawsLeft(me, ROUND)).toBe(0);
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(1);
+		me.actionsUsedThisRound.push('combat');
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(0);
+	});
+
+	it('a draw of an earlier round does not count', () => {
+		const me = makePlayer({ extraActions: { [DRAW_AS_BATTLE]: 1 } });
+		countMonsterDraw(me, ROUND - 1);
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(2);
+	});
+
+	it('without Hero Ironmane: one battle action and one draw, independent of each other', () => {
+		const me = makePlayer();
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(1);
+		me.actionsUsedThisRound.push('combat');
+		expect(monsterFightsLeft(me, true, ROUND)).toBe(0);
+		expect(monsterDrawsLeft(me, ROUND)).toBe(1);
 	});
 
 	it('is one onNavigate handler', () => {

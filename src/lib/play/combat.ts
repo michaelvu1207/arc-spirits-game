@@ -26,7 +26,8 @@ import { applyCorruptionEffects } from './effects/corruption';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
-import { ASSASSIN_POWER_DAMAGE } from './effects/classes/darkFighter';
+import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
+import { captainDamage } from './effects/classes/captain';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
@@ -36,7 +37,7 @@ import {
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
 	SACRIFICE_MAX,
-	SHARPSHOOTER_POWER_DAMAGE,
+	IVERN_INITIATIVE_DAMAGE,
 	SENTINEL_DAMAGE_PER_DIE
 } from './rules';
 
@@ -428,8 +429,8 @@ export interface AttackAverage {
  *  - Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
- * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
- * (a round when a Power is used). Sentinel's discard is a choice and is not listed.
+ * (a monster), Firetail (another player at the location), Hero Ivern and Moon Mercenary (at least
+ * 1 initiative). Sentinel's discard is a choice and is not listed.
  */
 export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const counts = awakenedClassCounts(player);
@@ -460,20 +461,18 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
 	add('Battle Fury', furyDice * arcaneMean);
-	// Sharpshooter: 2 more damage in a round when a Power is used (it is in play now, or not).
-	if (has('Hero Ivern') && player.navigationPower) add('Hero Ivern', SHARPSHOOTER_POWER_DAMAGE);
-	// Assassin: 5 more damage in a round when a Power is used.
-	if (has('Moon Mercenary') && player.navigationPower) add('Moon Mercenary', ASSASSIN_POWER_DAMAGE);
+	// Captain: 1 more damage for every other awake Hero, in every combat.
+	if (has('Hero Captain')) add('Hero Captain', captainDamage(player, counts['Hero Captain'] ?? 0));
 
 	const situational: AttackPart[] = [];
-	if (has('Hero Ivern') && !player.navigationPower)
-		situational.push({ source: 'Hero Ivern', amount: SHARPSHOOTER_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Hero Ivern'))
+		situational.push({ source: 'Hero Ivern', amount: IVERN_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 	if (has('Snow Hunter'))
 		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Fire Fox'))
 		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Moon Mercenary') && !player.navigationPower)
-		situational.push({ source: 'Moon Mercenary', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Moon Mercenary'))
+		situational.push({ source: 'Moon Mercenary', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -597,6 +596,9 @@ export function resolveEncounterCombat(
 	};
 	const initE = sideInitiative(evil, 'Evil');
 	const initG = sideInitiative(good, 'Good');
+	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	for (const { seat } of evil) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repGood });
+	for (const { seat } of good) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repEvil });
 
 	const dealt = new Map<SeatColor, number>();
 	const rolledSeats = new Set<SeatColor>();
@@ -725,7 +727,7 @@ export function resolveEncounterCombat(
 		}
 		player.witchBorrowedDice = [];
 	}
-	// Assassin: "When you ... corrupt a player, gain 1 random Power." One event for each player of
+	// `onPlayerCorrupt` (no class uses it since 2026-12-05; Moon Mercenary did). One event for each player of
 	// the other side who was corrupted in this combat, for every player who attacked.
 	for (const [attackers, defenders] of [[evil, good], [good, evil]] as const) {
 		const corruptedCount = defenders.filter((x) => corruptedSeats.has(x.seat)).length;
@@ -843,6 +845,8 @@ export function fightMonster(
 		}
 	}
 	player.initiative = initiative;
+	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	applyTrigger(state, seat, 'onInitiative', log, { catalog });
 	const hasInitiative = initiative >= MONSTER_INITIATIVE;
 	/** More initiative than the monster: the player attacks before it. */
 	const attacksFirst = initiative > MONSTER_INITIATIVE;

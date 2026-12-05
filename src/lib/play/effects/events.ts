@@ -42,6 +42,9 @@ export type GameEvent =
 	// ── Combat (shared framework) ─────────────────────────────────────────────
 	/** Combat prep: fires for the attacker BEFORE rolling (combat-bonus / initiative classes). */
 	| 'inCombat'
+	/** In a combat, after the initiative is known and before the attack roll (Hero Ivern, Moon
+	 *  Mercenary: more damage with at least 1 initiative). `player.initiative` holds the number. */
+	| 'onInitiative'
 	/** Inside `takeDamage`, BEFORE damage applies (Guardian, Bastion, Aquamaiden, Firekeeper). */
 	| 'onTakeDamage'
 	/** A combat killed its target (Battle Adept). */
@@ -77,6 +80,7 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onRest',
 	'onLocationInteraction',
 	'inCombat',
+	'onInitiative',
 	'onTakeDamage',
 	'onStatusChange',
 	'onMonsterKill',

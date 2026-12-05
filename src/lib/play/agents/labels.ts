@@ -20,6 +20,8 @@ import { listedName } from '../classNames';
 export type SeatPlayer = PrivatePlayerState | PlayerProjection;
 export interface ViewLike {
 	players: Partial<Record<SeatColor, SeatPlayer>>;
+	/** The round (Hero Ironmane: a monster draw not made this round can be a battle action). */
+	round?: number;
 	/** Public deck summaries (the projection carries them). */
 	monsterDecks?: MonsterDeckSummary[];
 	/** The permanent monster, when the game has one. */
@@ -102,12 +104,12 @@ export function spiritLine(spirit: {
  * In Michael's wording (2026-11-27: "worded as using a battle action"): a fight and the
  * Arcane Abyss Summon action each use a battle action. `summon`: the note of the summon action, else of a fight.
  */
-function battleActionNote(me: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number> } | null | undefined, catalog: PlayCatalog, summon: boolean): string {
+function battleActionNote(me: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number>; monsterDrawRound?: number; monsterDrawCount?: number } | null | undefined, catalog: PlayCatalog, summon: boolean, round = -1): string {
 	if (!me || !interactionsAt(catalog, 'Arcane Abyss').some(isAbyssSummonRow)) return '';
 	const taken = (me.actionsUsedThisRound ?? []).includes(ABYSS_SUMMON_USED);
 	// A second run of the summon action in one round (a doubled location action) uses no further battle action.
 	if (summon && taken) return '';
-	const after = monsterFightsLeft(me, true) - 1;
+	const after = monsterFightsLeft(me, true, round) - 1;
 	if (after > 0) return `uses 1 battle action: ${after} left after it`;
 	return summon
 		? 'uses your battle action: you cannot fight this round after it'
@@ -274,7 +276,7 @@ export function labelFor(
 				? ` (pay ${paid.length ? paid.join(' + ') : interaction.cost.map((c) => c.label).join(' + ')})`
 				: '';
 			// The Arcane Abyss Summon action uses a battle action.
-			const summonNote = dest === 'Arcane Abyss' && isAbyssSummonRow(interaction) ? battleActionNote(me, catalog, true) : '';
+			const summonNote = dest === 'Arcane Abyss' && isAbyssSummonRow(interaction) ? battleActionNote(me, catalog, true, state.round) : '';
 			const noFight = summonNote ? ` (${summonNote})` : '';
 			return `${dest} action ${cmd.rowIndex + 1}: ${gains}${cost}${noFight}${carryWarning(me, items, interaction.cost.length)}`;
 		}
@@ -325,7 +327,7 @@ export function labelFor(
 		}
 		case 'startCombat': {
 			const card = me?.monsterHand?.[cmd.handIndex];
-			return `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${battleActionNote(me, catalog, false) ? `; ${battleActionNote(me, catalog, false)}` : ''})`;
+			return `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${battleActionNote(me, catalog, false, state.round) ? `; ${battleActionNote(me, catalog, false, state.round)}` : ''})`;
 		}
 		case 'resolveMonsterReward': {
 			const options = me?.pendingReward ? buildMonsterRewards(me.pendingReward.rewardTrack) : [];
