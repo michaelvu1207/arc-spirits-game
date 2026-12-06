@@ -608,6 +608,7 @@
 						initiative={myInitiative}
 						barrier={myPlayer?.barrier ?? 0}
 						statusLevel={myPlayer?.statusLevel ?? 0}
+						players={room.players}
 						actions={abyssActions}
 						{busy}
 						onDraw={onDrawMonsterCards}

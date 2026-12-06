@@ -34,7 +34,7 @@ import type {
 import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import { abyssAffordance, type AbyssAffordance } from './abyssAffordance';
 import { canApply } from './legality';
-import { cannotFightWhileFallen } from './rules';
+import { cannotFightWhileFallen, type PlayerStatuses } from './rules';
 import { seatHasResolutionWork } from './phases';
 import { buildSessionProjection, encounterEvilAggressorsAt, encounterGoodTargets } from './runtime';
 import { buildMonsterRewards } from './monsterRewards';
@@ -370,7 +370,7 @@ export function computeLegalCommandTypes(
 
 	const out: GameCommandType[] = [];
 	for (const type of CANDIDATE_TYPES_BY_PHASE[state.phase] ?? []) {
-		const command = representativeCommand(type, player);
+		const command = representativeCommand(type, player, state.players);
 		if (!command) continue;
 		// Superset-safe: keep on `true` OR `undefined` (not cheaply decidable), drop only on a
 		// provable `false`. The server still authoritatively validates the real command on submit.
@@ -448,7 +448,8 @@ function firstFaceDownSlot(player: PrivatePlayerState): number {
  */
 function representativeCommand(
 	type: GameCommandType,
-	player: PrivatePlayerState
+	player: PrivatePlayerState,
+	players: PlayerStatuses
 ): GameCommand | null {
 	switch (type) {
 		case 'chooseNavigationPower':
@@ -490,8 +491,8 @@ function representativeCommand(
 		case 'keepMonsterCard':
 			return { type, index: 0 };
 		case 'startCombat': {
-			// Probe a card the seat may fight (a Fallen player cannot fight a Difficulty 3 card).
-			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0 && !cannotFightWhileFallen(player, card));
+			// Probe a card the seat may fight (outside the Apocalypse a Fallen player cannot fight a Difficulty 3 card).
+			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0 && !cannotFightWhileFallen(player, card, players));
 			return { type, handIndex: Math.max(0, handIndex) };
 		}
 		case 'resolveMonsterReward':

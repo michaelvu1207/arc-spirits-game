@@ -20,7 +20,7 @@ import { DICE_TIER_FACES, expectedAttack } from '../../combat';
 import { SPIRIT_WORLD_BAG } from '../../bags';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { cannotFightWhileFallen, restBarrier, VP_TO_WIN } from '../../rules';
+import { cannotFightWhileFallen, restBarrier, VP_TO_WIN, type PlayerStatuses } from '../../rules';
 import { monsterCardFromCatalog, summonDrawSizes } from '../../runtime';
 import { SPIRIT_WORLD_REWARD_IDS } from '../../spiritWorldRewards';
 import {
@@ -235,13 +235,13 @@ function planCard(
 	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty' | 'fallenCannotFight'>,
 	reduction: number,
 	params: BeastParams,
-	handIndex = -1,
-	/** The player's status: a Fallen player cannot fight a Difficulty 3 card. */
-	statusLevel = 0
+	/** The player and every player of the game: outside the Apocalypse a Fallen player cannot fight a Difficulty 3 card. */
+	fighter: { me: { statusLevel?: number }; players: PlayerStatuses },
+	handIndex = -1
 ): PlanCard {
 	const rewards = rewardsOf(card);
 	return {
-		...(cannotFightWhileFallen({ statusLevel }, card) ? { barred: true } : {}),
+		...(cannotFightWhileFallen(fighter.me, card, fighter.players) ? { barred: true } : {}),
 		hp: Math.max(0, card.hp),
 		maxHp: card.maxHp,
 		hit: Math.max(0, card.damage - reduction),
@@ -378,6 +378,7 @@ export function beastSituation(
 	params: BeastParams = DEFAULT_BEAST_PARAMS
 ): BeastSituation {
 	const me = view.players[seat] as Me;
+	const fighter = { me, players: view.players };
 	const faces = DICE_TIER_FACES;
 	const mean = Object.fromEntries(
 		(Object.keys(faces) as DiceTier[]).map((t) => [
@@ -407,8 +408,7 @@ export function beastSituation(
 			},
 			reduction,
 			params,
-			-1,
-			me.statusLevel ?? 0
+			fighter
 		);
 		const same = deckTypes[m.stage].find(
 			(t) =>
@@ -443,7 +443,7 @@ export function beastSituation(
 		overkillAt: overkill.at,
 		deckTypes,
 		lurker: view.permanentMonster && !view.permanentMonsterHeldBy
-			? planCard({ ...view.permanentMonster, hp: view.permanentMonster.maxHp }, reduction, params)
+			? planCard({ ...view.permanentMonster, hp: view.permanentMonster.maxHp }, reduction, params, fighter)
 			: null,
 		summonBeast: summonBeast(view, catalog, sizes.draw - 1, sizes.pick),
 		hexRune:
@@ -491,7 +491,7 @@ export function beastSituation(
 		free: 0,
 		plain: 0,
 		runesPerCultivate: 0,
-		hand: (me.monsterHand ?? []).map((c, i) => planCard(c, reduction, params, i, me.statusLevel ?? 0)),
+		hand: (me.monsterHand ?? []).map((c, i) => planCard(c, reduction, params, fighter, i)),
 		pools
 	};
 	const flat = blank.flat;
@@ -823,7 +823,7 @@ function scoreAction(
 			if (!card) return { score: 1, why: 'keep' };
 			const worth = (m: MonsterState) => {
 				const st = cloneState(s.state);
-				applyAbyss(st, s.rules, planCard(m, 0, s.params, -1, s.me.statusLevel ?? 0), currentMods(s));
+				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me, players: s.view.players }), currentMods(s));
 				return after(s, st);
 			};
 			const v = worth(card);

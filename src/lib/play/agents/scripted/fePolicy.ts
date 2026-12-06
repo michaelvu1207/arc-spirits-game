@@ -589,8 +589,8 @@ export function killValue(s: Situation, card: MonsterState): number {
 
 /** Value of fighting `card` now with this setup (points-equivalents). */
 export function fightValue(s: Situation, card: MonsterState, setup: FightSetup): number {
-	// A Fallen player cannot fight a Difficulty 3 card: no fight, no value.
-	if (cannotFightWhileFallen(s.me, card)) return 0;
+	// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: no fight, no value.
+	if (cannotFightWhileFallen(s.me, card, s.view.players)) return 0;
 	const o = fightOutcome(s, card, setup);
 	if (o.corrupted && !setup.strikeFirst) return -s.params.corruption;
 	const kv = killValue(s, card);
@@ -1066,7 +1066,7 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			if (power === 'duelists-prize-2' || power === 'unbroken-assault-2') {
 				// Pays when the battle does not kill (a corrupting hit too).
 				let bonus = 0;
-				const cards = (s.me.monsterHand ?? []).filter((c) => !cannotFightWhileFallen(s.me, c));
+				const cards = (s.me.monsterHand ?? []).filter((c) => !cannotFightWhileFallen(s.me, c, s.view.players));
 				for (const card of cards) {
 					const o = fightOutcome(s, card, setup);
 					const pay = power === 'duelists-prize-2' ? 2 : maxBarrierValue(s, 4);

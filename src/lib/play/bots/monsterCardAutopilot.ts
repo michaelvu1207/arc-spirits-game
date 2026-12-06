@@ -143,8 +143,8 @@ export function bestHandMonster(
 	let best: { card: MonsterState; handIndex: number; score: CardScore } | null = null;
 	for (let handIndex = 0; handIndex < hand.length; handIndex++) {
 		const card = hand[handIndex];
-		// A Fallen player cannot fight a Difficulty 3 card: it is held, never the card to fight.
-		if (!isLiveMonster(card) || cannotFightWhileFallen(player, card)) continue;
+		// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: it is held, never the card to fight.
+		if (!isLiveMonster(card) || cannotFightWhileFallen(player, card, state.players)) continue;
 		const score = scoreCard(state, seat, catalog, card);
 		if (!best || compareScores(score, best.score) < 0) best = { card, handIndex, score };
 	}

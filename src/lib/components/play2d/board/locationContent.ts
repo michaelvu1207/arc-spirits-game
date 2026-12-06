@@ -65,8 +65,8 @@ export function locationHasContent(input: {
 				(!!room.permanentMonster &&
 					!room.permanentMonsterHeldBy &&
 					hand.length < MONSTER_HAND_LIMIT));
-		// A Fallen player cannot fight a Difficulty 3 card: holding one is not an option by itself.
-		const canFight = !combatUsed && hand.some((card) => card.hp > 0 && !cannotFightWhileFallen(player, card));
+		// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: holding one is not an option by itself.
+		const canFight = !combatUsed && hand.some((card) => card.hp > 0 && !cannotFightWhileFallen(player, card, room.players));
 		// The Abyss's own location action (the Arcane Abyss Summon), while it is unused and,
 		// where it uses a battle action, while one is left.
 		const canAct = buildLocationInteractions(loc?.reward_rows, dest).some(

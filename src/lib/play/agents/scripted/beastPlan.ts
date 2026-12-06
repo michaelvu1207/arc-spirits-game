@@ -28,7 +28,7 @@ export interface PlanCard {
 	difficulty: 0 | 1 | 2 | 3;
 	/** Index in the real monster hand; -1 for a card the plan draws. */
 	handIndex: number;
-	/** The player cannot fight this card (a Difficulty 3 card while Fallen): it is held, never fought. */
+	/** The player cannot fight this card (a Difficulty 3 card while Fallen and a Good player is left): it is held, never fought. */
 	barred?: boolean;
 }
 

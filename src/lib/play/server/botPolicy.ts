@@ -1230,11 +1230,11 @@ export interface KillProbabilityOptions {
 }
 
 /** The cards a kill-probability call evaluates: the explicit card, else the seat's live hand. A card
- *  the seat cannot fight (a Difficulty 3 card while Fallen) is never a kill. */
+ *  the seat cannot fight (a Difficulty 3 card while Fallen, outside the Apocalypse) is never a kill. */
 function killTargets(state: PublicGameState, seat: SeatColor, opts: KillProbabilityOptions): MonsterState[] {
 	const player = state.players[seat];
 	const fightable = (card: MonsterState | null | undefined): card is MonsterState =>
-		isLiveMonster(card) && !cannotFightWhileFallen(player, card);
+		isLiveMonster(card) && !cannotFightWhileFallen(player, card, state.players);
 	if (opts.monster !== undefined) return fightable(opts.monster) ? [opts.monster] : [];
 	return (player?.monsterHand ?? []).filter(fightable);
 }
@@ -2809,7 +2809,7 @@ export function planBotPhaseActions(
 				const hand = working.players[seat]?.monsterHand ?? [];
 				const player = working.players[seat];
 				const live = hand.flatMap((card, handIndex) =>
-					isLiveMonster(card) && !cannotFightWhileFallen(player, card) ? [handIndex] : []
+					isLiveMonster(card) && !cannotFightWhileFallen(player, card, working.players) ? [handIndex] : []
 				);
 				const wantsFight = rng.chance();
 				// A random hand card (the RNG is only consulted when there is a real choice).

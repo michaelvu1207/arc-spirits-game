@@ -186,7 +186,7 @@
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
 					: []),
-				'A Fallen player cannot fight a Difficulty III monster (the Lurker and Difficulty I and II cards can be fought at every status). A player who becomes Fallen during a fight finishes that fight.'
+				'A Fallen player can fight a Difficulty III monster only in the Apocalypse (no Good player left: every player is Corrupt or Fallen). The Lurker and Difficulty I and II cards can be fought at every status. A player who becomes Fallen during a fight finishes that fight.'
 			]
 		},
 		draw: {

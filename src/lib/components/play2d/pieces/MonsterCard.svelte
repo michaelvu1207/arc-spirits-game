@@ -87,7 +87,7 @@
 	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. Every monster
 	 *  has 1 initiative, so the card shows no initiative number. */
 	const restores = $derived(card?.restoreAfterCombat ?? 0);
-	/** The card's second rule (Difficulty 3): a Fallen player cannot fight it. */
+	/** The card's second rule (Difficulty 3): a Fallen player can fight it only in the Apocalypse (no Good player left). */
 	const fallenCannotFight = $derived(!!card?.fallenCannotFight);
 	const name = $derived(card ? displayName(card.name) : '');
 	/** The label describes what shows: the printed card can carry another name than the
@@ -173,7 +173,7 @@
 					{/if}
 					{#if fallenCannotFight}
 						<div class="ability" data-testid="monster-card-fallen-cannot-fight">
-							A Fallen player cannot fight it
+							A Fallen player can fight it only in the Apocalypse (no Good player left)
 						</div>
 					{/if}
 					{#if rewards.length > 0}

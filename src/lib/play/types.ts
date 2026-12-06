@@ -620,7 +620,7 @@ export interface MonsterState {
 	 * Written only on Difficulty 3 cards (not the permanent monster).
 	 */
 	restoreAfterCombat?: number;
-	/** A Fallen player cannot start a fight against this card (rules.ts `cannotFightWhileFallen`). Written only
+	/** While a Good player is left, a Fallen player cannot start a fight against this card (rules.ts `cannotFightWhileFallen`). Written only
 	 *  on Difficulty 3 cards (not the permanent monster); a card without it can be fought at every status. */
 	fallenCannotFight?: true;
 	rewardTrack: string[]; // icon_pool ids

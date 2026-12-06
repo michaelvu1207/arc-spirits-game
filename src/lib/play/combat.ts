@@ -811,8 +811,8 @@ export function fightMonster(
 	const player = state.players[seat];
 	const monster = player?.monsterHand?.[handIndex];
 	if (!player || !monster) return null;
-	// A Fallen player cannot start a fight against a Difficulty 3 card (the reducer refuses it with a reason first).
-	if (cannotFightWhileFallen(player, monster)) return null;
+	// While a Good player is left, a Fallen player cannot start a fight against a Difficulty 3 card (the reducer refuses it with a reason first).
+	if (cannotFightWhileFallen(player, monster, state.players)) return null;
 
 	const log: string[] = [];
 

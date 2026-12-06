@@ -613,9 +613,9 @@ export function enumerateCandidates(
 			tryAdd({ type: 'discardHandDraws' });
 			// Monster combat (one candidate per card in the seat's own hand) + reward claim.
 			// Drawing/keeping cards is the monster-card autopilot's job, not a policy choice.
-			// A Fallen player cannot fight a Difficulty 3 card: no candidate for it.
+			// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: no candidate for it.
 			(me?.monsterHand ?? []).forEach((card, handIndex) => {
-				if (card.hp > 0 && !cannotFightWhileFallen(me, card)) tryAdd({ type: 'startCombat', handIndex });
+				if (card.hp > 0 && !cannotFightWhileFallen(me, card, state.players)) tryAdd({ type: 'startCombat', handIndex });
 			});
 			if (me?.pendingReward) emitMonsterRewardCommands(me.pendingReward, tryAdd);
 			// Spirit/rune management actions that exist in real play.

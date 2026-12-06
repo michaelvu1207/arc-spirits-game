@@ -199,8 +199,8 @@ export function canApply(
 			if (me.navigationDestination !== 'Arcane Abyss') return false;
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
-			// A Fallen player cannot fight a Difficulty 3 card.
-			if (cannotFightWhileFallen(me, card)) return false;
+			// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card.
+			if (cannotFightWhileFallen(me, card, state.players)) return false;
 			// The Arcane Abyss Summon action, once taken, holds the place of one fight.
 			if (monsterFightsLeft(me, true, state.round) <= 0) return false;
 			return undefined; // mutate-before-reject handler; all reachable rejects covered, defer on pass (1 candidate)
