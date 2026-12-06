@@ -249,7 +249,7 @@
 	const abyssDraw = $derived({
 		reveals: abyss?.drawReveals ?? 2,
 		canReturn: abyss?.canReturnDraw ?? false,
-		// Draws of this visit: 1, or 2 with Nomad or an active Tidal Tempo.
+		// Draws of this visit: 1, or 2 with an active Tidal Tempo (Star Traveler gives none here).
 		total: abyss?.draws ?? 1,
 		left: abyss?.drawsLeft ?? 0,
 		waitsOn: abyss?.drawWaitsOn

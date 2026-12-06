@@ -10,6 +10,7 @@ import type { SeatAffordances } from '$lib/play/viewV2';
 import {
 	isAbyssSummonRow,
 	locationCostRequiresSelection,
+	locationRowAllowance,
 	meaningFor,
 	type LocationInteraction
 } from '$lib/play/locationInteractions';
@@ -39,7 +40,8 @@ export function abyssActionButtons(input: {
 }): AbyssAction[] {
 	const { rows, player, assets, battle } = input;
 	const used = player?.actionsUsedThisRound ?? [];
-	const allowance = 1 + (player?.extraActions?.locationInteraction ?? 0);
+	// Star Traveler gives no second use at the Arcane Abyss; an effect that works everywhere does.
+	const allowance = locationRowAllowance(player, 'Arcane Abyss');
 	const affordances = new Map(
 		(input.affordances?.locationInteractions ?? []).map((a) => [a.rowIndex, a])
 	);

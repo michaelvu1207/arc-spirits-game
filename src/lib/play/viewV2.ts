@@ -53,6 +53,7 @@ import {
 	isAbyssSummonRow,
 	isWildcardCost,
 	monsterFightsLeft,
+	locationRowAllowance,
 	type GainEffect,
 	type LocationInteraction
 } from './locationInteractions';
@@ -717,7 +718,7 @@ export function computeLocationInteractions(
 	const mats = player.mats ?? [];
 	// Trader: every held basic rune also pays a rune-of-an-origin cost.
 	const costOpts = { runesWild: runesAreWild(player) };
-	const rowAllowance = 1 + (player.extraActions?.locationInteraction ?? 0);
+	const rowAllowance = locationRowAllowance(player, destination);
 	// The Arcane Abyss Summon action uses a battle action, so it needs one left
 	// (the same gate as `resolveLocationInteraction` in legality.ts).
 	const summonNeedsBattleAction =

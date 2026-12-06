@@ -34,7 +34,7 @@ import type {
 	PrivatePlayerState,
 	PublicGameState
 } from './types';
-import { buildLocationInteractions, isAbyssSummonRow, matchRewardCost, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
+import { buildLocationInteractions, isAbyssSummonRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
 import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
@@ -277,7 +277,7 @@ export function canApply(
 			const usedForRow = (me.actionsUsedThisRound ?? []).filter(
 				(a) => a === `row:${command.rowIndex}`
 			).length;
-			if (interaction.kind !== 'trade' && usedForRow >= 1 + (me.extraActions?.locationInteraction ?? 0)) return false;
+			if (interaction.kind !== 'trade' && usedForRow >= locationRowAllowance(me, me.navigationDestination)) return false;
 			// Affordability always follows the database-authored trade cost.
 			if (interaction.cost.length > 0) {
 				if (!matchRewardCost(interaction.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;

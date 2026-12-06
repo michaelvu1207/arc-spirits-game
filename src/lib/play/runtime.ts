@@ -31,7 +31,7 @@ import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCor
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
-import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw } from './locationInteractions';
+import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance } from './locationInteractions';
 import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
@@ -3193,15 +3193,15 @@ function reduceCommand(
 				return failure('action_used', 'You have no battle action left this round: the Arcane Abyss Summon action uses a battle action.');
 			}
 
-			// Gain rows are normally once per round. Nomad ("do ALL location interactions
-			// up to two times") raises the per-row allowance via extraActions['locationInteraction'],
-			// exactly like Ironmane raises the combat allowance — count how many times THIS row has
+			// Gain rows are normally once per round. Star Traveler ("each location interaction up to
+			// two times, except at the Arcane Abyss") and an active Tidal Tempo raise the per-row
+			// allowance (`locationRowAllowance`) — count how many times THIS row has
 			// already run and reject only once the allowance is spent. TRADE rows are REPEATABLE:
 			// the cost is the limiter (each use consumes the paid runes), so they never spend the
 			// per-round allowance.
 			const usedKey = `row:${command.rowIndex}`;
 			if (interaction.kind !== 'trade') {
-				const rowAllowance = 1 + (player.extraActions?.locationInteraction ?? 0);
+				const rowAllowance = locationRowAllowance(player, destination);
 				const rowUsed = player.actionsUsedThisRound.filter((a) => a === usedKey).length;
 				if (rowUsed >= rowAllowance) {
 					return failure(

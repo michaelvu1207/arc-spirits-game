@@ -23,6 +23,7 @@ import { runesAreWild } from '../effects/matMatch';
 import {
 	buildLocationInteractions,
 	canAfford,
+	locationRowAllowance,
 	type LocationInteraction,
 	type RewardActionKind,
 	type ResolvedRune
@@ -1566,9 +1567,9 @@ function classNeedValue(
 			// fuel more than two fights between heals anyway. A top recruit (cheap, cost-1 Hero).
 			return c < 1 ? 9 : 0;
 		case 'Star Traveler':
-			// ACTION ECONOMY: +1 of EVERY location interaction per round → ~doubles build throughput
-			// (rest/cultivate/summon twice per visit). The single biggest build-compressor; worth the
-			// Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
+			// ACTION ECONOMY: +1 of every Spirit World location interaction per round (nothing at the
+			// Arcane Abyss) → ~doubles build throughput (rest/cultivate/summon twice per visit). Worth
+			// the Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
 			return c < 1 ? 9 : 0;
 		case 'Shorekeeper':
 		case 'Fire Queen':
@@ -2222,10 +2223,9 @@ export function planMediumPhaseActions(
 						if (!placePreferred() && !tryEmit({ type: 'discardHandDraws' })) break;
 						continue;
 					}
-					// Each row is repeatable up to its allowance (Nomad's locationInteraction
-					// credit lets the build action — rest/cultivate/summon/trade — run twice per visit,
-					// ~doubling build throughput per round).
-					const rowAllowance = 1 + (p.extraActions?.locationInteraction ?? 0);
+					// Each row is repeatable up to its allowance (Star Traveler lets the build action —
+					// rest/cultivate/summon — run twice per Spirit World visit, ~doubling build throughput).
+					const rowAllowance = locationRowAllowance(p, destination);
 					const next = locationInteractionsFor(catalog, destination).find(
 						(r) =>
 							p.actionsUsedThisRound.filter((a) => a === `row:${r.rowIndex}`).length < rowAllowance &&

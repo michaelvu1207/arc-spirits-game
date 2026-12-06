@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { applyGameCommand, createLobbyState, ensureStateShape } from './runtime';
-import { buildLocationInteractions, meaningFor } from './locationInteractions';
+import { buildLocationInteractions, meaningFor, SPIRIT_WORLD_REPEAT } from './locationInteractions';
 import { powerIconUrl, REGION_ACTIONS_VERSION, REST_ICON, regionCatalog, TRAIN_ICON } from './regionRules';
 import { spirit } from './effects/classes/testHelpers';
 import { interactionsAt } from './agents/labels';
@@ -233,5 +233,18 @@ describe('a saved game at the Mountain Region', () => {
 		const next = run(state, { type: 'forceAdvancePhase' });
 		expect(next.players.Red!.navigationDestination).toBe('Forest Region');
 		expect(next.locationOccupancy['Forest Region']).toEqual(['Red']);
+	});
+});
+
+describe('Star Traveler at the Great Plains (Michael, 2026-12-05: "star traveler cannot double actions in the arcane abyss btw")', () => {
+	test('Rest twice in one visit with Star Traveler, never a third time; once without it', () => {
+		const state = at('Forest Region', { barrier: 1, maxBarrier: 10 });
+		state.players.Red!.extraActions = { [SPIRIT_WORLD_REPEAT]: 1 };
+		let next = run(state, { type: 'resolveLocationInteraction', rowIndex: restRow() });
+		next = run(next, { type: 'resolveLocationInteraction', rowIndex: restRow() });
+		expect(next.players.Red!.barrier).toBe(9);
+		expect(canApply(next, actor, { type: 'resolveLocationInteraction', rowIndex: restRow() }, catalog)).toBe(false);
+		const plain = run(at('Forest Region', { barrier: 1 }), { type: 'resolveLocationInteraction', rowIndex: restRow() });
+		expect(canApply(plain, actor, { type: 'resolveLocationInteraction', rowIndex: restRow() }, catalog)).toBe(false);
 	});
 });

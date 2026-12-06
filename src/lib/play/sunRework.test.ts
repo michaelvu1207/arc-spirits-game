@@ -18,6 +18,7 @@ import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { loadFrozenCatalog } from './agents/catalog';
 import { labelFor } from './agents/labels';
 import { buildRulesBrief } from './agents/rulesBrief';
+import { SPIRIT_WORLD_REPEAT } from './locationInteractions';
 import type { MonsterState, PlayCatalog, PrivatePlayerState, PublicGameState } from './types';
 
 const frozen: PlayCatalog = loadFrozenCatalog();
@@ -104,10 +105,10 @@ describe('Dawn Knight', () => {
 
 describe('Star Traveler', () => {
 	const nomad = () => makePlayer({ spirits: [spirit(1, { 'Star Traveler': 1 })] });
-	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use is unchanged', () => {
+	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use stays (Spirit World only since 2026-12-05)', () => {
 		const p = fire(nomad(), 'awakeningPhase').player;
 		expect(p.mats).toEqual([]);
-		expect(fire(nomad(), 'onNavigate').player.extraActions.locationInteraction).toBe(1);
+		expect(fire(nomad(), 'onNavigate').player.extraActions[SPIRIT_WORLD_REPEAT]).toBe(1);
 	});
 });
 
@@ -316,7 +317,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		'Aureate Mage': "When I awaken, gain 2 Arcane Attack Dice.",
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
 		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
-		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times.',
+		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.',
 		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
 		'Solar Guardian': "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
 		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."

@@ -34,6 +34,7 @@ import {
 } from '../types';
 import { awakenedClassCounts } from '../effects/apply';
 import { buildMonsterRewards } from '../monsterRewards';
+import { SPIRIT_WORLD_REPEAT } from '../locationInteractions';
 import { expectedAttack } from '../combat';
 import { computeKillProbability, firepowerKillProbability } from '../server/botPolicy';
 import { bestHandMonster, isLiveMonster } from '../bots/monsterCardAutopilot';
@@ -463,7 +464,8 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	f.push(clamp01((me?.initiative ?? 0) / 12));
 	f.push(clamp01((me?.combatDamageBonus ?? 0) / 20));
 	f.push(clamp01((me?.extraActions?.combat ?? 0) / 3));
-	f.push(clamp01((me?.extraActions?.locationInteraction ?? 0) / 3));
+	// Extra uses of location actions: Tidal Tempo (everywhere) and Star Traveler (Spirit World only).
+	f.push(clamp01(((me?.extraActions?.locationInteraction ?? 0) + (me?.extraActions?.[SPIRIT_WORLD_REPEAT] ?? 0)) / 3));
 	const heldMats = me?.mats?.filter((mat) => mat.hasRune) ?? [];
 	f.push(clamp01(heldMats.filter((mat) => mat.type === 'rune').length / 4));
 	f.push(clamp01(heldMats.filter((mat) => mat.type === 'relic').length / 4));

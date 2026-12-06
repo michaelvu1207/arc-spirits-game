@@ -37,10 +37,16 @@ export const ABYSS_SUMMON_USED = 'abyssSummonAction';
 /**
  * The Arcane Abyss has two location interactions: drawing a monster card, and the battle action
  * (a fight or the Arcane Abyss Summon). An effect that lets a player do location interactions
- * one more time (`extraActions.locationInteraction`: Nomad, an active Tidal Tempo) gives one more
- * of each (Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as
+ * one more time everywhere (`extraActions.locationInteraction`: an active Tidal Tempo) gives one
+ * more of each (Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as
  * location interaction ... powers and some spirit abilities may be able to trigger this location
  * interaction twice"; his choice: double both).
+ *
+ * Star Traveler is not such an effect any more (Michael, 2026-12-05: "star traveler cannot double
+ * actions in the arcane abyss btw"): its extra use is kept under its own key
+ * ({@link SPIRIT_WORLD_REPEAT}) and counts only at the three Spirit World locations. At the
+ * Arcane Abyss it gives no monster draw, no battle action and no second Arcane Abyss Summon, and
+ * it never gives a battle action anywhere.
  */
 type AbyssActor = {
 	actionsUsedThisRound?: string[];
@@ -48,16 +54,29 @@ type AbyssActor = {
 	monsterDrawRound?: number;
 	monsterDrawCount?: number;
 };
+/** `extraActions` key of Star Traveler: one more use of each location action at a Spirit World location. */
+export const SPIRIT_WORLD_REPEAT = 'spiritWorldLocationInteraction';
 const extraLocationUses = (player: AbyssActor): number => Math.max(0, player.extraActions?.locationInteraction ?? 0);
+/**
+ * Times the player may use each location action ("gain" row) at `destination` this round: 1, plus
+ * the extra use of an effect that works everywhere (Tidal Tempo), plus Star Traveler's extra use
+ * at a Spirit World location (never at the Arcane Abyss). Trades repeat while the player can pay.
+ */
+export function locationRowAllowance(player: AbyssActor | null | undefined, destination: string | null | undefined): number {
+	if (!player) return 1;
+	const spiritWorld = destination && destination !== 'Arcane Abyss' ? Math.max(0, player.extraActions?.[SPIRIT_WORLD_REPEAT] ?? 0) : 0;
+	return 1 + extraLocationUses(player) + spiritWorld;
+}
 
 /** `extraActions` key set for the round while Hero Ironmane is awake: a monster draw that is not
  *  made can be used as a battle action (Michael, 2026-12-05). */
 export const DRAW_AS_BATTLE = 'drawAsBattle';
 const drawsBecomeBattleActions = (player: AbyssActor): boolean => (player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0;
 
-/** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`),
- *  plus one for each extra use of location interactions. Hero Ironmane's draws used as battle
- *  actions are not in this number: see {@link monsterFightsLeft}. */
+/** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`:
+ *  Jungle Girl), plus one for each extra use of location interactions everywhere (Tidal Tempo; not
+ *  Star Traveler). Hero Ironmane's draws used as battle actions are not in this number: see
+ *  {@link monsterFightsLeft}. */
 export function battleActionsOf(player: AbyssActor): number {
 	return 1 + Math.max(0, player.extraActions?.combat ?? 0) + extraLocationUses(player);
 }
@@ -86,7 +105,8 @@ export function monsterFightsLeft(player: AbyssActor, summonCounts: boolean, rou
 export function battleActionsThisRound(player: AbyssActor, round: number): number {
 	return battleActionsUsed(player) + Math.max(0, monsterFightsLeft(player, true, round));
 }
-/** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses. */
+/** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses of an
+ *  effect that works everywhere (Tidal Tempo; not Star Traveler). */
 export function monsterDrawsAllowed(player: AbyssActor): number {
 	return 1 + extraLocationUses(player);
 }

@@ -1008,7 +1008,7 @@ export interface PrivatePlayerState {
 	pendingMonsterDraw?: MonsterDrawState | null;
 	/** Round of this player's last monster-deck draw. */
 	monsterDrawRound?: number;
-	/** Draws made in `monsterDrawRound` (one a visit; two with Nomad or an active Tidal Tempo). */
+	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];
 	handDraws: HandDrawSnapshot[];
