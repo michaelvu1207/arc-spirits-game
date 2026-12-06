@@ -1916,17 +1916,22 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		expect(r.state.players.Red!.victoryPoints).toBe(vp0 + 1);
 	});
 
-	test('Aurelion while Evil: the claim has no note and keeps the spirit (discard is at a corruption)', () => {
+	test('Aurelion while Evil: no claim, and the spirit is discarded at the Awakening phase (2026-12-06)', () => {
 		const state = started();
 		state.players.Red!.spirits = [classSpirit('Aurelion')];
 		state.players.Red!.statusLevel = 3; // Fallen → Evil
 		enterBenefits(state, CATALOG);
-		const grant = state.players.Red!.pendingAwakenReward!.grants[0];
-		expect(grant).toMatchObject({ kind: 'vp', source: 'Aurelion' });
-		expect((grant as { note?: string }).note).toBeUndefined();
-		const r = claim(state);
-		if (!r.ok) throw new Error(r.error.message);
-		expect(r.state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(true);
+		expect(state.players.Red!.pendingAwakenReward).toBeNull();
+		expect(state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(false);
+	});
+
+	test('Aurelion while Tainted: the claim stays and the spirit is kept', () => {
+		const state = started();
+		state.players.Red!.spirits = [classSpirit('Aurelion')];
+		state.players.Red!.statusLevel = 1; // Tainted → Good
+		enterBenefits(state, CATALOG);
+		expect(state.players.Red!.pendingAwakenReward!.grants[0]).toMatchObject({ kind: 'vp', source: 'Aurelion' });
+		expect(state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(true);
 	});
 
 	test('Corruptor and Relic Sentinel have no Benefits claims (November 2026 texts)', () => {

@@ -42,6 +42,7 @@ import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
 import { TRADER_KIND } from './effects/classes/trader';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
 import { advanceMonsterIfDefeated } from './combat';
+import { discardAurelionIfNotGood } from './effects/corruption';
 import {
 	resolveNavigationPowerReveal,
 	resolveNavigationPowerChoice
@@ -380,6 +381,11 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
 		// Always start from a clean slate so a stale claim (e.g. a prior round the host
 		// force-advanced before it was claimed) can never linger and block this step.
 		player.pendingAwakenReward = null;
+		// Aurelion: "If you are not Good, discard me." Before the point is counted.
+		const aurelionLog: string[] = [];
+		if (discardAurelionIfNotGood(player, aurelionLog) > 0) {
+			player.lastAction = { key: 'awakening', label: 'Benefits', log: [...(player.lastAction?.key === 'awakening' ? (player.lastAction.log ?? []) : []), ...aurelionLog] };
+		}
 		const grants = collectBenefitGrants(player);
 		if (grants.length > 0) {
 			player.pendingAwakenReward = { grants };
@@ -416,11 +422,10 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 		if (player.becameFallenThisRound)
 			grants.push({ kind: 'fallenChoice', amount: cursed, source: 'Cursed Spirit' });
 	}
-	// Aurelion — "Each Awakening phase, gain 1 VP. If you become Corrupted, you must discard me."
-	// (Michael, 2026-12-03.) The point is paid at every status; the discard happens at the
-	// corruption itself (effects/corruption.ts). Until then: 1 VP only while Pure, and an Evil
-	// holder discarded the spirit on claiming.
-	if ((counts['Aurelion'] ?? 0) >= 1) {
+	// Aurelion — "Each Awakening phase, gain 1 VP. If you are not Good, discard me." (Michael,
+	// 2026-12-06.) A Corrupt or Fallen holder has lost it before this point (enterBenefits and
+	// effects/corruption.ts), so the point goes to Good holders only.
+	if ((counts['Aurelion'] ?? 0) >= 1 && !isEvilAlignment(player.statusLevel ?? 0)) {
 		grants.push({ kind: 'vp', amount: 1, source: 'Aurelion' });
 	}
 	// (Corruptor's old "+1 Arcane die after a corruption" claim is not in the November 2026

@@ -53,26 +53,41 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 		expect(grants(player)).toEqual([{ kind: 'vp', amount: 1, source: 'Aurelion' }]);
 	});
 
-	it('the +1 VP claim line is the same at every status, with no note (since 2026-12-03)', () => {
-		for (const status of [0, 1, 2, 3]) {
+	it('Good (Pure, Tainted): the +1 VP claim line; not Good (Corrupt, Fallen): no line and Aurelion is discarded (2026-12-06)', () => {
+		for (const status of [0, 1]) {
 			const { player, state } = stateForRuler(status);
 			enterBenefits(state);
 			expect(grants(player)).toEqual([{ kind: 'vp', amount: 1, source: 'Aurelion' }]);
+			expect(player.spirits).toHaveLength(1);
+		}
+		for (const status of [2, 3]) {
+			const { player, state } = stateForRuler(status);
+			enterBenefits(state);
+			expect(grants(player)).toEqual([]);
+			expect(player.spirits).toHaveLength(0);
 		}
 	});
 
-	it('a corruption discards an awakened Aurelion at once; a face-down one stays', () => {
+	it('a corruption that leaves the player Tainted keeps Aurelion', () => {
+		const player = makePlayer({ statusLevel: 1, spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 })] });
+		applyCorruptionEffects(player, []);
+		expect(player.spirits.map((s) => s.slotIndex)).toEqual([1, 2]);
+	});
+
+	it('a corruption that leaves the player Corrupt discards an awakened Aurelion at once; a face-down one stays', () => {
 		const player = makePlayer({
+			statusLevel: 2,
 			spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 }), spirit(3, { Aurelion: 1 }, { faceDown: true })]
 		});
 		const log: string[] = [];
 		applyCorruptionEffects(player, log);
 		expect(player.spirits.map((s) => s.slotIndex)).toEqual([2, 3]);
-		expect(log.some((l) => l.startsWith('Aurelion: you are corrupted — discarded'))).toBe(true);
+		expect(log.some((l) => l.startsWith('Aurelion: you are not Good — discarded'))).toBe(true);
 	});
 
-	it('a hit that empties the Barrier discards Aurelion and still asks the sacrifice of the other spirits', () => {
+	it('a hit that makes a Tainted player Corrupt discards Aurelion and still asks the sacrifice of the other spirits', () => {
 		const player = makePlayer({
+			statusLevel: 1,
 			barrier: 2,
 			maxBarrier: 6,
 			spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 })]
