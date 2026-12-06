@@ -8,7 +8,7 @@ import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import type { DiceTier, MonsterState, PrivatePlayerState } from './types';
 
 const SEEDS = Array.from({ length: 400 }, (_, i) => i + 1);
-/** Pure (8 of 12): two dice both hit in 4/9 of the fights. A Fallen player (4 of 12) has two hits in only 1/9. */
+/** Pure (8 of 12): two dice both hit in 4/9 of the fights. A Fallen player (2 of 12) has two hits in only 1/36. */
 const PURE: Partial<PrivatePlayerState> = { statusLevel: 0, statusToken: 'Pure' };
 
 function fight(

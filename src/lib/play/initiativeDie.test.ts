@@ -3,8 +3,9 @@
  * "initiaitve is no longer an integer value"; "you also can't get more than 1 inittiative dice";
  * "monsters by default always have initiative"; "feral should be gain initiative if your side doesn't.
  * same thing with spellblade, firecracker. remove the strike first from assasin"; the wording is
- * "gain the initiative". The die hits on 8 / 7 / 6 / 4 of its 12 sides at Pure / Tainted / Corrupt /
- * Fallen (reversed on 2026-12-05, was 4 / 6 / 7 / 8: "you have higher initiative if you're good"),
+ * "gain the initiative". The die hits on 8 / 6 / 4 / 2 of its 12 sides at Pure / Tainted / Corrupt /
+ * Fallen (reversed on 2026-12-05, was 4 / 6 / 7 / 8: "you have higher initiative if you're good"; first
+ * 8 / 7 / 6 / 4, then the same day "tainted should now be 6, corrupt 4, fallen 2"),
  * and in a player fight "iniative values can add up": each die that hits is 1 initiative, a
  * side adds its players' initiative up, the side with more attacks first, equal means at the same
  * time. (These were the switches initiativeDie and initiativeSum until 2026-11-27; see
@@ -36,13 +37,13 @@ const classText = (className: string, count = 1): string =>
 	(CLASSES.find((c) => c.name === className)?.effect_schema.find((r) => r.count === count)?.effects ?? []).map((e) => e.description).join(' ');
 
 describe('initiative: the die', () => {
-	it('has 12 sides; Pure 8, Tainted 7, Corrupt 6, Fallen 4 of them give the initiative', () => {
+	it('has 12 sides; Pure 8, Tainted 6, Corrupt 4, Fallen 2 of them give the initiative', () => {
 		expect(INITIATIVE_DIE_SIDES).toBe(12);
-		expect(INITIATIVE_HITS).toEqual([8, 7, 6, 4]);
-		expect([0, 1, 2, 3].map((s) => initiativeHits(s))).toEqual([8, 7, 6, 4]);
+		expect(INITIATIVE_HITS).toEqual([8, 6, 4, 2]);
+		expect([0, 1, 2, 3].map((s) => initiativeHits(s))).toEqual([8, 6, 4, 2]);
 	});
-	it('hits in about 67, 58, 50 and 33 % of rolls, and a roll is 1 to 12', () => {
-		for (const [status, share] of [[0, 8 / 12], [1, 7 / 12], [2, 6 / 12], [3, 4 / 12]] as const) {
+	it('hits in about 67, 50, 33 and 17 % of rolls, and a roll is 1 to 12', () => {
+		for (const [status, share] of [[0, 8 / 12], [1, 6 / 12], [2, 4 / 12], [3, 2 / 12]] as const) {
 			const p = at(status);
 			const state = makeState(p, {}, 7 + status);
 			let hits = 0;
@@ -163,7 +164,7 @@ describe('initiative: what the players read', () => {
 	it('the rules text explains the die and the chances by status', () => {
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('Every player has ONE initiative die with 12 sides. The only way to get more: when Ash Paladin awakens, its owner gains 1 more initiative die for the rest of the game.');
-		expect(brief).toContain('Pure 8 of 12 (67 %), Tainted 7 of 12 (58 %), Corrupt 6 of 12 (50 %), Fallen 4 of 12 (33 %)');
+		expect(brief).toContain('Pure 8 of 12 (67 %), Tainted 6 of 12 (50 %), Corrupt 4 of 12 (33 %), Fallen 2 of 12 (17 %)');
 		expect(brief).toContain('A monster always has 1 initiative, and the same rule holds against it: with 2 or more initiative');
 		expect(brief).toContain('With MORE initiative than the monster (2 or more) you attack first');
 		expect(brief).not.toMatch(/strike first|strikes first/);
@@ -235,11 +236,11 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(log).toContain(`Good has ${good} initiative in all.`);
 			if (e === 1 && good === 2) { twoOne += 1; expect(log).toContain('Good has more initiative (2 against 1) and attacks first.'); }
 		}
-		expect(twoOne).toBeGreaterThan(20);
-		// Fallen 4 of 12 against two Pure at 8 of 12: Evil first 1/27, Good first 20/27, same time 6/27.
-		expect(Math.abs(n.evil / SEEDS.length - 1 / 27)).toBeLessThan(0.03);
-		expect(Math.abs(n.good / SEEDS.length - 20 / 27)).toBeLessThan(0.07);
-		expect(Math.abs(n.same / SEEDS.length - 6 / 27)).toBeLessThan(0.07);
+		expect(twoOne).toBeGreaterThan(20); // the Fallen die hits (1/6) and both Pure dice (4/9): about 44 of 600
+		// Fallen 2 of 12 against two Pure at 8 of 12: Evil first 1/54, Good first 44/54, same time 9/54.
+		expect(Math.abs(n.evil / SEEDS.length - 1 / 54)).toBeLessThan(0.03);
+		expect(Math.abs(n.good / SEEDS.length - 44 / 54)).toBeLessThan(0.07);
+		expect(Math.abs(n.same / SEEDS.length - 9 / 54)).toBeLessThan(0.07);
 		expect(n.other).toBe(0);
 	});
 	it('one against one: 1 against 0 attacks first; 0 and 0, or 1 and 1, at the same time', () => {
@@ -255,10 +256,10 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(combat.sides.map((s) => s.initiative)).toEqual([e, g]);
 			expect(combat.sides.map((s) => s.initiativeRoll)).toEqual([r.initiativeRoll, b.initiativeRoll]);
 		}
-		// Fallen (4 of 12) against Pure (8 of 12): Evil first 1/9, same time 4/9, Good first 4/9.
-		expect(Math.abs(n.evil / SEEDS.length - 1 / 9)).toBeLessThan(0.05);
-		expect(Math.abs(n.same / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
-		expect(Math.abs(n.good / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
+		// Fallen (2 of 12) against Pure (8 of 12): Evil first 1/18, same time 7/18, Good first 10/18.
+		expect(Math.abs(n.evil / SEEDS.length - 1 / 18)).toBeLessThan(0.05);
+		expect(Math.abs(n.same / SEEDS.length - 7 / 18)).toBeLessThan(0.07);
+		expect(Math.abs(n.good / SEEDS.length - 10 / 18)).toBeLessThan(0.07);
 		expect(n.other).toBe(0);
 	});
 	it('at the same time both hits land, even on a player the other hit corrupts', () => {
@@ -293,8 +294,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(log).toContain(`${slower} is corrupted before attacking and does not attack.`);
 			expect((o === 'evil' ? r : b).corruptionCount ?? 0).toBe(0);
 		}
-		// Fallen (4 of 12) against Pure (8 of 12): Evil first in 1/9 (about 67 of 600), Good first in 4/9 (about 267).
-		expect(n.evil).toBeGreaterThan(30);
+		// Fallen (2 of 12) against Pure (8 of 12): Evil first in 1/18 (about 33 of 600), Good first in 5/9 (about 333).
+		expect(n.evil).toBeGreaterThan(15);
 		expect(n.good).toBeGreaterThan(150);
 	});
 	it('Feral on the defender: it adds 1 to its side, so the attacker is never first', () => {
@@ -390,7 +391,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			if (good > e) n.goodFirst += 1;
 			if (good === 2 && e === 1) expect(log).toContain('Good has more initiative (2 against 1) and attacks first.');
 		}
-		// Two dice at 8 of 12: both hit 4/9, one 4/9, none 1/9; Good first (against Fallen at 4 of 12) 20/27.
+		// Two dice at 8 of 12: both hit 4/9, one 4/9, none 1/9; Good first (against Fallen at 2 of 12) 22/27.
 		expect(Math.abs(n.two / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
 		expect(Math.abs(n.one / SEEDS.length - 4 / 9)).toBeLessThan(0.07);
 		expect(Math.abs(n.zero / SEEDS.length - 1 / 9)).toBeLessThan(0.05);
@@ -429,7 +430,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			if (e === 2 && good === 1 && h) twoOne += 1;
 		}
 		expect(halved).toBeGreaterThan(350); // the Pure die hits in 8 of 12 rolls: about 400 of 600
-		expect(twoOne).toBeGreaterThan(20); // both Fallen dice hit (1/9) and the Pure one too (2/3): about 44 of 600
+		expect(twoOne).toBeGreaterThan(4); // both Fallen dice hit (1/36) and the Pure one too (2/3): about 11 of 600
 	});
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Ash Paladin')).toBe("When I awaken, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");

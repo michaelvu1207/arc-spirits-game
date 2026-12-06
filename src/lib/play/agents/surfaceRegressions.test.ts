@@ -138,7 +138,7 @@ describe('action surface regressions', () => {
 
 	it('the brief states flat spirit slots, what Cultivate does, reward hexes and Arcane sources', () => {
 		const brief = buildRulesBrief(catalog);
-		// "Tainted 7 of 12" is the initiative die (it was "Tainted 6 of 12" before 2026-12-05); no slot count depends on the status.
+		// "Tainted 6 of 12" is the initiative die (7 of 12 for part of 2026-12-05); no slot count depends on the status.
 		expect(brief).not.toMatch(/Tainted 6(?! of 12)|slots by status/);
 		expect(brief).toContain('Spirit slots: 7 at every status');
 		expect(brief).toContain(
