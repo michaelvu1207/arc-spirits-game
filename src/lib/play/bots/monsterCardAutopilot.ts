@@ -20,7 +20,7 @@ import { applyGameCommand, monsterCardFromCatalog } from '../runtime';
 import { monsterBarrierLeft } from '../combat';
 import { canApply } from '../legality';
 import { buildMonsterRewards } from '../monsterRewards';
-import { cannotFightWhileFallen, MONSTER_HAND_LIMIT } from '../rules';
+import { difficulty3DamageReduction, MONSTER_HAND_LIMIT } from '../rules';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import type { GameCommand, MonsterState, PlayCatalog, PublicGameState, RuntimeBagEntry, SeatColor } from '../types';
 
@@ -80,7 +80,8 @@ export function scoreCard(
 ): CardScore {
 	return {
 		killProbability: computeKillProbability(state, seat, catalog, { monster: card }),
-		effectiveHp: monsterBarrierLeft(card),
+		// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: as if it had that much more Barrier.
+		effectiveHp: monsterBarrierLeft(card) + difficulty3DamageReduction(state.players[seat]?.statusLevel, card),
 		vp: claimableVp(card)
 	};
 }
@@ -131,7 +132,7 @@ function weakestDeckCard(
 
 /**
  * The card in `seat`'s own monster hand it is most likely to kill, with its hand index; null for
- * an empty hand (or one holding only defeated cards, or cards it cannot fight). This is "the monster this seat would fight".
+ * an empty hand (or one holding only defeated cards). This is "the monster this seat would fight".
  */
 export function bestHandMonster(
 	state: PublicGameState,
@@ -143,8 +144,7 @@ export function bestHandMonster(
 	let best: { card: MonsterState; handIndex: number; score: CardScore } | null = null;
 	for (let handIndex = 0; handIndex < hand.length; handIndex++) {
 		const card = hand[handIndex];
-		// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: it is held, never the card to fight.
-		if (!isLiveMonster(card) || cannotFightWhileFallen(player, card, state.players)) continue;
+		if (!isLiveMonster(card)) continue;
 		const score = scoreCard(state, seat, catalog, card);
 		if (!best || compareScores(score, best.score) < 0) best = { card, handIndex, score };
 	}

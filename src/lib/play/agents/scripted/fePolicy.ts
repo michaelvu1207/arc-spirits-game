@@ -21,7 +21,7 @@ import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/relicTools';
 import { isRelic, meaningFor } from '../../locationInteractions';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
+import { difficulty3DamageReduction, MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
 import { monsterCardFromCatalog } from '../../runtime';
 import type {
 	AttackDie,
@@ -557,9 +557,18 @@ export interface FightOutcome {
 	expectedDamage: number;
 }
 
+/** `pmf` of a damage total, each total `less` lower (never below 0). */
+function lessDamage(pmf: number[], less: number): number[] {
+	if (less <= 0) return pmf;
+	const out = new Array<number>(Math.max(1, pmf.length - less)).fill(0);
+	pmf.forEach((p, total) => (out[Math.max(0, total - less)] += p));
+	return out;
+}
+
 export function fightOutcome(s: Situation, card: MonsterState, setup: FightSetup): FightOutcome {
 	const tiers = [...setup.tiers, ...new Array(setup.extraArcane).fill('arcane' as DiceTier)];
-	const pmf = damagePmf(tiers, s.faces);
+	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: the damage it takes is the roll less that.
+	const pmf = lessDamage(damagePmf(tiers, s.faces), difficulty3DamageReduction(s.me.statusLevel, card));
 	const left = Math.max(0, card.hp);
 	const hit = Math.max(0, card.damage - setup.reduction);
 	const lethal = hit > 0 && hit >= setup.barrier;
@@ -589,8 +598,6 @@ export function killValue(s: Situation, card: MonsterState): number {
 
 /** Value of fighting `card` now with this setup (points-equivalents). */
 export function fightValue(s: Situation, card: MonsterState, setup: FightSetup): number {
-	// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: no fight, no value.
-	if (cannotFightWhileFallen(s.me, card, s.view.players)) return 0;
 	const o = fightOutcome(s, card, setup);
 	if (o.corrupted && !setup.strikeFirst) return -s.params.corruption;
 	const kv = killValue(s, card);
@@ -618,7 +625,7 @@ function deckCards(s: Situation, difficulty: 1 | 2 | 3): MonsterState[] {
 			livesTotal: 1,
 			ladderIndex: 0,
 			ladderMax: 1,
-			...(monsterCardFromCatalog(m, s.catalog).fallenCannotFight ? { fallenCannotFight: true as const } : {})
+			...(monsterCardFromCatalog(m, s.catalog).statusDamageReduction ? { statusDamageReduction: true as const } : {})
 		}));
 }
 
@@ -1066,7 +1073,7 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			if (power === 'duelists-prize-2' || power === 'unbroken-assault-2') {
 				// Pays when the battle does not kill (a corrupting hit too).
 				let bonus = 0;
-				const cards = (s.me.monsterHand ?? []).filter((c) => !cannotFightWhileFallen(s.me, c, s.view.players));
+				const cards = s.me.monsterHand ?? [];
 				for (const card of cards) {
 					const o = fightOutcome(s, card, setup);
 					const pay = power === 'duelists-prize-2' ? 2 : maxBarrierValue(s, 4);

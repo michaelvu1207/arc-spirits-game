@@ -12,7 +12,7 @@ import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeck
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { CURSED_SPIRIT_DICE_TIER } from '../rules';
+import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 
@@ -137,7 +137,7 @@ export function monsterLine(card: MonsterState): string {
 	const rewards = buildMonsterRewards(card.rewardTrack)
 		.map((r) => r.label)
 		.join(', ');
-	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${card.fallenCannotFight ? '; a Fallen player can fight it only in the Apocalypse (no Good player left)' : ''}; rewards: ${rewards || 'none'}]`;
+	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less` : ''}; rewards: ${rewards || 'none'}]`;
 }
 
 function spiritBySlot(me: SeatPlayer | undefined, slot: number): PlaySpirit | undefined {

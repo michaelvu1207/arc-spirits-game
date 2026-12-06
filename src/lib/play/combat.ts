@@ -32,7 +32,7 @@ import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
 import {
-	cannotFightWhileFallen,
+	difficulty3DamageReduction,
 	INITIATIVE_DIE_SIDES,
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
@@ -811,10 +811,22 @@ export function fightMonster(
 	const player = state.players[seat];
 	const monster = player?.monsterHand?.[handIndex];
 	if (!player || !monster) return null;
-	// While a Good player is left, a Fallen player cannot start a fight against a Difficulty 3 card (the reducer refuses it with a reason first).
-	if (cannotFightWhileFallen(player, monster, state.players)) return null;
+	// A Difficulty 3 card takes 2 less damage from a Corrupt player and 5 less from a Fallen player (rules.ts
+	// difficulty3DamageReduction), at the status the player has at the start of the fight: a player whom this
+	// fight corrupts keeps the reduction they started it with.
+	const startStatus = Math.min(3, Math.max(0, player.statusLevel ?? 0));
+	const statusReduction = difficulty3DamageReduction(startStatus, monster);
 
 	const log: string[] = [];
+	/** The player's attack on the card after the status reduction (never below 0), with a log line when it applies. */
+	const reducedAttack = (damage: number): number => {
+		if (statusReduction <= 0) return damage;
+		const after = Math.max(0, damage - statusReduction);
+		log.push(
+			`${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`
+		);
+		return after;
+	};
 
 	// 0. Fresh combat: clear any per-combat flags from a previous fight, then fire
 	//    the `inCombat` trigger so this player's class effects (combatBonus,
@@ -890,8 +902,8 @@ export function fightMonster(
 	if (attacksFirst) {
 		// 1. More initiative than the monster: the player's attack lands before the monster's. A
 		//    monster that this attack defeats does not attack at all.
-		playerDamage = rolledDamage;
-		log.push(`You attack first. You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`);
+		log.push(`You attack first. You roll ${player.attackDice.length} attack dice for ${rolledDamage} damage.`);
+		playerDamage = reducedAttack(rolledDamage);
 		if (playerDamage >= hpBeforeStrike) log.push(`${monster.name} is defeated before it attacks.`);
 		else monsterAttacks();
 	} else {
@@ -903,12 +915,12 @@ export function fightMonster(
 		//    the player's damage (and can kill).
 		const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
 		if (!corrupted || simultaneous) {
-			playerDamage = rolledDamage;
 			log.push(
 				corrupted
-					? `You attack at the same time as the monster for ${playerDamage} damage (despite corruption).`
-					: `You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`
+					? `You attack at the same time as the monster for ${rolledDamage} damage (despite corruption).`
+					: `You roll ${player.attackDice.length} attack dice for ${rolledDamage} damage.`
 			);
+			playerDamage = reducedAttack(rolledDamage);
 		} else {
 			log.push(LOG_CORRUPTED_BEFORE_ATTACK);
 		}

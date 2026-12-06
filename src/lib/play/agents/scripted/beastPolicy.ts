@@ -20,7 +20,7 @@ import { DICE_TIER_FACES, expectedAttack } from '../../combat';
 import { SPIRIT_WORLD_BAG } from '../../bags';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { cannotFightWhileFallen, restBarrier, VP_TO_WIN, type PlayerStatuses } from '../../rules';
+import { difficulty3DamageReduction, restBarrier, VP_TO_WIN } from '../../rules';
 import { monsterCardFromCatalog, summonDrawSizes } from '../../runtime';
 import { SPIRIT_WORLD_REWARD_IDS } from '../../spiritWorldRewards';
 import {
@@ -43,6 +43,7 @@ import {
 	applySummon,
 	buyAugments,
 	cloneState,
+	damageTo,
 	drawOutcomes,
 	valueAfterRound,
 	type FightMods,
@@ -232,16 +233,17 @@ function rewardsOf(card: Pick<MonsterState, 'rewardTrack' | 'permanent'>): CardR
 }
 
 function planCard(
-	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty' | 'fallenCannotFight'>,
+	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty' | 'statusDamageReduction'>,
 	reduction: number,
 	params: BeastParams,
-	/** The player and every player of the game: outside the Apocalypse a Fallen player cannot fight a Difficulty 3 card. */
-	fighter: { me: { statusLevel?: number }; players: PlayerStatuses },
+	/** The player: a Difficulty 3 card takes less damage from a Corrupt or Fallen player. */
+	fighter: { me: { statusLevel?: number } },
 	handIndex = -1
 ): PlanCard {
 	const rewards = rewardsOf(card);
+	const statusReduction = difficulty3DamageReduction(fighter.me.statusLevel, card);
 	return {
-		...(cannotFightWhileFallen(fighter.me, card, fighter.players) ? { barred: true } : {}),
+		...(statusReduction > 0 ? { statusReduction } : {}),
 		hp: Math.max(0, card.hp),
 		maxHp: card.maxHp,
 		hit: Math.max(0, card.damage - reduction),
@@ -378,7 +380,7 @@ export function beastSituation(
 	params: BeastParams = DEFAULT_BEAST_PARAMS
 ): BeastSituation {
 	const me = view.players[seat] as Me;
-	const fighter = { me, players: view.players };
+	const fighter = { me };
 	const faces = DICE_TIER_FACES;
 	const mean = Object.fromEntries(
 		(Object.keys(faces) as DiceTier[]).map((t) => [
@@ -404,7 +406,7 @@ export function beastSituation(
 				damage: m.damage,
 				rewardTrack: m.rewardTrack,
 				difficulty: m.stage as 1 | 2 | 3,
-				fallenCannotFight: monsterCardFromCatalog(m, catalog).fallenCannotFight
+				statusDamageReduction: monsterCardFromCatalog(m, catalog).statusDamageReduction
 			},
 			reduction,
 			params,
@@ -823,7 +825,7 @@ function scoreAction(
 			if (!card) return { score: 1, why: 'keep' };
 			const worth = (m: MonsterState) => {
 				const st = cloneState(s.state);
-				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me, players: s.view.players }), currentMods(s));
+				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me }), currentMods(s));
 				return after(s, st);
 			};
 			const v = worth(card);
@@ -938,7 +940,8 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 	);
 	const flat = Math.round(s.state.flat) + (mods.extraDamage ?? 0);
 	let pKill = 0;
-	for (let roll = 0; roll < pmf.length; roll++) if (roll + flat >= plan.hp) pKill += pmf[roll];
+	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player (plan.statusReduction).
+	for (let roll = 0; roll < pmf.length; roll++) if (damageTo(plan, roll + flat) >= plan.hp) pKill += pmf[roll];
 	if (!(s.me.barrier > hit) && !(mods.strikeFirst && pKill >= 1))
 		return { score: -100, why: `${card.name} would corrupt` };
 	const n = cloneState(s.state);

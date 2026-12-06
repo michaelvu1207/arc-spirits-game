@@ -69,7 +69,7 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import type { MonsterDeckSummary, MonsterDrawState, MonsterState } from '$lib/play/types';
-	import { cannotFightWhileFallen, FALLEN_CANNOT_FIGHT_REASON, MONSTER_HAND_LIMIT, type PlayerStatuses } from '$lib/play/rules';
+	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -104,10 +104,6 @@
 		initiative: { hits: number; sides: number };
 		/** The player's Barrier, for the "it will likely corrupt you" warning. */
 		barrier: number;
-		/** The player's status (0 Pure … 3 Fallen): while a Good player is left, a Fallen player cannot fight a Difficulty 3 card. */
-		statusLevel?: number;
-		/** Every player of the game (`room.players`): with no Good player left (the Apocalypse) a Fallen player can fight Difficulty 3 cards. */
-		players: PlayerStatuses;
 		/** The Abyss's own location actions (free Arcane Abyss Summon). */
 		actions?: AbyssAction[];
 		busy?: boolean;
@@ -130,8 +126,6 @@
 		draw: drawRules = { reveals: 2, canReturn: false, waitsOn: null },
 		initiative,
 		barrier,
-		statusLevel = 0,
-		players,
 		actions = [],
 		busy = false,
 		onDraw,
@@ -558,14 +552,13 @@
 						>
 							{#if slot.card}
 								{@const warning = fightWarning(slot.card)}
-								{@const barred = cannotFightWhileFallen({ statusLevel }, slot.card, players)}
 								<button
 									type="button"
 									class="obj hand"
-									class:spent={fightsLeft <= 0 || barred}
+									class:spent={fightsLeft <= 0}
 									data-testid="monster-hand-{slot.index}"
-									disabled={busy || fightsLeft <= 0 || barred}
-									title={barred ? FALLEN_CANNOT_FIGHT_REASON : (warning ?? undefined)}
+									disabled={busy || fightsLeft <= 0}
+									title={warning ?? undefined}
 									onclick={() => onFight(slot.index)}
 								>
 									<span class="floater" style="--i: {slot.index + 1}">
@@ -573,9 +566,7 @@
 									</span>
 									<span class="labels" in:label|global={{ intro: true }} out:label|global>
 										<span class="cta">
-											{#if barred}
-												Fallen: you cannot fight it while a Good player is left
-											{:else if fightsLeft <= 0}
+											{#if fightsLeft <= 0}
 												{battle.summonTaken ? 'No battle action left' : 'Fought this round'}
 											{:else if battle.total > 1}
 												Tap to fight · {fightsLeft} left
@@ -583,7 +574,7 @@
 												Tap to fight
 											{/if}
 										</span>
-										{#if warning && fightsLeft > 0 && !barred}
+										{#if warning && fightsLeft > 0}
 											<span class="warn">⚠ Likely corrupts you</span>
 										{/if}
 									</span>

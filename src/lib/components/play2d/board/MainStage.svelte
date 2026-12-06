@@ -7,7 +7,7 @@
 	 */
 	import type { AwakenDiscardRef, SpectatorProjection, SeatColor, NavigationDestination, PlayerProjection } from '$lib/play/types';
 	import { RUNE_CARRY_LIMIT } from '$lib/play/types';
-	import { cannotFightWhileFallen, INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
+	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
@@ -633,8 +633,6 @@
 						draw={abyssDraw}
 						initiative={myInitiative}
 						barrier={myPlayer?.barrier ?? 0}
-						statusLevel={myPlayer?.statusLevel ?? 0}
-						players={room.players}
 						actions={abyssActions}
 						{busy}
 						onDraw={onDrawMonsterCards}
@@ -689,17 +687,17 @@
 										<span class="plains-fight-title">Monster Fight: choose the card to fight. It uses your battle action.</span>
 										<div class="plains-fight-cards">
 											{#each myPlayer?.monsterHand ?? [] as card, i (i)}
-												{@const barred = card.hp <= 0 || cannotFightWhileFallen(myPlayer, card, room.players)}
+												{@const defeated = card.hp <= 0}
 												<button
 													type="button"
 													class="plains-fight-card"
-													disabled={busy || barred}
+													disabled={busy || defeated}
 													data-testid="plains-fight-{i}"
 													onclick={() => fightHere(i)}
 												>
 													<MonsterCard {card} />
 													<span class="cta">
-														{card.hp <= 0 ? 'Defeated' : barred ? 'Fallen: you cannot fight it while a Good player is left' : `Fight ${card.name}`}
+														{defeated ? 'Defeated' : `Fight ${card.name}`}
 													</span>
 												</button>
 											{/each}

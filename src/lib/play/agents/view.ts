@@ -11,7 +11,7 @@ import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
-import { cannotFightWhileFallen, goodPlayersLeft, INITIATIVE_DIE_SIDES, isApocalypse, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { difficulty3DamageReduction, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 import { attackAverage, attackAverageText, expectedAttack } from '../combat';
 import {
 	MAX_ATTACK_DICE,
@@ -94,12 +94,6 @@ function ownSection(
 	lines.push(
 		`  Status: ${statusLine(me.statusLevel)}; corruptions so far: ${me.corruptionCount ?? 0}`
 	);
-	const good = goodPlayersLeft(view.players);
-	lines.push(
-		isApocalypse(view.players)
-			? '  Apocalypse: no Good player is left — Fallen players can fight Difficulty 3 monsters.'
-			: `  Apocalypse: not yet — ${good} Good player${good === 1 ? ' is' : 's are'} left (Pure or Tainted); while one is left, a Fallen player cannot fight a Difficulty 3 monster.`
-	);
 	lines.push(`  Attack dice: ${diceLine(me)}`);
 	lines.push(`  ${attackLine(me, catalog)}`);
 	const hits = initiativeHits(me.statusLevel ?? 0);
@@ -145,15 +139,16 @@ function ownSection(
 	);
 	const hand = me.monsterHand ?? [];
 	lines.push(`  Monster hand (${hand.length}/${MONSTER_HAND_LIMIT}): ${hand.length ? '' : 'empty'}`);
-	hand.forEach((card, i) =>
-		lines.push(
-			`    [hand ${i + 1}] ${monsterLine(card)}${cannotFightWhileFallen(me, card, view.players) ? ' — you are Fallen: you cannot fight it while a Good player is left' : ''}`
-		)
-	);
+	/** A Difficulty 3 card takes less damage from a Corrupt or Fallen player (rules.ts difficulty3DamageReduction). */
+	const reduction = (card: (typeof hand)[number]): string => {
+		const n = difficulty3DamageReduction(me.statusLevel, card);
+		return n > 0 ? ` — you deal ${n} less damage to it at your status` : '';
+	};
+	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}${reduction(card)}`));
 	if (me.pendingMonsterDraw?.cards.length) {
 		lines.push('  Revealed monster cards (keep one):');
 		me.pendingMonsterDraw.cards.forEach((card, i) =>
-			lines.push(`    [reveal ${i + 1}] ${monsterLine(card)}`)
+			lines.push(`    [reveal ${i + 1}] ${monsterLine(card)}${reduction(card)}`)
 		);
 	}
 	if (me.handDraws?.length) {

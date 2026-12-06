@@ -18,7 +18,7 @@ import {
 	monsterDrawsLeft
 } from '$lib/play/locationInteractions';
 import { getLocationConfig } from '$lib/play/locations';
-import { cannotFightWhileFallen, MONSTER_HAND_LIMIT } from '$lib/play/rules';
+import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
 import type { getAssetState } from '$lib/stores/assetStore.svelte';
 
 export function locationHasContent(input: {
@@ -65,8 +65,7 @@ export function locationHasContent(input: {
 				(!!room.permanentMonster &&
 					!room.permanentMonsterHeldBy &&
 					hand.length < MONSTER_HAND_LIMIT));
-		// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card: holding one is not an option by itself.
-		const canFight = !combatUsed && hand.some((card) => card.hp > 0 && !cannotFightWhileFallen(player, card, room.players));
+		const canFight = !combatUsed && hand.some((card) => card.hp > 0);
 		// The Abyss's own location action (the Arcane Abyss Summon), while it is unused and,
 		// where it uses a battle action, while one is left.
 		const canAct = buildLocationInteractions(loc?.reward_rows, dest).some(

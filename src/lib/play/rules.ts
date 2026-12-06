@@ -6,7 +6,7 @@
  * full and only game"). A rule is changed by changing the code and the game data. How the rules of
  * November 2026 came about, switch by switch, is kept in docs/rules-history-2026-11.md.
  */
-import { isEvilAlignment, VP_TO_WIN, type DiceTier, type SeatColor } from './types';
+import { VP_TO_WIN, type DiceTier, type SeatColor } from './types';
 
 /** Victory Points that win the game. */
 export { VP_TO_WIN };
@@ -58,42 +58,30 @@ export const SACRIFICE_MAX = 4;
 
 /** Barrier a Difficulty 3 monster restores after a fight it survives. */
 export const DIFFICULTY_3_RESTORE = 5;
-/** The players of a game, seat → player, as far as the Apocalypse needs them: `state.players` (any projection of it). */
-export type PlayerStatuses = Partial<Record<SeatColor, { statusLevel?: number } | null | undefined>>;
-
-/** How many players in the game are Good (Pure or Tainted) now. */
-export function goodPlayersLeft(players: PlayerStatuses): number {
-	return Object.values(players).filter((p) => !!p && !isEvilAlignment(p.statusLevel ?? 0)).length;
-}
+/**
+ * Damage a Difficulty 3 monster does not take from a player at Pure, Tainted, Corrupt and Fallen, in each fight
+ * (Michael, 2026-12-05: "i think a corrupt player should do 2 less damage, and a fallen player should deal 5 less
+ * damage"). It replaced the rule that a Fallen player could not fight a Difficulty 3 monster while a Good player was left.
+ */
+export const DIFFICULTY_3_STATUS_REDUCTION: readonly [number, number, number, number] = [0, 0, 2, 5];
 
 /**
- * The Apocalypse (Michael, 2026-12-05: "class 3 monster can only be fought by fallen people if there are no good
- * players left ... Apocalypse?"): there is at least one player and no player in the game is Good, so every player is
- * Corrupt or Fallen. Read from the current statuses whenever it is needed; it is not a latch.
+ * Damage `card` does not take from a player at `statusLevel` (0 Pure, 1 Tainted, 2 Corrupt, 3 Fallen) in one fight:
+ * {@link DIFFICULTY_3_STATUS_REDUCTION} on a card that carries the rule, else 0. The card carries it
+ * (`MonsterState.statusDamageReduction`, written on Difficulty 3 deck cards, never on the permanent monster), so a card
+ * from an older saved game without it plays as before. A card from a save of 5 December 2026 that still has the
+ * former `fallenCannotFight` mark was a Difficulty 3 card under the earlier rule, so it takes the reduction too. The
+ * status is the one at the start of the fight; the reduction comes off the player's attack (after all its bonuses,
+ * never below 0), not off damage deflected back at the monster.
  */
-export function isApocalypse(players: PlayerStatuses): boolean {
-	return Object.values(players).some((p) => !!p) && goodPlayersLeft(players) === 0;
+export function difficulty3DamageReduction(
+	statusLevel: number | undefined,
+	card: { statusDamageReduction?: boolean; fallenCannotFight?: boolean } | null | undefined
+): number {
+	if (!card?.statusDamageReduction && !card?.fallenCannotFight) return 0;
+	return DIFFICULTY_3_STATUS_REDUCTION[Math.min(3, Math.max(0, statusLevel ?? 0))];
 }
 
-/**
- * While a Good player is left, a Fallen player cannot fight a Difficulty 3 monster (Michael, 2026-12-05: "i dont
- * think fallen players should be defeating class 3 monsters"); in the {@link isApocalypse Apocalypse} they can. It is
- * checked when a fight would start: a player who becomes Fallen during a fight finishes that fight. The card carries
- * the rule (`MonsterState.fallenCannotFight`, written on Difficulty 3 deck cards, never on the permanent monster), so
- * a card from an older saved game, without the field, plays as before. Drawing, keeping, holding and putting back
- * such a card are not affected. `players` is every player of the game the fight would start in (`state.players`, of
- * the copy when a preview simulates one); it is required so that no caller can forget the Apocalypse.
- */
-export function cannotFightWhileFallen(
-	player: { statusLevel?: number } | null | undefined,
-	card: { fallenCannotFight?: boolean } | null | undefined,
-	players: PlayerStatuses
-): boolean {
-	return !!card?.fallenCannotFight && (player?.statusLevel ?? 0) >= 3 && !isApocalypse(players);
-}
-/** The reason given when {@link cannotFightWhileFallen} refuses a fight. */
-export const FALLEN_CANNOT_FIGHT_REASON =
-	'You are Fallen: while a Good player is left, a Fallen player cannot fight a Difficulty 3 monster.';
 /** Barrier a monster card of `difficulty` restores after a fight it survives (0: none). */
 export function difficulty3Restore(difficulty: number | undefined): number {
 	return difficulty === 3 ? DIFFICULTY_3_RESTORE : 0;

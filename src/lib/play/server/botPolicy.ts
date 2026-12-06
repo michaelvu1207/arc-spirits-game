@@ -15,7 +15,7 @@ import { getPowerAutoCommand } from '../navigationPowerProgress';
 
 import { applyGameCommand, applyDeadlineAdvance } from '../runtime';
 import { canApply } from '../legality';
-import { cannotFightWhileFallen } from '../rules';
+import { difficulty3DamageReduction } from '../rules';
 import { createRng, nextInt, type RngState } from '../rng';
 import { getLocationConfig } from '../locations';
 import { ownerAugmentCapacity } from '../augments';
@@ -1230,14 +1230,11 @@ export interface KillProbabilityOptions {
 	monster?: MonsterState | null;
 }
 
-/** The cards a kill-probability call evaluates: the explicit card, else the seat's live hand. A card
- *  the seat cannot fight (a Difficulty 3 card while Fallen, outside the Apocalypse) is never a kill. */
+/** The cards a kill-probability call evaluates: the explicit card, else the seat's live hand. */
 function killTargets(state: PublicGameState, seat: SeatColor, opts: KillProbabilityOptions): MonsterState[] {
 	const player = state.players[seat];
-	const fightable = (card: MonsterState | null | undefined): card is MonsterState =>
-		isLiveMonster(card) && !cannotFightWhileFallen(player, card, state.players);
-	if (opts.monster !== undefined) return fightable(opts.monster) ? [opts.monster] : [];
-	return (player?.monsterHand ?? []).filter(fightable);
+	if (opts.monster !== undefined) return isLiveMonster(opts.monster) ? [opts.monster] : [];
+	return (player?.monsterHand ?? []).filter(isLiveMonster);
 }
 
 /**
@@ -1288,6 +1285,9 @@ function killProbabilityAfterTrigger(
 		: Math.min(player.deflect ?? 0, Math.max(0, monster.damage - (player.damageReduction ?? 0)));
 	// Monster cards are persistent: the kill needs their CURRENT Barrier + HP, not a fresh maxHp.
 	const hpTarget = Math.max(0, monsterBarrierLeft(monster) - deflected);
+	// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen one (status at the
+	// start of the fight): the roll has to cover that too. Deflected damage is not reduced.
+	const reduction = difficulty3DamageReduction(player.statusLevel, monster);
 	if (!player.skipTakeDamage && hpTarget === 0) return 1; // deflection alone finishes it
 	if (!player.skipTakeDamage && incoming >= player.barrier) {
 		// Would corrupt at the CURRENT barrier. If a FULL barrier (maxBarrier) WOULD survive this hit,
@@ -1301,12 +1301,12 @@ function killProbabilityAfterTrigger(
 		const c = awakenedClassCounts(player);
 		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1 || (c['Mystic'] ?? 0) >= 2;
 		if (allowCorruptKill && simultaneous && (player.statusLevel ?? 0) <= 1) {
-			return firepowerFromClone(sim, player, hpTarget, catalog);
+			return firepowerFromClone(sim, player, hpTarget, catalog, reduction);
 		}
 		return 0;
 	}
 
-	return firepowerFromClone(sim, player, hpTarget, catalog);
+	return firepowerFromClone(sim, player, hpTarget, catalog, reduction);
 }
 
 /**
@@ -1329,23 +1329,29 @@ export function firepowerKillProbability(
 	resetCombatFlags(player);
 	applyTrigger(sim, seat, 'inCombat', [], { catalog });
 	let best = 0;
-	for (const monster of targets) best = Math.max(best, firepowerFromClone(sim, player, monsterBarrierLeft(monster), catalog));
+	for (const monster of targets)
+		best = Math.max(
+			best,
+			firepowerFromClone(sim, player, monsterBarrierLeft(monster), catalog, difficulty3DamageReduction(player.statusLevel, monster))
+		);
 	return best;
 }
 
 /** Shared tail of the two kill-prob helpers: convolve the dice faces (post inCombat
- *  bonus/multiplier already applied to `player`) and sum the mass at/above `hp`. */
+ *  bonus/multiplier already applied to `player`) and sum the mass at/above `hp`. `reduction` comes off
+ *  the attack total (a Difficulty 3 card against a Corrupt or Fallen player; rules.ts difficulty3DamageReduction). */
 function firepowerFromClone(
 	_sim: PublicGameState,
 	player: NonNullable<PublicGameState['players'][SeatColor]>,
 	hp: number,
-	catalog?: PlayCatalog
+	catalog?: PlayCatalog,
+	reduction = 0
 ): number {
 	const bonus = player.combatDamageBonus ?? 0;
 	const mult = player.combatDamageMultiplier ?? 1;
 	let p = 0;
 	for (const [sum, prob] of diceSumPMF(player.attackDice)) {
-		if ((sum + bonus) * mult >= hp) p += prob;
+		if ((sum + bonus) * mult - reduction >= hp) p += prob;
 	}
 	return p;
 }
@@ -2003,7 +2009,11 @@ export function planMediumPhaseActions(
 			// the build is damage-maxed (`canStillRaiseDamage` false) this clears, the low bar applies,
 			// and it takes its best shot — never deadlocking. Easy rungs (hp < 10) stay urgent.
 			const bossRung = (monster ? monsterBarrierLeft(monster) : 0) >= 10;
-			const exp = player != null && monster != null ? expectedAttack(working, seat, catalog) : 0;
+			// Against a Difficulty 3 card a Corrupt or Fallen player deals less (rules.ts difficulty3DamageReduction).
+			const exp =
+				player != null && monster != null
+					? expectedAttack(working, seat, catalog) - difficulty3DamageReduction(player.statusLevel, monster)
+					: 0;
 			const canRaise = player != null && canStillRaiseDamage(player, profile);
 			// At a boss rung, only keep BUILDING damage while we're FAR from a kill (expected attack
 			// more than ~2 below the rung HP) AND can still raise it. Once we're within striking range —
@@ -2807,10 +2817,7 @@ export function planBotPhaseActions(
 				// Arcane Abyss: draw a monster card into the hand if needed, then maybe fight one.
 				playMonsterCards(() => working, seat, catalog, tryEmit);
 				const hand = working.players[seat]?.monsterHand ?? [];
-				const player = working.players[seat];
-				const live = hand.flatMap((card, handIndex) =>
-					isLiveMonster(card) && !cannotFightWhileFallen(player, card, working.players) ? [handIndex] : []
-				);
+				const live = hand.flatMap((card, handIndex) => (isLiveMonster(card) ? [handIndex] : []));
 				const wantsFight = rng.chance();
 				// A random hand card (the RNG is only consulted when there is a real choice).
 				const handIndex = live.length > 1 ? pick(rng, live) : (live[0] ?? null);

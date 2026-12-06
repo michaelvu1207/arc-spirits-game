@@ -15,8 +15,6 @@ import { applySpiritWorldReward, rewardEntries, type SpiritWorldRewardId } from 
 import { hashGameState } from './stateHash';
 import {
 	CURSED_SPIRIT_DICE_TIER,
-	cannotFightWhileFallen,
-	FALLEN_CANNOT_FIGHT_REASON,
 	difficulty3Restore,
 	MONSTER_HAND_LIMIT,
 	permanentMonsterHolder,
@@ -1299,8 +1297,8 @@ export function monsterCardFromCatalog(
 		...(monster.permanent ? { permanent: true } : {}),
 		// The ability of a Difficulty 3 card that is not the permanent monster: Barrier restored after a fight it survives.
 		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {}),
-		// Outside the Apocalypse a Fallen player cannot fight a Difficulty 3 card (rules.ts cannotFightWhileFallen); not the permanent monster.
-		...(!monster.permanent && difficulty === 3 ? { fallenCannotFight: true as const } : {})
+		// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen player (rules.ts difficulty3DamageReduction); not the permanent monster.
+		...(!monster.permanent && difficulty === 3 ? { statusDamageReduction: true as const } : {})
 	};
 }
 
@@ -3454,9 +3452,6 @@ function reduceCommand(
 			if (!Number.isInteger(command.handIndex) || command.handIndex < 0 || command.handIndex >= hand.length)
 				return failure('monster_card_invalid', 'Choose a monster card from your hand.');
 			if (hand[command.handIndex].hp <= 0) return failure('monster_defeated', 'This monster card is already defeated.');
-			// While a Good player is left, a Fallen player cannot start a fight against a Difficulty 3 card (they may still hold it).
-			if (cannotFightWhileFallen(active.player, hand[command.handIndex], state.players))
-				return failure('fallen_cannot_fight', FALLEN_CANNOT_FIGHT_REASON);
 			// One battle action a round (Monster Hunter: one more); the Arcane Abyss Summon action,
 			// once taken, holds the place of one fight.
 			if (monsterFightsLeft(active.player, true, state.round) <= 0) {

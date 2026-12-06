@@ -187,7 +187,7 @@
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
 					: []),
-				'A Fallen player can fight a Difficulty III monster only in the Apocalypse (no Good player left: every player is Corrupt or Fallen). The Lurker and Difficulty I and II cards can be fought at every status. A player who becomes Fallen during a fight finishes that fight.'
+				'A Difficulty III monster takes less damage from Evil players: Corrupt players deal 2 less damage to it, Fallen players 5 less, in each fight (your status when the fight starts; never below 0). The Lurker and Difficulty I and II cards take full damage from everyone.'
 			]
 		},
 		draw: {

@@ -28,8 +28,14 @@ export interface PlanCard {
 	difficulty: 0 | 1 | 2 | 3;
 	/** Index in the real monster hand; -1 for a card the plan draws. */
 	handIndex: number;
-	/** The player cannot fight this card (a Difficulty 3 card while Fallen and a Good player is left): it is held, never fought. */
-	barred?: boolean;
+	/** Damage the player's attack loses against this card at the player's status (a Difficulty 3 card against a
+	 *  Corrupt or Fallen player; rules.ts difficulty3DamageReduction). */
+	statusReduction?: number;
+}
+
+/** The damage an attack of `damage` deals to `card` (after its status reduction, never below 0). */
+export function damageTo(card: Pick<PlanCard, 'statusReduction'>, damage: number): number {
+	return Math.max(0, damage - (card.statusReduction ?? 0));
 }
 
 export interface PlanState {
@@ -142,7 +148,7 @@ function fightsNeeded(hp: number, damage: number): number {
 
 /** Points per round a card pays: its rewards over the fights it needs and the Rest they cost. */
 export function cardPace(card: PlanCard, damage: number, r: PlanRules, reduce = 0): number {
-	const fights = fightsNeeded(card.hp, damage);
+	const fights = fightsNeeded(card.hp, damageTo(card, damage));
 	if (!Number.isFinite(fights)) return 0;
 	const hit = Math.max(0, card.hit - reduce);
 	const gain = card.vp + card.extra + card.runes * 0.5;
@@ -242,6 +248,7 @@ function fight(
 	mods: FightMods
 ): boolean {
 	const card = s.hand[index];
+	damage = damageTo(card, damage);
 	const kills = damage >= card.hp - 1e-9;
 	if (!(mods.strikeFirst && kills)) s.barrier -= Math.max(0, card.hit - (mods.reduce ?? 0));
 	const spare = damage - card.hp;
@@ -261,9 +268,8 @@ function bestTarget(s: PlanState, r: PlanRules, damage: number, mods: FightMods)
 	let best = -1;
 	let bestPace = 0;
 	s.hand.forEach((card, i) => {
-		if (card.barred) return;
 		const hit = Math.max(0, card.hit - (mods.reduce ?? 0));
-		const safe = s.barrier > hit || (mods.strikeFirst === true && damage >= card.hp - 1e-9);
+		const safe = s.barrier > hit || (mods.strikeFirst === true && damageTo(card, damage) >= card.hp - 1e-9);
 		if (!safe) return;
 		const pace = cardPace(card, damage, r, mods.reduce ?? 0);
 		if (pace > bestPace) {
@@ -283,7 +289,7 @@ export function applyAbyss(s: PlanState, r: PlanRules, draw: Draw, mods: FightMo
 	let failPaid = false;
 	for (let n = 0; n < r.fightsPerRound; n++) {
 		const index =
-			n === 0 && mods.first !== undefined && mods.first < s.hand.length && !s.hand[mods.first].barred
+			n === 0 && mods.first !== undefined && mods.first < s.hand.length
 				? mods.first
 				: bestTarget(s, r, damage, mods);
 		if (index < 0) break;
@@ -384,7 +390,7 @@ function bestDeck(s: PlanState, r: PlanRules, mustFightNow: boolean): number {
 	for (const deck of [1, 2, 3, 0]) {
 		if (!canDraw(deck, s, r)) continue;
 		const card = deck === 0 ? r.lurker! : typicalCard(deck, s, r)!;
-		if (card.barred || card.hit >= (mustFightNow ? s.barrier : s.maxBarrier)) continue;
+		if (card.hit >= (mustFightNow ? s.barrier : s.maxBarrier)) continue;
 		const pace = cardPace(card, damage, r);
 		if (pace > bestPace) {
 			best = deck;
@@ -414,7 +420,7 @@ function habitRound(s: PlanState, r: PlanRules): boolean {
 		return true;
 	}
 	if (s.barrier < s.maxBarrier) {
-		const later = s.hand.some((c) => !c.barred && c.hit < s.maxBarrier) || bestDeck(s, r, false) >= 0;
+		const later = s.hand.some((c) => c.hit < s.maxBarrier) || bestDeck(s, r, false) >= 0;
 		if (!later) return false;
 		applyRest(s, r);
 		return true;
@@ -473,7 +479,7 @@ function successors(s: PlanState, r: PlanRules): PlanState[] {
 			drew = true;
 			next((n) => applyAbyss(n, r, deck));
 		}
-		if (!drew && s.hand.some((c) => !c.barred && fightable(c.hit))) next((n) => applyAbyss(n, r, -1));
+		if (!drew && s.hand.some((c) => fightable(c.hit))) next((n) => applyAbyss(n, r, -1));
 	}
 	if (s.barrier < s.maxBarrier) next((n) => applyRest(n, r));
 	const canBuy = s.runes >= 1 && s.hosts >= 1;

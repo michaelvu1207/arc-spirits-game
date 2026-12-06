@@ -36,6 +36,7 @@ import {
 	ALL_DESTINATIONS,
 	MAX_ROUNDS,
 	type GameCommand,
+	type MonsterState,
 	type PlayCatalog,
 	type PrivatePlayerState,
 	type PublicGameState,
@@ -44,7 +45,7 @@ import {
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
 import { interactionSummary, itemName } from './labels';
-import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { difficulty3DamageReduction, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
 
@@ -279,9 +280,11 @@ function fightRowLine(
 
 // ── Monster facts ───────────────────────────────────────────────────────────
 
-/** The fact for a card the seat cannot fight now (a Difficulty 3 card while Fallen and a Good player is left): no trial fights. */
-const FALLEN_FACT =
-	'you are Fallen and a Good player is left, so you CANNOT fight it (while a Good player is left, a Fallen player cannot fight a Difficulty 3 monster; in the Apocalypse, when no Good player is left, you can); you may still hold it, or put it back when you draw';
+/** A note on a Difficulty 3 card that takes less damage from the seat at its status (the trial fights already count it). */
+function reductionNote(player: { statusLevel?: number } | null | undefined, card: MonsterState): string {
+	const n = difficulty3DamageReduction(player?.statusLevel, card);
+	return n > 0 ? ` (at your status you deal ${n} less damage to it; counted in these fights)` : '';
+}
 
 /** Fight hand card `index` in `trials` copies of `s` (engine `fightMonster`, trial seeds). */
 function fightStats(
@@ -341,16 +344,12 @@ export function monsterFactLines(
 			: hypotheticalAt(s, seat, destination, catalog);
 	const lines: string[] = [];
 	hand.forEach((card, index) => {
-		if (cannotFightWhileFallen(base.players[seat], card, base.players)) {
-			lines.push(`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${FALLEN_FACT}`);
-			return;
-		}
 		const without = fightStats(base, seat, index, catalog, TRIALS, (k) =>
 			trialSeed(s, seat, `fight${index}`, k)
 		);
 		if (!without) return;
 		lines.push(
-			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}`
+			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}${reductionNote(base.players[seat], card)}`
 		);
 		if (opts.heldPowers) {
 			for (const power of new Set(me.powerInventory ?? [])) {
@@ -384,10 +383,6 @@ export function deckOddsLines(s: PublicGameState, seat: SeatColor, catalog: Play
 	for (const difficulty of [1, 2, 3] as const) {
 		const cards = (catalog.monsters ?? []).filter((m) => monsterDifficulty(m, catalog) === difficulty);
 		if (!cards.length) continue;
-		if (cards.every((monster) => cannotFightWhileFallen(me, monsterCardFromCatalog(monster, catalog), s.players))) {
-			lines.push(`Difficulty ${difficulty} (${cards.length} cards): ${FALLEN_FACT}`);
-			continue;
-		}
 		let fights = 0;
 		let kills = 0;
 		let corrupted = 0;
@@ -486,8 +481,6 @@ function revealFactLines(state: PublicGameState, seat: SeatColor, catalog: PlayC
 	const me = state.players[seat];
 	const cards = me?.pendingMonsterDraw?.cards ?? [];
 	return cards.flatMap((card, i) => {
-		if (cannotFightWhileFallen(me, card, state.players))
-			return [`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${FALLEN_FACT}`];
 		const s = structuredClone(state);
 		const p = s.players[seat]!;
 		p.pendingMonsterDraw = null as never;
@@ -497,7 +490,7 @@ function revealFactLines(state: PublicGameState, seat: SeatColor, catalog: PlayC
 		);
 		return stats
 			? [
-					`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${stats.text}`
+					`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${stats.text}${reductionNote(me, card)}`
 				]
 			: [];
 	});

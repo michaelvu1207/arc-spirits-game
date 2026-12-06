@@ -34,7 +34,6 @@ import type {
 import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import { abyssAffordance, type AbyssAffordance } from './abyssAffordance';
 import { canApply } from './legality';
-import { cannotFightWhileFallen, type PlayerStatuses } from './rules';
 import { seatHasResolutionWork } from './phases';
 import { buildSessionProjection, encounterEvilAggressorsAt, encounterGoodTargets } from './runtime';
 import { buildMonsterRewards } from './monsterRewards';
@@ -372,7 +371,7 @@ export function computeLegalCommandTypes(
 
 	const out: GameCommandType[] = [];
 	for (const type of CANDIDATE_TYPES_BY_PHASE[state.phase] ?? []) {
-		const command = representativeCommand(type, player, state.players);
+		const command = representativeCommand(type, player);
 		if (!command) continue;
 		// Superset-safe: keep on `true` OR `undefined` (not cheaply decidable), drop only on a
 		// provable `false`. The server still authoritatively validates the real command on submit.
@@ -450,8 +449,7 @@ function firstFaceDownSlot(player: PrivatePlayerState): number {
  */
 function representativeCommand(
 	type: GameCommandType,
-	player: PrivatePlayerState,
-	players: PlayerStatuses
+	player: PrivatePlayerState
 ): GameCommand | null {
 	switch (type) {
 		case 'chooseNavigationPower':
@@ -493,8 +491,8 @@ function representativeCommand(
 		case 'keepMonsterCard':
 			return { type, index: 0 };
 		case 'startCombat': {
-			// Probe a card the seat may fight (outside the Apocalypse a Fallen player cannot fight a Difficulty 3 card).
-			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0 && !cannotFightWhileFallen(player, card, players));
+			// Probe a live card of the hand.
+			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0);
 			return { type, handIndex: Math.max(0, handIndex) };
 		}
 		case 'resolveMonsterReward':
@@ -741,11 +739,11 @@ export function computeLocationInteractions(
 			.map((g) => ({ options: g.options.map((o) => ({ runeId: o.runeId, name: o.name })) }));
 		const noBattleAction = summonNeedsBattleAction && isAbyssSummonRow(interaction);
 		// The Monster Fight trade (Great Plains) also needs a battle action left and a card the
-		// seat may fight (a live card; the Apocalypse rule for a Fallen player and Difficulty 3).
+		// seat may fight (a live card).
 		const fightBlocked =
 			isMonsterFightRow(interaction) &&
 			(monsterFightsLeft(player, true, state.round) <= 0 ||
-				!(player.monsterHand ?? []).some((card) => card.hp > 0 && !cannotFightWhileFallen(player, card, state.players)) ||
+				!(player.monsterHand ?? []).some((card) => card.hp > 0) ||
 				!!player.pendingDraw ||
 				(player.handDraws?.length ?? 0) > 0);
 		const affordable = !noBattleAction && !fightBlocked && !player.phaseReady && !player.pendingPowerDrafts?.length && canAfford(interaction, mats, costOpts) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);

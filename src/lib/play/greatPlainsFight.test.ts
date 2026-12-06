@@ -163,17 +163,20 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(monsterFightsLeft(abyss.players.Red!, true, abyss.round)).toBe(2);
 	});
 
-	test('a Fallen player cannot fight a Difficulty 3 card there while a Good player is left; in the Apocalypse it can', () => {
-		const d3 = card({ difficulty: 3, fallenCannotFight: true, hp: 40, maxHp: 40 });
-		const state = at('Forest Region', { statusLevel: 3, hand: [d3] });
+	test('a Fallen player can pay and fight a Difficulty 3 card there with a Good player in the game, and deals 5 less damage', () => {
+		const d3 = card({ difficulty: 3, statusDamageReduction: true, hp: 40, maxHp: 40 });
+		const state = at('Forest Region', { statusLevel: 3, hand: [d3], classes: { Beast: 9 } });
+		state.players.Red!.attackDice = []; // exactly 9 damage (Beast 9)
 		state.players.Blue = { ...structuredClone(state.players.Red!), playerColor: 'Blue', statusLevel: 0, navigationDestination: 'Water Region' };
-		expect(legal(state, FIGHT)).toBe(false);
-		expect(fails(state, FIGHT)).toBe('fallen_cannot_fight');
-		expect(held(state)).toBe(2);
-		expect(computeLocationInteractions(state, state.players.Red!, catalog)[1].affordable).toBe(false);
-		state.players.Blue!.statusLevel = 2; // nobody Good is left
 		expect(legal(state, FIGHT)).toBe(true);
 		expect(computeLocationInteractions(state, state.players.Red!, catalog)[1].affordable).toBe(true);
+		const after = run(state, FIGHT);
+		expect(held(after)).toBe(0);
+		expect(after.players.Red!.monsterHand![0].hp).toBe(36); // 9 becomes 4
+		// A Pure player deals the full 9 there.
+		const pure = at('Forest Region', { hand: [card({ difficulty: 3, statusDamageReduction: true, hp: 40, maxHp: 40 })], classes: { Beast: 9 } });
+		pure.players.Red!.attackDice = [];
+		expect(run(pure, FIGHT).players.Red!.monsterHand![0].hp).toBe(31);
 	});
 
 	test('Rest and the Monster Fight are separate actions of the same visit, in either order', () => {

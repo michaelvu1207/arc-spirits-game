@@ -620,8 +620,12 @@ export interface MonsterState {
 	 * Written only on Difficulty 3 cards (not the permanent monster).
 	 */
 	restoreAfterCombat?: number;
-	/** While a Good player is left, a Fallen player cannot start a fight against this card (rules.ts `cannotFightWhileFallen`). Written only
-	 *  on Difficulty 3 cards (not the permanent monster); a card without it can be fought at every status. */
+	/** The card takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (rules.ts
+	 *  `difficulty3DamageReduction`). Written only on Difficulty 3 cards (not the permanent monster); a card without it
+	 *  takes full damage from everyone. */
+	statusDamageReduction?: true;
+	/** @deprecated The former Difficulty 3 mark (5 December 2026: a Fallen player could not fight the card). No longer
+	 *  written; a card from a saved game that has it is fought at every status and takes the status reduction. */
 	fallenCannotFight?: true;
 	rewardTrack: string[]; // icon_pool ids
 	chooseAmount: number; // rewards a kill grants (every resolvable token on the card)

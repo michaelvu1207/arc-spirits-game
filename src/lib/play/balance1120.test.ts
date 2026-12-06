@@ -19,11 +19,9 @@ import {
 	REST_BARRIER_BY_STATUS,
 	SACRIFICE_MAX,
 	SENTINEL_DAMAGE_PER_DIE,
-	FALLEN_CANNOT_FIGHT_REASON,
-	cannotFightWhileFallen,
+	DIFFICULTY_3_STATUS_REDUCTION,
+	difficulty3DamageReduction,
 	difficulty3Restore,
-	goodPlayersLeft,
-	isApocalypse,
 	restBarrier
 } from './rules';
 import { buildRulesBrief } from './agents/rulesBrief';
@@ -35,6 +33,7 @@ import { labelFor, monsterLine } from './agents/labels';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { loadFrozenCatalog } from './agents/catalog';
 import { attackLine, renderSeatView } from './agents/view';
+import { computeKillProbability } from './server/botPolicy';
 import type { DiceTier, GameActor, GameCommand, PlayCatalog } from './types';
 
 const frozen: PlayCatalog = loadFrozenCatalog();
@@ -388,7 +387,7 @@ describe('the sacrifice of a corruption stops growing at 4 (Michael, 2026-11-26:
 	});
 });
 
-describe('a Fallen player cannot fight a Difficulty 3 monster while a Good player is left; the Apocalypse (Michael, 2026-12-05)', () => {
+describe('a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player (Michael, 2026-12-05)', () => {
 	const actor: GameActor = { memberId: 'host', role: 'host', displayName: 'Host', seatColor: 'Red' };
 	const FIGHT: GameCommand = { type: 'startCombat', handIndex: 0 };
 	const STATUS = ['Pure', 'Tainted', 'Corrupt', 'Fallen'] as const;
@@ -396,9 +395,18 @@ describe('a Fallen player cannot fight a Difficulty 3 monster while a Good playe
 	/** A catalog card of Difficulty `stage` (Barrier 16, hit 5); `permanent`: the Abyss Lurker. */
 	const m = (stage: number, permanent = false) => ({ id: `m${stage}`, name: 'M', damage: 5, barrier: 16, rewardTrack: [], dicePool: [], chooseAmount: 0, stage, order: 1, ...(permanent ? { permanent: true } : {}) }) as never;
 	const card = (stage: number, permanent = false) => monsterCardFromCatalog(m(stage, permanent), frozen);
+	/** The same card without its Barrier restore, so the Barrier it is left with shows the damage of the fight. */
+	const bare = (stage: number, permanent = false) => {
+		const { restoreAfterCombat: _, ...rest } = card(stage, permanent);
+		return rest as ReturnType<typeof card>;
+	};
 	/** Red at the Arcane Abyss in the Location step, `beast` Beast traits and no dice (exactly `beast` damage), holding `held`.
-	 *  `others`: the statuses of the other players (Blue, Green, Yellow), by default one Pure player, so a Good player is left. */
-	const atAbyss = (statusLevel: number, held: ReturnType<typeof card>, opts: { barrier?: number; mystic?: boolean; beast?: number; others?: number[] } = {}) => {
+	 *  `others`: the statuses of the other players (Blue, Green, Yellow), by default one Pure player. */
+	const atAbyss = (
+		statusLevel: number,
+		held: ReturnType<typeof card>,
+		opts: { barrier?: number; mystic?: boolean; beast?: number; others?: number[] } = {}
+	) => {
 		const spirits = [spirit(1, { Beast: opts.beast ?? 9 }), ...(opts.mystic ? [spirit(2, { Mystic: 2 })] : [])];
 		const p = makePlayer({ barrier: opts.barrier ?? 20, maxBarrier: 20, statusLevel, statusToken: STATUS[statusLevel], spirits, monsterHand: [held], navigationDestination: 'Arcane Abyss' });
 		const others = Object.fromEntries(
@@ -409,127 +417,100 @@ describe('a Fallen player cannot fight a Difficulty 3 monster while a Good playe
 		return state;
 	};
 	const fight = (state: ReturnType<typeof atAbyss>) => applyGameCommand(state, actor, FIGHT, frozen);
-	/** 9 damage on Barrier 16 leaves 7; a Difficulty 3 card that survives then restores 5 (12). */
-	const AFTER_D3 = 12;
 
+	it('the reduction by status: Pure 0, Tainted 0, Corrupt 2, Fallen 5; only on a card that carries the rule', () => {
+		expect(DIFFICULTY_3_STATUS_REDUCTION).toEqual([0, 0, 2, 5]);
+		expect([0, 1, 2, 3].map((level) => difficulty3DamageReduction(level, card(3)))).toEqual([0, 0, 2, 5]);
+		expect([0, 1, 2, 3].map((level) => difficulty3DamageReduction(level, card(2)))).toEqual([0, 0, 0, 0]);
+		expect(difficulty3DamageReduction(3, null)).toBe(0);
+	});
 	it('the card carries the rule: Difficulty 3 deck cards only, not Difficulty 1 and 2, not the permanent monster', () => {
-		expect(card(3).fallenCannotFight).toBe(true);
-		expect(card(1).fallenCannotFight).toBeUndefined();
-		expect(card(2).fallenCannotFight).toBeUndefined();
-		expect(card(3, true).fallenCannotFight).toBeUndefined();
-		const withGood = { Red: { statusLevel: 3 }, Blue: { statusLevel: 1 } };
-		expect(cannotFightWhileFallen({ statusLevel: 3 }, card(3), withGood)).toBe(true);
-		expect([0, 1, 2].map((statusLevel) => cannotFightWhileFallen({ statusLevel }, card(3), withGood))).toEqual([false, false, false]);
-		expect(cannotFightWhileFallen({ statusLevel: 3 }, card(3), { Red: { statusLevel: 3 }, Blue: { statusLevel: 2 } })).toBe(false);
+		expect(card(3).statusDamageReduction).toBe(true);
+		expect(card(1).statusDamageReduction).toBeUndefined();
+		expect(card(2).statusDamageReduction).toBeUndefined();
+		expect(card(3, true).statusDamageReduction).toBeUndefined();
+		expect('fallenCannotFight' in card(3)).toBe(false);
 	});
-	it('the Apocalypse: at least one player and none of them Good (Pure or Tainted)', () => {
-		expect(isApocalypse({ Red: { statusLevel: 3 }, Blue: { statusLevel: 2 }, Green: { statusLevel: 3 } })).toBe(true);
-		expect(isApocalypse({ Red: { statusLevel: 3 }, Blue: { statusLevel: 1 } })).toBe(false);
-		expect(isApocalypse({ Red: { statusLevel: 3 }, Blue: { statusLevel: 0 } })).toBe(false);
-		expect(isApocalypse({})).toBe(false);
-		expect(goodPlayersLeft({ Red: { statusLevel: 0 }, Blue: { statusLevel: 1 }, Green: { statusLevel: 2 } })).toBe(2);
-		// A single-player game whose only player is Fallen: no Good player is left, so it is the Apocalypse.
-		expect(isApocalypse({ Red: { statusLevel: 3 } })).toBe(true);
+	it('9 damage: Pure and Tainted deal 9, Corrupt 7, Fallen 4, with a log line', () => {
+		const dealt = [0, 1, 2, 3].map((level) => fightMonster(atAbyss(level, bare(3)), 'Red', frozen)!);
+		expect(dealt.map((r) => r.playerDamage)).toEqual([9, 9, 7, 4]);
+		expect(dealt.map((r) => r.fought!.hp)).toEqual([7, 7, 9, 12]);
+		expect(dealt[2].log).toContain('M: you are Corrupt — you deal 2 less damage to it (9 becomes 7).');
+		expect(dealt[3].log).toContain('M: you are Fallen — you deal 5 less damage to it (9 becomes 4).');
+		expect(dealt[0].log.some((l) => l.includes('less damage'))).toBe(false);
 	});
-	it('Fallen with a Good player in the game: the fight is not offered and a direct command is refused with the reason', () => {
-		for (const good of [0, 1]) {
-			const state = atAbyss(3, card(3), { others: [2, good] });
-			expect(canApply(state, actor, FIGHT, frozen)).toBe(false);
-			expect(agentLegalCommands(state, 'Red', frozen).commands.some((c) => c.type === 'startCombat')).toBe(false);
-			const result = fight(state);
-			expect(result.ok).toBe(false);
-			if (!result.ok) {
-				expect(result.error.code).toBe('fallen_cannot_fight');
-				expect(result.error.message).toBe(FALLEN_CANNOT_FIGHT_REASON);
-			}
-			// The engine's fight function refuses it too, and nothing changed.
-			expect(fightMonster(atAbyss(3, card(3), { others: [2, good] }), 'Red', frozen)).toBeNull();
-			expect(state.players.Red!.monsterHand![0].hp).toBe(16);
-			// The player still holds it, and the end of the Location turn stays open.
-			expect(canApply(state, actor, { type: 'endLocationActions' }, frozen)).not.toBe(false);
+	it('through the real command, with the Difficulty 3 restore after: Corrupt 16 → 9 → 14, Fallen 16 → 12 → 16', () => {
+		const hpAfter = (level: number) => {
+			const result = fight(atAbyss(level, card(3)));
+			expect(result.ok).toBe(true);
+			return result.ok ? result.state.players.Red!.monsterHand![0].hp : -1;
+		};
+		expect([0, 1, 2, 3].map(hpAfter)).toEqual([12, 12, 14, 16]);
+	});
+	it('never below 0: a Fallen player with 3 damage deals 0', () => {
+		const r = fightMonster(atAbyss(3, bare(3), { beast: 3 }), 'Red', frozen)!;
+		expect(r.playerDamage).toBe(0);
+		expect(r.fought!.hp).toBe(16);
+		expect(r.log).toContain('M: you are Fallen — you deal 5 less damage to it (3 becomes 0).');
+	});
+	it('the status at the start of the fight counts: a Corrupt player made Fallen by this fight deals 2 less, not 5', () => {
+		// Barrier 3 against a hit of 5: corrupted. Mystic (2): 1 initiative, so both attack at the same time.
+		const state = atAbyss(2, bare(3), { barrier: 3, mystic: true });
+		const r = fightMonster(state, 'Red', frozen)!;
+		expect(r.corrupted).toBe(true);
+		expect(state.players.Red!.statusLevel).toBe(3);
+		expect(r.playerDamage).toBe(7);
+		expect(r.log).toContain('M: you are Corrupt — you deal 2 less damage to it (9 becomes 7).');
+	});
+	it('the permanent monster and a Difficulty 2 card take full damage from a Fallen player', () => {
+		for (const held of [bare(2), bare(3, true)]) {
+			const r = fightMonster(atAbyss(3, held), 'Red', frozen)!;
+			expect(r.playerDamage).toBe(9);
+			expect(r.fought!.hp).toBe(7);
 		}
 	});
-	it('the Apocalypse (every player Corrupt or Fallen): a Fallen player starts the fight and deals its damage', () => {
-		const state = atAbyss(3, card(3), { others: [2, 3, 2] });
-		expect(canApply(state, actor, FIGHT, frozen)).not.toBe(false);
-		expect(agentLegalCommands(state, 'Red', frozen).commands.some((c) => c.type === 'startCombat')).toBe(true);
-		const result = fight(state);
-		expect(result.ok).toBe(true);
-		if (result.ok) expect(result.state.players.Red!.monsterHand![0].hp).toBe(AFTER_D3);
+	it('a card without any field (an older saved game) takes full damage; a card with the former mark takes the reduction', () => {
+		const { statusDamageReduction: _, ...old } = bare(3);
+		expect(fightMonster(atAbyss(3, old as ReturnType<typeof card>), 'Red', frozen)!.playerDamage).toBe(9);
+		const marked = { ...old, fallenCannotFight: true as const };
+		expect(fightMonster(atAbyss(3, marked as ReturnType<typeof card>), 'Red', frozen)!.playerDamage).toBe(4);
 	});
-	it('a single-player game whose only player is Fallen is the Apocalypse (no Good player left): the fight is allowed', () => {
-		const state = atAbyss(3, card(3), { others: [] });
-		expect(Object.keys(state.players)).toEqual(['Red']);
-		expect(canApply(state, actor, FIGHT, frozen)).not.toBe(false);
-		const result = fight(state);
-		expect(result.ok).toBe(true);
-		if (result.ok) expect(result.state.players.Red!.monsterHand![0].hp).toBe(AFTER_D3);
-	});
-	it('the Apocalypse is read from the current statuses, not kept: a player Good again brings the block back', () => {
-		const state = atAbyss(3, card(3), { others: [3] });
-		expect(canApply(state, actor, FIGHT, frozen)).not.toBe(false);
-		state.players.Blue!.statusLevel = 1;
-		expect(canApply(state, actor, FIGHT, frozen)).toBe(false);
-		expect(fight(state).ok).toBe(false);
-	});
-	it('Pure, Tainted and Corrupt fight a Difficulty 3 card as before', () => {
-		for (const statusLevel of [0, 1, 2]) {
-			const state = atAbyss(statusLevel, card(3));
+	it('everyone may start the fight: a Fallen player with Good players in the game fights a Difficulty 3 card', () => {
+		for (const others of [[0], [1, 0], [2, 3], []]) {
+			const state = atAbyss(3, card(3), { others });
 			expect(canApply(state, actor, FIGHT, frozen)).not.toBe(false);
 			expect(agentLegalCommands(state, 'Red', frozen).commands.some((c) => c.type === 'startCombat')).toBe(true);
 			const result = fight(state);
 			expect(result.ok).toBe(true);
-			if (result.ok) expect(result.state.players.Red!.monsterHand![0].hp).toBe(AFTER_D3);
 		}
 	});
-	it('a Fallen player fights the permanent monster and a Difficulty 2 card while a Good player is left', () => {
-		for (const held of [card(2), card(3, true)]) {
-			const result = fight(atAbyss(3, held));
-			expect(result.ok).toBe(true);
-			if (result.ok) expect(result.state.players.Red!.monsterHand![0].hp).toBe(7);
-		}
-	});
-	it('a Corrupt player made Fallen by the fight finishes it and deals its damage; the next fight is refused while a Good player is left', () => {
-		// Barrier 3 against a hit of 5: corrupted. Mystic (2): 1 initiative, so both attack at the same time.
-		const state = atAbyss(2, card(3), { barrier: 3, mystic: true });
-		const result = fight(state);
-		expect(result.ok).toBe(true);
-		if (!result.ok) return;
-		const red = result.state.players.Red!;
-		expect(red.statusLevel).toBe(3);
-		expect(red.monsterHand![0].hp).toBe(AFTER_D3);
-		// A later fight against a Difficulty 3 card, while Fallen and Blue is Pure, is refused.
-		Object.assign(red, { actionsUsedThisRound: [], pendingCorruptionDiscard: null, barrier: 20 });
-		expect(canApply(result.state, actor, FIGHT, frozen)).toBe(false);
-		expect(fight(result.state).ok).toBe(false);
-	});
-	it('a card without the field (an older saved game) can be fought by a Fallen player', () => {
-		const { fallenCannotFight: _, ...old } = card(3);
-		const result = fight(atAbyss(3, old as ReturnType<typeof card>));
-		expect(result.ok).toBe(true);
-		if (result.ok) expect(result.state.players.Red!.monsterHand![0].hp).toBe(AFTER_D3);
+	it('the kill estimates count it: no kill for a Fallen player 9 against Barrier 6, a sure kill for a Pure one', () => {
+		const small = { ...bare(3), hp: 6, maxHp: 6 };
+		expect(computeKillProbability(atAbyss(0, small), 'Red', frozen, { monster: small })).toBe(1);
+		expect(computeKillProbability(atAbyss(3, small), 'Red', frozen, { monster: small })).toBe(0);
+		expect(computeKillProbability(atAbyss(2, small), 'Red', frozen, { monster: small })).toBe(1);
 	});
 	it('the players are told: the card line, the briefing, the engine facts and the seat view', () => {
-		expect(monsterLine(card(3))).toContain('; a Fallen player can fight it only in the Apocalypse (no Good player left)');
-		expect(monsterLine(card(2))).not.toContain('Fallen player');
-		expect(monsterLine(card(3, true))).not.toContain('Fallen player');
+		expect(monsterLine(card(3))).toContain('; a Corrupt player deals 2 less damage to it, a Fallen player 5 less');
+		expect(monsterLine(card(2))).not.toContain('less damage');
+		expect(monsterLine(card(3, true))).not.toContain('less damage');
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('DIFFICULTY 3 AND FALLEN: while at least one player is Good (Pure or Tainted), a Fallen player cannot fight a Difficulty 3 monster.');
-		expect(brief).toContain('APOCALYPSE: when no Good player is left (every player is Corrupt or Fallen), Fallen players can fight Difficulty 3 monsters');
-		expect(brief).toContain('A player who becomes Fallen during a fight finishes that fight.');
-		expect(brief).not.toContain('less damage to a Difficulty 3');
+		expect(brief).toContain(
+			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. The permanent monster and Difficulty 1 and 2 cards take full damage from everyone.'
+		);
+		expect(brief).not.toContain('Apocalypse');
+		expect(brief).not.toContain('APOCALYPSE');
 		const facts = monsterFactLines(atAbyss(3, card(3)), 'Red', frozen);
 		expect(facts).toHaveLength(1);
-		expect(facts[0]).toContain('you are Fallen and a Good player is left, so you CANNOT fight it');
-		expect(monsterFactLines(atAbyss(2, card(3)), 'Red', frozen)[0]).toContain('you defeat it in');
-		expect(monsterFactLines(atAbyss(3, card(3), { others: [2] }), 'Red', frozen)[0]).toContain('you defeat it in');
+		expect(facts[0]).toContain('you defeat it in');
+		expect(facts[0]).toContain('at your status you deal 5 less damage to it');
+		expect(monsterFactLines(atAbyss(0, card(3)), 'Red', frozen)[0]).not.toContain('less damage');
 		const seatView = (state: ReturnType<typeof atAbyss>) =>
 			renderSeatView({ ...state, market: [], monsterDecks: [], bagCounts: { hexSpirits: 0, monsters: 0, abyssFallen: 0, stageDeck: 0 } } as never, 'Red', frozen);
-		const blocked = seatView(atAbyss(3, card(3), { others: [2, 0] }));
-		expect(blocked).toContain('Apocalypse: not yet — 1 Good player is left (Pure or Tainted)');
-		expect(blocked).toContain('you are Fallen: you cannot fight it while a Good player is left');
-		const apocalypse = seatView(atAbyss(3, card(3), { others: [2] }));
-		expect(apocalypse).toContain('Apocalypse: no Good player is left — Fallen players can fight Difficulty 3 monsters.');
-		expect(apocalypse).not.toContain('you cannot fight it');
+		expect(seatView(atAbyss(3, card(3)))).toContain('— you deal 5 less damage to it at your status');
+		expect(seatView(atAbyss(2, card(3)))).toContain('— you deal 2 less damage to it at your status');
+		const pure = seatView(atAbyss(0, card(3)));
+		expect(pure).not.toContain('less damage to it at your status');
+		expect(pure).not.toContain('Apocalypse');
 	});
 });
