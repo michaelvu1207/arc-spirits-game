@@ -16,16 +16,24 @@ export const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
  *  Mintyheart, Wolf Rider). App-defined token with no icon_pool row; its picture is the bundled
  *  /icons/rest.svg. */
 export const REST_ICON = 'rest';
+/** Monster Fight (Great Plains, 2026-12-05): fight one monster card from your hand. App-defined token
+ *  with no icon_pool row; its picture is the bundled /icons/fight-monster.svg (the Arcane Abyss fight
+ *  icon). The row is a trade (2 basic runes) and is resolved by `startCombat` with the card to fight. */
+export const MONSTER_FIGHT_ICON = 'monster-fight';
 const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
 
 /** The actions of each region, independent of legacy DB rows. Since 2026-12-05 no action gives or
  *  replaces a Power (Michael: "completely get rid of power cards"), and the Mountain Region is off
- *  the map: Train and Rest merged into one Rest, the Forest's only action. */
+ *  the map: Train and Rest merged into one Rest at the Forest (shown as the Great Plains). The same
+ *  day the Great Plains got a second action (Michael: "can you add a monster fight location to the
+ *  rest region if you use trade one rune", then "monster fight should be two runes actually"): pay 2
+ *  basic runes to fight one monster card from your hand; it uses a battle action. */
 const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 	'Forest Region': [
-		{ type: 'gain', gain_icon_ids: [REST_ICON] }
+		{ type: 'gain', gain_icon_ids: [REST_ICON] },
+		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON, ANY_RUNE_ICON], gain_icon_ids: [MONSTER_FIGHT_ICON] }
 	],
 	'Water Region': [
 		{ type: 'gain', gain_icon_ids: [SUMMON] },
@@ -89,10 +97,11 @@ export function powerIconUrl(id: string): string | null {
 	if (id === POWER_ICON) return '/icons/navigation-power.svg';
 	if (id === REPLACE_POWER_ICON) return '/icons/replace-navigation-power.svg';
 	if (id === REST_ICON || id === TRAIN_ICON) return '/icons/rest.svg';
+	if (id === MONSTER_FIGHT_ICON) return '/icons/fight-monster.svg';
 	return null;
 }
 
-export const REGION_ACTIONS_VERSION = 6;
+export const REGION_ACTIONS_VERSION = 7;
 /**
  * Old row index -> new row index, per Region, for each step of the action list. Version 3 had
  * Rest at Forest row 0 and the replace trade at Mountain row 0; version 4 renames that Forest
@@ -101,6 +110,7 @@ export const REGION_ACTIONS_VERSION = 6;
  * Version 6 merges Train (Forest row 0) and Rest (Mountain row 0) into one Rest at Forest row 0
  * and takes the Mountain Region off the map: a player standing there moves to the Forest
  * (`moveTo`), and a used Mountain Rest counts as the used Forest Rest.
+ * Version 7 adds the Monster Fight trade at Forest row 1, after Rest: every old row keeps its index.
  */
 const UPGRADE_STEPS: {
 	to: number;
@@ -144,6 +154,14 @@ const UPGRADE_STEPS: {
 			'Fire Region': { 0: 0, 1: 1 }
 		},
 		moveTo: { 'Mountain Region': 'Forest Region' }
+	},
+	{
+		to: 7,
+		indexes: {
+			'Forest Region': { 0: 0 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Fire Region': { 0: 0, 1: 1 }
+		}
 	}
 ];
 

@@ -677,6 +677,8 @@ function appendMonsterRewardSemantics(
 				vp += effect.amount;
 				break;
 			case 'action': {
+				// A monster card never rewards a Monster Fight (a Great Plains trade only).
+				if (effect.action === 'monsterFight') break;
 				const slot = {
 					spiritWorldSummon: 1,
 					abyssSummon: 2,

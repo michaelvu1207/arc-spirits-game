@@ -68,9 +68,9 @@ const actionRow = (destination: string, action: string) =>
 const restRow = () => actionRow('Forest Region', 'rest')!.rowIndex;
 
 describe('Rest is the Forest Region action', () => {
-	test('the Forest Region offers only Rest; no other location offers it', () => {
+	test('the Forest Region offers Rest (and the Monster Fight trade); no other location offers Rest', () => {
 		const rows = interactionsAt(catalog, 'Forest Region');
-		expect(rows.map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
+		expect(rows.map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }], [{ type: 'action', action: 'monsterFight' }]]);
 		expect(rows[0].rowIndex).toBe(0);
 		for (const region of ['Water Region', 'Fire Region', 'Arcane Abyss'])
 			expect(actionRow(region, 'rest')).toBeUndefined();
@@ -83,7 +83,7 @@ describe('Rest is the Forest Region action', () => {
 		expect(powerIconUrl(TRAIN_ICON)).toBe('/icons/rest.svg');
 		expect(EVENT_TIMELINE as readonly string[]).not.toContain('onTrain');
 		// Old reward rows that still carry the Train icon resolve to Rest.
-		const legacy = buildLocationInteractions([{ type: 'gain', gain_icon_ids: [TRAIN_ICON] }], 'Forest Region');
+		const legacy = buildLocationInteractions([{ type: 'gain', gain_icon_ids: [TRAIN_ICON] }]);
 		expect(legacy.map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
 	});
 
@@ -196,7 +196,7 @@ describe('a saved game at the Mountain Region', () => {
 
 		ensureStateShape(state);
 		expect(state.regionActionsVersion).toBe(REGION_ACTIONS_VERSION);
-		expect(REGION_ACTIONS_VERSION).toBe(6);
+		expect(REGION_ACTIONS_VERSION).toBe(7);
 		expect(p.navigationDestination).toBe('Forest Region');
 		expect(p.pendingDestination).toBe('Forest Region');
 		expect(p.previousDestination).toBe('Forest Region');

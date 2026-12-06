@@ -110,14 +110,16 @@ describe('destination preview (navigation)', () => {
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
 
-	it('the Forest Region shows one action (Rest) and no Power trade; the Mountain Region is gone', () => {
+	it('the Forest Region shows Rest and the Monster Fight trade, no Power trade; the Mountain Region is gone', () => {
 		// Powers are out of the game since 2026-12-05, and Train and Rest merged into the Forest's
-		// Rest (the Mountain Region left the map), also for a seat that holds a Power.
+		// Rest (the Mountain Region left the map), also for a seat that holds a Power. The same day the
+		// Forest (Great Plains) got its Monster Fight trade (2 basic runes).
 		const state = newGame();
 		for (const held of [[], ['battle-guard' as const]]) {
 			state.players.Red!.powerInventory = held;
 			const lines = facts(state).facts!;
-			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest']);
+			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest', '(2) pay ']);
+			expect(section(lines, 'Great Plains')[1].trim()).toBe('(2) pay 2 basic runes → fight one monster card from your hand (uses a battle action): NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)');
 			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
 			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
 		}
@@ -286,7 +288,7 @@ describe('rules brief statements checked against the engine', () => {
 	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, then the Rest classes (listed from the catalog)', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
-			'Rest (the Great Plains action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
+			'Rest (a Great Plains action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
 		);
 		expect(brief).not.toMatch(/\bTrain\b/);
 		expect(brief).not.toMatch(/Mountain Region action/);

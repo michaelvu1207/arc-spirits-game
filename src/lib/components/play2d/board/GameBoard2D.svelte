@@ -635,15 +635,16 @@
 		}
 	}
 
-	/** Fight the monster card at `handIndex` of my hand (Arcane Abyss). */
-	async function startCombat(handIndex: number) {
+	/** Fight the monster card at `handIndex` of my hand (Arcane Abyss; at the Great Plains with the
+	 *  payment of its Monster Fight trade). */
+	async function startCombat(handIndex: number, costChoices: number[] = []) {
 		if (busy) return;
 		pendingAction = 'combat';
 		actionError = null;
 		try {
 			playSfx('combat-start');
 			pulseHaptic('impact');
-			await sendPlayCommand({ type: 'startCombat', handIndex });
+			await sendPlayCommand({ type: 'startCombat', handIndex, ...(costChoices.length ? { costChoices } : {}) });
 			activeAction = 'combat';
 		} catch (err) {
 			pulseHaptic('error');

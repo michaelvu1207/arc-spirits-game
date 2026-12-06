@@ -36,7 +36,7 @@
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
-	import { REST_ICON } from '$lib/play/regionRules';
+	import { MONSTER_FIGHT_ICON, REST_ICON } from '$lib/play/regionRules';
 
 	interface Props {
 		assets: ReturnType<typeof getAssetState>;
@@ -182,6 +182,7 @@
 				'The decks are shared: players at the Arcane Abyss draw one after the other, the one with the fewest points at the start of the round first.',
 				`Tap a card in your hand to fight it. You roll ${dieText}. A monster has 1 initiative: with more you attack first, with the same you attack at the same time, with none the monster attacks first. Damage stays on the card.`,
 				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other (with Hero Ironmane awake you may take one more in place of your monster draw).',
+				'You may also fight a card you hold at the Great Plains: pay 2 basic runes for it. It uses your battle action the same way.',
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
@@ -452,6 +453,11 @@
 				id: REST_ICON,
 				label: 'Rest',
 				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice at 2/3/4/5 traits).`
+			},
+			{
+				id: MONSTER_FIGHT_ICON,
+				label: 'Monster Fight',
+				desc: 'Great Plains trade: pay 2 basic runes to fight one monster card from your hand right there. The same fight as at the Arcane Abyss; it uses your battle action. Monster cards are drawn only at the Arcane Abyss.'
 			}
 		]
 			.map((e) => ({ ...e, url: iconPoolUrl(assets.iconPool, e.id) }))

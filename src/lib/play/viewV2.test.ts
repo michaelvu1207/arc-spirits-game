@@ -352,7 +352,7 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 }
 
 describe('computeAffordances — location interactions (§5.2)', () => {
-	test('the Forest Region has no Power trade: only Rest, which costs nothing', () => {
+	test('the Forest Region has no Power trade: Rest, which costs nothing, and the Monster Fight trade', () => {
 		// Powers are out of the game since 2026-12-05: the replace-a-Power trade is gone, so held
 		// runes and a held Power open no paid row here.
 		const state = locationState([
@@ -361,9 +361,12 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 			mat(3, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' })
 		]);
 		const rows = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!;
-		expect(rows.map((r) => r.rowIndex)).toEqual([0]);
+		expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
 		expect(rows[0].costSlots).toEqual([]);
 		expect(rows[0].affordable).toBe(true);
+		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the relic); no card held, so not now.
+		expect(rows[1].costSlots.map((c) => c.eligibleMatSlotIndexes)).toEqual([[0, 1], [0, 1]]);
+		expect(rows[1].affordable).toBe(false);
 	});
 
 	test('a region augment trade accepts Origin Runes instead of relics; its gain remains a choice group', () => {
@@ -393,8 +396,8 @@ describe('computeAffordances — location interactions (§5.2)', () => {
  });
  test('removed Barrier rewards do not leave a third affordance', () => {
   const rows=computeAffordances(locationState([]),'Red',LOC_CATALOG).locationInteractions!;
-  // Only Rest is left at the Forest (2026-12-05); the catalog's extra rows do not leak in.
-  expect(rows.map(r=>r.rowIndex)).toEqual([0]);
+  // Rest and the Monster Fight trade at the Forest (2026-12-05); the catalog's extra rows do not leak in.
+  expect(rows.map(r=>r.rowIndex)).toEqual([0, 1]);
   expect(rows.every(r=>!r.noEffectNow)).toBe(true);
  });
 

@@ -23,6 +23,8 @@ import { fightMonster, LOG_CORRUPTED_BEFORE_ATTACK } from '../combat';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
+	isMonsterFightRow,
+	monsterFightTradeAt,
 	type LocationInteraction
 } from '../locationInteractions';
 import { navigationPowerById } from '../navigationPowers';
@@ -211,6 +213,7 @@ function rowLine(
 	catalog: PlayCatalog
 ): string {
 	const me = s.players[seat]!;
+	if (isMonsterFightRow(row)) return fightRowLine(s, seat, row, n, catalog);
 	const variants = locationRowCommands(s, seat, catalog).filter(
 		(c) => c.type === 'resolveLocationInteraction' && c.rowIndex === row.rowIndex
 	);
@@ -244,6 +247,34 @@ function rowLine(
 	const effect = effectOf(s, seat, legal[0], catalog) ?? 'not possible now';
 	const variantsNote = legal.length > 1 ? ` (${legal.length} ways to pay/choose; first shown)` : '';
 	return `${head}: possible; effect now: ${effect}${variantsNote}${repeat}`;
+}
+
+/** The Monster Fight trade (Great Plains): which held cards it can fight now, or why not (the
+ *  trial fights of each card follow under "monster fights here"). */
+function fightRowLine(
+	s: PublicGameState,
+	seat: SeatColor,
+	row: LocationInteraction,
+	n: number,
+	catalog: PlayCatalog
+): string {
+	const me = s.players[seat]!;
+	const head = `(${n}) ${interactionSummary(row)}`;
+	const hand = me.monsterHand ?? [];
+	if (hand.length === 0) return `${head}: NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)`;
+	const tries = hand.map((card, handIndex) => ({ card, error: errorOf(s, seat, { type: 'startCombat', handIndex }, catalog) }));
+	const open = tries.filter((t) => t.error === null);
+	if (open.length === 0) {
+		const payers = [
+			...new Set(
+				row.cost.flatMap((req) =>
+					eligibleCostSlots(req, me.mats).map((i) => itemName({ name: me.mats[i].name ?? 'rune', type: me.mats[i].type }))
+				)
+			)
+		];
+		return `${head}: NOT POSSIBLE now — ${[...new Set(tries.map((t) => t.error))].join('; ')}; you hold ${payers.join(', ') || 'no basic rune'} that pays it`;
+	}
+	return `${head}: possible; you may fight ${open.map((t) => t.card.name).join(' or ')} (trial fights below); repeatable only while you have a battle action left`;
 }
 
 // ── Monster facts ───────────────────────────────────────────────────────────
@@ -428,6 +459,11 @@ export function destinationPreviewLines(
 				);
 				for (const line of odds) out.push(`      ${line}`);
 			}
+		} else if (rows.some(isMonsterFightRow) && (me.monsterHand?.length ?? 0) > 0) {
+			// The Monster Fight trade: the same trial fights as at the Arcane Abyss, for the held cards.
+			const facts = monsterFactLines(state, seat, catalog, { destination, heldPowers: true });
+			if (facts.length) out.push(`    monster fights here (engine trial fights, ${TRIALS} rolls each; the runes are paid first):`);
+			for (const line of facts) out.push(`      ${line}`);
 		} else if (rows.length === 0) out.push('    no location actions');
 	}
 	return out;
@@ -481,7 +517,15 @@ export function decisionFacts(
 				...destinationPreviewLines(state, seat, catalog)
 			];
 		const me = state.players[seat];
-		if (state.phase !== 'location' || me?.navigationDestination !== 'Arcane Abyss') return [];
+		if (state.phase !== 'location') return [];
+		// The Great Plains: its Monster Fight trade fights held cards there, so the same hand facts.
+		if (me && me.navigationDestination !== 'Arcane Abyss' && monsterFightTradeAt(catalog.locations, me.navigationDestination)) {
+			const facts = monsterFactLines(state, seat, catalog, { destination: me.navigationDestination ?? undefined });
+			return facts.length
+				? [`MONSTER HAND, for the ${locationLabel(me.navigationDestination ?? '')} Monster Fight (${TRIALS} trial fights each, practice rolls):`, ...facts.map((l) => `  ${l}`)]
+				: [];
+		}
+		if (me?.navigationDestination !== 'Arcane Abyss') return [];
 		if (kind === 'monster-reveal') {
 			const lines = revealFactLines(state, seat, catalog);
 			// The card may replace a held one, so the held cards' fights are shown too.

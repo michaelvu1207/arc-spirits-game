@@ -1585,7 +1585,10 @@ export type GameCommand =
 			costChoices?: number[];
 	  }
 	// ── Combat: fight one monster card from your own hand ─────────────────
-	| { type: 'startCombat'; handIndex: number }
+	// At the Arcane Abyss, or at the Great Plains through its Monster Fight trade (2 basic runes):
+	// there `costChoices` picks which held runes pay (array indices into `player.mats`, like
+	// `resolveLocationInteraction`); omitted or invalid entries fall back to auto-pick.
+	| { type: 'startCombat'; handIndex: number; costChoices?: number[] }
 	/** Draw (reveal) the top monster card of an Abyss difficulty deck. */
 	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean }
 	/**

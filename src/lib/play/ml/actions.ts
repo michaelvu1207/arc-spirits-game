@@ -36,8 +36,11 @@ import { cannotFightWhileFallen } from '../rules';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
-	isWildcardCost
+	isWildcardCost,
+	matchRewardCost,
+	monsterFightTradeAt
 } from '../locationInteractions';
+import { runesAreWild } from '../effects/matMatch';
 import { buildMonsterRewards, rewardClaimCount, type MonsterRewardOption } from '../monsterRewards';
 import {
 	ALL_DESTINATIONS,
@@ -312,7 +315,8 @@ function buildCombatPolicyPreview(
 	before: PublicGameState,
 	seat: SeatColor,
 	catalog: PlayCatalog,
-	handIndex: number
+	handIndex: number,
+	costChoices?: number[]
 ): PublicGameState {
 	const preview = structuredClone(before) as PublicGameState;
 	const player = preview.players[seat];
@@ -320,6 +324,12 @@ function buildCombatPolicyPreview(
 	const monster = player?.monsterHand?.[handIndex];
 	const fought = before.players[seat]?.monsterHand?.[handIndex] ?? null;
 	if (!player || !monster || !fought) return preview;
+	// The Monster Fight trade of the Great Plains: its 2 basic runes are paid before the fight (known).
+	const trade = monsterFightTradeAt(catalog.locations, player.navigationDestination);
+	if (trade) {
+		const matched = matchRewardCost(trade.cost, player.mats, costChoices, { runesWild: runesAreWild(player) });
+		for (const i of matched.ok ? matched.consumedArrayIndexes : []) if (player.mats[i]) player.mats[i].hasRune = false;
+	}
 
 	// Monster initiative is infinite, so this opening hit is known before commitment.
 	// Re-run only the deterministic pre-roll half of fightMonster.
@@ -453,7 +463,7 @@ function buildPolicyPreview(
 	after: PublicGameState,
 	catalog: PlayCatalog
 ): PublicGameState {
-	if (cmd.type === 'startCombat') return buildCombatPolicyPreview(before, seat, catalog, cmd.handIndex);
+	if (cmd.type === 'startCombat') return buildCombatPolicyPreview(before, seat, catalog, cmd.handIndex, cmd.costChoices);
 	if (resolvedNewPvpCombat(before, after)) return buildPvpPolicyPreview(before, after);
 	return buildRedactedOutcomePreview(before, after);
 }

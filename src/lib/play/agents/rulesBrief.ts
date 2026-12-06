@@ -40,7 +40,8 @@ import {
 	STATUS_LADDER,
 	type PlayCatalog
 } from '../types';
-import { destinationSummaries, interactionsAt } from './labels';
+import { costSummary, destinationSummaries, interactionsAt } from './labels';
+import { monsterFightTradeAt } from '../locationInteractions';
 import {
 	INITIATIVE_DIE_SIDES,
 	MONSTER_HAND_LIMIT,
@@ -65,6 +66,14 @@ export function restClasses(catalog: PlayCatalog): string[] {
 		.map((k) => k.name);
 }
 
+/** The Monster Fight trade of the Great Plains ("pay 2 basic runes → fight one monster card from your hand"), when the map has it. */
+function plainsFightText(catalog: PlayCatalog): string {
+	const trade = monsterFightTradeAt(catalog.locations, 'Forest Region');
+	if (!trade) return '';
+	const place = LOCATION_LABEL['Forest Region'];
+	return ` FIGHTING AT THE ${place.toUpperCase()}: its action ${trade.rowIndex + 1} is a trade: pay ${costSummary(trade)} to fight one monster card from your hand right there. It is the same fight (initiative, damage, corruption, rewards, the Difficulty 3 restore, class effects) and uses your battle action the same way, so with 1 battle action you fight at most once a round at either place; it repeats only as far as your battle actions allow (Jungle Girl's extra battle action after a kill allows one more paid fight). The Apocalypse rule for Fallen players holds there too. Monster draws, taking the permanent monster, Hero Ironmane's battle action in place of a draw and the Arcane Abyss Summon are only at the Arcane Abyss. A fight at the ${place} is a fight for every "do not fight" condition of that round.`;
+}
+
 function coreRules(catalog: PlayCatalog): string {
 	const faces = (Object.entries(DICE_TIER_FACES) as [string, number[]][])
 		.map(([tier, f]) => `${tier} ${f.join(',')}`)
@@ -80,7 +89,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'## A round (6 phases; you act in each, then you finish/yield it)',
 		`1. Navigation: every player SECRETLY locks one destination — one of the three Spirit World locations (${SPIRIT_WORLD_ONLY.map((d) => LOCATION_LABEL[d]).join(', ')}) or the Arcane Abyss. All destinations are revealed together.`,
 		`2. Encounter: an Evil (Corrupt or Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. Everyone else passes.`,
-		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).',
+		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).' + (plainsFightText(catalog) ? ` At the ${LOCATION_LABEL['Forest Region']} you may also pay basic runes to fight a monster card from your hand (see Fighting).` : ''),
 		'4. Benefits: claim Awakening-phase grants (e.g. Cursed Spirit); held relic tools are offered as decision cards.',
 		'5. Awakening: awaken face-down spirits by paying their cost; answer decision cards; place Spirit Augments.',
 		`6. Cleanup: keep at most ${RUNE_CARRY_LIMIT} runes/relics (discard the rest); pay any spirit sacrifice you owe.`,
@@ -88,7 +97,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'',
 		'## Your resources',
 		`- Barrier is your health; Max Barrier is its capacity, at most ${MAX_BARRIER_CAP}. Damage turns Barrier into Broken Barrier.`,
-		`- Rest (the ${LOCATION_LABEL['Forest Region']} action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).map(listedName).join(', ') || 'none'}).`,
+		`- Rest (a ${LOCATION_LABEL['Forest Region']} action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).map(listedName).join(', ') || 'none'}).`,
 		`- Attack dice: at most ${MAX_ATTACK_DICE}; a dice gain at ${MAX_ATTACK_DICE} dice is lost (upgrades still work). An upgrade raises your lowest Basic or Enchanted die one step (Basic → Enchanted → Exalted); it never makes an Arcane die. Faces: ${faces}. Your combat damage is the sum of your rolled dice plus bonuses.`,
 		'- "Any basic rune" costs are paid with one basic rune: any origin rune (e.g. Mountain Rune). Nobody holds a wild rune: a "rune of your choice" is chosen when you gain it, and a cost that names a rune takes that rune only. Relics, Spirit Augments and class runes never pay them. "Any relic" costs take a relic only.',
 		'- Location actions: a "gain" action works once per round; a "trade" action repeats while you can pay.',
@@ -107,7 +116,7 @@ function coreRules(catalog: PlayCatalog): string {
 			: []),
 		'- DIFFICULTY 3 AND FALLEN: while at least one player is Good (Pure or Tainted), a Fallen player cannot fight a Difficulty 3 monster. APOCALYPSE: when no Good player is left (every player is Corrupt or Fallen), Fallen players can fight Difficulty 3 monsters; it is read from the statuses at the moment a fight would start. The permanent monster and Difficulty 1 and 2 cards can be fought at every status; Pure, Tainted and Corrupt players fight Difficulty 3 cards as usual. A Fallen player may still draw, keep and hold a Difficulty 3 card, or put it back. A player who becomes Fallen during a fight finishes that fight.',
 		'- DRAWING ORDER: the monster decks are shared, so the players at the Arcane Abyss draw from them one after the other: the player with the FEWEST Victory Points at the start of the round first (equal points: table order, starting one seat later each round). You wait until every player ahead of you has drawn or has ended their Location turn. Fights are not ordered: you may fight cards you already hold at any time.' + ((catalog.monsters ?? []).some((m) => m.permanent) ? ' Taking the permanent monster needs no turn, but it is one card: while a player holds it, nobody else can take it.' : ''),
-		'- Fighting: choose a card from your hand. A monster has 1 initiative. You roll your initiative dice (one, more with Ash Paladin awakened) and each die that hits is 1 initiative. With MORE initiative than the monster (2 or more) you attack first, and a monster you defeat with that attack does not attack you at all. With the SAME (1) you and the monster attack at the same time: your damage lands even when its hit corrupts you. With NONE the monster attacks first, and if that hit corrupts you, you cannot attack back in this fight. So when a monster\'s hit (after reductions) is at least your current Barrier, your damage only counts when you have at least 1 initiative. Your damage lowers the card\'s Barrier; that damage stays on the card between fights. At Barrier 0 the card is defeated and you claim EVERY reward on it. Each fight uses a battle action: you have 1 each round (with Hero Ironmane awake you may take one more in place of your monster draw of the visit).',
+		'- Fighting: choose a card from your hand. A monster has 1 initiative. You roll your initiative dice (one, more with Ash Paladin awakened) and each die that hits is 1 initiative. With MORE initiative than the monster (2 or more) you attack first, and a monster you defeat with that attack does not attack you at all. With the SAME (1) you and the monster attack at the same time: your damage lands even when its hit corrupts you. With NONE the monster attacks first, and if that hit corrupts you, you cannot attack back in this fight. So when a monster\'s hit (after reductions) is at least your current Barrier, your damage only counts when you have at least 1 initiative. Your damage lowers the card\'s Barrier; that damage stays on the card between fights. At Barrier 0 the card is defeated and you claim EVERY reward on it. Each fight uses a battle action: you have 1 each round (with Hero Ironmane awake you may take one more in place of your monster draw of the visit).' + plainsFightText(catalog),
 		'',
 		'## Spirits, classes, origins',
 		`- Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. The 4 are 3 spirits + 1 reward hex (a basic rune or restore 2 Barrier); taking it uses one of the 2 picks. Arcane Abyss Summon: draw 4 from the Abyss bag, summon up to 2. Spirit World spirits enter AWAKE; Arcane (Abyss) spirits enter FACE-DOWN and must be awakened. Only awake spirits give their class abilities.`,

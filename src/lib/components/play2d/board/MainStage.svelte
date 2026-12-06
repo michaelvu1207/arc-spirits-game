@@ -7,11 +7,12 @@
 	 */
 	import type { AwakenDiscardRef, SpectatorProjection, SeatColor, NavigationDestination, PlayerProjection } from '$lib/play/types';
 	import { RUNE_CARRY_LIMIT } from '$lib/play/types';
-	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
+	import { cannotFightWhileFallen, INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
-	import { buildLocationInteractions, type LocationInteraction } from '$lib/play/locationInteractions';
+	import { buildLocationInteractions, isMonsterFightRow, type LocationInteraction } from '$lib/play/locationInteractions';
+	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
 	import '../stage/scene.css';
@@ -66,8 +67,9 @@
 		onSelectDestination: (destination: NavigationDestination) => void;
 		onSceneControls?: (controls: NavigationSceneControls | null) => void;
 		onResolveInteraction: (rowIndex: number, choices: number[], costChoices: number[]) => void;
-		/** Fight the monster card at this index of the player's hand (Arcane Abyss). */
-		onStartCombat: (handIndex: number) => void;
+		/** Fight the monster card at this index of the player's hand (Arcane Abyss; at the Great
+		 *  Plains with the payment of its Monster Fight trade). */
+		onStartCombat: (handIndex: number, costChoices?: number[]) => void;
 		/** Keep one of the two revealed monster cards; resolves once the room view updates. */
 		onKeepMonsterCard: (index: number, options?: KeepOptions) => void | Promise<unknown>;
 		/** Draw from a monster deck (reveal 2); resolves once the room view updates. */
@@ -286,6 +288,30 @@
 	$effect(() => {
 		// Leaving the Abyss (or the phase) closes the fallback menu.
 		if (!myLocationConfig?.combatOnly || room.phase !== 'location') abyssMenuOpen = false;
+	});
+
+	// The Great Plains Monster Fight trade (2026-12-05): its row pays like any trade in the menu,
+	// then the stage asks which held card to fight; the fight itself is startCombat with that
+	// payment, and shows like a fight at the Arcane Abyss.
+	let plainsFight = $state<{ costChoices: number[] } | null>(null);
+	const fightRowIndexes = $derived(
+		new Set(
+			buildLocationInteractions(myLocationAsset?.reward_rows, myLocationAsset?.name ?? undefined)
+				.filter(isMonsterFightRow)
+				.map((row) => row.rowIndex)
+		)
+	);
+	function resolveLocationRow(rowIndex: number, choices: number[], costChoices: number[]) {
+		if (fightRowIndexes.has(rowIndex)) plainsFight = { costChoices };
+		else onResolveInteraction(rowIndex, choices, costChoices);
+	}
+	function fightHere(handIndex: number) {
+		const pay = plainsFight?.costChoices ?? [];
+		plainsFight = null;
+		onStartCombat(handIndex, pay);
+	}
+	$effect(() => {
+		if (myLocationConfig?.combatOnly || room.phase !== 'location') plainsFight = null;
 	});
 
 	// ── 'Mountain Goat': Location-phase dice swap (W2d — InfiltratorSwap takeover) ──
@@ -657,6 +683,36 @@
 									onCancel={() => (showInfiltrator = false)}
 								/>
 							{:else}
+								{#if plainsFight}
+									<!-- Monster Fight: pick the held card to fight here (the runes are paid with it). -->
+									<div class="plains-fight" data-testid="plains-fight">
+										<span class="plains-fight-title">Monster Fight: choose the card to fight. It uses your battle action.</span>
+										<div class="plains-fight-cards">
+											{#each myPlayer?.monsterHand ?? [] as card, i (i)}
+												{@const barred = card.hp <= 0 || cannotFightWhileFallen(myPlayer, card, room.players)}
+												<button
+													type="button"
+													class="plains-fight-card"
+													disabled={busy || barred}
+													data-testid="plains-fight-{i}"
+													onclick={() => fightHere(i)}
+												>
+													<MonsterCard {card} />
+													<span class="cta">
+														{card.hp <= 0 ? 'Defeated' : barred ? 'Fallen: you cannot fight it while a Good player is left' : `Fight ${card.name}`}
+													</span>
+												</button>
+											{/each}
+										</div>
+										<button
+											type="button"
+											class="game-btn ghost ghost-btn"
+											disabled={busy}
+											data-testid="plains-fight-back"
+											onclick={() => (plainsFight = null)}>Back</button
+										>
+									</div>
+								{:else}
 								{#if canInfiltrate}
 									<button
 										type="button"
@@ -677,8 +733,9 @@
 									{busy}
 									{seatAffordances}
 									onArmedChange={(armed) => (interactionArmed = armed)}
-									onResolve={onResolveInteraction}
+									onResolve={resolveLocationRow}
 								/>
+								{/if}
 							{/if}
 						</div>
 					</div>
@@ -714,6 +771,41 @@
 </div>
 
 <style>
+	.plains-fight {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+	}
+	.plains-fight-title {
+		font-size: 0.95rem;
+		text-align: center;
+	}
+	.plains-fight-cards {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 12px;
+	}
+	.plains-fight-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		width: 160px;
+		background: none;
+		border: 0;
+		color: inherit;
+		cursor: pointer;
+	}
+	.plains-fight-card:disabled {
+		cursor: default;
+		opacity: 0.55;
+	}
+	.plains-fight-card .cta {
+		font-size: 0.85rem;
+		text-align: center;
+	}
 	/* Each phase renders exactly ONE .view. The stage is a robust full-area grid
 	   that centers that view on both axes — independent of any other view's
 	   layout, and with no bottom reservation pinning it upward. */

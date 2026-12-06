@@ -125,7 +125,7 @@ describe('rules brief', () => {
 
 	it('names the three locations by their new names', () => {
 		for (const name of ['Great Plains', 'Spirit Sanctuary', 'Mystical Forest']) expect(brief).toContain(name);
-		expect(brief).toContain('Rest (the Great Plains action)');
+		expect(brief).toContain('Rest (a Great Plains action)');
 		const locations = lines.slice(lines.indexOf('## Locations and their actions') + 1);
 		const section = locations.slice(0, locations.indexOf(''));
 		expect(section.map((l) => l.split(':')[0])).toEqual([

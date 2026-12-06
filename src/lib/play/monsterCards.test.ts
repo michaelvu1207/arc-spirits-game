@@ -444,12 +444,13 @@ describe('startCombat: fight a monster card from your hand', () => {
 		});
 	});
 
-	test('a card in the hand can only be fought at the Abyss', () => {
+	test('a card in the hand is fought at the Abyss, or at the Great Plains only by paying its Monster Fight trade', () => {
 		let s = toLocation(started());
 		s = drawMonsterViaCommands(s, RED, CATALOG);
 		s = toLocation(finishRound(s), 'Forest Region', 'Arcane Abyss');
 		expect(hand(s, 'Red')).toHaveLength(1); // the hand carries across rounds
-		expect(rejectWithLegality(s, RED, { type: 'startCombat', handIndex: 0 })).toEqual({ code: 'not_in_abyss', legal: false });
+		// The Great Plains (Forest Region) has the Monster Fight trade (2 basic runes); without them, no fight.
+		expect(rejectWithLegality(s, RED, { type: 'startCombat', handIndex: 0 })).toEqual({ code: 'cannot_afford', legal: false });
 	});
 
 	test('a player may draw and then fight in the same visit', () => {

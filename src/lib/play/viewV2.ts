@@ -54,6 +54,7 @@ import {
 	isWildcardCost,
 	monsterFightsLeft,
 	locationRowAllowance,
+	isMonsterFightRow,
 	type GainEffect,
 	type LocationInteraction
 } from './locationInteractions';
@@ -739,7 +740,15 @@ export function computeLocationInteractions(
 			.filter((g): g is Extract<GainEffect, { type: 'chooseRune' }> => g.type === 'chooseRune')
 			.map((g) => ({ options: g.options.map((o) => ({ runeId: o.runeId, name: o.name })) }));
 		const noBattleAction = summonNeedsBattleAction && isAbyssSummonRow(interaction);
-		const affordable = !noBattleAction && !player.phaseReady && !player.pendingPowerDrafts?.length && canAfford(interaction, mats, costOpts) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
+		// The Monster Fight trade (Great Plains) also needs a battle action left and a card the
+		// seat may fight (a live card; the Apocalypse rule for a Fallen player and Difficulty 3).
+		const fightBlocked =
+			isMonsterFightRow(interaction) &&
+			(monsterFightsLeft(player, true, state.round) <= 0 ||
+				!(player.monsterHand ?? []).some((card) => card.hp > 0 && !cannotFightWhileFallen(player, card, state.players)) ||
+				!!player.pendingDraw ||
+				(player.handDraws?.length ?? 0) > 0);
+		const affordable = !noBattleAction && !fightBlocked && !player.phaseReady && !player.pendingPowerDrafts?.length && canAfford(interaction, mats, costOpts) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
 		const noEffectNow = interactionHasNoEffect(interaction, player);
 
 		const repeatable = interaction.kind === 'trade';

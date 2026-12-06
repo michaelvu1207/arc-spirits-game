@@ -34,7 +34,7 @@ import type {
 	PrivatePlayerState,
 	PublicGameState
 } from './types';
-import { buildLocationInteractions, isAbyssSummonRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
+import { buildLocationInteractions, isAbyssSummonRow, isMonsterFightRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft, monsterFightTradeAt } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
 import { cannotFightWhileFallen, MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
@@ -196,7 +196,11 @@ export function canApply(
 			if (!active || state.phase !== 'location') return false;
 			const me = seatPlayer(state, actor);
 			if (!me) return false;
-			if (me.navigationDestination !== 'Arcane Abyss') return false;
+			// At the Arcane Abyss, or at the Great Plains through its Monster Fight trade (paid with 2 basic runes).
+			const fightTrade = me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
+			if (me.navigationDestination !== 'Arcane Abyss' && !fightTrade) return false;
+			if (fightTrade && (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0)) return false;
+			if (fightTrade && !matchRewardCost(fightTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
 			// While a Good player is left, a Fallen player cannot fight a Difficulty 3 card.
@@ -266,6 +270,8 @@ export function canApply(
 			);
 			const interaction = rows.find((i) => i.rowIndex === command.rowIndex);
 			if (!interaction || me.phaseReady || me.pendingPowerDrafts?.length) return false;
+			// The Monster Fight trade is resolved by startCombat (it needs the card to fight).
+			if (isMonsterFightRow(interaction)) return false;
 			// The Arcane Abyss Summon action takes the place of a fight, so it needs one left.
 			if (
 				me.navigationDestination === 'Arcane Abyss' &&

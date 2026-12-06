@@ -3,7 +3,7 @@
  * Labels only read what the acting seat may know (its own private state and public state).
  */
 
-import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, ABYSS_SUMMON_USED } from '../locationInteractions';
+import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, ABYSS_SUMMON_USED } from '../locationInteractions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
 import { navigationPowerById } from '../navigationPowers';
@@ -47,7 +47,8 @@ export function gainLabel(gain: GainEffect, choice?: number): string {
 					rest: 'Rest',
 					cultivate: 'Cultivate',
 					spiritWorldSummon: 'Spirit World Summon',
-					abyssSummon: 'Arcane Abyss Summon'
+					abyssSummon: 'Arcane Abyss Summon',
+					monsterFight: 'fight one monster card from your hand (uses a battle action)'
 				} as const
 			)[gain.action];
 		case 'gainMaxBarrier':
@@ -76,6 +77,15 @@ export function interactionsAt(catalog: PlayCatalog, destination: string): Locat
 	return buildLocationInteractions(rows, destination);
 }
 
+/** The cost of a location action: "Any basic rune", "2 basic runes", "Fire Region rune + Any relic". */
+export function costSummary(interaction: LocationInteraction): string {
+	const counts = new Map<string, number>();
+	for (const c of interaction.cost) counts.set(c.label, (counts.get(c.label) ?? 0) + 1);
+	return [...counts]
+		.map(([label, n]) => (n === 1 ? label : label === 'Any basic rune' ? `${n} basic runes` : `${n}× ${label}`))
+		.join(' + ');
+}
+
 /** "Rest" / "pay any basic rune: gain Fighter augment or …" — one location action, all options. */
 export function interactionSummary(interaction: LocationInteraction): string {
 	const gains = interaction.gains
@@ -83,7 +93,7 @@ export function interactionSummary(interaction: LocationInteraction): string {
 			g.type === 'chooseRune' ? `one of: ${g.options.map(itemName).join(' / ')}` : gainLabel(g)
 		)
 		.join(' + ');
-	const cost = interaction.cost.map((c) => c.label).join(' + ');
+	const cost = costSummary(interaction);
 	return cost ? `pay ${cost} → ${gains}` : gains;
 }
 
@@ -104,7 +114,12 @@ export function spiritLine(spirit: {
  * In Michael's wording (2026-11-27: "worded as using a battle action"): a fight and the
  * Arcane Abyss Summon action each use a battle action. `summon`: the note of the summon action, else of a fight.
  */
-function battleActionNote(me: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number>; monsterDrawRound?: number; monsterDrawCount?: number } | null | undefined, catalog: PlayCatalog, summon: boolean, round = -1): string {
+function battleActionNote(me: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number>; monsterDrawRound?: number; monsterDrawCount?: number } | null | undefined, catalog: PlayCatalog, summon: boolean, round = -1, atAbyss = true): string {
+	if (me && !atAbyss) {
+		// A fight at the Great Plains: there is no Arcane Abyss Summon there.
+		const after = monsterFightsLeft(me, true, round) - 1;
+		return after > 0 ? `uses 1 battle action: ${after} left after it` : 'uses your battle action';
+	}
 	if (!me || !interactionsAt(catalog, 'Arcane Abyss').some(isAbyssSummonRow)) return '';
 	const taken = (me.actionsUsedThisRound ?? []).includes(ABYSS_SUMMON_USED);
 	// A second run of the summon action in one round (a doubled location action) uses no further battle action.
@@ -327,7 +342,15 @@ export function labelFor(
 		}
 		case 'startCombat': {
 			const card = me?.monsterHand?.[cmd.handIndex];
-			return `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${battleActionNote(me, catalog, false, state.round) ? `; ${battleActionNote(me, catalog, false, state.round)}` : ''})`;
+			const dest = me?.navigationDestination ?? '';
+			const atAbyss = dest === 'Arcane Abyss';
+			const note = battleActionNote(me, catalog, false, state.round, atAbyss);
+			const fight = `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${note ? `; ${note}` : ''})`;
+			// The Monster Fight trade of the Great Plains: the same fight, paid with 2 basic runes.
+			const trade = atAbyss ? null : monsterFightTradeAt(catalog.locations, dest);
+			if (!trade) return fight;
+			const paid = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+			return `${locationLabel(dest)} action ${trade.rowIndex + 1}: pay ${paid.length ? paid.join(' + ') : costSummary(trade)} → ${fight}`;
 		}
 		case 'resolveMonsterReward': {
 			const options = me?.pendingReward ? buildMonsterRewards(me.pendingReward.rewardTrack) : [];
@@ -537,7 +560,9 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 		case 'keepMonsterCard':
 			return null;
 		case 'startCombat':
-			return `${seat} fought a monster.`;
+			return actor?.navigationDestination && actor.navigationDestination !== 'Arcane Abyss'
+				? `${seat} paid runes and fought a monster at ${locationLabel(actor.navigationDestination)}.`
+				: `${seat} fought a monster.`;
 		case 'resolveMonsterReward':
 			return `${seat} claimed monster rewards.`;
 		case 'awakenSpirit':

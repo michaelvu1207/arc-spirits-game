@@ -31,7 +31,7 @@ import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCor
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
-import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance } from './locationInteractions';
+import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance, isMonsterFightRow, monsterFightTradeAt } from './locationInteractions';
 import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
@@ -41,6 +41,7 @@ import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
+import { locationLabel } from './locations';
 import { applyCorruptionEffects } from './effects/corruption';
 import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress } from './effects/awakenHandlers';
 import { STATUS_LADDER, isEvilAlignment, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
@@ -3187,6 +3188,10 @@ function reduceCommand(
 			if (interaction.gains.some(g => g.type === 'navigationPower' && g.replace) && !player.powerInventory?.length) {
 				return failure('power_missing', 'You need a held Power to replace.');
 			}
+			// The Monster Fight trade needs the card to fight: it is resolved by startCombat.
+			if (isMonsterFightRow(interaction)) {
+				return failure('fight_card_required', 'Choose the monster card to fight: the Monster Fight is a fight (startCombat with the card from your hand).');
+			}
 			// A round at the Arcane Abyss is a fight OR the Arcane Abyss Summon action (one battle action).
 			const abyssChoice = destination === 'Arcane Abyss' && isAbyssSummonRow(interaction);
 			if (abyssChoice && monsterFightsLeft(player, true, state.round) <= 0) {
@@ -3430,9 +3435,20 @@ function reduceCommand(
 				return failure('wrong_phase', 'Combat happens during the Location phase.');
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can fight.');
-			if (active.player.navigationDestination !== 'Arcane Abyss') {
-				return failure('not_in_abyss', 'You must be at the Arcane Abyss to fight the monster.');
+			// A fight is at the Arcane Abyss, or at the Great Plains through its Monster Fight trade
+			// (Michael, 2026-12-05: "monster fight should be two runes actually"): the same fight,
+			// paid with 2 basic runes, using the same battle action.
+			const fightTrade =
+				active.player.navigationDestination === 'Arcane Abyss'
+					? null
+					: monsterFightTradeAt(catalog.locations, active.player.navigationDestination);
+			if (active.player.navigationDestination !== 'Arcane Abyss' && !fightTrade) {
+				return failure('not_in_abyss', 'You must be at the Arcane Abyss to fight the monster (or pay at the Great Plains).');
 			}
+			if (fightTrade && (active.player.phaseReady || active.player.pendingPowerDrafts?.length))
+				return failure('power_pending', 'Finish your Power choice first.');
+			if (fightTrade && (active.player.pendingDraw || active.player.handDraws.length > 0))
+				return failure('draw_pending', 'Resolve your drawn spirits first.');
 			const hand = active.player.monsterHand ?? [];
 			if (hand.length === 0) return failure('no_monster', 'You have no monster card to fight. Draw one first.');
 			if (!Number.isInteger(command.handIndex) || command.handIndex < 0 || command.handIndex >= hand.length)
@@ -3451,8 +3467,35 @@ function reduceCommand(
 						: 'You have no monster-combat actions left this round.'
 				);
 			}
+			// The Monster Fight trade: pay its cost first (the trade's own payment rule).
+			let tradedRunes = 0;
+			let tradedRelics = 0;
+			const paid: string[] = [];
+			if (fightTrade) {
+				const matched = matchRewardCost(fightTrade.cost, active.player.mats, command.costChoices, {
+					runesWild: runesAreWild(active.player)
+				});
+				if (!matched.ok) return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${fightTrade.cost.length} basic runes).`);
+				for (const arrayIndex of matched.consumedArrayIndexes) {
+					const slot = active.player.mats[arrayIndex];
+					if (!slot) continue;
+					slot.hasRune = false;
+					paid.push(slot.name ?? 'rune');
+					if (slot.type === 'relic') tradedRelics += 1;
+					else tradedRunes += 1;
+				}
+			}
 			const result = fightMonster(state, active.seatColor, catalog, command.handIndex);
 			if (!result) return failure('combat_failed', 'Combat could not be resolved.');
+			if (fightTrade) {
+				result.log.unshift(`${locationLabel(active.player.navigationDestination ?? '')} Monster Fight: paid ${paid.join(', ')}.`);
+				active.player.actionsUsedThisRound.push(`row:${fightTrade.rowIndex}`);
+				// A trade happened: the location-interaction hook carries what was given up.
+				applyTrigger(state, active.seatColor, 'onLocationInteraction', result.log, {
+					catalog,
+					trade: { runes: tradedRunes, relics: tradedRelics }
+				});
+			}
 			// Prince (Fire Assassin): discarded after a combat in which its owner defeats the enemy.
 			if (result.killed) result.log.push(...discardSpentPrinces(state, active.seatColor, catalog));
 			active.player.actionsUsedThisRound.push('combat');

@@ -61,9 +61,9 @@ function savedReplaceDraft() {
 describe('region rules', () => {
 	test('every region exposes the current action set', () => {
 		// Since 2026-12-05 no action gives or replaces a Power, and the Mountain Region is off the
-		// map: the Forest has one action (Rest).
+		// map: the Forest had one action (Rest); the same day it got the Monster Fight trade.
 		const counts: Record<string, number> = {
-			'Forest Region': 1,
+			'Forest Region': 2,
 			'Water Region': 2,
 			'Fire Region': 2
 		};
@@ -78,7 +78,8 @@ describe('region rules', () => {
 		}
 		const rows = (name: string) =>
 			buildLocationInteractions(catalog.locations!.find((l) => l.name === name)!.rewardRows, name);
-		expect(rows('Forest Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }]]);
+		expect(rows('Forest Region').map((r) => r.gains)).toEqual([[{ type: 'action', action: 'rest' }], [{ type: 'action', action: 'monsterFight' }]]);
+		expect(rows('Forest Region')[1].cost.map((c) => c.match)).toEqual(['anyBasic', 'anyBasic']);
 		expect(rows('Water Region')[0].gains).toMatchObject([
 			{ type: 'action', action: 'spiritWorldSummon' }
 		]);
@@ -94,7 +95,7 @@ describe('region rules', () => {
 		]);
 	});
 	test.each(['Forest Region'])(
-		'%s rejects its removed Power trade (row 1) without spending the Rune',
+		'%s rejects row 1 (once the Power trade, now the Monster Fight, which only startCombat resolves) without spending the Rune',
 		(name) => {
 			const state = setup(name);
 			const command: GameCommand = {
@@ -105,7 +106,9 @@ describe('region rules', () => {
 			expect(applyGameCommand(state, actor, command, catalog).ok).toBe(false);
 			expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
 			expect(state.players.Red!.powerInventory).toEqual(['thorn-ward']);
-			expect(computeLocationInteractions(state, state.players.Red!, catalog).map((i) => i.rowIndex)).toEqual([0]);
+			expect(computeLocationInteractions(state, state.players.Red!, catalog).map((i) => i.rowIndex)).toEqual([0, 1]);
+			// No card in the hand: the Monster Fight is not affordable.
+			expect(computeLocationInteractions(state, state.players.Red!, catalog)[1].affordable).toBe(false);
 		}
 	);
 	test.each(['Forest Region', 'Water Region', 'Fire Region'])(
@@ -196,7 +199,7 @@ describe('region rules', () => {
 			upgradeRegionActionUses(state);
 			expect(state.players.Red!.actionsUsedThisRound).toEqual(expected);
 			expect(state.players.Red!.navigationDestination).toBe(after(region));
-			expect(state.regionActionsVersion).toBe(6);
+			expect(state.regionActionsVersion).toBe(7);
 		}
 		// Version 5 -> 6: rows stay; only the Mountain's players move to the Forest.
 		for (const [region, used] of [['Mountain Region', ['row:0']], ['Water Region', ['row:0', 'row:1']], ['Forest Region', []]] as const) {

@@ -31,8 +31,11 @@ import { canApply } from '../legality';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
+	isMonsterFightRow,
 	isWildcardCost,
-	originRuneOptions
+	monsterFightTradeAt,
+	originRuneOptions,
+	type LocationInteraction
 } from '../locationInteractions';
 import { enumerateCandidates } from '../ml/actions';
 import { buildMonsterRewards } from '../monsterRewards';
@@ -221,29 +224,14 @@ export function locationRowCommands(
 	const rows = catalog.locations?.find((l) => l.name === dest)?.rewardRows;
 	const out: GameCommand[] = [];
 	for (const interaction of buildLocationInteractions(rows, dest)) {
+		// The Monster Fight trade is a fight: see monsterFightCommands.
+		if (isMonsterFightRow(interaction)) continue;
 		const orGains = interaction.gains.filter((g) => g.type === 'chooseRune');
 		const choiceVectors = product(
 			orGains.map((g) => (g.type === 'chooseRune' ? g.options.map((_, i) => i) : [0])),
 			MAX_CHOICE_VECTORS
 		);
-		const wildcards = interaction.cost.filter(isWildcardCost);
-		let costVectors: (number[] | undefined)[] = [undefined];
-		if (wildcards.length > 0) {
-			const eligible = [...new Set(wildcards.flatMap((req) => eligibleCostSlots(req, me.mats)))];
-			// Two slots holding the same rune are the same payment: keep one per identity set.
-			const seen = new Set<string>();
-			const picks: number[][] = [];
-			for (const combo of combinations(eligible, wildcards.length)) {
-				const key = combo
-					.map((i) => me.mats[i]?.id ?? me.mats[i]?.name ?? String(i))
-					.sort()
-					.join('|');
-				if (seen.has(key)) continue;
-				seen.add(key);
-				picks.push(combo);
-			}
-			if (picks.length > 0) costVectors = picks;
-		}
+		const costVectors = wildcardPayments(interaction, me);
 		for (const choices of choiceVectors) {
 			for (const costChoices of costVectors) {
 				out.push({
@@ -255,6 +243,48 @@ export function locationRowCommands(
 			}
 		}
 	}
+	return out;
+}
+
+/** Each distinct way to pay the wildcard costs of a location action (`undefined`: auto-pay). */
+function wildcardPayments(interaction: LocationInteraction, me: PrivatePlayerState): (number[] | undefined)[] {
+	const wildcards = interaction.cost.filter(isWildcardCost);
+	if (wildcards.length === 0) return [undefined];
+	const eligible = [...new Set(wildcards.flatMap((req) => eligibleCostSlots(req, me.mats)))];
+	// Two slots holding the same rune are the same payment: keep one per identity set.
+	const seen = new Set<string>();
+	const picks: number[][] = [];
+	for (const combo of combinations(eligible, wildcards.length)) {
+		const key = combo
+			.map((i) => me.mats[i]?.id ?? me.mats[i]?.name ?? String(i))
+			.sort()
+			.join('|');
+		if (seen.has(key)) continue;
+		seen.add(key);
+		picks.push(combo);
+	}
+	return picks.length > 0 ? picks : [undefined];
+}
+
+/**
+ * The Monster Fight trade of the Great Plains: one `startCombat` per live card in the hand and per
+ * distinct payment of its 2 basic runes (legality decides which are possible now).
+ */
+export function monsterFightCommands(
+	state: PublicGameState,
+	seat: SeatColor,
+	catalog: PlayCatalog
+): GameCommand[] {
+	const me = state.players[seat];
+	if (!me || state.phase !== 'location') return [];
+	const trade = monsterFightTradeAt(catalog.locations, me.navigationDestination);
+	if (!trade) return [];
+	const out: GameCommand[] = [];
+	(me.monsterHand ?? []).forEach((card, handIndex) => {
+		if (card.hp <= 0) return;
+		for (const costChoices of wildcardPayments(trade, me))
+			out.push({ type: 'startCombat', handIndex, ...(costChoices ? { costChoices } : {}) });
+	});
 	return out;
 }
 
@@ -453,10 +483,15 @@ export function agentCandidates(
 		out.push(...monsterCardCommands(state, seat));
 		out.push(...monsterRewardCommands(me));
 		out.push(...locationRowCommands(state, seat, catalog));
+		out.push(...monsterFightCommands(state, seat, catalog));
 	}
+	// At the Great Plains the fights come with their payment (monsterFightCommands), not auto-paid.
+	const paidFights = monsterFightTradeAt(catalog.locations, me.navigationDestination) !== null;
 	out.push(...awakenRewardCommands(me, state));
 	enumerateCandidates(state, seat, catalog, (cmd) => {
-		if (!REGENERATED.has(cmd.type)) out.push(cmd);
+		if (REGENERATED.has(cmd.type)) return;
+		if (paidFights && cmd.type === 'startCombat') return;
+		out.push(cmd);
 	});
 	out.push(...replaceSummonCommands(me));
 	if (state.phase === 'navigation') {

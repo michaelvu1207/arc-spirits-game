@@ -1,7 +1,7 @@
 import { isWildRune } from './awakenConditions';
 import { BASE_RUNES } from './baseRunes';
 import { isNavigationPowerRune } from './navigationPowers';
-import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
+import { MONSTER_FIGHT_ICON, POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
 /**
  * Location interactions — derived from each Spirit World location's DB reward
  * rows (`game_locations.reward_rows`). A location's available actions ARE its
@@ -27,7 +27,17 @@ import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows
 import type { GameLocationRewardRow, RewardIconToken, MatSlotSnapshot } from '$lib/types';
 import type { DiceTier } from './types';
 
-export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest';
+export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest' | 'monsterFight';
+
+/**
+ * Whether a location action is the Monster Fight trade (the Great Plains, 2026-12-05): pay its cost
+ * to fight one monster card from your hand there. It is resolved by `startCombat` (with the card and
+ * the payment), never by `resolveLocationInteraction`, and it uses a battle action like a fight at
+ * the Arcane Abyss. Monster draws, the permanent monster and the Arcane Abyss Summon stay at the
+ * Arcane Abyss.
+ */
+export const isMonsterFightRow = (interaction: { gains: { type: string; action?: string }[] }): boolean =>
+	interaction.gains.some((g) => g.type === 'action' && g.action === 'monsterFight');
 
 /** Whether a location action is the Arcane Abyss Summon (it and a fight each use a battle action). */
 export const isAbyssSummonRow = (interaction: { gains: { type: string; action?: string }[] }): boolean =>
@@ -53,6 +63,8 @@ type AbyssActor = {
 	extraActions?: Record<string, number>;
 	monsterDrawRound?: number;
 	monsterDrawCount?: number;
+	/** Where the player is this round (Hero Ironmane's draws count as battle actions only at the Arcane Abyss). */
+	navigationDestination?: string | null;
 };
 /** `extraActions` key of Star Traveler: one more use of each location action at a Spirit World location. */
 export const SPIRIT_WORLD_REPEAT = 'spiritWorldLocationInteraction';
@@ -71,7 +83,11 @@ export function locationRowAllowance(player: AbyssActor | null | undefined, dest
 /** `extraActions` key set for the round while Hero Ironmane is awake: a monster draw that is not
  *  made can be used as a battle action (Michael, 2026-12-05). */
 export const DRAW_AS_BATTLE = 'drawAsBattle';
-const drawsBecomeBattleActions = (player: AbyssActor): boolean => (player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0;
+/** Hero Ironmane's "instead of drawing a monster card" is an Arcane Abyss thing: at the Great Plains
+ *  (Monster Fight trade) there is no draw to trade, so it adds no battle action there. */
+const drawsBecomeBattleActions = (player: AbyssActor): boolean =>
+	(player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0 &&
+	(player.navigationDestination == null || player.navigationDestination === 'Arcane Abyss');
 
 /** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`:
  *  Jungle Girl), plus one for each extra use of location interactions everywhere (Tidal Tempo; not
@@ -197,6 +213,8 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	// 2026-12-05; the old Rest icon row) still met in old data resolves to Rest.
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
 	[TRAIN_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
+	// Monster Fight (Great Plains trade, an app-defined token): fight one monster card from your hand.
+	[MONSTER_FIGHT_ICON]: { kind: 'action', action: 'monsterFight', label: 'Monster Fight' },
 
 	// The Avatar Barrier token adds one potential token (maximum barrier) without
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.
@@ -787,4 +805,17 @@ export function locationCostRequiresSelection(
 		if (identities.size > 1) return true;
 	}
 	return false;
+}
+
+/**
+ * The Monster Fight trade of `destination` (the Great Plains), or null where a fight is not a
+ * location trade (the Arcane Abyss, where fights need no payment, and the other locations).
+ */
+export function monsterFightTradeAt(
+	locations: { name: string; rewardRows?: GameLocationRewardRow[] | null }[] | null | undefined,
+	destination: string | null | undefined
+): LocationInteraction | null {
+	if (!destination || destination === 'Arcane Abyss') return null;
+	const rows = (locations ?? []).find((l) => l.name === destination)?.rewardRows;
+	return buildLocationInteractions(rows, destination).find(isMonsterFightRow) ?? null;
 }
