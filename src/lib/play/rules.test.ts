@@ -329,14 +329,14 @@ const attackerCorrupted = (s: PublicGameState) => {
 	s.players.Red!.victoryPoints = 5;
 };
 
-describe('PvP pays the Evil attacker 2 VP for the attack and steals 1 VP from each Good player corrupted', () => {
+describe('PvP pays the Evil attacker 2 VP for the attack and 1 more VP for each Good player corrupted (nothing is stolen)', () => {
 	it('formula: 2 / 4 / 6 for 0 / 1 / 2 corrupted', () => {
 		expect(pvpVpPerCorrupted(PVP_CATALOG)).toBe(1);
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
 	});
 
-	it('one Good player corrupted: 2 VP + 1 VP stolen from that player', () => {
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
+	it('one Good player corrupted: 2 VP + 1 VP more; that player loses nothing', () => {
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
 	});
 
 	it('nobody corrupted: 2 VP for the attack', () => {
@@ -361,13 +361,14 @@ describe('PvP pays the Evil attacker 2 VP for the attack and steals 1 VP from ea
 
 	it('the brief and the labels say so', () => {
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each player corrupted in it (that player loses it, also below 0).');
+		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and 1 more VP for each opposing player corrupted in it (the corrupted player loses no VP; with several Evil attackers each one gets it).');
+		expect(brief).not.toMatch(/steal|stolen/);
 		expect(brief).not.toContain('Each Good player in it gets');
 		expect(brief).toContain('each missing spirit costs 1 VP, even below 0 (VP can go negative).');
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Overseer': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each Good player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each Good player corrupted)'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view, 'Red', frozen)).toBe('Do not attack this round (pass the encounter)');
 	});
@@ -595,7 +596,7 @@ describe('an Evil player may attack Good players at the Arcane Abyss', () => {
 	it('the attack resolves as a player fight, then the Abyss Location step follows', () => {
 		const state = pvpExchange(oneCorrupted, 'Arcane Abyss');
 		expect(state.combats.filter((c) => c.kind === 'pvp')).toHaveLength(1);
-		expect(vps(state)).toEqual([3, -1, 0]); // the same payout as in a region
+		expect(vps(state)).toEqual([3, 0, 0]); // the same payout as in a region
 		expect(state.players.Blue!.statusLevel).toBe(1); // corrupted once
 		expect(state.phase).toBe('location');
 	});
@@ -611,6 +612,6 @@ describe('an Evil player may attack Good players at the Arcane Abyss', () => {
 	});
 
 	it('regions are unchanged', () => {
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
 	});
 });

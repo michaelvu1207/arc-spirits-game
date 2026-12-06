@@ -3671,8 +3671,8 @@ export function encounterEvilAggressorsAt(
 
 /**
  * Resolve the group Encounter at `dest` once every Evil aggressor there has voted.
- * Unanimous `'attack'` → run the group combat (each Evil attacker scores VP per Good player
- * corrupted — see pvpVpForAttack — plus awaken progress; Good players get nothing); any `'decline'`
+ * Unanimous `'attack'` → run the group combat (each Evil attacker scores 2 VP plus 1 more per Good player
+ * corrupted — see pvpVpForAttack — plus awaken progress; Good players get and lose nothing); any `'decline'`
  * → no combat. Idempotent: a PvP combat already recorded for these seats this round
  * short-circuits, so it never resolves twice.
  */
@@ -3714,17 +3714,12 @@ function resolveEncounterLocationIfReady(
 		if (!p) continue;
 		p.victoryPoints += pvpVpForAttack(corruptedGood);
 	}
-	// The VP per corrupted player is STOLEN (2 December 2026): each corrupted Good player loses it
-	// to every Evil attacker. Not stopped at 0 VP, like the other VP losses of a corruption.
-	const attackers = evilSeats.filter((s) => state.players[s]).length;
-	for (const side of combat.sides) {
-		if (side.side !== 'good' || !side.corrupted) continue;
-		const victim = state.players[side.seat];
-		if (!victim) continue;
-		const stolen = pvpVpPerCorrupted(catalog) * attackers;
-		victim.victoryPoints -= stolen;
-		combat.log.push(`${side.seat} was corrupted: ${stolen} VP stolen by the attacking side.`);
-	}
+	// Each Evil attacker gains 1 more VP per corrupted Good player (5 December 2026: "remove points
+	// stolen, just gain 1 more instead"); the corrupted player loses nothing.
+	if (corruptedGood > 0)
+		combat.log.push(
+			`${corruptedGood} Good player${corruptedGood === 1 ? '' : 's'} corrupted: each attacker gains ${pvpVpPerCorrupted(catalog) * corruptedGood} more VP.`
+		);
 	for (const side of combat.sides) {
 		if (!side.corrupted) continue;
 		const p = state.players[side.seat];

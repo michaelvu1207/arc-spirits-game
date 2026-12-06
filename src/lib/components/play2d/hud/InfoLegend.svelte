@@ -413,7 +413,7 @@
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
 	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
 	// Only Fallen is Evil (isEvilAlignment).
-	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you steal ${pvpVpPerCorrupted(null)} VP from each one you corrupt`;
+	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you gain ${pvpVpPerCorrupted(null)} more VP for each one you corrupt`;
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',

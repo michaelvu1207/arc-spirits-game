@@ -148,7 +148,7 @@ describe('group Encounter (PvP) combat', () => {
 		else expect(after.players.Blue!.barrier).toBeLessThan(blueBefore);
 	});
 
-	test('corrupting Good players steals 1 VP from each for the attacker', () => {
+	test('corrupting Good players gives the attacker 1 more VP for each; they lose nothing', () => {
 		const state = intoEncounter(99, (s) => {
 			const red = s.players.Red!;
 			red.statusLevel = 3;
@@ -166,11 +166,38 @@ describe('group Encounter (PvP) combat', () => {
 
 		const after = apply(state, RED, { type: 'initiatePvp' });
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
-		// Both Good players corrupt (roll ≥ 3 vs barrier 2) → 2 VP for the attack + 1 VP stolen from each.
+		// Both Good players corrupt (roll ≥ 3 vs barrier 2) → 2 VP for the attack + 1 VP more for each.
 		expect(pvp.sides.filter((s) => s.side === 'good' && s.corrupted)).toHaveLength(2);
 		expect(after.players.Red!.victoryPoints).toBe(4);
-		expect(after.players.Blue!.victoryPoints).toBe(-1);
-		expect(after.players.Orange!.victoryPoints).toBe(-1);
+		expect(after.players.Blue!.victoryPoints).toBe(0);
+		expect(after.players.Orange!.victoryPoints).toBe(0);
+		expect(pvp.log.join('\n')).not.toMatch(/stolen/);
+		expect(pvp.log).toContain('2 Good players corrupted: each attacker gains 2 more VP.');
+	});
+
+	test('several Evil attackers: each one gains the VP per corrupted player; the victim loses nothing', () => {
+		const state = intoEncounter(99, (s) => {
+			for (const seat of ['Red', 'Orange'] as const) {
+				const e = s.players[seat]!;
+				e.statusLevel = 3;
+				e.statusToken = 'Fallen';
+				e.attackDice = exalted(3);
+			}
+			const blue = s.players.Blue!;
+			blue.statusLevel = 0;
+			blue.maxBarrier = 2;
+			blue.barrier = 2;
+			blue.brokenBarrier = 0;
+			blue.attackDice = [];
+			blue.victoryPoints = 0;
+		});
+		let after = apply(state, RED, { type: 'initiatePvp' });
+		after = apply(after, ORANGE, { type: 'initiatePvp' });
+		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
+		expect(pvp.sides.filter((s) => s.side === 'good' && s.corrupted)).toHaveLength(1);
+		expect(after.players.Red!.victoryPoints).toBe(3);
+		expect(after.players.Orange!.victoryPoints).toBe(3);
+		expect(after.players.Blue!.victoryPoints).toBe(0);
 	});
 
 	test('non-unanimous: one Evil holds → no combat, no VP, no damage', () => {
