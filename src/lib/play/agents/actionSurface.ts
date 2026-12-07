@@ -43,6 +43,7 @@ import { isNavigationPowerRune } from '../navigationPowers';
 import { getPowerAutoCommand } from '../navigationPowerProgress';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from '../rules';
 import { applyGameCommand } from '../runtime';
+import { embersCard } from '../guardians';
 import { botActorFor } from '../server/botPolicy';
 import {
 	ALL_DESTINATIONS,
@@ -512,7 +513,15 @@ export function agentLegalCommands(
 	seat: SeatColor,
 	catalog: PlayCatalog
 ): SurfaceResult {
-	const { candidates, powerPrompt } = agentCandidates(state, seat, catalog);
+	const all = agentCandidates(state, seat, catalog);
+	const powerPrompt = all.powerPrompt;
+	// Embers' reveal card comes before anything else the player does this round: while it is
+	// open, its options are the only actions offered (another action would skip it).
+	const embers = embersCard(state.players[seat]);
+	const candidates =
+		embers && (state.phase === 'encounter' || state.phase === 'location')
+			? all.candidates.filter((c) => c.type === 'resolveDecision' && c.decisionId === embers.id)
+			: all.candidates;
 	const actor = botActorFor(state, seat);
 	const seen = new Set<string>();
 	const legal: GameCommand[] = [];

@@ -463,6 +463,9 @@ describe('decision points the bots skip reach the agent', () => {
 
 	it('Abyss monster cards: choose the deck, then keep the one revealed card or put it back', () => {
 		let state = goTo(draftPowers(newGame(2, 43)), { Red: 'Arcane Abyss', Blue: 'Forest Region' });
+		// An open Embers reveal card would be the only thing offered: answer it "No" first.
+		const embers = kinds(state, 'Red').find((c) => c.type === 'resolveDecision' && c.optionId === 'no');
+		if (state.players.Red!.selectedGuardian === 'Embers' && embers) state = apply(state, 'Red', embers);
 		const draws = kinds(state, 'Red').filter((c) => c.type === 'drawMonsterCards');
 		expect(draws.length).toBeGreaterThan(0);
 		state = apply(state, 'Red', draws[0]);
@@ -503,15 +506,17 @@ describe('decision points the bots skip reach the agent', () => {
 		]);
 		expect(req.kind).toBe('decision-card');
 		const after = apply(state, 'Red', cards[1].command);
-		expect(after.players.Red!.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted']);
+		// The starting Basic die and the two granted ones.
+		expect(after.players.Red!.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted', 'enchanted']);
 		expect(after.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
 	});
 
 	it('the Sentinel dice picker offers each distinct dice choice', () => {
 		let state = draftPowers(newGame(2, 45));
+		// With the starting Basic die: two Basic dice in all.
 		state = apply(state, 'Red', {
 			type: 'debugGrant',
-			grant: { kind: 'attackDice', tier: 'basic', amount: 2 }
+			grant: { kind: 'attackDice', tier: 'basic', amount: 1 }
 		});
 		state = apply(state, 'Red', {
 			type: 'debugGrant',
@@ -586,8 +591,10 @@ describe('rules brief', () => {
 		const state = newGame(2, 51);
 		const red = state.players.Red!;
 		expect(brief).toContain(`Barrier ${red.barrier}/${red.maxBarrier}`);
+		expect(red.selectedGuardian).not.toBe('Myrtle');
 		expect(red.barrier).toBe(4);
-		expect(red.attackDice).toHaveLength(0);
+		expect(brief).toContain('1 Basic attack dice');
+		expect(red.attackDice.map((d) => d.tier)).toEqual(['basic']);
 		expect(red.spirits).toHaveLength(4);
 		// The starting rune is the mat's own (2 December 2026). Red's mat (Human Avatar) has no rune of
 		// its type, so Red holds no rune and one "rune of your choice" card (Fire/Forest/Mountain/Water).

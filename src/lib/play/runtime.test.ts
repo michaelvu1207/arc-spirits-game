@@ -383,7 +383,12 @@ describe('play runtime', () => {
 		expect(bluePlayer).toBeDefined();
 		if (!redPlayer || !bluePlayer) return;
 		expect(redPlayer.selectedGuardian).toBe('Myrtle');
-		expect(redPlayer.barrier).toBe(4);
+		// Myrtle starts with 8 Barrier of 8; every other guardian with 4 of 4.
+		expect([redPlayer.barrier, redPlayer.maxBarrier]).toEqual([8, 8]);
+		expect([bluePlayer.barrier, bluePlayer.maxBarrier]).toEqual([4, 4]);
+		// Every player starts with 1 Basic attack die.
+		expect(redPlayer.attackDice.map((d) => d.tier)).toEqual(['basic']);
+		expect(bluePlayer.attackDice.map((d) => d.tier)).toEqual(['basic']);
 		expect(bluePlayer.selectedGuardian).toBe('Nyra');
 		// Opening hand: four awakened Spirit World spirits each, drawn off the shuffled
 		// bag (order/identity now seed-driven, so assert membership + invariants, not
@@ -1682,8 +1687,8 @@ describe('P5 onStatusChange wiring (adjustStatus corrupts a player)', () => {
 		expect(state.players.Red!.becameTaintedThisRound).toBe(true);
 		expect(state.players.Red!.corruptedThisRound).toBe(true);
 		// The grant itself is deferred to the Awakening Phase (cleanup), so dice are
-		// not yet added at the moment of the status change.
-		expect(state.players.Red!.attackDice).toHaveLength(0);
+		// not yet added at the moment of the status change (only the starting Basic die is there).
+		expect(state.players.Red!.attackDice).toHaveLength(1);
 	});
 
 	test('Abyss Harbinger records corruption this round', () => {

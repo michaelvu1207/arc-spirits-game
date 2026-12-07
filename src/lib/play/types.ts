@@ -1097,6 +1097,8 @@ export interface PrivatePlayerState {
 	deflect: number;
 	/** Flat bonus added to the player's dealt combat damage. */
 	combatDamageBonus: number;
+	/** Embers (guardian): damage dealt more in every combat this round, from runes discarded at the reveal. */
+	embersDamageThisRound?: number;
 	/** The attack value rolled for the current fight (dice + flat bonus, × multiplier). */
 	combatValueThisFight?: number;
 	/** Spellblade priority for the current combat; reset with other combat flags. */

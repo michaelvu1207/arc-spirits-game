@@ -8,6 +8,7 @@
  * context fields rather than re-threading function arguments.
  */
 
+import { applyGuardianCombat } from '../guardians';
 import type { PlayCatalog, PrivatePlayerState, PublicGameState, SeatColor } from '../types';
 import { CLASS_ABILITIES } from './abilities';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from './registry';
@@ -151,6 +152,8 @@ export function applyTrigger(
 			attributeFrom(before);
 		}
 	}
+	// The guardian's own damage (Petra; Embers' discarded runes), after the class effects.
+	if (trigger === 'inCombat' && !opts.counts) applyGuardianCombat(player, log);
 }
 
 /**

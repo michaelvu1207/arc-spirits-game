@@ -23,7 +23,7 @@ import {
 } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
-import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
+import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, encounterAggressors, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
 import { gainBaseRune, offerRuneOfChoice, runeIdOfOrigin } from './effects/runeChoice';
 import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
@@ -34,6 +34,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
+import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
@@ -1512,7 +1513,16 @@ export function applyGameCommand(
 	if ('destination' in command && typeof command.destination === 'string') {
 		command = { ...command, destination: regionText(command.destination) } as GameCommand;
 	}
+	// Embers' card is answered before anything else the player does at the location: another
+	// accepted action takes the card away unanswered (no rune discarded).
+	const lapsesEmbers =
+		state.status === 'active' &&
+		state.phase === 'location' &&
+		!EMBERS_KEEP.has(command.type) &&
+		!!actor.seatColor &&
+		!!embersCard(state.players[actor.seatColor]);
 	const result = reduceCommand(state, actor, command, catalog);
+	if (result.ok && lapsesEmbers) lapseEmbersCard(result.state.players[actor.seatColor!]);
 	// Whenever a command resolves the last piece of a seat's resolution-phase work
 	// (claimed the benefits grant, awakened the last eligible spirit, trimmed the last
 	// overflow rune, paid off the corruption debt, …), silently ready that seat — and
@@ -1524,6 +1534,9 @@ export function applyGameCommand(
 	}
 	return result;
 }
+
+/** Commands that leave an open Embers card alone. */
+const EMBERS_KEEP = new Set<GameCommand['type']>(['resolveDecision', 'dismissManualPrompt', 'forceAdvancePhase', 'debugGrant']);
 
 function reduceCommand(
 	state: PublicGameState,
@@ -1766,6 +1779,7 @@ function reduceCommand(
 			for (const seatColor of occupiedSeats) {
 				state.players[seatColor] = buildPlayerState(seatColor, state.seats[seatColor]);
 				giveStartingRune(state, state.players[seatColor]!, catalog);
+				applyGuardianStart(state, state.players[seatColor]!);
 			}
 
 			state.bags.hexSpirits = {
@@ -2881,6 +2895,13 @@ function reduceCommand(
 				(entry) => entry.id !== command.decisionId
 			);
 			active.player.lastAction = { key: 'decision', label: decision.prompt, log };
+			// Embers answered in the Encounter step: a Good Embers player was only waiting for
+			// this card, and the attack at its location may now be resolved.
+			if (decision.kind === EMBERS_KIND && state.phase === 'encounter') {
+				if (!encounterAggressors(state, catalog).has(active.seatColor)) active.player.phaseReady = true;
+				resolveEncounterLocationIfReady(state, catalog, active.player.navigationDestination);
+				tryAdvanceFromEncounter(state, catalog);
+			}
 			return success(state);
 		}
 
@@ -3582,6 +3603,7 @@ function reduceCommand(
 				return failure('wrong_phase', 'There is no encounter to resolve.');
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can act.');
+			lapseEmbersCard(active.player); // voting or passing first: no rune discarded
 			active.player.phaseReady = true;
 			// An Evil aggressor passing is a DECLINE vote — the group attack needs every
 			// co-located Evil player to agree, so one decline cancels it for that location.
@@ -3590,8 +3612,8 @@ function reduceCommand(
 				encounterGoodTargets(state, active.seatColor, catalog).length > 0
 			) {
 				active.player.encounterVote = 'decline';
-				resolveEncounterLocationIfReady(state, catalog, active.player.navigationDestination);
 			}
+			resolveEncounterLocationIfReady(state, catalog, active.player.navigationDestination);
 			tryAdvanceFromEncounter(state, catalog);
 			return success(state);
 		}
@@ -3612,6 +3634,7 @@ function reduceCommand(
 			// co-located Evil player has voted to attack (unanimous); a single decline
 			// (passEncounter) cancels it. resolveEncounterLocationIfReady runs the combat
 			// when the location's vote is complete and unanimous.
+			lapseEmbersCard(active.player); // voting first: no rune discarded
 			active.player.encounterVote = 'attack';
 			active.player.phaseReady = true;
 			resolveEncounterLocationIfReady(state, catalog, active.player.navigationDestination);
@@ -3680,6 +3703,8 @@ function resolveEncounterLocationIfReady(
 	if (evilSeats.length === 0) return;
 	// Wait until every aggressor has cast a vote.
 	if (evilSeats.some((s) => (state.players[s]?.encounterVote ?? null) === null)) return;
+	// Wait for an Embers player at this location who has not answered the reveal card yet.
+	if (state.activeSeats.some((s) => state.players[s]?.navigationDestination === dest && embersCard(state.players[s]))) return;
 	// Idempotency: don't re-resolve a group that already fought this round.
 	const already = state.combats.some(
 		(c) => c.kind === 'pvp' && c.sides.some((side) => evilSeats.includes(side.seat))
@@ -3707,7 +3732,11 @@ function resolveEncounterLocationIfReady(
 	for (const s of evilSeats) {
 		const p = state.players[s];
 		if (!p) continue;
-		p.victoryPoints += pvpVpForAttack(corruptedGood);
+		// Nox ignores the VP an Evil status gives for an attack: 4 VP for each player corrupted instead.
+		if (isGuardian(p, NOX)) {
+			p.victoryPoints += NOX_CORRUPT_VP * corruptedGood;
+			combat.log.push(`Nox (${s}): ${NOX_CORRUPT_VP * corruptedGood} VP for ${corruptedGood} player${corruptedGood === 1 ? '' : 's'} corrupted (no other VP for the attack).`);
+		} else p.victoryPoints += pvpVpForAttack(corruptedGood);
 	}
 	// Each Evil attacker gains 1 more VP per corrupted Good player (5 December 2026: "remove points
 	// stolen, just gain 1 more instead"); the corrupted player loses nothing.

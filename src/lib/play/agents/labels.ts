@@ -12,6 +12,7 @@ import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeck
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
+import { isGuardian, NOX, NOX_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
@@ -267,7 +268,9 @@ export function labelFor(
 			return `Shared Current: offer ${cmd.targetSeat} your ${give} for their ${get} (they must accept)`;
 		}
 		case 'initiatePvp': {
-			const pay = `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each Good player corrupted`;
+			const pay = isGuardian(state.players[seat], NOX)
+				? `: as Nox you get ${NOX_CORRUPT_VP} VP for each Good player corrupted and no VP for the attack itself`
+				: `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each Good player corrupted`;
 			return `Attack the Good players at your location (PvP group attack${pay})`;
 		}
 		case 'passEncounter':

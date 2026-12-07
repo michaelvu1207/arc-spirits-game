@@ -35,6 +35,7 @@ import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effec
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
+import { embersCard, lapseEmbersCard, offerEmbersBurn } from './guardians';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
@@ -145,6 +146,8 @@ function beginNavigation(state: PublicGameState): void {
 		state.navigation[seat] = { locked: false };
 		const player = state.players[seat];
 		if (player) {
+			player.embersDamageThisRound = 0;
+			lapseEmbersCard(player);
 			player.pendingDestination = null;
 			player.pendingNavigationPower = null;
 			player.navigationPower = null;
@@ -230,6 +233,9 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 		applyTrigger(state, seat, 'onNavigate', [], { catalog });
 	}
 
+	// Embers (guardian): at the reveal, may discard runes for more damage this round.
+	for (const seat of state.activeSeats) offerEmbersBurn(state, seat);
+
 	resolveNavigationPowerReveal(state, catalog!);
 	enterEncounter(state, catalog);
 }
@@ -272,9 +278,13 @@ export function enterEncounter(state: PublicGameState, catalog?: PlayCatalog): v
 		enterLocation(state, catalog);
 		return;
 	}
+	// An Embers player at a location where an attack may come answers the reveal card first.
+	const contested = new Set([...aggressors].map((s) => state.players[s]?.navigationDestination));
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
-		if (player) player.phaseReady = !aggressors.has(seat);
+		if (!player) continue;
+		const mustAnswer = !!embersCard(player) && contested.has(player.navigationDestination);
+		player.phaseReady = !aggressors.has(seat) && !mustAnswer;
 	}
 }
 

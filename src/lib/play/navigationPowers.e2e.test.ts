@@ -511,7 +511,8 @@ describe('Navigation Powers through live game commands', () => {
 		s = drawMonster(s);
 		s = fightNewest(s);
 		expect(s.combats[0].sides[0].damageDealt).toBeGreaterThanOrEqual(2);
-		expect(s.players.Red!.attackDice).toEqual([]);
+		// Only the Basic die every player starts with is left.
+		expect(s.players.Red!.attackDice.map((d) => d.tier)).toEqual(['basic']);
 	});
 	it('16 battle guard reduces the incoming monster hit', () => {
 		let s = reveal(start(), 'battle-guard', 'Arcane Abyss');
@@ -543,7 +544,9 @@ describe('Navigation Powers through live game commands', () => {
 		expect(s.players.Red!.barrier).toBe(7);
 	});
 	it('19 a failed fight offers two VP and remains optional', () => {
-		let s = reveal(start(), 'duelists-prize', 'Arcane Abyss');
+		const noDice = start();
+		noDice.players.Red!.attackDice = []; // without the starting Basic die the fight fails
+		let s = reveal(noDice, 'duelists-prize', 'Arcane Abyss');
 		s = choose(s, 'Red');
 		s = drawMonster(s);
 		s = fightNewest(s);

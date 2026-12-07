@@ -798,6 +798,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 	test('resolveDecision candidates use listed optionIds and never a selection (F9 + picker-safe)', () => {
 		const state = startedGame();
 		state.phase = 'awakening';
+		state.players.Red!.attackDice = []; // no dice: the picker has nothing to select
 		state.players.Red!.pendingDecisions = [
 			{ id: 'sent', source: 'class', kind: 'sentinelDiscard', prompt: 'p', options: [{ id: 'yes', label: 'Y' }, { id: 'no', label: 'N' }] }
 		];
