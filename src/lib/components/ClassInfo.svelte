@@ -1,5 +1,6 @@
 <script lang="ts">
-	// Game explorer: a small "i" after a class name. Hover, focus or tap shows what the class
+	// Game explorer: a small "i" after a class name, or the class name itself when `label` is
+	// given. Hover, focus or tap shows what the class
 	// does: its description and the effect at each count, from the card data. Where the tested
 	// rules give the class another ability, that ability is shown, with the live game's below it.
 	import InfoText from '$lib/components/InfoText.svelte';
@@ -8,14 +9,14 @@
 	import { gameImageUrl } from '$lib/storageImages';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
 
-	let { name }: { name: string } = $props();
+	let { name, label = null }: { name: string; label?: string | null } = $props();
 
 	const assets = getAssetState();
 	const cls = $derived([...assets.classTraits.values()].find((c) => c.name === name) ?? null);
 	const tested = $derived($testRules?.classes.find((c) => c.name === name) ?? null);
 </script>
 
-<InfoText {name} icon={cls?.icon_png ? gameImageUrl(cls.icon_png) : null}>
+<InfoText {name} {label} icon={cls?.icon_png ? gameImageUrl(cls.icon_png) : null}>
 	{#if tested}
 		<span class="line tag">In the tested rules</span>
 		{#each tested.test as bp, i (i)}
