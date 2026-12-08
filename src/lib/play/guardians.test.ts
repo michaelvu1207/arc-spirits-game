@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { BASE_RUNES } from './baseRunes';
 import { gainBaseRune } from './effects/runeChoice';
 import { EMBERS_KIND, PETRA_KIND, embersCard } from './guardians';
+import { attackAverage } from './combat';
 import { applyGameCommand, createLobbyState } from './runtime';
+import { computeEncounter } from './viewV2';
 import type { AttackDie, GameActor, GameCommand, PlayCatalog, PublicGameState } from './types';
 
 // Guardian abilities (Michael, 7 December 2026): every player starts with 1 Basic attack die;
@@ -259,6 +261,12 @@ describe('Illumina', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon')])).toBe(2);
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Moon'), spirit(3, 'Moon', true), spirit(4, 'Fire')])).toBe(4);
 	});
+	test('the average attack shown to the player includes it', () => {
+		const state = started('Illumina', 'Taron', 'Myrtle');
+		const red = state.players.Red!;
+		red.spirits = [spirit(0, 'Sun'), spirit(1, 'Moon')] as never;
+		expect(attackAverage(red).parts).toContainEqual({ source: 'Illumina', amount: 2 });
+	});
 	test('unequal numbers, or none: no extra damage', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun')])).toBe(0);
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon'), spirit(2, 'Moon')])).toBe(0);
@@ -331,6 +339,12 @@ describe('Taron', () => {
 		expect(state.combats).toHaveLength(1);
 		expect(state.players.Blue!.victoryPoints).toBe(1); // 2 for the attack, less 1 as above
 		expect(state.players.Red!.victoryPoints).toBe(3);
+	});
+	test('the web game offers Taron the Evil player as the target, and only Taron chooses', () => {
+		const state = meet({ blueBarrier: 2 });
+		expect(computeEncounter(state, state.players.Red!, 'Red')).toEqual({ eligibleTargets: ['Blue'], votesPending: ['Red'], taronDuel: true });
+		// The Evil player keeps the ordinary attack on Taron.
+		expect(computeEncounter(state, state.players.Blue!, 'Blue')).toEqual({ eligibleTargets: ['Red'], votesPending: ['Blue'] });
 	});
 	test('with a third player at the location Taron cannot start a combat', () => {
 		const state = meet({ blueBarrier: 2, orangeToo: true });

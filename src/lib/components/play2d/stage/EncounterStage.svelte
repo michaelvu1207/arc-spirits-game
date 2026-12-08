@@ -6,6 +6,7 @@
 	 */
 	import type { SeatColor } from '$lib/play/types';
 	import { PVP_VP_ENGAGE, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
+	import { NOX_CORRUPT_VP, TARON_CORRUPT_VP } from '$lib/play/guardians';
 	import StageFrame from './frame/StageFrame.svelte';
 	import CommitBar from './frame/CommitBar.svelte';
 
@@ -28,11 +29,15 @@
 		voters: EncounterVoter[];
 		myVote: 'attack' | 'decline' | null;
 		busy?: boolean;
+		/** Taron's attack on the single Evil player here (3 VP if that player is corrupted). */
+		taronDuel?: boolean;
+		/** The local player is Nox: 4 VP for each player corrupted, nothing for the attack. */
+		nox?: boolean;
 		onAttack: () => void;
 		onHold: () => void;
 	}
 
-	let { targets, voters, myVote, busy = false, onAttack, onHold }: Props = $props();
+	let { targets, voters, myVote, busy = false, taronDuel = false, nox = false, onAttack, onHold }: Props = $props();
 
 	const voted = $derived(myVote === 'attack');
 	const needsAllies = $derived(voters.length > 1);
@@ -40,8 +45,15 @@
 
 <StageFrame accent="var(--color-blood, #e05858)" testid="encounter-stage">
 	<p class="enc-sub">
-		Attack the Good players here for +{PVP_VP_ENGAGE} VP, and +{PVP_VP_PER_CORRUPTED} VP more for each player you corrupt.
-		{#if needsAllies}Every Evil player at this location must agree.{/if}
+		{#if taronDuel}
+			Taron: you are alone with one Evil player. Start a combat with them? +{TARON_CORRUPT_VP} VP if you corrupt them.
+		{:else if nox}
+			Attack the Good players here: +{NOX_CORRUPT_VP} VP for each player you corrupt, and no VP for the attack itself.
+			{#if needsAllies}Every Evil player at this location must agree.{/if}
+		{:else}
+			Attack the Good players here for +{PVP_VP_ENGAGE} VP, and +{PVP_VP_PER_CORRUPTED} VP more for each player you corrupt.
+			{#if needsAllies}Every Evil player at this location must agree.{/if}
+		{/if}
 	</p>
 	<div class="targets" data-testid="encounter-targets">
 		{#each targets as target (target.seat)}
@@ -54,7 +66,7 @@
 					{/if}
 				</span>
 				<span class="t-name">{target.name}</span>
-				<span class="t-tag">Good · here</span>
+				<span class="t-tag">{taronDuel ? 'Evil' : 'Good'} · here</span>
 			</div>
 		{/each}
 	</div>
@@ -75,9 +87,13 @@
 	{#snippet bar()}
 		<CommitBar
 			summary={voted
-				? 'You voted to attack — waiting for your allies.'
-				: `Strike ${targets.length === 1 ? 'this player' : 'these players'} together?`}
-			confirmLabel="Attack together"
+				? taronDuel
+					? 'You chose combat — waiting for the other player.'
+					: 'You voted to attack — waiting for your allies.'
+				: taronDuel
+					? 'Start a combat with this player?'
+					: `Strike ${targets.length === 1 ? 'this player' : 'these players'} together?`}
+			confirmLabel={taronDuel ? 'Start combat' : 'Attack together'}
 			confirmDisabled={voted}
 			confirmTestid="encounter-attack"
 			onConfirm={onAttack}

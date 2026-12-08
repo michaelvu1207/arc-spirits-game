@@ -10,6 +10,7 @@
 	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
+	import { NOX, PETRA } from '$lib/play/guardians';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
 	import { buildLocationInteractions, isMonsterFightRow, type LocationInteraction } from '$lib/play/locationInteractions';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
@@ -375,12 +376,24 @@
 	);
 	// In the Awakening step a pending decision card (a relic tool) comes before the augment
 	// placement screen, which used to cover it (play test 2; see stagePriority.ts).
+	// Petra (guardian) keeps unplaced augments as a reserve: the placement screen is offered
+	// once a round, in the Awakening step, and "Keep in reserve" puts it away for that round.
+	const isPetra = $derived(myPlayer?.selectedGuardian === PETRA);
+	let reserveKeptRound = $state<number | null>(null);
+	const reservePlaceable = $derived(
+		(seatAffordances?.pendingWork?.find((w) => w.kind === 'augment')?.augments ?? []).some(
+			(a) => a.eligibleSpiritSlots.length > 0
+		)
+	);
 	const needsAugmentPlacement = $derived(
 		showsAugmentPlacement({
 			phase: room.phase,
 			activeAction,
 			unplacedAugments: myPlayer?.unplacedAugments?.length ?? 0,
-			pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0
+			pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0,
+			reserve: isPetra,
+			reservePlaceable,
+			reserveKept: reserveKeptRound === room.round
 		})
 	);
 	const needsAbilityDecision = $derived(
@@ -529,6 +542,8 @@
 					{busy}
 					{onPlaceAugment}
 					{onDiscardAugments}
+					reserve={isPetra}
+					onKeepReserve={() => (reserveKeptRound = room.round)}
 				/>
 			{:else if needsAbilityDecision}
 				<!-- W2b: decisions as ability cards — class art header, prompt headline,
@@ -554,6 +569,8 @@
 						voters={encounterVoterList}
 						myVote={myEncounterVote}
 						{busy}
+						taronDuel={!!encounterWork?.taronDuel}
+						nox={myPlayer?.selectedGuardian === NOX}
 						onAttack={onAttackGroup}
 						onHold={onPass}
 					/>

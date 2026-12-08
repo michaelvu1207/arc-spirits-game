@@ -296,3 +296,17 @@ export function applyGuardianFinalScoring(state: PublicGameState): SeatColor[] {
 	}
 	return scored;
 }
+
+// ── The ability of each guardian, as printed on its player mat (second person) ──
+
+export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
+	[EMBERS]: `At the reveal, you may discard up to ${EMBERS_MAX_RUNES} runes. For each, deal ${EMBERS_DAMAGE_PER_RUNE} more damage this round.`,
+	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
+	[PETRA]: `You may keep up to ${PETRA_RESERVE} Spirit Augments in reserve and take augments off your spirits into it. At the end of the game, each augment in reserve is worth ${PETRA_RESERVE_VP} VP.`,
+	[TARON]: `When you are alone with one Evil player, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
+	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
+	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier and Max Barrier ${NOX_START_BARRIER}. You gain no VP for attacking. Gain ${NOX_CORRUPT_VP} VP for each player you corrupt.`
+};
+/** The guardian's ability text, or null when it has none yet. */
+export const guardianAbilityText = (name: string | null | undefined): string | null =>
+	(name && GUARDIAN_ABILITY_TEXT[name]) || null;

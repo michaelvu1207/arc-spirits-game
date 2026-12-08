@@ -2,6 +2,7 @@
 	import { getGuardianAsset } from '$lib/stores/assetStore.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
+	import { guardianAbilityText } from '$lib/play/guardians';
 
 	interface Props {
 		open: boolean;
@@ -171,6 +172,11 @@
 						{#if detail.origin.description}
 							<p class="dflavor">{detail.origin.description}</p>
 						{/if}
+					{/if}
+					{#if guardianAbilityText(selected)}
+						<p class="dability" data-testid="guardian-ability"><b>Ability</b> {guardianAbilityText(selected)}</p>
+					{:else}
+						<p class="dability none" data-testid="guardian-ability">No ability yet.</p>
 					{/if}
 					{#if selected === current}
 						<span class="dstate">Bound to your seat</span>
@@ -531,6 +537,29 @@
 		font-size: 0.86rem;
 		line-height: 1.55;
 		color: var(--color-parchment, #d8cfee);
+	}
+	.dability {
+		margin: 0;
+		padding: 0.55rem 0.7rem;
+		border-left: 2px solid var(--accent);
+		background: color-mix(in srgb, var(--accent) 8%, transparent);
+		font-family: var(--font-body);
+		font-size: 0.86rem;
+		line-height: 1.5;
+		color: var(--color-parchment, #d8cfee);
+	}
+	.dability b {
+		display: block;
+		font-family: var(--font-display);
+		font-size: 0.7rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+	.dability.none {
+		border-left-color: transparent;
+		background: none;
+		opacity: 0.6;
 	}
 	.dstate {
 		font-family: var(--font-display);

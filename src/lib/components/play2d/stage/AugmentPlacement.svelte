@@ -29,6 +29,10 @@
 		) => void;
 		/** Finish placing: any augment still unplaced is forfeited. */
 		onDiscardAugments: () => void;
+		/** Petra (guardian): the augments are her reserve. They are kept, not forfeited. */
+		reserve?: boolean;
+		/** Petra: put the screen away for this round and keep the reserve. */
+		onKeepReserve?: () => void;
 	}
 	let {
 		myPlayer,
@@ -37,7 +41,9 @@
 		seatAffordances = null,
 		busy = false,
 		onPlaceAugment,
-		onDiscardAugments
+		onDiscardAugments,
+		reserve = false,
+		onKeepReserve
 	}: Props = $props();
 
 	const pendingAugments = $derived(myPlayer?.unplacedAugments ?? []);
@@ -95,9 +101,14 @@
 
 <div class="scene-flow board-decision augment-decision" data-testid="augment-placement">
 	<p class="scene-prompt">
-		{pendingAugments.length} augment{pendingAugments.length === 1 ? '' : 's'} to place{currentAugment?.boundLabel
-			? ` for ${currentAugment.boundLabel}`
-			: ''}.
+		{#if reserve}
+			{pendingAugments.length} augment{pendingAugments.length === 1 ? '' : 's'} in your reserve. Place one, or keep
+			{pendingAugments.length === 1 ? 'it' : 'them'}: each is worth 1 VP at the end of the game.
+		{:else}
+			{pendingAugments.length} augment{pendingAugments.length === 1 ? '' : 's'} to place{currentAugment?.boundLabel
+				? ` for ${currentAugment.boundLabel}`
+				: ''}.
+		{/if}
 	</p>
 	<div class="aug-list" data-testid="augment-icons">
 		{#each choices as a (a.className)}
@@ -136,6 +147,15 @@
 		onDropAugment={dropOn}
 	/>
 	<div class="scene-actions">
+		{#if reserve}
+			<button
+				type="button"
+				class="game-btn primary-btn"
+				disabled={busy}
+				data-testid="augment-keep-reserve"
+				onclick={() => onKeepReserve?.()}>Keep in reserve</button
+			>
+		{:else}
 		{#if noTarget}
 			<span class="scene-note" data-testid="augment-no-target">
 				No spirit can hold {pendingAugments.length === 1 ? 'this augment' : 'these augments'}.
@@ -166,6 +186,7 @@
 					? `Really forfeit ${pendingAugments.length}?`
 					: `Forfeit ${pendingAugments.length} unplaced`}</button
 		>
+		{/if}
 	</div>
 </div>
 
