@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { BASE_RUNES } from './baseRunes';
 import { gainBaseRune } from './effects/runeChoice';
-import { EMBERS_KIND, embersCard } from './guardians';
+import { EMBERS_KIND, PETRA_KIND, embersCard } from './guardians';
 import { applyGameCommand, createLobbyState } from './runtime';
 import type { AttackDie, GameActor, GameCommand, PlayCatalog, PublicGameState } from './types';
 
 // Guardian abilities (Michael, 7 December 2026): every player starts with 1 Basic attack die;
-// Embers discards runes at the reveal for damage; Myrtle starts with 8 Barrier; Petra deals 1 more
-// damage; Nox starts Corrupt and gains 4 VP for each player corrupted, nothing else for an attack.
+// Embers discards runes at the reveal for damage; Myrtle starts with 8 Barrier; Petra keeps a reserve of
+// Spirit Augments; Nox starts Corrupt and gains 4 VP for each player corrupted, nothing else for an attack.
 const HOST: GameActor = { memberId: 'm-host', displayName: 'Host', role: 'host', seatColor: null };
 const G2: GameActor = { memberId: 'm-g2', displayName: 'G2', role: 'player', seatColor: null };
 const G3: GameActor = { memberId: 'm-g3', displayName: 'G3', role: 'player', seatColor: null };
@@ -78,23 +78,86 @@ describe('the start of the game', () => {
 });
 
 describe('Petra', () => {
-	test('deals 1 more damage in a combat, also with no dice', () => {
+	const withAugment = () => {
 		let state = reveal(started('Petra', 'Taron', 'Myrtle'), (s) => {
 			const red = s.players.Red!;
-			red.statusLevel = 3;
-			red.statusToken = 'Fallen';
-			red.attackDice = [];
-			for (const seat of ['Blue', 'Orange'] as const) {
-				s.players[seat]!.maxBarrier = 10;
-				s.players[seat]!.barrier = 10;
-				s.players[seat]!.attackDice = [];
-			}
+			red.spirits = [
+				{ id: 's-0', name: 'Spirit 0', cost: 2, slotIndex: 1, classes: {}, origins: {}, isFaceDown: false },
+				{ id: 's-1', name: 'Spirit 1', cost: 2, slotIndex: 2, classes: {}, origins: {}, isFaceDown: false }
+			] as never;
+			red.spiritAugmentAttachments = [
+				{ runeId: 'aug-1', spiritId: 's-0', spiritSlotIndex: 1, name: 'Fighter Augment', className: 'Fighter' }
+			] as never;
 		});
-		expect(state.phase).toBe('encounter');
-		state = apply(state, RED, { type: 'initiatePvp' });
-		const side = state.combats.at(-1)!.sides.find((x) => x.seat === 'Red')!;
-		expect(side.damageDealt).toBe(1);
-		expect(state.players.Blue!.barrier).toBe(9);
+		expect(state.phase).toBe('location');
+		return state;
+	};
+	const card = (s: PublicGameState) => s.players.Red!.pendingDecisions.find((d) => d.kind === PETRA_KIND);
+	test('deals no extra damage (the +1 was replaced)', () => {
+		const state = reveal(started('Petra', 'Taron', 'Myrtle'), (s) => {
+			s.players.Red!.statusLevel = 3;
+			s.players.Red!.attackDice = [];
+			for (const seat of ['Blue', 'Orange'] as const) s.players[seat]!.attackDice = [];
+		});
+		const after = apply(state, RED, { type: 'initiatePvp' });
+		expect(after.combats.at(-1)!.sides.find((x) => x.seat === 'Red')!.damageDealt).toBe(0);
+	});
+	test('takes an augment off a spirit into the reserve, and may place it again with another class', () => {
+		let state = withAugment();
+		expect(card(state)!.options.map((o) => o.label)).toEqual([
+			'Take the Fighter augment off Spirit 0 into your reserve',
+			'No: leave my augments where they are'
+		]);
+		state = apply(state, RED, { type: 'resolveDecision', decisionId: card(state)!.id, optionId: card(state)!.options[0].id });
+		expect(state.players.Red!.spiritAugmentAttachments).toHaveLength(0);
+		expect(state.players.Red!.unplacedAugments).toEqual([{ runeId: 'aug-1', name: 'Spirit Augment' }]);
+		expect(card(state)).toBeUndefined(); // nothing left to take
+		state = apply(state, RED, {
+			type: 'placeAugmentOnSpirit',
+			augmentIndex: 0,
+			augmentRuneId: 'aug-1',
+			spiritSlotIndex: 2,
+			className: 'Cultivator'
+		});
+		expect(state.players.Red!.spiritAugmentAttachments!.map((a) => [a.spiritSlotIndex, a.className])).toEqual([[2, 'Cultivator']]);
+	});
+	test('the reserve stays from round to round, at most 4; other players lose unplaced augments', () => {
+		let state = withAugment();
+		state.players.Red!.unplacedAugments = Array.from({ length: 5 }, (_, i) => ({ runeId: `r-${i}`, name: 'Spirit Augment' }));
+		state.players.Blue!.unplacedAugments = [{ runeId: 'b-0', name: 'Spirit Augment' }];
+		expect(card(apply(state, RED, { type: 'dismissManualPrompt', id: 'none' }))).toBeDefined();
+		while (state.phase !== 'navigation') state = apply(state, RED, { type: 'forceAdvancePhase' });
+		expect(state.round).toBe(2);
+		expect(state.players.Red!.unplacedAugments).toHaveLength(4);
+		expect(state.players.Blue!.unplacedAugments).toHaveLength(0);
+	});
+	test('a full reserve gets no card', () => {
+		const state = reveal(started('Petra', 'Taron', 'Myrtle'), (s) => {
+			const red = s.players.Red!;
+			red.spirits = [{ id: 's-0', name: 'Spirit 0', cost: 2, slotIndex: 1, classes: {}, origins: {}, isFaceDown: false }] as never;
+			red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: 's-0', spiritSlotIndex: 1, name: 'Fighter Augment', className: 'Fighter' }] as never;
+			red.unplacedAugments = Array.from({ length: 4 }, (_, i) => ({ runeId: `r-${i}`, name: 'Spirit Augment' }));
+		});
+		expect(card(state)).toBeUndefined();
+	});
+	test('at the end of the game each reserve augment is 1 VP and can decide the winner', () => {
+		let state = withAugment();
+		state.players.Red!.unplacedAugments = Array.from({ length: 3 }, (_, i) => ({ runeId: `r-${i}`, name: 'Spirit Augment' }));
+		state.players.Red!.victoryPoints = 28;
+		state.players.Blue!.victoryPoints = 30;
+		for (let i = 0; i < 12 && state.status === 'active'; i += 1) state = apply(state, RED, { type: 'forceAdvancePhase' });
+		expect(state.status).toBe('finished');
+		expect(state.players.Red!.victoryPoints).toBe(31);
+		expect(state.players.Red!.petraReserveVp).toBe(3);
+		expect(state.winnerSeat).toBe('Red');
+	});
+	test('the reserve does not count toward the VP that ends the game', () => {
+		let state = withAugment();
+		state.players.Red!.unplacedAugments = Array.from({ length: 4 }, (_, i) => ({ runeId: `r-${i}`, name: 'Spirit Augment' }));
+		state.players.Red!.victoryPoints = 28;
+		while (state.phase !== 'navigation') state = apply(state, RED, { type: 'forceAdvancePhase' });
+		expect(state.status).toBe('active');
+		expect(state.players.Red!.victoryPoints).toBe(28);
 	});
 });
 

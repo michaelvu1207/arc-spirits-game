@@ -35,7 +35,8 @@ import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effec
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { embersCard, lapseEmbersCard, offerEmbersBurn } from './guardians';
+import { applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
+import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
@@ -80,7 +81,16 @@ export function seatHasResolutionWork(state: PublicGameState, seat: SeatColor): 
 	// resolution step (advancing would abandon/forfeit it).
 	if (player.pendingDraw || player.pendingReward) return true;
 	if ((player.pendingDrawQueue?.length ?? 0) > 0) return true;
-	if ((player.unplacedAugments?.length ?? 0) > 0) return true;
+	// Petra's reserve may stay unplaced: it holds her seat only in the Awakening step, and only
+	// while one of its augments has a spirit to go on.
+	if ((player.unplacedAugments?.length ?? 0) > 0) {
+		if (!isGuardian(player, PETRA)) return true;
+		if (
+			state.phase === 'awakening' &&
+			player.unplacedAugments!.some((a) => augmentPlacementEligibility(player, a).eligibleSpiritSlots.length > 0)
+		)
+			return true;
+	}
 	switch (state.phase) {
 		case 'benefits':
 			// The round's class grants must be claimed before Benefits can pass.
@@ -306,6 +316,8 @@ export function enterLocation(state: PublicGameState, catalog?: PlayCatalog): vo
 		if (!state.players[seat]?.navigationDestination) continue;
 		applyTrigger(state, seat, 'locationPhase', [], { catalog });
 	}
+	// Petra (guardian): may take Spirit Augments off her spirits into her reserve.
+	for (const seat of state.activeSeats) offerPetraTake(state, seat);
 }
 
 /**
@@ -624,12 +636,15 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 		p.vpHistory = [...(p.vpHistory ?? []), p.victoryPoints];
 		// Spirit Augments are a place-this-round benefit; any still unplaced at the round
 		// boundary are forfeited so the placement prompt never carries into the next round.
-		p.unplacedAugments = [];
+		// Petra keeps up to 4 of them: her reserve.
+		p.unplacedAugments = augmentsKeptAtRoundEnd(p);
 	}
 
 	const winner = findWinner(state, catalog);
 	if (winner) {
-		state.winnerSeat = winner;
+		// Petra's reserve is counted when the game ends, so it can change who is ahead.
+		applyGuardianFinalScoring(state);
+		state.winnerSeat = highestVpSeat(state) ?? winner;
 		state.status = 'finished';
 		return;
 	}
@@ -639,6 +654,7 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	// player with the most Victory Points wins (ties → seat order).
 	if (state.spiritWorldSaved) {
 		applyFinalScoring(state, catalog);
+		applyGuardianFinalScoring(state);
 		state.winnerSeat = highestVpSeat(state);
 		state.status = 'finished';
 		return;
@@ -647,6 +663,7 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	// End condition: once every player has Fallen (the deepest corruption), the game
 	// ends — the player with the most Victory Points wins (ties broken by seat order).
 	if (allPlayersFallen(state)) {
+		applyGuardianFinalScoring(state);
 		state.winnerSeat = highestVpSeat(state);
 		state.status = 'finished';
 		return;
@@ -659,6 +676,7 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	// and the vpHistory snapshot above have landed) before the winner is read. `>=` is defensive.
 	if (state.round >= MAX_ROUNDS) {
 		applyFinalScoring(state, catalog);
+		applyGuardianFinalScoring(state);
 		state.winnerSeat = highestVpSeat(state);
 		state.status = 'finished';
 		return;

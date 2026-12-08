@@ -34,7 +34,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP, offerPetraTake } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
@@ -2895,6 +2895,11 @@ function reduceCommand(
 				(entry) => entry.id !== command.decisionId
 			);
 			active.player.lastAction = { key: 'decision', label: decision.prompt, log };
+			// Petra took an augment: the card comes again while there is room and one to take.
+			if (active.player.petraTakeAgain) {
+				active.player.petraTakeAgain = false;
+				if (state.phase === 'location') offerPetraTake(state, active.seatColor);
+			}
 			// Embers answered in the Encounter step: a Good Embers player was only waiting for
 			// this card, and the attack at its location may now be resolved.
 			if (decision.kind === EMBERS_KIND && state.phase === 'encounter') {

@@ -6,7 +6,9 @@
  *  - Embers: "on the location reveal, you could discard a rune to gain 2 damage for this turn,
  *    up to 4 times."
  *  - "myrtle's ability should be to start with 8 barriers instead of 4."
- *  - "petra should always deal 1 more damage."
+ *  - Petra: "petra should be able to remove augments from spirits, and hold up to 4 in your
+ *    reserve." / "at the [end of the] game, each augment in reserve is worth 1 point". This
+ *    replaced "petra should always deal 1 more damage" the same day (his answer: replace).
  *  - "nox should start the game as Corrupted, but ignore player status VP conditions. instead,
  *    they gain 4 VP when they corrupt players."
  * A guardian that is not named here has no ability yet.
@@ -30,8 +32,11 @@ export const MYRTLE = 'Myrtle';
 export const MYRTLE_START_BARRIER = 8;
 
 export const PETRA = 'Petra';
-/** Damage Petra deals more in every combat. */
-export const PETRA_DAMAGE = 1;
+/** Spirit Augments Petra may keep off her spirits from round to round (her reserve). */
+export const PETRA_RESERVE = 4;
+/** VP at the end of the game for each Spirit Augment in Petra's reserve. */
+export const PETRA_RESERVE_VP = 1;
+export const PETRA_KIND = 'petraTakeAugment';
 
 export const NOX = 'Nox';
 /** Nox's status at the start of the game: Corrupt. */
@@ -150,13 +155,97 @@ export function resolveEmbersBurn(player: PrivatePlayerState, optionId: string, 
 
 /** The guardian's flat damage in a combat (added with the class effects of the combat). */
 export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): void {
-	if (isGuardian(player, PETRA)) {
-		player.combatDamageBonus += PETRA_DAMAGE;
-		log.push(`Petra: deal ${PETRA_DAMAGE} more damage.`);
-	}
 	const burn = isGuardian(player, EMBERS) ? (player.embersDamageThisRound ?? 0) : 0;
 	if (burn > 0) {
 		player.combatDamageBonus += burn;
 		log.push(`Embers: deal ${burn} more damage (runes discarded at the reveal).`);
 	}
+}
+
+// ── Petra: the Spirit Augment reserve ────────────────────────────────────────
+
+/** The placed Spirit Augments of a player (attachments that carry a class). */
+function placedAugments(player: PrivatePlayerState) {
+	return (player.spiritAugmentAttachments ?? []).filter((a) => a.classId || a.className);
+}
+const augmentKey = (a: { spiritSlotIndex: number; className?: string; name?: string }) =>
+	`${a.spiritSlotIndex}|${a.className ?? a.name ?? ''}`;
+
+/** Spirit Augments a player keeps when the round ends: Petra her reserve (up to 4), nobody else any. */
+export function augmentsKeptAtRoundEnd(player: PrivatePlayerState) {
+	return isGuardian(player, PETRA) ? (player.unplacedAugments ?? []).slice(0, PETRA_RESERVE) : [];
+}
+
+/**
+ * The Location step: Petra may take a Spirit Augment off one of her spirits into her reserve
+ * (while the reserve holds fewer than 4). One card lists her placed augments and "No"; after a
+ * take the card comes again. It ends unanswered at the Benefits step.
+ */
+export function offerPetraTake(state: PublicGameState, seat: SeatColor): void {
+	const player = state.players[seat];
+	if (!player || !isGuardian(player, PETRA)) return;
+	player.pendingDecisions = (player.pendingDecisions ?? []).filter((d) => d.kind !== PETRA_KIND);
+	if ((player.unplacedAugments?.length ?? 0) >= PETRA_RESERVE) return;
+	const seen = new Set<string>();
+	const options: { id: string; label: string }[] = [];
+	for (const a of placedAugments(player)) {
+		const key = augmentKey(a);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const spirit = player.spirits.find((sp) => sp.slotIndex === a.spiritSlotIndex);
+		options.push({
+			id: `take:${key}`,
+			label: `Take the ${a.className ?? 'Spirit'} augment off ${spirit?.name ?? `slot ${a.spiritSlotIndex}`} into your reserve`
+		});
+	}
+	if (options.length === 0) return;
+	player.pendingDecisions.push({
+		id: nextId(state.rng, 'dec'),
+		source: 'class',
+		kind: PETRA_KIND,
+		sourceLabel: 'Guardian: Petra',
+		prompt: `Petra: you may take a Spirit Augment off one of your spirits into your reserve (at most ${PETRA_RESERVE} there). A reserve augment can be placed again later, with a class you choose then; each one still in the reserve at the end of the game is worth ${PETRA_RESERVE_VP} VP.`,
+		options: [...options, { id: 'no', label: 'No: leave my augments where they are' }],
+		expiresAt: 'benefits',
+		expiryOptionId: 'no'
+	});
+}
+
+/** Answer of Petra's card: the augment leaves its spirit and goes to the reserve as a plain Spirit Augment. */
+export function resolvePetraTake(state: PublicGameState, seat: SeatColor, optionId: string, log: string[]): void {
+	const player = state.players[seat];
+	if (!player || !optionId.startsWith('take:')) return;
+	if ((player.unplacedAugments?.length ?? 0) >= PETRA_RESERVE) {
+		log.push(`Petra: the reserve already holds ${PETRA_RESERVE} Spirit Augments.`);
+		return;
+	}
+	const list = player.spiritAugmentAttachments ?? [];
+	const index = list.findIndex((a) => (a.classId || a.className) && `take:${augmentKey(a)}` === optionId);
+	if (index < 0) {
+		log.push('Petra: that augment is no longer there.');
+		return;
+	}
+	const [taken] = list.splice(index, 1);
+	(player.unplacedAugments ??= []).push({ runeId: taken.runeId, name: 'Spirit Augment' });
+	const spirit = player.spirits.find((sp) => sp.slotIndex === taken.spiritSlotIndex);
+	log.push(`Petra: took the ${taken.className ?? 'Spirit'} augment off ${spirit?.name ?? 'a spirit'} into the reserve (${player.unplacedAugments.length} of ${PETRA_RESERVE}).`);
+	// The card comes again while there is room and an augment to take; it is removed first by the
+	// caller (resolveDecision drops the answered card after this runs), so offer on the next tick.
+	player.petraTakeAgain = true;
+}
+
+/** The end of the game: 1 VP for each Spirit Augment in Petra's reserve. Returns the seats that scored. */
+export function applyGuardianFinalScoring(state: PublicGameState): SeatColor[] {
+	const scored: SeatColor[] = [];
+	for (const seat of state.activeSeats) {
+		const player = state.players[seat];
+		if (!player || !isGuardian(player, PETRA)) continue;
+		const vp = Math.min(PETRA_RESERVE, player.unplacedAugments?.length ?? 0) * PETRA_RESERVE_VP;
+		if (vp <= 0) continue;
+		player.victoryPoints += vp;
+		player.petraReserveVp = vp;
+		if (player.vpHistory?.length) player.vpHistory[player.vpHistory.length - 1] = player.victoryPoints;
+		scored.push(seat);
+	}
+	return scored;
 }

@@ -1099,6 +1099,10 @@ export interface PrivatePlayerState {
 	combatDamageBonus: number;
 	/** Embers (guardian): damage dealt more in every combat this round, from runes discarded at the reveal. */
 	embersDamageThisRound?: number;
+	/** Petra (guardian): the take-an-augment card is offered again after the one just answered. */
+	petraTakeAgain?: boolean;
+	/** Petra (guardian): VP scored at the end of the game for the Spirit Augments in her reserve. */
+	petraReserveVp?: number;
 	/** The attack value rolled for the current fight (dice + flat bonus, × multiplier). */
 	combatValueThisFight?: number;
 	/** Spellblade priority for the current combat; reset with other combat flags. */

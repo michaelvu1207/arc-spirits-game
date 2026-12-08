@@ -26,7 +26,7 @@ import {
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
 import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, MYRTLE_START_BARRIER, NOX_CORRUPT_VP, PETRA_DAMAGE, STARTING_BASIC_DICE } from '../guardians';
+import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, MYRTLE_START_BARRIER, NOX_CORRUPT_VP, PETRA_RESERVE, PETRA_RESERVE_VP, STARTING_BASIC_DICE } from '../guardians';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
 import { listedName } from '../classNames';
@@ -108,7 +108,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'## Guardian abilities (your guardian is your player mat; a guardian not listed has no ability)',
 		`- Embers: at the reveal of the destinations (before any attack or action), Embers gets a card: discard up to ${EMBERS_MAX_RUNES} runes; for each, Embers deals ${EMBERS_DAMAGE_PER_RUNE} more damage in every combat of this round (monsters and players). Runes only, not relics. The card must be answered before any other action that round.`,
 		`- Myrtle: starts with Barrier ${MYRTLE_START_BARRIER}/${MYRTLE_START_BARRIER} (Max Barrier ${MYRTLE_START_BARRIER}) instead of 4/4.`,
-		`- Petra: deals ${PETRA_DAMAGE} more damage in every combat.`,
+		`- Petra: keeps Spirit Augments she has not placed from round to round, up to ${PETRA_RESERVE} (her reserve; everyone else loses unplaced augments at the end of the round). In each Location step a card lets Petra take augments off her spirits into the reserve; a reserve augment can be placed again on any of her spirits, with a class chosen then. At the end of the game each augment still in the reserve is worth ${PETRA_RESERVE_VP} VP (it does not count toward the VP needed to end the game).`,
 		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1). Nox gets no VP for making an attack and no extra VP per corrupted player; instead Nox gains ${NOX_CORRUPT_VP} VP for each player corrupted in an attack Nox made. Everything else about status applies to Nox as to any player.`,
 		'',
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
@@ -135,7 +135,7 @@ function coreRules(catalog: PlayCatalog): string {
 		)
 			.map(([origin, r]) => `${origin}: ${RELIC_TOOLS[r.relicId]?.name ?? 'relic'}`)
 			.join(', ')}). ${Object.keys(RUNE_ONLY_ORIGINS).join(' and ')} have a rune and no relic: ${Object.values(RUNE_ONLY_ORIGINS)[0].runeAt}+ spirits → 1 rune of that origin (a Sun Rune or Moon Rune is a basic rune: it pays any "Any Rune" cost; it is never a choice of an "Any basic rune" gain). Other origins give nothing. Cultivate also fires On Cultivate class effects and does nothing else: it never adds spirits; only summoning raises an origin count.`,
-		'- A Spirit Augment adds one class trait to a spirit (you choose the class when you place it; 1 augment per spirit). Augments not placed by the end of the round are lost.',
+		'- A Spirit Augment adds one class trait to a spirit (you choose the class when you place it; 1 augment per spirit). Augments not placed by the end of the round are lost (except the reserve of Petra).',
 		`- Full board: when all ${MAX_SPIRITS} of your slots hold spirits, a summon may replace one of your spirits (your choice). The replaced spirit is discarded: it goes back to its bag, its augment is lost and its discard effects fire.`,
 		''
 	].join('\n');
