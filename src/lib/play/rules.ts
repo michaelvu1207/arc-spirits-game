@@ -62,6 +62,8 @@ export const DIFFICULTY_3_RESTORE = 5;
  * Damage a Difficulty 3 monster does not take from a player at Pure, Tainted, Corrupt and Fallen, in each fight
  * (Michael, 2026-12-05: "i think a corrupt player should do 2 less damage, and a fallen player should deal 5 less
  * damage"). It replaced the rule that a Fallen player could not fight a Difficulty 3 monster while a Good player was left.
+ * 7 December 2026: "For class 3 monsters, the damage reduction should be removed if all players are evil": while every
+ * player is Corrupt or Fallen, nobody's damage is reduced (MonsterFightContext.allEvil).
  */
 export const DIFFICULTY_3_STATUS_REDUCTION: readonly [number, number, number, number] = [0, 0, 2, 5];
 
@@ -76,10 +78,62 @@ export const DIFFICULTY_3_STATUS_REDUCTION: readonly [number, number, number, nu
  */
 export function difficulty3DamageReduction(
 	statusLevel: number | undefined,
-	card: { statusDamageReduction?: boolean; fallenCannotFight?: boolean } | null | undefined
+	card: { statusDamageReduction?: boolean; fallenCannotFight?: boolean; enragedAfterKills?: number } | null | undefined,
+	fight?: MonsterFightContext
 ): number {
-	if (!card?.statusDamageReduction && !card?.fallenCannotFight) return 0;
-	return DIFFICULTY_3_STATUS_REDUCTION[Math.min(3, Math.max(0, statusLevel ?? 0))];
+	const enraged = difficulty2Enraged(card, fight) ? DIFFICULTY_2_ENRAGED_REDUCTION : 0;
+	if (!card?.statusDamageReduction && !card?.fallenCannotFight) return enraged;
+	// No reduction while every player is Evil (Michael, 2026-12-07).
+	if (fight?.allEvil) return enraged;
+	return enraged + DIFFICULTY_3_STATUS_REDUCTION[Math.min(3, Math.max(0, statusLevel ?? 0))];
+}
+
+/**
+ * What a monster fight depends on besides the card and the fighter's status ({@link monsterFightContext}):
+ * whether every player is Evil, and how many Difficulty 2 deck cards the fighter has defeated.
+ */
+export interface MonsterFightContext {
+	allEvil?: boolean;
+	difficulty2Kills?: number;
+}
+
+/**
+ * The ability of a Difficulty 2 card (Michael, 2026-12-07: "for class 2 monsters, there should be a
+ * speical ability on them. if you have killed 2 or more class 2 monsters, this monster gains +4 DMG and
+ * reduces incoming damage by 4"). It is on against a player who has defeated that many Difficulty 2 deck
+ * cards before this fight (the permanent monster does not count and does not have it). The card carries
+ * the number (`MonsterState.enragedAfterKills`), so a card from an older saved game plays as before.
+ */
+export const DIFFICULTY_2_ENRAGED_KILLS = 2;
+export const DIFFICULTY_2_ENRAGED_DAMAGE = 4;
+export const DIFFICULTY_2_ENRAGED_REDUCTION = 4;
+export function difficulty2Enraged(
+	card: { enragedAfterKills?: number } | null | undefined,
+	fight: MonsterFightContext | undefined
+): boolean {
+	return !!card?.enragedAfterKills && (fight?.difficulty2Kills ?? 0) >= card.enragedAfterKills;
+}
+/** Damage `card` deals to this fighter: the printed damage, plus the Difficulty 2 ability when it is on. */
+export function monsterDamageAgainst(
+	card: { damage: number; enragedAfterKills?: number },
+	fight: MonsterFightContext | undefined
+): number {
+	return card.damage + (difficulty2Enraged(card, fight) ? DIFFICULTY_2_ENRAGED_DAMAGE : 0);
+}
+
+/** The fight context of `seat` now. Evil is Corrupt or Fallen (status 2 or 3). */
+export function monsterFightContext(
+	state: {
+		activeSeats?: readonly SeatColor[];
+		players: Partial<Record<SeatColor, { statusLevel?: number; difficulty2Kills?: number } | undefined>>;
+	},
+	seat: SeatColor | null | undefined
+): MonsterFightContext {
+	const seats = state.activeSeats ?? [];
+	return {
+		allEvil: seats.length > 0 && seats.every((s) => (state.players[s]?.statusLevel ?? 0) >= 2),
+		difficulty2Kills: (seat && state.players[seat]?.difficulty2Kills) || 0
+	};
 }
 
 /** Barrier a monster card of `difficulty` restores after a fight it survives (0: none). */
@@ -102,15 +156,29 @@ export const MONSTER_HAND_LIMIT = 1;
 /**
  * The permanent monster (the Abyss Lurker) is ONE card (Michael, 2026-11-28: "the lurker should be
  * 1 monster card that once taken by one player, its gone from the pool. then one the player kills
- * it, it can go back"). The seat that holds it now, or null when it is in the pool. It is back in
- * the pool as soon as it leaves that hand: defeated, or given up for a drawn card.
+ * it, it can go back"). With four players there are two such cards (permanentMonsterCopies).
+ * Returns a seat that holds one when EVERY copy is held (nobody can take one now), or null while a
+ * copy is in the pool. A copy is back in the pool as soon as it leaves a hand: defeated, or given
+ * up for a drawn card.
  */
-export function permanentMonsterHolder(state: {
+export function permanentMonsterHolder(state: PermanentHolders): SeatColor | null {
+	const holders = permanentMonsterHolders(state);
+	return holders.length >= permanentMonsterCopies(state.activeSeats?.length ?? 0) ? holders[0] : null;
+}
+
+type PermanentHolders = {
 	activeSeats?: readonly SeatColor[];
 	players: Partial<Record<SeatColor, { monsterHand?: { permanent?: boolean }[] } | undefined>>;
-}): SeatColor | null {
-	for (const seat of state.activeSeats ?? []) {
-		if (state.players[seat]?.monsterHand?.some((card) => card.permanent === true)) return seat;
-	}
-	return null;
+};
+
+/**
+ * Copies of the permanent monster in the game (Michael, 2026-12-07: "in 4 player games, can you
+ * have two abyss lurkers?"): two with four players, one with fewer. A player holds at most one
+ * (the hand holds one card), so with four players two of them can hold a Lurker at once.
+ */
+export const permanentMonsterCopies = (players: number): number => (players >= 4 ? 2 : 1);
+
+/** Every seat that holds a copy of the permanent monster now, in seat order. */
+export function permanentMonsterHolders(state: PermanentHolders): SeatColor[] {
+	return (state.activeSeats ?? []).filter((seat) => state.players[seat]?.monsterHand?.some((card) => card.permanent === true));
 }

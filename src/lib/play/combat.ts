@@ -34,6 +34,11 @@ import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
 import {
 	difficulty3DamageReduction,
+	difficulty2Enraged,
+	monsterDamageAgainst,
+	monsterFightContext,
+	DIFFICULTY_2_ENRAGED_DAMAGE,
+	DIFFICULTY_2_ENRAGED_REDUCTION,
 	INITIATIVE_DIE_SIDES,
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
@@ -819,7 +824,12 @@ export function fightMonster(
 	// difficulty3DamageReduction), at the status the player has at the start of the fight: a player whom this
 	// fight corrupts keeps the reduction they started it with.
 	const startStatus = Math.min(3, Math.max(0, player.statusLevel ?? 0));
-	const statusReduction = difficulty3DamageReduction(startStatus, monster);
+	// Both are fixed at the start of the fight: whether every player is Evil (then no status reduction), and the
+	// Difficulty 2 cards this player has defeated before it (2 or more: a Difficulty 2 card deals 4 more and takes 4 less).
+	const fight = monsterFightContext(state, seat);
+	const enraged = difficulty2Enraged(monster, fight);
+	const statusReduction = difficulty3DamageReduction(startStatus, monster, fight);
+	const monsterHit = monsterDamageAgainst(monster, fight);
 
 	const log: string[] = [];
 	/** The player's attack on the card after the status reduction (never below 0), with a log line when it applies. */
@@ -827,7 +837,9 @@ export function fightMonster(
 		if (statusReduction <= 0) return damage;
 		const after = Math.max(0, damage - statusReduction);
 		log.push(
-			`${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`
+			enraged
+				? `${monster.name}: you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters — you deal ${DIFFICULTY_2_ENRAGED_REDUCTION} less damage to it (${damage} becomes ${after}).`
+				: `${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`
 		);
 		return after;
 	};
@@ -891,12 +903,14 @@ export function fightMonster(
 	const monsterAttacks = (): void => {
 		const hit = takeDamage(
 			player,
-			monster.damage,
+			monsterHit,
 			{ state, seat, catalog, opponentInitiative: MONSTER_INITIATIVE, vsMonster: true },
 			log
 		);
 		({ corrupted, barrierLost, discarded, deflected } = hit);
-		log.push(`${monster.name} attacks for ${monster.damage} (${barrierLost} barrier lost).`);
+		log.push(
+			`${monster.name} attacks for ${monsterHit}${enraged ? ` (${monster.damage} + ${DIFFICULTY_2_ENRAGED_DAMAGE}: you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters)` : ''} (${barrierLost} barrier lost).`
+		);
 		if (deflected > 0) log.push(`Deflected ${deflected} damage back at ${monster.name}.`);
 		if (corrupted) log.push(`You were corrupted — status is now ${player.statusToken}.`);
 		if (discarded > 0) log.push(`Discarded ${discarded} spirit(s) to meet the new limit.`);
@@ -951,6 +965,8 @@ export function fightMonster(
 	const vpGained = 0; // VP now comes from the reward selection, not a flat kill bonus.
 	if (killed) {
 		log.push(`${monster.name} defeated! Claim your rewards.`);
+		// Counted for the Difficulty 2 ability (deck cards only, not the permanent monster).
+		if (monster.difficulty === 2 && !monster.permanent) player.difficulty2Kills = (player.difficulty2Kills ?? 0) + 1;
 	}
 	applyTrigger(state, seat, 'onMonsterKill', log, {
 		catalog,
@@ -983,7 +999,7 @@ export function fightMonster(
 	afterNavigationPowerCombat(state, seat, killed, false);
 	return {
 		playerDamage,
-		monsterDamage: monster.damage,
+		monsterDamage: monsterHit,
 		barrierLost,
 		corrupted,
 		killed,

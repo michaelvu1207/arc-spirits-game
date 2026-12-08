@@ -168,6 +168,7 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		const state = at('Forest Region', { statusLevel: 3, hand: [d3], classes: { Beast: 9 } });
 		state.players.Red!.attackDice = []; // exactly 9 damage (Beast 9)
 		state.players.Blue = { ...structuredClone(state.players.Red!), playerColor: 'Blue', statusLevel: 0, navigationDestination: 'Water Region' };
+		state.activeSeats = ['Red', 'Blue']; // a Good player is in the game: the reduction is on
 		expect(legal(state, FIGHT)).toBe(true);
 		expect(computeLocationInteractions(state, state.players.Red!, catalog)[1].affordable).toBe(true);
 		const after = run(state, FIGHT);
@@ -177,6 +178,37 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		const pure = at('Forest Region', { hand: [card({ difficulty: 3, statusDamageReduction: true, hp: 40, maxHp: 40 })], classes: { Beast: 9 } });
 		pure.players.Red!.attackDice = [];
 		expect(run(pure, FIGHT).players.Red!.monsterHand![0].hp).toBe(31);
+	});
+
+	test('every player Evil: a Fallen player deals full damage to a Difficulty 3 card (Michael, 2026-12-07)', () => {
+		const state = at('Forest Region', { statusLevel: 3, hand: [card({ difficulty: 3, statusDamageReduction: true, hp: 40, maxHp: 40 })], classes: { Beast: 9 } });
+		state.players.Red!.attackDice = [];
+		state.players.Blue = { ...structuredClone(state.players.Red!), playerColor: 'Blue', statusLevel: 2, navigationDestination: 'Water Region' };
+		state.activeSeats = ['Red', 'Blue'];
+		expect(run(state, FIGHT).players.Red!.monsterHand![0].hp).toBe(31);
+	});
+
+	test('a Difficulty 2 card deals 4 more and takes 4 less from a player with 2 Difficulty 2 kills (Michael, 2026-12-07)', () => {
+		const d2 = () => card({ difficulty: 2, enragedAfterKills: 2, hp: 40, maxHp: 40, damage: 1 });
+		const fight = (kills: number) => {
+			const state = at('Forest Region', { hand: [d2()], classes: { Beast: 9 } });
+			state.players.Red!.attackDice = [];
+			state.players.Red!.difficulty2Kills = kills;
+			state.players.Red!.barrier = 20; // enough for either hit, so the player always strikes back
+			state.players.Red!.maxBarrier = 20;
+			const before = state.players.Red!.barrier;
+			const after = run(state, FIGHT);
+			return { hp: after.players.Red!.monsterHand![0].hp, lost: before - after.players.Red!.barrier };
+		};
+		const plain = fight(1);
+		const enraged = fight(2);
+		expect(plain.hp).toBe(31); // the full 9
+		expect(enraged.hp).toBe(35); // 9 becomes 5
+		expect(enraged.lost - plain.lost).toBe(4); // it hits for 4 more
+		// The kill that makes it two is counted.
+		const state = at('Forest Region', { hand: [card({ difficulty: 2, enragedAfterKills: 2, hp: 1, maxHp: 1 })], classes: { Beast: 9 } });
+		state.players.Red!.difficulty2Kills = 1;
+		expect(run(state, FIGHT).players.Red!.difficulty2Kills).toBe(2);
 	});
 
 	test('Rest and the Monster Fight are separate actions of the same visit, in either order', () => {

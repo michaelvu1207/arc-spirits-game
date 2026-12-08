@@ -13,7 +13,7 @@ import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { isGuardian, NOX, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
-import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
+import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_REDUCTION } from '../rules';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 
@@ -138,7 +138,7 @@ export function monsterLine(card: MonsterState): string {
 	const rewards = buildMonsterRewards(card.rewardTrack)
 		.map((r) => r.label)
 		.join(', ');
-	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less` : ''}; rewards: ${rewards || 'none'}]`;
+	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less (not while every player is Evil)` : ''}${card.enragedAfterKills ? `; ability: against a player who has defeated ${card.enragedAfterKills} or more Difficulty 2 monsters it deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes ${DIFFICULTY_2_ENRAGED_REDUCTION} less` : ''}; rewards: ${rewards || 'none'}]`;
 }
 
 function spiritBySlot(me: SeatPlayer | undefined, slot: number): PlaySpirit | undefined {
@@ -328,7 +328,7 @@ export function labelFor(
 		case 'drawMonsterCards': {
 			if (cmd.permanent) {
 				const card = state.permanentMonster;
-				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (one card: nobody else can take it until you defeat it; this is your draw of this visit)`;
+				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (four players: two such cards, otherwise one; a card you hold is not free for the others until you defeat it; this is your draw of this visit)`;
 			}
 			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);
 			const band = deck

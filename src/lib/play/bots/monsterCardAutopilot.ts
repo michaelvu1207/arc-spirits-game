@@ -20,7 +20,7 @@ import { applyGameCommand, monsterCardFromCatalog } from '../runtime';
 import { monsterBarrierLeft } from '../combat';
 import { canApply } from '../legality';
 import { buildMonsterRewards } from '../monsterRewards';
-import { difficulty3DamageReduction, MONSTER_HAND_LIMIT } from '../rules';
+import { difficulty3DamageReduction, monsterFightContext, MONSTER_HAND_LIMIT } from '../rules';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import type { GameCommand, MonsterState, PlayCatalog, PublicGameState, RuntimeBagEntry, SeatColor } from '../types';
 
@@ -81,7 +81,7 @@ export function scoreCard(
 	return {
 		killProbability: computeKillProbability(state, seat, catalog, { monster: card }),
 		// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: as if it had that much more Barrier.
-		effectiveHp: monsterBarrierLeft(card) + difficulty3DamageReduction(state.players[seat]?.statusLevel, card),
+		effectiveHp: monsterBarrierLeft(card) + difficulty3DamageReduction(state.players[seat]?.statusLevel, card, monsterFightContext(state, seat)),
 		vp: claimableVp(card)
 	};
 }

@@ -641,9 +641,9 @@
 						decks={room.monsterDecks ?? []}
 						permanent={room.permanentMonster ?? null}
 						permanentHeldBy={room.permanentMonsterHeldBy
-							? room.permanentMonsterHeldBy === mySeat
+							? (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).includes(mySeat as never)
 								? 'your'
-								: (room.seats[room.permanentMonsterHeldBy]?.displayName ?? room.permanentMonsterHeldBy)
+								: (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).map((seat) => room.seats[seat]?.displayName ?? seat).join(' and ')
 							: null}
 						drawUsed={abyss ? abyss.drawsLeft <= 0 : myPlayer?.monsterDrawRound === room.round}
 						battle={abyssBattle}

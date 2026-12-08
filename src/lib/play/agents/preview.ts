@@ -45,7 +45,7 @@ import {
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
 import { interactionSummary, itemName } from './labels';
-import { difficulty3DamageReduction, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { difficulty2Enraged, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, monsterFightContext, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
 
@@ -281,8 +281,10 @@ function fightRowLine(
 // ── Monster facts ───────────────────────────────────────────────────────────
 
 /** A note on a Difficulty 3 card that takes less damage from the seat at its status (the trial fights already count it). */
-function reductionNote(player: { statusLevel?: number } | null | undefined, card: MonsterState): string {
-	const n = difficulty3DamageReduction(player?.statusLevel, card);
+function reductionNote(state: PublicGameState, seat: SeatColor, card: MonsterState): string {
+	const fight = monsterFightContext(state, seat);
+	const n = difficulty3DamageReduction(state.players[seat]?.statusLevel, card, fight);
+	if (difficulty2Enraged(card, fight)) return ` (its ability is on against you: it hits for ${card.damage + DIFFICULTY_2_ENRAGED_DAMAGE} and you deal ${n} less damage to it; counted in these fights)`;
 	return n > 0 ? ` (at your status you deal ${n} less damage to it; counted in these fights)` : '';
 }
 
@@ -349,7 +351,7 @@ export function monsterFactLines(
 		);
 		if (!without) return;
 		lines.push(
-			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}${reductionNote(base.players[seat], card)}`
+			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}${reductionNote(base, seat, card)}`
 		);
 		if (opts.heldPowers) {
 			for (const power of new Set(me.powerInventory ?? [])) {
@@ -490,7 +492,7 @@ function revealFactLines(state: PublicGameState, seat: SeatColor, catalog: PlayC
 		);
 		return stats
 			? [
-					`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${stats.text}${reductionNote(me, card)}`
+					`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${stats.text}${reductionNote(state, seat, card)}`
 				]
 			: [];
 	});

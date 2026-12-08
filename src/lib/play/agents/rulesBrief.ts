@@ -47,6 +47,9 @@ import {
 	INITIATIVE_DIE_SIDES,
 	MONSTER_HAND_LIMIT,
 	difficulty3Restore,
+	DIFFICULTY_2_ENRAGED_DAMAGE,
+	DIFFICULTY_2_ENRAGED_KILLS,
+	DIFFICULTY_2_ENRAGED_REDUCTION,
 	initiativeHits,
 	restBarrier,
 	SACRIFICE_MAX,
@@ -123,7 +126,8 @@ function coreRules(catalog: PlayCatalog): string {
 		...(difficulty3Restore(3) > 0
 			? [`- DIFFICULTY 3 ABILITY: every Difficulty 3 monster restores ${difficulty3Restore(3)} Barrier after a fight it survives (never above its full Barrier). Only the damage beyond ${difficulty3Restore(3)} stays on the card, so a fight that deals ${difficulty3Restore(3)} or less makes no progress, and chipping a Difficulty 3 card down over several fights costs far more hits than its Barrier suggests. Difficulty 1 and 2 cards and the permanent monster have no such ability: all damage stays on them.`]
 			: []),
-		'- DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. The permanent monster and Difficulty 1 and 2 cards take full damage from everyone.',
+		'- DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. The permanent monster and Difficulty 1 cards take full damage from everyone.',
+		`- DIFFICULTY 2 ABILITY: once you have defeated ${DIFFICULTY_2_ENRAGED_KILLS} or more Difficulty 2 monsters, every Difficulty 2 monster you fight deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage to you and takes ${DIFFICULTY_2_ENRAGED_REDUCTION} less damage from you in each fight (your count at the start of the fight; never below 0). Your first ${DIFFICULTY_2_ENRAGED_KILLS} Difficulty 2 kills are at the printed numbers. The permanent monster does not count and has no such ability.`,
 		'- DRAWING ORDER: the monster decks are shared, so the players at the Arcane Abyss draw from them one after the other: the player with the FEWEST Victory Points at the start of the round first (equal points: table order, starting one seat later each round). You wait until every player ahead of you has drawn or has ended their Location turn. Fights are not ordered: you may fight cards you already hold at any time.' + ((catalog.monsters ?? []).some((m) => m.permanent) ? ' Taking the permanent monster needs no turn, but it is one card: while a player holds it, nobody else can take it.' : ''),
 		'- Fighting: choose a card from your hand. A monster has 1 initiative. You roll your initiative dice (one, more with Ash Paladin awakened) and each die that hits is 1 initiative. With MORE initiative than the monster (2 or more) you attack first, and a monster you defeat with that attack does not attack you at all. With the SAME (1) you and the monster attack at the same time: your damage lands even when its hit corrupts you. With NONE the monster attacks first, and if that hit corrupts you, you cannot attack back in this fight. So when a monster\'s hit (after reductions) is at least your current Barrier, your damage only counts when you have at least 1 initiative. Your damage lowers the card\'s Barrier; that damage stays on the card between fights. At Barrier 0 the card is defeated and you claim EVERY reward on it. Each fight uses a battle action: you have 1 each round (with Hero Ironmane awake you may take one more in place of your monster draw of the visit).' + plainsFightText(catalog),
 		'',
@@ -189,7 +193,7 @@ function cardText(catalog: PlayCatalog): string {
 			0
 		);
 		lines.push(
-			`- Permanent monster "${permanent.name}": Barrier ${permanent.barrier}, damage ${permanent.damage}, ${rewards.length > 1 ? `each kill gives ONE of these, your choice: ${rewards.map((o) => o.label).join(' OR ')}` : `${vp} VP per kill plus its other rewards`}. It is in no deck and it is ONE card: instead of drawing from a deck you may take it into your hand when no player holds it and your hand is empty (that is your draw of the visit), then fight it like any card. While a player holds it, nobody else can take it; it is available again when that player defeats it (or gives it up for a drawn card). Because it always comes back, empty decks do not end the game.`
+			`- Permanent monster "${permanent.name}": Barrier ${permanent.barrier}, damage ${permanent.damage}, ${rewards.length > 1 ? `each kill gives ONE of these, your choice: ${rewards.map((o) => o.label).join(' OR ')}` : `${vp} VP per kill plus its other rewards`}. It is in no deck. There is ONE such card, and TWO in a game of four players: instead of drawing from a deck you may take one into your hand when one is free and your hand is empty (that is your draw of the visit), then fight it like any card. A player holds at most one. While every such card is in a hand, nobody else can take one; a card is available again when its holder defeats it (or gives it up for a drawn card). Because it always comes back, empty decks do not end the game.`
 		);
 	}
 

@@ -18,6 +18,8 @@ import {
 	difficulty3Restore,
 	MONSTER_HAND_LIMIT,
 	permanentMonsterHolder,
+	DIFFICULTY_2_ENRAGED_KILLS,
+	permanentMonsterHolders,
 	pvpAllowedAt,
 	SACRIFICE_MAX
 } from './rules';
@@ -1299,7 +1301,9 @@ export function monsterCardFromCatalog(
 		// The ability of a Difficulty 3 card that is not the permanent monster: Barrier restored after a fight it survives.
 		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {}),
 		// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen player (rules.ts difficulty3DamageReduction); not the permanent monster.
-		...(!monster.permanent && difficulty === 3 ? { statusDamageReduction: true as const } : {})
+		...(!monster.permanent && difficulty === 3 ? { statusDamageReduction: true as const } : {}),
+		// A Difficulty 2 card is stronger against a player who has defeated 2 Difficulty 2 cards (rules.ts difficulty2Enraged).
+		...(!monster.permanent && difficulty === 2 ? { enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS } : {})
 	};
 }
 
@@ -3415,7 +3419,12 @@ function reduceCommand(
 				const permanent = permanentMonsterOf(catalog);
 				if (!permanent) return failure('no_permanent_monster', 'This game has no permanent monster.');
 				const holder = permanentMonsterHolder(state);
-				if (holder) return failure('permanent_monster_taken', `${permanent.name} is in ${holder}'s hand. It comes back when ${holder} defeats it.`);
+				if (holder) {
+					const all = permanentMonsterHolders(state);
+					return failure('permanent_monster_taken', all.length > 1
+						? `Every ${permanent.name} is in a hand (${all.join(', ')}). One comes back when its holder defeats it.`
+						: `${permanent.name} is in ${holder}'s hand. It comes back when ${holder} defeats it.`);
+				}
 				active.player.monsterHand ??= [];
 				active.player.monsterHand.push(monsterCardFromCatalog(permanent, catalog));
 				state.permanentMonster ??= monsterCardFromCatalog(permanent, catalog);
@@ -3914,6 +3923,7 @@ export function buildSessionProjection(
 		})),
 		...(state.permanentMonster ? { permanentMonster: structuredClone(state.permanentMonster) } : {}),
 		...(permanentMonsterHolder(state) ? { permanentMonsterHeldBy: permanentMonsterHolder(state)! } : {}),
+		...(permanentMonsterHolders(state).length ? { permanentMonsterHolders: permanentMonsterHolders(state) } : {}),
 		combats: structuredClone(state.combats),
 		winnerSeat: state.winnerSeat,
 		...(startGate

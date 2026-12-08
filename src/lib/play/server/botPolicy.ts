@@ -15,7 +15,7 @@ import { getPowerAutoCommand } from '../navigationPowerProgress';
 
 import { applyGameCommand, applyDeadlineAdvance } from '../runtime';
 import { canApply } from '../legality';
-import { difficulty3DamageReduction } from '../rules';
+import { difficulty3DamageReduction, monsterDamageAgainst, monsterFightContext } from '../rules';
 import { createRng, nextInt, type RngState } from '../rng';
 import { getLocationConfig } from '../locations';
 import { ownerAugmentCapacity } from '../augments';
@@ -1276,7 +1276,9 @@ function killProbabilityAfterTrigger(
 	// still exceeds current barrier, the player corrupts and normally cannot counter ⇒ kill
 	// is impossible. (skipTakeDamage from a Guardian dodges the hit entirely.)
 	const mitigation = (player.damageReduction ?? 0) + (player.deflect ?? 0);
-	const incoming = Math.max(0, monster.damage - mitigation);
+	// The Difficulty 2 ability and the all-Evil rule (rules.ts MonsterFightContext).
+	const fight = { ...monsterFightContext(sim, null), difficulty2Kills: player.difficulty2Kills ?? 0 };
+	const incoming = Math.max(0, monsterDamageAgainst(monster, fight) - mitigation);
 	// Deflected damage is dealt BACK to the monster (rules 2026-07-03) and counts toward
 	// the kill, so the roll only has to cover the remainder. A Guardian dodge
 	// (skipTakeDamage) means no hit landed — nothing to deflect.
@@ -1287,7 +1289,7 @@ function killProbabilityAfterTrigger(
 	const hpTarget = Math.max(0, monsterBarrierLeft(monster) - deflected);
 	// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen one (status at the
 	// start of the fight): the roll has to cover that too. Deflected damage is not reduced.
-	const reduction = difficulty3DamageReduction(player.statusLevel, monster);
+	const reduction = difficulty3DamageReduction(player.statusLevel, monster, fight);
 	if (!player.skipTakeDamage && hpTarget === 0) return 1; // deflection alone finishes it
 	if (!player.skipTakeDamage && incoming >= player.barrier) {
 		// Would corrupt at the CURRENT barrier. If a FULL barrier (maxBarrier) WOULD survive this hit,
@@ -1332,7 +1334,7 @@ export function firepowerKillProbability(
 	for (const monster of targets)
 		best = Math.max(
 			best,
-			firepowerFromClone(sim, player, monsterBarrierLeft(monster), catalog, difficulty3DamageReduction(player.statusLevel, monster))
+			firepowerFromClone(sim, player, monsterBarrierLeft(monster), catalog, difficulty3DamageReduction(player.statusLevel, monster, monsterFightContext(sim, seat)))
 		);
 	return best;
 }
@@ -2012,7 +2014,7 @@ export function planMediumPhaseActions(
 			// Against a Difficulty 3 card a Corrupt or Fallen player deals less (rules.ts difficulty3DamageReduction).
 			const exp =
 				player != null && monster != null
-					? expectedAttack(working, seat, catalog) - difficulty3DamageReduction(player.statusLevel, monster)
+					? expectedAttack(working, seat, catalog) - difficulty3DamageReduction(player.statusLevel, monster, monsterFightContext(working, seat))
 					: 0;
 			const canRaise = player != null && canStillRaiseDamage(player, profile);
 			// At a boss rung, only keep BUILDING damage while we're FAR from a kill (expected attack

@@ -624,6 +624,9 @@ export interface MonsterState {
 	 *  `difficulty3DamageReduction`). Written only on Difficulty 3 cards (not the permanent monster); a card without it
 	 *  takes full damage from everyone. */
 	statusDamageReduction?: true;
+	/** The ability of a Difficulty 2 deck card: against a player who has defeated this many Difficulty 2
+	 *  deck cards it deals 4 more damage and takes 4 less (rules.ts difficulty2Enraged). */
+	enragedAfterKills?: number;
 	/** @deprecated The former Difficulty 3 mark (5 December 2026: a Fallen player could not fight the card). No longer
 	 *  written; a card from a saved game that has it is fought at every status and takes the status reduction. */
 	fallenCannotFight?: true;
@@ -1012,6 +1015,8 @@ export interface PrivatePlayerState {
 	pendingMonsterDraw?: MonsterDrawState | null;
 	/** Round of this player's last monster-deck draw. */
 	monsterDrawRound?: number;
+	/** Difficulty 2 deck cards this player has defeated (the Difficulty 2 ability reads it; rules.ts difficulty2Enraged). */
+	difficulty2Kills?: number;
 	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];
@@ -1410,6 +1415,9 @@ export interface SpectatorProjection {
 	/** The seat that holds the permanent monster now: it is one card, so nobody else can take it
 	 *  until that player defeats it or gives it up (absent while it is in the pool). */
 	permanentMonsterHeldBy?: SeatColor;
+	/** Every seat that holds a copy of the permanent monster now (four players: two copies). When
+	 *  `permanentMonsterHeldBy` is absent, a copy is still in the pool. */
+	permanentMonsterHolders?: SeatColor[];
 	combats: CombatState[];
 	winnerSeat: SeatColor | null;
 	/**

@@ -284,7 +284,8 @@ describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (M
 		expect(monsterCardFromCatalog(m(2), frozen).restoreAfterCombat).toBeUndefined();
 		expect(monsterCardFromCatalog(m(3, true), frozen).restoreAfterCombat).toBeUndefined();
 		expect(monsterLine(monsterCardFromCatalog(m(3), frozen))).toContain('ability: restores 5 Barrier after a fight it survives');
-		expect(monsterLine(monsterCardFromCatalog(m(2), frozen))).not.toContain('ability');
+		// A Difficulty 2 card has its own ability since 7 December 2026, not the restore.
+		expect(monsterLine(monsterCardFromCatalog(m(2), frozen))).not.toContain('restores');
 		expect(buildRulesBrief(frozen)).toContain('DIFFICULTY 3 ABILITY: every Difficulty 3 monster restores 5 Barrier');
 	});
 });
@@ -491,12 +492,12 @@ describe('a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5
 		expect(computeKillProbability(atAbyss(2, small), 'Red', frozen, { monster: small })).toBe(1);
 	});
 	it('the players are told: the card line, the briefing, the engine facts and the seat view', () => {
-		expect(monsterLine(card(3))).toContain('; a Corrupt player deals 2 less damage to it, a Fallen player 5 less');
+		expect(monsterLine(card(3))).toContain('; a Corrupt player deals 2 less damage to it, a Fallen player 5 less (not while every player is Evil)');
 		expect(monsterLine(card(2))).not.toContain('less damage');
 		expect(monsterLine(card(3, true))).not.toContain('less damage');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain(
-			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. The permanent monster and Difficulty 1 and 2 cards take full damage from everyone.'
+			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. The permanent monster and Difficulty 1 cards take full damage from everyone.'
 		);
 		expect(brief).not.toContain('Apocalypse');
 		expect(brief).not.toContain('APOCALYPSE');
