@@ -14,7 +14,7 @@ const G3: GameActor = { memberId: 'm-g3', displayName: 'G3', role: 'player', sea
 const RED: GameActor = { ...HOST, seatColor: 'Red' };
 const BLUE: GameActor = { ...G2, seatColor: 'Blue' };
 const ORANGE: GameActor = { ...G3, seatColor: 'Orange' };
-const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron'];
+const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina'];
 
 const CATALOG: PlayCatalog = {
 	guardians: NAMES.map((name, i) => ({ id: `g-${i}`, name, originId: null })),
@@ -235,6 +235,35 @@ describe('Embers', () => {
 		state = apply(state, RED, { type: 'endLocationActions' });
 		expect(embersCard(state.players.Red)).toBeUndefined();
 		expect(state.players.Red!.mats.filter((m) => m.hasRune)).toHaveLength(1);
+	});
+});
+
+describe('Illumina', () => {
+	const spirit = (i: number, origin: string, isFaceDown = false) =>
+		({ id: `s-${i}`, name: `Spirit ${i}`, cost: 7, slotIndex: i + 1, classes: {}, origins: { [origin]: 1 }, isFaceDown });
+	const damageWith = (spirits: unknown[]) => {
+		const state = reveal(started('Illumina', 'Taron', 'Myrtle'), (s) => {
+			const red = s.players.Red!;
+			red.statusLevel = 3;
+			red.attackDice = [];
+			red.spirits = spirits as never;
+			for (const seat of ['Blue', 'Orange'] as const) {
+				s.players[seat]!.maxBarrier = 10;
+				s.players[seat]!.barrier = 10;
+				s.players[seat]!.attackDice = [];
+			}
+		});
+		return apply(state, RED, { type: 'initiatePvp' }).combats.at(-1)!.sides.find((x) => x.seat === 'Red')!.damageDealt;
+	};
+	test('an even number of Sun and Moon spirits: 1 more damage for each', () => {
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon')])).toBe(2);
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Fire')])).toBe(2);
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Moon'), spirit(3, 'Moon', true)])).toBe(4);
+	});
+	test('an odd number, or none: no extra damage', () => {
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Fire')])).toBe(0);
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon'), spirit(2, 'Moon')])).toBe(0);
+		expect(damageWith([spirit(0, 'Fire')])).toBe(0);
 	});
 });
 

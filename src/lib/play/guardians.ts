@@ -11,6 +11,7 @@
  *    replaced "petra should always deal 1 more damage" the same day (his answer: replace).
  *  - "nox should start the game as Corrupted, but ignore player status VP conditions. instead,
  *    they gain 4 VP when they corrupt players."
+ *  - "for illumina, if you have an even number of moon and sun spirits, gain 1 damage each."
  * A guardian that is not named here has no ability yet.
  */
 import { nextId } from './rng';
@@ -37,6 +38,20 @@ export const PETRA_RESERVE = 4;
 /** VP at the end of the game for each Spirit Augment in Petra's reserve. */
 export const PETRA_RESERVE_VP = 1;
 export const PETRA_KIND = 'petraTakeAugment';
+
+export const ILLUMINA = 'Illumina';
+/** Damage Illumina deals more for each of her Sun and Moon spirits, while their number is even. */
+export const ILLUMINA_DAMAGE_PER_SPIRIT = 1;
+/** Illumina's Sun and Moon spirits: every spirit on her board, awake or face-down (as origins are counted). */
+export function illuminaSpirits(player: Pick<PrivatePlayerState, 'spirits'>): number {
+	return (player.spirits ?? []).filter((s) => ((s.origins?.['Sun'] ?? 0) as number) > 0 || ((s.origins?.['Moon'] ?? 0) as number) > 0).length;
+}
+/** Illumina's extra damage now: 1 for each Sun or Moon spirit when she has an even number of them (2, 4, 6), else 0. */
+export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
+	if (!isGuardian(player, ILLUMINA)) return 0;
+	const n = illuminaSpirits(player);
+	return n > 0 && n % 2 === 0 ? n * ILLUMINA_DAMAGE_PER_SPIRIT : 0;
+}
 
 export const NOX = 'Nox';
 /** Nox's status at the start of the game: Corrupt. */
@@ -155,6 +170,11 @@ export function resolveEmbersBurn(player: PrivatePlayerState, optionId: string, 
 
 /** The guardian's flat damage in a combat (added with the class effects of the combat). */
 export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): void {
+	const light = illuminaDamage(player);
+	if (light > 0) {
+		player.combatDamageBonus += light;
+		log.push(`Illumina: an even number of Sun and Moon spirits (${illuminaSpirits(player)}) — deal ${light} more damage.`);
+	}
 	const burn = isGuardian(player, EMBERS) ? (player.embersDamageThisRound ?? 0) : 0;
 	if (burn > 0) {
 		player.combatDamageBonus += burn;

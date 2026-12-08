@@ -26,7 +26,7 @@ import {
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
 import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, MYRTLE_START_BARRIER, NOX_CORRUPT_VP, PETRA_RESERVE, PETRA_RESERVE_VP, STARTING_BASIC_DICE } from '../guardians';
+import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, ILLUMINA_DAMAGE_PER_SPIRIT, MYRTLE_START_BARRIER, NOX_CORRUPT_VP, PETRA_RESERVE, PETRA_RESERVE_VP, STARTING_BASIC_DICE } from '../guardians';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
 import { listedName } from '../classNames';
@@ -109,6 +109,7 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Embers: at the reveal of the destinations (before any attack or action), Embers gets a card: discard up to ${EMBERS_MAX_RUNES} runes; for each, Embers deals ${EMBERS_DAMAGE_PER_RUNE} more damage in every combat of this round (monsters and players). Runes only, not relics. The card must be answered before any other action that round.`,
 		`- Myrtle: starts with Barrier ${MYRTLE_START_BARRIER}/${MYRTLE_START_BARRIER} (Max Barrier ${MYRTLE_START_BARRIER}) instead of 4/4.`,
 		`- Petra: keeps Spirit Augments she has not placed from round to round, up to ${PETRA_RESERVE} (her reserve; everyone else loses unplaced augments at the end of the round). In each Location step a card lets Petra take augments off her spirits into the reserve; a reserve augment can be placed again on any of her spirits, with a class chosen then. At the end of the game each augment still in the reserve is worth ${PETRA_RESERVE_VP} VP (it does not count toward the VP needed to end the game).`,
+		`- Illumina: while the number of Sun and Moon spirits on her board (awake or face-down, counted together) is even and not 0, Illumina deals ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage in every combat for each of them (2 spirits: +2, 4: +4, 6: +6; an odd number: nothing).`,
 		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1). Nox gets no VP for making an attack and no extra VP per corrupted player; instead Nox gains ${NOX_CORRUPT_VP} VP for each player corrupted in an attack Nox made. Everything else about status applies to Nox as to any player.`,
 		'',
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
