@@ -3,6 +3,7 @@
  * Manages spirit and guardian assets for display
  */
 
+import { GUARDIAN_NAMES, guardianArtPaths } from '$lib/play/guardianArt';
 import { fetchAssetsData } from '$lib/supabase';
 import { gameImageUrl } from '$lib/storageImages';
 import { preloadImages } from '$lib/utils/preloadImages';
@@ -91,6 +92,13 @@ export async function loadAssets() {
 		const newGuardians = new Map<string, GuardianAsset>();
 		for (const guardian of assets.guardians) {
 			newGuardians.set(guardian.name, guardian); // Keyed by name for easy lookup
+		}
+		// The nine guardians' pictures are files of the site (static/guardians, made from the
+		// artworks picked for the player mats): every one has an icon, a chibi and a portrait,
+		// whatever the catalog row holds. A guardian the catalog lacks still gets its pictures.
+		for (const name of GUARDIAN_NAMES) {
+			const row = newGuardians.get(name);
+			newGuardians.set(name, { id: row?.id ?? `guardian-${name.toLowerCase()}`, name, origin_id: row?.origin_id ?? '', ...row, ...guardianArtPaths(name) });
 		}
 		guardianAssets = newGuardians;
 

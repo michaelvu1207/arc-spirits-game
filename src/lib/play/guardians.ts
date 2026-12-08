@@ -310,3 +310,9 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 /** The guardian's ability text, or null when it has none yet. */
 export const guardianAbilityText = (name: string | null | undefined): string | null =>
 	(name && GUARDIAN_ABILITY_TEXT[name]) || null;
+
+/** What a guardian starts the game with, for the screens that introduce it. */
+export function guardianStart(name: string | null | undefined): { barrier: number; status: string; basicDice: number } {
+	const barrier = name === MYRTLE ? MYRTLE_START_BARRIER : name === NOX ? NOX_START_BARRIER : 4;
+	return { barrier, status: STATUS_LADDER[name === NOX ? NOX_START_STATUS : 0], basicDice: STARTING_BASIC_DICE };
+}
