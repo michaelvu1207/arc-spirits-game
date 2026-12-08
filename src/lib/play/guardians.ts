@@ -60,7 +60,7 @@ export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'sel
 
 export const TARON = 'Taron';
 /** VP Taron gains when the Evil player he started a combat with is corrupted in it. */
-export const TARON_CORRUPT_VP = 3;
+export const TARON_CORRUPT_VP = 2; // 3 until 8 December 2026 (Michael: "for taron reduce it by 1")
 /**
  * The Evil player Taron may start a combat with: the only other player at Taron's location, and
  * Evil (Taron's own status does not matter). Null when there is none.
@@ -81,7 +81,7 @@ export const NOX_START_STATUS = 2;
 /** Nox's Barrier and Max Barrier at the start of the game (4 for everyone else). */
 export const NOX_START_BARRIER = 2;
 /** VP Nox gains for each player corrupted in an attack Nox made. Nox gets no other VP for an attack. */
-export const NOX_CORRUPT_VP = 4;
+export const NOX_CORRUPT_VP = 2; // 4 until 8 December 2026 (Michael: "for nox, reduce their vp gained for corrupting others by 2")
 /** VP Nox gains for making an attack (Michael, 2026-12-07: "i would give nox 1 VP for initiating combat in addition for 4 for every corruption"). */
 export const NOX_ATTACK_VP = 1;
 
