@@ -11,6 +11,7 @@
  *    replaced "petra should always deal 1 more damage" the same day (his answer: replace).
  *  - "nox should start the game as Corrupted, but ignore player status VP conditions. instead,
  *    they gain 4 VP when they corrupt players."
+ *  - "Nox should start with 2 max barriers instead of 4"
  *  - "for illumina, if you have an even number of moon and sun spirits, gain 1 damage each."
  *  - "Taron's ability should be that If you are alone with a single Evil player, you may initiative
  *    combat on them. If you corrupt them, gain 3 points."
@@ -43,17 +44,19 @@ export const PETRA_RESERVE_VP = 1;
 export const PETRA_KIND = 'petraTakeAugment';
 
 export const ILLUMINA = 'Illumina';
-/** Damage Illumina deals more for each of her Sun and Moon spirits, while their number is even. */
+/** Damage Illumina deals more for each of her Sun and Moon spirits, while she has as many Sun as Moon spirits. */
 export const ILLUMINA_DAMAGE_PER_SPIRIT = 1;
-/** Illumina's Sun and Moon spirits: every spirit on her board, awake or face-down (as origins are counted). */
-export function illuminaSpirits(player: Pick<PrivatePlayerState, 'spirits'>): number {
-	return (player.spirits ?? []).filter((s) => ((s.origins?.['Sun'] ?? 0) as number) > 0 || ((s.origins?.['Moon'] ?? 0) as number) > 0).length;
+/** Illumina's [Sun, Moon] spirits: every spirit on her board, awake or face-down (as origins are counted). */
+export function illuminaSpirits(player: Pick<PrivatePlayerState, 'spirits'>): [number, number] {
+	const of = (origin: string) => (player.spirits ?? []).filter((s) => ((s.origins?.[origin] ?? 0) as number) > 0).length;
+	return [of('Sun'), of('Moon')];
 }
-/** Illumina's extra damage now: 1 for each Sun or Moon spirit when she has an even number of them (2, 4, 6), else 0. */
+/** Illumina's extra damage now: 1 for each Sun and Moon spirit while she has an equal number of each
+ *  (Michael, 7 December 2026: "i mean an equal amount of sun and moon spirits"), and at least one of each; else 0. */
 export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
 	if (!isGuardian(player, ILLUMINA)) return 0;
-	const n = illuminaSpirits(player);
-	return n > 0 && n % 2 === 0 ? n * ILLUMINA_DAMAGE_PER_SPIRIT : 0;
+	const [sun, moon] = illuminaSpirits(player);
+	return sun > 0 && sun === moon ? (sun + moon) * ILLUMINA_DAMAGE_PER_SPIRIT : 0;
 }
 
 export const TARON = 'Taron';
@@ -76,6 +79,8 @@ export function taronDuelTarget(state: PublicGameState, seat: SeatColor): SeatCo
 export const NOX = 'Nox';
 /** Nox's status at the start of the game: Corrupt. */
 export const NOX_START_STATUS = 2;
+/** Nox's Barrier and Max Barrier at the start of the game (4 for everyone else). */
+export const NOX_START_BARRIER = 2;
 /** VP Nox gains for each player corrupted in an attack Nox made. Nox gets no other VP for an attack. */
 export const NOX_CORRUPT_VP = 4;
 
@@ -93,6 +98,8 @@ export function applyGuardianStart(_state: PublicGameState, player: PrivatePlaye
 		player.barrier = MYRTLE_START_BARRIER;
 	}
 	if (isGuardian(player, NOX)) {
+		player.maxBarrier = NOX_START_BARRIER;
+		player.barrier = NOX_START_BARRIER;
 		player.statusLevel = NOX_START_STATUS;
 		player.statusToken = STATUS_LADDER[NOX_START_STATUS];
 	}
@@ -193,7 +200,7 @@ export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): 
 	const light = illuminaDamage(player);
 	if (light > 0) {
 		player.combatDamageBonus += light;
-		log.push(`Illumina: an even number of Sun and Moon spirits (${illuminaSpirits(player)}) — deal ${light} more damage.`);
+		log.push(`Illumina: as many Sun as Moon spirits (${illuminaSpirits(player)[0]} each) — deal ${light} more damage.`);
 	}
 	const burn = isGuardian(player, EMBERS) ? (player.embersDamageThisRound ?? 0) : 0;
 	if (burn > 0) {

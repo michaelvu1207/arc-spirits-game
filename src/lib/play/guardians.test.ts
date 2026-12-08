@@ -65,9 +65,9 @@ describe('the start of the game', () => {
 	test('every player starts with 1 Basic attack die', () => {
 		for (const seat of state.activeSeats) expect(state.players[seat]!.attackDice.map((d) => d.tier)).toEqual(['basic']);
 	});
-	test('Myrtle starts with 8 Barrier of 8; the others with 4 of 4', () => {
+	test('Myrtle starts with 8 Barrier of 8, Nox with 2 of 2; the others with 4 of 4', () => {
 		expect([state.players.Red!.barrier, state.players.Red!.maxBarrier]).toEqual([8, 8]);
-		expect([state.players.Blue!.barrier, state.players.Blue!.maxBarrier]).toEqual([4, 4]);
+		expect([state.players.Blue!.barrier, state.players.Blue!.maxBarrier, state.players.Blue!.brokenBarrier]).toEqual([2, 2, 0]);
 		expect([state.players.Orange!.barrier, state.players.Orange!.maxBarrier]).toEqual([4, 4]);
 	});
 	test('Nox starts Corrupt; the others Pure', () => {
@@ -255,13 +255,12 @@ describe('Illumina', () => {
 		});
 		return apply(state, RED, { type: 'initiatePvp' }).combats.at(-1)!.sides.find((x) => x.seat === 'Red')!.damageDealt;
 	};
-	test('an even number of Sun and Moon spirits: 1 more damage for each', () => {
+	test('as many Sun as Moon spirits: 1 more damage for each of them', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon')])).toBe(2);
-		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Fire')])).toBe(2);
-		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Moon'), spirit(3, 'Moon', true)])).toBe(4);
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Moon'), spirit(3, 'Moon', true), spirit(4, 'Fire')])).toBe(4);
 	});
-	test('an odd number, or none: no extra damage', () => {
-		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Fire')])).toBe(0);
+	test('unequal numbers, or none: no extra damage', () => {
+		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun')])).toBe(0);
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon'), spirit(2, 'Moon')])).toBe(0);
 		expect(damageWith([spirit(0, 'Fire')])).toBe(0);
 	});

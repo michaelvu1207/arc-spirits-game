@@ -26,7 +26,7 @@ import {
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
 import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, ILLUMINA_DAMAGE_PER_SPIRIT, MYRTLE_START_BARRIER, NOX_CORRUPT_VP, PETRA_RESERVE, PETRA_RESERVE_VP, STARTING_BASIC_DICE, TARON_CORRUPT_VP } from '../guardians';
+import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, ILLUMINA_DAMAGE_PER_SPIRIT, MYRTLE_START_BARRIER, NOX_CORRUPT_VP, NOX_START_BARRIER, PETRA_RESERVE, PETRA_RESERVE_VP, STARTING_BASIC_DICE, TARON_CORRUPT_VP } from '../guardians';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
 import { listedName } from '../classNames';
@@ -110,8 +110,8 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Myrtle: starts with Barrier ${MYRTLE_START_BARRIER}/${MYRTLE_START_BARRIER} (Max Barrier ${MYRTLE_START_BARRIER}) instead of 4/4.`,
 		`- Petra: keeps Spirit Augments she has not placed from round to round, up to ${PETRA_RESERVE} (her reserve; everyone else loses unplaced augments at the end of the round). In each Location step a card lets Petra take augments off her spirits into the reserve; a reserve augment can be placed again on any of her spirits, with a class chosen then. At the end of the game each augment still in the reserve is worth ${PETRA_RESERVE_VP} VP (it does not count toward the VP needed to end the game).`,
 		`- Taron: when Taron is at a location with exactly one other player and that player is Evil (Corrupt or Fallen), Taron may start a combat with them in the Encounter step, whatever his own status (an ordinary player combat: both roll initiative and attack). If that player is corrupted in it, Taron gains ${TARON_CORRUPT_VP} VP; Taron gets no other VP for it.`,
-		`- Illumina: while the number of Sun and Moon spirits on her board (awake or face-down, counted together) is even and not 0, Illumina deals ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage in every combat for each of them (2 spirits: +2, 4: +4, 6: +6; an odd number: nothing).`,
-		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1). Nox gets no VP for making an attack and no extra VP per corrupted player; instead Nox gains ${NOX_CORRUPT_VP} VP for each player corrupted in an attack Nox made. Everything else about status applies to Nox as to any player.`,
+		`- Illumina: while she has as many Sun spirits as Moon spirits on her board (awake or face-down; at least 1 of each), Illumina deals ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage in every combat for each of those spirits (1 Sun and 1 Moon: +2; 2 and 2: +4; unequal numbers: nothing).`,
+		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1) with Barrier ${NOX_START_BARRIER}/${NOX_START_BARRIER} (Max Barrier ${NOX_START_BARRIER}) instead of 4/4. Nox gets no VP for making an attack and no extra VP per corrupted player; instead Nox gains ${NOX_CORRUPT_VP} VP for each player corrupted in an attack Nox made. Everything else about status applies to Nox as to any player.`,
 		'',
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
 		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), your Barrier is restored to full, and you must sacrifice spirits of your choice — 1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and ${SACRIFICE_MAX} for every corruption after your ${SACRIFICE_MAX}th: it stops growing there). If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
