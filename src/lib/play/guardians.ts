@@ -86,7 +86,9 @@ export const NOX_CORRUPT_VP = 4;
 
 /** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
  *  exclipse"): they have no ability yet. Their art and data stay. */
-export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set(['Pixia', 'Pip', 'Eclipse']);
+// Pip is back in the game without an ability (Michael, 2026-12-07: "also add in pip guardian but just give no
+// ability", "just so i ahve a baseline"): the guardian the six with abilities are measured against.
+export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set(['Pixia', 'Eclipse']);
 /** The guardians a player may choose, in the given order. */
 export const playableGuardians = (names: readonly string[]): string[] => names.filter((name) => !DISABLED_GUARDIANS.has(name));
 
