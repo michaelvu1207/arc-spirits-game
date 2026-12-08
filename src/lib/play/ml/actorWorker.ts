@@ -13,6 +13,7 @@
  * gates the auto-run, so importing this module elsewhere (vitest, the pool process's
  * cache warm-up) is side-effect free.
  */
+import { playableGuardians } from '../guardians';
 import { parentPort, workerData } from 'node:worker_threads';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -170,7 +171,7 @@ function deterministicUnitInterval(key: string): number {
 }
 
 function shuffledGuardianNames(catalog: PlayCatalog, seats: number, seed: number): string[] {
-	const names = catalog.guardians.map((guardian) => guardian.name);
+	const names = playableGuardians(catalog.guardians.map((guardian) => guardian.name));
 	const rng = createRng((seed ^ 0x6a09e667) >>> 0 || 1);
 	for (let i = names.length - 1; i > 0; i--) {
 		const j = nextInt(rng, i + 1);
@@ -184,7 +185,7 @@ function absoluteBalancedGuardianNames(
 	seats: number,
 	seed: number
 ): string[] {
-	const names = catalog.guardians.map((guardian) => guardian.name);
+	const names = playableGuardians(catalog.guardians.map((guardian) => guardian.name));
 	const first = guardianIndexForSeed(seed, names.length);
 	return Array.from(
 		{ length: Math.min(seats, names.length) },

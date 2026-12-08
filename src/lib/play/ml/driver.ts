@@ -16,6 +16,7 @@
  * faithful to how real games actually run.
  */
 
+import { playableGuardians } from '../guardians';
 import { applyDeadlineAdvance, applyGameCommand, createLobbyState } from '../runtime';
 import { allPlayersFallen } from '../phases';
 import { createRng, hashString, nextInt, type RngState } from '../rng';
@@ -947,7 +948,7 @@ export function playRecordingGame(catalog: PlayCatalog, opts: RecordGameOptions)
 	// Seat guardians: honor an explicit (per-game shuffled) lineup, keeping only valid catalog
 	// names, de-duplicated (each seat needs a distinct guardian), then back-fill from the catalog
 	// so we always have n. Default (no override) = first n catalog guardians, as before.
-	const catalogNames = catalog.guardians.map((g) => g.name);
+	const catalogNames = playableGuardians(catalog.guardians.map((g) => g.name));
 	let guardianNames: string[];
 	if (opts.guardianNames && opts.guardianNames.length) {
 		const seen = new Set<string>();

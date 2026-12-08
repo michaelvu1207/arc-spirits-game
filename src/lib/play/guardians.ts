@@ -84,6 +84,12 @@ export const NOX_START_BARRIER = 2;
 /** VP Nox gains for each player corrupted in an attack Nox made. Nox gets no other VP for an attack. */
 export const NOX_CORRUPT_VP = 4;
 
+/** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
+ *  exclipse"): they have no ability yet. Their art and data stay. */
+export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set(['Pixia', 'Pip', 'Eclipse']);
+/** The guardians a player may choose, in the given order. */
+export const playableGuardians = (names: readonly string[]): string[] => names.filter((name) => !DISABLED_GUARDIANS.has(name));
+
 type Guarded = Pick<PrivatePlayerState, 'selectedGuardian'>;
 export const isGuardian = (player: Guarded | null | undefined, name: string): boolean =>
 	player?.selectedGuardian === name;

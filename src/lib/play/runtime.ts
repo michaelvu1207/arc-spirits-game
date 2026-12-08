@@ -34,7 +34,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP, offerPetraTake, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP, offerPetraTake, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
@@ -1469,8 +1469,8 @@ export function createLobbyState(input: {
 		gameId: null,
 		scenario: null,
 		round: 0,
-		guardianPool: [...input.guardianNames],
-		seats: createSeatRecord(input.guardianNames),
+		guardianPool: playableGuardians(input.guardianNames),
+		seats: createSeatRecord(playableGuardians(input.guardianNames)),
 		activeSeats: [],
 		players: {},
 		market: Array.from({ length: 6 }, (_, index) => ({ index, spiritId: null })),

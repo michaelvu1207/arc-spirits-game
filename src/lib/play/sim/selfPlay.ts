@@ -7,6 +7,7 @@
  * games fast and measure win rate / rounds-to-30.
  */
 
+import { playableGuardians } from '../guardians';
 import { applyDeadlineAdvance, applyGameCommand, createLobbyState } from '../runtime';
 import { createRng, nextInt, type RngState } from '../rng';
 import {
@@ -91,7 +92,7 @@ export function playOneGame(catalog: PlayCatalog, opts: SelfPlayOptions): SelfPl
 	const maxRounds = opts.maxRounds ?? 300;
 	const n = Math.min(profiles.length, SEAT_COLORS.length, catalog.guardians.length);
 	const seats = SEAT_COLORS.slice(0, n) as SeatColor[];
-	const guardianNames = catalog.guardians.slice(0, n).map((g) => g.name);
+	const guardianNames = playableGuardians(catalog.guardians.map((g) => g.name)).slice(0, n);
 
 	let state = createLobbyState({ roomCode: 'SIM', guardianNames });
 	const host: GameActor = { memberId: 'host', displayName: 'host', role: 'host', seatColor: null };

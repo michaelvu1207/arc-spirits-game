@@ -4,6 +4,7 @@
  * (archived hand-crafted benchmark opponents); sample/stat/trace accumulation lives in ./recorder.
  */
 
+import { playableGuardians } from '../../guardians';
 import { applyGameCommand, applyDeadlineAdvance, createLobbyState } from '../../runtime';
 import { createRng, nextInt, type RngState } from '../../rng';
 import {
@@ -524,7 +525,7 @@ export function playPlannerSelfPlayGame(
 	const profiles = opts.profiles;
 	const n = Math.min(profiles.length, SEAT_COLORS.length, catalog.guardians.length);
 	const seats = SEAT_COLORS.slice(0, n) as SeatColor[];
-	const guardianNames = (opts.guardianNames ?? catalog.guardians.map((g) => g.name)).slice(0, n);
+	const guardianNames = (opts.guardianNames ?? playableGuardians(catalog.guardians.map((g) => g.name))).slice(0, n);
 	const plannerSeats = new Set<SeatColor>(opts.plannerSeats ?? seats);
 	const recordSeats = new Set<SeatColor>(opts.recordSeats ?? [...plannerSeats]);
 	const control = opts.control ?? 'navigation';
