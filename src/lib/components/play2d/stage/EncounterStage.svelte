@@ -6,7 +6,7 @@
 	 */
 	import type { SeatColor } from '$lib/play/types';
 	import { PVP_VP_ENGAGE, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
-	import { NOX_CORRUPT_VP, TARON_CORRUPT_VP } from '$lib/play/guardians';
+	import { NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON_CORRUPT_VP } from '$lib/play/guardians';
 	import StageFrame from './frame/StageFrame.svelte';
 	import CommitBar from './frame/CommitBar.svelte';
 
@@ -48,7 +48,7 @@
 		{#if taronDuel}
 			Taron: you are alone with one Evil player. Start a combat with them? +{TARON_CORRUPT_VP} VP if you corrupt them.
 		{:else if nox}
-			Attack the Good players here: +{NOX_CORRUPT_VP} VP for each player you corrupt, and no VP for the attack itself.
+			Attack the Good players here: +{NOX_ATTACK_VP} VP for the attack and +{NOX_CORRUPT_VP} VP for each player you corrupt.
 			{#if needsAllies}Every Evil player at this location must agree.{/if}
 		{:else}
 			Attack the Good players here for +{PVP_VP_ENGAGE} VP, and +{PVP_VP_PER_CORRUPTED} VP more for each player you corrupt.

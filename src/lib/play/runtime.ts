@@ -36,7 +36,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP, offerPetraTake, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
@@ -1527,6 +1527,13 @@ export function applyGameCommand(
 		!!embersCard(state.players[actor.seatColor]);
 	const result = reduceCommand(state, actor, command, catalog);
 	if (result.ok && lapsesEmbers) lapseEmbersCard(result.state.players[actor.seatColor!]);
+	// Petra's Great Plains card is for a round without a location interaction: one made closes it.
+	if (result.ok && actor.seatColor && (command.type === 'resolveLocationInteraction' || command.type === 'startCombat')) {
+		const acted = result.state.players[actor.seatColor];
+		if (acted?.actionsUsedThisRound?.some((a) => a.startsWith('row:'))) lapsePetraCard(acted);
+	}
+	// An augment Petra placed again can come off again in the same visit.
+	if (result.ok && actor.seatColor && command.type === 'placeAugmentOnSpirit' && result.state.phase === 'location') offerPetraTake(result.state, actor.seatColor);
 	// Whenever a command resolves the last piece of a seat's resolution-phase work
 	// (claimed the benefits grant, awakened the last eligible spirit, trimmed the last
 	// overflow rune, paid off the corruption debt, …), silently ready that seat — and
@@ -3206,6 +3213,7 @@ function reduceCommand(
 			}
 			const destination = player.navigationDestination;
 			if (!destination) return failure('no_location', 'You are not at a location yet.');
+			if (petraRearranging(state, player)) return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
 			// The Arcane Abyss carries no location rows anymore (its free Abyss Summon was
 			// removed 2026-07-25) — Abyss Summons come only from monster-kill reward drops.
 			// Any rows the data DOES assign to a location resolve here like any other.
@@ -3505,6 +3513,7 @@ function reduceCommand(
 			let tradedRunes = 0;
 			let tradedRelics = 0;
 			const paid: string[] = [];
+			if (fightTrade && petraRearranging(state, active.player)) return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
 			if (fightTrade) {
 				const matched = matchRewardCost(fightTrade.cost, active.player.mats, command.costChoices, {
 					runesWild: runesAreWild(active.player)
@@ -3769,10 +3778,10 @@ function resolveEncounterLocationIfReady(
 	for (const s of evilAttack ? evilSeats : []) {
 		const p = state.players[s];
 		if (!p) continue;
-		// Nox ignores the VP an Evil status gives for an attack: 4 VP for each player corrupted instead.
+		// Nox ignores the VP an Evil status gives for an attack: 1 VP for the attack and 4 VP for each player corrupted instead.
 		if (isGuardian(p, NOX)) {
-			p.victoryPoints += NOX_CORRUPT_VP * corruptedGood;
-			combat.log.push(`Nox (${s}): ${NOX_CORRUPT_VP * corruptedGood} VP for ${corruptedGood} player${corruptedGood === 1 ? '' : 's'} corrupted (no other VP for the attack).`);
+			p.victoryPoints += NOX_ATTACK_VP + NOX_CORRUPT_VP * corruptedGood;
+			combat.log.push(`Nox (${s}): ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP * corruptedGood} VP for ${corruptedGood} player${corruptedGood === 1 ? '' : 's'} corrupted (in place of the usual VP for an attack).`);
 		} else p.victoryPoints += pvpVpForAttack(corruptedGood);
 	}
 	// Each Evil attacker gains 1 more VP per corrupted Good player (5 December 2026: "remove points

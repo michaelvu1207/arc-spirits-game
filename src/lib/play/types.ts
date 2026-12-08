@@ -1106,6 +1106,8 @@ export interface PrivatePlayerState {
 	embersDamageThisRound?: number;
 	/** Petra (guardian): the take-an-augment card is offered again after the one just answered. */
 	petraTakeAgain?: boolean;
+	/** Petra (guardian): the round in which she took augments off at the Great Plains (no location interaction that round). */
+	petraRearrangedRound?: number;
 	/** Petra (guardian): VP scored at the end of the game for the Spirit Augments in her reserve. */
 	petraReserveVp?: number;
 	/** The attack value rolled for the current fight (dice + flat bonus, × multiplier). */

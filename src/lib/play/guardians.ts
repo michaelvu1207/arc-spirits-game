@@ -27,20 +27,19 @@ export const STARTING_BASIC_DICE = 1;
 
 export const EMBERS = 'Embers';
 /** Damage Embers deals more this round for each rune discarded at the reveal. */
-export const EMBERS_DAMAGE_PER_RUNE = 2;
+export const EMBERS_DAMAGE_PER_RUNE = 3; // 2 until 7 December 2026 (Michael: "for embers, each rune should deal 3 damage")
 /** Runes Embers may discard at one reveal. */
 export const EMBERS_MAX_RUNES = 4;
 export const EMBERS_KIND = 'embersBurn';
 
 export const MYRTLE = 'Myrtle';
 /** Myrtle's Barrier and Max Barrier at the start of the game (4 for everyone else). */
-export const MYRTLE_START_BARRIER = 8;
+export const MYRTLE_START_BARRIER = 7; // 8 until 7 December 2026 (Michael: "myrtle should startt with 7 max barrier and barrier instead")
 
 export const PETRA = 'Petra';
-/** Spirit Augments Petra may keep off her spirits from round to round (her reserve). */
-export const PETRA_RESERVE = 4;
-/** VP at the end of the game for each Spirit Augment in Petra's reserve. */
-export const PETRA_RESERVE_VP = 1;
+/** Where Petra may take augments off her spirits: the Great Plains (the destination is still named 'Forest Region' in the data). */
+export const PETRA_PLACE = 'Forest Region';
+export const PETRA_PLACE_NAME = 'Great Plains';
 export const PETRA_KIND = 'petraTakeAugment';
 
 export const ILLUMINA = 'Illumina';
@@ -83,6 +82,8 @@ export const NOX_START_STATUS = 2;
 export const NOX_START_BARRIER = 2;
 /** VP Nox gains for each player corrupted in an attack Nox made. Nox gets no other VP for an attack. */
 export const NOX_CORRUPT_VP = 4;
+/** VP Nox gains for making an attack (Michael, 2026-12-07: "i would give nox 1 VP for initiating combat in addition for 4 for every corruption"). */
+export const NOX_ATTACK_VP = 1;
 
 /** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
  *  exclipse"): they have no ability yet. Their art and data stay. */
@@ -135,7 +136,7 @@ export function lapseEmbersCard(player: PrivatePlayerState | null | undefined): 
 }
 
 /**
- * The reveal: Embers may discard up to 4 runes, each for 2 more damage this round. One card lists
+ * The reveal: Embers may discard up to 4 runes, each for 3 more damage this round. One card lists
  * every different set of the runes held (1 to 4 of them) and "No". It is answered before anything
  * else the player does after the reveal; it ends unanswered at the Benefits step.
  */
@@ -226,21 +227,33 @@ function placedAugments(player: PrivatePlayerState) {
 const augmentKey = (a: { spiritSlotIndex: number; className?: string; name?: string }) =>
 	`${a.spiritSlotIndex}|${a.className ?? a.name ?? ''}`;
 
-/** Spirit Augments a player keeps when the round ends: Petra her reserve (up to 4), nobody else any. */
+/** Spirit Augments a player keeps when the round ends: Petra all of hers (her hand), nobody else any. */
 export function augmentsKeptAtRoundEnd(player: PrivatePlayerState) {
-	return isGuardian(player, PETRA) ? (player.unplacedAugments ?? []).slice(0, PETRA_RESERVE) : [];
+	return isGuardian(player, PETRA) ? [...(player.unplacedAugments ?? [])] : [];
 }
 
+/** Whether `player` has done a location interaction (a row of the location) this round. */
+const usedLocationRow = (player: PrivatePlayerState): boolean =>
+	(player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:') || a === 'gain-power');
+
+/** Petra took augments off at the Great Plains this round: she does no location interaction there. */
+export const petraRearranging = (state: PublicGameState, player: PrivatePlayerState | null | undefined): boolean =>
+	!!player && isGuardian(player, PETRA) && player.petraRearrangedRound === state.round;
+
 /**
- * The Location step: Petra may take a Spirit Augment off one of her spirits into her reserve
- * (while the reserve holds fewer than 4). One card lists her placed augments and "No"; after a
- * take the card comes again. It ends unanswered at the Benefits step.
+ * Petra at the Great Plains (Michael, 7 December 2026: "when you go to the great plains, if you do no
+ * location interactions, you can take on/off as many spirit augments as you need into your hand,
+ * rearrange augments etc."). In the Location step there, while she has done no location interaction,
+ * one card lists her placed augments and "No"; after a take the card comes again, with no limit. A
+ * taken augment is a plain Spirit Augment in her hand: she places it again on any spirit and chooses
+ * its class then. Once she has taken one she does no location interaction this round; a location
+ * interaction made first closes the card (lapsePetraCard). It ends unanswered at the Benefits step.
  */
 export function offerPetraTake(state: PublicGameState, seat: SeatColor): void {
 	const player = state.players[seat];
 	if (!player || !isGuardian(player, PETRA)) return;
 	player.pendingDecisions = (player.pendingDecisions ?? []).filter((d) => d.kind !== PETRA_KIND);
-	if ((player.unplacedAugments?.length ?? 0) >= PETRA_RESERVE) return;
+	if (player.navigationDestination !== PETRA_PLACE || usedLocationRow(player)) return;
 	const seen = new Set<string>();
 	const options: { id: string; label: string }[] = [];
 	for (const a of placedAugments(player)) {
@@ -250,28 +263,37 @@ export function offerPetraTake(state: PublicGameState, seat: SeatColor): void {
 		const spirit = player.spirits.find((sp) => sp.slotIndex === a.spiritSlotIndex);
 		options.push({
 			id: `take:${key}`,
-			label: `Take the ${a.className ?? 'Spirit'} augment off ${spirit?.name ?? `slot ${a.spiritSlotIndex}`} into your reserve`
+			label: `Take the ${a.className ?? 'Spirit'} augment off ${spirit?.name ?? `slot ${a.spiritSlotIndex}`} into your hand`
 		});
 	}
 	if (options.length === 0) return;
+	const began = petraRearranging(state, player);
 	player.pendingDecisions.push({
 		id: nextId(state.rng, 'dec'),
 		source: 'class',
 		kind: PETRA_KIND,
 		sourceLabel: 'Guardian: Petra',
-		prompt: `Petra: you may take a Spirit Augment off one of your spirits into your reserve (at most ${PETRA_RESERVE} there). A reserve augment can be placed again later, with a class you choose then; each one still in the reserve at the end of the game is worth ${PETRA_RESERVE_VP} VP.`,
-		options: [...options, { id: 'no', label: 'No: leave my augments where they are' }],
+		prompt: began
+			? `Petra at the ${PETRA_PLACE_NAME}: take another Spirit Augment off a spirit into your hand? You place augments from your hand on any of your spirits and choose the class then.`
+			: `Petra at the ${PETRA_PLACE_NAME}: INSTEAD of the location's actions this round, you may take any number of Spirit Augments off your spirits into your hand, then place them again on any of your spirits with a class you choose then. If you take one, you do no location action here this round; if you do a location action first, this offer ends.`,
+		options: [...options, { id: 'no', label: began ? 'No: I have taken what I need' : 'No: leave my augments where they are' }],
 		expiresAt: 'benefits',
 		expiryOptionId: 'no'
 	});
 }
 
-/** Answer of Petra's card: the augment leaves its spirit and goes to the reserve as a plain Spirit Augment. */
+/** A location interaction was made: Petra's card (not yet used this round) is closed. */
+export function lapsePetraCard(player: PrivatePlayerState | null | undefined): void {
+	if (!player?.pendingDecisions?.length) return;
+	player.pendingDecisions = player.pendingDecisions.filter((d) => d.kind !== PETRA_KIND);
+}
+
+/** Answer of Petra's card: the augment leaves its spirit and goes to her hand as a plain Spirit Augment. */
 export function resolvePetraTake(state: PublicGameState, seat: SeatColor, optionId: string, log: string[]): void {
 	const player = state.players[seat];
 	if (!player || !optionId.startsWith('take:')) return;
-	if ((player.unplacedAugments?.length ?? 0) >= PETRA_RESERVE) {
-		log.push(`Petra: the reserve already holds ${PETRA_RESERVE} Spirit Augments.`);
+	if (player.navigationDestination !== PETRA_PLACE || usedLocationRow(player)) {
+		log.push(`Petra: augments come off only at the ${PETRA_PLACE_NAME}, in a round without a location action.`);
 		return;
 	}
 	const list = player.spiritAugmentAttachments ?? [];
@@ -282,27 +304,17 @@ export function resolvePetraTake(state: PublicGameState, seat: SeatColor, option
 	}
 	const [taken] = list.splice(index, 1);
 	(player.unplacedAugments ??= []).push({ runeId: taken.runeId, name: 'Spirit Augment' });
+	player.petraRearrangedRound = state.round;
 	const spirit = player.spirits.find((sp) => sp.slotIndex === taken.spiritSlotIndex);
-	log.push(`Petra: took the ${taken.className ?? 'Spirit'} augment off ${spirit?.name ?? 'a spirit'} into the reserve (${player.unplacedAugments.length} of ${PETRA_RESERVE}).`);
-	// The card comes again while there is room and an augment to take; it is removed first by the
-	// caller (resolveDecision drops the answered card after this runs), so offer on the next tick.
+	log.push(`Petra: took the ${taken.className ?? 'Spirit'} augment off ${spirit?.name ?? 'a spirit'} into her hand (${player.unplacedAugments.length} there). No location action this round.`);
+	// The card comes again while there is an augment to take; it is removed first by the caller
+	// (resolveDecision drops the answered card after this runs), so offer on the next tick.
 	player.petraTakeAgain = true;
 }
 
-/** The end of the game: 1 VP for each Spirit Augment in Petra's reserve. Returns the seats that scored. */
-export function applyGuardianFinalScoring(state: PublicGameState): SeatColor[] {
-	const scored: SeatColor[] = [];
-	for (const seat of state.activeSeats) {
-		const player = state.players[seat];
-		if (!player || !isGuardian(player, PETRA)) continue;
-		const vp = Math.min(PETRA_RESERVE, player.unplacedAugments?.length ?? 0) * PETRA_RESERVE_VP;
-		if (vp <= 0) continue;
-		player.victoryPoints += vp;
-		player.petraReserveVp = vp;
-		if (player.vpHistory?.length) player.vpHistory[player.vpHistory.length - 1] = player.victoryPoints;
-		scored.push(seat);
-	}
-	return scored;
+/** The end of the game. No guardian scores here now: Petra's reserve VP ended with her rework of 7 December 2026. */
+export function applyGuardianFinalScoring(_state: PublicGameState): SeatColor[] {
+	return [];
 }
 
 // ── The ability of each guardian, as printed on its player mat (second person) ──
@@ -310,10 +322,10 @@ export function applyGuardianFinalScoring(state: PublicGameState): SeatColor[] {
 export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[EMBERS]: `At the reveal, you may discard up to ${EMBERS_MAX_RUNES} runes. For each, deal ${EMBERS_DAMAGE_PER_RUNE} more damage this round.`,
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
-	[PETRA]: `You may keep up to ${PETRA_RESERVE} Spirit Augments in reserve and take augments off your spirits into it. At the end of the game, each augment in reserve is worth ${PETRA_RESERVE_VP} VP.`,
+	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one Evil player, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
 	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
-	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier and Max Barrier ${NOX_START_BARRIER}. You gain no VP for attacking. Gain ${NOX_CORRUPT_VP} VP for each player you corrupt.`
+	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier and Max Barrier ${NOX_START_BARRIER}. Gain ${NOX_ATTACK_VP} VP when you attack and ${NOX_CORRUPT_VP} VP for each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */
 export const guardianAbilityText = (name: string | null | undefined): string | null =>

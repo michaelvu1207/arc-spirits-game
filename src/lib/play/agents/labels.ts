@@ -12,7 +12,7 @@ import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeck
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { isGuardian, NOX, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
+import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_REDUCTION } from '../rules';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
@@ -275,7 +275,7 @@ export function labelFor(
 			if (isGuardian(me, TARON) && others.length === 1 && (others[0][1]?.statusLevel ?? 0) >= 2)
 				return `Taron: start a combat with ${others[0][0]}, the Evil player you are alone with (you gain ${TARON_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
 			const pay = isGuardian(state.players[seat], NOX)
-				? `: as Nox you get ${NOX_CORRUPT_VP} VP for each Good player corrupted and no VP for the attack itself`
+				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP} VP for each Good player corrupted`
 				: `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each Good player corrupted`;
 			return `Attack the Good players at your location (PvP group attack${pay})`;
 		}

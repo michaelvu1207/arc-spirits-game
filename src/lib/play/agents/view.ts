@@ -179,7 +179,7 @@ function ownSection(
 	if (me.unplacedAugments?.length)
 		lines.push(
 			me.selectedGuardian === 'Petra'
-				? `  Spirit Augments in your reserve (Petra): ${me.unplacedAugments.length} of 4 (place one on a spirit when you like and choose its class then; each one still in the reserve at the end of the game is worth 1 VP)`
+				? `  Spirit Augments in your hand (Petra): ${me.unplacedAugments.length} (place one on a spirit when you like and choose its class then; they stay in your hand from round to round and are worth no VP)`
 				: `  Spirit Augments to place: ${me.unplacedAugments.length} (${me.unplacedAugments.map((a) => a.name).join(', ')}; choose a class when you place one)`
 		);
 	for (const decision of me.pendingDecisions ?? [])

@@ -26,7 +26,7 @@
  * pure guards and otherwise DEFER (`undefined`).
  */
 
-import { taronDuelTarget } from './guardians';
+import { taronDuelTarget, petraRearranging } from './guardians';
 import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import type {
 	GameActor,
@@ -200,6 +200,7 @@ export function canApply(
 			// At the Arcane Abyss, or at the Great Plains through its Monster Fight trade (paid with 2 basic runes).
 			const fightTrade = me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
 			if (me.navigationDestination !== 'Arcane Abyss' && !fightTrade) return false;
+			if (fightTrade && petraRearranging(state, me)) return false;
 			if (fightTrade && (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0)) return false;
 			if (fightTrade && !matchRewardCost(fightTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;
 			const card = me.monsterHand?.[command.handIndex];
@@ -264,6 +265,7 @@ export function canApply(
 			if (!me) return false;
 			if (me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0) return false;
 			if (!me.navigationDestination) return false;
+			if (petraRearranging(state, me)) return false;
 			const rows = buildLocationInteractions(
 				(catalog.locations ?? []).find((l) => l.name === me.navigationDestination)?.rewardRows, me.navigationDestination
 			);
