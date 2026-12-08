@@ -267,6 +267,87 @@ describe('Illumina', () => {
 	});
 });
 
+describe('Taron', () => {
+	/** Red is Taron; Blue is Evil with `blueBarrier`; Orange goes elsewhere unless `orangeToo`. */
+	const meet = (opts: { blueBarrier: number; redStatus?: number; orangeToo?: boolean; blueDice?: number }) =>
+		reveal(
+			started('Taron', 'Myrtle', 'Embers'),
+			(s) => {
+				const red = s.players.Red!;
+				red.statusLevel = opts.redStatus ?? 0;
+				red.attackDice = exalted(4); // 4 to 8 damage
+				red.maxBarrier = 10;
+				red.barrier = 10;
+				const blue = s.players.Blue!;
+				blue.statusLevel = 3;
+				blue.statusToken = 'Fallen';
+				blue.maxBarrier = opts.blueBarrier;
+				blue.barrier = opts.blueBarrier;
+				blue.attackDice = exalted(opts.blueDice ?? 0);
+				s.players.Orange!.attackDice = [];
+			},
+			{ Orange: opts.orangeToo ? 'Fire Region' : 'Forest Region' }
+		);
+	test('alone with a single Evil player, Taron may start a combat; 3 VP when they are corrupted', () => {
+		let state = meet({ blueBarrier: 2 });
+		expect(state.phase).toBe('encounter');
+		expect([state.players.Red!.phaseReady, state.players.Blue!.phaseReady]).toEqual([false, false]);
+		state = apply(state, RED, { type: 'initiatePvp' });
+		expect(state.combats).toHaveLength(0); // the Evil player has not chosen yet
+		state = apply(state, BLUE, { type: 'passEncounter' });
+		expect(state.combats).toHaveLength(1);
+		expect(state.combats[0].sides.find((x) => x.seat === 'Blue')!.corrupted).toBe(true);
+		expect(state.players.Red!.victoryPoints).toBe(3);
+		// Blue gets nothing for it (and, with no spirit to sacrifice here, pays 1 VP for its corruption).
+		expect(state.players.Blue!.victoryPoints).toBe(-1);
+		expect(state.phase).toBe('location');
+	});
+	test('no VP when the Evil player is not corrupted', () => {
+		let state = meet({ blueBarrier: 10 });
+		state = apply(state, RED, { type: 'initiatePvp' });
+		state = apply(state, BLUE, { type: 'passEncounter' });
+		expect(state.combats).toHaveLength(1);
+		expect(state.players.Red!.victoryPoints).toBe(0);
+	});
+	test('both pass: no combat', () => {
+		let state = meet({ blueBarrier: 2 });
+		state = apply(state, RED, { type: 'passEncounter' });
+		state = apply(state, BLUE, { type: 'passEncounter' });
+		expect(state.combats).toHaveLength(0);
+		expect(state.phase).toBe('location');
+	});
+	test('the Evil player attacks and Taron passes: an ordinary attack, no VP for Taron', () => {
+		let state = meet({ blueBarrier: 2 });
+		state = apply(state, BLUE, { type: 'initiatePvp' });
+		state = apply(state, RED, { type: 'passEncounter' });
+		expect(state.combats).toHaveLength(1);
+		// 2 VP for the attack, less the 1 VP Blue pays for a corruption with no spirit to sacrifice.
+		expect(state.players.Blue!.victoryPoints).toBe(1);
+		expect(state.players.Red!.victoryPoints).toBe(0);
+	});
+	test('both choose combat: one combat, each gets its own VP', () => {
+		let state = meet({ blueBarrier: 2 });
+		state = apply(state, BLUE, { type: 'initiatePvp' });
+		state = apply(state, RED, { type: 'initiatePvp' });
+		expect(state.combats).toHaveLength(1);
+		expect(state.players.Blue!.victoryPoints).toBe(1); // 2 for the attack, less 1 as above
+		expect(state.players.Red!.victoryPoints).toBe(3);
+	});
+	test('with a third player at the location Taron cannot start a combat', () => {
+		const state = meet({ blueBarrier: 2, orangeToo: true });
+		const result = applyGameCommand(state, RED, { type: 'initiatePvp' }, CATALOG);
+		expect(result.ok).toBe(false);
+	});
+	test('an Evil Taron may start a combat with the single Evil player too', () => {
+		let state = meet({ blueBarrier: 2, redStatus: 2 });
+		expect(state.phase).toBe('encounter');
+		expect(state.players.Blue!.phaseReady).toBe(true); // only Taron chooses
+		state = apply(state, RED, { type: 'initiatePvp' });
+		expect(state.combats).toHaveLength(1);
+		expect(state.players.Red!.victoryPoints).toBe(3);
+	});
+});
+
 describe('Nox', () => {
 	const noxAttacks = (victimBarrier: number) => {
 		let state = reveal(started('Nox', 'Taron', 'Myrtle'), (s) => {

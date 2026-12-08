@@ -12,10 +12,13 @@
  *  - "nox should start the game as Corrupted, but ignore player status VP conditions. instead,
  *    they gain 4 VP when they corrupt players."
  *  - "for illumina, if you have an even number of moon and sun spirits, gain 1 damage each."
+ *  - "Taron's ability should be that If you are alone with a single Evil player, you may initiative
+ *    combat on them. If you corrupt them, gain 3 points."
  * A guardian that is not named here has no ability yet.
  */
 import { nextId } from './rng';
-import { STATUS_LADDER } from './types';
+import { pvpAllowedAt } from './rules';
+import { isEvilAlignment, STATUS_LADDER } from './types';
 import type { PendingDecision, PrivatePlayerState, PublicGameState, SeatColor } from './types';
 
 /** Basic attack dice every player starts the game with. */
@@ -51,6 +54,23 @@ export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'sel
 	if (!isGuardian(player, ILLUMINA)) return 0;
 	const n = illuminaSpirits(player);
 	return n > 0 && n % 2 === 0 ? n * ILLUMINA_DAMAGE_PER_SPIRIT : 0;
+}
+
+export const TARON = 'Taron';
+/** VP Taron gains when the Evil player he started a combat with is corrupted in it. */
+export const TARON_CORRUPT_VP = 3;
+/**
+ * The Evil player Taron may start a combat with: the only other player at Taron's location, and
+ * Evil (Taron's own status does not matter). Null when there is none.
+ */
+export function taronDuelTarget(state: PublicGameState, seat: SeatColor): SeatColor | null {
+	const me = state.players[seat];
+	if (!me || !isGuardian(me, TARON)) return null;
+	const dest = me.navigationDestination;
+	if (!pvpAllowedAt(dest)) return null;
+	const others = state.activeSeats.filter((s) => s !== seat && state.players[s]?.navigationDestination === dest);
+	if (others.length !== 1) return null;
+	return isEvilAlignment(state.players[others[0]]?.statusLevel ?? 0) ? others[0] : null;
 }
 
 export const NOX = 'Nox';

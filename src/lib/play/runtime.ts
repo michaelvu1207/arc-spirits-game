@@ -34,7 +34,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP, offerPetraTake } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_CORRUPT_VP, offerPetraTake, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
@@ -1791,17 +1791,21 @@ function reduceCommand(
 				contents: []
 			};
 			// The permanent monster is never dealt into a deck (a catalog without one deals as before).
-			const monsterDeck = shuffleBag(
-				(catalog.monsters ?? []).filter((monster) => !monster.permanent).map((monster) => ({
-					guid: `monster-card-${monster.id}`,
-					id: monster.id,
-					name: monster.name,
-					barrier: monster.barrier,
-					damage: monster.damage,
-					difficulty: monsterDifficulty(monster, catalog)
-				})),
-				state.rng
-			);
+			const monsterCards = (catalog.monsters ?? []).filter((monster) => !monster.permanent).map((monster) => ({
+				guid: `monster-card-${monster.id}`,
+				id: monster.id,
+				name: monster.name,
+				barrier: monster.barrier,
+				damage: monster.damage,
+				difficulty: monsterDifficulty(monster, catalog)
+			}));
+			// The Difficulty 3 deck holds 2 cards for each player (Michael, 7 December 2026: "2 * number
+			// of players"). When that is more than the different Difficulty 3 cards, each one is in the
+			// game twice (the second copy is the same card).
+			const calamity = monsterCards.filter((card) => card.difficulty === 3);
+			if ((monsterPoolSize(catalog.monsterPools, occupiedSeats.length, 3) ?? 0) > calamity.length)
+				monsterCards.push(...calamity.map((card) => ({ ...card, guid: `${card.guid}-2` })));
+			const monsterDeck = shuffleBag(monsterCards, state.rng);
 			// Limited pools (catalog.monsterPools): keep the first N cards of each difficulty in the
 			// shuffled order — a seeded random subset that draws no extra RNG, so a catalog without
 			// pools deals exactly as before. Cards marked alwaysInPool take their places first.
@@ -3613,8 +3617,9 @@ function reduceCommand(
 			// An Evil aggressor passing is a DECLINE vote — the group attack needs every
 			// co-located Evil player to agree, so one decline cancels it for that location.
 			if (
-				isEvilAlignment(active.player.statusLevel) &&
-				encounterGoodTargets(state, active.seatColor, catalog).length > 0
+				(isEvilAlignment(active.player.statusLevel) &&
+					encounterGoodTargets(state, active.seatColor, catalog).length > 0) ||
+				taronDuelTarget(state, active.seatColor)
 			) {
 				active.player.encounterVote = 'decline';
 			}
@@ -3629,10 +3634,12 @@ function reduceCommand(
 				return failure('wrong_phase', 'PvP only happens in the Encounter phase.');
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can initiate combat.');
-			if (!isEvilAlignment(active.player.statusLevel)) {
+			// Taron (guardian) may start a combat with the single Evil player he is alone with.
+			const duel = taronDuelTarget(state, active.seatColor);
+			if (!isEvilAlignment(active.player.statusLevel) && !duel) {
 				return failure('not_evil', 'Only Evil-aligned players may initiate combat.');
 			}
-			if (encounterGoodTargets(state, active.seatColor, catalog).length === 0) {
+			if (encounterGoodTargets(state, active.seatColor, catalog).length === 0 && !duel) {
 				return failure('no_targets', 'There are no Good players at your location to attack.');
 			}
 			// Cast this aggressor's ATTACK vote. The group strike fires only once EVERY
@@ -3705,26 +3712,36 @@ function resolveEncounterLocationIfReady(
 	dest: string | null
 ): void {
 	const evilSeats = encounterEvilAggressorsAt(state, dest, catalog);
-	if (evilSeats.length === 0) return;
+	// Taron (guardian), alone here with a single Evil player, may start the combat himself.
+	const taron =
+		state.activeSeats.find((s) => state.players[s]?.navigationDestination === dest && taronDuelTarget(state, s)) ?? null;
+	const voters = taron ? [...evilSeats, taron] : evilSeats;
+	if (voters.length === 0) return;
 	// Wait until every aggressor has cast a vote.
-	if (evilSeats.some((s) => (state.players[s]?.encounterVote ?? null) === null)) return;
+	if (voters.some((s) => (state.players[s]?.encounterVote ?? null) === null)) return;
 	// Wait for an Embers player at this location who has not answered the reveal card yet.
 	if (state.activeSeats.some((s) => state.players[s]?.navigationDestination === dest && embersCard(state.players[s]))) return;
 	// Idempotency: don't re-resolve a group that already fought this round.
 	const already = state.combats.some(
-		(c) => c.kind === 'pvp' && c.sides.some((side) => evilSeats.includes(side.seat))
+		(c) => c.kind === 'pvp' && c.sides.some((side) => voters.includes(side.seat))
 	);
 	if (already) return;
 	// Unanimous attack required; a single decline cancels the strike.
-	if (!evilSeats.every((s) => state.players[s]?.encounterVote === 'attack')) return;
+	const evilAttack = evilSeats.length > 0 && evilSeats.every((s) => state.players[s]?.encounterVote === 'attack');
+	const taronAttack = !!taron && state.players[taron]?.encounterVote === 'attack';
+	if (!evilAttack && !taronAttack) return;
 	const goodSeats = state.activeSeats.filter(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
 			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
 	);
-	if (goodSeats.length === 0) return;
+	// Two Evil players (Taron and the one he attacks): Taron is the attacking side.
+	const taronTarget = taron ? taronDuelTarget(state, taron) : null;
+	const attackers = evilSeats.length > 0 ? evilSeats : taron ? [taron] : [];
+	const defenders = evilSeats.length > 0 ? goodSeats : taronTarget ? [taronTarget] : [];
+	if (attackers.length === 0 || defenders.length === 0) return;
 
-	const combat = resolveEncounterCombat(state, catalog, evilSeats, goodSeats);
+	const combat = resolveEncounterCombat(state, catalog, attackers, defenders);
 	// Prince (Fire Assassin): discarded after a combat in which its owner attacked and a player of
 	// the other side was corrupted.
 	for (const side of combat.sides) {
@@ -3734,7 +3751,13 @@ function resolveEncounterLocationIfReady(
 	}
 	state.combats.push(combat);
 	const corruptedGood = combat.sides.filter((s) => s.side === 'good' && s.corrupted).length;
-	for (const s of evilSeats) {
+	// Taron: 3 VP when the Evil player he started the combat with is corrupted in it.
+	if (taronAttack && taron && taronTarget && combat.sides.some((s) => s.seat === taronTarget && s.corrupted)) {
+		state.players[taron]!.victoryPoints += TARON_CORRUPT_VP;
+		combat.log.push(`Taron (${taron}): ${taronTarget} is corrupted — ${TARON_CORRUPT_VP} VP.`);
+	}
+	// The Evil players' VP for the attack: only when they chose to attack.
+	for (const s of evilAttack ? evilSeats : []) {
 		const p = state.players[s];
 		if (!p) continue;
 		// Nox ignores the VP an Evil status gives for an attack: 4 VP for each player corrupted instead.
@@ -3745,7 +3768,7 @@ function resolveEncounterLocationIfReady(
 	}
 	// Each Evil attacker gains 1 more VP per corrupted Good player (5 December 2026: "remove points
 	// stolen, just gain 1 more instead"); the corrupted player loses nothing.
-	if (corruptedGood > 0)
+	if (corruptedGood > 0 && evilAttack)
 		combat.log.push(
 			`${corruptedGood} Good player${corruptedGood === 1 ? '' : 's'} corrupted: each attacker gains ${pvpVpPerCorrupted(catalog) * corruptedGood} more VP.`
 		);

@@ -26,6 +26,7 @@
  * pure guards and otherwise DEFER (`undefined`).
  */
 
+import { taronDuelTarget } from './guardians';
 import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import type {
 	GameActor,
@@ -151,7 +152,7 @@ export function canApply(
 			if (!active || state.phase !== 'encounter') return false;
 			const me = seatPlayer(state, actor);
 			if (!me) return false;
-			if (!isEvilAlignment(me.statusLevel)) return false;
+			if (!isEvilAlignment(me.statusLevel) && !(actor.seatColor && taronDuelTarget(state, actor.seatColor))) return false;
 			return undefined; // no_targets needs encounterGoodTargets(state, seat) — defer (1 candidate)
 		}
 

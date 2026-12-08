@@ -35,7 +35,7 @@ import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effec
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
+import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
@@ -266,6 +266,8 @@ export function encounterAggressors(
 			for (const s of evil) actors.add(s);
 		}
 	}
+	// Taron (guardian), alone with a single Evil player, may start a combat with them.
+	for (const seat of state.activeSeats) if (taronDuelTarget(state, seat)) actors.add(seat);
 	return actors;
 }
 
