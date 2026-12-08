@@ -284,7 +284,7 @@ describe('Illumina', () => {
 
 describe('Taron', () => {
 	/** Red is Taron; Blue is Evil with `blueBarrier`; Orange goes elsewhere unless `orangeToo`. */
-	const meet = (opts: { blueBarrier: number; redStatus?: number; orangeToo?: boolean; blueDice?: number }) =>
+	const meet = (opts: { blueBarrier: number; redStatus?: number; blueStatus?: number; orangeToo?: boolean; blueDice?: number }) =>
 		reveal(
 			started('Taron', 'Myrtle', 'Embers'),
 			(s) => {
@@ -294,8 +294,8 @@ describe('Taron', () => {
 				red.maxBarrier = 10;
 				red.barrier = 10;
 				const blue = s.players.Blue!;
-				blue.statusLevel = 3;
-				blue.statusToken = 'Fallen';
+				blue.statusLevel = opts.blueStatus ?? 3;
+				blue.statusToken = (['Pure', 'Tainted', 'Corrupt', 'Fallen'] as const)[opts.blueStatus ?? 3];
 				blue.maxBarrier = opts.blueBarrier;
 				blue.barrier = opts.blueBarrier;
 				blue.attackDice = exalted(opts.blueDice ?? 0);
@@ -359,7 +359,18 @@ describe('Taron', () => {
 		const result = applyGameCommand(state, RED, { type: 'initiatePvp' }, CATALOG);
 		expect(result.ok).toBe(false);
 	});
-	test('an Evil Taron may start a combat with the single Evil player too', () => {
+	test('Taron fights only a more corrupt player: not one of his own status or a less corrupt one', () => {
+		for (const redStatus of [3]) expect(meet({ blueBarrier: 2, redStatus }).phase).not.toBe('encounter');
+		// A Pure Taron may fight a Tainted player (not Evil).
+		const tainted = meet({ blueBarrier: 2, blueStatus: 1 });
+		expect(tainted.phase).toBe('encounter');
+		const after = apply(tainted, RED, { type: 'initiatePvp' });
+		expect(after.combats).toHaveLength(1);
+		expect(after.players.Red!.victoryPoints).toBe(2);
+		// A Tainted Taron cannot fight a Tainted player.
+		expect(meet({ blueBarrier: 2, blueStatus: 1, redStatus: 1 }).phase).not.toBe('encounter');
+	});
+	test('a Corrupt Taron may start a combat with the single Fallen player too', () => {
 		let state = meet({ blueBarrier: 2, redStatus: 2 });
 		expect(state.phase).toBe('encounter');
 		expect(state.players.Blue!.phaseReady).toBe(true); // only Taron chooses

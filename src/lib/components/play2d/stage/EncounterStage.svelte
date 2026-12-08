@@ -46,7 +46,7 @@
 <StageFrame accent="var(--color-blood, #e05858)" testid="encounter-stage">
 	<p class="enc-sub">
 		{#if taronDuel}
-			Taron: you are alone with one Evil player. Start a combat with them? +{TARON_CORRUPT_VP} VP if you corrupt them.
+			Taron: you are alone with one player more corrupt than you. Start a combat with them? +{TARON_CORRUPT_VP} VP if you corrupt them.
 		{:else if nox}
 			Attack the Good players here: +{NOX_ATTACK_VP} VP for the attack and +{NOX_CORRUPT_VP} VP for each player you corrupt.
 			{#if needsAllies}Every Evil player at this location must agree.{/if}

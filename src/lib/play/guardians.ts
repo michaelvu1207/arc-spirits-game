@@ -72,7 +72,12 @@ export function taronDuelTarget(state: PublicGameState, seat: SeatColor): SeatCo
 	if (!pvpAllowedAt(dest)) return null;
 	const others = state.activeSeats.filter((s) => s !== seat && state.players[s]?.navigationDestination === dest);
 	if (others.length !== 1) return null;
-	return isEvilAlignment(state.players[others[0]]?.statusLevel ?? 0) ? others[0] : null;
+	// Only a player of a lower status than Taron (Michael, 8 December 2026: "Taron should actually be only able
+	// to fight a player who has a lower status than themselves"): further down the ladder Pure, Tainted, Corrupt,
+	// Fallen ("the more corrupt status"). The player need not be Evil: a Pure Taron may fight a Tainted player.
+	// A Fallen Taron can fight nobody this way.
+	const theirs = state.players[others[0]]?.statusLevel ?? 0;
+	return theirs > (me.statusLevel ?? 0) ? others[0] : null;
 }
 
 export const NOX = 'Nox';
@@ -323,7 +328,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[EMBERS]: `At the reveal, you may discard up to ${EMBERS_MAX_RUNES} runes. For each, deal ${EMBERS_DAMAGE_PER_RUNE} more damage this round.`,
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
-	[TARON]: `When you are alone with one Evil player, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
+	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
 	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier and Max Barrier ${NOX_START_BARRIER}. Gain ${NOX_ATTACK_VP} VP when you attack and ${NOX_CORRUPT_VP} VP for each player you corrupt, in place of the usual VP for attacks.`
 };
