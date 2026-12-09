@@ -211,6 +211,8 @@ export function start(opts) {
     async 'POST /api/action'(body, url) {
       const abs = workspace.safe(body.path ?? '');
       if (!/-[0-9a-f]{8}-\d+\.png$/.test(basename(abs)) || !existsSync(abs)) return [400, { error: 'This works only on images that this app generated.' }];
+      if (body.action === 'upRecraft') { try { return [200, await workspace.upscaleRecraft(abs)]; } catch (e) { return [400, { error: e.message }]; } } // Replicate, from this computer
+      if (body.action === 'upLocal') { try { return [200, await workspace.upscaleLocal(abs)]; } catch (e) { return [400, { error: e.message }]; } } // runs on this computer, not on the worker
       // The image goes along as an upload: an image made on another account is not in the worker's Niji history, and the 8.x zoom/pan only needs the pixels.
       const up = await workspace.uploadCached(abs).catch(() => null);
       return forward('POST /api/action')({ ...body, prompt: await workspace.readPrompt(abs), imageUrl: up?.url ?? null }, url);

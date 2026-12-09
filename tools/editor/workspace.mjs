@@ -30,6 +30,75 @@ export function safe(rel = '') {
 }
 const rel = (abs) => relative(ROOT, abs).split(sep).join('/');
 
+// Local 2x upscale (Real-ESRGAN on this computer), for images that Niji will not upscale: HD renders and earlier upscales.
+// The anime 4x model runs, then the result is reduced to exactly 2x. The new file saves beside the image as <name>-up2x.png.
+const UPSCALER = process.env.NIJI_UPSCALER || join(homedir(), '.local/share/realesrgan');
+const run = (cmd, args, opts) => new Promise((ok, fail) => execFile(cmd, args, { maxBuffer: 1 << 24, ...opts }, (e, out, err) => (e ? fail(new Error(String(err || e.message).trim().split('\n').at(-1))) : ok(out))));
+const upscaling = new Set();
+export async function upscaleLocal(abs) {
+  const bin = join(UPSCALER, 'realesrgan-ncnn-vulkan');
+  if (!existsSync(bin)) throw new Error(`The local upscaler is not installed (${bin}).`);
+  const out = abs.replace(/\.png$/i, '') + '-up2x.png';
+  if (existsSync(out)) throw new Error('This image already has a local 2x upscale in this folder.');
+  if (upscaling.has(abs)) throw new Error('The local upscale of this image is still running.');
+  const size = String(await run('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', abs]));
+  const w = Number(size.match(/pixelWidth: (\d+)/)?.[1]), h = Number(size.match(/pixelHeight: (\d+)/)?.[1]);
+  if (!w || !h) throw new Error('The size of this image could not be read.');
+  upscaling.add(abs);
+  const tmp = out + '.tmp.png';
+  (async () => {
+    try {
+      await run(bin, ['-i', abs, '-o', tmp, '-n', 'realesrgan-x4plus-anime', '-s', '4', '-t', '512'], { cwd: UPSCALER });
+      await run('sips', ['-z', String(h * 2), String(w * 2), tmp, '--out', tmp]);
+      await rename(tmp, out);
+      console.log(`Local 2x upscale saved: ${rel(out)}`);
+    } catch (e) { console.log(`Local 2x upscale failed for ${rel(abs)}: ${e.message}`); }
+    finally { upscaling.delete(abs); }
+  })();
+  return { label: 'Upscale 2x (local)', width: w * 2, height: h * 2 };
+}
+
+// Recraft Creative Upscale through Replicate (paid: about $0.30 for each image). It repaints fine detail, textures and faces while it enlarges.
+// The token comes from REPLICATE_API_TOKEN or from the file ~/.config/replicate/token. The new file saves beside the image as <name>-recraft.<ext>.
+const REPLICATE = 'https://api.replicate.com/v1';
+const replicateToken = async () => (process.env.REPLICATE_API_TOKEN || (await readFile(join(homedir(), '.config/replicate/token'), 'utf8').catch(() => ''))).trim();
+export async function upscaleRecraft(abs) {
+  const token = await replicateToken();
+  if (!token) throw new Error('No Replicate token: put it in ~/.config/replicate/token.');
+  const stem = abs.replace(/\.png$/i, '') + '-recraft';
+  if (['.png', '.webp', '.jpg'].some((x) => existsSync(stem + x))) throw new Error('This image already has a Recraft upscale in this folder.');
+  if (upscaling.has('recraft:' + abs)) throw new Error('The Recraft upscale of this image is still running.');
+  upscaling.add('recraft:' + abs);
+  const auth = { authorization: `Bearer ${token}` };
+  (async () => {
+    const tmp = stem + '.upload.jpg';
+    try {
+      // Recraft takes files under 5 MB: a larger PNG goes as a high-quality JPEG.
+      let file = abs, type = 'image/png';
+      if ((await stat(abs)).size > 4_500_000) { await run('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '95', abs, '--out', tmp]); file = tmp; type = 'image/jpeg'; }
+      const form = new FormData();
+      form.append('content', new Blob([await readFile(file)], { type }), basename(file));
+      const up = await (await fetch(`${REPLICATE}/files`, { method: 'POST', headers: auth, body: form })).json();
+      if (!up.urls?.get) throw new Error(`The upload to Replicate failed: ${up.detail ?? JSON.stringify(up).slice(0, 200)}`);
+      let pred = await (await fetch(`${REPLICATE}/models/recraft-ai/recraft-creative-upscale/predictions`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json', prefer: 'wait=60' }, body: JSON.stringify({ input: { image: up.urls.get } }) })).json();
+      if (!pred.id) throw new Error(`Replicate did not start the job: ${pred.detail ?? JSON.stringify(pred).slice(0, 200)}`);
+      for (let n = 0; n < 150 && !['succeeded', 'failed', 'canceled'].includes(pred.status); n++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        pred = await (await fetch(`${REPLICATE}/predictions/${pred.id}`, { headers: auth })).json();
+      }
+      if (pred.status !== 'succeeded') throw new Error(`The Recraft job ended as ${pred.status}: ${String(pred.error ?? '').slice(0, 200)}`);
+      const url = Array.isArray(pred.output) ? pred.output[0] : pred.output;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`The result did not download (${res.status}).`);
+      const ext = /webp/.test(res.headers.get('content-type') ?? url) ? '.webp' : /jpe?g/.test(res.headers.get('content-type') ?? url) ? '.jpg' : '.png';
+      await writeFile(stem + ext, Buffer.from(await res.arrayBuffer()));
+      console.log(`Recraft upscale saved: ${rel(stem + ext)}`);
+    } catch (e) { console.log(`Recraft upscale failed for ${rel(abs)}: ${e.message}`); }
+    finally { upscaling.delete('recraft:' + abs); if (existsSync(tmp)) await run('rm', ['-f', tmp]).catch(() => {}); }
+  })();
+  return { label: 'Recraft creative upscale' };
+}
+
 async function tree(dir) {
   const out = [];
   for (const e of (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -170,7 +239,7 @@ async function thumbFor(abs) {
 }
 
 // Small WebP copies for the pages (`/ws/file?w=<pixels>`). WebP keeps transparency, so it also fits icons.
-const WIDTHS = [64, 128, 256, 384, 512, 768, 1024];
+const WIDTHS = [64, 128, 256, 384, 512, 768, 1024, 1536, 2048, 2560, 3840]; // above 1024: screen-sized copies for the full-screen viewer
 const CWEBP = ['/opt/homebrew/bin/cwebp', '/usr/local/bin/cwebp'].find((p) => existsSync(p)) ?? 'cwebp';
 const making = new Map(); // output file -> promise, so one image is made once even if many requests ask for it
 let busy = 0;
@@ -200,7 +269,7 @@ async function smallFor(abs, want, st) {
       await mkdir(THUMBS, { recursive: true });
       const tmp = `${out}.${process.pid}.tmp`;
       const resize = (await pixelWidth(abs).catch(() => 0)) > w ? ['-resize', String(w), '0'] : [];
-      await new Promise((res, rej) => execFile(CWEBP, ['-quiet', '-q', '80', ...resize, abs, '-o', tmp], (e) => (e ? rej(e) : res())));
+      await new Promise((res, rej) => execFile(CWEBP, ['-quiet', '-q', w > 1024 ? '86' : '80', ...resize, abs, '-o', tmp], (e) => (e ? rej(e) : res())));
       await rename(tmp, out);
       return out;
     }).finally(() => making.delete(out)));

@@ -244,7 +244,7 @@ export async function history({ fresh = false } = {}) {
   const { status, json, text } = await api(`/api/imagine?user_id=${uid}&page_size=1000`);
   if (status !== 200 || !Array.isArray(json?.data)) throw new Error(`imagine returned ${status}: ${text.slice(0, 120)}`);
   const list = json.data.filter((d) => d.full_command && d.event_type === 'diffusion').map((d) => ({ id: d.id, prompt: d.full_command, time: d.enqueue_time, width: d.width, height: d.height, batch: d.batch_size }));
-  historyCache = { at: Date.now(), list, all: json.data };
+  historyCache = { at: Date.now(), list, all: json.data, cursor: json.cursor ?? null, uid };
   return list;
 }
 
@@ -259,6 +259,24 @@ export async function findJob(prefix) {
     await history({ fresh });
     const hit = (historyCache.all ?? []).find((d) => d.id?.startsWith(prefix));
     if (hit) return hit;
+  }
+  return findOlderJob(prefix);
+}
+
+// Jobs older than the newest 1000: Niji gives them page by page. The pages read so far stay in memory (old jobs do not change).
+const older = { jobs: [], cursor: undefined, uid: null };
+async function findOlderJob(prefix) {
+  if (older.uid !== historyCache.uid) Object.assign(older, { jobs: [], cursor: undefined, uid: historyCache.uid });
+  const hit = older.jobs.find((d) => d.id?.startsWith(prefix));
+  if (hit) return hit;
+  if (older.cursor === undefined) older.cursor = historyCache.cursor ?? null;
+  for (let page = 0; page < 30 && older.cursor; page++) {
+    const { status, json } = await api(`/api/imagine?user_id=${older.uid}&page_size=1000&cursor=${encodeURIComponent(older.cursor)}`);
+    if (status !== 200 || !Array.isArray(json?.data)) break; // try again at the next call
+    older.jobs.push(...json.data);
+    older.cursor = json.data.length ? json.cursor ?? null : null;
+    const found = json.data.find((d) => d.id?.startsWith(prefix));
+    if (found) return found;
   }
   return null;
 }

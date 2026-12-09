@@ -290,6 +290,8 @@ async function sendAction(j) {
 
 const routes = {
   async 'POST /api/action'(body) {
+    if (body.action === 'upRecraft') { try { return [200, await workspace.upscaleRecraft(workspace.safe(body.path ?? ''))]; } catch (e) { return [400, { error: e.message }]; } } // Recraft through Replicate
+    if (body.action === 'upLocal') { try { return [200, await workspace.upscaleLocal(workspace.safe(body.path ?? ''))]; } catch (e) { return [400, { error: e.message }]; } } // Real-ESRGAN on this computer
     const act = ACTIONS[body.action];
     if (!act) return [400, { error: 'Unknown action.' }];
     // A client sends the prompt from its own file (null if the file has none): the file is not on this computer.
