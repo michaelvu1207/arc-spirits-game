@@ -1,5 +1,6 @@
 /** Deterministic lobby setup shared by the runner and replay. */
 
+import { playableGuardians } from '../guardians';
 import { createRng, nextInt } from '../rng';
 import { applyGameCommand, createLobbyState } from '../runtime';
 import {
@@ -29,7 +30,7 @@ export function seatsFor(count: number): SeatColor[] {
 
 /** Distinct guardians drawn from the catalog with the game seed (recorded in the header). */
 export function pickGuardians(catalog: PlayCatalog, seed: number, count: number): string[] {
-	const pool = catalog.guardians.map((g) => g.name);
+	const pool = playableGuardians(catalog.guardians.map((g) => g.name));
 	if (pool.length < count) throw new Error(`catalog has only ${pool.length} guardians`);
 	const rng = createRng((seed ^ 0x5eed) >>> 0);
 	const out: string[] = [];

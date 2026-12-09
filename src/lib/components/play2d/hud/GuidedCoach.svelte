@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { GamePhase } from '$lib/play/types';
+	import { locationLabel } from '$lib/play/locations';
 
 	interface Props {
 		phase: GamePhase;
@@ -74,9 +75,9 @@
 		};
 		switch (phase) {
 			case 'navigation': return {
-				title: 'Choose your path', recommendation: lockedDestination ? `Inspect ${lockedDestination}; unlock it if you want another destination.` : 'Inspect the visible reward rows, then lock one destination.',
+				title: 'Choose your path', recommendation: lockedDestination ? `Inspect ${locationLabel(lockedDestination)}; unlock it if you want another destination.` : 'Inspect the visible reward rows, then lock one destination.',
 				why: 'Your destination determines the Location actions available after the table reveals.',
-				certain: lockedDestination ? `Certain: ${lockedDestination} is staged for this round and remains undoable until reveal.` : 'Certain: a lock records the chosen destination and exposes an Unlock control.',
+				certain: lockedDestination ? `Certain: ${locationLabel(lockedDestination)} is staged for this round and remains undoable until reveal.` : 'Certain: a lock records the chosen destination and exposes an Unlock control.',
 				uncertain: 'Uncertain: which destination another player will lock before reveal.'
 			};
 			case 'encounter': return {

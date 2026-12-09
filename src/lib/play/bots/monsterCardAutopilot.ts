@@ -20,7 +20,7 @@ import { applyGameCommand, monsterCardFromCatalog } from '../runtime';
 import { monsterBarrierLeft } from '../combat';
 import { canApply } from '../legality';
 import { buildMonsterRewards } from '../monsterRewards';
-import { MONSTER_HAND_LIMIT } from '../rules';
+import { difficulty3DamageReduction, monsterFightContext, MONSTER_HAND_LIMIT } from '../rules';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import type { GameCommand, MonsterState, PlayCatalog, PublicGameState, RuntimeBagEntry, SeatColor } from '../types';
 
@@ -80,7 +80,8 @@ export function scoreCard(
 ): CardScore {
 	return {
 		killProbability: computeKillProbability(state, seat, catalog, { monster: card }),
-		effectiveHp: monsterBarrierLeft(card),
+		// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: as if it had that much more Barrier.
+		effectiveHp: monsterBarrierLeft(card) + difficulty3DamageReduction(state.players[seat]?.statusLevel, card, monsterFightContext(state, seat)),
 		vp: claimableVp(card)
 	};
 }
@@ -138,7 +139,8 @@ export function bestHandMonster(
 	seat: SeatColor,
 	catalog: PlayCatalog
 ): { card: MonsterState; handIndex: number; score: CardScore } | null {
-	const hand = state.players[seat]?.monsterHand ?? [];
+	const player = state.players[seat];
+	const hand = player?.monsterHand ?? [];
 	let best: { card: MonsterState; handIndex: number; score: CardScore } | null = null;
 	for (let handIndex = 0; handIndex < hand.length; handIndex++) {
 		const card = hand[handIndex];

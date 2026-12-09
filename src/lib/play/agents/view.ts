@@ -8,9 +8,10 @@
 import { classCountsLine, monsterLine, spiritLine, type SeatPlayer } from './labels';
 import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
+import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/relicTools';
-import { INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { difficulty2Enraged, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 import { attackAverage, attackAverageText, expectedAttack } from '../combat';
 import {
 	MAX_ATTACK_DICE,
@@ -138,11 +139,20 @@ function ownSection(
 	);
 	const hand = me.monsterHand ?? [];
 	lines.push(`  Monster hand (${hand.length}/${MONSTER_HAND_LIMIT}): ${hand.length ? '' : 'empty'}`);
-	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}`));
+	/** A Difficulty 3 card takes less damage from a Corrupt or Fallen player (rules.ts difficulty3DamageReduction). */
+	const reduction = (card: (typeof hand)[number]): string => {
+		const fight = { ...monsterFightContext(view as never, seat), difficulty2Kills: me.difficulty2Kills ?? 0 };
+		const n = difficulty3DamageReduction(me.statusLevel, card, fight);
+		if (difficulty2Enraged(card, fight)) return ` — its ability is ON against you (you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters): it deals ${card.damage + DIFFICULTY_2_ENRAGED_DAMAGE} and you deal ${n} less damage to it`;
+		if (card.statusDamageReduction && fight.allEvil) return ' — every player is Evil, so you deal your full damage to it';
+		return n > 0 ? ` — you deal ${n} less damage to it at your status` : '';
+	};
+	lines.push(`  Difficulty 2 monsters you have defeated: ${me.difficulty2Kills ?? 0} (at ${DIFFICULTY_2_ENRAGED_KILLS} or more, every Difficulty 2 monster deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage to you and takes ${DIFFICULTY_2_ENRAGED_DAMAGE} less from you)`);
+	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}${reduction(card)}`));
 	if (me.pendingMonsterDraw?.cards.length) {
 		lines.push('  Revealed monster cards (keep one):');
 		me.pendingMonsterDraw.cards.forEach((card, i) =>
-			lines.push(`    [reveal ${i + 1}] ${monsterLine(card)}`)
+			lines.push(`    [reveal ${i + 1}] ${monsterLine(card)}${reduction(card)}`)
 		);
 	}
 	if (me.handDraws?.length) {
@@ -168,7 +178,9 @@ function ownSection(
 		);
 	if (me.unplacedAugments?.length)
 		lines.push(
-			`  Spirit Augments to place: ${me.unplacedAugments.length} (${me.unplacedAugments.map((a) => a.name).join(', ')}; choose a class when you place one)`
+			me.selectedGuardian === 'Petra'
+				? `  Spirit Augments in your hand (Petra): ${me.unplacedAugments.length} (place one on a spirit when you like and choose its class then; they stay in your hand from round to round and are worth no VP)`
+				: `  Spirit Augments to place: ${me.unplacedAugments.length} (${me.unplacedAugments.map((a) => a.name).join(', ')}; choose a class when you place one)`
 		);
 	for (const decision of me.pendingDecisions ?? [])
 		lines.push(`  Decision card: ${decision.prompt}`);
@@ -182,11 +194,11 @@ function ownSection(
 	const destination =
 		view.phase === 'navigation' && !view.revealedDestinations
 			? me.pendingDestination
-				? `you locked ${me.pendingDestination} (secret until the reveal)`
+				? `you locked ${locationLabel(me.pendingDestination)} (secret until the reveal)`
 				: 'not chosen yet'
-			: (me.navigationDestination ?? 'none');
+			: locationLabel(me.navigationDestination ?? 'none');
 	lines.push(
-		`  Destination this round: ${destination}; previous: ${me.previousDestination ?? 'none'}`
+		`  Destination this round: ${destination}; previous: ${locationLabel(me.previousDestination ?? 'none')}`
 	);
 	const used = (me.actionsUsedThisRound ?? []).filter(
 		(k) => k.startsWith('row:') || k === 'combat' || k === 'gain-power'
@@ -201,7 +213,7 @@ function otherSection(seat: SeatColor, player: SeatPlayer, view: SpectatorProjec
 			? view.navigation?.[seat]?.locked
 				? 'has locked a secret destination'
 				: 'still choosing a destination'
-			: `at ${player.navigationDestination ?? 'none'}`;
+			: `at ${locationLabel(player.navigationDestination ?? 'none')}`;
 	const spirits = [...player.spirits]
 		.sort((a, b) => a.slotIndex - b.slotIndex)
 		.map((s) => `${listedName(s.name)}${s.isFaceDown ? ' (face-down)' : ''}`);
@@ -228,7 +240,7 @@ function tableSection(view: SpectatorProjection): string[] {
 	if (view.revealedDestinations || view.phase !== 'navigation') {
 		const occupancy = Object.entries(view.locationOccupancy ?? {})
 			.filter(([, seats]) => (seats?.length ?? 0) > 0)
-			.map(([loc, seats]) => `${loc}: ${seats!.join(', ')}`)
+			.map(([loc, seats]) => `${locationLabel(loc)}: ${seats!.join(', ')}`)
 			.join('; ');
 		if (occupancy) lines.push(`  Who is where: ${occupancy}`);
 	}

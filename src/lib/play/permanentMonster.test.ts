@@ -106,7 +106,8 @@ describe('permanent monster', () => {
 		const red = s.players.Red!;
 		red.barrier = 10;
 		red.maxBarrier = 10;
-		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		// Exalted dice never roll 0 (faces 1-2): the 1-Barrier card dies whatever the seed rolls.
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
 		s = ok(s, cat, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
 		expect(s.players.Red!.monsterHand).toHaveLength(0);
 		expect(heldBy(s)).toBeUndefined();
@@ -132,7 +133,8 @@ describe('permanent monster', () => {
 		const red = s.players.Red!;
 		red.barrier = 10;
 		red.maxBarrier = 10;
-		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		// Exalted dice never roll 0 (faces 1-2): the 1-Barrier card dies whatever the seed rolls.
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
 		const vpBefore = red.victoryPoints;
 		s = ok(s, cat, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
 		expect(s.combats.find((c) => c.kind === 'monster')?.killed).toBe(true);
@@ -202,7 +204,8 @@ describe('a kill of the permanent monster gives one reward, the player\'s choice
 		const red = s.players.Red!;
 		red.barrier = 10;
 		red.maxBarrier = 10;
-		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
+		// Exalted dice never roll 0 (faces 1-2): the 1-Barrier card dies whatever the seed rolls.
+		red.attackDice = Array.from({ length: 3 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
 		s = ok(s, catalog, ACTORS.Red, { type: 'startCombat', handIndex: 0 });
 		expect(s.combats.find((c) => c.kind === 'monster')?.killed).toBe(true);
 		return s;
@@ -250,5 +253,58 @@ describe('a kill of the permanent monster gives one reward, the player\'s choice
 	it('the rules text says it is one or the other', () => {
 		expect(buildRulesBrief(cat)).toContain('each kill gives ONE of these, your choice:');
 		expect(buildRulesBrief(cat)).not.toContain('VP per kill plus its other rewards');
+	});
+});
+
+describe('copies of the permanent monster', () => {
+	it('is two with four players and one with fewer', async () => {
+		const { permanentMonsterCopies, permanentMonsterHolder, permanentMonsterHolders } = await import('./rules');
+		expect([2, 3, 4].map(permanentMonsterCopies)).toEqual([1, 1, 2]);
+		const held = { monsterHand: [{ permanent: true }] };
+		const four = { activeSeats: ['Red', 'Blue', 'Orange', 'Green'] as const, players: { Red: held, Blue: {}, Orange: {}, Green: {} } };
+		// One of the two copies is held: the other is still free.
+		expect(permanentMonsterHolders(four)).toEqual(['Red']);
+		expect(permanentMonsterHolder(four)).toBeNull();
+		// Both are held: nobody can take one.
+		const both = { ...four, players: { ...four.players, Orange: held } };
+		expect(permanentMonsterHolders(both)).toEqual(['Red', 'Orange']);
+		expect(permanentMonsterHolder(both)).toBe('Red');
+		// Three players: the one copy is taken.
+		const three = { activeSeats: ['Red', 'Blue', 'Orange'] as const, players: { Red: held, Blue: {}, Orange: {} } };
+		expect(permanentMonsterHolder(three)).toBe('Red');
+	});
+});
+
+describe('monster abilities of 7 December 2026', () => {
+	it('a Difficulty 2 card is stronger against a player with 2 Difficulty 2 kills', async () => {
+		const { difficulty2Enraged, difficulty3DamageReduction, monsterDamageAgainst } = await import('./rules');
+		const card = { damage: 5, enragedAfterKills: 2 };
+		expect(difficulty2Enraged(card, { difficulty2Kills: 1 })).toBe(false);
+		expect(monsterDamageAgainst(card, { difficulty2Kills: 1 })).toBe(5);
+		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 1 })).toBe(0);
+		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(9);
+		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(4);
+		// A card without the mark (Difficulty 1, 3, the permanent monster, an old save) never has it.
+		expect(monsterDamageAgainst({ damage: 5 }, { difficulty2Kills: 9 })).toBe(5);
+	});
+	it('a Difficulty 3 card takes full damage while every player is Evil', async () => {
+		const { difficulty3DamageReduction, monsterFightContext } = await import('./rules');
+		const card = { statusDamageReduction: true };
+		expect(difficulty3DamageReduction(3, card, { allEvil: false })).toBe(5);
+		expect(difficulty3DamageReduction(2, card, { allEvil: false })).toBe(2);
+		expect(difficulty3DamageReduction(3, card, { allEvil: true })).toBe(0);
+		const seats = ['Red', 'Blue'] as const;
+		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 3 }, Blue: { statusLevel: 2 } } }, 'Red').allEvil).toBe(true);
+		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 3 }, Blue: { statusLevel: 1 } } }, 'Red').allEvil).toBe(false);
+		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 0, difficulty2Kills: 3 }, Blue: {} } }, 'Red').difficulty2Kills).toBe(3);
+	});
+	it('the catalog writes the ability on Difficulty 2 deck cards only', async () => {
+		const { monsterCardFromCatalog } = await import('./runtime');
+		const catalog = catalogWith(true);
+		const by = (id: string) => monsterCardFromCatalog(catalog.monsters!.find((m) => m.id === id)!, catalog);
+		expect(by('m-3').enragedAfterKills).toBe(2);
+		expect(by('m-1').enragedAfterKills).toBeUndefined();
+		expect(by('m-4').enragedAfterKills).toBeUndefined();
+		expect(by('perm').enragedAfterKills).toBeUndefined();
 	});
 });

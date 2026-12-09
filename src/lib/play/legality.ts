@@ -26,6 +26,7 @@
  * pure guards and otherwise DEFER (`undefined`).
  */
 
+import { taronDuelTarget, petraRearranging } from './guardians';
 import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import type {
 	GameActor,
@@ -34,7 +35,7 @@ import type {
 	PrivatePlayerState,
 	PublicGameState
 } from './types';
-import { buildLocationInteractions, isAbyssSummonRow, matchRewardCost, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
+import { buildLocationInteractions, isAbyssSummonRow, isMonsterFightRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft, monsterFightTradeAt } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
@@ -151,7 +152,7 @@ export function canApply(
 			if (!active || state.phase !== 'encounter') return false;
 			const me = seatPlayer(state, actor);
 			if (!me) return false;
-			if (!isEvilAlignment(me.statusLevel)) return false;
+			if (!isEvilAlignment(me.statusLevel) && !(actor.seatColor && taronDuelTarget(state, actor.seatColor))) return false;
 			return undefined; // no_targets needs encounterGoodTargets(state, seat) — defer (1 candidate)
 		}
 
@@ -196,11 +197,16 @@ export function canApply(
 			if (!active || state.phase !== 'location') return false;
 			const me = seatPlayer(state, actor);
 			if (!me) return false;
-			if (me.navigationDestination !== 'Arcane Abyss') return false;
+			// At the Arcane Abyss, or at the Great Plains through its Monster Fight trade (paid with 2 basic runes).
+			const fightTrade = me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
+			if (me.navigationDestination !== 'Arcane Abyss' && !fightTrade) return false;
+			if (fightTrade && petraRearranging(state, me)) return false;
+			if (fightTrade && (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0)) return false;
+			if (fightTrade && !matchRewardCost(fightTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
 			// The Arcane Abyss Summon action, once taken, holds the place of one fight.
-			if (monsterFightsLeft(me, true) <= 0) return false;
+			if (monsterFightsLeft(me, true, state.round) <= 0) return false;
 			return undefined; // mutate-before-reject handler; all reachable rejects covered, defer on pass (1 candidate)
 		}
 		case 'drawMonsterCards': {
@@ -259,23 +265,26 @@ export function canApply(
 			if (!me) return false;
 			if (me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0) return false;
 			if (!me.navigationDestination) return false;
+			if (petraRearranging(state, me)) return false;
 			const rows = buildLocationInteractions(
 				(catalog.locations ?? []).find((l) => l.name === me.navigationDestination)?.rewardRows, me.navigationDestination
 			);
 			const interaction = rows.find((i) => i.rowIndex === command.rowIndex);
 			if (!interaction || me.phaseReady || me.pendingPowerDrafts?.length) return false;
+			// The Monster Fight trade is resolved by startCombat (it needs the card to fight).
+			if (isMonsterFightRow(interaction)) return false;
 			// The Arcane Abyss Summon action takes the place of a fight, so it needs one left.
 			if (
 				me.navigationDestination === 'Arcane Abyss' &&
 				isAbyssSummonRow(interaction) &&
-				monsterFightsLeft(me, true) <= 0
+				monsterFightsLeft(me, true, state.round) <= 0
 			)
 				return false;
 			if (interaction.gains.some(g => g.type === 'navigationPower' && g.replace) && !me.powerInventory?.length) return false;
 			const usedForRow = (me.actionsUsedThisRound ?? []).filter(
 				(a) => a === `row:${command.rowIndex}`
 			).length;
-			if (interaction.kind !== 'trade' && usedForRow >= 1 + (me.extraActions?.locationInteraction ?? 0)) return false;
+			if (interaction.kind !== 'trade' && usedForRow >= locationRowAllowance(me, me.navigationDestination)) return false;
 			// Affordability always follows the database-authored trade cost.
 			if (interaction.cost.length > 0) {
 				if (!matchRewardCost(interaction.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;

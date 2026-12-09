@@ -139,7 +139,7 @@ function commandProgressBonus(
 					firepowerProb >= (opts.firepowerThreshold ?? 0.5))
 			)
 				score += 70;
-			if (needsDamage && (destination === 'Mountain Region' || destination === 'Water Region'))
+			if (needsDamage && destination === 'Water Region')
 				score += 35;
 			if (needsRestore && (destination === 'Fire Region' || destination === 'Forest Region'))
 				score += 35;

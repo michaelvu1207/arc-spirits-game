@@ -1,30 +1,39 @@
 import { BASE_RUNES, migrateNormalizedAwaken } from './baseRunes';
 import type { GameLocationRewardRow } from '../types';
-import type { PublicGameState, NormalizedAwaken } from './types';
+import { RETIRED_DESTINATIONS, type PublicGameState, type NormalizedAwaken, type NavigationDestination, type SeatColor } from './types';
 import { normalizeRegionContent, regionText } from './regions';
 
 export const POWER_ICON = 'navigation-power';
 export const REPLACE_POWER_ICON = 'replace-navigation-power';
 /**
- * Train (Forest Region): the action that used to be called Rest, renamed (Michael, 2026-12-01:
- * "throughout the game, change rest to train"). It keeps the old Rest icon row (icon pool
- * `rare_search_artifact`) and every "When you Train" trigger, but restores no Barrier. Its picture
- * is the bundled /icons/train.svg (the storage row still holds the old picture).
+ * Retired Train icon (icon pool `rare_search_artifact`). Train was a Forest action from
+ * 2026-12-01 to 2026-12-05; it merged back into Rest. Old data that still names this icon
+ * resolves to Rest (see `locationInteractions.ts` and `powerIconUrl`).
  */
 export const TRAIN_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
 export const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
-/** Rest (Mountain Region): restores Barrier by status, then fires `onRest` (Wolf Rider).
- *  App-defined token with no icon_pool row; its picture is the bundled /icons/rest.svg. */
+/** Rest (Forest Region): restores Barrier by status, then fires `onRest` (Fighter, Hero
+ *  Mintyheart, Wolf Rider). App-defined token with no icon_pool row; its picture is the bundled
+ *  /icons/rest.svg. */
 export const REST_ICON = 'rest';
+/** Monster Fight (Great Plains, 2026-12-05): fight one monster card from your hand. App-defined token
+ *  with no icon_pool row; its picture is the bundled /icons/fight-monster.svg (the Arcane Abyss fight
+ *  icon). The row is a trade (2 basic runes) and is resolved by `startCombat` with the card to fight. */
+export const MONSTER_FIGHT_ICON = 'monster-fight';
 const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
 
-/** The current map has exactly two actions per region, independent of legacy DB rows. */
+/** The actions of each region, independent of legacy DB rows. Since 2026-12-05 no action gives or
+ *  replaces a Power (Michael: "completely get rid of power cards"), and the Mountain Region is off
+ *  the map: Train and Rest merged into one Rest at the Forest (shown as the Great Plains). The same
+ *  day the Great Plains got a second action (Michael: "can you add a monster fight location to the
+ *  rest region if you use trade one rune", then "monster fight should be two runes actually"): pay 2
+ *  basic runes to fight one monster card from your hand; it uses a battle action. */
 const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 	'Forest Region': [
-		{ type: 'gain', gain_icon_ids: [TRAIN_ICON] },
-		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [POWER_ICON] }
+		{ type: 'gain', gain_icon_ids: [REST_ICON] },
+		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON, ANY_RUNE_ICON], gain_icon_ids: [MONSTER_FIGHT_ICON] }
 	],
 	'Water Region': [
 		{ type: 'gain', gain_icon_ids: [SUMMON] },
@@ -43,10 +52,6 @@ const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 			]
 		}
 	],
-	'Mountain Region': [
-		{ type: 'gain', gain_icon_ids: [REST_ICON] },
-		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [REPLACE_POWER_ICON] }
-	],
 	'Fire Region': [
 		{ type: 'gain', gain_icon_ids: [CULTIVATE] },
 		{
@@ -62,6 +67,11 @@ const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 	]
 };
 
+/** A location that left the map (the Mountain Region LOCATION; not the Mountain origin). */
+export function isRetiredDestination(name: string | null | undefined): boolean {
+	return !!name && Object.hasOwn(RETIRED_DESTINATIONS, regionText(name));
+}
+
 export function regionRewardRows(
 	name: string,
 	rows: GameLocationRewardRow[] = []
@@ -73,6 +83,8 @@ export function regionCatalog<
 	T extends { locations?: { name: string; rewardRows: GameLocationRewardRow[] }[]; spirits?: { awaken?: NormalizedAwaken }[]; mats?: {id:string;name:string}[] }
 >(catalog: T): T {
 	const normalized = normalizeRegionContent(catalog);
+	if (normalized.locations)
+		normalized.locations = normalized.locations.filter((loc) => !isRetiredDestination(loc.name));
 	for (const mat of normalized.mats ?? []) mat.name = BASE_RUNES[mat.id]?.name ?? mat.name;
 	for (const spirit of normalized.spirits ?? []) spirit.awaken = migrateNormalizedAwaken(spirit.awaken);
 	for (const loc of normalized.locations ?? [])
@@ -84,18 +96,28 @@ export function regionCatalog<
 export function powerIconUrl(id: string): string | null {
 	if (id === POWER_ICON) return '/icons/navigation-power.svg';
 	if (id === REPLACE_POWER_ICON) return '/icons/replace-navigation-power.svg';
-	if (id === TRAIN_ICON) return '/icons/train.svg';
-	if (id === REST_ICON) return '/icons/rest.svg';
+	if (id === REST_ICON || id === TRAIN_ICON) return '/icons/rest.svg';
+	if (id === MONSTER_FIGHT_ICON) return '/icons/fight-monster.svg';
 	return null;
 }
 
-export const REGION_ACTIONS_VERSION = 4;
+export const REGION_ACTIONS_VERSION = 7;
 /**
  * Old row index -> new row index, per Region, for each step of the action list. Version 3 had
  * Rest at Forest row 0 and the replace trade at Mountain row 0; version 4 renames that Forest
  * action Train (same row) and puts the new Rest before the replace trade at the Mountain.
+ * Version 5 drops the two Power trades (Forest row 1, Mountain row 1).
+ * Version 6 merges Train (Forest row 0) and Rest (Mountain row 0) into one Rest at Forest row 0
+ * and takes the Mountain Region off the map: a player standing there moves to the Forest
+ * (`moveTo`), and a used Mountain Rest counts as the used Forest Rest.
+ * Version 7 adds the Monster Fight trade at Forest row 1, after Rest: every old row keeps its index.
  */
-const UPGRADE_STEPS: { to: number; indexes: Record<string, Record<number, number>> }[] = [
+const UPGRADE_STEPS: {
+	to: number;
+	indexes: Record<string, Record<number, number>>;
+	/** Destinations that leave the map at this step, and where their players stand instead. */
+	moveTo?: Record<string, NavigationDestination>;
+}[] = [
 	{
 		to: 3,
 		indexes: {
@@ -113,8 +135,62 @@ const UPGRADE_STEPS: { to: number; indexes: Record<string, Record<number, number
 			'Mountain Region': { 0: 1 },
 			'Fire Region': { 0: 0, 1: 1 }
 		}
+	},
+	{
+		to: 5,
+		indexes: {
+			'Forest Region': { 0: 0 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Mountain Region': { 0: 0 },
+			'Fire Region': { 0: 0, 1: 1 }
+		}
+	},
+	{
+		to: 6,
+		indexes: {
+			'Forest Region': { 0: 0 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Mountain Region': { 0: 0 },
+			'Fire Region': { 0: 0, 1: 1 }
+		},
+		moveTo: { 'Mountain Region': 'Forest Region' }
+	},
+	{
+		to: 7,
+		indexes: {
+			'Forest Region': { 0: 0 },
+			'Water Region': { 0: 0, 1: 1 },
+			'Fire Region': { 0: 0, 1: 1 }
+		}
 	}
 ];
+
+/** Move every stored destination of a retired location to its replacement (step `moveTo`). */
+function moveRetiredDestinations(state: PublicGameState, moveTo: Record<string, NavigationDestination>): void {
+	const moved = (value: string | null | undefined) => {
+		if (!value) return value;
+		const name = regionText(value);
+		return Object.hasOwn(moveTo, name) ? moveTo[name] : value;
+	};
+	for (const player of Object.values(state.players ?? {})) {
+		if (!player) continue;
+		player.navigationDestination = moved(player.navigationDestination) ?? null;
+		player.pendingDestination = (moved(player.pendingDestination) ?? null) as NavigationDestination | null;
+		if (player.previousDestination !== undefined)
+			player.previousDestination = moved(player.previousDestination) ?? null;
+	}
+	const occupancy = state.locationOccupancy as Record<string, SeatColor[] | undefined> | undefined;
+	if (occupancy) {
+		for (const [from, to] of Object.entries(moveTo)) {
+			const seats = occupancy[from];
+			if (!seats) continue;
+			delete occupancy[from];
+			const there = occupancy[to] ?? [];
+			occupancy[to] = [...there, ...seats.filter((seat) => !there.includes(seat))];
+		}
+	}
+}
+
 /** Keep actions already used in saved rounds attached to the surviving action. */
 export function upgradeRegionActionUses(state: PublicGameState): void {
 	if (state.regionActionsVersion === REGION_ACTIONS_VERSION) return;
@@ -132,6 +208,7 @@ export function upgradeRegionActionUses(state: PublicGameState): void {
 				return index === undefined ? [] : [`row:${index}`];
 			});
 		}
+		if (step.moveTo) moveRetiredDestinations(state, step.moveTo);
 	}
 	state.regionActionsVersion = REGION_ACTIONS_VERSION;
 }

@@ -19,7 +19,7 @@ import { LlmSeatController } from './llmSeat';
 import { monsterFactLines, paceLine } from './preview';
 import { parseAnswer, renderDecisionMessage } from './prompt';
 import { MockProvider } from './providers/mock';
-import { buildRulesBrief, trainClasses } from './rulesBrief';
+import { buildRulesBrief, restClasses } from './rulesBrief';
 import { runAgentGame } from './runner';
 import { createAgentLobby, pickGuardians, seatsFor } from './setup';
 import { MemorySink, replayTranscript, type DecisionRecord } from './transcript';
@@ -60,11 +60,19 @@ const facts = (state: PublicGameState, seat: SeatColor = 'Red') =>
 		phaseDecisionIndex: 0
 	}).request;
 
-/** The preview line of action `n` at `destination`. */
-function rowAt(lines: string[], destination: string, n: number): string {
+/** The preview lines under `destination`, up to the next destination. */
+function section(lines: string[], destination: string): string[] {
 	const start = lines.findIndex((l) => l.trim() === `${destination}:`);
 	expect(start).toBeGreaterThanOrEqual(0);
-	const line = lines.slice(start + 1).find((l) => l.trim().startsWith(`(${n})`));
+	const indent = lines[start].length - lines[start].trimStart().length;
+	const rest = lines.slice(start + 1);
+	const end = rest.findIndex((l) => l.length - l.trimStart().length <= indent);
+	return end < 0 ? rest : rest.slice(0, end);
+}
+
+/** The preview line of action `n` at `destination` (never a row of the next destination). */
+function rowAt(lines: string[], destination: string, n: number): string {
+	const line = section(lines, destination).find((l) => l.trim().startsWith(`(${n})`));
 	expect(line).toBeTruthy();
 	return line!;
 }
@@ -94,38 +102,39 @@ describe('destination preview (navigation)', () => {
 		const red = state.players.Red!;
 		red.maxBarrier = 6;
 		red.barrier = 4;
-		const damaged = rowAt(facts(state).facts!, 'Mountain Region', 1);
+		const damaged = rowAt(facts(state).facts!, 'Great Plains', 1);
 		expect(damaged).toMatch(/Rest: possible; effect now: .*Barrier 4→6/);
 		red.barrier = 6;
-		const full = rowAt(facts(state).facts!, 'Mountain Region', 1);
+		const full = rowAt(facts(state).facts!, 'Great Plains', 1);
 		expect(full).toMatch(/Rest: possible/);
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
 
-	it('the Mountain Power swap needs a held Power (the reducer reason is shown)', () => {
+	it('the Forest Region shows Rest and the Monster Fight trade, no Power trade; the Mountain Region is gone', () => {
+		// Powers are out of the game since 2026-12-05, and Train and Rest merged into the Forest's
+		// Rest (the Mountain Region left the map), also for a seat that holds a Power. The same day the
+		// Forest (Great Plains) got its Monster Fight trade (2 basic runes).
 		const state = newGame();
-		state.players.Red!.powerInventory = [];
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
-			/NOT POSSIBLE now — You need a held Power to replace/
-		);
-		// Only a payment failure lists what pays the cost.
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).not.toMatch(/that pays it/);
-		state.players.Red!.powerInventory = ['battle-guard'];
-		// Red's mat (Myrtle) is Forest: the starting rune is a Forest Rune.
-		expect(rowAt(facts(state).facts!, 'Mountain Region', 2)).toMatch(
-			/possible; effect now: pay Forest Rune/
-		);
+		for (const held of [[], ['battle-guard' as const]]) {
+			state.players.Red!.powerInventory = held;
+			const lines = facts(state).facts!;
+			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest', '(2) pay ']);
+			expect(section(lines, 'Great Plains')[1].trim()).toBe('(2) pay 2 basic runes → fight one monster card from your hand (uses a battle action): NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)');
+			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
+			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
+		}
 	});
 
 	it('the starting rune (the mat\'s own) pays "Any basic rune"; without a rune the reason and holdings show', () => {
 		const state = newGame();
 		// Red's mat (Myrtle) is Forest: it starts with a Forest Rune (no wild Any Rune since 2 December 2026).
 		expect(state.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
-		expect(rowAt(facts(state).facts!, 'Forest Region', 2)).toMatch(
+		// The Water Region augment trade costs "Any basic rune" (the Forest Power trade is gone).
+		expect(rowAt(facts(state).facts!, 'Spirit Sanctuary', 2)).toMatch(
 			/possible; effect now: pay Forest Rune/
 		);
 		for (const m of state.players.Red!.mats) m.hasRune = false;
-		expect(rowAt(facts(state).facts!, 'Forest Region', 2)).toMatch(
+		expect(rowAt(facts(state).facts!, 'Spirit Sanctuary', 2)).toMatch(
 			/NOT POSSIBLE now — You cannot pay the cost for that interaction; you hold nothing that pays it/
 		);
 	});
@@ -276,25 +285,26 @@ describe('rules brief statements checked against the engine', () => {
 		expect(slotSatisfies({ hasRune: true, type: 'augment', name: 'X' } as never, req)).toBe(false);
 	});
 
-	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, nothing triggers on it; the Train classes are listed from the catalog', () => {
+	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, then the Rest classes (listed from the catalog)', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
-			'Rest (a Mountain Region action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier)'
+			'Rest (a Great Plains action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
 		);
-		expect(brief).toContain('Train (a Forest Region action) fires your active "When you Train" class effects');
-		expect(brief).toContain('no class effect triggers on it');
-		// The game data (data/classes.json) prints Fighter and Hero Mintyheart on Train.
+		expect(brief).not.toMatch(/\bTrain\b/);
+		expect(brief).not.toMatch(/Mountain Region action/);
+		expect(brief).toContain('one of the three Spirit World locations (Great Plains, Spirit Sanctuary, Mystical Forest)');
+		// The game data (data/classes.json) prints Fighter, Hero Mintyheart and Wolf Rider on Rest.
 		const local = loadCatalogSpec('local').catalog;
-		expect(trainClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart']);
-		expect(buildRulesBrief(local)).toMatch(/classes with one: (Fighter, Hero Mintyheart|Hero Mintyheart, Fighter)\)/);
+		expect(restClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart', 'Wolf Rider']);
+		expect(buildRulesBrief(local)).toMatch(/classes with one: [A-Za-z ,]+\)\./);
 		let state = newGame();
 		for (const seat of state.activeSeats)
-			state = apply(state, seat, { type: 'lockNavigation', destination: 'Mountain Region' as never });
+			state = apply(state, seat, { type: 'lockNavigation', destination: 'Forest Region' });
 		applyDeadlineAdvance(state, catalog);
 		const red = state.players.Red!;
 		expect(red.statusLevel ?? 0).toBe(0);
 		red.maxBarrier = 7;
-		const rest = interactionsAt(catalog, 'Mountain Region').find(
+		const rest = interactionsAt(catalog, 'Forest Region').find(
 			(i) => interactionSummary(i) === 'Rest'
 		);
 		expect(rest).toBeTruthy();

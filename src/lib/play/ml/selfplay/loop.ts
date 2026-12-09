@@ -4,6 +4,7 @@
  * (archived hand-crafted benchmark opponents); sample/stat/trace accumulation lives in ./recorder.
  */
 
+import { playableGuardians } from '../../guardians';
 import { applyGameCommand, applyDeadlineAdvance, createLobbyState } from '../../runtime';
 import { createRng, nextInt, type RngState } from '../../rng';
 import {
@@ -524,7 +525,7 @@ export function playPlannerSelfPlayGame(
 	const profiles = opts.profiles;
 	const n = Math.min(profiles.length, SEAT_COLORS.length, catalog.guardians.length);
 	const seats = SEAT_COLORS.slice(0, n) as SeatColor[];
-	const guardianNames = (opts.guardianNames ?? catalog.guardians.map((g) => g.name)).slice(0, n);
+	const guardianNames = (opts.guardianNames ?? playableGuardians(catalog.guardians.map((g) => g.name))).slice(0, n);
 	const plannerSeats = new Set<SeatColor>(opts.plannerSeats ?? seats);
 	const recordSeats = new Set<SeatColor>(opts.recordSeats ?? [...plannerSeats]);
 	const control = opts.control ?? 'navigation';
@@ -557,15 +558,14 @@ export function playPlannerSelfPlayGame(
 		opts.goodTargetActionDisciplineBySeat?.[seat] ?? opts.goodTargetActionDiscipline ?? false;
 	const navigationPolicyGate = opts.navigationPolicyGate ?? 'all';
 	const scalingNavigationPolicyGate = opts.scalingNavigationPolicyGate ?? 'route-option-scaling';
+	// The Mountain Region left the map on 2026-12-05; it was dropped from these route filters.
 	const buildOptionDestinations: NavigationDestination[] = [
 		'Fire Region',
 		'Forest Region',
-		'Mountain Region',
 		'Water Region'
 	];
 	const scalingOptionDestinations: NavigationDestination[] = [
 		'Water Region',
-		'Mountain Region',
 		'Fire Region'
 	];
 	const restoreOptionDestinations: NavigationDestination[] = ['Fire Region', 'Forest Region'];
@@ -576,32 +576,27 @@ export function playPlannerSelfPlayGame(
 	];
 	const closerDamageDestinations: NavigationDestination[] = [
 		'Water Region',
-		'Mountain Region',
 		'Fire Region'
 	];
 	const closerMaxBarrierDestinations: NavigationDestination[] = [
 		'Forest Region',
-		'Fire Region',
-		'Mountain Region'
+		'Fire Region'
 	];
 	const closerRestoreDestinations: NavigationDestination[] = ['Fire Region', 'Forest Region'];
 	const survivalRebuildDestinations: NavigationDestination[] = [
 		'Forest Region',
 		'Fire Region',
-		'Mountain Region',
 		'Water Region'
 	];
 	const survivalDamageDestinations: NavigationDestination[] = [
-		'Mountain Region',
 		'Water Region',
 		'Fire Region'
 	];
 	const survivalRestoreDestinations: NavigationDestination[] = ['Forest Region', 'Fire Region'];
-	const pureDamageBuildDestinations: NavigationDestination[] = ['Water Region', 'Mountain Region'];
+	const pureDamageBuildDestinations: NavigationDestination[] = ['Water Region'];
 	const pureEconomyBuildDestinations: NavigationDestination[] = [
 		'Fire Region',
-		'Water Region',
-		'Mountain Region'
+		'Water Region'
 	];
 	const fallenHuntMemory: Record<
 		string,

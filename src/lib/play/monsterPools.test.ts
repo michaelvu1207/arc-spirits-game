@@ -161,7 +161,7 @@ describe('the monster decks of the game data', () => {
 		}
 	});
 
-	it('deals 2, 2 and 1 cards per player; the first four of Difficulty 1 and 2 are the marked cards', () => {
+	it('deals 2 cards per player in each deck; the first four of Difficulty 1 and 2 are the marked cards', () => {
 		const marked = (difficulty: number) => deckOf(difficulty).filter((m) => m.alwaysInPool).map((m) => m.id).sort();
 		for (const players of [2, 3, 4, 5, 6]) {
 			for (let seed = 1; seed <= 8; seed++) {
@@ -172,10 +172,31 @@ describe('the monster decks of the game data', () => {
 					expect(deck(difficulty)).toHaveLength(4 + 2 * (players - 2));
 					expect(deck(difficulty).map((c) => c.id ?? '').filter((id) => marked(difficulty).includes(id)).sort()).toEqual(marked(difficulty));
 				}
-				expect(deck(3)).toHaveLength(players);
-				expect(new Set(state.bags.monsters.contents.map((c) => c.id)).size).toBe(state.bags.monsters.contents.length);
-				expect(state.monsterDecks!.map((x) => x.total)).toEqual([deck(1).length, deck(2).length, players]);
+				// Difficulty 3: 2 per player since 7 December 2026 (second copies above 6 cards).
+				expect(deck(3)).toHaveLength(2 * players);
+				expect(new Set(state.bags.monsters.contents.map((c) => c.guid)).size).toBe(state.bags.monsters.contents.length);
+				expect(state.monsterDecks!.map((x) => x.total)).toEqual([deck(1).length, deck(2).length, 2 * players]);
 			}
+		}
+	});
+});
+
+describe('the Difficulty 3 deck: 2 cards for each player', () => {
+	const design: PlayCatalog = loadLocalDesignCatalog();
+	const different = (design.monsters ?? []).filter((m) => !m.permanent && monsterDifficulty(m, design) === 3).length;
+	it('the pool table gives 2 Difficulty 3 cards per player', () => {
+		for (const players of [2, 3, 4, 5, 6])
+			expect(design.monsterPools!.find((r) => r.players === players && r.difficulty === 3)!.size).toBe(2 * players);
+	});
+	it('deals 2 per player; second copies of the cards fill a deck larger than the different cards', () => {
+		expect(different).toBe(6);
+		for (const players of [2, 3, 4]) {
+			const cards = game(design, players).bags.monsters.contents.filter((c) => c.difficulty === 3);
+			expect(cards).toHaveLength(2 * players);
+			expect(new Set(cards.map((c) => c.guid)).size).toBe(cards.length);
+			// No card more than twice, and no second copy while the different cards are enough.
+			const perCard = Object.values(Object.groupBy(cards, (c) => String(c.id))).map((g) => g!.length);
+			expect(Math.max(...perCard)).toBe(2 * players > different ? 2 : 1);
 		}
 	});
 });

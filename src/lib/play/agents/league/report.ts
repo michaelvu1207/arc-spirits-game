@@ -5,6 +5,7 @@
  */
 
 import type { PlayCatalog } from '../../types';
+import { locationLabel } from '../../locations';
 import { compareReports, describeChange, type CompareReport } from '../strategyCompare';
 import {
 	strategyReportFrom,
@@ -175,7 +176,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 const cell = (t: string) => t.replaceAll('|', '/').replaceAll('\n', ' ');
 const list = (rows: NameCount[]) =>
 	rows.length ? rows.map((r) => `${r.name} (${r.count})`).join(', ') : 'none yet';
-const placeName = (name: string) => name.replace(' Region', '').replace('Arcane Abyss', 'Abyss');
+const placeName = (name: string) => locationLabel(name).replace(' Region', '').replace('Arcane Abyss', 'Abyss');
 
 export interface LeagueReportInput {
 	current: VersionReport;

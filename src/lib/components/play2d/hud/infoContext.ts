@@ -52,7 +52,9 @@ export function infoContextFor(input: {
 			phase: room.phase,
 			activeAction,
 			unplacedAugments: myPlayer?.unplacedAugments?.length ?? 0,
-			pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0
+			pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0,
+			// Petra's reserve never takes the info panel: the stage offers it (MainStage).
+			reserve: myPlayer?.selectedGuardian === 'Petra'
 		})
 	) {
 		return 'augmentPlacement';

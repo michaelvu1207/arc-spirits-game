@@ -84,8 +84,9 @@ const ACTION_ABOUT: Record<string, string> = {
 		'Draw 4 spirits from the Arcane Abyss, then summon up to 2. They arrive face-down; awaken them later to switch their traits on. It uses your battle action for the round.',
 	cultivate:
 		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. With 5 or more, take that rune or the origin's relic instead (the relic one time). Then your Cultivate class abilities trigger.",
-	rest: `${REST_TEXT}, never above your Max Barrier. Nothing else happens.`,
-	train: 'Trigger all of your Train class abilities. Train restores no Barrier.'
+	rest: `${REST_TEXT}, never above your Max Barrier. Then your Rest class abilities trigger.`,
+	monsterFight:
+		'Fight one monster card from your hand right here: the same fight as at the Arcane Abyss. It uses your battle action for the round.'
 };
 
 /** A display name for one icon. */
@@ -213,7 +214,8 @@ export function rowSummary(row: GameLocationRewardRow, iconPool: Map<string, Ico
 	if (row.type === 'text') return row.text;
 	const gains = andList(row.gain_icon_ids.map((t) => gainPhrase(t, iconPool)));
 	if (row.type === 'gain') return `Free: ${gains}. Once each round.`;
-	return `Pay ${costPhrase(row.cost_icon_ids, iconPool)} to ${gains}. You can repeat this trade as often as you can pay.`;
+	const fight = row.gain_icon_ids.some((t) => typeof t === 'string' && meaningFor(t)?.kind === 'action' && (meaningFor(t) as { action?: string }).action === 'monsterFight');
+	return `Pay ${costPhrase(row.cost_icon_ids, iconPool)} to ${gains}. You can repeat this trade as often as you can pay${fight ? ' and have a battle action left' : ''}.`;
 }
 
 const HUB_TIP = (place: string): IconTip => ({

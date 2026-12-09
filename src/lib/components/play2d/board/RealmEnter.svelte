@@ -32,6 +32,8 @@
 </script>
 
 <script lang="ts">
+	import { locationLabel } from '$lib/play/locations';
+
 	/**
 	 * "Entering the realm": the dive that follows the destination reveal.
 	 *
@@ -63,7 +65,7 @@
 <div class="realm-enter" style="--accent: {accent}" aria-hidden="true">
 	<div class="realm-enter-label">
 		<span class="game-eyebrow realm-enter-eyebrow">Entering</span>
-		<span class="realm-enter-name">{realm}</span>
+		<span class="realm-enter-name">{locationLabel(realm)}</span>
 	</div>
 </div>
 

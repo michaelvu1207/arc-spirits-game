@@ -1,7 +1,7 @@
 /**
  * Scripted Fighter + Elementalist player (no model). It plays one fixed build: Fighter to 5 for
- * attack dice on Train (the Forest Region), Elementalist to 5 for dice upgrades, and scores by
- * killing monsters. It Rests (the Mountain Region) only for the Barrier a Rest restores.
+ * attack dice on Rest (the Forest Region; a Rest also restores Barrier), Elementalist to 5 for dice
+ * upgrades, and scores by killing monsters.
  *
  * It reads only the seat's own projection (`seatProjection`, the data the LLM seats get as text)
  * and the catalog, and answers with one of the offered actions. Every decision the engine can
@@ -19,8 +19,10 @@ import { elementalistRestUpgrades } from '../../effects/classes/elementalist';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from '../../effects/registry';
 import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/relicTools';
 import { isRelic, meaningFor } from '../../locationInteractions';
+import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
+import { difficulty3DamageReduction, MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
+import { monsterCardFromCatalog } from '../../runtime';
 import type {
 	AttackDie,
 	DiceTier,
@@ -225,14 +227,15 @@ export function classAmount(
 	return n;
 }
 
-/** Basic Attack dice a Train gives at this Fighter count (as the engine computes them). */
+/** Basic Attack dice a Rest gives at this Fighter count (as the engine computes them). The "train"
+ *  names are kept from the Train action (2026-12-01 to 2026-12-05), now part of Rest. */
 export function trainDice(fighter: number, catalog?: unknown): number {
-	return classAmount(catalog, 'Fighter', 'onTrain', fighter, 'gainAttackDice');
+	return classAmount(catalog, 'Fighter', 'onRest', fighter, 'gainAttackDice');
 }
 
-/** Spirit Augments a Train gives at this Fighter count. */
+/** Spirit Augments a Rest gives at this Fighter count. */
 function trainAugments(s: Situation, fighter = s.fighter): number {
-	return classAmount(s.catalog, 'Fighter', 'onTrain', fighter, 'gainAugment');
+	return classAmount(s.catalog, 'Fighter', 'onRest', fighter, 'gainAugment');
 }
 
 /** Max Barrier a Cultivate gives at this Cultivator count. */
@@ -249,7 +252,7 @@ const CULTIVATOR_RELIC_AT = 5;
 const RELIC_MATS = [{ hasRune: true, type: 'relic' as const, slotIndex: 0 }];
 const NO_MATS: never[] = [];
 
-export type UpgradeAction = 'rest' | 'train' | 'cultivate' | 'summon' | 'kill';
+export type UpgradeAction = 'rest' | 'cultivate' | 'summon' | 'kill';
 
 /**
  * Dice upgrades Elementalist gives for one action at `count` Elementalists, as the engine gives
@@ -554,9 +557,18 @@ export interface FightOutcome {
 	expectedDamage: number;
 }
 
+/** `pmf` of a damage total, each total `less` lower (never below 0). */
+function lessDamage(pmf: number[], less: number): number[] {
+	if (less <= 0) return pmf;
+	const out = new Array<number>(Math.max(1, pmf.length - less)).fill(0);
+	pmf.forEach((p, total) => (out[Math.max(0, total - less)] += p));
+	return out;
+}
+
 export function fightOutcome(s: Situation, card: MonsterState, setup: FightSetup): FightOutcome {
 	const tiers = [...setup.tiers, ...new Array(setup.extraArcane).fill('arcane' as DiceTier)];
-	const pmf = damagePmf(tiers, s.faces);
+	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: the damage it takes is the roll less that.
+	const pmf = lessDamage(damagePmf(tiers, s.faces), difficulty3DamageReduction(s.me.statusLevel, card));
 	const left = Math.max(0, card.hp);
 	const hit = Math.max(0, card.damage - setup.reduction);
 	const lethal = hit > 0 && hit >= setup.barrier;
@@ -612,7 +624,8 @@ function deckCards(s: Situation, difficulty: 1 | 2 | 3): MonsterState[] {
 			livesRemaining: 1,
 			livesTotal: 1,
 			ladderIndex: 0,
-			ladderMax: 1
+			ladderMax: 1,
+			...(monsterCardFromCatalog(m, s.catalog).statusDamageReduction ? { statusDamageReduction: true as const } : {})
 		}));
 }
 
@@ -684,13 +697,13 @@ function restHeal(s: Situation, barrier = s.me.barrier): number {
 	return Math.max(0, Math.min(s.me.maxBarrier, barrier + heal) - barrier);
 }
 
-/** Dice after a Train: the Fighter dice, then the Elementalist upgrades of a Train (none in the
+/** Dice after a Rest: the Fighter dice, then the Elementalist upgrades of a Rest (none in the
  *  current rules: Elementalist upgrades on Cultivate). */
 function tiersAfterTrain(s: Situation, tiers = s.tiers): DiceTier[] {
 	return diceAfter(
 		tiers,
 		trainDice(s.fighter, s.catalog),
-		elementalistUpgrades(s.catalog, 'train', s.elementalist, s.relics > 0)
+		elementalistUpgrades(s.catalog, 'rest', s.elementalist, s.relics > 0)
 	);
 }
 
@@ -730,12 +743,12 @@ function healValue(s: Situation, from: number, heal: number): number {
 	return (readiness(s, from + heal) - readiness(s, from)) * s.params.ready;
 }
 
-/** Value of a Rest: only the Barrier it restores. */
+/** Value of the Barrier a Rest restores. */
 function restValue(s: Situation, barrier = s.me.barrier): number {
 	return healValue(s, barrier, restHeal(s, barrier));
 }
 
-/** Value of a Train: the Fighter dice (and the augment at 5); it restores no Barrier. */
+/** Value of the class side of a Rest: the Fighter dice (and the augment at 5). */
 function trainValue(s: Situation, tiers = s.tiers): number {
 	const after = tiersAfterTrain(s, tiers);
 	const building = s.fighter < TARGET ? s.params.restBuilding : 1;
@@ -933,7 +946,7 @@ function runeSpendValue(s: Situation, dest: string, runes = s.runes): number {
 	if (runes <= 0) return 0;
 	const row = augmentRow(s, dest);
 	if (row.length) return Math.max(0, augmentValue(s, runes, row) - runes * s.params.rune);
-	if (dest === 'Forest Region') return Math.max(0, s.params.randomPower - s.params.rune) * runes;
+	// The Forest Region has no Power trade since 2026-12-05: its runes buy nothing there.
 	return 0;
 }
 
@@ -1060,7 +1073,7 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			if (power === 'duelists-prize-2' || power === 'unbroken-assault-2') {
 				// Pays when the battle does not kill (a corrupting hit too).
 				let bonus = 0;
-				const cards = [...(s.me.monsterHand ?? [])];
+				const cards = s.me.monsterHand ?? [];
 				for (const card of cards) {
 					const o = fightOutcome(s, card, setup);
 					const pay = power === 'duelists-prize-2' ? 2 : maxBarrierValue(s, 4);
@@ -1074,10 +1087,11 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			break;
 		}
 		case 'Forest Region': {
-			value += trainValue(s, tiers);
+			// Rest: the Barrier it restores, then the Fighter dice (Train and Rest merged 2026-12-05).
+			value += restValue(s, barrier) + trainValue(s, tiers);
 			value += runeSpendValue(s, dest);
 			if (power === 'forest-bounty-2') value += augmentValue(s, 2);
-			why.push('train');
+			why.push('rest');
 			break;
 		}
 		case 'Water Region': {
@@ -1090,22 +1104,6 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			value += cultivateValue(s);
 			value += runeSpendValue(s, dest);
 			why.push('cultivate');
-			break;
-		}
-		case 'Mountain Region': {
-			if (power === 'mountain-bastion-2') {
-				const gain = Math.min(3, Math.max(0, 10 - s.me.maxBarrier));
-				value += maxBarrierValue(s, 3) + healValue(s, barrier, s.me.maxBarrier + gain - barrier);
-			}
-			if (power === 'mountains-wealth') value += 2 * s.params.rune;
-			// Replace held powers (pay a rune each, keep 1 of 3): a hunt for the strong ones.
-			const held = s.me.powerInventory?.length ?? 0;
-			const runes = s.runes + (power === 'mountains-wealth' ? 2 : 0);
-			if (runes > 0 && held - (power ? 1 : 0) > 0) value += Math.min(runes, 3) * replaceValue(s);
-			// Rest: the Barrier it restores (after a Mountain Bastion's restore, if any).
-			const bastion = power === 'mountain-bastion-2';
-			value += bastion ? 0 : restValue(s, barrier);
-			why.push('rest');
 			break;
 		}
 	}
@@ -1181,7 +1179,7 @@ function scoreAction(
 			const plan = destinationValue(s, c.destination, c.navigationPowerId ?? null);
 			return {
 				score: plan.value,
-				why: `go to ${c.destination}: ${plan.why} (${plan.value.toFixed(2)})`
+				why: `go to ${locationLabel(c.destination)}: ${plan.why} (${plan.value.toFixed(2)})`
 			};
 		}
 		case 'unlockNavigation':
@@ -1368,12 +1366,8 @@ function matKeepValue(
 function scoreLocationRow(s: Situation, label: string): { score: number; why: string } | null {
 	const p = s.params;
 	if (/Rest\b/.test(label)) {
-		const v = restValue(s);
+		const v = restValue(s) + trainValue(s);
 		return { score: v + 0.05, why: `rest (${v.toFixed(2)})` };
-	}
-	if (/Train\b/.test(label)) {
-		const v = trainValue(s);
-		return { score: v + 0.05, why: `train (${v.toFixed(2)})` };
 	}
 	if (/Spirit World Summon/.test(label)) return { score: 1, why: 'summon' };
 	if (/Cultivate/.test(label)) return { score: 0.5 + cultivateValue(s), why: 'cultivate' };

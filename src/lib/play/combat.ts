@@ -1,3 +1,4 @@
+import { EMBERS, illuminaDamage, isGuardian } from './guardians';
 import { beforeNavigationPowerCombat, afterNavigationPowerCombat } from './navigationPowerEffects';
 /**
  * Combat resolution (pure). Currently covers Arcane Abyss monster combat, fought
@@ -26,17 +27,24 @@ import { applyCorruptionEffects } from './effects/corruption';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
-import { ASSASSIN_POWER_DAMAGE } from './effects/classes/darkFighter';
+import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
+import { captainDamage } from './effects/classes/captain';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
 import {
+	difficulty3DamageReduction,
+	difficulty2Enraged,
+	monsterDamageAgainst,
+	monsterFightContext,
+	DIFFICULTY_2_ENRAGED_DAMAGE,
+	DIFFICULTY_2_ENRAGED_REDUCTION,
 	INITIATIVE_DIE_SIDES,
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
 	SACRIFICE_MAX,
-	SHARPSHOOTER_POWER_DAMAGE,
+	IVERN_INITIATIVE_DAMAGE,
 	SENTINEL_DAMAGE_PER_DIE
 } from './rules';
 
@@ -428,8 +436,8 @@ export interface AttackAverage {
  *  - Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
- * (a monster), Prince (more initiative), Firetail (another player at the location), Assassin
- * (a round when a Power is used). Sentinel's discard is a choice and is not listed.
+ * (a monster), Firetail (another player at the location), Hero Ivern and Moon Mercenary (at least
+ * 1 initiative). Sentinel's discard is a choice and is not listed.
  */
 export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const counts = awakenedClassCounts(player);
@@ -460,20 +468,21 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
 	add('Battle Fury', furyDice * arcaneMean);
-	// Sharpshooter: 2 more damage in a round when a Power is used (it is in play now, or not).
-	if (has('Hero Ivern') && player.navigationPower) add('Hero Ivern', SHARPSHOOTER_POWER_DAMAGE);
-	// Assassin: 5 more damage in a round when a Power is used.
-	if (has('Moon Mercenary') && player.navigationPower) add('Moon Mercenary', ASSASSIN_POWER_DAMAGE);
+	// Captain: 1 more damage for every other awake Hero, in every combat.
+	if (has('Hero Captain')) add('Hero Captain', captainDamage(player, counts['Hero Captain'] ?? 0));
+	// The guardian's own damage: Illumina's Sun and Moon spirits, Embers' runes discarded this round.
+	add('Illumina', illuminaDamage(player));
+	if (isGuardian(player, EMBERS)) add('Embers', player.embersDamageThisRound ?? 0);
 
 	const situational: AttackPart[] = [];
-	if (has('Hero Ivern') && !player.navigationPower)
-		situational.push({ source: 'Hero Ivern', amount: SHARPSHOOTER_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Hero Ivern'))
+		situational.push({ source: 'Hero Ivern', amount: IVERN_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 	if (has('Snow Hunter'))
 		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Fire Fox'))
 		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Moon Mercenary') && !player.navigationPower)
-		situational.push({ source: 'Moon Mercenary', amount: ASSASSIN_POWER_DAMAGE, when: 'in a round when you use a Power', short: 'with a Power' });
+	if (has('Moon Mercenary'))
+		situational.push({ source: 'Moon Mercenary', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -597,6 +606,9 @@ export function resolveEncounterCombat(
 	};
 	const initE = sideInitiative(evil, 'Evil');
 	const initG = sideInitiative(good, 'Good');
+	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	for (const { seat } of evil) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repGood });
+	for (const { seat } of good) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repEvil });
 
 	const dealt = new Map<SeatColor, number>();
 	const rolledSeats = new Set<SeatColor>();
@@ -725,7 +737,7 @@ export function resolveEncounterCombat(
 		}
 		player.witchBorrowedDice = [];
 	}
-	// Assassin: "When you ... corrupt a player, gain 1 random Power." One event for each player of
+	// `onPlayerCorrupt` (no class uses it since 2026-12-05; Moon Mercenary did). One event for each player of
 	// the other side who was corrupted in this combat, for every player who attacked.
 	for (const [attackers, defenders] of [[evil, good], [good, evil]] as const) {
 		const corruptedCount = defenders.filter((x) => corruptedSeats.has(x.seat)).length;
@@ -808,8 +820,29 @@ export function fightMonster(
 	const player = state.players[seat];
 	const monster = player?.monsterHand?.[handIndex];
 	if (!player || !monster) return null;
+	// A Difficulty 3 card takes 2 less damage from a Corrupt player and 5 less from a Fallen player (rules.ts
+	// difficulty3DamageReduction), at the status the player has at the start of the fight: a player whom this
+	// fight corrupts keeps the reduction they started it with.
+	const startStatus = Math.min(3, Math.max(0, player.statusLevel ?? 0));
+	// Both are fixed at the start of the fight: whether every player is Evil (then no status reduction), and the
+	// Difficulty 2 cards this player has defeated before it (2 or more: a Difficulty 2 card deals 4 more and takes 4 less).
+	const fight = monsterFightContext(state, seat);
+	const enraged = difficulty2Enraged(monster, fight);
+	const statusReduction = difficulty3DamageReduction(startStatus, monster, fight);
+	const monsterHit = monsterDamageAgainst(monster, fight);
 
 	const log: string[] = [];
+	/** The player's attack on the card after the status reduction (never below 0), with a log line when it applies. */
+	const reducedAttack = (damage: number): number => {
+		if (statusReduction <= 0) return damage;
+		const after = Math.max(0, damage - statusReduction);
+		log.push(
+			enraged
+				? `${monster.name}: you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters — you deal ${DIFFICULTY_2_ENRAGED_REDUCTION} less damage to it (${damage} becomes ${after}).`
+				: `${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`
+		);
+		return after;
+	};
 
 	// 0. Fresh combat: clear any per-combat flags from a previous fight, then fire
 	//    the `inCombat` trigger so this player's class effects (combatBonus,
@@ -843,6 +876,8 @@ export function fightMonster(
 		}
 	}
 	player.initiative = initiative;
+	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	applyTrigger(state, seat, 'onInitiative', log, { catalog });
 	const hasInitiative = initiative >= MONSTER_INITIATIVE;
 	/** More initiative than the monster: the player attacks before it. */
 	const attacksFirst = initiative > MONSTER_INITIATIVE;
@@ -868,12 +903,14 @@ export function fightMonster(
 	const monsterAttacks = (): void => {
 		const hit = takeDamage(
 			player,
-			monster.damage,
+			monsterHit,
 			{ state, seat, catalog, opponentInitiative: MONSTER_INITIATIVE, vsMonster: true },
 			log
 		);
 		({ corrupted, barrierLost, discarded, deflected } = hit);
-		log.push(`${monster.name} attacks for ${monster.damage} (${barrierLost} barrier lost).`);
+		log.push(
+			`${monster.name} attacks for ${monsterHit}${enraged ? ` (${monster.damage} + ${DIFFICULTY_2_ENRAGED_DAMAGE}: you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters)` : ''} (${barrierLost} barrier lost).`
+		);
 		if (deflected > 0) log.push(`Deflected ${deflected} damage back at ${monster.name}.`);
 		if (corrupted) log.push(`You were corrupted — status is now ${player.statusToken}.`);
 		if (discarded > 0) log.push(`Discarded ${discarded} spirit(s) to meet the new limit.`);
@@ -883,8 +920,8 @@ export function fightMonster(
 	if (attacksFirst) {
 		// 1. More initiative than the monster: the player's attack lands before the monster's. A
 		//    monster that this attack defeats does not attack at all.
-		playerDamage = rolledDamage;
-		log.push(`You attack first. You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`);
+		log.push(`You attack first. You roll ${player.attackDice.length} attack dice for ${rolledDamage} damage.`);
+		playerDamage = reducedAttack(rolledDamage);
 		if (playerDamage >= hpBeforeStrike) log.push(`${monster.name} is defeated before it attacks.`);
 		else monsterAttacks();
 	} else {
@@ -896,12 +933,12 @@ export function fightMonster(
 		//    the player's damage (and can kill).
 		const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
 		if (!corrupted || simultaneous) {
-			playerDamage = rolledDamage;
 			log.push(
 				corrupted
-					? `You attack at the same time as the monster for ${playerDamage} damage (despite corruption).`
-					: `You roll ${player.attackDice.length} attack dice for ${playerDamage} damage.`
+					? `You attack at the same time as the monster for ${rolledDamage} damage (despite corruption).`
+					: `You roll ${player.attackDice.length} attack dice for ${rolledDamage} damage.`
 			);
+			playerDamage = reducedAttack(rolledDamage);
 		} else {
 			log.push(LOG_CORRUPTED_BEFORE_ATTACK);
 		}
@@ -928,6 +965,8 @@ export function fightMonster(
 	const vpGained = 0; // VP now comes from the reward selection, not a flat kill bonus.
 	if (killed) {
 		log.push(`${monster.name} defeated! Claim your rewards.`);
+		// Counted for the Difficulty 2 ability (deck cards only, not the permanent monster).
+		if (monster.difficulty === 2 && !monster.permanent) player.difficulty2Kills = (player.difficulty2Kills ?? 0) + 1;
 	}
 	applyTrigger(state, seat, 'onMonsterKill', log, {
 		catalog,
@@ -960,7 +999,7 @@ export function fightMonster(
 	afterNavigationPowerCombat(state, seat, killed, false);
 	return {
 		playerDamage,
-		monsterDamage: monster.damage,
+		monsterDamage: monsterHit,
 		barrierLost,
 		corrupted,
 		killed,
@@ -975,8 +1014,8 @@ export function fightMonster(
 /**
  * VP an Evil attacker earns from an attack on players (Michael, 2026-11-28: "if a player enters a
  * pvp battle, they gain 2 VP, plus 2 VP per players corrupted"; 2 December 2026: 1 VP stolen per player corrupted
- * instead): 2 for the attack itself, plus 1 stolen from each opposing player corrupted in it (the caller
- * takes it from that player). Good players get nothing for an exchange.
+ * instead; 5 December 2026: "remove points stolen, just gain 1 more instead"): 2 for the attack itself, plus 1 more
+ * for each opposing player corrupted in it. Nobody loses VP for it. Good players get nothing for an exchange.
  */
 export function pvpVpForAttack(corruptedOpponents: number): number {
 	return PVP_VP_ENGAGE + PVP_VP_PER_CORRUPTED * Math.max(0, corruptedOpponents);
@@ -984,12 +1023,11 @@ export function pvpVpForAttack(corruptedOpponents: number): number {
 
 /** The Evil attacker's VP for the attack itself, whatever it does. */
 export const PVP_VP_ENGAGE = 2;
-/** VP the Evil attacker STEALS from each Good player corrupted in the attack: the corrupted player loses
- *  it, the attacker gains it (Michael, 2 December 2026: "change the rule such that corrupting a player
- *  steals 1 point from them, instead of just gaining 2 points per corrupt player"). With several Evil
- *  attackers each one steals it; the loss is not stopped at 0 VP. */
+/** VP the Evil attacker gains for each Good player corrupted in the attack (Michael, 5 December 2026:
+ *  "remove points stolen, just gain 1 more instead"; from 2 to 5 December it was taken from the corrupted
+ *  player). With several Evil attackers each one gains it; the corrupted player loses nothing. */
 export const PVP_VP_PER_CORRUPTED = 1;
-/** The VP an Evil attacker steals from each Good player corrupted (1). */
+/** The VP an Evil attacker gains for each Good player corrupted (1). */
 export function pvpVpPerCorrupted(catalog: unknown): number {
 	return PVP_VP_PER_CORRUPTED;
 }

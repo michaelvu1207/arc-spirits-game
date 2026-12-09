@@ -6,7 +6,7 @@ import { nextId, createRng } from '../../rng';
 // Elementalist — on Cultivate, dice QUALITY upgrades on a ladder by Elementalist
 // count: 2/3/4/5 traits -> upgrade 1/2/3/5 times; the step at 5 counts only while the
 // player holds a relic (without one, 5 upgrade as 4 do). A lone Elementalist
-// (count 1) does nothing, and Train upgrades nothing. Each "upgrade" steps the lowest basic/enchanted attack die up
+// (count 1) does nothing, and Rest upgrades nothing. Each "upgrade" steps the lowest basic/enchanted attack die up
 // one tier (basic -> enchanted -> exalted); the generic ladder caps at exalted.
 //
 // UX channel: an engine action (upgradeDice) that surfaces as an
@@ -22,7 +22,7 @@ function basicDice(n: number): AttackDie[] {
 	return Array.from({ length: n }, () => ({ instanceId: nextId(rng, 'die'), tier: 'basic' as const }));
 }
 
-/** One held relic (the step at 5 Elementalists needs it). */
+/** One held relic (the step at 5 Elementalists needed it until 2026-12-03). */
 const RELIC = { slotIndex: 1, hasRune: true, id: 'relic-1', name: 'A Relic', type: 'relic' as const };
 
 /** Count basic dice that were stepped up one tier (to enchanted) by the ladder. */
@@ -63,16 +63,16 @@ describe('Elementalist', () => {
 		expect(log.join("\n")).toContain('Upgraded 5 attack dice to a higher tier.');
 	});
 
-	it('count 5 without a relic upgrades as 4 do (4 dice)', () => {
+	it('count 5 without a relic also upgrades 5 dice (no relic needed since 2026-12-03)', () => {
 		const { player, log } = fire({ 'Elementalist': 5 }, 'onCultivate', {
 			player: { attackDice: basicDice(12) }
 		});
-		expect(upgradedCount(player.attackDice)).toBe(4);
-		expect(log.join("\n")).toContain('Upgraded 4 attack dice to a higher tier.');
+		expect(upgradedCount(player.attackDice)).toBe(5);
+		expect(log.join("\n")).toContain('Upgraded 5 attack dice to a higher tier.');
 	});
 
-	it('Train upgrades nothing', () => {
-		const { player, log } = fire({ 'Elementalist': 5 }, 'onTrain', {
+	it('Rest upgrades nothing', () => {
+		const { player, log } = fire({ 'Elementalist': 5 }, 'onRest', {
 			player: { attackDice: basicDice(12), mats: [RELIC] }
 		});
 		expect(upgradedCount(player.attackDice)).toBe(0);

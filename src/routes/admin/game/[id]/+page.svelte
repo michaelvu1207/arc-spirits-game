@@ -23,6 +23,7 @@
 	} from '$lib/stores/gameStore.svelte';
 	import { loadAssets, getAssetState } from '$lib/stores/assetStore.svelte';
 	import { STORAGE_BASE_URL } from '$lib/supabase';
+	import { locationLabel } from '$lib/play/locations';
 	import { explorerLinks, fetchGameStories, fetchRoundHands, type GameStory, type RoundHand } from '$lib/explorer';
 
 	interface Props {
@@ -1159,7 +1160,7 @@
 									{#each navDest.rows as row, i (row.destination)}
 										<div class="dest-row">
 											<div class="dest-rank">{String(i + 1).padStart(2, '0')}</div>
-											<div class="dest-name" title={row.destination}>{row.destination}</div>
+											<div class="dest-name" title={locationLabel(row.destination)}>{locationLabel(row.destination)}</div>
 											<div class="dest-bar"><div class="dest-fill" style:width={`${row.barPercent}%`}></div></div>
 											<div class="dest-count"><span class="mono">{row.count}</span> · {row.percent.toFixed(0)}%</div>
 										</div>

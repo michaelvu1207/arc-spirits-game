@@ -23,9 +23,12 @@ import { fightMonster, LOG_CORRUPTED_BEFORE_ATTACK } from '../combat';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
+	isMonsterFightRow,
+	monsterFightTradeAt,
 	type LocationInteraction
 } from '../locationInteractions';
 import { navigationPowerById } from '../navigationPowers';
+import { locationLabel } from '../locations';
 import { hashString } from '../rng';
 import { applyGameCommand, monsterCardFromCatalog, monsterDifficulty } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
@@ -33,6 +36,7 @@ import {
 	ALL_DESTINATIONS,
 	MAX_ROUNDS,
 	type GameCommand,
+	type MonsterState,
 	type PlayCatalog,
 	type PrivatePlayerState,
 	type PublicGameState,
@@ -41,7 +45,7 @@ import {
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
 import { interactionSummary, itemName } from './labels';
-import { MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { difficulty2Enraged, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, monsterFightContext, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
 
@@ -210,6 +214,7 @@ function rowLine(
 	catalog: PlayCatalog
 ): string {
 	const me = s.players[seat]!;
+	if (isMonsterFightRow(row)) return fightRowLine(s, seat, row, n, catalog);
 	const variants = locationRowCommands(s, seat, catalog).filter(
 		(c) => c.type === 'resolveLocationInteraction' && c.rowIndex === row.rowIndex
 	);
@@ -245,7 +250,43 @@ function rowLine(
 	return `${head}: possible; effect now: ${effect}${variantsNote}${repeat}`;
 }
 
+/** The Monster Fight trade (Great Plains): which held cards it can fight now, or why not (the
+ *  trial fights of each card follow under "monster fights here"). */
+function fightRowLine(
+	s: PublicGameState,
+	seat: SeatColor,
+	row: LocationInteraction,
+	n: number,
+	catalog: PlayCatalog
+): string {
+	const me = s.players[seat]!;
+	const head = `(${n}) ${interactionSummary(row)}`;
+	const hand = me.monsterHand ?? [];
+	if (hand.length === 0) return `${head}: NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)`;
+	const tries = hand.map((card, handIndex) => ({ card, error: errorOf(s, seat, { type: 'startCombat', handIndex }, catalog) }));
+	const open = tries.filter((t) => t.error === null);
+	if (open.length === 0) {
+		const payers = [
+			...new Set(
+				row.cost.flatMap((req) =>
+					eligibleCostSlots(req, me.mats).map((i) => itemName({ name: me.mats[i].name ?? 'rune', type: me.mats[i].type }))
+				)
+			)
+		];
+		return `${head}: NOT POSSIBLE now — ${[...new Set(tries.map((t) => t.error))].join('; ')}; you hold ${payers.join(', ') || 'no basic rune'} that pays it`;
+	}
+	return `${head}: possible; you may fight ${open.map((t) => t.card.name).join(' or ')} (trial fights below); repeatable only while you have a battle action left`;
+}
+
 // ── Monster facts ───────────────────────────────────────────────────────────
+
+/** A note on a Difficulty 3 card that takes less damage from the seat at its status (the trial fights already count it). */
+function reductionNote(state: PublicGameState, seat: SeatColor, card: MonsterState): string {
+	const fight = monsterFightContext(state, seat);
+	const n = difficulty3DamageReduction(state.players[seat]?.statusLevel, card, fight);
+	if (difficulty2Enraged(card, fight)) return ` (its ability is on against you: it hits for ${card.damage + DIFFICULTY_2_ENRAGED_DAMAGE} and you deal ${n} less damage to it; counted in these fights)`;
+	return n > 0 ? ` (at your status you deal ${n} less damage to it; counted in these fights)` : '';
+}
 
 /** Fight hand card `index` in `trials` copies of `s` (engine `fightMonster`, trial seeds). */
 function fightStats(
@@ -310,7 +351,7 @@ export function monsterFactLines(
 		);
 		if (!without) return;
 		lines.push(
-			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}`
+			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}${reductionNote(base, seat, card)}`
 		);
 		if (opts.heldPowers) {
 			for (const power of new Set(me.powerInventory ?? [])) {
@@ -388,7 +429,7 @@ export function destinationPreviewLines(
 			catalog.locations?.find((l) => l.name === destination)?.rewardRows,
 			destination
 		);
-		out.push(`  ${destination}:`);
+		out.push(`  ${locationLabel(destination)}:`);
 		rows.forEach((row, i) => out.push(`    ${rowLine(s, seat, row, i + 1, catalog)}`));
 		if (destination === 'Arcane Abyss') {
 			const draws = ([1, 2, 3] as const).map((difficulty) => ({
@@ -415,6 +456,11 @@ export function destinationPreviewLines(
 				);
 				for (const line of odds) out.push(`      ${line}`);
 			}
+		} else if (rows.some(isMonsterFightRow) && (me.monsterHand?.length ?? 0) > 0) {
+			// The Monster Fight trade: the same trial fights as at the Arcane Abyss, for the held cards.
+			const facts = monsterFactLines(state, seat, catalog, { destination, heldPowers: true });
+			if (facts.length) out.push(`    monster fights here (engine trial fights, ${TRIALS} rolls each; the runes are paid first):`);
+			for (const line of facts) out.push(`      ${line}`);
 		} else if (rows.length === 0) out.push('    no location actions');
 	}
 	return out;
@@ -446,7 +492,7 @@ function revealFactLines(state: PublicGameState, seat: SeatColor, catalog: PlayC
 		);
 		return stats
 			? [
-					`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${stats.text}`
+					`  revealed card ${i + 1}: ${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${stats.text}${reductionNote(state, seat, card)}`
 				]
 			: [];
 	});
@@ -466,7 +512,15 @@ export function decisionFacts(
 				...destinationPreviewLines(state, seat, catalog)
 			];
 		const me = state.players[seat];
-		if (state.phase !== 'location' || me?.navigationDestination !== 'Arcane Abyss') return [];
+		if (state.phase !== 'location') return [];
+		// The Great Plains: its Monster Fight trade fights held cards there, so the same hand facts.
+		if (me && me.navigationDestination !== 'Arcane Abyss' && monsterFightTradeAt(catalog.locations, me.navigationDestination)) {
+			const facts = monsterFactLines(state, seat, catalog, { destination: me.navigationDestination ?? undefined });
+			return facts.length
+				? [`MONSTER HAND, for the ${locationLabel(me.navigationDestination ?? '')} Monster Fight (${TRIALS} trial fights each, practice rolls):`, ...facts.map((l) => `  ${l}`)]
+				: [];
+		}
+		if (me?.navigationDestination !== 'Arcane Abyss') return [];
 		if (kind === 'monster-reveal') {
 			const lines = revealFactLines(state, seat, catalog);
 			// The card may replace a held one, so the held cards' fights are shown too.

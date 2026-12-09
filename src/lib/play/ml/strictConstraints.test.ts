@@ -174,12 +174,12 @@ describe('planner hard-constraint attribution', () => {
 		).toBe(0);
 	});
 
-	it('preserves route-critical Beast for non-Fallen status-2 Good builders', () => {
+	it('preserves route-critical Beast for non-Fallen status-1 Good builders (Corrupt counts as Evil)', () => {
 		const spiritAnimal = spirit(0, 'Route Animal', { 'Beast': 1 });
 		const filler = spirit(1, 'Filler', {});
-		const state = stateWith(2, [spiritAnimal, filler]);
-		const discardAnimal = stateWith(2, [filler]);
-		const unchanged = stateWith(2, [spiritAnimal, filler]);
+		const state = stateWith(1, [spiritAnimal, filler]);
+		const discardAnimal = stateWith(1, [filler]);
+		const unchanged = stateWith(1, [spiritAnimal, filler]);
 
 		const filtered = filterPlannerActions(
 			state,

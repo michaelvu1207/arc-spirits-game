@@ -36,7 +36,7 @@
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
-	import { REST_ICON, TRAIN_ICON } from '$lib/play/regionRules';
+	import { MONSTER_FIGHT_ICON, REST_ICON } from '$lib/play/regionRules';
 
 	interface Props {
 		assets: ReturnType<typeof getAssetState>;
@@ -128,7 +128,7 @@
 			summary:
 				'Navigation is where each seated player chooses the realm they will visit this round.',
 			tips: [
-				'Spirit World realms offer action cards such as Summon, Cultivate, Train and Rest.',
+				'Spirit World realms offer action cards such as Summon, Cultivate and Rest.',
 				'At the Arcane Abyss you draw monster cards into your hand and fight them.',
 				'Locked destinations reveal together when everyone is ready or the timer expires.'
 			]
@@ -170,7 +170,7 @@
 			tips: [
 				'Summon actions add spirits to your board and may open a draw tray.',
 				'Cultivate converts matching origins into runes.',
-				'Train triggers your Train class effects (Fighter dice); Rest restores Barrier by your status.'
+				'Rest restores Barrier by your status, then triggers your Rest class effects (Fighter dice).'
 			]
 		},
 		abyssActions: {
@@ -181,11 +181,13 @@
 				'Once per visit, pick a deck (I, II or III) and reveal its top card: keep it, put it back on top of the deck, or keep it and put one of your own cards back on its deck (the damage on that card is lost). You hold 1 monster card at a time.',
 				'The decks are shared: players at the Arcane Abyss draw one after the other, the one with the fewest points at the start of the round first.',
 				`Tap a card in your hand to fight it. You roll ${dieText}. A monster has 1 initiative: with more you attack first, with the same you attack at the same time, with none the monster attacks first. Damage stays on the card.`,
-				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other (Hero Ironmane has 1 extra battle action in a round when its owner uses a Power).',
+				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other (with Hero Ironmane awake you may take one more in place of your monster draw).',
+				'You may also fight a card you hold at the Great Plains: pay 2 basic runes for it. It uses your battle action the same way.',
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
-					: [])
+					: []),
+				'A Difficulty III monster takes less damage from Evil players: Corrupt players deal 2 less damage to it, Fallen players 5 less, in each fight (your status when the fight starts; never below 0). The Lurker and Difficulty I and II cards take full damage from everyone.'
 			]
 		},
 		draw: {
@@ -411,7 +413,7 @@
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
 	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
 	// Only Fallen is Evil (isEvilAlignment).
-	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you steal ${pvpVpPerCorrupted(null)} VP from each one you corrupt`;
+	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you gain ${pvpVpPerCorrupted(null)} more VP for each one you corrupt`;
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',
@@ -448,14 +450,14 @@
 				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). With 5 or more, take that rune or the origin's relic instead (the relic one time; Sun and Moon have no relic). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
 			},
 			{
-				id: TRAIN_ICON,
-				label: 'Train',
-				desc: 'Trigger all of your Train class abilities (Fighter gains Basic Attack Dice at 2/3/4/5 traits). Train restores no Barrier.'
-			},
-			{
 				id: REST_ICON,
 				label: 'Rest',
-				desc: `${restText}, never above your Max Barrier. Nothing else happens.`
+				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice at 2/3/4/5 traits).`
+			},
+			{
+				id: MONSTER_FIGHT_ICON,
+				label: 'Monster Fight',
+				desc: 'Great Plains trade: pay 2 basic runes to fight one monster card from your hand right there. The same fight as at the Arcane Abyss; it uses your battle action. Monster cards are drawn only at the Arcane Abyss.'
 			}
 		]
 			.map((e) => ({ ...e, url: iconPoolUrl(assets.iconPool, e.id) }))

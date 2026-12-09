@@ -223,7 +223,7 @@ describe('encodeV2 information safety', () => {
 		p.pendingReward = { monsterId: 'm', monsterName: 'M', rewardTrack: ['x', 'y'], chooseAmount: 2 };
 		p.pendingAwakenReward = { grants: [{ kind: 'vp', amount: 3, source: 'Test' }] };
 		p.pendingCorruptionDiscard = { count: 2, reason: 'test' };
-		p.pendingDestination = p.pendingDestination === 'Water Region' ? 'Mountain Region' : 'Water Region';
+		p.pendingDestination = p.pendingDestination === 'Water Region' ? 'Fire Region' : 'Water Region';
 		p.manualPrompts = [{ id: 'mp', source: 'Test', text: 'do a thing' }];
 		p.pendingDecisions = [
 			{ id: 'd1', source: 'class', kind: 'k', prompt: 'p', options: [{ id: 'a', label: 'A' }] }

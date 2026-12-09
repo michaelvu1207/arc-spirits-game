@@ -11,11 +11,20 @@ export interface StagePriorityInput {
 	activeAction: string | null | undefined;
 	unplacedAugments: number;
 	pendingDecisions: number;
+	/** Petra: the unplaced augments are her reserve, which may stay unplaced. */
+	reserve?: boolean;
+	/** Petra: one of the reserve augments has a spirit to go on. */
+	reservePlaceable?: boolean;
+	/** Petra: she chose "Keep in reserve" this round. */
+	reserveKept?: boolean;
 }
 
 /** True when the augment placement screen is the screen to show now. */
 export function showsAugmentPlacement(input: StagePriorityInput): boolean {
 	if (input.activeAction === 'combat' || input.unplacedAugments <= 0) return false;
+	// Petra's reserve is offered once a round, in the Awakening step, while it can be placed.
+	if (input.reserve)
+		return input.phase === 'awakening' && !!input.reservePlaceable && !input.reserveKept && input.pendingDecisions <= 0;
 	return !(input.phase === 'awakening' && input.pendingDecisions > 0);
 }
 

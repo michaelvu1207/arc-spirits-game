@@ -3,11 +3,14 @@ import { ability } from './goldenRuler';
 import { makePlayer, makeState, spirit } from './testHelpers';
 import { applyTrigger } from '../apply';
 import { enterBenefits } from '../../phases';
+import { applyCorruptionEffects } from '../corruption';
+import { takeDamage } from '../../combat';
 import type { AwakenGrant } from '../../types';
 
 /**
- * Dawn Sovereign — DB-intended behavior:
- *   "In the Awakening Phase, gain 1 VP. If you are evil, you must discard this spirit."
+ * Aurelion (was Dawn Sovereign) — "Each Awakening phase, gain 1 VP. If you become Corrupted, you
+ *   must discard me." (Michael, 2026-12-03.) The notes below on an Evil claimant's note and
+ *   self-discard describe the rule until that day; the discard is now in effects/corruption.ts.
  *
  * This is ENGINE-handled, not effect-system handled. The class `ability` array is
  * intentionally empty. The grant surfaces to the player as a CLEANUP CLAIM card:
@@ -50,14 +53,50 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 		expect(grants(player)).toEqual([{ kind: 'vp', amount: 1, source: 'Aurelion' }]);
 	});
 
-	it('Evil holder → the +1 VP claim line carries the self-discard warning note', () => {
-		const { player, state } = stateForRuler(3); // statusLevel >= 3 is Evil
-		enterBenefits(state);
-		const lines = grants(player);
-		expect(lines).toHaveLength(1);
-		expect(lines[0]).toMatchObject({ kind: 'vp', amount: 1, source: 'Aurelion' });
-		expect((lines[0] as { note?: string }).note).toMatch(/evil/i);
-		expect((lines[0] as { note?: string }).note).toMatch(/discard/i);
+	it('Good (Pure, Tainted): the +1 VP claim line; not Good (Corrupt, Fallen): no line and Aurelion is discarded (2026-12-06)', () => {
+		for (const status of [0, 1]) {
+			const { player, state } = stateForRuler(status);
+			enterBenefits(state);
+			expect(grants(player)).toEqual([{ kind: 'vp', amount: 1, source: 'Aurelion' }]);
+			expect(player.spirits).toHaveLength(1);
+		}
+		for (const status of [2, 3]) {
+			const { player, state } = stateForRuler(status);
+			enterBenefits(state);
+			expect(grants(player)).toEqual([]);
+			expect(player.spirits).toHaveLength(0);
+		}
+	});
+
+	it('a corruption that leaves the player Tainted keeps Aurelion', () => {
+		const player = makePlayer({ statusLevel: 1, spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 })] });
+		applyCorruptionEffects(player, []);
+		expect(player.spirits.map((s) => s.slotIndex)).toEqual([1, 2]);
+	});
+
+	it('a corruption that leaves the player Corrupt discards an awakened Aurelion at once; a face-down one stays', () => {
+		const player = makePlayer({
+			statusLevel: 2,
+			spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 }), spirit(3, { Aurelion: 1 }, { faceDown: true })]
+		});
+		const log: string[] = [];
+		applyCorruptionEffects(player, log);
+		expect(player.spirits.map((s) => s.slotIndex)).toEqual([2, 3]);
+		expect(log.some((l) => l.startsWith('Aurelion: you are not Good — discarded'))).toBe(true);
+	});
+
+	it('a hit that makes a Tainted player Corrupt discards Aurelion and still asks the sacrifice of the other spirits', () => {
+		const player = makePlayer({
+			statusLevel: 1,
+			barrier: 2,
+			maxBarrier: 6,
+			spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 })]
+		});
+		const state = makeState(player);
+		const hit = takeDamage(player, 5, { state, seat: 'Red' }, []);
+		expect(hit.corrupted).toBe(true);
+		expect(player.spirits.some((s) => (s.classes?.Aurelion ?? 0) > 0)).toBe(false);
+		expect(player.spirits.map((s) => s.slotIndex)).toContain(2);
 	});
 
 	it('a face-down (un-awakened) Dawn Sovereign grants no claim', () => {
@@ -93,5 +132,5 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 	// reachable from testHelpers: a Good claimant gains +1 VP and keeps the spirit; an
 	// Evil claimant gains +1 VP AND loses one awakened Dawn Sovereign spirit, and the
 	// pendingAwakenReward is cleared. Covered today by runtime.test.ts / phases.test.ts.
-	it.skip('resolveAwakenReward: +1 VP for Good; +1 VP and self-discard for Evil', () => {});
+	it.skip('resolveAwakenReward: +1 VP and the spirit stays, at every status', () => {});
 });

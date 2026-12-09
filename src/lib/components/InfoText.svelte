@@ -1,9 +1,10 @@
 <script lang="ts">
-	// Game explorer: a small "i" after a name. Hover, focus or tap shows a short text box: a title
-	// (with an optional icon) and its lines. The box stays inside the window.
+	// Game explorer: a small "i" after a name, or the name itself when `label` is given. Hover,
+	// focus or tap shows a short text box: a title (with an optional icon) and its lines. The box
+	// stays inside the window.
 	import type { Snippet } from 'svelte';
 
-	let { name, icon = null, children }: { name: string; icon?: string | null; children: Snippet } = $props();
+	let { name, icon = null, label = null, children }: { name: string; icon?: string | null; label?: string | null; children: Snippet } = $props();
 
 	const WIDTH = 340;
 	let open = $state(false);
@@ -28,7 +29,7 @@
 <button
 	bind:this={button}
 	type="button"
-	class="info"
+	class={label ? 'word' : 'info'}
 	aria-label={`About ${name}`}
 	onmouseenter={show}
 	onmouseleave={() => (open = false)}
@@ -39,7 +40,7 @@
 		e.stopPropagation();
 		if (open) open = false;
 		else show();
-	}}>i</button
+	}}>{label ?? 'i'}</button
 >
 {#if open}
 	<span class="pop" bind:this={pop} style={`left:${pos.left}px; top:${pos.top}px; width:${WIDTH}px`}>
@@ -73,6 +74,23 @@
 	.info:focus-visible {
 		color: #e6e7eb;
 		border-color: #9a9eab;
+		outline: none;
+	}
+	/* The name itself as the hover target. */
+	.word {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: help;
+		text-decoration: underline dotted #4a4f5c;
+		text-underline-offset: 3px;
+	}
+	.word:hover,
+	.word:focus-visible {
+		color: #e6e7eb;
+		text-decoration-color: #9a9eab;
 		outline: none;
 	}
 	.pop {

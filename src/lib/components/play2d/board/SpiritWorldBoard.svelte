@@ -6,7 +6,7 @@
 		NavigationDestination
 	} from '$lib/play/types';
 	import { SPIRIT_WORLD_ONLY } from '$lib/play/types';
-	import { LOCATIONS, LOCATION_ACCENT } from '$lib/play/locations';
+	import { LOCATIONS, LOCATION_ACCENT, locationLabel } from '$lib/play/locations';
 	import { decideNavMode, compassDiameter, type NavViewMode } from '$lib/play/viewMode';
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
 	import LocationCard from '../pieces/LocationCard.svelte';
@@ -48,13 +48,13 @@
 
 	const ABYSS: NavigationDestination = 'Arcane Abyss';
 	const s = SPIRIT_WORLD_ONLY;
-	// The four realms sit at the cardinal points of the compass around the Abyss hub.
-	// The four realms fill the four corner quadrants carved out by the plus.
+	// The realms fill the corner quadrants carved out by the plus around the Abyss hub. Since
+	// the Mountain Region left the map (2026-12-05) there are three: the other realms keep their
+	// quadrants and the top-right one (the Mountain's) stays empty.
 	const ARMS: { pos: string; name: NavigationDestination }[] = [
 		{ pos: 'tl', name: s[0] },
-		{ pos: 'tr', name: s[1] },
-		{ pos: 'bl', name: s[2] },
-		{ pos: 'br', name: s[3] }
+		{ pos: 'bl', name: s[1] },
+		{ pos: 'br', name: s[2] }
 	];
 
 	// A player at a location is drawn as their portrait in a ring of their status colour.
@@ -111,7 +111,7 @@
 	// Phones get one location at a time in a horizontal, swipe-first carousel instead
 	// of the compass (which is unreadable at 360px). rAF updates scale/opacity while
 	// the splat preview follows the centred card, without snapping the strip on release.
-	const DESTINATIONS: NavigationDestination[] = [s[0], s[1], ABYSS, s[2], s[3]];
+	const DESTINATIONS: NavigationDestination[] = [s[0], ABYSS, s[1], s[2]];
 
 	let boardEl = $state<HTMLDivElement | null>(null);
 	let carouselEl = $state<HTMLDivElement | null>(null);
@@ -646,7 +646,7 @@
 					type="button"
 					class="q-hit {arm.pos}"
 					data-testid="location-{arm.name}"
-					aria-label={arm.name}
+					aria-label={locationLabel(arm.name)}
 					disabled={!selectable}
 					onclick={() => pickRealm(arm.name)}
 					onpointerenter={() => selectable && onHover?.(arm.name)}

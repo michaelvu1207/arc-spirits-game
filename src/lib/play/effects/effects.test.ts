@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTrigger, applyCultivate, applyRest, applyTrain, awakenedClassCounts } from './apply';
+import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './apply';
 import { MANUAL_CLASSES } from './registry';
 import { DECISION_RESOLVERS } from './decisions';
 import { buildEffectContext } from './context';
@@ -109,8 +109,8 @@ describe('awakenedClassCounts', () => {
 	});
 });
 
-describe('Rest and Train effects', () => {
-	it('Rest restores barrier by status (4 at Pure) and gives a Fighter no dice (dice come on Train)', () => {
+describe('Rest effects', () => {
+	it('Rest restores barrier by status (4 at Pure), then fires the onRest class abilities (Fighter dice)', () => {
 		const p = makePlayer({
 			barrier: 1,
 			maxBarrier: 6,
@@ -121,24 +121,16 @@ describe('Rest and Train effects', () => {
 		applyRest(makeState(p), 'Red', log);
 		expect(p.barrier).toBe(5);
 		expect(p.brokenBarrier).toBe(1);
-		expect(p.attackDice).toHaveLength(0);
-		expect(log).toContain('Restored 4 barrier.');
-		expect(log).toContain('Rested.');
-	});
-
-	it('Train restores no barrier and fires the onTrain class abilities', () => {
-		const p = makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, 'A', { Fighter: 2 }, {})] });
-		const log: string[] = [];
-		applyTrain(makeState(p), 'Red', log);
-		expect(p.barrier).toBe(1);
 		expect(p.attackDice).toHaveLength(1);
-		expect(log).toContain('Trained.');
+		expect(log.indexOf('Restored 4 barrier.')).toBe(0);
+		expect(log.findIndex((l) => l.startsWith('Fighter:'))).toBeGreaterThan(0);
+		expect(log[log.length - 1]).toBe('Rested.');
 	});
 
-	it('Fighter grants basic attack dice on Train', () => {
+	it('Fighter grants basic attack dice on Rest', () => {
 		// Ladder 2/3/4/5 Fighters → +1/+2/+3/+5 basic dice: 4 Fighters → +3.
 		const p = makePlayer({ maxBarrier: 10, spirits: [spirit(1, 'A', { Fighter: 4 }, {})] });
-		applyTrigger(makeState(p), 'Red', 'onTrain', []);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
 		expect(p.attackDice).toHaveLength(3);
 		expect(p.attackDice.every((d) => d.tier === 'basic')).toBe(true);
 	});
@@ -146,7 +138,7 @@ describe('Rest and Train effects', () => {
 	it('attack dice are capped at the flat 10, no longer by potential', () => {
 		// Low potential does not limit dice: Fighter 5 grants +5 from empty.
 		const p = makePlayer({ maxBarrier: 2, spirits: [spirit(1, 'A', { Fighter: 5 }, {})] });
-		applyTrigger(makeState(p), 'Red', 'onTrain', []);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
 		expect(p.attackDice).toHaveLength(5); // not capped at maxTokens=2
 
 		// The hard cap is 10: starting near it, a big grant tops out at 10.
@@ -158,23 +150,23 @@ describe('Rest and Train effects', () => {
 			})),
 			spirits: [spirit(1, 'A', { Fighter: 5 }, {})]
 		});
-		applyTrigger(makeState(q), 'Red', 'onTrain', []);
+		applyTrigger(makeState(q), 'Red', 'onRest', []);
 		expect(q.attackDice).toHaveLength(10);
 	});
 
-	it('Elementalist upgrades nothing on Train (its upgrades come on Cultivate)', () => {
+	it('Elementalist upgrades nothing on Rest (its upgrades come on Cultivate)', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
 			attackDice: [{ instanceId: 'd0', tier: 'basic' }],
 			spirits: [spirit(1, 'A', { 'Elementalist': 4 }, {})]
 		});
-		applyTrigger(makeState(p), 'Red', 'onTrain', []);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
 		expect(p.attackDice[0].tier).toBe('basic');
 	});
 
-	it('does nothing for a class with no Train effect', () => {
+	it('does nothing for a class with no Rest effect', () => {
 		const p = makePlayer({ spirits: [spirit(1, 'A', { Rogue: 3 }, {})] });
-		applyTrigger(makeState(p), 'Red', 'onTrain', []);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
 		expect(p.attackDice).toHaveLength(0);
 		expect(p.maxBarrier).toBe(4);
 	});
@@ -479,7 +471,7 @@ describe('Cultivator (onCultivate → potential by awakened count)', () => {
 	});
 });
 
-// ── P3: per-class Train / Cultivate coverage ──────────────────────────────────
+// ── P3: per-class Rest / Cultivate coverage ──────────────────────────────────
 
 const attackDie = (id: string, tier: PrivatePlayerState['attackDice'][number]['tier']) => ({
 	instanceId: id,
@@ -487,26 +479,26 @@ const attackDie = (id: string, tier: PrivatePlayerState['attackDice'][number]['t
 });
 
 describe('Mystic (engine-handled breakpoints)', () => {
-	it('does not use the old onTrain stun-immunity effect at 2 traits', () => {
+	it('does not use the old onRest stun-immunity effect at 2 traits', () => {
 		const p = makePlayer({
 			barrier: 2,
 			maxBarrier: 4,
 			brokenBarrier: 2,
 			spirits: [spirit(1, 'A', { 'Mystic': 2 }, {})]
 		});
-		applyTrigger(makeState(p), 'Red', 'onTrain', []);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
 		expect(p.stunImmune).toBe(false);
 		expect(p.barrier).toBe(2);
 	});
 
-	it('does not use the old onTrain restore effect at 3 traits', () => {
+	it('does not use the old onRest restore effect at 3 traits', () => {
 		const p = makePlayer({
 			barrier: 1,
 			maxBarrier: 4,
 			brokenBarrier: 3,
 			spirits: [spirit(1, 'A', { 'Mystic': 3 }, {})]
 		});
-		applyTrigger(makeState(p), 'Red', 'onTrain', []);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
 		expect(p.stunImmune).toBe(false);
 		expect(p.barrier).toBe(1);
 		expect(p.brokenBarrier).toBe(3);

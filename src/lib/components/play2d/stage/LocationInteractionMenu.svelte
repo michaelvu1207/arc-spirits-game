@@ -13,6 +13,7 @@
 		eligibleCostSlots,
 		isWildcardCost,
 		locationCostRequiresSelection,
+		locationRowAllowance,
 		meaningFor,
 		type LocationInteraction
 	} from '$lib/play/locationInteractions';
@@ -69,10 +70,10 @@
 
 	const interactions = $derived(buildLocationInteractions(location?.reward_rows, location?.name));
 	const usedRows = $derived(player?.actionsUsedThisRound ?? []);
-	// Per-row use allowance: 1 + Nomad's locationInteraction credit ("you may
-	// do ALL location interactions up to two times"). When >1 we render one card per
-	// allowed use, each spent left-to-right as the player resolves the row.
-	const rowAllowance = $derived(1 + (player?.extraActions?.locationInteraction ?? 0));
+	// Per-row use allowance: 1, or 2 with Star Traveler at a Spirit World location (never at the
+	// Arcane Abyss) or an active Tidal Tempo. When >1 we render one card per allowed use, each
+	// spent left-to-right as the player resolves the row.
+	const rowAllowance = $derived(locationRowAllowance(player, location?.name));
 
 	// The row most recently resolved — only this flipped card shows the detailed
 	// result log (lastAction holds just the latest outcome).
@@ -398,9 +399,7 @@
 					? 'Cultivate'
 					: g.action === 'rest'
 						? 'Rest'
-						: g.action === 'train'
-							? 'Train'
-							: 'Summon';
+						: 'Summon';
 			}
 			return '';
 		});

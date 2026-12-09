@@ -10,10 +10,31 @@ import type { RngState } from './rng';
 import type { NavigationPowerOffer } from './navigationPowerEffects';
 
 export const SEAT_COLORS = ['Red', 'Blue', 'Orange', 'Green', 'Purple', 'Yellow'] as const;
-// The four Spirit World locations plus the Arcane Abyss. NOTE: historically this
+// The three Spirit World locations plus the Arcane Abyss. NOTE: historically this
 // list mixed the SW locations and the Abyss together; keep that for backward
 // compatibility, but prefer SPIRIT_WORLD_ONLY / ALL_DESTINATIONS below.
+// The Mountain Region left the map on 2026-12-05 (its Rest merged into the Forest's); the
+// Mountain ORIGIN (spirits, Mountain Rune) is unchanged.
 export const SPIRIT_WORLD_LOCATIONS = [
+	'Forest Region',
+	'Water Region',
+	'Fire Region',
+	'Arcane Abyss'
+] as const;
+
+/** The three navigable Spirit World locations (no Abyss). */
+export const SPIRIT_WORLD_ONLY = ['Forest Region', 'Water Region', 'Fire Region'] as const;
+
+/** Every destination a player can navigate to, including the Abyss. */
+export const ALL_DESTINATIONS = [...SPIRIT_WORLD_ONLY, 'Arcane Abyss'] as const;
+
+/**
+ * The five destination slots of the fixed-size ML encodings (feature one-hots, action
+ * indices), frozen from before the Mountain Region left the map. Trained weights depend on
+ * these positions: the 'Mountain Region' slot stays in place, always zero / never legal.
+ * Never use this list for rules, legality or UI.
+ */
+export const ML_DESTINATION_SLOTS = [
 	'Forest Region',
 	'Mountain Region',
 	'Water Region',
@@ -21,16 +42,10 @@ export const SPIRIT_WORLD_LOCATIONS = [
 	'Arcane Abyss'
 ] as const;
 
-/** The four navigable Spirit World locations (no Abyss). */
-export const SPIRIT_WORLD_ONLY = [
-	'Forest Region',
-	'Mountain Region',
-	'Water Region',
-	'Fire Region'
-] as const;
-
-/** Every destination a player can navigate to, including the Abyss. */
-export const ALL_DESTINATIONS = [...SPIRIT_WORLD_ONLY, 'Arcane Abyss'] as const;
+/** Destinations that left the map, and the location an old save's player stands at instead. */
+export const RETIRED_DESTINATIONS: Readonly<Record<string, NavigationDestination>> = {
+	'Mountain Region': 'Forest Region'
+};
 
 /** First player to reach this Victory Point total wins. */
 export const VP_TO_WIN = 30;
@@ -219,10 +234,11 @@ export const STATUS_LADDER = ['Pure', 'Tainted', 'Corrupt', 'Fallen'] as const;
  */
 export const SPIRIT_LIMIT_BY_STATUS = [7, 7, 7, 7] as const;
 
-/** Only Fallen (3) is Evil-aligned; Pure/Tainted/Corrupt are Good. Drives player-vs-player
- *  combat: an Evil (Fallen) player may attack co-located Good players in the encounter phase. */
+/** TEST BRANCH test-corrupt-evil (Michael, 2026-12-03: "have the corrupt status be evil instead of
+ *  good"): Corrupt (2) and Fallen (3) are Evil-aligned; Pure and Tainted are Good. Drives
+ *  player-vs-player combat: an Evil player may attack co-located Good players in the encounter phase. */
 export function isEvilAlignment(statusLevel: number): boolean {
-	return statusLevel >= 3;
+	return statusLevel >= 2;
 }
 
 /** The spirit-board cap — flat now. Corruption no longer shrinks your slots by status; instead
@@ -332,7 +348,7 @@ export function settleUnpayableCorruptionDebt(
 	if ((player.spirits?.length ?? 0) > 0) return 0;
 	const vpCharged = debt.count;
 	const vp = (player.victoryPoints ?? 0) - vpCharged;
-	player.victoryPoints = opts?.vpBelowZero && isEvilAlignment(player.statusLevel) ? vp : Math.max(0, vp);
+	player.victoryPoints = opts?.vpBelowZero && player.statusLevel >= STATUS_LADDER.length - 1 ? vp : Math.max(0, vp);
 	player.pendingCorruptionDiscard = null;
 	return vpCharged;
 }
@@ -604,6 +620,16 @@ export interface MonsterState {
 	 * Written only on Difficulty 3 cards (not the permanent monster).
 	 */
 	restoreAfterCombat?: number;
+	/** The card takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (rules.ts
+	 *  `difficulty3DamageReduction`). Written only on Difficulty 3 cards (not the permanent monster); a card without it
+	 *  takes full damage from everyone. */
+	statusDamageReduction?: true;
+	/** The ability of a Difficulty 2 deck card: against a player who has defeated this many Difficulty 2
+	 *  deck cards it deals 4 more damage and takes 4 less (rules.ts difficulty2Enraged). */
+	enragedAfterKills?: number;
+	/** @deprecated The former Difficulty 3 mark (5 December 2026: a Fallen player could not fight the card). No longer
+	 *  written; a card from a saved game that has it is fought at every status and takes the status reduction. */
+	fallenCannotFight?: true;
 	rewardTrack: string[]; // icon_pool ids
 	chooseAmount: number; // rewards a kill grants (every resolvable token on the card)
 	/** Kills still needed to defeat THIS monster. Starts at the active player count; each
@@ -989,7 +1015,9 @@ export interface PrivatePlayerState {
 	pendingMonsterDraw?: MonsterDrawState | null;
 	/** Round of this player's last monster-deck draw. */
 	monsterDrawRound?: number;
-	/** Draws made in `monsterDrawRound` (one a visit; two with Nomad or an active Tidal Tempo). */
+	/** Difficulty 2 deck cards this player has defeated (the Difficulty 2 ability reads it; rules.ts difficulty2Enraged). */
+	difficulty2Kills?: number;
+	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];
 	handDraws: HandDrawSnapshot[];
@@ -1074,6 +1102,14 @@ export interface PrivatePlayerState {
 	deflect: number;
 	/** Flat bonus added to the player's dealt combat damage. */
 	combatDamageBonus: number;
+	/** Embers (guardian): damage dealt more in every combat this round, from runes discarded at the reveal. */
+	embersDamageThisRound?: number;
+	/** Petra (guardian): the take-an-augment card is offered again after the one just answered. */
+	petraTakeAgain?: boolean;
+	/** Petra (guardian): the round in which she took augments off at the Great Plains (no location interaction that round). */
+	petraRearrangedRound?: number;
+	/** Petra (guardian): VP scored at the end of the game for the Spirit Augments in her reserve. */
+	petraReserveVp?: number;
 	/** The attack value rolled for the current fight (dice + flat bonus, × multiplier). */
 	combatValueThisFight?: number;
 	/** Spellblade priority for the current combat; reset with other combat flags. */
@@ -1381,6 +1417,9 @@ export interface SpectatorProjection {
 	/** The seat that holds the permanent monster now: it is one card, so nobody else can take it
 	 *  until that player defeats it or gives it up (absent while it is in the pool). */
 	permanentMonsterHeldBy?: SeatColor;
+	/** Every seat that holds a copy of the permanent monster now (four players: two copies). When
+	 *  `permanentMonsterHeldBy` is absent, a copy is still in the pool. */
+	permanentMonsterHolders?: SeatColor[];
 	combats: CombatState[];
 	winnerSeat: SeatColor | null;
 	/**
@@ -1551,7 +1590,7 @@ export type GameCommand =
 	// ── Location actions (P1) ─────────────────────────────────────────────
 	/**
 	 * Resolve a location reward row by index — the ONLY way to act at a Spirit World
-	 * location. Each location's available actions ARE its reward rows (Rest, Train, Cultivate,
+	 * location. Each location's available actions ARE its reward rows (Rest, Cultivate,
 	 * Summon, heals, trades are all rows); there are no generic always-available actions.
 	 * `choices[k]` selects which option to take for the k-th "or" gain in that row
 	 * (defaults to the first option). `costChoices` lets the player pick WHICH held
@@ -1566,7 +1605,10 @@ export type GameCommand =
 			costChoices?: number[];
 	  }
 	// ── Combat: fight one monster card from your own hand ─────────────────
-	| { type: 'startCombat'; handIndex: number }
+	// At the Arcane Abyss, or at the Great Plains through its Monster Fight trade (2 basic runes):
+	// there `costChoices` picks which held runes pay (array indices into `player.mats`, like
+	// `resolveLocationInteraction`); omitted or invalid entries fall back to auto-pick.
+	| { type: 'startCombat'; handIndex: number; costChoices?: number[] }
 	/** Draw (reveal) the top monster card of an Abyss difficulty deck. */
 	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean }
 	/**

@@ -1,8 +1,8 @@
 /**
- * Fighter — declarative `onTrain` breakpoint ladder.
+ * Fighter — declarative `onRest` breakpoint ladder.
  *
  * DB-intended behavior (source of truth):
- *   When you Train: 2/3/4/5 Fighter traits -> gain 1/2/3/5 Basic Attack dice (5 also gives 1 Spirit Augment).
+ *   When you Rest: 2/3/4/5 Fighter traits -> gain 1/2/3/5 Basic Attack dice (5 also gives 1 Spirit Augment).
  *
  * Only the highest qualifying numeric breakpoint fires (selectBreakpoint picks the
  * single highest threshold <= count), so the grants are NOT cumulative across rungs.
@@ -17,9 +17,9 @@ import { describe, it, expect } from 'vitest';
 import { fire, makePlayer, makeState, spirit } from './testHelpers';
 import { applyRest } from '../apply';
 
-/** Fire onTrain for a Red player whose single awakened spirit carries N Fighter traits. */
+/** Fire onRest for a Red player whose single awakened spirit carries N Fighter traits. */
 function train(count: number) {
-	return fire({ Fighter: count }, 'onTrain');
+	return fire({ Fighter: count }, 'onRest');
 }
 
 describe('Fighter', () => {
@@ -67,7 +67,7 @@ describe('Fighter', () => {
 
 	it('respects the flat 10-die cap when a pool already holds dice', () => {
 		// Pre-seed 8 dice, then a count-5 (+5) rest: only 2 fit under the cap of 10.
-		const { player, log } = fire({ Fighter: 5 }, 'onTrain', {
+		const { player, log } = fire({ Fighter: 5 }, 'onRest', {
 			player: {
 				attackDice: Array.from({ length: 8 }, (_, i) => ({
 					instanceId: `seed${i}`,
@@ -81,7 +81,7 @@ describe('Fighter', () => {
 	});
 
 	it('is inactive when the Fighter spirit is face-down (unawakened)', () => {
-		const { player, log } = fire({ Fighter: 5 }, 'onTrain', {
+		const { player, log } = fire({ Fighter: 5 }, 'onRest', {
 			player: {
 				spirits: [
 					{
@@ -100,18 +100,20 @@ describe('Fighter', () => {
 		expect(log.some((l) => l.startsWith('Fighter:'))).toBe(false);
 	});
 
-	it('does not fire on a non-Train trigger (onCultivate)', () => {
+	it('does not fire on a non-Rest trigger (onCultivate)', () => {
 		const { player, log } = fire({ Fighter: 5 }, 'onCultivate');
 		expect(player.attackDice.length).toBe(0);
 		expect(log.some((l) => l.startsWith('Fighter:'))).toBe(false);
 	});
 
-	it('a Rest (Mountain Region) gives no dice: only Barrier by status', () => {
+	it('a Rest (Forest Region) restores Barrier by status, then gives the Fighter dice', () => {
 		const player = makePlayer({ barrier: 1, maxBarrier: 10, spirits: [spirit(1, { Fighter: 5 })] });
 		const log: string[] = [];
 		applyRest(makeState(player), 'Red', log);
-		expect(player.attackDice.length).toBe(0);
+		expect(player.attackDice.length).toBe(5);
 		expect(player.barrier).toBe(5);
-		expect(log.some((l) => l.startsWith('Fighter:'))).toBe(false);
+		const restored = log.indexOf('Restored 4 barrier.');
+		expect(restored).toBeGreaterThanOrEqual(0);
+		expect(log.findIndex((l) => l.startsWith('Fighter:'))).toBeGreaterThan(restored);
 	});
 });

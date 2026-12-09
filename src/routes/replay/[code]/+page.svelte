@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 	import { buildReplayHighlightSvg } from '$lib/replay/highlight';
+	import { locationLabel } from '$lib/play/locations';
 
 	let { data }: { data: PageData } = $props();
 	const replay = data.replay;
@@ -156,7 +157,7 @@
 				<div class="identity">
 					<span>{player.playerColor}</span>
 					<h2>{player.name}</h2>
-					<p>{player.guardian} · {player.destination}</p>
+					<p>{player.guardian} · {locationLabel(player.destination)}</p>
 				</div>
 				<div class="stats">
 					<strong>{player.victoryPoints}<small>VP</small></strong>

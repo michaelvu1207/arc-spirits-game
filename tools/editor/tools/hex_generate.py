@@ -39,6 +39,10 @@ BODY_PX = BODY_PT / 72 * CW / HEX_INCHES
 WARNINGS = []
 RUNE_SLOTS = [(1048, 419), (1373, 413), (714, 414), (1698, 408)]  # 4th slot (2026-11-14): Sun spirits that cost 4 runes
 FRONT_UP = 300               # arcane front with a class description (2026-11-30): the name sits this much higher
+FRONT_UP_STEPS = 2           # ... and, since 3 December 2026, up to this many body lines higher still, only as far as the
+                             # card's own text needs (Michael: "can you bring up the name plate so another line can be
+                             # displayed?", then "the name plate should be dynamically positioned"). A short text keeps the
+                             # name at FRONT_UP; a text that still runs off at the highest position is drawn there and warned.
 FRONT_TEXT = {'size': 100.0, 'tight': 90.0, 'min': 76.0, 'leading': 1.16, 'pad': 65, 'padr': 60, 'boxgap': 55, 'bottom': 2240, 'flourish_y': 1786, 'flourish_min': 820, 'text_y': 1840, 'fill': (246, 236, 236, 255), 'shade': 0.5}
 
 
@@ -399,6 +403,7 @@ def class_lines(kit, desc, size, y0, edges, max_lines=None):
     def wlen(w):
         if w.get('label'): return label_box(kit, w['label'], size)[0] + (sc.textlength(w['tail'], font=font) - size * 0.14 if w.get('tail') else 0)
         return sum(sc.textlength(t, font=font) if k == 't' else isz + size * 0.08 for k, t in w['seg'])
+    def icon_only(w): return not w.get('label') and not any(k == 't' and re.search(r'\w', t) for k, t in w['seg'])
     lines = []; j = 0; y = y0
     while j < len(words):
         left, right = edges(y + lh); cur = []; cw = 0.0
@@ -406,13 +411,16 @@ def class_lines(kit, desc, size, y0, edges, max_lines=None):
             if cur and words[j].get('brk'): break
             nw = cw + (space if cur else 0) + wlen(words[j])
             if nw <= right - left or not cur: cur.append(words[j]); cw = nw; j += 1
-            else: break
+            else:
+                # An icon never starts a line: the word before it ("gain 1 [VP]") goes down with it
+                # (3 December 2026), as long as the line keeps a word.
+                if icon_only(words[j]) and len(cur) >= 2 and not cur[-1].get('label'): cur.pop(); j -= 1
+                break
         lines.append((left, y, cur)); y += lh
     # No orphan on the last line (2 December 2026: "never leave a lone icon, or an icon plus punctuation, or a single
     # short word on the last line"): words move down from the line above until the last line is no longer an icon
     # alone or a short stub, as long as they fit there and the line above keeps two words.
     def width(ws): return sum(wlen(w) for w in ws) + space * max(0, len(ws) - 1)
-    def icon_only(w): return not w.get('label') and not any(k == 't' and re.search(r'\w', t) for k, t in w['seg'])
     for _ in range(3):
         if len(lines) < 2: break
         (pl, py, prev), (ll, ly, last) = lines[-2], lines[-1]
@@ -451,7 +459,7 @@ def inline_icon(name, px):
     return _icon_cache[(name, px)]
 
 
-def front_text(kit, desc, y0, corner=True):
+def front_text(kit, desc, y0, corner=True, measure=False):
     """The class text on an arcane front (2026-11-30, in place of the class icon), from y0 down. Since 1 December 2026
     ("the text should be same on front/back") it is wrapped and drawn by class_lines / draw_class_lines, the same code as
     the back: trigger labels, bold conditions, dimmed limits, icons, one fixed size (BODY_PX) that never shrinks.
@@ -465,6 +473,7 @@ def front_text(kit, desc, y0, corner=True):
         left = 1110 + max(0.0, bl - 1900) * 0.57 + T['boxgap'] if low else 157 + (bl - 1207) * 0.577 + T['pad']
         return left, 2631 - (y + lh - 1207) * 0.577 - T['padr']
     lines, lh = class_lines(kit, desc, size, y0, edges)
+    if measure: return y0 + len(lines) * lh <= T['bottom']
     if y0 + len(lines) * lh > T['bottom']: WARNINGS.append(f'front class text runs off the card ({len(lines)} lines; {int((T["bottom"] - y0) // lh)} fit)')
     cv = Image.new('RGBA', (CW, CH), T['fill'][:3] + (0,))
     draw_class_lines(cv, kit, lines, size, T['fill'])
@@ -585,7 +594,14 @@ def arcane(spec, kit, offs):
     side = spec['side']; folder = 'arcane/' + spec['origin']
     if not os.path.isdir(os.path.join(kit, folder)): folder = 'arcane/Fire'
     desc = (spec.get('classDesc') or '').strip() if side == 'front' else ''     # a front with the class description: name higher, a flourish under it, text below
-    up = FRONT_UP if desc else 0; soft = spec.get('frame') == 'soft' and side == 'front' and bool(desc)
+    up = FRONT_UP if desc else 0
+    if desc:                                                                    # the name only as high as this card's text needs
+        lh = BODY_PX * 1.2; corner = spec['origin'] not in NO_CORNER
+        for k in range(FRONT_UP_STEPS + 1):
+            up = FRONT_UP + round(k * lh)
+            if front_text(kit, desc, FRONT_TEXT['text_y'] - up, corner=corner, measure=True): break
+        spec['_frontUpLines'] = k
+    soft = spec.get('frame') == 'soft' and side == 'front' and bool(desc)
     art = place_art(spec, fill=bool(desc))                                      # a front with text has no dark fade any more, so bare backing would show
     if side == 'front': art_b = progressive_blur(art)
     else: art_b = art
@@ -690,7 +706,7 @@ def main():
     os.makedirs(os.path.dirname(spec['out']), exist_ok=True)
     tmp = spec['out'] + '.tmp.png'; im.save(tmp, compress_level=6); os.replace(tmp, spec['out'])
     if spec.get('preview'): im.resize((696, round(696 * CH / CW)), Image.Resampling.LANCZOS).save(spec['preview'], optimize=True)
-    print(json.dumps({'ok': True, 'out': spec['out'], 'warnings': WARNINGS}))
+    print(json.dumps({'ok': True, 'out': spec['out'], 'warnings': WARNINGS, **({'frontUpLines': spec['_frontUpLines']} if '_frontUpLines' in spec else {})}))
 
 if __name__ == '__main__':
     main()

@@ -1,5 +1,5 @@
-import { LOCATIONS } from '../../locations';
-import type { NavigationDestination, SeatColor } from '../../types';
+import { LOCATIONS, LOCATION_LABEL, locationLabel } from '../../locations';
+import { RETIRED_DESTINATIONS, type NavigationDestination, type SeatColor } from '../../types';
 import { runAction } from '../actions';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
@@ -30,10 +30,9 @@ export const ability: ClassAbility[] = [
 						prompt: 'At the Navigation reveal, you may change your destination.',
 						options: [
 							{ id: 'keep', label: 'Keep my destination' },
-							{ id: 'Forest Region', label: 'Move to Forest Region' },
-							{ id: 'Mountain Region', label: 'Move to Mountain Region' },
-							{ id: 'Water Region', label: 'Move to Water Region' },
-							{ id: 'Fire Region', label: 'Move to Fire Region' },
+							{ id: 'Forest Region', label: `Move to ${LOCATION_LABEL['Forest Region']}` },
+							{ id: 'Water Region', label: `Move to ${LOCATION_LABEL['Water Region']}` },
+							{ id: 'Fire Region', label: `Move to ${LOCATION_LABEL['Fire Region']}` },
 							{ id: 'Arcane Abyss', label: 'Move to Arcane Abyss' }
 						]
 					}
@@ -54,12 +53,14 @@ function rebuildOccupancy(ctx: EffectContext): void {
 
 export const decisions: ClassDecisions = {
 	deepSeaHunterRedirect(ctx, optionId) {
-		if (optionId === 'keep' || !(optionId in LOCATIONS)) return;
-		const dest = optionId as NavigationDestination;
+		// A decision saved before the Mountain Region left the map may still offer it: the Forest.
+		const target: string = RETIRED_DESTINATIONS[optionId] ?? optionId;
+		if (target === 'keep' || !(target in LOCATIONS)) return;
+		const dest = target as NavigationDestination;
 		if (ctx.player.navigationDestination === dest) return;
 		ctx.player.navigationDestination = dest;
 		ctx.player.pendingDestination = dest;
 		rebuildOccupancy(ctx);
-		ctx.log.push(`Storm King: changed destination to ${dest}.`);
+		ctx.log.push(`Storm King: changed destination to ${locationLabel(dest)}.`);
 	}
 };

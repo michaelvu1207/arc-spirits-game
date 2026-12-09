@@ -25,7 +25,7 @@
 		SpectatorProjection
 	} from '$lib/play/types';
 	import { RUNE_CARRY_LIMIT, isEvilAlignment } from '$lib/play/types';
-	import { battleActionsOf } from '$lib/play/locationInteractions';
+	import { monsterFightsLeft } from '$lib/play/locationInteractions';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
 	import type { NavigationPowerId } from '$lib/play/navigationPowers';
@@ -635,15 +635,16 @@
 		}
 	}
 
-	/** Fight the monster card at `handIndex` of my hand (Arcane Abyss). */
-	async function startCombat(handIndex: number) {
+	/** Fight the monster card at `handIndex` of my hand (Arcane Abyss; at the Great Plains with the
+	 *  payment of its Monster Fight trade). */
+	async function startCombat(handIndex: number, costChoices: number[] = []) {
 		if (busy) return;
 		pendingAction = 'combat';
 		actionError = null;
 		try {
 			playSfx('combat-start');
 			pulseHaptic('impact');
-			await sendPlayCommand({ type: 'startCombat', handIndex });
+			await sendPlayCommand({ type: 'startCombat', handIndex, ...(costChoices.length ? { costChoices } : {}) });
 			activeAction = 'combat';
 		} catch (err) {
 			pulseHaptic('error');
@@ -1095,8 +1096,7 @@
 	// Summon action uses one too when the rules say so).
 	const myCombatUsed = $derived.by(() => {
 		if (myAbyss) return myAbyss.battleActionsLeft <= 0;
-		const used = (myPlayer?.actionsUsedThisRound ?? []).filter((a) => a === 'combat').length;
-		return used >= (myPlayer ? battleActionsOf(myPlayer) : 1);
+		return myPlayer ? monsterFightsLeft(myPlayer, true, room.round) <= 0 : false;
 	});
 	// True while the player's location still has SOMETHING to show (locationContent.ts).
 	// Auto-pass keys off the ABSENCE of this, so a location is never skipped silently while

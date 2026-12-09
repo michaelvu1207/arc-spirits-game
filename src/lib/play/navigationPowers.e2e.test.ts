@@ -4,6 +4,7 @@ import { NAVIGATION_POWERS, type NavigationPowerId } from './navigationPowers';
 import { originRuneOptions } from './locationInteractions';
 import { SPIRIT_AUGMENT_CLASSES } from './augments';
 import { dealTestMonster, drawMonsterViaCommands } from './testing/monsterCards';
+import { ALL_DESTINATIONS } from './types';
 import type {
 	GameActor,
 	GameCommand,
@@ -88,11 +89,6 @@ const CATALOG: PlayCatalog = {
 			rewardRows: [{ type: 'gain', gain_icon_ids: [TRAIN] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
 		},
 		{
-			name: 'Mountain Region',
-			originId: RUNES[1].originId,
-			rewardRows: [{ type: 'gain', gain_icon_ids: [TRAIN] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
-		},
-		{
 			name: 'Water Region',
 			originId: RUNES[3].originId,
 			rewardRows: [{ type: 'gain', gain_icon_ids: [TRAIN] }, { type: 'trade', cost_icon_ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82'], gain_icon_ids: ['navigation-power'] }]
@@ -164,7 +160,7 @@ function giveRune(s: PublicGameState, seat: SeatColor, index = 0) {
 function reveal(
 	s: PublicGameState,
 	power: NavigationPowerId,
-	destination: NavigationDestination = 'Mountain Region',
+	destination: NavigationDestination = 'Forest Region',
 	blueDestination = destination
 ) {
 	s.players.Red!.powerInventory = [power];
@@ -238,13 +234,13 @@ describe('Navigation Powers through live game commands', () => {
 		const invalid = applyGameCommand(
 			s,
 			actor('Red'),
-			{ type: 'lockNavigation', destination: 'Mountain Region', navigationPowerId: 'battle-fury' },
+			{ type: 'lockNavigation', destination: 'Forest Region', navigationPowerId: 'battle-fury' },
 			CATALOG
 		);
 		expect(invalid.ok).toBe(false);
 		s = run(s, 'Red', {
 			type: 'lockNavigation',
-			destination: 'Mountain Region',
+			destination: 'Forest Region',
 			navigationPowerId: 'ember-charge'
 		});
 		const otherView = buildSessionProjection(s, {
@@ -289,7 +285,7 @@ describe('Navigation Powers through live game commands', () => {
 							? 'Forest Region'
 							: ['tidal-arsenal'].includes(id)
 								? 'Water Region'
-								: 'Mountain Region';
+								: 'Forest Region';
 			s = reveal(s, id, dest);
 			const offer = s.players.Red!.navigationPowerOffers?.[0];
 			if (offer) {
@@ -430,10 +426,10 @@ describe('Navigation Powers through live game commands', () => {
 		s.players.Red!.powerInventory = ['abyssal-reckoning'];
 		s = run(s, 'Red', {
 			type: 'lockNavigation',
-			destination: 'Mountain Region',
+			destination: 'Fire Region',
 			navigationPowerId: 'abyssal-reckoning'
 		});
-		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Mountain Region' });
+		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Fire Region' });
 		s = run(s, 'Orange', { type: 'lockNavigation', destination: 'Forest Region' });
 		s = run(s, 'Red', { type: 'forceAdvancePhase' });
 		s = choose(s, 'Red');
@@ -481,18 +477,20 @@ describe('Navigation Powers through live game commands', () => {
 		]);
 		expect(s.players.Red!.navigationPowerOffers).toEqual([]);
 	});
-	it.each(['potential', 'barrier'])(
-		'13 Mountain Bastion resolves the chosen %s benefit',
-		(option) => {
+	// The Mountain Region left the map on 2026-12-05, so the Powers that name it (Mountain Bastion,
+	// Mountain's Wealth) can no longer fire: at every destination they give no offer and change nothing.
+	it.each(ALL_DESTINATIONS.map((d) => [d] as const))(
+		'13 Mountain Bastion does nothing at %s (the Mountain Region is off the map)',
+		(destination) => {
 			let s = start();
 			s.players.Blue!.statusLevel = 3;
 			s.players.Red!.maxBarrier = 5;
 			s.players.Red!.barrier = 1;
 			s.players.Red!.brokenBarrier = 4;
-			s = reveal(s, 'mountain-bastion');
-			s = choose(s, 'Red', option);
-			expect(s.players.Red!.maxBarrier).toBe(option === 'potential' ? 8 : 5);
-			expect(s.players.Red!.barrier).toBe(option === 'potential' ? 1 : 5);
+			s = reveal(s, 'mountain-bastion', destination);
+			expect(s.players.Red!.navigationPowerOffers ?? []).toEqual([]);
+			expect(s.players.Red!.maxBarrier).toBe(5);
+			expect(s.players.Red!.barrier).toBe(1);
 		}
 	);
 	it('14 the three random powers are reproducible from the same seed', () => {
@@ -513,7 +511,8 @@ describe('Navigation Powers through live game commands', () => {
 		s = drawMonster(s);
 		s = fightNewest(s);
 		expect(s.combats[0].sides[0].damageDealt).toBeGreaterThanOrEqual(2);
-		expect(s.players.Red!.attackDice).toEqual([]);
+		// Only the Basic die every player starts with is left.
+		expect(s.players.Red!.attackDice.map((d) => d.tier)).toEqual(['basic']);
 	});
 	it('16 battle guard reduces the incoming monster hit', () => {
 		let s = reveal(start(), 'battle-guard', 'Arcane Abyss');
@@ -545,14 +544,16 @@ describe('Navigation Powers through live game commands', () => {
 		expect(s.players.Red!.barrier).toBe(7);
 	});
 	it('19 a failed fight offers two VP and remains optional', () => {
-		let s = reveal(start(), 'duelists-prize', 'Arcane Abyss');
+		const noDice = start();
+		noDice.players.Red!.attackDice = []; // without the starting Basic die the fight fails
+		let s = reveal(noDice, 'duelists-prize', 'Arcane Abyss');
 		s = choose(s, 'Red');
 		s = drawMonster(s);
 		s = fightNewest(s);
 		s = choose(s, 'Red');
 		expect(s.players.Red!.victoryPoints).toBe(2);
 	});
-	it('20 Train twice fires the real Train effect twice (Fighter dice) and restores no Barrier', () => {
+	it('20 Train twice is two real Rests (Train merged into Rest on 2026-12-05): Barrier and Fighter dice', () => {
 		let s = start();
 		s.players.Red!.barrier = 1;
 		s.players.Red!.brokenBarrier = 9;
@@ -560,8 +561,8 @@ describe('Navigation Powers through live game commands', () => {
 		s.players.Red!.spirits = [spirit(1, { classes: { Fighter: 2 } })];
 		s = reveal(s, 'fires-rhythm', 'Fire Region');
 		s = choose(s, 'Red', '2');
-		expect(s.players.Red!.attackDice).toHaveLength(2); // 2 Fighters: 1 die per Train
-		expect(s.players.Red!.barrier).toBe(1);
+		expect(s.players.Red!.attackDice).toHaveLength(2); // 2 Fighters: 1 die per Rest
+		expect(s.players.Red!.barrier).toBe(9); // 4 by status per Rest (Pure)
 	});
 	it('21 Cultivate twice produces both rune grants', () => {
 		let s = start();
@@ -570,19 +571,18 @@ describe('Navigation Powers through live game commands', () => {
 		s = choose(s, 'Red', '2');
 		expect(s.players.Red!.mats.filter((m) => m.hasRune)).toHaveLength(2);
 	});
-	it('22 Mountain wealth grants two independently chosen runes', () => {
-		let s = reveal(start(), 'mountains-wealth');
-		s = choose(s, 'Red', RUNES[0].runeId);
-		s = choose(s, 'Red', RUNES[1].runeId);
-		expect(s.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.id)).toEqual([
-			RUNES[0].runeId,
-			RUNES[1].runeId
-		]);
-	});
+	it.each(ALL_DESTINATIONS.map((d) => [d] as const))(
+		"22 Mountain's Wealth grants no rune at %s (the Mountain Region is off the map)",
+		(destination) => {
+			const s = reveal(start(), 'mountains-wealth', destination);
+			expect(s.players.Red!.navigationPowerOffers ?? []).toEqual([]);
+			expect(s.players.Red!.mats.filter((m) => m.hasRune)).toEqual([]);
+		}
+	);
 	it('a region-specific power fails harmlessly at another destination', () => {
 		let s = start();
 		s.players.Blue!.statusLevel = 3;
-		s = reveal(s, 'forest-bounty', 'Mountain Region');
+		s = reveal(s, 'forest-bounty', 'Water Region');
 		expect(s.players.Red!.navigationPowerOffers ?? []).toEqual([]);
 		expect(s.players.Red!.unplacedAugments ?? []).toEqual([]);
 	});
@@ -599,7 +599,7 @@ describe('Navigation Powers through live game commands', () => {
 		expect(s.players.Red!.navigationPower).toBeNull();
 		expect(s.players.Red!.attackDice).toHaveLength(1);
 		s = run(s, 'Red', { type: 'lockNavigation', destination: 'Arcane Abyss' });
-		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Mountain Region' });
+		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Forest Region' });
 		s = run(s, 'Red', { type: 'forceAdvancePhase' });
 		s = drawMonster(s); // the first card left the game when it was defeated
 		s = fightNewest(s);
@@ -609,16 +609,17 @@ describe('Navigation Powers through live game commands', () => {
 		expect(s.winnerSeat).toBe('Red');
 		expect(s.players.Red!.victoryPoints).toBe(30);
 	});
-	it('Forest acquisition pays one Rune and gains one random Power without a draft', () => {
+	it('the Forest Region sells no Power: the Rune stays, no Power is gained', () => {
+  // Powers are out of the game since 2026-12-05: the Forest trade (one Rune -> one random Power) is gone.
   let s=start();giveRune(s,'Red');
   s=run(s,'Red',{type:'lockNavigation',destination:'Forest Region'});
   s=run(s,'Blue',{type:'lockNavigation',destination:'Water Region'});
   s=run(s,'Red',{type:'forceAdvancePhase'});
-  s=run(s,'Red',{type:'acquireNavigationPower',runeSlot:1});
-  expect(s.players.Red!.mats.filter(m=>m.hasRune)).toHaveLength(0);
-  expect(s.players.Red!.powerInventory).toHaveLength(1);
-  expect(s.players.Red!.pendingPowerDrafts).toEqual([]);
   expect(applyGameCommand(s,actor('Red'),{type:'acquireNavigationPower',runeSlot:1},CATALOG).ok).toBe(false);
+  expect(applyGameCommand(s,actor('Red'),{type:'resolveLocationInteraction',rowIndex:1,costChoices:[0]},CATALOG).ok).toBe(false);
+  expect(s.players.Red!.mats.filter(m=>m.hasRune)).toHaveLength(1);
+  expect(s.players.Red!.powerInventory ?? []).toEqual([]);
+  expect(s.players.Red!.pendingPowerDrafts ?? []).toEqual([]);
  });
 	it('an offer cannot be resolved by another seat, and malformed choices change nothing', () => {
 		let s = reveal(start(), 'ember-charge');
@@ -700,13 +701,13 @@ describe('Navigation Powers through live game commands', () => {
 		s.players.Orange!.powerInventory = ['augment-relay'];
 		s = run(s, 'Red', {
 			type: 'lockNavigation',
-			destination: 'Mountain Region',
+			destination: 'Forest Region',
 			navigationPowerId: 'augment-relay'
 		});
-		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Mountain Region' });
+		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Forest Region' });
 		s = run(s, 'Orange', {
 			type: 'lockNavigation',
-			destination: 'Mountain Region',
+			destination: 'Forest Region',
 			navigationPowerId: 'augment-relay'
 		});
 		s = run(s, 'Red', { type: 'forceAdvancePhase' });
@@ -766,7 +767,7 @@ describe('Navigation Powers through live game commands', () => {
 						? 'Forest Region'
 						: id === 'tidal-arsenal'
 							? 'Water Region'
-							: 'Mountain Region';
+							: 'Forest Region';
 			// Abyssal Execution needs a card in Red's hand at reveal: a card drawn in an earlier round.
 			if (id === 'abyssal-execution') dealTestMonster(s, 'Red', CATALOG);
 			s = reveal(s, id, dest);
@@ -789,7 +790,7 @@ describe('Navigation Powers through live game commands', () => {
 			s = closeRound(s);
 			for (let round = 0; round < 3 && s.status === 'active'; round++) {
 				s = run(s, 'Red', { type: 'lockNavigation', destination: 'Arcane Abyss' });
-				s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Mountain Region' });
+				s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Forest Region' });
 				s = run(s, 'Red', { type: 'forceAdvancePhase' });
 				s = drawMonster(s);
 				s = fightNewest(s);
@@ -911,33 +912,32 @@ it('accepts an unchanged trade after JSONB reorders persisted object keys', () =
 	expect(s.players.Blue!.mats.find((m) => m.hasRune)?.id).toBe(RUNES[0].runeId);
 });
 
-it('accepts older Origin Runes and held wild runes for powers, but rejects Any Relic', () => {
-	let s = start();
-	s = reveal(s, 'ember-charge', 'Forest Region');
-	s = choose(s, 'Red');
+it('accepts older Origin Runes and held wild runes for an Any basic rune trade, but rejects Any Relic', () => {
+	// The Forest Power trade is gone (2026-12-05); the Water Region augment trade (row 1) has the
+	// same "Any basic rune" cost.
+	const atWater = () => {
+		let s = start();
+		s = run(s, 'Red', { type: 'lockNavigation', destination: 'Water Region' });
+		s = run(s, 'Blue', { type: 'lockNavigation', destination: 'Fire Region' });
+		return run(s, 'Red', { type: 'forceAdvancePhase' });
+	};
+	const trade: GameCommand = { type: 'resolveLocationInteraction', rowIndex: 1, choices: [0], costChoices: [0] };
+	let s = atWater();
 	giveRune(s, 'Red');
 	delete s.players.Red!.mats[0].type;
-	s = run(s, 'Red', { type: 'acquireNavigationPower', runeSlot: 1 });
-	expect(s.players.Red!.pendingPowerDrafts).toEqual([]);
-	expect(s.players.Red!.powerInventory).toHaveLength(1);
+	s = run(s, 'Red', trade);
+	expect(s.players.Red!.mats[0].hasRune).toBe(false);
 	for (const id of [
 		'19d72567-4ac8-4214-a21f-596bc88de8f7',
 		'7ca279f0-1ca8-484a-a86e-0a87aaa7b312'
 	]) {
-		let other = start();
-		other = reveal(other, 'ember-charge', 'Forest Region');
-		other = choose(other, 'Red');
+		const other = atWater();
 		other.players.Red!.mats = [
 			{ slotIndex: 1, id, hasRune: true, type: 'rune', originId: 'wildcard-origin' }
 		];
-		expect(
-			applyGameCommand(
-				other,
-				actor('Red'),
-				{ type: 'acquireNavigationPower', runeSlot: 1 },
-				CATALOG
-			).ok
-		).toBe(id === '7ca279f0-1ca8-484a-a86e-0a87aaa7b312');
+		expect(applyGameCommand(other, actor('Red'), trade, CATALOG).ok).toBe(
+			id === '7ca279f0-1ca8-484a-a86e-0a87aaa7b312'
+		);
 	}
 });
 

@@ -2,7 +2,9 @@ import type { PrivatePlayerState, PublicGameState } from './types';
 import type { NavigationPowerId } from './navigationPowers';
 
 export type SpiritWorldRewardId = 'earth-rune' | 'fire-rune' | 'water-rune' | 'forest-rune' | 'restore-barriers' | 'gain-power';
-export const SPIRIT_WORLD_REWARD_IDS: SpiritWorldRewardId[] = ['earth-rune','fire-rune','water-rune','forest-rune','restore-barriers','gain-power'];
+/** The reward hexes of a new game. `gain-power` is no longer among them (Powers are out of the game
+ *  since 2026-12-05); the id stays valid for a hex in the bag of an older saved game. */
+export const SPIRIT_WORLD_REWARD_IDS: SpiritWorldRewardId[] = ['earth-rune','fire-rune','water-rune','forest-rune','restore-barriers'];
 export const SPIRIT_WORLD_REWARDS: Record<SpiritWorldRewardId, { name: string; label: string }> = {
   'earth-rune': { name: 'Earth Rune', label: 'Gain 1 Earth Rune' },
   'fire-rune': { name: 'Fire Rune', label: 'Gain 1 Fire Rune' },

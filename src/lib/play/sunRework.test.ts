@@ -18,6 +18,7 @@ import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { loadFrozenCatalog } from './agents/catalog';
 import { labelFor } from './agents/labels';
 import { buildRulesBrief } from './agents/rulesBrief';
+import { SPIRIT_WORLD_REPEAT } from './locationInteractions';
 import type { MonsterState, PlayCatalog, PrivatePlayerState, PublicGameState } from './types';
 
 const frozen: PlayCatalog = loadFrozenCatalog();
@@ -104,10 +105,10 @@ describe('Dawn Knight', () => {
 
 describe('Star Traveler', () => {
 	const nomad = () => makePlayer({ spirits: [spirit(1, { 'Star Traveler': 1 })] });
-	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use is unchanged', () => {
+	it('no rune in the Awakening Phase (removed 2026-11-28); the extra location use stays (Spirit World only since 2026-12-05)', () => {
 		const p = fire(nomad(), 'awakeningPhase').player;
 		expect(p.mats).toEqual([]);
-		expect(fire(nomad(), 'onNavigate').player.extraActions.locationInteraction).toBe(1);
+		expect(fire(nomad(), 'onNavigate').player.extraActions[SPIRIT_WORLD_REPEAT]).toBe(1);
 	});
 });
 
@@ -212,7 +213,7 @@ const PVP_CATALOG: PlayCatalog = {
 };
 const arcaneDice = (n: number) => Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'arcane' as const }));
 
-/** Red (Fallen) attacks Blue and Orange (Good) in Mountain Region; `setup` shapes the sides. */
+/** Red (Fallen) attacks Blue and Orange (Good) in Fire Region; `setup` shapes the sides. */
 function pvpExchange(setup: (s: PublicGameState) => void, catalog: PlayCatalog = PVP_CATALOG): PublicGameState {
 	const ok = (state: PublicGameState, actor: object, command: object) => {
 		const r = applyGameCommand(state, actor as never, command as never, catalog);
@@ -228,7 +229,7 @@ function pvpExchange(setup: (s: PublicGameState) => void, catalog: PlayCatalog =
 	state = ok(state, ACTORS.Orange, { type: 'selectGuardian', guardianName: 'Orro' });
 	state = ok(state, ACTORS.Red, { type: 'startGame', seed: 99 });
 	for (const seat of ['Red', 'Blue', 'Orange'] as const)
-		state = ok(state, ACTORS[seat], { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = ok(state, ACTORS[seat], { type: 'lockNavigation', destination: 'Fire Region' });
 	for (const seat of state.activeSeats) {
 		const p = state.players[seat]!;
 		p.spirits = [];
@@ -253,22 +254,22 @@ const oneCorrupted = (s: PublicGameState) => {
 
 // ── the Victory Points of a player attack ────────────────────────────────────
 
-describe('PvP Victory Points: 2 for the attack, 1 stolen from each player corrupted', () => {
+describe('PvP Victory Points: 2 for the attack, 1 more for each player corrupted (5 December 2026: nothing is stolen)', () => {
 	it('formula', () => {
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
 	});
-	it('in a game: nobody corrupted 2 VP; one corrupted 3 VP and that player -1', () => {
+	it('in a game: nobody corrupted 2 VP; one corrupted 3 VP and that player loses nothing', () => {
 		expect(vps(pvpExchange(() => {}))).toEqual([2, 0, 0]);
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
 	});
 	it('the rules text and the initiatePvp label say so', () => {
 		expect(buildRulesBrief(frozen)).toContain(
-			'An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each player corrupted in it (that player loses it, also below 0).'
+			'An Evil attacker gets 2 VP for the attack itself and 1 more VP for each opposing player corrupted in it (the corrupted player loses no VP; with several Evil attackers each one gets it).'
 		);
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen' });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each Good player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each Good player corrupted)'
 		);
 	});
 });
@@ -316,7 +317,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		'Aureate Mage': "When I awaken, gain 2 Arcane Attack Dice.",
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
 		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
-		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times.',
+		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.',
 		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
 		'Solar Guardian': "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
 		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
@@ -329,7 +330,9 @@ describe('class texts in the game data (data/classes.json)', () => {
 // ── mysticMonstersOnly (Michael, 2026-11-21) ─────────────────────────────────
 
 describe('mysticMonstersOnly: Mystic strikes at the same time against monsters only', () => {
-	/** Red (Fallen, Mystic 2, Barrier 1) attacks; Blue is faster (2 Beasts) and corrupts Red first. */
+	/** Red (Fallen, Mystic 2, Barrier 1) attacks; the Good side is faster and Blue (2 Beasts) corrupts
+	 *  Red first. Blue and Orange each have Feral Beast (+1 initiative against an Evil attacker), so
+	 *  Good has at least 2 initiative and Red (one die) at most 1, whatever the dice roll. */
 	const slowMystic = (s: PublicGameState) => {
 		const red = s.players.Red!;
 		red.maxBarrier = 1;
@@ -337,11 +340,13 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		red.attackDice = arcaneDice(3);
 		red.spirits = [spirit(1, { Mystic: 2 })];
 		s.players.Blue!.attackDice = arcaneDice(1);
-		s.players.Blue!.spirits = [spirit(2, { Beast: 2 })];
+		s.players.Blue!.spirits = [spirit(2, { Beast: 2 }), spirit(3, { 'Feral Beast': 1 })];
+		s.players.Orange!.spirits = [spirit(4, { 'Feral Beast': 1 })];
 	};
 	const pvpLog = () => pvpExchange(slowMystic).combats.find((c) => c.kind === 'pvp')!.log.join('\n');
 	it('against players it is stunned like anyone else', () => {
 		const log = pvpLog();
+		expect(log).toContain('Feral Beast: an Evil player attacks — you gain 1 initiative.');
 		expect(log).toContain('Red is corrupted before attacking and does not attack.');
 		expect(log).not.toContain('Red attacks at the same time');
 	});

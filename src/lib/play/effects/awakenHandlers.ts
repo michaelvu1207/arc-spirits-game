@@ -112,7 +112,9 @@ export const AWAKEN_SPIRIT_IDS = {
 	hollowbloom: 'e5dff9be-ac58-47bb-bd9d-69efb03dc393',
 	// "Discard 2 Fire Runes, or discard 5 of any attack dice." (Sentinel spirit, 2026-11-12)
 	twinPyres: 'd89f5d3a-5519-4b96-baf0-1f0a49c0ada1',
-	// "Navigate to the Water Region and do no location interactions." (Traveling Trader spirit)
+	// "Go to the Spirit Sanctuary; do no interactions." (Traveling Trader spirit; older data:
+	// "Navigate to the Water Region and do no location interactions."). Spirit Sanctuary is the
+	// displayed name of the 'Water Region' location; the handler is keyed by this id, not the text.
 	travelingTrader: 'ac981bdb-c271-46df-be9e-55f698cd3f55',
 	// Moon rework (approved 2026-11-12).
 	nightWitch: 'f5b691f1-f0e7-411c-adda-8c724d7c1a36', // "Become Corrupted."

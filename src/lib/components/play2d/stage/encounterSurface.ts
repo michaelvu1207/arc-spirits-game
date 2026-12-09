@@ -66,6 +66,17 @@ export function encounterVoters(
 ) {
 	const destination = myPlayer?.navigationDestination ?? null;
 	if (!destination) return [];
+	// Taron's own attack on the single Evil player here: only Taron chooses.
+	if (work?.taronDuel && mySeat)
+		return [
+			{
+				seat: mySeat,
+				name: myPlayer?.displayName ?? mySeat,
+				accent: playerRing(room, mySeat),
+				voted: (myPlayer?.encounterVote ?? null) === 'attack',
+				isMe: true
+			}
+		];
 	const evilHere = room.activeSeats.filter(
 		(s) =>
 			room.players[s]?.navigationDestination === destination &&

@@ -141,6 +141,9 @@
   .ge-chart #geAvg path { fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; pointer-events: stroke; } .ge-chart #geAvg path.halo { stroke: var(--bg); stroke-width: 6; opacity: .8; pointer-events: none; }
   .ge-chart svg:where(.avg) .pl { opacity: .3; } .ge-chart svg.focus #geAvg { opacity: .2; } .ge-chart svg.focus #geAvg text { display: none; }
   .ge-chart .cross { stroke: var(--line-2); stroke-width: 1; pointer-events: none; } .ge-chart .dot { stroke: var(--bg); stroke-width: 2; pointer-events: none; }
+  /* status by round, under the points graph (Points tab only): 84 px, the same as GE_STH */
+  .ge-chart.st-on #geSvg { height: calc(100% - 84px); } .ge-chart svg#geSt { display: none; height: 84px; cursor: default; } .ge-chart.st-on svg#geSt { display: block; }
+  .ge-chart #geSt .st-row.dim { opacity: .6; } .ge-chart #geSt .st-mark { fill: none; stroke: var(--text); stroke-width: 1.5; }
   .ge-hint { position: absolute; z-index: 2; pointer-events: none; background: var(--card); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; color: var(--dim); } .ge-hint b { color: var(--text); font-weight: 600; }
   /* the panel: no boxes, one column of plain rows; the class text is a popup on pointing at an icon */
   .ge-side { min-width: 0; min-height: 0; padding: 4px 4px 0 20px; background: none; border: 0; border-left: 1px solid var(--line); overflow: hidden; font-size: 13px; display: flex; flex-direction: column; gap: 18px; }
@@ -651,6 +654,7 @@ function geBoard(p) {
     const pos = `left:${(1.5 * R * (q + 1)).toFixed(1)}px;top:${(h * (r + q / 2 + 1)).toFixed(1)}px;width:${w}px;height:${h.toFixed(1)}px`;
     return !sp ? `<span class="hx none" style="${pos}"></span>` : `<span class="hx ${sp.d ? 'zz' : ''}" style="${pos}" data-sp="${sp.s}" tabindex="0">${src ? `<img loading="lazy" src="${small(src, 160)}" alt="${esc(sp.n)}">` : `<i>${esc(sp.n)}</i>`}${sp.a?.length ? `<b>+${sp.a.length}</b>` : ''}</span>`; }).join('')}</div>`;
 }
+const GE_RENAMED = { 'Sun Chorus': 'Dawn Chorus', 'Star Traveler': 'Dawnborn', 'Moon Mercenary': 'Moonrend', 'Dark Loom': 'The Argent Loom', 'Darkfire Spirit': 'Black Flame Novice', 'Fallen Princess': 'Veiled Acolyte', 'Fire Assassin': 'Cocky Fighter', 'Fire Fighter': 'Ash Blade', 'Fire Queen': 'Caldera', 'Forest Queen': 'Hollowbloom', 'Overseer': 'Vespera', 'Raged Berserker': 'Twin Flame Keeper', 'Shorekeeper': 'Tide Warden', 'Solar Guardian': 'Solar Cleric', 'Stone Fighter': 'Stone Fist', 'Stone Keeper': 'Geode Keeper' };
 const STKEY = { Pure: 'pure', Tainted: 'tainted', Corrupt: 'corrupt', Fallen: 'fallen' };
 const stKey = (st) => STKEY[st] ?? 'pure';
 const setNav = (open) => { document.querySelector('.split').classList.toggle('nonav', !open); $('navToggle').title = open ? 'Hide the menu' : 'Show the menu'; $('navToggle').setAttribute('aria-expanded', open); };
@@ -677,6 +681,8 @@ async function loadLines(setup) {
     GE.runeIcon = { key, rune: Object.fromEntries(runes.map((r) => [key(r.name), poolIcon[r.icon]])), relic: Object.fromEntries(relics.map((r) => [key(r.name), poolIcon[r.icon]])) };
   }
   GE.hex ??= Object.fromEntries(((await get('/api/game/hex-spirits').catch(() => ({ spirits: [] }))).spirits ?? []).flatMap((x) => [[x.dbName, x], [x.name, x]]));
+  // Spirits renamed on 2 December 2026: a test played with the new name finds its picture when this page's own data still has the old one.
+  for (const [now, was] of Object.entries(GE_RENAMED)) if (!GE.hex[now] && GE.hex[was]) GE.hex[now] = GE.hex[was];
   GE.generic ??= new Set((await get('/api/game/table?name=classes').catch(() => [])).filter((c) => typeOf(c) === 'normal').map((c) => c.name));
   GE.sel = null; GE.hover = null; GE.game = 0; GE.r = 0; GE.at = Date.now();
   geBuildLines();
@@ -732,7 +738,7 @@ function paintLines() {
       <label class="gf-f" title="How the lines are drawn. Curved lines pass through the same values. An average replaces each value by the mean of the 3 or 5 rounds around it, which evens out round-to-round jumps. The numbers on hover and at the line ends are always the real values."><span>Smoothing</span><select id="geSmoothSel">${Object.entries(SMOOTH).map(([k, t]) => `<option value="${k}" ${geSmooth === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>`;
   return `<div class="ge">
-  <div class="ge-body"><div class="ge-chart" id="geChart"><svg id="geSvg" role="img" aria-label="Points by round, one line per player"></svg><div class="ge-legend" id="geLegend">${GE_STATUS_LEGEND}</div><div class="ge-hint" id="geHint" hidden></div><div class="bd-tip" id="bdTip" hidden></div></div><aside class="ge-side" id="geSide"></aside></div></div>`;
+  <div class="ge-body"><div class="ge-chart" id="geChart"><svg id="geSvg" role="img" aria-label="Points by round, one line per player"></svg><svg id="geSt" role="img" aria-label="Status by round"></svg><div class="ge-legend" id="geLegend">${GE_STATUS_LEGEND}</div><div class="ge-hint" id="geHint" hidden></div><div class="bd-tip" id="bdTip" hidden></div></div><aside class="ge-side" id="geSide"></aside></div></div>`;
 }
 // The explorer's tabs: four graphs of the chosen test, and two tables from the latest test (GE_PAGES).
 function geTabsHtml() {
@@ -808,15 +814,16 @@ function drawLines() {
   if ($('geAvgSel')) $('geAvgSel').disabled = !!(GE.builds || GE.mons);
   if ($('gePlaceWrap')) $('gePlaceWrap').hidden = !geAtkTab();
   if ($('geAtkWrap')) $('geAtkWrap').hidden = GE.mons || !(GE.builds ? BD.metric === 'atk' : GE.metric === 'atk');
+  const stOn = !GE.builds && !GE.mons && GE.metric === 'vp'; box.classList.toggle('st-on', stOn); // the status chart under the points graph
   if (GE.mons) return drawMonsters();
   if (GE.builds) return drawBuilds();
   $('geLegend').innerHTML = GE_STATUS_LEGEND; svg.setAttribute('aria-label', GE.metric === 'atk' ? `Average attack by round, one line per player${gePlace ? ` who finished ${ORD[gePlace - 1]}` : ''}` : 'Points by round, one line per player');
-  const W = box.clientWidth, H = box.clientHeight, slim = W < 560, m = slim ? { l: 30, r: 58, t: 34, b: 34 } : { l: 44, r: 84, t: 26, b: 40 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const W = box.clientWidth, H = box.clientHeight - (stOn ? GE_STH : 0), slim = W < 560, m = slim ? { l: 30, r: 58, t: 34, b: 34 } : { l: 44, r: 84, t: 26, b: 40 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
   if (pw < 50 || ph < 50) return;
   const all = GE.lines, vals = all.flatMap((l) => l.pts.map(gv)), points = GE.metric === 'vp';
   const xmax = Math.max(...all.map((l) => l.last), 1), ymin = Math.min(0, ...vals), ymax = points ? Math.max(GE.data.win_points, ...vals) + 3 : Math.max(5, ...vals) * 1.08;
   const x = (r) => m.l + (r / xmax) * pw, y = (v) => m.t + ph - ((v - ymin) / (ymax - ymin)) * ph;
-  GE.geo = { x, y, xinv: (px) => ((px - m.l) / pw) * xmax, W, H, m, slim };
+  GE.geo = { x, y, xinv: (px) => ((px - m.l) / pw) * xmax, xmax, W, H, m, slim };
   const f = (n) => n.toFixed(1);
   let s = '';
   const tick = ymax - ymin > 28 ? 10 : 5;
@@ -884,7 +891,8 @@ function geSelect(l, r) {
 /** Draw the selection: the chosen line bold, the other players of its game visible, every other line faded. */
 function geFocus() {
   const svg = $('geSvg'), g = GE.geo; if (!svg || !g) return;
-  const l = GE.sel && geShown().includes(GE.sel) ? GE.sel : (GE.sel = null);
+  const l = GE.sel && geShown().includes(GE.sel) ? GE.sel : (GE.sel = null), st = $('geSt');
+  if (st && !GE.builds && !GE.mons && GE.metric === 'vp') { st.setAttribute('viewBox', `0 0 ${g.W} ${GE_STH}`); st.innerHTML = geStatusSvg(geShown(), l, GE.game, { ...g, r: GE.r }); }
   svg.classList.toggle('focus', !!l); if (l) svg.classList.remove('hov');
   for (const el of svg.querySelectorAll('.pl')) { const o = GE.lines[el.dataset.i]; el.classList.toggle('mate', !!l && o.gi === l.gi); el.classList.toggle('sel', o === l); }
   const dot = svg.querySelector('#geDot'), cross = svg.querySelector('#geCross'), labels = svg.querySelector('#geLabels');
@@ -898,6 +906,33 @@ function geFocus() {
   for (let k = 1; k < mates.length; k++) if (mates[k].y - mates[k - 1].y < 14) mates[k].y = mates[k - 1].y + 14;
   labels.innerHTML = mates.map(({ o, y }) => `<text class="lab ${o === l ? 'sel' : ''}" x="${(g.x(o.last) + 8).toFixed(1)}" y="${(y + 4).toFixed(1)}">${g.slim ? 'P' : 'Player '}${o.pn} · ${gv(o.pts.at(-1))}</text>`).join('');
   paintSide();
+}
+// "Status by round" under the points graph, on its rounds (geo.x) and margins; each round is the column centred on its tick. No game chosen: per round, the share
+// of the shown players who are Pure, Tainted, Corrupt or Fallen (Pure at the bottom). A player counts while their line goes on (round <= last), so a finished
+// game drops out, as in the median. A game chosen (or a player chosen, which focuses their game): one strip per player of that game, coloured round by round.
+const GE_STH = 84; // its height in px (also in the CSS: .ge-chart.st-on #geSvg)
+function geStatusSvg(shown, sel, game, geo) {
+  const { x, xmax, W, m, slim } = geo, f = (n) => n.toFixed(1), top = 22, ph = GE_STH - top - 8, gi = game || sel?.gi || 0, names = Object.keys(STKEY);
+  const cell = (r) => [Math.max(m.l, x(r - 0.5)), Math.min(W - m.r, x(r + 0.5))];
+  let s = `<text class="cap" x="${slim ? 4 : m.l - 34}" y="12">Status by round${gi ? ` · Game ${gi}` : ''}</text>`;
+  if (gi) {
+    const rows = shown.filter((l) => l.gi === gi).sort((a, b) => a.pn - b.pn), gap = 3, h = (ph - gap * (rows.length - 1)) / rows.length;
+    rows.forEach((l, k) => { const y = top + k * (h + gap), [a, b] = [cell(0)[0], cell(l.last)[1]];
+      s += `<g class="st-row ${sel && l !== sel ? 'dim' : ''}" shape-rendering="crispEdges">${l.pts.map((p) => { const [c, d] = cell(p.r); return `<rect class="st-${stKey(p.st)}" x="${f(c)}" y="${f(y)}" width="${f(d - c)}" height="${f(h)}"><title>Player ${l.pn} · round ${p.r} · ${esc(p.st)}</title></rect>`; }).join('')}</g>`;
+      if (l === sel) s += `<rect class="st-mark" x="${f(a - 1)}" y="${f(y - 1)}" width="${f(b - a + 2)}" height="${f(h + 2)}"/>`;
+      s += `<text class="lab ${l === sel ? 'sel' : ''}" x="${f(b + 8)}" y="${f(y + h / 2 + 4)}">${slim ? 'P' : 'Player '}${l.pn}</text>`; });
+    if (sel) s += `<line class="cross" x1="${f(x(geo.r))}" x2="${f(x(geo.r))}" y1="${top - 3}" y2="${top + ph + 3}"/>`;
+    return s;
+  }
+  for (let r = 0; r <= xmax; r++) {
+    const on = shown.filter((l) => l.last >= r); if (!on.length) continue;
+    const n = names.map((st) => on.filter((l) => stKey(l.pts[r].st) === STKEY[st]).length), [a, b] = cell(r), pad = b - a > 6 ? 0.5 : 0, pct = (c) => Math.round((100 * c) / on.length);
+    let y = top + ph, rects = '';
+    n.forEach((c, k) => { if (!c) return; const h = (ph * c) / on.length; y -= h; rects += `<rect class="st-${STKEY[names[k]]}" x="${f(a + pad)}" y="${f(y)}" width="${f(b - a - 2 * pad)}" height="${f(h)}"/>`; });
+    s += `<g><title>Round ${r} · ${on.length < shown.length ? `${on.length} of ${shown.length} players still playing` : `${on.length} players`}\n${names.map((st, k) => `${st} ${n[k]} (${pct(n[k])} %)`).join('\n')}</title>${rects}</g>`;
+  }
+  if (!slim) s += `<text x="${m.l - 8}" y="${top + 4}" text-anchor="end">100 %</text><text x="${m.l - 8}" y="${top + ph + 4}" text-anchor="end">0</text>`;
+  return s;
 }
 const geRune = (r) => { const R = GE.runeIcon, k = R?.key(r.n); return (r.relic ? R?.relic[k] : R?.rune[k]) ?? null; };
 const geClassIcon = (n) => { const f = ICONS.find((x) => x === `${n} (icon).png` || x === `${n}.png`); return f ? small('references/icons/classes/' + f, 64) : null; };

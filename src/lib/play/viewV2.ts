@@ -1,3 +1,4 @@
+import { taronDuelTarget } from './guardians';
 import { upgradeRelicRuneSlots } from './baseRunes';
 import { recomputeAwakenEligibility } from './phases';
 import { isNavigationPowerRune } from './navigationPowers';
@@ -52,6 +53,8 @@ import {
 	isAbyssSummonRow,
 	isWildcardCost,
 	monsterFightsLeft,
+	locationRowAllowance,
+	isMonsterFightRow,
 	type GainEffect,
 	type LocationInteraction
 } from './locationInteractions';
@@ -224,6 +227,9 @@ export interface EncounterAffordance {
 	/** Co-located Evil aggressors who have not yet voted — the group strike waits on
 	 *  every one of them (unanimous attack; any pass cancels it). */
 	votesPending: SeatColor[];
+	/** Taron (guardian), alone with a single Evil player: the target is that Evil player, the
+	 *  choice is Taron's alone, and the VP is 3 only if the target is corrupted. */
+	taronDuel?: boolean;
 }
 
 /** The seat's Location-phase Infiltrator dice-swap opportunity (§5.4 `infiltratorSwap`).
@@ -488,8 +494,11 @@ function representativeCommand(
 			return { type, difficulty: 1 };
 		case 'keepMonsterCard':
 			return { type, index: 0 };
-		case 'startCombat':
-			return { type, handIndex: 0 };
+		case 'startCombat': {
+			// Probe a live card of the hand.
+			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0);
+			return { type, handIndex: Math.max(0, handIndex) };
+		}
 		case 'resolveMonsterReward':
 			return { type, picks: [] };
 		case 'resolveLocationInteraction':
@@ -712,12 +721,12 @@ export function computeLocationInteractions(
 	const mats = player.mats ?? [];
 	// Trader: every held basic rune also pays a rune-of-an-origin cost.
 	const costOpts = { runesWild: runesAreWild(player) };
-	const rowAllowance = 1 + (player.extraActions?.locationInteraction ?? 0);
+	const rowAllowance = locationRowAllowance(player, destination);
 	// The Arcane Abyss Summon action uses a battle action, so it needs one left
 	// (the same gate as `resolveLocationInteraction` in legality.ts).
 	const summonNeedsBattleAction =
 		destination === 'Arcane Abyss' &&
-		monsterFightsLeft(player, true) <= 0;
+		monsterFightsLeft(player, true, state.round) <= 0;
 
 	return interactions.map((interaction) => {
 		const usedKey = `row:${interaction.rowIndex}`;
@@ -733,7 +742,15 @@ export function computeLocationInteractions(
 			.filter((g): g is Extract<GainEffect, { type: 'chooseRune' }> => g.type === 'chooseRune')
 			.map((g) => ({ options: g.options.map((o) => ({ runeId: o.runeId, name: o.name })) }));
 		const noBattleAction = summonNeedsBattleAction && isAbyssSummonRow(interaction);
-		const affordable = !noBattleAction && !player.phaseReady && !player.pendingPowerDrafts?.length && canAfford(interaction, mats, costOpts) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
+		// The Monster Fight trade (Great Plains) also needs a battle action left and a card the
+		// seat may fight (a live card).
+		const fightBlocked =
+			isMonsterFightRow(interaction) &&
+			(monsterFightsLeft(player, true, state.round) <= 0 ||
+				!(player.monsterHand ?? []).some((card) => card.hp > 0) ||
+				!!player.pendingDraw ||
+				(player.handDraws?.length ?? 0) > 0);
+		const affordable = !noBattleAction && !fightBlocked && !player.phaseReady && !player.pendingPowerDrafts?.length && canAfford(interaction, mats, costOpts) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
 		const noEffectNow = interactionHasNoEffect(interaction, player);
 
 		const repeatable = interaction.kind === 'trade';
@@ -807,6 +824,9 @@ export function computeEncounter(
 	catalog?: unknown
 ): EncounterAffordance | undefined {
 	if (state.phase !== 'encounter') return undefined;
+	const duel = taronDuelTarget(state, seat);
+	if (duel)
+		return { eligibleTargets: [duel], votesPending: (player.encounterVote ?? null) === null ? [seat] : [], taronDuel: true };
 	if (!isEvilAlignment(player.statusLevel)) return undefined;
 	const eligibleTargets = encounterGoodTargets(state, seat, catalog);
 	if (eligibleTargets.length === 0) return undefined;

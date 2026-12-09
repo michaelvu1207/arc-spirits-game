@@ -15,6 +15,7 @@ import { getPowerAutoCommand } from '../navigationPowerProgress';
 
 import { applyGameCommand, applyDeadlineAdvance } from '../runtime';
 import { canApply } from '../legality';
+import { difficulty3DamageReduction, monsterDamageAgainst, monsterFightContext } from '../rules';
 import { createRng, nextInt, type RngState } from '../rng';
 import { getLocationConfig } from '../locations';
 import { ownerAugmentCapacity } from '../augments';
@@ -22,6 +23,7 @@ import { runesAreWild } from '../effects/matMatch';
 import {
 	buildLocationInteractions,
 	canAfford,
+	locationRowAllowance,
 	type LocationInteraction,
 	type RewardActionKind,
 	type ResolvedRune
@@ -210,7 +212,7 @@ function locationInteractionsFor(catalog: PlayCatalog, destination: string): Loc
 
 /**
  * The Spirit World whose reward rows grant `action` for FREE (a `gain` row). Locations are
- * SPECIALIZED: Cultivate → Fire Region, Train → Forest Region, Rest → Mountain Region, Spirit World
+ * SPECIALIZED: Cultivate → Fire Region, Rest → Forest Region, Spirit World
  * Summon → Water Region. Returns null if no location offers it free.
  */
 function destinationOfferingAction(
@@ -422,12 +424,12 @@ function chooseBuildDestination(
 		const d = legalDest(destinationOfferingAction(catalog, 'cultivate'));
 		if (d) return d;
 	}
-	// 3. Train to build dice (Fighter: the Forest Region), then Rest to restore barrier (the Mountain
-	//    Region) — but only up to COMBAT-READY (toughest monster damage + 1), not to a bloated max
+	// 3. Rest to build dice (Fighter) and to restore barrier (both on the one Rest, the Forest
+	//    Region, since 2026-12-05) — the barrier only up to COMBAT-READY (toughest monster damage + 1), not to a bloated max
 	//    barrier: restoring barrier past what survives the next hit just burns rounds (a max-barrier-10
 	//    build otherwise spends ~3 rounds topping 7→10 for nothing).
 	if (profile.restForDice && hasTrainPayoff(player, profile)) {
-		const d = legalDest(destinationOfferingAction(catalog, 'train'));
+		const d = legalDest(destinationOfferingAction(catalog, 'rest'));
 		if (d) return d;
 	}
 	if (profile.restForDice && hasRestPayoff(player, profile, maxLadderDamage(catalog) + 1)) {
@@ -690,7 +692,7 @@ export interface BotProfile {
 	 *  committing to a boss rung (vs coin-flipping it). Default 0.95. */
 	bossDamageFactor?: number;
 	/**
-	 * Spread Spirit-World visits across the four locations (pick a RANDOM legal one) instead of
+	 * Spread Spirit-World visits across the three locations (pick a RANDOM legal one) instead of
 	 * always taking the first legal location. Pure heuristic bots otherwise all cluster on the
 	 * same first-legal Spirit World, which makes co-location (and thus a hunter's PvP) trivially
 	 * frequent. This flag is the robustness counterfactual: when targets spread out, how often can
@@ -1230,8 +1232,9 @@ export interface KillProbabilityOptions {
 
 /** The cards a kill-probability call evaluates: the explicit card, else the seat's live hand. */
 function killTargets(state: PublicGameState, seat: SeatColor, opts: KillProbabilityOptions): MonsterState[] {
+	const player = state.players[seat];
 	if (opts.monster !== undefined) return isLiveMonster(opts.monster) ? [opts.monster] : [];
-	return (state.players[seat]?.monsterHand ?? []).filter(isLiveMonster);
+	return (player?.monsterHand ?? []).filter(isLiveMonster);
 }
 
 /**
@@ -1273,7 +1276,9 @@ function killProbabilityAfterTrigger(
 	// still exceeds current barrier, the player corrupts and normally cannot counter ⇒ kill
 	// is impossible. (skipTakeDamage from a Guardian dodges the hit entirely.)
 	const mitigation = (player.damageReduction ?? 0) + (player.deflect ?? 0);
-	const incoming = Math.max(0, monster.damage - mitigation);
+	// The Difficulty 2 ability and the all-Evil rule (rules.ts MonsterFightContext).
+	const fight = { ...monsterFightContext(sim, null), difficulty2Kills: player.difficulty2Kills ?? 0 };
+	const incoming = Math.max(0, monsterDamageAgainst(monster, fight) - mitigation);
 	// Deflected damage is dealt BACK to the monster (rules 2026-07-03) and counts toward
 	// the kill, so the roll only has to cover the remainder. A Guardian dodge
 	// (skipTakeDamage) means no hit landed — nothing to deflect.
@@ -1282,6 +1287,9 @@ function killProbabilityAfterTrigger(
 		: Math.min(player.deflect ?? 0, Math.max(0, monster.damage - (player.damageReduction ?? 0)));
 	// Monster cards are persistent: the kill needs their CURRENT Barrier + HP, not a fresh maxHp.
 	const hpTarget = Math.max(0, monsterBarrierLeft(monster) - deflected);
+	// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen one (status at the
+	// start of the fight): the roll has to cover that too. Deflected damage is not reduced.
+	const reduction = difficulty3DamageReduction(player.statusLevel, monster, fight);
 	if (!player.skipTakeDamage && hpTarget === 0) return 1; // deflection alone finishes it
 	if (!player.skipTakeDamage && incoming >= player.barrier) {
 		// Would corrupt at the CURRENT barrier. If a FULL barrier (maxBarrier) WOULD survive this hit,
@@ -1295,12 +1303,12 @@ function killProbabilityAfterTrigger(
 		const c = awakenedClassCounts(player);
 		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1 || (c['Mystic'] ?? 0) >= 2;
 		if (allowCorruptKill && simultaneous && (player.statusLevel ?? 0) <= 1) {
-			return firepowerFromClone(sim, player, hpTarget, catalog);
+			return firepowerFromClone(sim, player, hpTarget, catalog, reduction);
 		}
 		return 0;
 	}
 
-	return firepowerFromClone(sim, player, hpTarget, catalog);
+	return firepowerFromClone(sim, player, hpTarget, catalog, reduction);
 }
 
 /**
@@ -1323,23 +1331,29 @@ export function firepowerKillProbability(
 	resetCombatFlags(player);
 	applyTrigger(sim, seat, 'inCombat', [], { catalog });
 	let best = 0;
-	for (const monster of targets) best = Math.max(best, firepowerFromClone(sim, player, monsterBarrierLeft(monster), catalog));
+	for (const monster of targets)
+		best = Math.max(
+			best,
+			firepowerFromClone(sim, player, monsterBarrierLeft(monster), catalog, difficulty3DamageReduction(player.statusLevel, monster, monsterFightContext(sim, seat)))
+		);
 	return best;
 }
 
 /** Shared tail of the two kill-prob helpers: convolve the dice faces (post inCombat
- *  bonus/multiplier already applied to `player`) and sum the mass at/above `hp`. */
+ *  bonus/multiplier already applied to `player`) and sum the mass at/above `hp`. `reduction` comes off
+ *  the attack total (a Difficulty 3 card against a Corrupt or Fallen player; rules.ts difficulty3DamageReduction). */
 function firepowerFromClone(
 	_sim: PublicGameState,
 	player: NonNullable<PublicGameState['players'][SeatColor]>,
 	hp: number,
-	catalog?: PlayCatalog
+	catalog?: PlayCatalog,
+	reduction = 0
 ): number {
 	const bonus = player.combatDamageBonus ?? 0;
 	const mult = player.combatDamageMultiplier ?? 1;
 	let p = 0;
 	for (const [sum, prob] of diceSumPMF(player.attackDice)) {
-		if ((sum + bonus) * mult >= hp) p += prob;
+		if ((sum + bonus) * mult - reduction >= hp) p += prob;
 	}
 	return p;
 }
@@ -1407,7 +1421,7 @@ function awakenedCultivators(player: BotPlayer): number {
 }
 
 /** Soft caps for a balanced tableau. Fighters are stacked HIGH then released (dice persist), because
- *  the onTrain dice payoff is SUPER-LINEAR (counts 2/3/4/5 → +1/+2/+5/+10 dice): at 2 Fighters a Rest
+ *  the onRest dice payoff is SUPER-LINEAR (counts 2/3/4/5 → +1/+2/+5/+10 dice): at 2 Fighters a Rest
  *  adds just 1 die → a ~9-Rest grind to fill the 10-cap (the dominant slow-game waste); at 4 it adds
  *  5 (2 Rests) and at 5 it fills the whole cap in ONE Rest. So recruit toward the breakpoint FIRST,
  *  then cull the spent Fighters for Elementalists/Spirit Animals. */
@@ -1561,9 +1575,9 @@ function classNeedValue(
 			// fuel more than two fights between heals anyway. A top recruit (cheap, cost-1 Hero).
 			return c < 1 ? 9 : 0;
 		case 'Star Traveler':
-			// ACTION ECONOMY: +1 of EVERY location interaction per round → ~doubles build throughput
-			// (rest/cultivate/summon twice per visit). The single biggest build-compressor; worth the
-			// Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
+			// ACTION ECONOMY: +1 of every Spirit World location interaction per round (nothing at the
+			// Arcane Abyss) → ~doubles build throughput (rest/cultivate/summon twice per visit). Worth
+			// the Arcane-Abyss recruit. One is plenty (the allowance doesn't stack).
 			return c < 1 ? 9 : 0;
 		case 'Shorekeeper':
 		case 'Fire Queen':
@@ -1711,8 +1725,8 @@ function hasRestPayoff(
 	);
 }
 
-/** Train pays while the dice are below the cap and 2+ Fighters give dice on a Train, or when a
- *  wounded Hero Mintyheart at 10 Max Barrier can restore 3 on it. */
+/** The class side of a Rest (Train until 2026-12-05) pays while the dice are below the cap and 2+
+ *  Fighters give dice on it, or when a wounded Hero Mintyheart at 10 Max Barrier can restore 3. */
 function hasTrainPayoff(player: BotPlayer | undefined, profile: BotProfile): boolean {
 	if (!player) return false;
 	const counts = awakenedClassCounts(player);
@@ -1997,7 +2011,11 @@ export function planMediumPhaseActions(
 			// the build is damage-maxed (`canStillRaiseDamage` false) this clears, the low bar applies,
 			// and it takes its best shot — never deadlocking. Easy rungs (hp < 10) stay urgent.
 			const bossRung = (monster ? monsterBarrierLeft(monster) : 0) >= 10;
-			const exp = player != null && monster != null ? expectedAttack(working, seat, catalog) : 0;
+			// Against a Difficulty 3 card a Corrupt or Fallen player deals less (rules.ts difficulty3DamageReduction).
+			const exp =
+				player != null && monster != null
+					? expectedAttack(working, seat, catalog) - difficulty3DamageReduction(player.statusLevel, monster, monsterFightContext(working, seat))
+					: 0;
 			const canRaise = player != null && canStillRaiseDamage(player, profile);
 			// At a boss rung, only keep BUILDING damage while we're FAR from a kill (expected attack
 			// more than ~2 below the rung HP) AND can still raise it. Once we're within striking range —
@@ -2039,7 +2057,7 @@ export function planMediumPhaseActions(
 				break;
 			}
 			// Build at a SPECIALIZED Spirit World — each location offers exactly one build action
-			// (Cultivate @ Fire Region, Train @ Forest Region, Rest @ Mountain Region, Summon @ Water Region), and you visit
+			// (Cultivate @ Fire Region, Rest @ Forest Region, Summon @ Water Region), and you visit
 			// only ONE per round. Pick the action the build needs most right now.
 			const buildDest = chooseBuildDestination(working, seat, catalog, profile, rng);
 			if (buildDest) tryEmit({ type: 'lockNavigation', destination: buildDest });
@@ -2051,7 +2069,7 @@ export function planMediumPhaseActions(
 		}
 
 		case 'encounter': {
-			// Evil aggressors launch the unanimous group attack (+2 VP each, 1 VP stolen from each Good player corrupted) when Good players
+			// Evil aggressors launch the unanimous group attack (+2 VP each, +1 VP more for each Good player corrupted) when Good players
 			// share their location; the strike fires once every co-located Evil seat has voted
 			// to attack. PvE builds never initiate, so they just become ready.
 			if (profile.pursuePvp && canInitiatePvp(working, seat, catalog)) {
@@ -2217,10 +2235,9 @@ export function planMediumPhaseActions(
 						if (!placePreferred() && !tryEmit({ type: 'discardHandDraws' })) break;
 						continue;
 					}
-					// Each row is repeatable up to its allowance (Nomad's locationInteraction
-					// credit lets the build action — rest/cultivate/summon/trade — run twice per visit,
-					// ~doubling build throughput per round).
-					const rowAllowance = 1 + (p.extraActions?.locationInteraction ?? 0);
+					// Each row is repeatable up to its allowance (Star Traveler lets the build action —
+					// rest/cultivate/summon — run twice per Spirit World visit, ~doubling build throughput).
+					const rowAllowance = locationRowAllowance(p, destination);
 					const next = locationInteractionsFor(catalog, destination).find(
 						(r) =>
 							p.actionsUsedThisRound.filter((a) => a === `row:${r.rowIndex}`).length < rowAllowance &&

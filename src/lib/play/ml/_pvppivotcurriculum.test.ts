@@ -60,7 +60,7 @@ const RUN = process.env.PVPPIVOTCURRICULUM === '1';
 const MAX_TICKS = 80_000;
 const MAX_ACTIONS_PER_PHASE = 30;
 const TARGET_CLASSES = ['Cursed Spirit', 'Hero Ivern'] as const;
-const HUNT_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Mountain Region', 'Water Region', 'Fire Region'];
+const HUNT_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Water Region', 'Fire Region'];
 
 type TeacherKind =
 	| 'pvp-class'
@@ -388,7 +388,6 @@ function predictedHuntDestinations(
 			if (barrier < maxBarrier - 1) destinations.push('Forest Region');
 			if (survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2) destinations.push('Fire Region');
 			if (attackDice < 2 || target.spirits.length < 5 || (hp > 0 && targetAttack < hp)) destinations.push('Water Region');
-			if ((target.mats ?? []).some((r) => r.hasRune && r.type === 'relic')) destinations.push('Mountain Region');
 			if (destinations.length === 0 && (target.victoryPoints ?? 0) >= cfg.pivotMinVp) destinations.push('Forest Region');
 			if (destinations.length === 0) return null;
 			return {
@@ -513,9 +512,9 @@ function chooseBuildNav(
 
 	const priorities: NavigationDestination[] = [];
 	if (needsBarrier || needsSafeFarm) priorities.push('Forest Region', 'Fire Region');
-	if (needsCore) priorities.push('Water Region', 'Fire Region', 'Mountain Region');
-	if (needsDamage) priorities.push('Mountain Region', 'Water Region', 'Fire Region');
-	priorities.push('Fire Region', 'Water Region', 'Mountain Region', 'Forest Region');
+	if (needsCore) priorities.push('Water Region', 'Fire Region');
+	if (needsDamage) priorities.push('Water Region', 'Fire Region');
+	priorities.push('Fire Region', 'Water Region', 'Forest Region');
 
 	const deduped = priorities.filter((destination, index) => priorities.indexOf(destination) === index);
 	const idx = chooseNavDestination(withNext, deduped);

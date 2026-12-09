@@ -13,6 +13,7 @@ import {
 	type SpectatorProjection
 } from '../types';
 import { listedName } from '../classNames';
+import { locationLabel } from '../locations';
 import { publicLabelFor } from './labels';
 
 interface EventEntry {
@@ -74,7 +75,7 @@ export function publicDiff(before: SpectatorProjection, after: SpectatorProjecti
 				const power = p?.navigationPower
 					? ` with Power "${navigationPowerById(p.navigationPower)?.name}"`
 					: '';
-				return `${seat} → ${p?.navigationDestination ?? '?'}${power}`;
+				return `${seat} → ${locationLabel(p?.navigationDestination ?? '?')}${power}`;
 			})
 			.join('; ');
 		lines.push(`Destinations revealed: ${where}`);

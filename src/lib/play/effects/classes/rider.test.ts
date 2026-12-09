@@ -14,7 +14,7 @@ const tiers = (player: PrivatePlayerState) => player.attackDice.map((d) => d.tie
 const rider = (patch: Partial<PrivatePlayerState> = {}) =>
 	makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], ...patch });
 
-/** One real Rest (the Mountain Region action); returns the Wolf Rider cards. */
+/** One real Rest (the Forest Region action); returns the Wolf Rider cards. */
 function rest(player: PrivatePlayerState, log: string[] = []) {
 	applyRest(makeState(player), 'Red', log);
 	return player.pendingDecisions.filter((d) => d.kind === 'riderRest');
@@ -42,7 +42,7 @@ describe('Wolf Rider', () => {
 	});
 
 	it('every Rest gives a card (no "from a different location" condition any more)', () => {
-		const player = rider({ previousDestination: 'Mountain Region' } as never);
+		const player = rider({ navigationDestination: 'Forest Region', previousDestination: 'Forest Region' } as never);
 		expect(rest(player)).toHaveLength(1);
 		expect(rest(player)).toHaveLength(2);
 	});
@@ -112,9 +112,9 @@ describe('Wolf Rider', () => {
 		}
 	});
 
-	it('Train (Forest Region) is not a Rest: no card', () => {
+	it('only a Rest gives a card: a Cultivate gives none', () => {
 		const player = rider();
-		applyTrigger(makeState(player), 'Red', 'onTrain', []);
+		applyTrigger(makeState(player), 'Red', 'onCultivate', []);
 		expect(player.pendingDecisions).toHaveLength(0);
 	});
 

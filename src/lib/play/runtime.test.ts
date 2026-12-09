@@ -383,7 +383,12 @@ describe('play runtime', () => {
 		expect(bluePlayer).toBeDefined();
 		if (!redPlayer || !bluePlayer) return;
 		expect(redPlayer.selectedGuardian).toBe('Myrtle');
-		expect(redPlayer.barrier).toBe(4);
+		// Myrtle starts with 7 Barrier of 7; every other guardian with 4 of 4.
+		expect([redPlayer.barrier, redPlayer.maxBarrier]).toEqual([7, 7]);
+		expect([bluePlayer.barrier, bluePlayer.maxBarrier]).toEqual([4, 4]);
+		// Every player starts with 1 Basic attack die.
+		expect(redPlayer.attackDice.map((d) => d.tier)).toEqual(['basic']);
+		expect(bluePlayer.attackDice.map((d) => d.tier)).toEqual(['basic']);
 		expect(bluePlayer.selectedGuardian).toBe('Nyra');
 		// Opening hand: four awakened Spirit World spirits each, drawn off the shuffled
 		// bag (order/identity now seed-driven, so assert membership + invariants, not
@@ -1682,8 +1687,8 @@ describe('P5 onStatusChange wiring (adjustStatus corrupts a player)', () => {
 		expect(state.players.Red!.becameTaintedThisRound).toBe(true);
 		expect(state.players.Red!.corruptedThisRound).toBe(true);
 		// The grant itself is deferred to the Awakening Phase (cleanup), so dice are
-		// not yet added at the moment of the status change.
-		expect(state.players.Red!.attackDice).toHaveLength(0);
+		// not yet added at the moment of the status change (only the starting Basic die is there).
+		expect(state.players.Red!.attackDice).toHaveLength(1);
 	});
 
 	test('Abyss Harbinger records corruption this round', () => {
@@ -1916,17 +1921,22 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		expect(r.state.players.Red!.victoryPoints).toBe(vp0 + 1);
 	});
 
-	test('Dawn Sovereign while Evil discards a Dawn Sovereign spirit on claim', () => {
+	test('Aurelion while Evil: no claim, and the spirit is discarded at the Awakening phase (2026-12-06)', () => {
 		const state = started();
 		state.players.Red!.spirits = [classSpirit('Aurelion')];
 		state.players.Red!.statusLevel = 3; // Fallen → Evil
 		enterBenefits(state, CATALOG);
-		const grant = state.players.Red!.pendingAwakenReward!.grants[0];
-		expect(grant).toMatchObject({ kind: 'vp', source: 'Aurelion' });
-		expect((grant as { note?: string }).note).toBeTruthy();
-		const r = claim(state);
-		if (!r.ok) throw new Error(r.error.message);
-		expect(r.state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(false);
+		expect(state.players.Red!.pendingAwakenReward).toBeNull();
+		expect(state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(false);
+	});
+
+	test('Aurelion while Tainted: the claim stays and the spirit is kept', () => {
+		const state = started();
+		state.players.Red!.spirits = [classSpirit('Aurelion')];
+		state.players.Red!.statusLevel = 1; // Tainted → Good
+		enterBenefits(state, CATALOG);
+		expect(state.players.Red!.pendingAwakenReward!.grants[0]).toMatchObject({ kind: 'vp', source: 'Aurelion' });
+		expect(state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(true);
 	});
 
 	test('Corruptor and Relic Sentinel have no Benefits claims (November 2026 texts)', () => {
@@ -2180,14 +2190,14 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	});
 
 	// Wolf Rider (3 December 2026): "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3
-	// attack dice." Rest is the Mountain Region action (row 0); arriving there does nothing any more.
-	const restAtMountain = (setup: (p: NonNullable<PublicGameState['players']['Red']>) => void) => {
+	// attack dice." Rest is the Forest Region action (row 0; the Mountain Region's until 2026-12-05).
+	const restAtForest = (setup: (p: NonNullable<PublicGameState['players']['Red']>) => void) => {
 		const state = started();
 		const p = state.players.Red!;
 		p.spirits = [classSpirit(1, { 'Wolf Rider': 1 })];
 		p.pendingDecisions = [];
 		setup(p);
-		const at = locationPhase(state, 'Mountain Region');
+		const at = locationPhase(state, 'Forest Region');
 		const arrived = at.players.Red!.pendingDecisions.map((d) => d.kind);
 		const rested = applyGameCommand(at, red, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }, CATALOG);
 		if (!rested.ok) throw new Error(rested.error.message);
@@ -2195,8 +2205,8 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	};
 	const riderCards = (p: NonNullable<PublicGameState['players']['Red']>) => p.pendingDecisions.filter((d) => d.kind === 'riderRest');
 
-	test('Wolf Rider: arriving at the Mountain Region gives no card; Resting there gives one (Ram adds none)', () => {
-		const { arrived, p, state } = restAtMountain((q) => {
+	test('Wolf Rider: arriving at the Forest Region gives no card; Resting there gives one (Ram adds none)', () => {
+		const { arrived, p, state } = restAtForest((q) => {
 			q.spirits = [classSpirit(1, { 'Wolf Rider': 1 }), classSpirit(2, { 'Mountain Goat': 1 })];
 			q.barrier = 1;
 		});
@@ -2213,7 +2223,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 
 	test('Wolf Rider: an unanswered Rest card resolves to the engine default at Benefits', () => {
 		// Dice that can go up: the default is the upgrade (the 3 weakest, one step each).
-		const upgrade = restAtMountain((q) => {
+		const upgrade = restAtForest((q) => {
 			q.attackDice = [
 				{ instanceId: 'a', tier: 'exalted' },
 				{ instanceId: 'b', tier: 'basic' },
@@ -2229,7 +2239,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(after.attackDice.map((d) => d.tier)).toEqual(['exalted', 'enchanted', 'exalted', 'enchanted', 'enchanted']);
 		expect((after.unplacedAugments ?? []).length).toBe(augmentsBefore);
 		// No die can go up: the default is the Spirit Augment.
-		const augment = restAtMountain((q) => {
+		const augment = restAtForest((q) => {
 			q.attackDice = [{ instanceId: 'x', tier: 'arcane' }];
 		});
 		const before = (augment.p.unplacedAugments ?? []).length;
@@ -2241,7 +2251,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	});
 
 	test('Wolf Rider: an answered card applies once and leaves nothing to expire', () => {
-		const { state, p } = restAtMountain((q) => {
+		const { state, p } = restAtForest((q) => {
 			q.attackDice = [{ instanceId: 'b', tier: 'basic' }];
 		});
 		const card = riderCards(p)[0];

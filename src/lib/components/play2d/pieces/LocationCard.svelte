@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { powerIconUrl } from '$lib/play/regionRules';
 	import type { SeatColor, NavigationDestination } from '$lib/play/types';
-	import { LOCATION_ACCENT, type LocationConfig } from '$lib/play/locations';
+	import { LOCATION_ACCENT, locationLabel, type LocationConfig } from '$lib/play/locations';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
 	import { storageUrl, type SeatMark } from '../helpers';
 	import { tipAttr, type HubIcon } from '../board/locationIconTips';
@@ -105,7 +105,7 @@
 	onfocus={() => selectable && onHover?.(config.name)}
 	onblur={() => selectable && onHover?.(null)}
 >
-	<span class="name">{config.name}</span>
+	<span class="name">{locationLabel(config.name)}</span>
 
 	{#if config.combatOnly}
 		<!-- Monster cards are private to each player, so the Abyss core only shows what you can

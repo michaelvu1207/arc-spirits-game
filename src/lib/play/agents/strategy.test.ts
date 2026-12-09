@@ -440,7 +440,8 @@ describe('strategy report', () => {
 		expect(traceGame(readTranscript(join(dir, 'game-0.jsonl')), catalog)).toEqual(
 			report.gameTraces[0]
 		);
-	});
+		// Two games of up to 700 decisions: about 3.5 s alone, more than the default 5 s in the full suite.
+	}, 60_000);
 });
 
 describe('before/after compare', () => {

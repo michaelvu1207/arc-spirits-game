@@ -2,7 +2,7 @@
 	// One list of spirits (Spirit World, Arcane Abyss or Heroes): the tier from desirability and
 	// power together, the cost to awaken, and the two levels. A row is marked when the spirit is
 	// too powerful (both levels High or better) or in the danger zone (wins far more than
-	// average but is not picked much). A pick counts only when the spirit was also awakened. The "i" after a name shows the spirit; after a class, its text.
+	// average but is not picked much). A pick counts only when the spirit was also awakened. The "i" after a name shows the spirit; hovering over a class shows its text.
 	// Abilities and costs are those of the tested rules; one that differs from the live game is marked.
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
@@ -76,7 +76,7 @@
 						<tr class:hot={r.flag === 'Too powerful'} class:watch={r.flag === 'Danger zone'}>
 							<td class="td"><span class={`tier tier-${/^[SABCD]$/.test(r.tier) ? r.tier : 'none'}`}>{r.tier}</span></td>
 							<td class="td name">{r.spirit}{#if id}<SpiritInfo {id} name={r.spirit} />{/if}</td>
-							<td class="td cls">{#each classesOf(r.cls) as c (c.text)}<span class="nowrap">{c.text}{#if changedClasses.has(c.name)}<span class="changed">changed</span>{/if}<ClassInfo name={c.name} /></span>{/each}</td>
+							<td class="td cls">{#each classesOf(r.cls) as c (c.text)}<span class="nowrap"><ClassInfo name={c.name} label={c.text} />{#if changedClasses.has(c.name)}<span class="changed">changed</span>{/if}</span>{/each}</td>
 							<td class="td">{r.awaken_cost}{#if liveCost.has(r.spirit)}<span class="was">live: {liveCost.get(r.spirit)}</span>{/if}</td>
 							<td class="td">{@render level(r.desirability, r.desirability_level)}</td>
 							<td class="td">{@render level(r.power, r.power_level)}</td>

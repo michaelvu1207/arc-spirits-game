@@ -7,7 +7,7 @@
  * reducer in runtime.ts stays the authority on every command.
  */
 import { abyssDrawBlockedBy, abyssDrawOrder } from './abyssDrawOrder';
-import { ABYSS_SUMMON_USED, battleActionsOf, monsterDrawsAllowed, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
+import { ABYSS_SUMMON_USED, battleActionsThisRound, monsterDrawsAllowed, monsterDrawsLeft, monsterFightsLeft } from './locationInteractions';
 import type { PublicGameState, SeatColor } from './types';
 
 export interface AbyssAffordance {
@@ -16,9 +16,9 @@ export interface AbyssAffordance {
 	 * uses one too.
 	 */
 	battleActionsLeft: number;
-	/** Battle actions the seat has each round: 1, or more with Monster Hunter, Nomad or an active Tidal Tempo. */
+	/** Battle actions the seat has each round: 1, or more with Jungle Girl, Hero Ironmane or an active Tidal Tempo (never Star Traveler). */
 	battleActions: number;
-	/** Monster draws the seat may make in one visit: 1, or 2 with Nomad or an active Tidal Tempo. */
+	/** Monster draws the seat may make in one visit: 1, or 2 with an active Tidal Tempo (never Star Traveler). */
 	draws: number;
 	/** Monster draws the seat has left in this visit. */
 	drawsLeft: number;
@@ -51,8 +51,8 @@ export function abyssAffordance(
 	if (!player || state.phase !== 'location' || player.navigationDestination !== 'Arcane Abyss') return undefined;
 	const waitsOn = abyssDrawBlockedBy(catalog, state, seat);
 	return {
-		battleActionsLeft: Math.max(0, monsterFightsLeft(player, true)),
-		battleActions: battleActionsOf(player),
+		battleActionsLeft: Math.max(0, monsterFightsLeft(player, true, state.round)),
+		battleActions: battleActionsThisRound(player, state.round),
 		draws: monsterDrawsAllowed(player),
 		drawsLeft: monsterDrawsLeft(player, state.round),
 		summonUsesBattleAction: true,

@@ -3,7 +3,7 @@
  * Labels only read what the acting seat may know (its own private state and public state).
  */
 
-import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, ABYSS_SUMMON_USED } from '../locationInteractions';
+import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, ABYSS_SUMMON_USED } from '../locationInteractions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
 import { navigationPowerById } from '../navigationPowers';
@@ -12,14 +12,18 @@ import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeck
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { CURSED_SPIRIT_DICE_TIER } from '../rules';
+import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
+import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_REDUCTION } from '../rules';
 import { listedName } from '../classNames';
+import { locationLabel } from '../locations';
 
 /** Anything with per-seat player records: the full state or a seat's projection. Labels are
  *  always built from the ACTING seat's projection, so they cannot read hidden fields. */
 export type SeatPlayer = PrivatePlayerState | PlayerProjection;
 export interface ViewLike {
 	players: Partial<Record<SeatColor, SeatPlayer>>;
+	/** The round (Hero Ironmane: a monster draw not made this round can be a battle action). */
+	round?: number;
 	/** Public deck summaries (the projection carries them). */
 	monsterDecks?: MonsterDeckSummary[];
 	/** The permanent monster, when the game has one. */
@@ -42,10 +46,10 @@ export function gainLabel(gain: GainEffect, choice?: number): string {
 			return (
 				{
 					rest: 'Rest',
-					train: 'Train',
 					cultivate: 'Cultivate',
 					spiritWorldSummon: 'Spirit World Summon',
-					abyssSummon: 'Arcane Abyss Summon'
+					abyssSummon: 'Arcane Abyss Summon',
+					monsterFight: 'fight one monster card from your hand (uses a battle action)'
 				} as const
 			)[gain.action];
 		case 'gainMaxBarrier':
@@ -74,6 +78,15 @@ export function interactionsAt(catalog: PlayCatalog, destination: string): Locat
 	return buildLocationInteractions(rows, destination);
 }
 
+/** The cost of a location action: "Any basic rune", "2 basic runes", "Fire Region rune + Any relic". */
+export function costSummary(interaction: LocationInteraction): string {
+	const counts = new Map<string, number>();
+	for (const c of interaction.cost) counts.set(c.label, (counts.get(c.label) ?? 0) + 1);
+	return [...counts]
+		.map(([label, n]) => (n === 1 ? label : label === 'Any basic rune' ? `${n} basic runes` : `${n}× ${label}`))
+		.join(' + ');
+}
+
 /** "Rest" / "pay any basic rune: gain Fighter augment or …" — one location action, all options. */
 export function interactionSummary(interaction: LocationInteraction): string {
 	const gains = interaction.gains
@@ -81,7 +94,7 @@ export function interactionSummary(interaction: LocationInteraction): string {
 			g.type === 'chooseRune' ? `one of: ${g.options.map(itemName).join(' / ')}` : gainLabel(g)
 		)
 		.join(' + ');
-	const cost = interaction.cost.map((c) => c.label).join(' + ');
+	const cost = costSummary(interaction);
 	return cost ? `pay ${cost} → ${gains}` : gains;
 }
 
@@ -102,12 +115,17 @@ export function spiritLine(spirit: {
  * In Michael's wording (2026-11-27: "worded as using a battle action"): a fight and the
  * Arcane Abyss Summon action each use a battle action. `summon`: the note of the summon action, else of a fight.
  */
-function battleActionNote(me: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number> } | null | undefined, catalog: PlayCatalog, summon: boolean): string {
+function battleActionNote(me: { actionsUsedThisRound?: string[]; extraActions?: Record<string, number>; monsterDrawRound?: number; monsterDrawCount?: number } | null | undefined, catalog: PlayCatalog, summon: boolean, round = -1, atAbyss = true): string {
+	if (me && !atAbyss) {
+		// A fight at the Great Plains: there is no Arcane Abyss Summon there.
+		const after = monsterFightsLeft(me, true, round) - 1;
+		return after > 0 ? `uses 1 battle action: ${after} left after it` : 'uses your battle action';
+	}
 	if (!me || !interactionsAt(catalog, 'Arcane Abyss').some(isAbyssSummonRow)) return '';
 	const taken = (me.actionsUsedThisRound ?? []).includes(ABYSS_SUMMON_USED);
 	// A second run of the summon action in one round (a doubled location action) uses no further battle action.
 	if (summon && taken) return '';
-	const after = monsterFightsLeft(me, true) - 1;
+	const after = monsterFightsLeft(me, true, round) - 1;
 	if (after > 0) return `uses 1 battle action: ${after} left after it`;
 	return summon
 		? 'uses your battle action: you cannot fight this round after it'
@@ -120,7 +138,7 @@ export function monsterLine(card: MonsterState): string {
 	const rewards = buildMonsterRewards(card.rewardTrack)
 		.map((r) => r.label)
 		.join(', ');
-	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}; rewards: ${rewards || 'none'}]`;
+	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less (not while every player is Evil)` : ''}${card.enragedAfterKills ? `; ability: against a player who has defeated ${card.enragedAfterKills} or more Difficulty 2 monsters it deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes ${DIFFICULTY_2_ENRAGED_REDUCTION} less` : ''}; rewards: ${rewards || 'none'}]`;
 }
 
 function spiritBySlot(me: SeatPlayer | undefined, slot: number): PlaySpirit | undefined {
@@ -209,7 +227,7 @@ export function labelFor(
 			const where =
 				cmd.destination === 'Arcane Abyss'
 					? 'Arcane Abyss (monsters; Evil players hunt here too)'
-					: cmd.destination;
+					: locationLabel(cmd.destination);
 			const power = cmd.navigationPowerId ? navigationPowerById(cmd.navigationPowerId) : null;
 			return `Go to ${where}${power ? ` and commit your Power "${power.name}"` : ''}`;
 		}
@@ -250,7 +268,15 @@ export function labelFor(
 			return `Shared Current: offer ${cmd.targetSeat} your ${give} for their ${get} (they must accept)`;
 		}
 		case 'initiatePvp': {
-			const pay = `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each Good player corrupted`;
+			// Taron, alone with a single Evil player (the only attack a Good player can make).
+			const others = Object.entries(state.players).filter(
+				([s, p]) => s !== seat && !!p && p.navigationDestination === me?.navigationDestination
+			);
+			if (isGuardian(me, TARON) && others.length === 1 && (others[0][1]?.statusLevel ?? 0) >= 2)
+				return `Taron: start a combat with ${others[0][0]}, the more corrupt player you are alone with (you gain ${TARON_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
+			const pay = isGuardian(state.players[seat], NOX)
+				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP} VP for each Good player corrupted`
+				: `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each Good player corrupted`;
 			return `Attack the Good players at your location (PvP group attack${pay})`;
 		}
 		case 'passEncounter':
@@ -258,7 +284,7 @@ export function labelFor(
 		case 'resolveLocationInteraction': {
 			const dest = me?.navigationDestination ?? '';
 			const interaction = interactionsAt(catalog, dest).find((i) => i.rowIndex === cmd.rowIndex);
-			if (!interaction) return `${dest} action ${cmd.rowIndex + 1}`;
+			if (!interaction) return `${locationLabel(dest)} action ${cmd.rowIndex + 1}`;
 			let cursor = 0;
 			let items = 0;
 			const gains = interaction.gains
@@ -274,9 +300,9 @@ export function labelFor(
 				? ` (pay ${paid.length ? paid.join(' + ') : interaction.cost.map((c) => c.label).join(' + ')})`
 				: '';
 			// The Arcane Abyss Summon action uses a battle action.
-			const summonNote = dest === 'Arcane Abyss' && isAbyssSummonRow(interaction) ? battleActionNote(me, catalog, true) : '';
+			const summonNote = dest === 'Arcane Abyss' && isAbyssSummonRow(interaction) ? battleActionNote(me, catalog, true, state.round) : '';
 			const noFight = summonNote ? ` (${summonNote})` : '';
-			return `${dest} action ${cmd.rowIndex + 1}: ${gains}${cost}${noFight}${carryWarning(me, items, interaction.cost.length)}`;
+			return `${locationLabel(dest)} action ${cmd.rowIndex + 1}: ${gains}${cost}${noFight}${carryWarning(me, items, interaction.cost.length)}`;
 		}
 		case 'spawnHandSpirit': {
 			const draw = me?.handDraws.find((d) => d.guid === cmd.guid);
@@ -302,7 +328,7 @@ export function labelFor(
 		case 'drawMonsterCards': {
 			if (cmd.permanent) {
 				const card = state.permanentMonster;
-				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (one card: nobody else can take it until you defeat it; this is your draw of this visit)`;
+				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (four players: two such cards, otherwise one; a card you hold is not free for the others until you defeat it; this is your draw of this visit)`;
 			}
 			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);
 			const band = deck
@@ -325,7 +351,15 @@ export function labelFor(
 		}
 		case 'startCombat': {
 			const card = me?.monsterHand?.[cmd.handIndex];
-			return `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${battleActionNote(me, catalog, false) ? `; ${battleActionNote(me, catalog, false)}` : ''})`;
+			const dest = me?.navigationDestination ?? '';
+			const atAbyss = dest === 'Arcane Abyss';
+			const note = battleActionNote(me, catalog, false, state.round, atAbyss);
+			const fight = `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${note ? `; ${note}` : ''})`;
+			// The Monster Fight trade of the Great Plains: the same fight, paid with 2 basic runes.
+			const trade = atAbyss ? null : monsterFightTradeAt(catalog.locations, dest);
+			if (!trade) return fight;
+			const paid = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+			return `${locationLabel(dest)} action ${trade.rowIndex + 1}: pay ${paid.length ? paid.join(' + ') : costSummary(trade)} → ${fight}`;
 		}
 		case 'resolveMonsterReward': {
 			const options = me?.pendingReward ? buildMonsterRewards(me.pendingReward.rewardTrack) : [];
@@ -523,7 +557,7 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 		case 'passEncounter':
 			return null;
 		case 'resolveLocationInteraction':
-			return `${seat} took a location action at ${actor?.navigationDestination ?? '?'}.`;
+			return `${seat} took a location action at ${locationLabel(actor?.navigationDestination ?? '?')}.`;
 		case 'spawnHandSpirit': {
 			if (cmd.replaceSlotIndex === undefined) return `${seat} summoned a spirit.`;
 			const old = actor?.spirits.find((s) => s.slotIndex === cmd.replaceSlotIndex);
@@ -535,7 +569,9 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 		case 'keepMonsterCard':
 			return null;
 		case 'startCombat':
-			return `${seat} fought a monster.`;
+			return actor?.navigationDestination && actor.navigationDestination !== 'Arcane Abyss'
+				? `${seat} paid runes and fought a monster at ${locationLabel(actor.navigationDestination)}.`
+				: `${seat} fought a monster.`;
 		case 'resolveMonsterReward':
 			return `${seat} claimed monster rewards.`;
 		case 'awakenSpirit':
@@ -575,7 +611,7 @@ export function destinationSummaries(catalog: PlayCatalog): string[] {
 			dest === 'Arcane Abyss'
 				? `; draw/keep/fight monster cards from your own hand${actions.length ? '. You have 1 battle action each round: a FIGHT uses a battle action, and so does the Arcane Abyss Summon action' : ''}`
 				: '';
-		return `${dest}: ${actions.join('; ') || 'no location actions'}${extra}`;
+		return `${locationLabel(dest)}: ${actions.join('; ') || 'no location actions'}${extra}`;
 	});
 }
 

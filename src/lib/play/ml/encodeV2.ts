@@ -43,7 +43,7 @@ import { FAIRY_CLASS_NAMES, currentClassName } from '../classNames';
 import type { MatSlotSnapshot } from '$lib/types';
 import { bestHandMonster } from '../bots/monsterCardAutopilot';
 import {
-	ALL_DESTINATIONS,
+	ML_DESTINATION_SLOTS,
 	DICE_TIER_ORDER,
 	GAME_PHASES,
 	MAX_ATTACK_DICE,
@@ -235,7 +235,7 @@ export function obsV2FieldNames(catalog: PlayCatalog): ObsV2FieldNames {
 			'attachedAugments',
 			'navLocked',
 			'destKnown',
-			...ALL_DESTINATIONS.map((d) => `dest:${d}`),
+			...ML_DESTINATION_SLOTS.map((d) => `dest:${d}`),
 			'coLocatedWithSelf',
 			'phaseReady',
 			'initiative',
@@ -253,7 +253,7 @@ export function obsV2FieldNames(catalog: PlayCatalog): ObsV2FieldNames {
 			'own:promptCount',
 			'own:awakenRewardActive',
 			'own:unplacedAugments',
-			...ALL_DESTINATIONS.map((d) => `own:pendingDest:${d}`)
+			...ML_DESTINATION_SLOTS.map((d) => `own:pendingDest:${d}`)
 		],
 		spirit: [
 			'present',
@@ -406,7 +406,8 @@ function seatToken(
 	// Destination is public ONLY once every seat has locked (phases.ts reveal).
 	const dest = state.revealedDestinations ? (p.navigationDestination ?? null) : null;
 	f.push(dest ? 1 : 0);
-	for (const d of ALL_DESTINATIONS) f.push(dest === d ? 1 : 0);
+	// Frozen five slots: the retired Mountain Region slot stays in place, always 0.
+	for (const d of ML_DESTINATION_SLOTS) f.push(dest === d ? 1 : 0);
 	const viewerDest = state.revealedDestinations
 		? (state.players[viewer]?.navigationDestination ?? null)
 		: null;
@@ -434,7 +435,7 @@ function seatToken(
 		f.push(clamp01((p.manualPrompts?.length ?? 0) / 3));
 		f.push(p.pendingAwakenReward ? 1 : 0);
 		f.push(clamp01((p.unplacedAugments?.length ?? 0) / 5));
-		for (const d of ALL_DESTINATIONS) f.push(p.pendingDestination === d ? 1 : 0);
+		for (const d of ML_DESTINATION_SLOTS) f.push(p.pendingDestination === d ? 1 : 0);
 	} else {
 		for (let i = 0; i < 16; i++) f.push(0);
 	}

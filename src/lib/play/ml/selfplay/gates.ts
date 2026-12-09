@@ -1034,7 +1034,7 @@ function goodBuilderActionScore(
 			score += 160;
 		if (
 			interaction?.gains.some(
-				(gain) => gain.type === 'action' && (gain.action === 'rest' || gain.action === 'train')
+				(gain) => gain.type === 'action' && gain.action === 'rest'
 			)
 		)
 			score += 120;
@@ -1043,7 +1043,6 @@ function goodBuilderActionScore(
 		if (destination === 'Water Region') score += 85;
 		if (destination === 'Forest Region') score += 55;
 		if (destination === 'Fire Region') score += 45;
-		if (destination === 'Mountain Region') score += 45;
 	}
 	if (action.cmd.type === 'spawnHandSpirit') {
 		const guid = (action.cmd as Extract<GameCommand, { type: 'spawnHandSpirit' }>).guid;
@@ -1502,7 +1501,7 @@ function goodBuilderOracleDestinations(
 ): NavigationDestination[] {
 	const player = state.players[seat];
 	const monster = seatFightMonster(state, seat, catalog);
-	if (!player) return ['Water Region', 'Forest Region', 'Fire Region', 'Mountain Region'];
+	if (!player) return ['Water Region', 'Forest Region', 'Fire Region'];
 	const destinations: NavigationDestination[] = [];
 	const append = (destination: NavigationDestination): void =>
 		appendUniqueDestination(destinations, destination);
@@ -1549,16 +1548,13 @@ function goodBuilderOracleDestinations(
 	if (needsRestore) return ['Forest Region', 'Fire Region'];
 	if (wantsTeam || damageShort || (player.attackDice?.length ?? 0) < 2) {
 		append('Water Region');
-		if (hasRelic && state.round >= 4) append('Mountain Region');
 		return destinations;
 	}
 	if (needsMaxBarrier || ((player.maxBarrier ?? 0) < 7 && (counts.Cultivator ?? 0) >= 3))
 		return ['Fire Region'];
 	if (farm.valid && farm.opportunityVp > 0) return ['Arcane Abyss'];
-	if (hasRelic && vp >= 12) append('Mountain Region');
 	append('Water Region');
 	append('Forest Region');
-	append('Mountain Region');
 	append('Fire Region');
 	return destinations;
 }
@@ -1595,7 +1591,7 @@ function goodBuilderFarmerOracleDestinations(
 	}
 	const needsDamage = monsterHp > 0 && attack < monsterHp + 0.5 && firepower < threshold;
 	if (needsDamage || (player.attackDice?.length ?? 0) < 2 || (counts['Beast'] ?? 0) < 3) {
-		return ['Water Region', 'Mountain Region'];
+		return ['Water Region'];
 	}
 	return goodBuilderOracleDestinations(state, seat, catalog, threshold);
 }
@@ -1608,7 +1604,7 @@ function goodBuilderSupportOracleDestinations(
 ): NavigationDestination[] {
 	const player = state.players[seat];
 	const monster = seatFightMonster(state, seat, catalog);
-	if (!player) return ['Water Region', 'Forest Region', 'Mountain Region', 'Fire Region'];
+	if (!player) return ['Water Region', 'Forest Region', 'Fire Region'];
 	const destinations: NavigationDestination[] = [];
 	const append = (destination: NavigationDestination): void =>
 		appendUniqueDestination(destinations, destination);
@@ -1634,11 +1630,9 @@ function goodBuilderSupportOracleDestinations(
 	}
 	if (player.spirits.length < 7 || wantsScorer || (counts['Beast'] ?? 0) < 2)
 		append('Water Region');
-	if (hasRelic && (state.round >= 4 || player.spirits.length >= 5)) append('Mountain Region');
 	if ((player.maxBarrier ?? 0) < 8 && (counts.Cultivator ?? 0) >= 2) append('Fire Region');
 	append('Forest Region');
 	append('Water Region');
-	append('Mountain Region');
 	append('Fire Region');
 	return destinations;
 }
@@ -1652,7 +1646,7 @@ function goodBuilderNoncontestSupportDestinations(
 	const player = state.players[seat];
 	const monster = seatFightMonster(state, seat, catalog);
 	if (!player || !monster)
-		return ['Water Region', 'Mountain Region', 'Forest Region', 'Fire Region'];
+		return ['Water Region', 'Forest Region', 'Fire Region'];
 	const destinations: NavigationDestination[] = [];
 	const append = (destination: NavigationDestination): void =>
 		appendUniqueDestination(destinations, destination);
@@ -1685,12 +1679,9 @@ function goodBuilderNoncontestSupportDestinations(
 	if (needsMaxBarrier) append('Fire Region');
 	if (needsDamage || player.spirits.length < 7 || (counts['Beast'] ?? 0) < 2) {
 		append('Water Region');
-		if (hasRelic || state.round >= 4) append('Mountain Region');
 	}
-	if (hasRelic) append('Mountain Region');
 	if (wantsPassiveScorer || vp >= 18) append('Forest Region');
 	append('Water Region');
-	append('Mountain Region');
 	append('Forest Region');
 	append('Fire Region');
 	return destinations;
@@ -1704,10 +1695,10 @@ function goodNonfallenFarmBuildDestinations(
 ): NavigationDestination[] {
 	const player = state.players[seat];
 	const monster = seatFightMonster(state, seat, catalog);
-	if (!player || !monster) return ['Water Region', 'Mountain Region', 'Fire Region'];
+	if (!player || !monster) return ['Water Region', 'Fire Region'];
 	const status = player.statusLevel ?? 0;
 	if (isEvilAlignment(status))
-		return ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'];
+		return ['Forest Region', 'Water Region', 'Fire Region'];
 	const farm = evaluateFarmValue(state, seat, catalog, { threshold });
 	const monsterHp = monster.maxHp ?? monster.hp ?? 0;
 	const clean = computeKillProbability(state, seat, catalog, { allowCorruptKill: false });
@@ -1736,13 +1727,13 @@ function goodNonfallenFarmBuildDestinations(
 	const needsDamage = monsterHp > 0 && attack < monsterHp + 0.5 && firepower < threshold;
 	const canRestoreWithLantern = (counts.Cultivator ?? 0) >= 2 || maxBarrier < survivalTarget;
 	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
-	if (needsDamage) return ['Water Region', 'Mountain Region'];
+	if (needsDamage) return ['Water Region'];
 	if (barrier < Math.min(maxBarrier, survivalTarget) && hasRelic)
 		return ['Forest Region', 'Fire Region'];
 	if (barrier < Math.min(maxBarrier, survivalTarget) || canRestoreWithLantern)
 		return ['Fire Region', 'Water Region'];
 	if (farm.valid && farm.rewardVp > 0) return ['Arcane Abyss'];
-	return ['Water Region', 'Mountain Region', 'Fire Region', 'Forest Region'];
+	return ['Water Region', 'Fire Region', 'Forest Region'];
 }
 
 function shouldGoodTargetContinueAbyssFarm(
@@ -1849,7 +1840,6 @@ function goodTargetExposureDestinations(
 		'Fire Region',
 		'Forest Region',
 		'Water Region',
-		'Mountain Region',
 		'Arcane Abyss'
 	];
 	return preferred.filter((destination) => legal.includes(destination));
@@ -1884,9 +1874,9 @@ function goodNonfallenFarmTargetPivotDestinations(
 	const player = state.players[seat];
 	const monster = seatFightMonster(state, seat, catalog);
 	if (!player || !monster)
-		return ['Water Region', 'Mountain Region', 'Fire Region', 'Forest Region'];
+		return ['Water Region', 'Fire Region', 'Forest Region'];
 	if (isEvilAlignment(player.statusLevel ?? 0))
-		return ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'];
+		return ['Forest Region', 'Water Region', 'Fire Region'];
 	if (shouldGoodTargetContinueAbyssFarm(state, seat, catalog, threshold)) return ['Arcane Abyss'];
 
 	const destinations: NavigationDestination[] = [];
@@ -1916,9 +1906,9 @@ function goodNonfallenFarmTargetPivotDestinations(
 		survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2;
 
 	if (needsDamage && monsterHp >= GOOD_TARGET_DAMAGE_REBUILD_MIN_HP) {
-		if (needsMaxBarrier) return ['Fire Region', 'Water Region', 'Mountain Region'];
+		if (needsMaxBarrier) return ['Fire Region', 'Water Region'];
 		if (needsRestore) return ['Fire Region', 'Forest Region'];
-		return ['Water Region', 'Mountain Region'];
+		return ['Water Region'];
 	}
 
 	if (vp >= 24 || wantsScorer) append('Forest Region');
@@ -1934,12 +1924,9 @@ function goodNonfallenFarmTargetPivotDestinations(
 		(counts['Beast'] ?? 0) < 2
 	) {
 		append('Water Region');
-		if (hasRelic || state.round >= 4) append('Mountain Region');
 	}
-	if (hasRelic) append('Mountain Region');
 	append('Forest Region');
 	append('Water Region');
-	append('Mountain Region');
 	append('Fire Region');
 	return destinations;
 }
@@ -1994,14 +1981,12 @@ function goodNonfallenFarmTargetEvadeDestinations(
 		if (hunterCount >= 2 && vp >= 12) appendUniqueDestination(evasion, 'Arcane Abyss');
 		appendExistingDestination(evasion, base, 'Forest Region');
 	}
-	if (needsDamage || base[0] === 'Water Region' || base[0] === 'Mountain Region') {
-		if (hasRelic || state.round >= 4) appendExistingDestination(evasion, base, 'Mountain Region');
+	if (needsDamage || base[0] === 'Water Region') {
 		appendExistingDestination(evasion, base, 'Water Region');
 	}
 	if (vp >= 18 && hunterCount >= 2) {
 		appendUniqueDestination(evasion, 'Arcane Abyss');
 		appendExistingDestination(evasion, base, 'Fire Region');
-		appendExistingDestination(evasion, base, 'Mountain Region');
 	}
 	for (const destination of base) appendUniqueDestination(evasion, destination);
 	return evasion.length > 0 ? evasion : base;
@@ -2016,9 +2001,9 @@ function goodNonfallenScoreFloorDestinations(
 	const player = state.players[seat];
 	const monster = seatFightMonster(state, seat, catalog);
 	if (!player || !monster)
-		return ['Water Region', 'Mountain Region', 'Fire Region', 'Forest Region'];
+		return ['Water Region', 'Fire Region', 'Forest Region'];
 	if (isEvilAlignment(player.statusLevel ?? 0))
-		return ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'];
+		return ['Forest Region', 'Water Region', 'Fire Region'];
 	if (shouldGoodTargetContinueAbyssFarm(state, seat, catalog, threshold)) return ['Arcane Abyss'];
 
 	const destinations: NavigationDestination[] = [];
@@ -2079,22 +2064,21 @@ function goodNonfallenScoreFloorDestinations(
 	if (farmStillValuable && nearDamage && restoreNeeded) return ['Fire Region', 'Forest Region'];
 	if (hp4SurvivalWall && !canRestore) {
 		if (cultivatorProgress >= 2)
-			return ['Fire Region', 'Forest Region', 'Arcane Abyss', 'Water Region', 'Mountain Region'];
-		return hasRelic ? ['Water Region'] : ['Water Region', 'Mountain Region'];
+			return ['Fire Region', 'Forest Region', 'Arcane Abyss', 'Water Region'];
+		return ['Water Region'];
 	}
 	if (farmHasVp && monsterHp >= 4 && maxBarrierNeeded && vp >= 6) {
-		return ['Fire Region', 'Water Region', 'Mountain Region'];
+		return ['Fire Region', 'Water Region'];
 	}
 	if (farmStillValuable && nearDamage && !canSurviveNow && !canRestore) {
 		return (counts.Cultivator ?? 0) >= 2
-			? ['Fire Region', 'Water Region', 'Mountain Region']
-			: ['Water Region', 'Mountain Region'];
+			? ['Fire Region', 'Water Region']
+			: ['Water Region'];
 	}
-	if (maxBarrierNeeded && nearDamage) return ['Fire Region', 'Water Region', 'Mountain Region'];
+	if (maxBarrierNeeded && nearDamage) return ['Fire Region', 'Water Region'];
 
 	if (damageFloorMissing || (!scoreFloorReady && attack < 4 && firepower < threshold * 0.65)) {
 		append('Water Region');
-		append('Mountain Region');
 		if (restoreNeeded && nearDamage) append('Fire Region');
 		return destinations;
 	}
@@ -2113,9 +2097,7 @@ function goodNonfallenScoreFloorDestinations(
 		(vp >= 15 && (raw['Relic Sentinel'] ?? 0) <= 0) ||
 		((counts['Hero Mintyheart'] ?? 0) > 0 && maxBarrier >= 8);
 	if (wantsPassiveScorer) append('Forest Region');
-	if (hasRelic || state.round >= 6) append('Mountain Region');
 	append('Water Region');
-	append('Mountain Region');
 	append('Fire Region');
 	append('Forest Region');
 	append('Arcane Abyss');
@@ -2178,7 +2160,6 @@ function nearFinishNavigationOracleDestination(
 
 const PVP_HUNT_DESTINATIONS: NavigationDestination[] = [
 	'Forest Region',
-	'Mountain Region',
 	'Water Region',
 	'Fire Region'
 ];
@@ -2256,7 +2237,6 @@ function predictedDestinationsForGoodTarget(
 		append('Fire Region');
 	if (attackDice < 2 || target.spirits.length < 5 || (monsterHp > 0 && targetAttack < monsterHp))
 		append('Water Region');
-	if ((target.mats ?? []).some((r) => r.hasRune && r.type === 'relic')) append('Mountain Region');
 	if (destinations.length === 0 && (target.victoryPoints ?? 0) >= 18) append('Forest Region');
 	return destinations;
 }
@@ -2545,7 +2525,6 @@ function fallenRebuildDestinations(
 
 	if (needsDamage) {
 		appendUniqueDestination(destinations, 'Water Region');
-		appendUniqueDestination(destinations, 'Mountain Region');
 		appendUniqueDestination(destinations, 'Fire Region');
 	}
 	if (needsSurvival) {

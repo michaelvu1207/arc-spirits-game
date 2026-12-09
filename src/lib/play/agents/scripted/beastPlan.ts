@@ -28,6 +28,14 @@ export interface PlanCard {
 	difficulty: 0 | 1 | 2 | 3;
 	/** Index in the real monster hand; -1 for a card the plan draws. */
 	handIndex: number;
+	/** Damage the player's attack loses against this card at the player's status (a Difficulty 3 card against a
+	 *  Corrupt or Fallen player; rules.ts difficulty3DamageReduction). */
+	statusReduction?: number;
+}
+
+/** The damage an attack of `damage` deals to `card` (after its status reduction, never below 0). */
+export function damageTo(card: Pick<PlanCard, 'statusReduction'>, damage: number): number {
+	return Math.max(0, damage - (card.statusReduction ?? 0));
 }
 
 export interface PlanState {
@@ -140,7 +148,7 @@ function fightsNeeded(hp: number, damage: number): number {
 
 /** Points per round a card pays: its rewards over the fights it needs and the Rest they cost. */
 export function cardPace(card: PlanCard, damage: number, r: PlanRules, reduce = 0): number {
-	const fights = fightsNeeded(card.hp, damage);
+	const fights = fightsNeeded(card.hp, damageTo(card, damage));
 	if (!Number.isFinite(fights)) return 0;
 	const hit = Math.max(0, card.hit - reduce);
 	const gain = card.vp + card.extra + card.runes * 0.5;
@@ -240,6 +248,7 @@ function fight(
 	mods: FightMods
 ): boolean {
 	const card = s.hand[index];
+	damage = damageTo(card, damage);
 	const kills = damage >= card.hp - 1e-9;
 	if (!(mods.strikeFirst && kills)) s.barrier -= Math.max(0, card.hit - (mods.reduce ?? 0));
 	const spare = damage - card.hp;
@@ -260,7 +269,7 @@ function bestTarget(s: PlanState, r: PlanRules, damage: number, mods: FightMods)
 	let bestPace = 0;
 	s.hand.forEach((card, i) => {
 		const hit = Math.max(0, card.hit - (mods.reduce ?? 0));
-		const safe = s.barrier > hit || (mods.strikeFirst === true && damage >= card.hp - 1e-9);
+		const safe = s.barrier > hit || (mods.strikeFirst === true && damageTo(card, damage) >= card.hp - 1e-9);
 		if (!safe) return;
 		const pace = cardPace(card, damage, r, mods.reduce ?? 0);
 		if (pace > bestPace) {

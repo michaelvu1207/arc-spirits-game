@@ -1,11 +1,11 @@
 import { isWildRune } from './awakenConditions';
 import { BASE_RUNES } from './baseRunes';
 import { isNavigationPowerRune } from './navigationPowers';
-import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
+import { MONSTER_FIGHT_ICON, POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
 /**
  * Location interactions — derived from each Spirit World location's DB reward
  * rows (`game_locations.reward_rows`). A location's available actions ARE its
- * reward rows: there are no generic Summon/Cultivate/Rest/Train buttons. Each row is
+ * reward rows: there are no generic Summon/Cultivate/Rest buttons. Each row is
  * one interaction:
  *   • gain  → resolve for free, receiving the listed icons.
  *   • trade → pay the cost icons (runes) to receive the gain icons.
@@ -27,7 +27,17 @@ import { POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows
 import type { GameLocationRewardRow, RewardIconToken, MatSlotSnapshot } from '$lib/types';
 import type { DiceTier } from './types';
 
-export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest' | 'train';
+export type RewardActionKind = 'spiritWorldSummon' | 'abyssSummon' | 'cultivate' | 'rest' | 'monsterFight';
+
+/**
+ * Whether a location action is the Monster Fight trade (the Great Plains, 2026-12-05): pay its cost
+ * to fight one monster card from your hand there. It is resolved by `startCombat` (with the card and
+ * the payment), never by `resolveLocationInteraction`, and it uses a battle action like a fight at
+ * the Arcane Abyss. Monster draws, the permanent monster and the Arcane Abyss Summon stay at the
+ * Arcane Abyss.
+ */
+export const isMonsterFightRow = (interaction: { gains: { type: string; action?: string }[] }): boolean =>
+	interaction.gains.some((g) => g.type === 'action' && g.action === 'monsterFight');
 
 /** Whether a location action is the Arcane Abyss Summon (it and a fight each use a battle action). */
 export const isAbyssSummonRow = (interaction: { gains: { type: string; action?: string }[] }): boolean =>
@@ -37,41 +47,90 @@ export const ABYSS_SUMMON_USED = 'abyssSummonAction';
 /**
  * The Arcane Abyss has two location interactions: drawing a monster card, and the battle action
  * (a fight or the Arcane Abyss Summon). An effect that lets a player do location interactions
- * one more time (`extraActions.locationInteraction`: Nomad, an active Tidal Tempo) gives one more
- * of each (Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as
+ * one more time everywhere (`extraActions.locationInteraction`: an active Tidal Tempo) gives one
+ * more of each (Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as
  * location interaction ... powers and some spirit abilities may be able to trigger this location
  * interaction twice"; his choice: double both).
+ *
+ * Star Traveler is not such an effect any more (Michael, 2026-12-05: "star traveler cannot double
+ * actions in the arcane abyss btw"): its extra use is kept under its own key
+ * ({@link SPIRIT_WORLD_REPEAT}) and counts only at the three Spirit World locations. At the
+ * Arcane Abyss it gives no monster draw, no battle action and no second Arcane Abyss Summon, and
+ * it never gives a battle action anywhere.
  */
 type AbyssActor = {
 	actionsUsedThisRound?: string[];
 	extraActions?: Record<string, number>;
 	monsterDrawRound?: number;
 	monsterDrawCount?: number;
+	/** Where the player is this round (Hero Ironmane's draws count as battle actions only at the Arcane Abyss). */
+	navigationDestination?: string | null;
 };
+/** `extraActions` key of Star Traveler: one more use of each location action at a Spirit World location. */
+export const SPIRIT_WORLD_REPEAT = 'spiritWorldLocationInteraction';
 const extraLocationUses = (player: AbyssActor): number => Math.max(0, player.extraActions?.locationInteraction ?? 0);
+/**
+ * Times the player may use each location action ("gain" row) at `destination` this round: 1, plus
+ * the extra use of an effect that works everywhere (Tidal Tempo), plus Star Traveler's extra use
+ * at a Spirit World location (never at the Arcane Abyss). Trades repeat while the player can pay.
+ */
+export function locationRowAllowance(player: AbyssActor | null | undefined, destination: string | null | undefined): number {
+	if (!player) return 1;
+	const spiritWorld = destination && destination !== 'Arcane Abyss' ? Math.max(0, player.extraActions?.[SPIRIT_WORLD_REPEAT] ?? 0) : 0;
+	return 1 + extraLocationUses(player) + spiritWorld;
+}
 
-/** Battle actions a player has each round: 1, plus a class's extra ones (Monster Hunter:
- *  `extraActions.combat`), plus one for each extra use of location interactions. */
+/** `extraActions` key set for the round while Hero Ironmane is awake: a monster draw that is not
+ *  made can be used as a battle action (Michael, 2026-12-05). */
+export const DRAW_AS_BATTLE = 'drawAsBattle';
+/** Hero Ironmane's "instead of drawing a monster card" is an Arcane Abyss thing: at the Great Plains
+ *  (Monster Fight trade) there is no draw to trade, so it adds no battle action there. */
+const drawsBecomeBattleActions = (player: AbyssActor): boolean =>
+	(player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0 &&
+	(player.navigationDestination == null || player.navigationDestination === 'Arcane Abyss');
+
+/** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`:
+ *  Jungle Girl), plus one for each extra use of location interactions everywhere (Tidal Tempo; not
+ *  Star Traveler). Hero Ironmane's draws used as battle actions are not in this number: see
+ *  {@link monsterFightsLeft}. */
 export function battleActionsOf(player: AbyssActor): number {
 	return 1 + Math.max(0, player.extraActions?.combat ?? 0) + extraLocationUses(player);
 }
-/**
- * Battle actions a player has left this round. A fight uses one, and so does every Arcane Abyss
- * Summon action (`summonCounts`: the game always passes true).
- */
-export function monsterFightsLeft(player: AbyssActor, summonCounts: boolean): number {
+/** Battle actions used this round: fights, and Arcane Abyss Summon actions. */
+function battleActionsUsed(player: AbyssActor, summonCounts = true): number {
 	const used = player.actionsUsedThisRound ?? [];
 	const summons = summonCounts ? used.filter((a) => a === ABYSS_SUMMON_USED).length : 0;
-	return battleActionsOf(player) - used.filter((a) => a === 'combat').length - summons;
+	return used.filter((a) => a === 'combat').length + summons;
 }
-/** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses. */
+/** Monster draws of round `round` that were really made (or the permanent monster taken). */
+function monsterDrawsMade(player: AbyssActor, round: number): number {
+	return player.monsterDrawRound === round ? Math.max(1, player.monsterDrawCount ?? 1) : 0;
+}
+/**
+ * Battle actions a player has left in round `round`. A fight uses one, and so does every Arcane
+ * Abyss Summon action (`summonCounts`: the game always passes true). With Hero Ironmane awake,
+ * every monster draw not yet made counts as one more.
+ */
+export function monsterFightsLeft(player: AbyssActor, summonCounts: boolean, round: number): number {
+	const left = battleActionsOf(player) - battleActionsUsed(player, summonCounts);
+	if (!drawsBecomeBattleActions(player)) return left;
+	return left + Math.max(0, monsterDrawsAllowed(player) - monsterDrawsMade(player, round));
+}
+/** Battle actions of round `round` in all: the ones used and the ones left (Hero Ironmane: with the
+ *  monster draws that can still be, or were, used as battle actions). */
+export function battleActionsThisRound(player: AbyssActor, round: number): number {
+	return battleActionsUsed(player) + Math.max(0, monsterFightsLeft(player, true, round));
+}
+/** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses of an
+ *  effect that works everywhere (Tidal Tempo; not Star Traveler). */
 export function monsterDrawsAllowed(player: AbyssActor): number {
 	return 1 + extraLocationUses(player);
 }
-/** Monster draws the player has left in round `round`. */
+/** Monster draws the player has left in round `round`. With Hero Ironmane awake, each battle action
+ *  beyond the player's own ones was taken in place of a draw. */
 export function monsterDrawsLeft(player: AbyssActor, round: number): number {
-	const used = player.monsterDrawRound === round ? Math.max(1, player.monsterDrawCount ?? 1) : 0;
-	return Math.max(0, monsterDrawsAllowed(player) - used);
+	const traded = drawsBecomeBattleActions(player) ? Math.max(0, battleActionsUsed(player) - battleActionsOf(player)) : 0;
+	return Math.max(0, monsterDrawsAllowed(player) - monsterDrawsMade(player, round) - traded);
 }
 /** Record one monster draw (or taking the permanent monster) in round `round`. */
 export function countMonsterDraw(player: AbyssActor, round: number): void {
@@ -149,10 +208,13 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	[SUMMON_ICON]: { kind: 'action', action: 'spiritWorldSummon', label: 'Spirit World Summon' },
 	[ABYSS_SUMMON_ICON]: { kind: 'action', action: 'abyssSummon', label: 'Arcane Abyss Summon' },
 	[CULTIVATE_ICON]: { kind: 'action', action: 'cultivate', label: 'Cultivate' },
-	// Train (Forest Region; the old Rest icon row): fires the "When you Train" class benefits.
-	// Rest (Mountain Region; an app-defined token): restores Barrier by status, then "When you Rest" (Wolf Rider).
+	// Rest (Forest Region; an app-defined token): restores Barrier by status, then "When you Rest"
+	// (Fighter, Hero Mintyheart, Wolf Rider). The retired Train icon (Forest, 2026-12-01 to
+	// 2026-12-05; the old Rest icon row) still met in old data resolves to Rest.
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
-	[TRAIN_ICON]: { kind: 'action', action: 'train', label: 'Train' },
+	[TRAIN_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
+	// Monster Fight (Great Plains trade, an app-defined token): fight one monster card from your hand.
+	[MONSTER_FIGHT_ICON]: { kind: 'action', action: 'monsterFight', label: 'Monster Fight' },
 
 	// The Avatar Barrier token adds one potential token (maximum barrier) without
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.
@@ -743,4 +805,17 @@ export function locationCostRequiresSelection(
 		if (identities.size > 1) return true;
 	}
 	return false;
+}
+
+/**
+ * The Monster Fight trade of `destination` (the Great Plains), or null where a fight is not a
+ * location trade (the Arcane Abyss, where fights need no payment, and the other locations).
+ */
+export function monsterFightTradeAt(
+	locations: { name: string; rewardRows?: GameLocationRewardRow[] | null }[] | null | undefined,
+	destination: string | null | undefined
+): LocationInteraction | null {
+	if (!destination || destination === 'Arcane Abyss') return null;
+	const rows = (locations ?? []).find((l) => l.name === destination)?.rewardRows;
+	return buildLocationInteractions(rows, destination).find(isMonsterFightRow) ?? null;
 }

@@ -1,3 +1,4 @@
+import { playableGuardians } from '../guardians';
 import { upgradeRelicRuneSlots } from '../baseRunes';
 import { normalizeRegionContent } from '../regions';
 import { BOTS_ENABLED } from '../botAvailability';
@@ -1707,7 +1708,7 @@ export async function createDebugRoom(
 	}
 	const catalog = await loadPlayCatalog();
 	const normalizedName = normalizeDisplayName(displayName || 'Debug Player');
-	const guardianName = catalog.guardians[0]?.name;
+	const guardianName = playableGuardians(catalog.guardians.map((g) => g.name))[0];
 	if (!guardianName) throw kitError(500, 'No guardians available to seed a debug game.');
 
 	// Target a specific spirit when given (so EVERY spirit is testable, not just one per

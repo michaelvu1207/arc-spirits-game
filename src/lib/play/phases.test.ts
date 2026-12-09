@@ -65,7 +65,7 @@ describe('phase machine', () => {
 
 	test('navigation only reveals once every active seat has locked', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 		expect(state.revealedDestinations).toBe(false);
 		expect(state.phase).toBe('navigation');
 
@@ -76,9 +76,9 @@ describe('phase machine', () => {
 		expect(state.revealedDestinations).toBe(true);
 		// Encounter auto-skips in P0 → straight to location.
 		expect(state.phase).toBe('location');
-		expect(state.locationOccupancy['Mountain Region']).toEqual(['Red']);
+		expect(state.locationOccupancy['Forest Region']).toEqual(['Red']);
 		expect(state.locationOccupancy['Water Region']).toEqual(['Blue']);
-		expect(state.players.Red?.navigationDestination).toBe('Mountain Region');
+		expect(state.players.Red?.navigationDestination).toBe('Forest Region');
 	});
 
 	test("a player's pending destination is hidden from other viewers until reveal", () => {
@@ -86,7 +86,7 @@ describe('phase machine', () => {
 		state.players.Red!.powerInventory = ['thorn-ward'];
 		state = apply(state, RED, {
 			type: 'lockNavigation',
-			destination: 'Mountain Region',
+			destination: 'Forest Region',
 			navigationPowerId: 'thorn-ward'
 		});
 
@@ -103,7 +103,7 @@ describe('phase machine', () => {
 			seatColor: 'Red',
 			displayName: 'Host'
 		});
-		expect(redView.players.Red?.pendingDestination).toBe('Mountain Region');
+		expect(redView.players.Red?.pendingDestination).toBe('Forest Region');
 		expect(redView.players.Red?.pendingNavigationPower).toBe('thorn-ward');
 		expect(blueView.players.Red?.pendingNavigationPower).toBeNull();
 	});
@@ -113,7 +113,7 @@ describe('phase machine', () => {
 		state.players.Red!.powerInventory = ['thorn-ward'];
 		state = apply(state, RED, {
 			type: 'lockNavigation',
-			destination: 'Mountain Region',
+			destination: 'Forest Region',
 			navigationPowerId: 'thorn-ward'
 		});
 		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Water Region' });
@@ -125,7 +125,7 @@ describe('phase machine', () => {
 
 	test('full round: with no resolution work, ending location collapses straight to the next round', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Water Region' });
 		state = apply(state, RED, { type: 'forceAdvancePhase' });
 		expect(state.phase).toBe('location');
@@ -147,7 +147,7 @@ describe('phase machine', () => {
 
 	test('reaching the VP target finishes the game when cleanup closes', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Water Region' });
 		state = apply(state, RED, { type: 'forceAdvancePhase' });
 		state = apply(state, RED, { type: 'endLocationActions' });
@@ -161,7 +161,7 @@ describe('phase machine', () => {
 
 	test('host can force navigation to reveal without all locks', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 		// Blue has not locked; host forces the phase forward.
 		state = apply(state, HOST, { type: 'forceAdvancePhase' });
 		expect(state.revealedDestinations).toBe(true);
@@ -197,26 +197,27 @@ describe('phase machine', () => {
 describe('encounter / PvP', () => {
 	test('no mixed alignment auto-skips the encounter to the location phase', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
-		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
+		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Forest Region' });
 		state = apply(state, RED, { type: 'forceAdvancePhase' });
 		expect(state.phase).toBe('location');
 	});
 
 	test('an Evil player can strike a co-located Good player, then the encounter resolves', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 		// Turn Red Evil (Fallen) with an attack die before the reveal fires.
 		state.players.Red!.statusLevel = 3;
 		state.players.Red!.statusToken = 'Fallen';
-		state.players.Red!.attackDice = [{ instanceId: 'a', tier: 'arcane' }];
-		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Mountain Region' });
+		// An Exalted die never rolls 0 (faces 1-2), so the strike lands whatever the seed rolls.
+		state.players.Red!.attackDice = [{ instanceId: 'a', tier: 'exalted' }];
+		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Forest Region' });
 		state = apply(state, RED, { type: 'forceAdvancePhase' });
 		expect(state.phase).toBe('encounter');
 
 		const blueBarrierBefore = state.players.Blue!.barrier;
 		state = apply(state, RED, { type: 'initiatePvp' });
-		// 2 VP for the attack, 1 VP stolen from each corrupted Good player.
+		// 2 VP for the attack, 1 more VP for each corrupted Good player.
 		const pvp = state.combats.find((c) => c.kind === 'pvp')!;
 		const corruptedGood = pvp.sides.filter((s) => s.side === 'good' && s.corrupted).length;
 		expect(state.players.Red!.victoryPoints).toBe(2 + 1 * corruptedGood);
@@ -226,10 +227,10 @@ describe('encounter / PvP', () => {
 
 	test('Good players cannot initiate PvP', () => {
 		let state = startedGame();
-		state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 		state.players.Red!.statusLevel = 3;
 		state.players.Red!.statusToken = 'Fallen';
-		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Mountain Region' });
+		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Forest Region' });
 		state = apply(state, RED, { type: 'forceAdvancePhase' });
 		const result = applyGameCommand(state, BLUE, { type: 'initiatePvp' }, CATALOG);
 		expect(result.ok).toBe(false);
@@ -259,7 +260,7 @@ const giveSpirit = (
 };
 
 const lockBoth = (state: PublicGameState): PublicGameState => {
-	let s = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
+	let s = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 	s = apply(s, BLUE, { type: 'lockNavigation', destination: 'Water Region' });
 	// Locking no longer reveals instantly — force-advance past the grace to reveal
 	// (both seats already locked → their chosen destinations are kept).
@@ -365,19 +366,15 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 		expect(state.round).toBe(2);
 	});
 
-	test('Dawn Sovereign grants +1 VP at cleanup and self-discards while Evil', () => {
+	test('Aurelion of an Evil player is discarded at the Awakening phase and gives no point (2026-12-06)', () => {
 		let state = startedGame();
 		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
-		state.players.Red!.statusLevel = 3; // Evil (Fallen) → must discard
+		state.players.Red!.statusLevel = 3; // Evil (Fallen), not corrupted this round
 		state = toCleanup(state);
-		state = apply(state, RED, {
-			type: 'resolveAwakenReward',
-			taintedMaxBarrier: 0,
-			relicPicks: []
-		});
-		expect(state.players.Red!.victoryPoints).toBe(1);
-		expect(state.players.Red!.spirits).toHaveLength(0); // discarded on claim while Evil
+		expect(state.players.Red!.pendingAwakenReward).toBeNull();
+		expect(state.players.Red!.victoryPoints).toBe(0);
+		expect(state.players.Red!.spirits).toHaveLength(0); // "If you are not Good, discard me."
 	});
 
 	test('Dawn Sovereign grants +1 VP and keeps the spirit while Good', () => {
@@ -578,7 +575,7 @@ describe('all-Fallen end condition', () => {
 	});
 });
 
-describe('Aurelion: Pure only', () => {
+describe('Aurelion: 1 VP while Good only (since 2026-12-06)', () => {
 	const kingGrant = (statusLevel: number) => {
 		const state = startedGame();
 		giveSpirit(state, 'Red', { 'Aurelion': 1 });
@@ -586,7 +583,7 @@ describe('Aurelion: Pure only', () => {
 		enterBenefits(state, CATALOG);
 		return (state.players.Red!.pendingAwakenReward?.grants ?? []).filter((g) => g.source === 'Aurelion').length;
 	};
-	test('Pure gets the point, Tainted and Corrupt nothing, Evil the discarding claim', () => {
-		expect([0, 1, 2, 3].map((s) => kingGrant(s))).toEqual([1, 0, 0, 1]);
+	test('Pure and Tainted get the point; Corrupt and Fallen do not', () => {
+		expect([0, 1, 2, 3].map((s) => kingGrant(s))).toEqual([1, 1, 0, 0]);
 	});
 });

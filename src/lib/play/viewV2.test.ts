@@ -303,7 +303,8 @@ const BARRIER = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const SORCERER = 'c9b3225f-c8a9-4aa8-8e43-56c39cf68974';
 const STRATEGIST = '88facdb6-3374-4891-af8a-fca2e81b79ef';
 
-const LOC = 'Mountain Region';
+// The Forest Region (the Mountain Region until it left the map on 2026-12-05): one action, Rest.
+const LOC = 'Forest Region';
 const LOC_CATALOG: PlayCatalog = {
 	...CATALOG,
 	locations: [
@@ -351,18 +352,21 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 }
 
 describe('computeAffordances — location interactions (§5.2)', () => {
-	test('a Power trade lists only held Origin Runes and costs one Rune', () => {
+	test('the Forest Region has no Power trade: Rest, which costs nothing, and the Monster Fight trade', () => {
+		// Powers are out of the game since 2026-12-05: the replace-a-Power trade is gone, so held
+		// runes and a held Power open no paid row here.
 		const state = locationState([
 			mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(3, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' })
 		]);
-		// The Mountain Region: row 0 is Rest, the Power trade is the row with a cost.
-		const row = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(r => r.costSlots.length > 0)!;
-		expect(row.affordable).toBe(true);
-		expect(row.costSlots).toHaveLength(1);
-		expect(row.costSlots[0].wildcard).toBe(true);
-		expect(row.costSlots[0].eligibleMatSlotIndexes).toEqual([0, 1]);
+		const rows = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!;
+		expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
+		expect(rows[0].costSlots).toEqual([]);
+		expect(rows[0].affordable).toBe(true);
+		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the relic); no card held, so not now.
+		expect(rows[1].costSlots.map((c) => c.eligibleMatSlotIndexes)).toEqual([[0, 1], [0, 1]]);
+		expect(rows[1].affordable).toBe(false);
 	});
 
 	test('a region augment trade accepts Origin Runes instead of relics; its gain remains a choice group', () => {
@@ -390,9 +394,10 @@ describe('computeAffordances — location interactions (§5.2)', () => {
   const rows=computeAffordances(funded,'Red',LOC_CATALOG).locationInteractions!;
   expect(rows.every(r=>r.affordable && r.repeatable && r.usesRemaining >= 1)).toBe(true);
  });
- test('removed Mountain Barrier rewards do not leave a third affordance', () => {
+ test('removed Barrier rewards do not leave a third affordance', () => {
   const rows=computeAffordances(locationState([]),'Red',LOC_CATALOG).locationInteractions!;
-  expect(rows.map(r=>r.rowIndex)).toEqual([0,1]);
+  // Rest and the Monster Fight trade at the Forest (2026-12-05); the catalog's extra rows do not leak in.
+  expect(rows.map(r=>r.rowIndex)).toEqual([0, 1]);
   expect(rows.every(r=>!r.noEffectNow)).toBe(true);
  });
 
@@ -402,6 +407,8 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 				{ slotIndex: 1, id: 'mi', name: 'Rune Smith', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
 			]
 		});
+		// The Forest has no trade row (2026-12-05); the Fire Region's row 1 is an augment trade.
+		state.players.Red!.navigationDestination = 'Fire Region';
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
 			(r) => r.rowIndex === 1
 		)!;
@@ -649,10 +656,10 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const red = state.players.Red!;
 		const blue = state.players.Blue!;
 		red.statusLevel = 3; // Fallen ⇒ Evil
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.encounterVote = null;
 		blue.statusLevel = 0;
-		blue.navigationDestination = 'Mountain Region';
+		blue.navigationDestination = 'Fire Region';
 		expect(computeAffordances(state, 'Red', CATALOG).encounter).toEqual({
 			eligibleTargets: ['Blue'],
 			votesPending: ['Red']
@@ -665,7 +672,7 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const state = inPhase(4, 'location');
 		const red = state.players.Red!;
 		const blue = state.players.Blue!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.actionsUsedThisRound = [];
 	red.pendingPowerDrafts = [];
 	red.powerInventory = ['thorn-ward'];
@@ -674,7 +681,7 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 			{ slotIndex: 1, id: 'inf', name: 'Infil', cost: 2, classes: { 'Mountain Goat': 1 }, origins: {}, isFaceDown: false }
 		];
 		red.attackDice = [{ instanceId: 'r1', tier: 'basic' }];
-		blue.navigationDestination = 'Mountain Region';
+		blue.navigationDestination = 'Fire Region';
 		blue.attackDice = [
 			{ instanceId: 'b1', tier: 'enchanted' },
 			{ instanceId: 'b2', tier: 'exalted' }
@@ -688,10 +695,10 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const red = state.players.Red!;
 		clearWork(state, 'Red');
 		red.statusLevel = 3;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.encounterVote = null;
 		state.players.Blue!.statusLevel = 0;
-		state.players.Blue!.navigationDestination = 'Mountain Region';
+		state.players.Blue!.navigationDestination = 'Fire Region';
 		// An encounter opportunity exists, but the seat has NO resolution work.
 		expect(computeAffordances(state, 'Red', CATALOG).encounter).toBeDefined();
 		expect(seatHasResolutionWork(state, 'Red')).toBe(false);
@@ -779,7 +786,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 		const state = startedGame();
 		state.phase = 'location';
 		const red = state.players.Red!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.handDraws = [{ guid: 'g1', id: 's-1' }, { guid: 'g2', id: 's-2' }] as never;
 		const spawns = collect(state, 'Red').filter(
 			(c): c is Extract<GameCommand, { type: 'spawnHandSpirit' }> => c.type === 'spawnHandSpirit'
@@ -791,6 +798,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 	test('resolveDecision candidates use listed optionIds and never a selection (F9 + picker-safe)', () => {
 		const state = startedGame();
 		state.phase = 'awakening';
+		state.players.Red!.attackDice = []; // no dice: the picker has nothing to select
 		state.players.Red!.pendingDecisions = [
 			{ id: 'sent', source: 'class', kind: 'sentinelDiscard', prompt: 'p', options: [{ id: 'yes', label: 'Y' }, { id: 'no', label: 'N' }] }
 		];
@@ -806,7 +814,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 		const state = startedGame();
 		state.phase = 'location';
 		const red = state.players.Red!;
-		red.navigationDestination = 'Mountain Region';
+		red.navigationDestination = 'Fire Region';
 		red.spirits = [
 			{
 				slotIndex: 1,
@@ -822,7 +830,7 @@ describe('bot enumerator never generates the now-rejected command shapes', () =>
 			{ instanceId: 'r1', tier: 'basic' },
 			{ instanceId: 'r2', tier: 'enchanted' }
 		];
-		state.players.Blue!.navigationDestination = 'Mountain Region';
+		state.players.Blue!.navigationDestination = 'Fire Region';
 		state.players.Blue!.attackDice = [
 			{ instanceId: 'b1', tier: 'basic' },
 			{ instanceId: 'b2', tier: 'exalted' }

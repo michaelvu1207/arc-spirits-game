@@ -19,10 +19,9 @@ const WATER_ORIGIN = '294cee31-a7ac-4292-9b61-d4293c05c146';
 const FOREST_ORIGIN = 'ad555f03-9b89-4a71-a47c-464fd67d2c05';
 
 /**
- * The four regions have fixed actions (regionRules.ts), whatever rows the catalog gives them:
- *   Forest Region:   0 gain Rest;      1 trade Any Rune → a Power
+ * The three regions have fixed actions (regionRules.ts), whatever rows the catalog gives them:
+ *   Forest Region:   0 gain Rest
  *   Water Region:    0 gain Summon;    1 trade Any Rune → Fighter / Cultivator / Beast augment
- *   Mountain Region: 0 trade Any Rune → replace a Power
  *   Fire Region:     0 gain Cultivate; 1 trade Any Rune → Cursed Spirit / Elementalist / Mystic augment
  * The Arcane Abyss takes its rows from the catalog: row 0 is its Arcane Abyss Summon action (as in
  * data/game_locations.json); row 1 is a test row that grants two summons, to test the draw queue.
@@ -98,14 +97,14 @@ describe('resolveLocationInteraction (engine)', () => {
 
 	test('each row is once-per-round', () => {
 		let s = atLocation('Forest Region');
-		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // free Train
+		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // free Rest
 		const again = applyGameCommand(s, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }, CATALOG);
 		expect(again.ok).toBe(false);
 		if (!again.ok) expect(again.error.code).toBe('action_used');
 	});
 
-	test('Rest (Mountain Region) restores Barrier by status (4 at Pure) and needs no barrier reward icons', () => {
-		let s = atLocation('Mountain Region');
+	test('Rest (Forest Region) restores Barrier by status (4 at Pure) and needs no barrier reward icons', () => {
+		let s = atLocation('Forest Region');
 		expect(s.players.Red!.statusLevel ?? 0).toBe(0);
 		s.players.Red!.barrier = Math.max(0, s.players.Red!.maxBarrier - 5);
 		s.players.Red!.brokenBarrier = s.players.Red!.maxBarrier - s.players.Red!.barrier;
@@ -189,7 +188,7 @@ describe('resolveLocationInteraction (engine)', () => {
 	});
 
 	test('a row the location does not have is rejected', () => {
-		const s = atLocation('Mountain Region');
+		const s = atLocation('Forest Region');
 		const res = applyGameCommand(s, RED, { type: 'resolveLocationInteraction', rowIndex: 2, choices: [] }, CATALOG);
 		expect(res.ok).toBe(false);
 		if (!res.ok) expect(res.error.code).toBe('no_interaction');

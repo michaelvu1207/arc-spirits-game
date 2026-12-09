@@ -107,7 +107,7 @@ have no local file and come from this repo, as in the agent harness (`src/lib/pl
 - `mat_items` (runes and relics): the rows of `ml/catalog.json`, with the names from the local
   `runes.json` and `relics.json`. A rune or relic that is only in the local files is added.
 - `reward_row_assignments`: the Arcane Abyss row (Abyss summon) from `ml/catalog.json`. The
-  four regions get their rows from code.
+  three regions get their rows from code.
 
 ### Images
 

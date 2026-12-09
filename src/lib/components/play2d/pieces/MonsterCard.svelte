@@ -11,6 +11,7 @@
 	 */
 	import type { MonsterState } from '$lib/play/types';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
+	import { difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_REDUCTION } from '$lib/play/rules';
 	import { originalImageUrl } from '$lib/storageImages';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
 	import {
@@ -87,6 +88,9 @@
 	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. Every monster
 	 *  has 1 initiative, so the card shows no initiative number. */
 	const restores = $derived(card?.restoreAfterCombat ?? 0);
+	/** The card's second rule (Difficulty 3): Corrupt players deal 2 less damage to it, Fallen players 5 less. */
+	const corruptReduction = $derived(difficulty3DamageReduction(2, card));
+	const fallenReduction = $derived(difficulty3DamageReduction(3, card));
 	const name = $derived(card ? displayName(card.name) : '');
 	/** The label describes what shows: the printed card can carry another name than the
 	 *  database row (Michael's card names; the rows are not renamed). */
@@ -167,6 +171,16 @@
 					{#if restores > 0}
 						<div class="ability" data-testid="monster-card-restores">
 							Restores {restores} Barrier after a fight it survives
+						</div>
+					{/if}
+					{#if fallenReduction > 0}
+						<div class="ability" data-testid="monster-card-status-reduction">
+							Corrupt players deal {corruptReduction} less damage to it, Fallen players {fallenReduction} less. Not while every player is Evil
+						</div>
+					{/if}
+					{#if card?.enragedAfterKills}
+						<div class="ability" data-testid="monster-card-enraged">
+							If you have defeated {card.enragedAfterKills} or more Difficulty 2 monsters: it deals {DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes {DIFFICULTY_2_ENRAGED_REDUCTION} less
 						</div>
 					{/if}
 					{#if rewards.length > 0}

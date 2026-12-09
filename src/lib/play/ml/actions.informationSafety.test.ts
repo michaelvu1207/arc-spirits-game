@@ -174,8 +174,8 @@ function pvpState(seed: number): PublicGameState {
 	state = apply(state, RED, { type: 'selectGuardian', guardianName: 'Red Guard' });
 	state = apply(state, BLUE, { type: 'selectGuardian', guardianName: 'Blue Guard' });
 	state = apply(state, RED, { type: 'startGame', seed });
-	state = apply(state, RED, { type: 'lockNavigation', destination: 'Mountain Region' });
-	state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Mountain Region' });
+	state = apply(state, RED, { type: 'lockNavigation', destination: 'Fire Region' });
+	state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Fire Region' });
 	state.players.Red!.statusLevel = 3;
 	state.players.Red!.statusToken = 'Fallen';
 	state.players.Red!.attackDice = [{ instanceId: 'red-arcane', tier: 'arcane' }];

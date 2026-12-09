@@ -10,8 +10,10 @@
 	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
+	import { NOX, PETRA } from '$lib/play/guardians';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
-	import { buildLocationInteractions, type LocationInteraction } from '$lib/play/locationInteractions';
+	import { buildLocationInteractions, isMonsterFightRow, type LocationInteraction } from '$lib/play/locationInteractions';
+	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
 	import '../stage/scene.css';
@@ -66,8 +68,9 @@
 		onSelectDestination: (destination: NavigationDestination) => void;
 		onSceneControls?: (controls: NavigationSceneControls | null) => void;
 		onResolveInteraction: (rowIndex: number, choices: number[], costChoices: number[]) => void;
-		/** Fight the monster card at this index of the player's hand (Arcane Abyss). */
-		onStartCombat: (handIndex: number) => void;
+		/** Fight the monster card at this index of the player's hand (Arcane Abyss; at the Great
+		 *  Plains with the payment of its Monster Fight trade). */
+		onStartCombat: (handIndex: number, costChoices?: number[]) => void;
 		/** Keep one of the two revealed monster cards; resolves once the room view updates. */
 		onKeepMonsterCard: (index: number, options?: KeepOptions) => void | Promise<unknown>;
 		/** Draw from a monster deck (reveal 2); resolves once the room view updates. */
@@ -249,7 +252,7 @@
 	const abyssDraw = $derived({
 		reveals: abyss?.drawReveals ?? 2,
 		canReturn: abyss?.canReturnDraw ?? false,
-		// Draws of this visit: 1, or 2 with Nomad or an active Tidal Tempo.
+		// Draws of this visit: 1, or 2 with an active Tidal Tempo (Star Traveler gives none here).
 		total: abyss?.draws ?? 1,
 		left: abyss?.drawsLeft ?? 0,
 		waitsOn: abyss?.drawWaitsOn
@@ -286,6 +289,30 @@
 	$effect(() => {
 		// Leaving the Abyss (or the phase) closes the fallback menu.
 		if (!myLocationConfig?.combatOnly || room.phase !== 'location') abyssMenuOpen = false;
+	});
+
+	// The Great Plains Monster Fight trade (2026-12-05): its row pays like any trade in the menu,
+	// then the stage asks which held card to fight; the fight itself is startCombat with that
+	// payment, and shows like a fight at the Arcane Abyss.
+	let plainsFight = $state<{ costChoices: number[] } | null>(null);
+	const fightRowIndexes = $derived(
+		new Set(
+			buildLocationInteractions(myLocationAsset?.reward_rows, myLocationAsset?.name ?? undefined)
+				.filter(isMonsterFightRow)
+				.map((row) => row.rowIndex)
+		)
+	);
+	function resolveLocationRow(rowIndex: number, choices: number[], costChoices: number[]) {
+		if (fightRowIndexes.has(rowIndex)) plainsFight = { costChoices };
+		else onResolveInteraction(rowIndex, choices, costChoices);
+	}
+	function fightHere(handIndex: number) {
+		const pay = plainsFight?.costChoices ?? [];
+		plainsFight = null;
+		onStartCombat(handIndex, pay);
+	}
+	$effect(() => {
+		if (myLocationConfig?.combatOnly || room.phase !== 'location') plainsFight = null;
 	});
 
 	// ── 'Mountain Goat': Location-phase dice swap (W2d — InfiltratorSwap takeover) ──
@@ -349,12 +376,24 @@
 	);
 	// In the Awakening step a pending decision card (a relic tool) comes before the augment
 	// placement screen, which used to cover it (play test 2; see stagePriority.ts).
+	// Petra (guardian) keeps unplaced augments as a reserve: the placement screen is offered
+	// once a round, in the Awakening step, and "Keep in reserve" puts it away for that round.
+	const isPetra = $derived(myPlayer?.selectedGuardian === PETRA);
+	let reserveKeptRound = $state<number | null>(null);
+	const reservePlaceable = $derived(
+		(seatAffordances?.pendingWork?.find((w) => w.kind === 'augment')?.augments ?? []).some(
+			(a) => a.eligibleSpiritSlots.length > 0
+		)
+	);
 	const needsAugmentPlacement = $derived(
 		showsAugmentPlacement({
 			phase: room.phase,
 			activeAction,
 			unplacedAugments: myPlayer?.unplacedAugments?.length ?? 0,
-			pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0
+			pendingDecisions: myPlayer?.pendingDecisions?.length ?? 0,
+			reserve: isPetra,
+			reservePlaceable,
+			reserveKept: reserveKeptRound === room.round
 		})
 	);
 	const needsAbilityDecision = $derived(
@@ -503,6 +542,8 @@
 					{busy}
 					{onPlaceAugment}
 					{onDiscardAugments}
+					reserve={isPetra}
+					onKeepReserve={() => (reserveKeptRound = room.round)}
 				/>
 			{:else if needsAbilityDecision}
 				<!-- W2b: decisions as ability cards — class art header, prompt headline,
@@ -528,6 +569,8 @@
 						voters={encounterVoterList}
 						myVote={myEncounterVote}
 						{busy}
+						taronDuel={!!encounterWork?.taronDuel}
+						nox={myPlayer?.selectedGuardian === NOX}
 						onAttack={onAttackGroup}
 						onHold={onPass}
 					/>
@@ -598,9 +641,9 @@
 						decks={room.monsterDecks ?? []}
 						permanent={room.permanentMonster ?? null}
 						permanentHeldBy={room.permanentMonsterHeldBy
-							? room.permanentMonsterHeldBy === mySeat
+							? (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).includes(mySeat as never)
 								? 'your'
-								: (room.seats[room.permanentMonsterHeldBy]?.displayName ?? room.permanentMonsterHeldBy)
+								: (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).map((seat) => room.seats[seat]?.displayName ?? seat).join(' and ')
 							: null}
 						drawUsed={abyss ? abyss.drawsLeft <= 0 : myPlayer?.monsterDrawRound === room.round}
 						battle={abyssBattle}
@@ -655,6 +698,36 @@
 									onCancel={() => (showInfiltrator = false)}
 								/>
 							{:else}
+								{#if plainsFight}
+									<!-- Monster Fight: pick the held card to fight here (the runes are paid with it). -->
+									<div class="plains-fight" data-testid="plains-fight">
+										<span class="plains-fight-title">Monster Fight: choose the card to fight. It uses your battle action.</span>
+										<div class="plains-fight-cards">
+											{#each myPlayer?.monsterHand ?? [] as card, i (i)}
+												{@const defeated = card.hp <= 0}
+												<button
+													type="button"
+													class="plains-fight-card"
+													disabled={busy || defeated}
+													data-testid="plains-fight-{i}"
+													onclick={() => fightHere(i)}
+												>
+													<MonsterCard {card} />
+													<span class="cta">
+														{defeated ? 'Defeated' : `Fight ${card.name}`}
+													</span>
+												</button>
+											{/each}
+										</div>
+										<button
+											type="button"
+											class="game-btn ghost ghost-btn"
+											disabled={busy}
+											data-testid="plains-fight-back"
+											onclick={() => (plainsFight = null)}>Back</button
+										>
+									</div>
+								{:else}
 								{#if canInfiltrate}
 									<button
 										type="button"
@@ -675,8 +748,9 @@
 									{busy}
 									{seatAffordances}
 									onArmedChange={(armed) => (interactionArmed = armed)}
-									onResolve={onResolveInteraction}
+									onResolve={resolveLocationRow}
 								/>
+								{/if}
 							{/if}
 						</div>
 					</div>
@@ -712,6 +786,41 @@
 </div>
 
 <style>
+	.plains-fight {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+	}
+	.plains-fight-title {
+		font-size: 0.95rem;
+		text-align: center;
+	}
+	.plains-fight-cards {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 12px;
+	}
+	.plains-fight-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		width: 160px;
+		background: none;
+		border: 0;
+		color: inherit;
+		cursor: pointer;
+	}
+	.plains-fight-card:disabled {
+		cursor: default;
+		opacity: 0.55;
+	}
+	.plains-fight-card .cta {
+		font-size: 0.85rem;
+		text-align: center;
+	}
 	/* Each phase renders exactly ONE .view. The stage is a robust full-area grid
 	   that centers that view on both axes — independent of any other view's
 	   layout, and with no bottom reservation pinning it upward. */

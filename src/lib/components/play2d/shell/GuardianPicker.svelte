@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { getGuardianAsset } from '$lib/stores/assetStore.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
-	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
+	import { guardianAbilityText, guardianStart } from '$lib/play/guardians';
+	import { GUARDIAN_IDENTITY, GUARDIAN_START_RUNE } from '$lib/play/guardianArt';
 
 	interface Props {
 		open: boolean;
@@ -50,9 +51,20 @@
 		const g = getGuardianAsset(name);
 		return g?.chibiUrl ?? g?.iconUrl ?? g?.matUrl ?? null;
 	}
+	/** The guardian's own colour (its screens), else its origin's, else the seat accent. */
 	function originColor(name: string): string {
-		return getGuardianAsset(name)?.origin?.color ?? accent;
+		return GUARDIAN_IDENTITY[name]?.color ?? getGuardianAsset(name)?.origin?.color ?? accent;
 	}
+	function portrait(name: string): string | null {
+		return getGuardianAsset(name)?.matUrl ?? null;
+	}
+	const ability = $derived(guardianAbilityText(selected));
+	const start = $derived(guardianStart(selected));
+	/** The starting rune: the rune of the guardian's type, or one of the player's choice. */
+	const startRune = $derived.by(() => {
+		const rune = selected ? GUARDIAN_START_RUNE[selected] : null;
+		return rune ? `${rune} Rune` : 'Rune of your choice';
+	});
 
 	function onKey(e: KeyboardEvent) {
 		if (open && e.key === 'Escape') {
@@ -82,12 +94,20 @@
 {#if open}
 	<div
 		class="select"
-		style="--accent: {accent}"
+		style="--accent: {selected ? originColor(selected) : accent}"
 		role="dialog"
 		aria-modal="true"
 		aria-label={title}
 		data-testid="guardian-picker"
 	>
+		<!-- The chosen guardian's artwork fills the screen behind everything. -->
+		{#if selected && portrait(selected)}
+			{#key selected}
+				<img class="backdrop" src={portrait(selected)} alt="" aria-hidden="true" />
+			{/key}
+		{/if}
+		<div class="veil" aria-hidden="true"></div>
+
 		<header class="shead">
 			<div class="shead-text">
 				<div class="game-eyebrow small seyebrow">Character Select</div>
@@ -104,7 +124,8 @@
 		</header>
 
 		<div class="body">
-			<div class="grid" role="listbox" aria-label="Guardians">
+			<!-- The roster: one round icon for each guardian. -->
+			<div class="roster" role="listbox" aria-label="Guardians">
 				{#each guardians as name (name)}
 					{@const src = art(name)}
 					{@const takenSeat = takenBy.get(name)}
@@ -123,62 +144,74 @@
 						onpointerenter={() => !isTaken && playMenuSfx('ui-hover', { volume: 0.38 })}
 						onclick={() => choose(name)}
 					>
-						<div class="tart">
+						<span class="face">
 							{#if src}
-								<img src={src} alt={name} loading="lazy" />
+								<img src={src} alt="" loading="lazy" />
 							{:else}
-								<span class="sigil" aria-hidden="true">
-									<span class="sigil-gem"></span>
-									<span class="sigil-ch">{name.slice(0, 1)}</span>
-								</span>
+								<span class="sigil-ch" aria-hidden="true">{name.slice(0, 1)}</span>
 							{/if}
-							<div class="tart-fade"></div>
-						</div>
-						<div class="tmeta">
-							<span class="tname">{name}</span>
-						</div>
+						</span>
+						<span class="tname">{name}</span>
 						{#if isTaken}
-							<span class="taken-chip">
-								<span class="taken-dot" aria-hidden="true"></span>{takenSeat}
-							</span>
+							<span class="taken-chip">{takenSeat}</span>
 						{:else if name === current}
-							<div class="tick" title="Your current guardian">✓</div>
+							<span class="tick" title="Your current guardian">✓</span>
 						{/if}
 					</button>
 				{/each}
 			</div>
 
-			<aside class="detail" aria-live="polite">
-				{#if selected}
-					{@const dsrc = detailArt(selected)}
-					<div class="guardian-stage"><LowPolySpiritStage moment="guardian" guardianName={selected} accent={originColor(selected)} compact /></div>
-					<div class="dart" style="--oc: {originColor(selected)}">
-						{#if dsrc}
-							<img src={dsrc} alt={selected} />
-						{:else}
-							<span class="sigil big" aria-hidden="true">
-								<span class="sigil-gem"></span>
-								<span class="sigil-ch">{selected.slice(0, 1)}</span>
-							</span>
-						{/if}
-					</div>
+			{#if selected}
+				{@const dsrc = detailArt(selected)}
+				<!-- The guardian itself. -->
+				<div class="hero" aria-live="polite">
+					{#key selected}
+						<div class="hero-art">
+							<span class="hero-glow" aria-hidden="true"></span>
+							{#if dsrc}
+								<img src={dsrc} alt={selected} />
+							{:else}
+								<span class="sigil-ch big" aria-hidden="true">{selected.slice(0, 1)}</span>
+							{/if}
+						</div>
+					{/key}
 					<h3 class="dname">{selected}</h3>
-					{#if detail?.origin}
-						<span class="dorigin" style="--oc: {detail.origin.color}">
-							<span class="dorigin-gem" aria-hidden="true"></span>
-							{detail.origin.name}
-						</span>
-						{#if detail.origin.description}
-							<p class="dflavor">{detail.origin.description}</p>
-						{/if}
-					{/if}
-					{#if selected === current}
-						<span class="dstate">Bound to your seat</span>
-					{/if}
-				{:else}
-					<p class="dempty">Pick a guardian to see their story.</p>
-				{/if}
-			</aside>
+					<span class="dtitle">{GUARDIAN_IDENTITY[selected]?.title ?? detail?.origin?.name ?? 'Guardian'}</span>
+					{#if selected === current}<span class="dstate">Bound to your seat</span>{/if}
+					{#if selectedTaken}<span class="dstate taken">Taken by {takenBy.get(selected)}</span>{/if}
+				</div>
+
+				<!-- What it does and what it starts with, side by side with the art. -->
+				<aside class="info">
+					<section class="ability" class:none={!ability} data-testid="guardian-ability">
+						<span class="label">Ability</span>
+						<p>{ability ?? 'No ability yet.'}</p>
+					</section>
+					<section class="start">
+						<span class="label">Starts with</span>
+						<div class="stats">
+							<div class="stat" class:special={start.barrier !== 4}>
+								<b>{start.barrier}<small> / {start.barrier}</small></b>
+								<span>Barrier</span>
+							</div>
+							<div class="stat" class:special={start.status !== 'Pure'}>
+								<b>{start.status}</b>
+								<span>Status</span>
+							</div>
+							<div class="stat">
+								<b>{start.basicDice}</b>
+								<span>Basic Attack Dice</span>
+							</div>
+							<div class="stat">
+								<b class="rune">{startRune.includes('choice') ? 'Your choice' : startRune.replace(' Rune', '')}</b>
+								<span>Rune</span>
+							</div>
+						</div>
+					</section>
+				</aside>
+			{:else}
+				<p class="dempty">Pick a guardian.</p>
+			{/if}
 		</div>
 
 		<footer class="sfoot">
@@ -191,421 +224,339 @@
 				onclick={confirm}
 			>
 				{selected ? `Confirm ${selected}` : 'Confirm'}
-				<svg viewBox="0 0 24 24" aria-hidden="true"
-					><path
-						d="M5 13l5 5L20 7"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/></svg
-				>
 			</button>
 		</footer>
 	</div>
 {/if}
 
 <style>
-	.guardian-stage{width:100%;height:136px;margin:-8px 0 -18px;overflow:hidden}
-	/* Full-screen character-select scene (not a floating modal). */
 	.select {
 		position: fixed;
 		inset: 0;
-		z-index: 80;
-		box-sizing: border-box;
-		display: flex;
-		flex-direction: column;
-		gap: clamp(10px, 2vh, 18px);
-		padding:
-			calc(clamp(14px, 3vh, 26px) + env(safe-area-inset-top))
-			max(clamp(16px, 4vw, 44px), env(safe-area-inset-right))
-			calc(clamp(12px, 2vh, 20px) + env(safe-area-inset-bottom))
-			max(clamp(16px, 4vw, 44px), env(safe-area-inset-left));
-		background:
-			radial-gradient(ellipse 70% 50% at 50% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-			linear-gradient(180deg, rgba(10, 6, 22, 0.94), rgba(5, 3, 16, 0.97));
-		-webkit-backdrop-filter: blur(14px);
-		backdrop-filter: blur(14px);
+		z-index: 60;
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		background: var(--color-void, #0c0717);
 		color: var(--color-bone, #f5f0ff);
-		animation: fade 220ms ease;
+		overflow: hidden;
 	}
-
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		opacity: 0.55;
+		animation: fade 0.45s ease both;
+	}
+	.veil {
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(90deg, rgb(12 7 23 / 0.94) 0%, rgb(12 7 23 / 0.55) 42%, rgb(12 7 23 / 0.9) 100%),
+			linear-gradient(180deg, rgb(12 7 23 / 0.7) 0%, transparent 30%, rgb(12 7 23 / 0.92) 100%);
+	}
+	.shead,
+	.body,
+	.sfoot {
+		position: relative;
+		z-index: 1;
+	}
 	.shead {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 16px;
+		gap: 1rem;
+		padding: clamp(0.9rem, 2.4vw, 1.6rem) clamp(1rem, 3vw, 2.2rem) 0;
 	}
 	.shead h2 {
-		margin: 6px 0 0;
+		margin: 0.15rem 0 0;
 		font-family: var(--font-display);
-		font-size: clamp(1.5rem, 4.5vh, 2.4rem);
-		line-height: 0.95;
+		font-size: clamp(1.25rem, 2.6vw, 1.9rem);
 		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		color: #fff;
 	}
 	.shead p {
-		margin: 4px 0 0;
+		margin: 0.2rem 0 0;
+		font-size: 0.88rem;
 		color: var(--color-fog, #9a8fb8);
-		font-size: 0.85rem;
 	}
 	.close {
-		flex: 0 0 auto;
-		width: 44px;
-		height: 44px;
+		width: 2.4rem;
+		height: 2.4rem;
 		border-radius: 999px;
 		border: 1px solid var(--color-mist, #2e1d52);
-		background: rgba(10, 7, 24, 0.5);
+		background: rgb(12 7 23 / 0.6);
 		color: var(--color-parchment, #d8cfee);
-		font-size: 1rem;
 		cursor: pointer;
-		transition:
-			border-color 150ms ease,
-			color 150ms ease;
 	}
-	@media (hover: hover) and (pointer: fine) {
-		.close:hover {
-			border-color: var(--brand-magenta, #ff2bc7);
-			color: var(--brand-magenta-soft, #ff5dd1);
-		}
-	}
-	.close:focus-visible {
-		border-color: var(--brand-magenta, #ff2bc7);
-		color: var(--brand-magenta-soft, #ff5dd1);
-		outline: 2px solid var(--brand-magenta, #ff2bc7);
-		outline-offset: 2px;
+	.close:hover {
+		border-color: var(--accent);
+		color: var(--color-bone, #f5f0ff);
 	}
 
-	/* ── Grid + detail pane ───────────────────────────────────── */
 	.body {
-		flex: 1;
-		min-height: 0;
-		display: flex;
-		gap: clamp(14px, 2.5vw, 28px);
-	}
-	.grid {
-		flex: 1.5;
-		min-width: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-		grid-auto-rows: min-content;
-		gap: 12px;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		-webkit-overflow-scrolling: touch;
-		touch-action: pan-y;
-		padding: 3px;
-		scrollbar-width: thin;
+		grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr) minmax(17rem, 24rem);
+		gap: clamp(1rem, 2.5vw, 2.4rem);
+		align-items: center;
+		padding: clamp(0.8rem, 2vw, 1.6rem) clamp(1rem, 3vw, 2.2rem);
+		min-height: 0;
 	}
 
+	/* Roster */
+	.roster {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.7rem 0.5rem;
+		align-content: center;
+	}
 	.tile {
 		position: relative;
-		display: flex;
-		flex-direction: column;
-		padding: 0;
-		border: 1px solid var(--color-mist, #2e1d52);
-		border-radius: 14px;
-		background: rgba(10, 7, 22, 0.6);
-		overflow: hidden;
+		display: grid;
+		justify-items: center;
+		gap: 0.3rem;
+		padding: 0.3rem 0.1rem;
+		border: 0;
+		background: none;
+		color: var(--color-parchment, #d8cfee);
 		cursor: pointer;
-		text-align: left;
-		transition:
-			transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
-			border-color 180ms ease,
-			box-shadow 180ms ease;
 	}
-	@media (hover: hover) and (pointer: fine) {
-		.tile:hover:not(:disabled) {
-			transform: translateY(-4px);
-			border-color: var(--oc);
-			box-shadow: 0 18px 40px -18px var(--oc);
-		}
-	}
-	.tile:focus-visible:not(:disabled) {
-		border-color: var(--oc);
-		box-shadow: 0 0 0 2px var(--oc);
-		outline: none;
-	}
-	.tile.selected {
-		border-color: var(--accent);
-		box-shadow:
-			0 0 0 2px var(--accent),
-			0 16px 40px -18px var(--accent);
-	}
-	.tile.taken {
-		cursor: not-allowed;
-		opacity: 0.55;
-		filter: grayscale(0.5);
-	}
-
-	.tart {
-		position: relative;
-		aspect-ratio: 1 / 1;
+	.face {
 		display: grid;
 		place-items: center;
-		background:
-			radial-gradient(
-				ellipse at 50% 30%,
-				color-mix(in srgb, var(--oc) 30%, transparent),
-				transparent 70%
-			),
-			rgba(0, 0, 0, 0.35);
+		width: clamp(3.4rem, 5.6vw, 4.8rem);
+		aspect-ratio: 1;
+		border-radius: 999px;
+		overflow: hidden;
+		border: 2px solid color-mix(in srgb, var(--oc) 45%, transparent);
+		background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--oc) 55%, #1a1230), #150d28 78%);
+		transition:
+			transform 0.16s ease,
+			border-color 0.16s ease,
+			box-shadow 0.16s ease;
 	}
-	.tart img {
+	.face img {
 		width: 100%;
 		height: 100%;
-		/* Character icon — show it whole on the radial-glow backdrop (vs. the mat). */
-		object-fit: contain;
-		padding: 8%;
-		filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+		object-fit: cover;
 	}
-	.tart-fade {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(180deg, transparent 55%, rgba(8, 5, 18, 0.92) 100%);
-		pointer-events: none;
+	.tile:hover:not(:disabled) .face {
+		transform: translateY(-2px);
+		border-color: var(--oc);
 	}
-	.tmeta {
-		display: flex;
-		align-items: center;
-		padding: 9px 11px 11px;
+	.tile.selected .face {
+		border-color: var(--oc);
+		box-shadow:
+			0 0 0 3px color-mix(in srgb, var(--oc) 30%, transparent),
+			0 0 22px color-mix(in srgb, var(--oc) 55%, transparent);
+		transform: scale(1.06);
 	}
 	.tname {
 		font-family: var(--font-display);
-		font-size: 0.88rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: #fff;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	/* Taken → a chip with the name of the player who has them (not just "no"). */
-	.taken-chip {
-		--seat: #8d8aa1;
-		max-width: calc(100% - 14px);
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		position: absolute;
-		top: 7px;
-		right: 7px;
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 3px 8px;
-		border-radius: 999px;
-		border: 1px solid color-mix(in srgb, var(--seat) 75%, transparent);
-		background: rgba(5, 3, 16, 0.72);
-		color: color-mix(in srgb, var(--seat) 85%, #fff);
-		font-family: var(--font-display);
-		font-size: 0.56rem;
-		letter-spacing: 0.12em;
+		font-size: 0.72rem;
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
 	}
-	.taken-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: var(--seat);
-		box-shadow: 0 0 8px var(--seat);
+	.tile.selected .tname {
+		color: var(--oc);
 	}
+	.tile.taken {
+		cursor: not-allowed;
+	}
+	.tile.taken .face {
+		filter: grayscale(0.9) brightness(0.55);
+	}
+	.taken-chip,
 	.tick {
 		position: absolute;
-		top: 7px;
-		right: 7px;
-		width: 24px;
-		height: 24px;
-		display: grid;
-		place-items: center;
+		top: 0;
+		right: 0.2rem;
+		padding: 0.05rem 0.4rem;
 		border-radius: 999px;
-		background: var(--accent);
-		color: #07040f;
-		font-size: 0.8rem;
-		box-shadow: 0 0 14px var(--accent);
+		font-size: 0.62rem;
+		background: #1a1230;
+		border: 1px solid var(--color-mist, #2e1d52);
+		color: var(--color-fog, #9a8fb8);
 	}
-
-	/* Missing art → designed sigil placeholder (shared with the lobby frames). */
-	.sigil {
-		position: relative;
-		width: 100%;
-		height: 100%;
-		display: grid;
-		place-items: center;
-	}
-	.sigil-gem {
-		position: absolute;
-		width: 36%;
-		aspect-ratio: 1;
-		transform: rotate(45deg);
-		border: 1.5px solid color-mix(in srgb, var(--oc) 70%, transparent);
-		background: color-mix(in srgb, var(--oc) 14%, transparent);
-		box-shadow: 0 0 22px -4px color-mix(in srgb, var(--oc) 60%, transparent);
+	.tick {
+		color: var(--oc);
+		border-color: var(--oc);
 	}
 	.sigil-ch {
-		position: relative;
 		font-family: var(--font-display);
-		font-size: 1.9rem;
-		color: var(--color-bone, #f5f0ff);
-		text-transform: uppercase;
+		font-size: 1.4rem;
+		color: var(--oc, var(--accent));
 	}
-	.sigil.big .sigil-ch {
-		font-size: 3rem;
+	.sigil-ch.big {
+		font-size: 6rem;
 	}
 
-	/* ── Detail pane ──────────────────────────────────────────── */
-	.detail {
-		flex: 1;
-		min-width: 0;
-		max-width: 380px;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		padding: clamp(14px, 2.5vh, 22px);
-		border-radius: 18px;
-		border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--color-mist, #2e1d52));
-		background: linear-gradient(180deg, rgba(26, 15, 46, 0.66), rgba(8, 5, 18, 0.8));
-		overflow-y: auto;
-		scrollbar-width: thin;
+	/* The guardian */
+	.hero {
+		display: grid;
+		justify-items: center;
+		gap: 0.25rem;
+		min-height: 0;
+		text-align: center;
 	}
-	.dart {
+	.hero-art {
 		position: relative;
-		width: 100%;
-		aspect-ratio: 1 / 1;
-		max-height: 42vh;
 		display: grid;
 		place-items: center;
-		border-radius: 14px;
-		background:
-			radial-gradient(
-				ellipse at 50% 35%,
-				color-mix(in srgb, var(--oc) 32%, transparent),
-				transparent 72%
-			),
-			rgba(0, 0, 0, 0.3);
+		height: min(50vh, 28rem);
+		aspect-ratio: 1;
+		max-width: 100%;
 		overflow: hidden;
+		animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
-	.dart img {
+	.hero-art img {
+		position: relative;
 		width: 100%;
 		height: 100%;
+		min-height: 0;
 		object-fit: contain;
-		padding: 6%;
-		filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6));
+		filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.55));
+	}
+	.hero-glow {
+		position: absolute;
+		inset: 8%;
+		border-radius: 999px;
+		background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 68%);
+		filter: blur(18px);
 	}
 	.dname {
-		margin: 2px 0 0;
+		margin: 0;
 		font-family: var(--font-display);
-		font-size: clamp(1.3rem, 3.4vh, 1.8rem);
+		font-size: clamp(2rem, 5vw, 3.6rem);
 		line-height: 1;
 		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: #fff;
+		text-shadow: 0 2px 18px rgb(0 0 0 / 0.7);
 	}
-	.dorigin {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		align-self: flex-start;
-		padding: 5px 12px;
-		border-radius: 999px;
-		border: 1px solid color-mix(in srgb, var(--oc) 60%, transparent);
-		background: color-mix(in srgb, var(--oc) 12%, transparent);
-		color: color-mix(in srgb, var(--oc) 80%, #fff);
+	.dtitle {
 		font-family: var(--font-display);
-		font-size: 0.66rem;
-		letter-spacing: 0.16em;
+		font-size: clamp(0.72rem, 1.2vw, 0.9rem);
+		letter-spacing: 0.22em;
 		text-transform: uppercase;
-	}
-	.dorigin-gem {
-		width: 8px;
-		height: 8px;
-		transform: rotate(45deg);
-		background: var(--oc);
-		box-shadow: 0 0 10px var(--oc);
-	}
-	.dflavor {
-		margin: 0;
-		font-family: var(--font-body);
-		font-size: 0.86rem;
-		line-height: 1.55;
-		color: var(--color-parchment, #d8cfee);
+		color: var(--accent);
 	}
 	.dstate {
-		font-family: var(--font-display);
-		font-size: 0.64rem;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		color: var(--brand-teal, #20e0c1);
+		margin-top: 0.3rem;
+		font-size: 0.75rem;
+		color: var(--color-fog, #9a8fb8);
+	}
+	.dstate.taken {
+		color: #e58a8a;
 	}
 	.dempty {
-		margin: auto;
-		font-family: var(--font-body);
-		font-size: 0.9rem;
+		grid-column: 2 / -1;
 		color: var(--color-fog, #9a8fb8);
 		text-align: center;
 	}
 
-	/* ── Footer: Cancel · Confirm ─────────────────────────────── */
+	/* Ability and start */
+	.info {
+		display: grid;
+		gap: 1rem;
+		align-content: center;
+	}
+	.label {
+		display: block;
+		margin-bottom: 0.35rem;
+		font-family: var(--font-display);
+		font-size: 0.7rem;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+	.ability {
+		padding: 1rem 1.1rem;
+		border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+		border-left-width: 3px;
+		border-radius: 0.6rem;
+		background: rgb(12 7 23 / 0.72);
+		backdrop-filter: blur(6px);
+	}
+	.ability p {
+		margin: 0;
+		font-size: clamp(0.95rem, 1.35vw, 1.1rem);
+		line-height: 1.5;
+	}
+	.ability.none {
+		border-color: var(--color-mist, #2e1d52);
+	}
+	.ability.none p {
+		color: var(--color-fog, #9a8fb8);
+	}
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.45rem;
+	}
+	.stat {
+		display: grid;
+		gap: 0.15rem;
+		align-content: start;
+		padding: 0.55rem 0.4rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--color-mist, #2e1d52);
+		background: rgb(12 7 23 / 0.72);
+		text-align: center;
+	}
+	.stat b {
+		font-family: var(--font-display);
+		font-size: 1.15rem;
+		line-height: 1.1;
+	}
+	.stat b.rune {
+		font-size: 0.82rem;
+		line-height: 1.45;
+	}
+	.stat small {
+		font-size: 0.7rem;
+		color: var(--color-fog, #9a8fb8);
+	}
+	.stat span {
+		font-size: 0.64rem;
+		letter-spacing: 0.04em;
+		color: var(--color-fog, #9a8fb8);
+	}
+	.stat.special {
+		border-color: var(--accent);
+	}
+	.stat.special b {
+		color: var(--accent);
+	}
+
 	.sfoot {
 		display: flex;
-		align-items: center;
 		justify-content: flex-end;
-		gap: 12px;
+		gap: 0.7rem;
+		padding: 0 clamp(1rem, 3vw, 2.2rem) clamp(0.9rem, 2.4vw, 1.6rem);
+	}
+	.cancel,
+	.confirm {
+		padding: 0.7rem 1.3rem;
+		border-radius: 0.55rem;
+		font-family: var(--font-display);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		font-size: 0.82rem;
+		cursor: pointer;
 	}
 	.cancel {
-		min-height: 50px;
-		padding: 12px 22px;
-		border-radius: 12px;
 		border: 1px solid var(--color-aether, #3a2670);
-		background: transparent;
+		background: rgb(12 7 23 / 0.6);
 		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-display);
-		font-size: 0.74rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		cursor: pointer;
-		transition:
-			border-color 150ms ease,
-			color 150ms ease;
-	}
-	.cancel:hover {
-		border-color: var(--brand-magenta, #ff2bc7);
-		color: #fff;
 	}
 	.confirm {
-		display: inline-flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 50px;
-		max-width: 70vw;
-		padding: 12px 26px;
-		border: none;
-		border-radius: 12px;
-		background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #7b1dff));
-		color: #fff;
-		font-family: var(--font-display);
-		font-size: 0.88rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		cursor: pointer;
-		box-shadow: 0 14px 34px -14px var(--accent);
-		transition: filter 150ms ease;
-	}
-	.confirm svg {
-		flex: 0 0 auto;
-		width: 18px;
-		height: 18px;
-	}
-	.confirm:hover:not(:disabled) {
-		filter: brightness(1.12);
+		min-width: 12rem;
+		border: 1px solid var(--accent);
+		background: var(--accent);
+		color: #120a22;
+		font-weight: 700;
 	}
 	.confirm:disabled {
-		opacity: 0.45;
+		opacity: 0.4;
 		cursor: not-allowed;
 	}
 
@@ -614,113 +565,47 @@
 			opacity: 0;
 		}
 	}
-	@media (prefers-reduced-motion: reduce) {
-		.select {
-			animation: none;
-		}
-		.tile {
-			transition: none;
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(14px) scale(0.97);
 		}
 	}
 
-	/* ── Portrait phones: grid on top, detail as a compact strip, sticky footer. ── */
-	@media (max-width: 640px) and (orientation: portrait) {
+	/* Phone and narrow windows: the roster becomes a strip, then the guardian, then its text. */
+	@media (max-width: 900px) {
 		.body {
-			flex-direction: column;
-		}
-		.grid {
-			grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-			gap: 9px;
-		}
-		.detail {
-			flex: 0 0 auto;
-			max-width: none;
-			flex-direction: row;
-			align-items: center;
-			gap: 12px;
-			padding: 12px;
-			overflow: visible;
-		}
-		.dart {
-			flex: 0 0 92px;
-			width: 92px;
-			aspect-ratio: 1 / 1;
-			border-radius: 12px;
-		}
-		.detail > .dname,
-		.detail > .dorigin,
-		.detail > .dflavor,
-		.detail > .dstate,
-		.detail > .dempty {
-			margin: 0;
-		}
-		/* Stack the text bits beside the art. */
-		.detail {
-			display: grid;
-			grid-template-columns: 92px minmax(0, 1fr);
-			grid-auto-rows: min-content;
+			grid-template-columns: minmax(0, 1fr);
 			align-items: start;
-			column-gap: 12px;
-			row-gap: 4px;
+			overflow-y: auto;
+			gap: 0.8rem;
 		}
-		.dart {
-			grid-row: 1 / span 4;
+		.roster {
+			display: flex;
+			gap: 0.5rem;
+			overflow-x: auto;
+			padding-bottom: 0.3rem;
 		}
-		.dflavor {
-			display: -webkit-box;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			-webkit-box-orient: vertical;
-			overflow: hidden;
-			font-size: 0.78rem;
-			line-height: 1.4;
+		.tile {
+			flex: 0 0 auto;
+		}
+		.hero-art {
+			height: min(30vh, 15rem);
+		}
+		.veil {
+			background: linear-gradient(180deg, rgb(12 7 23 / 0.8) 0%, rgb(12 7 23 / 0.6) 40%, rgb(12 7 23 / 0.94) 100%);
+		}
+		.dempty {
+			grid-column: auto;
 		}
 		.confirm {
 			flex: 1;
-			justify-content: center;
-			max-width: none;
 		}
 	}
-
-	/* ── Short landscape (phones): tighter chrome, detail narrower. ── */
-	@media (orientation: landscape) and (max-height: 520px) {
-		.shead h2 {
-			font-size: clamp(1.15rem, 7vh, 1.6rem);
-		}
-		.shead p {
-			font-size: 0.76rem;
-		}
-		.close {
-			width: 40px;
-			height: 40px;
-		}
-		.grid {
-			grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-			gap: 9px;
-		}
-		.tmeta {
-			padding: 7px 9px 8px;
-		}
-		.tname {
-			font-size: 0.7rem;
-		}
-		.detail {
-			max-width: 300px;
-			gap: 7px;
-		}
-		.dart {
-			max-height: 30vh;
-			aspect-ratio: auto;
-			min-height: 110px;
-		}
-		.dflavor {
-			font-size: 0.76rem;
-			line-height: 1.4;
-		}
-		.cancel,
-		.confirm {
-			min-height: 44px;
-			padding-block: 9px;
+	@media (prefers-reduced-motion: reduce) {
+		.backdrop,
+		.hero-art {
+			animation: none;
 		}
 	}
 </style>

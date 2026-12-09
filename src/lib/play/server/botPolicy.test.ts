@@ -249,7 +249,7 @@ describe('bot policy — full simultaneous round loop', () => {
 		const locked = applyGameCommand(
 			state,
 			botActorFor(state, seat),
-			{ type: 'lockNavigation', destination: 'Mountain Region' },
+			{ type: 'lockNavigation', destination: 'Fire Region' },
 			CATALOG
 		);
 		expect(locked.ok).toBe(true);
@@ -262,12 +262,16 @@ describe('bot policy — full simultaneous round loop', () => {
 	test('navigation plan always locks a valid destination', () => {
 		const state = startedFourBotGame(99);
 		for (const seat of state.activeSeats) {
+			// No opening Power draft since 2026-12-05: the first plan is the lock itself.
 			const commands = planBotPhaseActions(state, seat, CATALOG);
 			expect(commands).toHaveLength(1);
-			expect(commands[0]?.type).toBe('chooseNavigationPower');
+			expect(commands[0]?.type).toBe('lockNavigation');
 			const next = applyGameCommand(state, botActorFor(state, seat), commands[0], CATALOG);
 			expect(next.ok).toBe(true);
-			if (next.ok) expect(planBotPhaseActions(next.state, seat, CATALOG)[0]?.type).toBe('lockNavigation');
+			if (next.ok) {
+				expect(next.state.navigation[seat]?.locked).toBe(true);
+				expect(planBotPhaseActions(next.state, seat, CATALOG)).toEqual([]);
+			}
 		}
 	});
 });

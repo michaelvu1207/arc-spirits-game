@@ -18,8 +18,10 @@ import type { NavigationDestination } from './types';
  *  - Tidal Calling is read by `summonDrawSizes` only with destination 'Water Region'.
  *  - Abyssal Execution checks destination 'Arcane Abyss' (monster cards are fought only there).
  * Older Powers (out of the pool, still in old saves) are listed too, from the same code.
+ * The Mountain Region Powers name a location that left the map (2026-12-05), so they are
+ * relevant at no destination (all Powers are out of play since 2026-12-05).
  */
-const ONLY_AT: Readonly<Record<string, NavigationDestination>> = {
+const ONLY_AT: Readonly<Record<string, NavigationDestination | 'Mountain Region'>> = {
 	// In the pool (2026-11-13 set)
 	'mountains-wealth': 'Mountain Region',
 	'cinder-awakening-2': 'Fire Region',
@@ -47,6 +49,8 @@ export function isNavigationPowerRelevant(
 }
 
 /** The one destination a location-bound Power works at, or null if it may work anywhere. */
-export function navigationPowerOnlyDestination(powerId: string): NavigationDestination | null {
+export function navigationPowerOnlyDestination(
+	powerId: string
+): NavigationDestination | 'Mountain Region' | null {
 	return ONLY_AT[powerId] ?? null;
 }

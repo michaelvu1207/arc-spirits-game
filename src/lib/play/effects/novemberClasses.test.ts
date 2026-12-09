@@ -79,10 +79,11 @@ describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die pe
 	});
 
 	it('no longer breaks a PvP initiative tie for its side', () => {
-		// Spellblade on both sides: each side has exactly 1 initiative (one die, or the ability). Tied at 1.
+		// Seed 7: both dice hit (Red Pure rolls 1, Blue Fallen rolls 1), so each side has exactly 1 initiative. Tied at 1.
 		const { state } = pvp(
 			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
-			{ spirits: [spirit(1, { 'Storm King': 1 })] }
+			{ spirits: [spirit(1, { 'Storm King': 1 })] },
+			7
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
@@ -91,7 +92,8 @@ describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die pe
 	it('both sides with a Paladin stay tied (simultaneous)', () => {
 		const { state } = pvp(
 			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
-			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] }
+			{ spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { 'Storm King': 1 })] },
+			7 // both dice hit: 1 against 1
 		);
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		expect(combat.log).toContain('Both sides have 1 initiative — they attack at the same time.');
@@ -242,8 +244,8 @@ describe('Feral Beast — "When a monster or an Evil player attacks you, gain 1 
 		expect(player.alwaysAttackFirst).toBeFalsy();
 		expect(player.combatDamageBonus).toBe(0);
 		const fighter = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Feral Beast': 1 })], monsterHand: [monster(2, 3)] });
-		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
-		expect(fighter.initiative).toBe(1); // this seed: the die misses
+		const result = fightMonster(makeState(fighter, {}, 2), 'Red', undefined, 0)!;
+		expect(fighter.initiative).toBe(1); // seed 2: the Pure die misses (a 9)
 		expect(result.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
 		expect(result.playerDamage).toBe(0);
 		expect(fighter.barrier).toBe(8); // the monster still hits
@@ -426,7 +428,7 @@ describe('Jungle Girl — "Once a round, when you defeat a monster, you have 1 e
 	});
 	it('the old rule is gone: a gain of attack dice adds no Exalted die', () => {
 		const player = makePlayer({ spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { Fighter: 3 })] });
-		applyTrigger(makeState(player), 'Red', 'onTrain', []);
+		applyTrigger(makeState(player), 'Red', 'onRest', []);
 		// Fighter ×3 → 2 basic.
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
 	});

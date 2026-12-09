@@ -39,6 +39,8 @@ function maxEdgeFor(path: string): number {
  */
 export function gameImageUrl(path: string | null | undefined): string | null {
 	if (!path) return null;
+	// A file of the site itself (the guardian art in /static/guardians): served as it is.
+	if (path.startsWith('/')) return path;
 	let rel = path;
 	if (/^https?:/.test(path)) {
 		if (!path.startsWith(`${STORAGE_BASE_URL}/`)) return path;

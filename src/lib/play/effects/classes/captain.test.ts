@@ -1,46 +1,51 @@
 /**
- * Captain — "After you defeat a monster, gain 1 random Power."
- *
- * That is the whole ability: no Cultivate clause (the old "+1 Spirit Augment with 3 Heroes")
- * and no "When discarded" clause. The Power comes from the same pool as the Forest Region's
- * random Power and lands in `player.powerInventory`, with a log line.
+ * Captain — "In combat, deal 1 more damage for every other Hero." (Michael, 2026-12-05: "hero
+ * captain should be gain 1 damage for every OTHER hero in your team".) Awake Heroes count; the
+ * Captain does not count itself.
  */
 
 import { describe, it, expect } from 'vitest';
-import { ability } from './captain';
-import { fire, makePlayer, spirit, ctxFor } from './testHelpers';
+import { ability, captainDamage } from './captain';
+import { fire, makePlayer, spirit } from './testHelpers';
 
-/** Build a Captain player carrying `heroCount` Human Enclave spirits. */
-function captainWithHeroes(heroCount: number) {
-	const spirits = [spirit(1, { 'Hero Captain': 1 }, { origins: { 'Human Enclave': 1 } })];
-	for (let i = 2; i <= heroCount; i += 1) {
-		spirits.push(spirit(i, {}, { origins: { 'Human Enclave': 1 } }));
-	}
+/** A Captain and `others` more awake Heroes. */
+function team(others: number, faceDownOthers = 0) {
+	const spirits = [spirit(1, { 'Hero Captain': 1 })];
+	for (let i = 0; i < others; i += 1) spirits.push(spirit(2 + i, { 'Hero Ivern': 1 }));
+	for (let i = 0; i < faceDownOthers; i += 1) spirits.push(spirit(10 + i, { 'Hero Nyra': 1 }, { faceDown: true }));
 	return spirits;
 }
 
-describe('Hero Captain (after a monster kill → 1 random Power)', () => {
-	it('Cultivate with 3 Heroes gives no Spirit Augment, and a discard gives no die', () => {
-		const cultivated = fire({ 'Hero Captain': 1 }, 'onCultivate', { player: { spirits: captainWithHeroes(3) } });
-		expect(cultivated.player.unplacedAugments?.length ?? 0).toBe(0);
-		const discarded = fire({ 'Hero Captain': 1 }, 'onSpiritDiscard');
-		expect(discarded.player.attackDice).toHaveLength(0);
+describe('Hero Captain (1 more damage for every other Hero)', () => {
+	it('alone: nothing', () => {
+		const { player, log } = fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits: team(0) } });
+		expect(player.combatDamageBonus).toBe(0);
+		expect(log.some((l) => l.includes('Hero Captain'))).toBe(false);
 	});
 
-	it('exposes only the monster-kill ability', () => {
-		expect(ability.map((x) => x.on)).toEqual(['onMonsterKill']);
-		expect(typeof ability[0].run).toBe('function');
+	it('two other Heroes: 2 more damage; a Hero that is face-down and a spirit that is no Hero do not count', () => {
+		const spirits = [...team(2, 1), spirit(20, { 'Fire Queen': 1 })];
+		const { player, log } = fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits } });
+		// Fire Queen adds its own 6.
+		expect(player.combatDamageBonus).toBe(2 + 6);
+		expect(log).toContain('Hero Captain: 2 more damage for the other Heroes.');
 	});
 
-	it('direct handler unit test: a kill gives 1 random Power + logs; no kill gives none', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Hero Captain': 1 })] });
-		const ctx = ctxFor(player, { trigger: 'onMonsterKill' });
-		ctx.combat = { dealt: 5, overkill: 0, killed: false };
-		ability[0].run!(ctx);
-		expect(player.powerInventory ?? []).toHaveLength(0);
-		ctx.combat = { dealt: 5, overkill: 0, killed: true };
-		ability[0].run!(ctx);
-		expect(player.powerInventory ?? []).toHaveLength(1);
-		expect(ctx.log.some((l) => l.startsWith('Hero Captain: defeated a monster — gained 1 random Power'))).toBe(true);
+	it('a Hero by the old Human Enclave origin counts too', () => {
+		const spirits = [spirit(1, { 'Hero Captain': 1 }), spirit(2, {}, { origins: { 'Human Enclave': 1 } })];
+		expect(fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits } }).player.combatDamageBonus).toBe(1);
+	});
+
+	it('two Captains each count the other', () => {
+		const spirits = [spirit(1, { 'Hero Captain': 1 }), spirit(2, { 'Hero Captain': 1 }), spirit(3, { 'Hero Zarek': 1 })];
+		expect(captainDamage(makePlayer({ spirits }), 2)).toBe(4);
+		expect(fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits } }).player.combatDamageBonus).toBe(4);
+	});
+
+	it('no Power after a kill, no Cultivate or discard clause', () => {
+		expect(ability.map((x) => x.on)).toEqual(['inCombat']);
+		const killed = fire({ 'Hero Captain': 1 }, 'onMonsterKill');
+		expect(killed.player.powerInventory ?? []).toHaveLength(0);
+		expect(fire({ 'Hero Captain': 1 }, 'onSpiritDiscard').player.attackDice).toHaveLength(0);
 	});
 });

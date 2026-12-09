@@ -11,6 +11,7 @@ import { labelFor } from './agents/labels';
 import { buildRulesBrief } from './agents/rulesBrief';
 import { loadLocalDesignCatalog } from './agents/catalog';
 import type { GameCommand, PlayCatalog, PlayCatalogMonster, PublicGameState } from './types';
+import { SPIRIT_WORLD_REPEAT } from './locationInteractions';
 
 const VP = '70792514-aa43-4526-a7a4-0f1e4ca55d71';
 const ABYSS_SUMMON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
@@ -160,21 +161,22 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).toContain('you have 1 battle action each round');
 		expect(brief).toContain('with 1 battle action you either fight or take that action, never both');
 		expect(brief).toContain('a FIGHT uses a battle action, and so does the Arcane Abyss Summon action');
-		expect(brief).toContain('without a fight. This uses a battle action.');
+		// Powers are out of the game (2026-12-05): no Power (Abyssal Execution) uses a battle action.
+		expect(brief).not.toMatch(/Abyssal Execution|uses a Power/);
 		expect(brief).not.toContain('ONLY a monster reward');
 		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
-		// Since 2026-11-29 in a round when its owner uses a Power (Michael: "rework monster hunter such
-		// that if you use a power this turn, then you can attack again").
-		expect(brief).toContain('When you use a Power in the [Navigation] phase, you have 1 extra battle action this round.');
-		expect(brief).toContain('in a round when its owner uses a Power');
+		// Since 2026-12-05 in place of the monster draw (Michael: "instead of drawing a monster card,
+		// you may instead do a battle action in place of this action").
+		expect(brief).toContain('At the Arcane Abyss, instead of drawing a monster card, you may take a battle action.');
+		expect(brief).toContain('with Hero Ironmane awake you may take one more in place of your monster draw of the visit');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});
 });
 
 // Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as location
 // interaction ... powers and some spirit abilities may be able to trigger this location
-// interaction twice" (his choice: double both). `extraActions.locationInteraction` is what Nomad
-// and an active Tidal Tempo grant.
+// interaction twice" (his choice: double both). `extraActions.locationInteraction` is what an
+// active Tidal Tempo grants (Star Traveler no longer does: see the block after this one).
 describe('abyssFightOrSummon: one more use of location interactions doubles the Abyss draw and the battle action', () => {
 	const twice = (s: PublicGameState): PublicGameState => {
 		s.players.Red!.extraActions = { ...(s.players.Red!.extraActions ?? {}), locationInteraction: 1 };
@@ -226,5 +228,37 @@ describe('abyssFightOrSummon: one more use of location interactions doubles the 
 		expect(can(s, CATALOG, SUMMON)).toBe(false);
 		expect(can(s, CATALOG, FIGHT)).toBe(false);
 		expect(fails(s, CATALOG, FIGHT)).toMatch(/no battle action left/i);
+	});
+});
+
+// Michael, 2026-12-05: "star traveler cannot double actions in the arcane abyss btw". Star Traveler's extra use
+// (`extraActions[SPIRIT_WORLD_REPEAT]`) counts at the Spirit World locations only.
+describe('abyssFightOrSummon: Star Traveler gives nothing at the Arcane Abyss', () => {
+	const traveler = (s: PublicGameState): PublicGameState => {
+		s.players.Red!.extraActions = { ...(s.players.Red!.extraActions ?? {}), [SPIRIT_WORLD_REPEAT]: 1 };
+		return s;
+	};
+	it('one monster draw a visit', () => {
+		const s = traveler(atAbyss(CATALOG));
+		expect(can(s, CATALOG, { type: 'drawMonsterCards', difficulty: 1 })).toBe(false);
+		expect(fails(s, CATALOG, { type: 'drawMonsterCards', difficulty: 1 })).toMatch(/already drew/i);
+	});
+	it('one battle action: no second fight, no Summon after a fight', () => {
+		let s = traveler(atAbyss(CATALOG));
+		s = ok(s, CATALOG, ACTORS.Red, FIGHT);
+		expect(can(s, CATALOG, FIGHT)).toBe(false);
+		expect(can(s, CATALOG, SUMMON)).toBe(false);
+	});
+	it('no second Arcane Abyss Summon', () => {
+		let s = traveler(atAbyss(CATALOG));
+		s = closeDraw(ok(s, CATALOG, ACTORS.Red, SUMMON), CATALOG);
+		expect(can(s, CATALOG, SUMMON)).toBe(false);
+		expect(fails(s, CATALOG, SUMMON)).toBeTruthy();
+		expect(can(s, CATALOG, FIGHT)).toBe(false);
+	});
+	it('the rules brief says so', () => {
+		const brief = buildRulesBrief(CATALOG);
+		expect(brief).toContain("Star Traveler's second use of each location interaction does not work at the Arcane Abyss: it gives no extra monster draw, no extra battle action and no second Arcane Abyss Summon");
+		expect(brief).not.toContain('the Nomad ability');
 	});
 });

@@ -70,7 +70,7 @@ Seat specs: `gw` (= `gw:openai-codex/gpt-6.1-sol`, local gateway), `codex` (= `c
    The "rules brief" tests in `agents.test.ts` and `preview.test.ts` compare the hand-written
    statements (start Barrier, starting items, power draft, summon sizes, Rest capped at Max
    Barrier, which items pay "Any basic rune", a hit equal to your Barrier corrupts) with a real
-   game, so an engine change fails a test. The "When you Train" class list is generated from the
+   game, so an engine change fails a test. The "When you Rest" class list is generated from the
    catalog.
 2. **Its own view** (`view.ts`), rendered only from `buildSessionProjection(state, viewer)` —
    the same per-viewer redaction the server sends a human client. Other seats' secret

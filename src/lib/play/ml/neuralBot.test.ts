@@ -105,7 +105,9 @@ function atAbyss(): PublicGameState {
 	state = apply(state, BLUE, { type: 'claimSeat', seatColor: 'Blue' });
 	state = apply(state, RED, { type: 'selectGuardian', guardianName: 'Red Guard' });
 	state = apply(state, BLUE, { type: 'selectGuardian', guardianName: 'Blue Guard' });
-	state = apply(state, RED, { type: 'startGame', seed: 7 });
+	// Seed 8: the one Arcane die rolls a face that kills the Barrier-1 card (seed 7 rolled a 0 once the
+	// opening Power draft stopped using the RNG, 2026-12-05).
+	state = apply(state, RED, { type: 'startGame', seed: 8 });
 	state = apply(state, RED, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 	state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 	state = apply(state, RED, { type: 'forceAdvancePhase' });
@@ -801,6 +803,9 @@ describe('neural value action scoring', () => {
 
 	it('offers no market commands (rules v1.1) and treats ending location actions as progress', () => {
 		const state = atQuietLocation();
+		// Quiet: the Forest Region's one action (Train) is already used this round. (Until 2026-12-05
+		// the unanswered opening Power draft blocked it; there is no such draft any more.)
+		state.players.Red!.actionsUsedThisRound = ['row:0'];
 		const actions = legalActionsWithNext(state, 'Red', CATALOG);
 		// Rules v1.1: the market family is not a player action, so the free
 		// refillMarket/takeSpirit churn that used to dominate quiet locations must

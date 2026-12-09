@@ -114,10 +114,10 @@ afterEach(() => {
 	for (const name of SYNTHETIC.splice(0)) delete CLASS_EFFECTS[name];
 });
 
-/** Fire onTrain for a single-seat state whose only spirit carries `cls` × `count`. */
+/** Fire onRest for a single-seat state whose only spirit carries `cls` × `count`. */
 function fireRest(cls: string, count: number, overrides: Partial<PrivatePlayerState> = {}) {
 	const player = makePlayer({ spirits: [spirit(1, 'A', { [cls]: count })], ...overrides });
-	applyTrigger(makeState({ Red: player }), 'Red', 'onTrain', []);
+	applyTrigger(makeState({ Red: player }), 'Red', 'onRest', []);
 	return player;
 }
 
@@ -173,7 +173,7 @@ describe('selectBreakpoint return shape', () => {
 describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('gainVP adds to victoryPoints', () => {
 		withSynthClass('SynthVP', [
-			{ trigger: 'onTrain', breakpoints: [{ count: 1, actions: [{ kind: 'gainVP', amount: 5 }] }] }
+			{ trigger: 'onRest', breakpoints: [{ count: 1, actions: [{ kind: 'gainVP', amount: 5 }] }] }
 		]);
 		expect(fireRest('SynthVP', 1).victoryPoints).toBe(5);
 	});
@@ -181,7 +181,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('gainInitiative gives no initiative number (initiative is the die)', () => {
 		withSynthClass('SynthInit', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: 1, actions: [{ kind: 'gainInitiative', amount: 2 }] }]
 			}
 		]);
@@ -191,7 +191,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('reduceIncomingDamage raises damageReduction, then is consumed by takeDamage', () => {
 		withSynthClass('SynthDR', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: 1, actions: [{ kind: 'reduceIncomingDamage', amount: 2 }] }]
 			}
 		]);
@@ -205,7 +205,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 
 	it('deflect raises deflect, then is consumed by takeDamage', () => {
 		withSynthClass('SynthDeflect', [
-			{ trigger: 'onTrain', breakpoints: [{ count: 1, actions: [{ kind: 'deflect', amount: 3 }] }] }
+			{ trigger: 'onRest', breakpoints: [{ count: 1, actions: [{ kind: 'deflect', amount: 3 }] }] }
 		]);
 		const p = fireRest('SynthDeflect', 1, { barrier: 4, maxBarrier: 4 });
 		expect(p.deflect).toBe(3);
@@ -219,7 +219,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 
 	it('deflected is capped by the damage that would have landed (after reduction)', () => {
 		withSynthClass('SynthDeflect2', [
-			{ trigger: 'onTrain', breakpoints: [{ count: 1, actions: [{ kind: 'deflect', amount: 5 }] }] }
+			{ trigger: 'onRest', breakpoints: [{ count: 1, actions: [{ kind: 'deflect', amount: 5 }] }] }
 		]);
 		const p = fireRest('SynthDeflect2', 1, { barrier: 6, maxBarrier: 6 });
 		// Only 2 incoming → only 2 can bounce back, not the full 5.
@@ -234,7 +234,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('combatBonus raises combatDamageBonus, then adds in rollAttack', () => {
 		withSynthClass('SynthBonus', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: 1, actions: [{ kind: 'combatBonus', amount: 4 }] }]
 			}
 		]);
@@ -285,7 +285,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('gainAugment / gainRelic populate their fields', () => {
 		withSynthClass('SynthSpecials', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [
 					{
 						count: 1,
@@ -305,7 +305,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('restoreBrokenBarrier restores broken barrier (clamped at full health)', () => {
 		withSynthClass('SynthPurify', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: 1, actions: [{ kind: 'restoreBrokenBarrier', amount: 5 }] }]
 			}
 		]);
@@ -317,7 +317,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('extraAction accumulates into extraActions by key', () => {
 		withSynthClass('SynthExtra', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [
 					{ count: 1, actions: [{ kind: 'extraAction', actionKey: 'rest', amount: 1 }] }
 				]
@@ -330,7 +330,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 	it('manual still surfaces a prompt', () => {
 		withSynthClass('SynthManual', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: 1, actions: [{ kind: 'manual', prompt: 'Resolve by hand.' }] }]
 			}
 		]);
@@ -344,7 +344,7 @@ describe("'1+' per-trait scaling", () => {
 	it('scales numeric amounts by traitCount', () => {
 		withSynthClass('SynthScale', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: '1+', actions: [{ kind: 'gainVP', amount: 2 }] }]
 			}
 		]);
@@ -355,12 +355,12 @@ describe("'1+' per-trait scaling", () => {
 	it('does not apply at zero traits (no awakened spirit)', () => {
 		withSynthClass('SynthScale0', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [{ count: '1+', actions: [{ kind: 'gainVP', amount: 2 }] }]
 			}
 		]);
 		const p = makePlayer({ spirits: [spirit(1, 'A', { SynthScale0: 1 }, {}, true)] }); // face-down
-		applyTrigger(makeState({ Red: p }), 'Red', 'onTrain', []);
+		applyTrigger(makeState({ Red: p }), 'Red', 'onRest', []);
 		expect(p.victoryPoints).toBe(0);
 	});
 });
@@ -369,7 +369,7 @@ describe('conditional action', () => {
 	it('takes the then-branch when the predicate holds', () => {
 		withSynthClass('SynthCondEvil', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [
 					{
 						count: 1,
@@ -392,7 +392,7 @@ describe('conditional action', () => {
 	it('takes the else-branch when the predicate fails', () => {
 		withSynthClass('SynthCondGood', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [
 					{
 						count: 1,
@@ -414,7 +414,7 @@ describe('conditional action', () => {
 	it('no-ops when the predicate fails and there is no else-branch', () => {
 		withSynthClass('SynthCondNoElse', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [
 					{
 						count: 1,
@@ -437,7 +437,7 @@ describe('colocatedPlayers helper', () => {
 	it('returns active seats sharing the destination, in activeSeats order, excluding self', () => {
 		const red = makePlayer({ playerColor: 'Red', navigationDestination: 'Water Region' });
 		const blue = makePlayer({ playerColor: 'Blue', navigationDestination: 'Water Region' });
-		const green = makePlayer({ playerColor: 'Green', navigationDestination: 'Mountain Region' });
+		const green = makePlayer({ playerColor: 'Green', navigationDestination: 'Fire Region' });
 		const state = makeState({ Red: red, Blue: blue, Green: green });
 		const out = colocatedPlayers(state, 'Red');
 		expect(out.map((p) => p.playerColor)).toEqual(['Blue']);
@@ -452,7 +452,7 @@ describe('colocatedPlayers helper', () => {
 	it('feeds the conditional hasColocated predicate', () => {
 		withSynthClass('SynthColo', [
 			{
-				trigger: 'onTrain',
+				trigger: 'onRest',
 				breakpoints: [
 					{
 						count: 1,
@@ -473,7 +473,7 @@ describe('colocatedPlayers helper', () => {
 			spirits: [spirit(1, 'A', { SynthColo: 1 })]
 		});
 		const blue = makePlayer({ playerColor: 'Blue', navigationDestination: 'Water Region' });
-		applyTrigger(makeState({ Red: red, Blue: blue }), 'Red', 'onTrain', []);
+		applyTrigger(makeState({ Red: red, Blue: blue }), 'Red', 'onRest', []);
 		expect(red.victoryPoints).toBe(4);
 	});
 });
@@ -482,10 +482,11 @@ describe('colocatedPlayers helper', () => {
 
 const HOST: GameActor = { memberId: 'm-host', displayName: 'Host', role: 'host', seatColor: null };
 
-// The Rest action icon id (REWARD_ICON_SEMANTICS). A location's available actions ARE
-// its reward rows: the only way to Rest is to resolve a row whose gain is a Rest token.
+// The retired Train icon id (REWARD_ICON_SEMANTICS), which old rows still carry: it resolves to
+// Rest. A location's available actions ARE its reward rows: the only way to Rest is to resolve a
+// row whose gain is a Rest token.
 const REST_ICON = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
-// Forest Region row 0: a free Train (fires the onTrain trigger).
+// Forest Region row 0: a free Rest (restores Barrier, fires the onRest trigger).
 const FLORAL_PATCH_ROWS: GameLocationRewardRow[] = [{ type: 'gain', gain_icon_ids: [REST_ICON] }];
 
 const SMOKE_CATALOG: PlayCatalog = {
@@ -525,19 +526,12 @@ function startedLocationGame(): PublicGameState {
 		SMOKE_CATALOG
 	);
 	if (!started.ok) throw new Error(started.error.message);
-	// The game starts with a Power choice for each player; take the first one offered.
-	const powerId = started.state.players.Red!.pendingPowerDrafts![0][0];
-	const chose = applyGameCommand(
-		started.state,
-		{ ...HOST, seatColor: 'Red' },
-		{ type: 'chooseNavigationPower', powerId },
-		SMOKE_CATALOG
-	);
-	if (!chose.ok) throw new Error(chose.error.message);
+	// No opening Power choice since 2026-12-05 (Powers are out of the game).
+	expect(started.state.players.Red!.pendingPowerDrafts ?? []).toEqual([]);
 	// Lock RED onto Forest Region (free Rest at row 0) so the later force-advance reveal
 	// stands RED there rather than at a random destination.
 	const locked = applyGameCommand(
-		chose.state,
+		started.state,
 		{ ...HOST, seatColor: 'Red' },
 		{ type: 'lockNavigation', destination: 'Forest Region' },
 		SMOKE_CATALOG
@@ -576,7 +570,7 @@ describe('full-runtime smoke (startGame → rest)', () => {
 			(a) => a !== 'row:0'
 		);
 
-		// Forest Region row 0 is a free Train — resolving it fires the onTrain trigger.
+		// Forest Region row 0 is a free Rest — resolving it fires the onRest trigger.
 		const rested = applyGameCommand(
 			s,
 			{ ...HOST, seatColor: 'Red' },

@@ -6,11 +6,11 @@
  *  1. CORE RULES — a short summary written from the engine and the docs. Numbers the engine
  *     exports (VP target, round cap, dice faces, carry limit, spirit slots, bag cost ranges, PvP VP,
  *     origin thresholds) are read from those constants. The few that are not exported (start Barrier
- *     4/4, four starting spirits, one rune of the player mat's type, a 3-card power draft, summon sizes
+ *     4/4, four starting spirits, one rune of the player mat's type, no Power draft, summon sizes
  *     4/2 and 3/1) are checked against a real game by the "rules brief" tests in `agents.test.ts`,
  *     so an engine change fails the test instead of silently making the brief wrong.
  *  2. CARD TEXT — generated from the catalog and the engine's own card tables: locations and
- *     their actions, monster decks, Navigation Powers, relic tools, origins, every class's
+ *     their actions, monster decks, relic tools, origins, every class's
  *     printed breakpoints, and every spirit. When the catalog or the card tables change, the
  *     brief changes with them; its sha256 is recorded in each transcript header.
  *
@@ -26,24 +26,30 @@ import {
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
 import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
-import { navigationPowerPool } from '../navigationPowers';
+import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, ILLUMINA_DAMAGE_PER_SPIRIT, MYRTLE_START_BARRIER, NOX_ATTACK_VP, NOX_CORRUPT_VP, NOX_START_BARRIER, PETRA_PLACE_NAME, STARTING_BASIC_DICE, TARON_CORRUPT_VP } from '../guardians';
 import { ORIGIN_BOARD_NOTE, ORIGIN_REWARDS, RELIC_TOOLS, RUNE_ONLY_ORIGINS, relicToolText, relicToolVp } from '../effects/relicTools';
 import { monsterDifficulty } from '../runtime';
 import { listedName } from '../classNames';
+import { LOCATION_LABEL } from '../locations';
 import { buildMonsterRewards } from '../monsterRewards';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
 	RUNE_CARRY_LIMIT,
 	MAX_SPIRITS,
+	SPIRIT_WORLD_ONLY,
 	STATUS_LADDER,
 	type PlayCatalog
 } from '../types';
-import { destinationSummaries, interactionsAt } from './labels';
+import { costSummary, destinationSummaries, interactionsAt } from './labels';
+import { monsterFightTradeAt } from '../locationInteractions';
 import {
 	INITIATIVE_DIE_SIDES,
 	MONSTER_HAND_LIMIT,
 	difficulty3Restore,
+	DIFFICULTY_2_ENRAGED_DAMAGE,
+	DIFFICULTY_2_ENRAGED_KILLS,
+	DIFFICULTY_2_ENRAGED_REDUCTION,
 	initiativeHits,
 	restBarrier,
 	SACRIFICE_MAX,
@@ -57,11 +63,19 @@ function abyssSummonAtAbyss(catalog: PlayCatalog): boolean {
 	return interactionsAt(catalog, 'Arcane Abyss').some((i) => i.gains.some((g) => g.type === 'action' && g.action === 'abyssSummon'));
 }
 
-/** Classes whose printed text has a Train effect ("When you Train"), from the catalog. */
-export function trainClasses(catalog: PlayCatalog): string[] {
+/** Classes whose printed text has a Rest effect ("When you Rest"), from the catalog. */
+export function restClasses(catalog: PlayCatalog): string[] {
 	return catalog.classes
-		.filter((k) => /\b(on|when you) train\b/i.test(schemaText(k.effectSchema)))
+		.filter((k) => /\b(on|when you) rest\b/i.test(schemaText(k.effectSchema)))
 		.map((k) => k.name);
+}
+
+/** The Monster Fight trade of the Great Plains ("pay 2 basic runes → fight one monster card from your hand"), when the map has it. */
+function plainsFightText(catalog: PlayCatalog): string {
+	const trade = monsterFightTradeAt(catalog.locations, 'Forest Region');
+	if (!trade) return '';
+	const place = LOCATION_LABEL['Forest Region'];
+	return ` FIGHTING AT THE ${place.toUpperCase()}: its action ${trade.rowIndex + 1} is a trade: pay ${costSummary(trade)} to fight one monster card from your hand right there. It is the same fight (initiative, damage, corruption, rewards, the Difficulty 3 restore, class effects) and uses your battle action the same way, so with 1 battle action you fight at most once a round at either place; it repeats only as far as your battle actions allow (Jungle Girl's extra battle action after a kill allows one more paid fight). The Difficulty 3 damage reduction for Corrupt and Fallen players holds there too. Monster draws, taking the permanent monster, Hero Ironmane's battle action in place of a draw and the Arcane Abyss Summon are only at the Arcane Abyss. A fight at the ${place} is a fight for every "do not fight" condition of that round.`;
 }
 
 function coreRules(catalog: PlayCatalog): string {
@@ -77,47 +91,57 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Otherwise the game ends after round ${MAX_ROUNDS}, or when every player is Fallen${(catalog.monsters ?? []).some((m) => m.permanent) ? '' : ', or when every monster card is defeated'}; then the most VP wins (ties: seat order).`,
 		'',
 		'## A round (6 phases; you act in each, then you finish/yield it)',
-		'1. Navigation: every player SECRETLY locks one destination — one of the four Spirit World regions or the Arcane Abyss — and may commit one held Navigation Power with it. All destinations are revealed together.',
-		`2. Encounter: an Evil (Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. Everyone else passes.`,
-		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).',
+		`1. Navigation: every player SECRETLY locks one destination — one of the three Spirit World locations (${SPIRIT_WORLD_ONLY.map((d) => LOCATION_LABEL[d]).join(', ')}) or the Arcane Abyss. All destinations are revealed together.`,
+		`2. Encounter: an Evil (Corrupt or Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. Everyone else passes.`,
+		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).' + (plainsFightText(catalog) ? ` At the ${LOCATION_LABEL['Forest Region']} you may also pay basic runes to fight a monster card from your hand (see Fighting).` : ''),
 		'4. Benefits: claim Awakening-phase grants (e.g. Cursed Spirit); held relic tools are offered as decision cards.',
 		'5. Awakening: awaken face-down spirits by paying their cost; answer decision cards; place Spirit Augments.',
 		`6. Cleanup: keep at most ${RUNE_CARRY_LIMIT} runes/relics (discard the rest); pay any spirit sacrifice you owe.`,
-		'Decision cards (class abilities, relic tools, Navigation Powers) can appear in any phase; answer them when offered. Several actions per location visit are allowed and often good.',
+		'Decision cards (class abilities, relic tools) can appear in any phase; answer them when offered. Several actions per location visit are allowed and often good.',
 		'',
 		'## Your resources',
 		`- Barrier is your health; Max Barrier is its capacity, at most ${MAX_BARRIER_CAP}. Damage turns Barrier into Broken Barrier.`,
-		`- Rest (a Mountain Region action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier). Nothing else happens and no class effect triggers on it: with full Barrier, Rest changes nothing.`,
-		`- Train (a Forest Region action) fires your active "When you Train" class effects (classes with one: ${trainClasses(catalog).map(listedName).join(', ') || 'none'}) and does nothing else: it restores no Barrier.`,
+		`- Rest (a ${LOCATION_LABEL['Forest Region']} action) restores Barrier by your status (Pure ${restBarrier(0)}, Tainted ${restBarrier(1)}, Corrupt ${restBarrier(2)}, Fallen ${restBarrier(3)}; never above your Max Barrier), then fires your active "When you Rest" class effects (classes with one: ${restClasses(catalog).map(listedName).join(', ') || 'none'}).`,
 		`- Attack dice: at most ${MAX_ATTACK_DICE}; a dice gain at ${MAX_ATTACK_DICE} dice is lost (upgrades still work). An upgrade raises your lowest Basic or Enchanted die one step (Basic → Enchanted → Exalted); it never makes an Arcane die. Faces: ${faces}. Your combat damage is the sum of your rolled dice plus bonuses.`,
 		'- "Any basic rune" costs are paid with one basic rune: any origin rune (e.g. Mountain Rune). Nobody holds a wild rune: a "rune of your choice" is chosen when you gain it, and a cost that names a rune takes that rune only. Relics, Spirit Augments and class runes never pay them. "Any relic" costs take a relic only.',
-		'- Location requirements: a "replace one of your Powers" action needs a Power you hold; a "gain" action works once per round; a "trade" action repeats while you can pay.',
+		'- Location actions: a "gain" action works once per round; a "trade" action repeats while you can pay.',
 		`- INITIATIVE decides who attacks first. Every player has ONE initiative die with ${INITIATIVE_DIE_SIDES} sides. The only way to get more: when Ash Paladin awakens, its owner gains 1 more initiative die for the rest of the game. At the start of every combat each player in it rolls all its initiative dice. How many sides hit depends on your status then: ${STATUS_LADDER.map((name, level) => `${name} ${initiativeHits(level)} of ${INITIATIVE_DIE_SIDES} (${Math.round((100 * initiativeHits(level)) / INITIATIVE_DIE_SIDES)} %)`).join(', ')}. Every die that hits is 1 initiative. In an attack on players the initiative of a side is the sum of its players' initiative: a player with one die has 0 or 1, two players on the same side who both hit have 2, and a player with two dice can have 2 alone. A few effects say "your side has at least 1 initiative": a side with 0 initiative then has 1. An effect that says "gain 1 initiative" (Feral) adds 1 to what the dice gave. The side with MORE initiative attacks first, and a player who is corrupted before attacking does not attack; when both sides have the same initiative (0 and 0 too), both attack at the same time and both hits land. A monster always has 1 initiative, and the same rule holds against it: with 2 or more initiative (two dice that both hit) you attack before the monster, with 1 at the same time, with 0 after it (see Fighting). Runes pay costs (awakening, trades). Relics are special items; relic tools are one-time items.`,
-		'- Start of game: Barrier 4/4, no attack dice, four starting spirits, one rune of your player mat type (a mat with no rune of its type: a card, 1 rune of your choice), and a choice of 1 of 3 Navigation Powers.',
+		`- Start of game: Barrier 4/4, ${STARTING_BASIC_DICE} Basic attack dice, four starting spirits, one rune of your player mat type (a mat with no rune of its type: a card, 1 rune of your choice). There are no Navigation Powers in this game.`,
+		'',
+		'## Guardian abilities (your guardian is your player mat; a guardian not listed has no ability)',
+		`- Embers: at the reveal of the destinations (before any attack or action), Embers gets a card: discard up to ${EMBERS_MAX_RUNES} runes; for each, Embers deals ${EMBERS_DAMAGE_PER_RUNE} more damage in every combat of this round (monsters and players). Runes only, not relics. The card must be answered before any other action that round.`,
+		`- Myrtle: starts with Barrier ${MYRTLE_START_BARRIER}/${MYRTLE_START_BARRIER} (Max Barrier ${MYRTLE_START_BARRIER}) instead of 4/4.`,
+		`- Petra: when Petra is at the ${PETRA_PLACE_NAME} in the Location step and has done no location action there this round, a card lets her take Spirit Augments off her spirits into her hand, as many as she likes (the card comes again after each one). She places an augment from her hand on any of her spirits and chooses its class then, so this is how Petra changes the classes of her augments or moves them to other spirits. If she takes one, she does NO location action at the ${PETRA_PLACE_NAME} that round (no Rest, no trade, no Monster Fight there); if she does a location action first, the card is gone for the round. Petra keeps augments still in her hand from round to round (everyone else loses unplaced augments at the end of the round); they are worth no VP.`,
+		`- Taron: when Taron is at a location with exactly one other player and that player has a MORE CORRUPT status than Taron (further along Pure, Tainted, Corrupt, Fallen; a Pure Taron may fight a Tainted player, a Fallen Taron nobody), Taron may start a combat with them in the Encounter step (an ordinary player combat: both roll initiative and attack). If that player is corrupted in it, Taron gains ${TARON_CORRUPT_VP} VP; Taron gets no other VP for it.`,
+		`- Illumina: while she has as many Sun spirits as Moon spirits on her board (awake or face-down; at least 1 of each), Illumina deals ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage in every combat for each of those spirits (1 Sun and 1 Moon: +2; 2 and 2: +4; unequal numbers: nothing).`,
+		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1) with Barrier ${NOX_START_BARRIER}/${NOX_START_BARRIER} (Max Barrier ${NOX_START_BARRIER}) instead of 4/4. In place of the usual VP for an attack, Nox gains ${NOX_ATTACK_VP} VP for making an attack and ${NOX_CORRUPT_VP} VP for each player corrupted in it. Everything else about status applies to Nox as to any player.`,
 		'',
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
 		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), your Barrier is restored to full, and you must sacrifice spirits of your choice — 1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and ${SACRIFICE_MAX} for every corruption after your ${SACRIFICE_MAX}th: it stops growing there). If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
 		`- Spirit slots: ${MAX_SPIRITS} at every status; a status drop costs only that sacrifice, and you may refill to ${MAX_SPIRITS}.`,
-		`- Only Fallen is Evil. Only Evil players can attack players. An Evil attacker gets ${PVP_VP_ENGAGE} VP for the attack itself and steals ${pvpVpPerCorrupted(catalog)} VP from each player corrupted in it (that player loses it, also below 0). When both sides attack at the same time, both always deal their damage, also a player the other hit corrupts; only a side that attacks first stops the players it corrupts from striking back.`,
+		`- Corrupt and Fallen are Evil; Pure and Tainted are Good. Only Evil players can attack players. An Evil attacker gets ${PVP_VP_ENGAGE} VP for the attack itself and ${pvpVpPerCorrupted(catalog)} more VP for each opposing player corrupted in it (the corrupted player loses no VP; with several Evil attackers each one gets it). When both sides attack at the same time, both always deal their damage, also a player the other hit corrupts; only a side that attacks first stops the players it corrupts from striking back.`,
 		'',
 		'## Monsters (Arcane Abyss)',
 		`- Monster cards are in 3 decks (Difficulty 1, 2 and 3; the Barrier range of each deck is listed under Monster decks). Once per visit you may draw from one deck: you look at its TOP card and either keep it or put it back on top of that deck (the next draw from that deck, yours or another player's, reveals the same card). When you keep it you may also give up one card you hold: that card goes back on top of its own deck at full Barrier, so all damage you did to it is lost. You hold at most ${MONSTER_HAND_LIMIT} monster card and every player can see it (a revealed card you have not kept yet is seen only by you); while you hold one you may still draw, but then you can only swap it for the drawn card or put the drawn card back. A defeated card leaves the game; an empty deck cannot be drawn from.`,
 		...(difficulty3Restore(3) > 0
 			? [`- DIFFICULTY 3 ABILITY: every Difficulty 3 monster restores ${difficulty3Restore(3)} Barrier after a fight it survives (never above its full Barrier). Only the damage beyond ${difficulty3Restore(3)} stays on the card, so a fight that deals ${difficulty3Restore(3)} or less makes no progress, and chipping a Difficulty 3 card down over several fights costs far more hits than its Barrier suggests. Difficulty 1 and 2 cards and the permanent monster have no such ability: all damage stays on them.`]
 			: []),
+		'- DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. The permanent monster and Difficulty 1 cards take full damage from everyone.',
+		`- DIFFICULTY 2 ABILITY: once you have defeated ${DIFFICULTY_2_ENRAGED_KILLS} or more Difficulty 2 monsters, every Difficulty 2 monster you fight deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage to you and takes ${DIFFICULTY_2_ENRAGED_REDUCTION} less damage from you in each fight (your count at the start of the fight; never below 0). Your first ${DIFFICULTY_2_ENRAGED_KILLS} Difficulty 2 kills are at the printed numbers. The permanent monster does not count and has no such ability.`,
 		'- DRAWING ORDER: the monster decks are shared, so the players at the Arcane Abyss draw from them one after the other: the player with the FEWEST Victory Points at the start of the round first (equal points: table order, starting one seat later each round). You wait until every player ahead of you has drawn or has ended their Location turn. Fights are not ordered: you may fight cards you already hold at any time.' + ((catalog.monsters ?? []).some((m) => m.permanent) ? ' Taking the permanent monster needs no turn, but it is one card: while a player holds it, nobody else can take it.' : ''),
-		'- Fighting: choose a card from your hand. A monster has 1 initiative. You roll your initiative dice (one, more with Ash Paladin awakened) and each die that hits is 1 initiative. With MORE initiative than the monster (2 or more) you attack first, and a monster you defeat with that attack does not attack you at all. With the SAME (1) you and the monster attack at the same time: your damage lands even when its hit corrupts you. With NONE the monster attacks first, and if that hit corrupts you, you cannot attack back in this fight. So when a monster\'s hit (after reductions) is at least your current Barrier, your damage only counts when you have at least 1 initiative. Your damage lowers the card\'s Barrier; that damage stays on the card between fights. At Barrier 0 the card is defeated and you claim EVERY reward on it. Each fight uses a battle action: you have 1 each round (Hero Ironmane: 2).',
+		'- Fighting: choose a card from your hand. A monster has 1 initiative. You roll your initiative dice (one, more with Ash Paladin awakened) and each die that hits is 1 initiative. With MORE initiative than the monster (2 or more) you attack first, and a monster you defeat with that attack does not attack you at all. With the SAME (1) you and the monster attack at the same time: your damage lands even when its hit corrupts you. With NONE the monster attacks first, and if that hit corrupts you, you cannot attack back in this fight. So when a monster\'s hit (after reductions) is at least your current Barrier, your damage only counts when you have at least 1 initiative. Your damage lowers the card\'s Barrier; that damage stays on the card between fights. At Barrier 0 the card is defeated and you claim EVERY reward on it. Each fight uses a battle action: you have 1 each round (with Hero Ironmane awake you may take one more in place of your monster draw of the visit).' + plainsFightText(catalog),
 		'',
 		'## Spirits, classes, origins',
-		`- Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. The 4 are 3 spirits + 1 reward hex (a basic rune, restore 2 Barrier, or a Power draft); taking it uses one of the 2 picks. Arcane Abyss Summon: draw 4 from the Abyss bag, summon up to 2. Spirit World spirits enter AWAKE; Arcane (Abyss) spirits enter FACE-DOWN and must be awakened. Only awake spirits give their class abilities.`,
-		`- Bags: Spirit World = cost ${SPIRIT_WORLD_COST_MIN}-${SPIRIT_WORLD_COST_MAX} spirits; Abyss = every cost ${ARCANE_ABYSS_COST_MIN}-${ARCANE_ABYSS_COST_MAX} (Arcane) spirit of every origin, incl. all Sun and Moon. Arcane spirits come only from an Arcane Abyss Summon (or a draw of Forest Queen).${abyssSummonAtAbyss(catalog) ? (' BATTLE ACTIONS: you have 1 battle action each round. Fighting a monster card uses a battle action. The Arcane Abyss has an Arcane Abyss Summon action, and it uses a battle action too: with 1 battle action you either fight or take that action, never both. Hero Ironmane has 1 extra battle action (two fights, or one fight and the action) in a round when its owner uses a Power (plays one with the destination). The monster draw and the battle action count as location interactions: an effect that lets you do location interactions one more time (the Nomad ability, an active Power Tidal Tempo) also gives you 1 more monster draw in that visit and 1 more battle action that round. The Power Abyssal Execution uses a battle action. Drawing and keeping monster cards uses none. Monster rewards shown as "Abyss Summon" give further summons and use no battle action.') : ' An Arcane Abyss Summon is ONLY a monster reward (shown on the card as "Abyss Summon"): the Arcane Abyss itself has no summon action.'}`,
+		`- Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. The 4 are 3 spirits + 1 reward hex (a basic rune or restore 2 Barrier); taking it uses one of the 2 picks. Arcane Abyss Summon: draw 4 from the Abyss bag, summon up to 2. Spirit World spirits enter AWAKE; Arcane (Abyss) spirits enter FACE-DOWN and must be awakened. Only awake spirits give their class abilities.`,
+		`- Bags: Spirit World = cost ${SPIRIT_WORLD_COST_MIN}-${SPIRIT_WORLD_COST_MAX} spirits; Abyss = every cost ${ARCANE_ABYSS_COST_MIN}-${ARCANE_ABYSS_COST_MAX} (Arcane) spirit of every origin, incl. all Sun and Moon. Arcane spirits come only from an Arcane Abyss Summon (or a draw of Forest Queen).${abyssSummonAtAbyss(catalog) ? (' BATTLE ACTIONS: you have 1 battle action each round. Fighting a monster card uses a battle action. The Arcane Abyss has an Arcane Abyss Summon action, and it uses a battle action too: with 1 battle action you either fight or take that action, never both. Star Traveler\'s second use of each location interaction does not work at the Arcane Abyss: it gives no extra monster draw, no extra battle action and no second Arcane Abyss Summon (and no battle action anywhere else). Drawing and keeping monster cards uses none. Monster rewards shown as "Abyss Summon" give further summons and use no battle action.') : ' An Arcane Abyss Summon is ONLY a monster reward (shown on the card as "Abyss Summon"): the Arcane Abyss itself has no summon action.'}`,
 		'- Class abilities trigger at breakpoints of your count of that class among awake spirits plus placed Spirit Augments (texts below).',
+		`- Origin names (Forest Region, Water Region, Fire Region, Mountain Region, Sun, Moon) name spirit origins and their runes and relics, never places: the only places you can go to are the four locations under "Locations and their actions" (the ${LOCATION_LABEL['Fire Region']} location is not the Forest Region origin).`,
 		`- Origins count every spirit you hold of that origin, awake or not. When you Cultivate, for each origin: ${Object.values(ORIGIN_REWARDS)[0].runeAt}+ spirits → 1 rune of that origin; ${Object.values(ORIGIN_REWARDS)[0].relicAt}+ spirits → you choose one reward on a card: that rune, or that origin's relic instead (the relic once per game; an unanswered card takes the relic) (${Object.entries(
 			ORIGIN_REWARDS
 		)
 			.map(([origin, r]) => `${origin}: ${RELIC_TOOLS[r.relicId]?.name ?? 'relic'}`)
 			.join(', ')}). ${Object.keys(RUNE_ONLY_ORIGINS).join(' and ')} have a rune and no relic: ${Object.values(RUNE_ONLY_ORIGINS)[0].runeAt}+ spirits → 1 rune of that origin (a Sun Rune or Moon Rune is a basic rune: it pays any "Any Rune" cost; it is never a choice of an "Any basic rune" gain). Other origins give nothing. Cultivate also fires On Cultivate class effects and does nothing else: it never adds spirits; only summoning raises an origin count.`,
-		'- A Spirit Augment adds one class trait to a spirit (you choose the class when you place it; 1 augment per spirit). Augments not placed by the end of the round are lost.',
+		'- A Spirit Augment adds one class trait to a spirit (you choose the class when you place it; 1 augment per spirit). Augments not placed by the end of the round are lost (except the reserve of Petra).',
 		`- Full board: when all ${MAX_SPIRITS} of your slots hold spirits, a summon may replace one of your spirits (your choice). The replaced spirit is discarded: it goes back to its bag, its augment is lost and its discard effects fire.`,
 		''
 	].join('\n');
@@ -169,15 +193,9 @@ function cardText(catalog: PlayCatalog): string {
 			0
 		);
 		lines.push(
-			`- Permanent monster "${permanent.name}": Barrier ${permanent.barrier}, damage ${permanent.damage}, ${rewards.length > 1 ? `each kill gives ONE of these, your choice: ${rewards.map((o) => o.label).join(' OR ')}` : `${vp} VP per kill plus its other rewards`}. It is in no deck and it is ONE card: instead of drawing from a deck you may take it into your hand when no player holds it and your hand is empty (that is your draw of the visit), then fight it like any card. While a player holds it, nobody else can take it; it is available again when that player defeats it (or gives it up for a drawn card). Because it always comes back, empty decks do not end the game.`
+			`- Permanent monster "${permanent.name}": Barrier ${permanent.barrier}, damage ${permanent.damage}, ${rewards.length > 1 ? `each kill gives ONE of these, your choice: ${rewards.map((o) => o.label).join(' OR ')}` : `${vp} VP per kill plus its other rewards`}. It is in no deck. There is ONE such card, and TWO in a game of four players: instead of drawing from a deck you may take one into your hand when one is free and your hand is empty (that is your draw of the visit), then fight it like any card. A player holds at most one. While every such card is in a hand, nobody else can take one; a card is available again when its holder defeats it (or gives it up for a drawn card). Because it always comes back, empty decks do not end the game.`
 		);
 	}
-
-	lines.push(
-		'',
-		'## Navigation Powers (hold several; commit at most one with your destination; it is used up at the reveal)'
-	);
-	for (const power of navigationPowerPool(catalog)) lines.push(`- ${power.name}: ${power.text}`);
 
 	lines.push(
 		'',

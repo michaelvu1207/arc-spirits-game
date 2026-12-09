@@ -164,7 +164,7 @@
     "position": 27,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains VP during Awakening, but must be discarded while Evil.",
+    "description": "Gains 1 VP each Awakening phase. Discarded when you are not Good (Corrupt or Fallen).",
     "footer": "",
     "created_at": "2026-04-05T05:23:47.454857+00:00",
     "updated_at": "2026-10-16T04:45:15.854274+00:00",
@@ -177,7 +177,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are Pure, gain 1 VP. If you are Evil, you must discard me."
+            "description": "Each [Awakening] phase, gain 1 VP. If you are not Good, discard me."
           }
         ]
       }
@@ -292,7 +292,7 @@
     "position": 3,
     "icon_emoji": "🛡️",
     "color": "#059669",
-    "description": "Gains Basic Attack dice when you Train. Higher trait counts grant more dice and a Spirit Augment.",
+    "description": "Gains Basic Attack dice when you Rest. Higher trait counts grant more dice and a Spirit Augment.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:12.482348+00:00",
@@ -314,7 +314,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Train, gain 1 Basic Attack Dice."
+            "description": "When you Rest, gain 1 Basic Attack Dice."
           }
         ]
       },
@@ -324,7 +324,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Train, gain 2 Basic Attack Dice."
+            "description": "When you Rest, gain 2 Basic Attack Dice."
           }
         ]
       },
@@ -334,7 +334,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Train, gain 3 Basic Attack Dice."
+            "description": "When you Rest, gain 3 Basic Attack Dice."
           }
         ]
       },
@@ -343,7 +343,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Train, gain 5 Basic Attack Dice and 1 of any Spirit Augment."
+            "description": "When you Rest, gain 5 Basic Attack Dice and 1 of any Spirit Augment."
           }
         ]
       }
@@ -434,7 +434,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade your weakest attack dice 5 times if you have a relic (any relic); 4 times if you have none."
+            "description": "When you Cultivate, upgrade your weakest attack dice 5 times."
           }
         ]
       }
@@ -463,7 +463,7 @@
     "position": 22,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Can perform each location interaction up to twice.",
+    "description": "Can perform each location interaction up to twice, except at the Arcane Abyss.",
     "footer": "",
     "created_at": "2026-03-21T19:58:06.568472+00:00",
     "updated_at": "2026-10-16T04:45:15.352887+00:00",
@@ -476,7 +476,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Location] phase, you may do each location interaction up to two times."
+            "description": "In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss."
           }
         ]
       }
@@ -903,7 +903,7 @@
     "position": 26,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Can turn a Spirit Augment into an Arcane Attack Dice when you Cultivate, once a round.",
+    "description": "Can turn 2 Spirit Augments into an Arcane Attack Dice when you Cultivate, once a round.",
     "footer": "",
     "created_at": "2026-04-05T02:12:52.192563+00:00",
     "updated_at": "2026-10-16T04:45:15.631165+00:00",
@@ -916,7 +916,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, you may convert 1 of your Spirit Augments into 1 Arcane Attack Dice (once a round)."
+            "description": "When you Cultivate, you may convert 2 of your Spirit Augments into 1 Arcane Attack Dice (once a round)."
           }
         ]
       }
@@ -949,7 +949,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment does not cause this ability again."
+            "description": "When you gain a Spirit Augment, you may gain 1 more of your choice."
           }
         ]
       }
@@ -1065,7 +1065,7 @@
     "position": 41,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Has 1 extra battle action in a round when you use a Power.",
+    "description": "Can take a battle action in place of your monster draw at the Arcane Abyss.",
     "footer": "",
     "created_at": "2026-05-02T04:35:18.613747+00:00",
     "updated_at": "2026-10-16T04:45:17.184471+00:00",
@@ -1076,7 +1076,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you use a Power in the [Navigation] phase, you have 1 extra battle action this round."
+            "description": "At the Arcane Abyss, instead of drawing a monster card, you may take a battle action."
           }
         ]
       }
@@ -1095,7 +1095,7 @@
     "position": 1,
     "icon_emoji": "🛡️",
     "color": "#88a1d3",
-    "description": "Restores Barrier when you Train at 10 Max Barrier, and when discarded.",
+    "description": "Restores Barrier when you Rest at 10 Max Barrier, and when discarded.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:12.238861+00:00",
@@ -1107,7 +1107,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Train, if you have 10 Max Barrier, you may restore 3 Barrier. When discarded, restore 2 Barrier."
+            "description": "When you Rest, if you have 10 Max Barrier, you may restore 3 Barrier. When discarded, restore 2 Barrier."
           }
         ]
       }
@@ -1251,7 +1251,7 @@
     "position": 20,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Deals 2 more damage in a round when you use a Power.",
+    "description": "Deals 2 more damage in combat while you have at least 1 initiative.",
     "footer": "",
     "created_at": "2026-03-20T00:48:28.111082+00:00",
     "updated_at": "2026-10-16T04:45:15.246926+00:00",
@@ -1262,7 +1262,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you use a Power in the [Navigation] phase, deal 2 more damage this round."
+            "description": "In [Combat], if you have at least 1 initiative, deal 2 more damage."
           }
         ]
       }
@@ -1281,7 +1281,7 @@
     "position": 29,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains a Power when you defeat a monster.",
+    "description": "Deals 1 more damage for every other Hero.",
     "footer": "",
     "created_at": "2026-04-13T03:40:09.536802+00:00",
     "updated_at": "2026-10-16T04:45:16.140739+00:00",
@@ -1294,7 +1294,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "After you defeat a monster, gain 1 random Power."
+            "description": "In [Combat], deal 1 more damage for every other Hero."
           }
         ]
       }
@@ -1366,7 +1366,7 @@
     "position": 37,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains 5 damage in a turn when you use a Power, and gains a Power when your side defeats the other side.",
+    "description": "Deals 5 more damage in combat while you have at least 1 initiative.",
     "footer": "",
     "created_at": "2026-04-22T18:02:02.553787+00:00",
     "updated_at": "2026-10-16T04:45:16.940438+00:00",
@@ -1380,7 +1380,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you use a Power, gain 5 damage this turn. When you defeat a side, gain 1 random Power."
+            "description": "In [Combat], if you have at least 1 initiative, deal 5 more damage."
           }
         ]
       }

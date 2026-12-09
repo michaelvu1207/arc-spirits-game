@@ -436,15 +436,18 @@ describe('decision points the bots skip reach the agent', () => {
 	const kinds = (state: PublicGameState, seat: SeatColor) =>
 		agentLegalCommands(state, seat, catalog).commands;
 
-	it('the opening Navigation Power draft offers all three cards', () => {
+	it('a new game opens with no Navigation Power draft (Powers are out of the game)', () => {
 		const state = newGame(2, 41);
 		const offered = kinds(state, 'Red');
-		expect(offered.filter((c) => c.type === 'chooseNavigationPower')).toHaveLength(3);
-		expect(request(state, 'Red').kind).toBe('power-draft');
+		expect(offered.filter((c) => c.type === 'chooseNavigationPower')).toEqual([]);
+		expect(offered.some((c) => c.type === 'lockNavigation' && !!c.navigationPowerId)).toBe(false);
+		expect(request(state, 'Red').kind).not.toBe('power-draft');
 	});
 
 	it('a held power can be committed with the destination', () => {
-		let state = draftPowers(newGame(2, 42));
+		// No game deals a Power any more; the dormant Power code is tested with one put in the hand.
+		let state = newGame(2, 42);
+		state.players.Red!.powerInventory = ['thorn-ward'];
 		const held = state.players.Red!.powerInventory![0];
 		const offered = kinds(state, 'Red').filter((c) => c.type === 'lockNavigation');
 		expect(offered.some((c) => c.type === 'lockNavigation' && c.navigationPowerId === held)).toBe(
@@ -460,6 +463,9 @@ describe('decision points the bots skip reach the agent', () => {
 
 	it('Abyss monster cards: choose the deck, then keep the one revealed card or put it back', () => {
 		let state = goTo(draftPowers(newGame(2, 43)), { Red: 'Arcane Abyss', Blue: 'Forest Region' });
+		// An open Embers reveal card would be the only thing offered: answer it "No" first.
+		const embers = kinds(state, 'Red').find((c) => c.type === 'resolveDecision' && c.optionId === 'no');
+		if (state.players.Red!.selectedGuardian === 'Embers' && embers) state = apply(state, 'Red', embers);
 		const draws = kinds(state, 'Red').filter((c) => c.type === 'drawMonsterCards');
 		expect(draws.length).toBeGreaterThan(0);
 		state = apply(state, 'Red', draws[0]);
@@ -475,8 +481,8 @@ describe('decision points the bots skip reach the agent', () => {
 
 	it('a Location-phase decision card (Wolf Rider, from a Rest) is answerable in the Location phase', () => {
 		let state = goTo(draftPowers(newGame(2, 44)), {
-			Red: 'Mountain Region',
-			Blue: 'Forest Region'
+			Red: 'Forest Region',
+			Blue: 'Water Region'
 		});
 		expect(state.phase).toBe('location');
 		state.players.Red!.spirits.push({
@@ -488,7 +494,7 @@ describe('decision points the bots skip reach the agent', () => {
 			origins: {},
 			isFaceDown: false
 		});
-		// Arriving at the Mountain Region gives no card (until 3 December 2026 it did).
+		// Arriving at the Forest Region gives no card; the Rest there does.
 		expect(state.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
 		state = apply(state, 'Red', { type: 'debugGrant', grant: { kind: 'attackDice', tier: 'basic', amount: 2 } });
 		state = apply(state, 'Red', { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] }); // Rest
@@ -500,15 +506,17 @@ describe('decision points the bots skip reach the agent', () => {
 		]);
 		expect(req.kind).toBe('decision-card');
 		const after = apply(state, 'Red', cards[1].command);
-		expect(after.players.Red!.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted']);
+		// The starting Basic die and the two granted ones.
+		expect(after.players.Red!.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted', 'enchanted']);
 		expect(after.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
 	});
 
 	it('the Sentinel dice picker offers each distinct dice choice', () => {
 		let state = draftPowers(newGame(2, 45));
+		// With the starting Basic die: two Basic dice in all.
 		state = apply(state, 'Red', {
 			type: 'debugGrant',
-			grant: { kind: 'attackDice', tier: 'basic', amount: 2 }
+			grant: { kind: 'attackDice', tier: 'basic', amount: 1 }
 		});
 		state = apply(state, 'Red', {
 			type: 'debugGrant',
@@ -583,8 +591,10 @@ describe('rules brief', () => {
 		const state = newGame(2, 51);
 		const red = state.players.Red!;
 		expect(brief).toContain(`Barrier ${red.barrier}/${red.maxBarrier}`);
+		expect(red.selectedGuardian).not.toBe('Myrtle');
 		expect(red.barrier).toBe(4);
-		expect(red.attackDice).toHaveLength(0);
+		expect(brief).toContain('1 Basic attack dice');
+		expect(red.attackDice.map((d) => d.tier)).toEqual(['basic']);
 		expect(red.spirits).toHaveLength(4);
 		// The starting rune is the mat's own (2 December 2026). Red's mat (Human Avatar) has no rune of
 		// its type, so Red holds no rune and one "rune of your choice" card (Fire/Forest/Mountain/Water).
@@ -592,9 +602,12 @@ describe('rules brief', () => {
 		expect(red.pendingDecisions.map((d) => [d.kind, d.options.length])).toEqual([['runeOfChoice', 4]]);
 		// …and the brief must say so: it may not promise a wild Any Rune nobody holds.
 		expect(brief).not.toContain('one Any Rune');
-		expect(red.pendingPowerDrafts?.[0]).toHaveLength(3);
+		// No Navigation Powers (2026-12-05): no opening draft, and the brief lists none.
+		expect(red.pendingPowerDrafts ?? []).toEqual([]);
+		expect(red.powerInventory ?? []).toEqual([]);
+		expect(brief).toContain('There are no Navigation Powers in this game.');
 		for (const power of ['Thorn Ward', 'Battle Fury', 'Mountain’s Wealth'])
-			expect(brief).toContain(power);
+			expect(brief).not.toContain(power);
 		for (const spirit of catalog.spirits) expect(brief).toContain(spirit.name);
 	});
 

@@ -35,6 +35,8 @@ import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effec
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
+import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
+import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
@@ -42,6 +44,7 @@ import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
 import { TRADER_KIND } from './effects/classes/trader';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
 import { advanceMonsterIfDefeated } from './combat';
+import { discardAurelionIfNotGood } from './effects/corruption';
 import {
 	resolveNavigationPowerReveal,
 	resolveNavigationPowerChoice
@@ -78,7 +81,16 @@ export function seatHasResolutionWork(state: PublicGameState, seat: SeatColor): 
 	// resolution step (advancing would abandon/forfeit it).
 	if (player.pendingDraw || player.pendingReward) return true;
 	if ((player.pendingDrawQueue?.length ?? 0) > 0) return true;
-	if ((player.unplacedAugments?.length ?? 0) > 0) return true;
+	// Petra's reserve may stay unplaced: it holds her seat only in the Awakening step, and only
+	// while one of its augments has a spirit to go on.
+	if ((player.unplacedAugments?.length ?? 0) > 0) {
+		if (!isGuardian(player, PETRA)) return true;
+		if (
+			state.phase === 'awakening' &&
+			player.unplacedAugments!.some((a) => augmentPlacementEligibility(player, a).eligibleSpiritSlots.length > 0)
+		)
+			return true;
+	}
 	switch (state.phase) {
 		case 'benefits':
 			// The round's class grants must be claimed before Benefits can pass.
@@ -144,6 +156,8 @@ function beginNavigation(state: PublicGameState): void {
 		state.navigation[seat] = { locked: false };
 		const player = state.players[seat];
 		if (player) {
+			player.embersDamageThisRound = 0;
+			lapseEmbersCard(player);
 			player.pendingDestination = null;
 			player.pendingNavigationPower = null;
 			player.navigationPower = null;
@@ -229,11 +243,14 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 		applyTrigger(state, seat, 'onNavigate', [], { catalog });
 	}
 
+	// Embers (guardian): at the reveal, may discard runes for more damage this round.
+	for (const seat of state.activeSeats) offerEmbersBurn(state, seat);
+
 	resolveNavigationPowerReveal(state, catalog!);
 	enterEncounter(state, catalog);
 }
 
-/** Evil seats that share a location with a Good seat (potential PvP), in the four regions and
+/** Evil seats that share a location with a Good seat (potential PvP), in the three regions and
  *  the Arcane Abyss (`pvpAllowedAt`). */
 export function encounterAggressors(
 	state: PublicGameState,
@@ -249,6 +266,8 @@ export function encounterAggressors(
 			for (const s of evil) actors.add(s);
 		}
 	}
+	// Taron (guardian), alone with a single Evil player, may start a combat with them.
+	for (const seat of state.activeSeats) if (taronDuelTarget(state, seat)) actors.add(seat);
 	return actors;
 }
 
@@ -271,9 +290,13 @@ export function enterEncounter(state: PublicGameState, catalog?: PlayCatalog): v
 		enterLocation(state, catalog);
 		return;
 	}
+	// An Embers player at a location where an attack may come answers the reveal card first.
+	const contested = new Set([...aggressors].map((s) => state.players[s]?.navigationDestination));
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
-		if (player) player.phaseReady = !aggressors.has(seat);
+		if (!player) continue;
+		const mustAnswer = !!embersCard(player) && contested.has(player.navigationDestination);
+		player.phaseReady = !aggressors.has(seat) && !mustAnswer;
 	}
 }
 
@@ -295,6 +318,8 @@ export function enterLocation(state: PublicGameState, catalog?: PlayCatalog): vo
 		if (!state.players[seat]?.navigationDestination) continue;
 		applyTrigger(state, seat, 'locationPhase', [], { catalog });
 	}
+	// Petra (guardian): may take Spirit Augments off her spirits into her reserve.
+	for (const seat of state.activeSeats) offerPetraTake(state, seat);
 }
 
 /**
@@ -380,6 +405,11 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
 		// Always start from a clean slate so a stale claim (e.g. a prior round the host
 		// force-advanced before it was claimed) can never linger and block this step.
 		player.pendingAwakenReward = null;
+		// Aurelion: "If you are not Good, discard me." Before the point is counted.
+		const aurelionLog: string[] = [];
+		if (discardAurelionIfNotGood(player, aurelionLog) > 0) {
+			player.lastAction = { key: 'awakening', label: 'Benefits', log: [...(player.lastAction?.key === 'awakening' ? (player.lastAction.log ?? []) : []), ...aurelionLog] };
+		}
 		const grants = collectBenefitGrants(player);
 		if (grants.length > 0) {
 			player.pendingAwakenReward = { grants };
@@ -404,7 +434,6 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
  */
 function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 	const counts = awakenedClassCounts(player);
-	const evil = isEvilAlignment(player.statusLevel);
 	const grants: AwakenGrant[] = [];
 
 	// Cursed Spirit — one line per corruption stage entered this round, each ×N.
@@ -417,18 +446,11 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 		if (player.becameFallenThisRound)
 			grants.push({ kind: 'fallenChoice', amount: cursed, source: 'Cursed Spirit' });
 	}
-	// King — "In the Awakening Phase, if you are Pure, gain 1 VP. If you are Evil, you must discard
-	// this spirit." (balance test, 2026-11-19): the point is paid only to a Pure player; a Tainted
-	// or Corrupt King holder gets nothing, an Evil one is offered the claim (it discards the King;
-	// the self-discard is applied on claim).
-	const kingPays = player.statusLevel === 0 || evil;
-	if ((counts['Aurelion'] ?? 0) >= 1 && kingPays) {
-		grants.push({
-			kind: 'vp',
-			amount: 1,
-			source: 'Aurelion',
-			...(evil ? { note: 'You are Evil — claiming also discards Aurelion.' } : {})
-		});
+	// Aurelion — "Each Awakening phase, gain 1 VP. If you are not Good, discard me." (Michael,
+	// 2026-12-06.) A Corrupt or Fallen holder has lost it before this point (enterBenefits and
+	// effects/corruption.ts), so the point goes to Good holders only.
+	if ((counts['Aurelion'] ?? 0) >= 1 && !isEvilAlignment(player.statusLevel ?? 0)) {
+		grants.push({ kind: 'vp', amount: 1, source: 'Aurelion' });
 	}
 	// (Corruptor's old "+1 Arcane die after a corruption" claim is not in the November 2026
 	// text; its effects live in effects/classes/theCorruptor.ts.)
@@ -616,12 +638,15 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 		p.vpHistory = [...(p.vpHistory ?? []), p.victoryPoints];
 		// Spirit Augments are a place-this-round benefit; any still unplaced at the round
 		// boundary are forfeited so the placement prompt never carries into the next round.
-		p.unplacedAugments = [];
+		// Petra keeps up to 4 of them: her reserve.
+		p.unplacedAugments = augmentsKeptAtRoundEnd(p);
 	}
 
 	const winner = findWinner(state, catalog);
 	if (winner) {
-		state.winnerSeat = winner;
+		// Petra's reserve is counted when the game ends, so it can change who is ahead.
+		applyGuardianFinalScoring(state);
+		state.winnerSeat = highestVpSeat(state) ?? winner;
 		state.status = 'finished';
 		return;
 	}
@@ -631,6 +656,7 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	// player with the most Victory Points wins (ties → seat order).
 	if (state.spiritWorldSaved) {
 		applyFinalScoring(state, catalog);
+		applyGuardianFinalScoring(state);
 		state.winnerSeat = highestVpSeat(state);
 		state.status = 'finished';
 		return;
@@ -639,6 +665,7 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	// End condition: once every player has Fallen (the deepest corruption), the game
 	// ends — the player with the most Victory Points wins (ties broken by seat order).
 	if (allPlayersFallen(state)) {
+		applyGuardianFinalScoring(state);
 		state.winnerSeat = highestVpSeat(state);
 		state.status = 'finished';
 		return;
@@ -651,6 +678,7 @@ export function tryAdvanceFromCleanup(state: PublicGameState, catalog?: PlayCata
 	// and the vpHistory snapshot above have landed) before the winner is read. `>=` is defensive.
 	if (state.round >= MAX_ROUNDS) {
 		applyFinalScoring(state, catalog);
+		applyGuardianFinalScoring(state);
 		state.winnerSeat = highestVpSeat(state);
 		state.status = 'finished';
 		return;

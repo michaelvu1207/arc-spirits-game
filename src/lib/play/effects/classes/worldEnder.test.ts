@@ -71,8 +71,8 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat: { dealt: 5, overkill: 0, killed } });
 		return (p.powerInventory ?? []).length;
 	};
-	it('Hero Captain: a random Power after a kill, none after a fight that does not kill', () => {
-		expect(kill(true)).toBe(1);
+	it('Hero Captain: no Power after a kill (since 2026-12-05; see captain.test.ts)', () => {
+		expect(kill(true)).toBe(0);
 		expect(kill(false)).toBe(0);
 	});
 	it('Hero Captain: no augment on Cultivate', () => {
@@ -81,17 +81,20 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.unplacedAugments ?? []).toHaveLength(0);
 	});
-	it('Hero Nyra: converts a placed Spirit Augment into 1 Arcane Attack Dice', () => {
+	it('Hero Nyra: converts two placed Spirit Augments into 1 Arcane Attack Dice', () => {
 		const p = makePlayer({
 			spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })],
-			spiritAugmentAttachments: [{ runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter', classId: 'c-fighter' }]
+			spiritAugmentAttachments: [
+				{ runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter', classId: 'c-fighter' },
+				{ runeId: 'aug-mage', spiritId: 's2', spiritSlotIndex: 2, className: 'Aureate Mage', classId: 'c-mage' }
+			]
 		});
 		const state = makeState(p);
 		applyTrigger(state, 'Red', 'onCultivate', []);
 		const card = p.pendingDecisions.find((d) => d.kind === 'alchemistAugment')!;
-		expect(card.options.map((o) => o.id)).toEqual(['aug:2:aug-fighter', 'no']);
+		expect(card.options.map((o) => o.id)).toEqual(['aug:2:aug-fighter|2:aug-mage', 'no']);
 		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onCultivate', log: [], traitCount: 0 });
-		DECISION_RESOLVERS.alchemistAugment(ctx, 'aug:2:aug-fighter');
+		DECISION_RESOLVERS.alchemistAugment(ctx, 'aug:2:aug-fighter|2:aug-mage');
 		expect(p.spiritAugmentAttachments).toEqual([]);
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
 	});
@@ -103,11 +106,11 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.pendingDecisions).toEqual([]);
 	});
-	it('Hero Mintyheart: the Train card gives no point', () => {
+	it('Hero Mintyheart: the Rest card gives no point', () => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Hero Mintyheart': 1 })], maxBarrier: 10, barrier: 5, brokenBarrier: 5 });
 		const state = makeState(p);
-		applyTrigger(state, 'Red', 'onTrain', []);
-		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onTrain', log: [], traitCount: 0 });
+		applyTrigger(state, 'Red', 'onRest', []);
+		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onRest', log: [], traitCount: 0 });
 		DECISION_RESOLVERS.healerRestore(ctx, 'yes');
 		expect([p.victoryPoints, p.barrier]).toEqual([0, 8]);
 	});

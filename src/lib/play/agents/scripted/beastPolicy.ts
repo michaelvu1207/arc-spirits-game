@@ -18,9 +18,10 @@ import { awakenedClassCounts, cultivateRuneMultiplier } from '../../effects/appl
 import { selectBreakpoint, type EffectBreakpoint } from '../../effects/registry';
 import { DICE_TIER_FACES, expectedAttack } from '../../combat';
 import { SPIRIT_WORLD_BAG } from '../../bags';
+import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { restBarrier, VP_TO_WIN } from '../../rules';
-import { summonDrawSizes } from '../../runtime';
+import { difficulty3DamageReduction, restBarrier, VP_TO_WIN } from '../../rules';
+import { monsterCardFromCatalog, summonDrawSizes } from '../../runtime';
 import { SPIRIT_WORLD_REWARD_IDS } from '../../spiritWorldRewards';
 import {
 	MAX_SPIRITS,
@@ -42,6 +43,7 @@ import {
 	applySummon,
 	buyAugments,
 	cloneState,
+	damageTo,
 	drawOutcomes,
 	valueAfterRound,
 	type FightMods,
@@ -231,13 +233,17 @@ function rewardsOf(card: Pick<MonsterState, 'rewardTrack' | 'permanent'>): CardR
 }
 
 function planCard(
-	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty'>,
+	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty' | 'statusDamageReduction'>,
 	reduction: number,
 	params: BeastParams,
+	/** The player: a Difficulty 3 card takes less damage from a Corrupt or Fallen player. */
+	fighter: { me: { statusLevel?: number } },
 	handIndex = -1
 ): PlanCard {
 	const rewards = rewardsOf(card);
+	const statusReduction = difficulty3DamageReduction(fighter.me.statusLevel, card);
 	return {
+		...(statusReduction > 0 ? { statusReduction } : {}),
 		hp: Math.max(0, card.hp),
 		maxHp: card.maxHp,
 		hit: Math.max(0, card.damage - reduction),
@@ -374,6 +380,7 @@ export function beastSituation(
 	params: BeastParams = DEFAULT_BEAST_PARAMS
 ): BeastSituation {
 	const me = view.players[seat] as Me;
+	const fighter = { me };
 	const faces = DICE_TIER_FACES;
 	const mean = Object.fromEntries(
 		(Object.keys(faces) as DiceTier[]).map((t) => [
@@ -398,10 +405,12 @@ export function beastSituation(
 				maxHp: m.barrier,
 				damage: m.damage,
 				rewardTrack: m.rewardTrack,
-				difficulty: m.stage as 1 | 2 | 3
+				difficulty: m.stage as 1 | 2 | 3,
+				statusDamageReduction: monsterCardFromCatalog(m, catalog).statusDamageReduction
 			},
 			reduction,
-			params
+			params,
+			fighter
 		);
 		const same = deckTypes[m.stage].find(
 			(t) =>
@@ -436,7 +445,7 @@ export function beastSituation(
 		overkillAt: overkill.at,
 		deckTypes,
 		lurker: view.permanentMonster && !view.permanentMonsterHeldBy
-			? planCard({ ...view.permanentMonster, hp: view.permanentMonster.maxHp }, reduction, params)
+			? planCard({ ...view.permanentMonster, hp: view.permanentMonster.maxHp }, reduction, params, fighter)
 			: null,
 		summonBeast: summonBeast(view, catalog, sizes.draw - 1, sizes.pick),
 		hexRune:
@@ -484,7 +493,7 @@ export function beastSituation(
 		free: 0,
 		plain: 0,
 		runesPerCultivate: 0,
-		hand: (me.monsterHand ?? []).map((c, i) => planCard(c, reduction, params, i)),
+		hand: (me.monsterHand ?? []).map((c, i) => planCard(c, reduction, params, fighter, i)),
 		pools
 	};
 	const flat = blank.flat;
@@ -675,9 +684,11 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 			break;
 		}
 		case 'Forest Region': {
-			// Train: the Beast plan has no Fighter dice, so a Train adds nothing to its board.
+			// Rest: restores Barrier by status. Its class benefits (Fighter dice) add nothing to the
+			// Beast plan's board. (Train and Rest merged here on 2026-12-05.)
 			if (power === 'forest-bounty-2' && s.spirits.some((sp) => !sp.faceDown))
 				st.flat += POWER.bountyAugments * r.beastDamage;
+			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
@@ -692,19 +703,6 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 		}
 		case 'Fire Region': {
 			applyCultivate(st, r);
-			value = after(s, st, r, depth);
-			break;
-		}
-		case 'Mountain Region': {
-			if (power === 'mountain-bastion-2') {
-				const over = Math.max(0, st.maxBarrier + POWER.bastionMaxBarrier - r.maxBarrierCap);
-				st.maxBarrier = Math.min(r.maxBarrierCap, st.maxBarrier + POWER.bastionMaxBarrier);
-				st.barrier = st.maxBarrier;
-				st.vp += over;
-			}
-			if (power === 'mountains-wealth') st.runes += POWER.wealthRunes;
-			// Rest: restores Barrier by status.
-			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
@@ -779,7 +777,7 @@ function scoreAction(
 			const value = destinationValue(s, c.destination, c.navigationPowerId ?? null);
 			return {
 				score: value,
-				why: `go to ${c.destination}${c.navigationPowerId ? ` with ${c.navigationPowerId}` : ''} (plan ${value.toFixed(2)}, ${s.left} rounds)`
+				why: `go to ${locationLabel(c.destination)}${c.navigationPowerId ? ` with ${c.navigationPowerId}` : ''} (plan ${value.toFixed(2)}, ${s.left} rounds)`
 			};
 		}
 		case 'unlockNavigation':
@@ -827,7 +825,7 @@ function scoreAction(
 			if (!card) return { score: 1, why: 'keep' };
 			const worth = (m: MonsterState) => {
 				const st = cloneState(s.state);
-				applyAbyss(st, s.rules, planCard(m, 0, s.params), currentMods(s));
+				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me }), currentMods(s));
 				return after(s, st);
 			};
 			const v = worth(card);
@@ -942,7 +940,8 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 	);
 	const flat = Math.round(s.state.flat) + (mods.extraDamage ?? 0);
 	let pKill = 0;
-	for (let roll = 0; roll < pmf.length; roll++) if (roll + flat >= plan.hp) pKill += pmf[roll];
+	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player (plan.statusReduction).
+	for (let roll = 0; roll < pmf.length; roll++) if (damageTo(plan, roll + flat) >= plan.hp) pKill += pmf[roll];
 	if (!(s.me.barrier > hit) && !(mods.strikeFirst && pKill >= 1))
 		return { score: -100, why: `${card.name} would corrupt` };
 	const n = cloneState(s.state);
@@ -958,10 +957,8 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 }
 
 function scoreLocationRow(s: BeastSituation, label: string): { score: number; why: string } | null {
-	if (/Rest\b/.test(label))
-		return s.me.barrier < s.me.maxBarrier ? { score: 50, why: 'rest' } : null;
-	// Train is free; it pays only with 2+ Fighters (dice), and never hurts.
-	if (/Train\b/.test(label)) return { score: 50, why: 'train' };
+	// Rest is free: it restores Barrier and fires the class benefits (Fighter dice), never hurts.
+	if (/Rest\b/.test(label)) return { score: 50, why: 'rest' };
 	if (/Spirit World Summon/.test(label)) return { score: 50, why: 'summon' };
 	if (/Cultivate/.test(label)) return { score: 50, why: 'cultivate' };
 	const augment = /gain (.+?) Spirit Augment/.exec(label)?.[1];

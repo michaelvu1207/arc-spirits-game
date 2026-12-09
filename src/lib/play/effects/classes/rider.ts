@@ -8,7 +8,7 @@ import type { ClassAbility, ClassDecisions } from './types';
 // (Michael, 3 December 2026: "reword wolf rider to, when you rest, gain 1 spirit augment or upgrade
 // the weakest 3 attack dice.")
 //
-// Each Rest (Mountain Region, `onRest`) gives one card with the two options. The Spirit Augment is
+// Each Rest (Forest Region since 2026-12-05, `onRest`) gives one card with the two options. The Spirit Augment is
 // of the player's choice, as before. The upgrade takes the three weakest attack dice that can still
 // go up and moves each of them one step (Basic -> Enchanted -> Exalted); as with every general
 // upgrade, a die never becomes Arcane this way. "Choose one" is not optional: an unanswered card

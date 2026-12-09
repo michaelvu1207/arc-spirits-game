@@ -15,6 +15,7 @@
  * the two never record differently.
  */
 import { buildLocationInteractions } from './locationInteractions';
+import { locationLabel } from './locations';
 import { navigationPowerById } from './navigationPowers';
 import { recordSeatHistory, seatLog } from './seatHistory';
 import {
@@ -217,7 +218,7 @@ export function historyLabel(
 	switch (command.type) {
 		case 'lockNavigation': {
 			const power = command.navigationPowerId ? navigationPowerById(command.navigationPowerId) : null;
-			return `Went to ${command.destination}${power ? `, playing the Power “${power.name}”` : ''}`;
+			return `Went to ${locationLabel(command.destination)}${power ? `, playing the Power “${power.name}”` : ''}`;
 		}
 		case 'chooseNavigationPower': {
 			const power = navigationPowerById(command.powerId);
@@ -248,12 +249,11 @@ export function historyLabel(
 			const action = interaction?.gains.find((gain) => gain.type === 'action');
 			if (action?.type === 'action') {
 				if (action.action === 'rest') return 'Rested';
-				if (action.action === 'train') return 'Trained';
 				if (action.action === 'cultivate') return 'Cultivated';
 				if (action.action === 'spiritWorldSummon') return 'Began a Spirit World Summon';
 				if (action.action === 'abyssSummon') return 'Began an Arcane Abyss Summon';
 			}
-			return destination ? `Took a ${destination} action` : 'Took a location action';
+			return destination ? `Took a ${locationLabel(destination)} action` : 'Took a location action';
 		}
 		case 'spawnHandSpirit': {
 			const summoned = list(changes.spiritsGained) || 'a spirit';
@@ -381,7 +381,7 @@ export function recordStepHistory(after: PublicGameState, before: PublicGameStat
 				if (has) continue;
 				const power = player.navigationPower ? navigationPowerById(player.navigationPower) : null;
 				recordSeatHistory(after, before, seat, {
-					label: `Went to ${player.navigationDestination}${power ? `, playing the Power “${power.name}”` : ''}`,
+					label: `Went to ${locationLabel(player.navigationDestination)}${power ? `, playing the Power “${power.name}”` : ''}`,
 					gains: gainLines(publicChanges(before.players[seat], player)),
 					commandType: 'lockNavigation',
 					phase: 'navigation'

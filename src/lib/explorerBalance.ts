@@ -174,7 +174,23 @@ export interface BalanceRuleChanges {
 	other: string[];
 }
 
+/** One guardian in the test games: how often its player won, and how its ability was used. */
+export interface BalanceGuardian {
+	guardian: string;
+	/** Players with this guardian in finished games. */
+	seat_games: number;
+	wins: number;
+	win_rate: number;
+	avg_vp: number;
+	avg_place: number;
+	ability_use: string;
+	/** Win rate in the test before the guardians had abilities (null: not played there). */
+	before_win_rate: number | null;
+	before_seat_games: number;
+}
 export interface BalanceData {
+	guardians?: BalanceGuardian[];
+	guardianbase?: { test: string; games: number; before: string | null; before_games: number }[];
 	/** The rules the spirit lists describe (the latest tested setup). */
 	test_rules?: (BalanceRuleChanges & { setup: string }) | null;
 	runs?: BalanceRun[];

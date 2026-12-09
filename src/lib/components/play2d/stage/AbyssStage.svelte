@@ -20,7 +20,7 @@
 		/** The revealed card may go back on top of its deck, a kept card may take the place of a
 		 *  held one, and a full hand may still draw. */
 		canReturn: boolean;
-		/** Draws of this visit: 1, or 2 with Nomad or an active Tidal Tempo. */
+		/** Draws of this visit: 1, or 2 with an active Tidal Tempo (Star Traveler gives none here). */
 		total?: number;
 		/** Draws left in this visit. */
 		left?: number;

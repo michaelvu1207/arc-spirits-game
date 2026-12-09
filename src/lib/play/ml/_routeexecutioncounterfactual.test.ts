@@ -78,11 +78,11 @@ const ROLLOUT_FULL_LOOKAHEAD_DEPTH = 2;
 const ROLLOUT_FULL_LOOKAHEAD_BEAM = 8;
 const ROLLOUT_FULL_LOOKAHEAD_ROOT_BEAM = 24;
 const ROLLOUT_FULL_TARGET_TEMPERATURE = 0.25;
-const BUILD_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region', 'Mountain Region', 'Water Region'];
-const SCALING_OPTION_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Mountain Region', 'Fire Region'];
+const BUILD_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region', 'Water Region'];
+const SCALING_OPTION_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Fire Region'];
 const RESTORE_OPTION_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region'];
-const CLOSER_DAMAGE_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Mountain Region', 'Fire Region'];
-const CLOSER_MAX_BARRIER_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Fire Region', 'Mountain Region'];
+const CLOSER_DAMAGE_DESTINATIONS: NavigationDestination[] = ['Water Region', 'Fire Region'];
+const CLOSER_MAX_BARRIER_DESTINATIONS: NavigationDestination[] = ['Forest Region', 'Fire Region'];
 const CLOSER_RESTORE_DESTINATIONS: NavigationDestination[] = ['Fire Region', 'Forest Region'];
 const GOOD_TARGET_CONTROLLED_CORRUPT_FARM =
 	(process.env.ARC_GOOD_TARGET_CONTROLLED_CORRUPT_FARM ?? process.env.ROUTEEXECQ_GOOD_TARGET_CONTROLLED_CORRUPT_FARM ?? '0') === '1';
@@ -668,8 +668,8 @@ function goodTargetPivotDestinations(
 ): NavigationDestination[] {
 	const player = state.players[seat];
 	const monster = seatMonster(state, seat, catalog);
-	if (!player || !monster) return ['Water Region', 'Mountain Region', 'Fire Region', 'Forest Region'];
-	if ((player.statusLevel ?? 0) > 2) return ['Forest Region', 'Water Region', 'Mountain Region', 'Fire Region'];
+	if (!player || !monster) return ['Water Region', 'Fire Region', 'Forest Region'];
+	if ((player.statusLevel ?? 0) > 2) return ['Forest Region', 'Water Region', 'Fire Region'];
 	if (shouldGoodTargetContinueAbyssFarm(state, seat, catalog, cfg)) return ['Arcane Abyss'];
 	const destinations: NavigationDestination[] = [];
 	const counts = awakenedClassCounts(player);
@@ -691,11 +691,9 @@ function goodTargetPivotDestinations(
 	if (needsMaxBarrier) appendDestination(destinations, 'Fire Region');
 	if (needsDamage || (player.attackDice?.length ?? 0) < 2 || player.spirits.length < 6 || (counts['Beast'] ?? 0) < 2) {
 		appendDestination(destinations, 'Water Region');
-		appendDestination(destinations, 'Mountain Region');
 	}
 	appendDestination(destinations, 'Forest Region');
 	appendDestination(destinations, 'Water Region');
-	appendDestination(destinations, 'Mountain Region');
 	appendDestination(destinations, 'Fire Region');
 	return destinations;
 }
@@ -965,7 +963,7 @@ function navigationRootDestinationsForGate(
 			firepowerProb < cfg.firepowerThreshold
 		);
 		return damageDeficit
-			? ['Mountain Region', 'Water Region', 'Fire Region']
+			? ['Water Region', 'Fire Region']
 			: ['Forest Region', 'Fire Region'];
 	}
 	return undefined;

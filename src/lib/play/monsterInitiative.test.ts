@@ -8,6 +8,8 @@ import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import type { DiceTier, MonsterState, PrivatePlayerState } from './types';
 
 const SEEDS = Array.from({ length: 400 }, (_, i) => i + 1);
+/** Pure (8 of 12): two dice both hit in 4/9 of the fights. A Fallen player (2 of 12) has two hits in only 1/36. */
+const PURE: Partial<PrivatePlayerState> = { statusLevel: 0, statusToken: 'Pure' };
 
 function fight(
 	seed: number,
@@ -49,8 +51,8 @@ describe('monster initiative', () => {
 	it('2 initiative: the player attacks first and a monster defeated by that attack deals no damage', () => {
 		let first = 0;
 		for (const seed of SEEDS) {
-			// 4 Exalted dice deal at least 4; the monster has 4 Barrier left.
-			const { player, result, log } = fight(seed, {}, { hp: 4 }, { extraInitiativeDice: 1 });
+			// 4 Exalted dice deal at least 4; the monster has 4 Barrier left. Pure: both dice hit in 4/9 of the fights.
+			const { player, result, log } = fight(seed, {}, { hp: 4 }, { extraInitiativeDice: 1, ...PURE });
 			if (result.initiative < 2) {
 				expect(result.attackedFirst).toBe(false);
 				continue;
@@ -61,7 +63,7 @@ describe('monster initiative', () => {
 			expect(result.barrierLost).toBe(0);
 			expect(result.corrupted).toBe(false);
 			expect(player.barrier).toBe(5);
-			expect(player.statusLevel).toBe(3);
+			expect(player.statusLevel).toBe(0);
 			expect(log).toContain('you attack first');
 			expect(log).toContain('is defeated before it attacks');
 			expect(log).not.toContain('attacks for 9');
@@ -72,7 +74,7 @@ describe('monster initiative', () => {
 	it('2 initiative, monster survives: the player has attacked before the hit that corrupts', () => {
 		let first = 0;
 		for (const seed of SEEDS) {
-			const { result, log } = fight(seed, {}, { hp: 30 }, { extraInitiativeDice: 1 });
+			const { result, log } = fight(seed, {}, { hp: 30 }, { extraInitiativeDice: 1, ...PURE });
 			if (!result.attackedFirst) continue;
 			first += 1;
 			expect(result.playerDamage).toBeGreaterThanOrEqual(4);
@@ -114,7 +116,7 @@ describe('monster initiative', () => {
 		let first = 0;
 		let other = 0;
 		for (const seed of SEEDS) {
-			const { result, log } = fight(seed, { 'Fire Assassin': 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1 }, []);
+			const { result, log } = fight(seed, { 'Fire Assassin': 1 }, { hp: 30, damage: 1 }, { extraInitiativeDice: 1, ...PURE }, []);
 			if (result.attackedFirst) first += 1;
 			else other += 1;
 			expect(result.playerDamage).toBe(5);
