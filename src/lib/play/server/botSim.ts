@@ -23,6 +23,7 @@ import {
 	joinRoom,
 	lastCommitAt,
 	loadBotMembers,
+	loadBotTickContext,
 	loadRawRoomState,
 	loadRoomView,
 	runRoomCommand,
@@ -440,38 +441,53 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 			commandsIssued: 0
 		};
 	}
-	const catalog = await loadPlayCatalog();
-	let state = await loadRawRoomState(roomCode);
 
-	if (state.status !== 'active') {
-		const view = await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null });
-		return { view, commandsIssued: 0 };
+	// Single-pass load: fetches the session row ONCE, enforces any passed phase deadline,
+	// loads members ONCE, and checks `no_human_players` without 6-8 redundant `SELECT *` calls.
+	// Falls back to the legacy helpers only if a unit test mocks `./service` without loadBotTickContext.
+	let sessionId: string | null;
+	let state: PublicGameState;
+	let botMembers: Map<string, string | null>;
+	let buildNoOpView: () => Promise<RoomView>;
+
+	if (typeof loadBotTickContext === 'function') {
+		const ctx = await loadBotTickContext(roomCode);
+		sessionId = ctx.sessionId;
+		state = ctx.state;
+		botMembers = ctx.botMembers;
+		buildNoOpView = () => ctx.buildHostView(hostMemberId ?? null);
+		if (ctx.closed || state.status !== 'active') {
+			return { view: await buildNoOpView(), commandsIssued: 0 };
+		}
+	} else {
+		state = await loadRawRoomState(roomCode);
+		if (state.status !== 'active') {
+			const view = await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null });
+			return { view, commandsIssued: 0 };
+		}
+		await enforceRoomDeadlines(roomCode);
+		const noHumansLeft = await closeRoomIfNoHumanPlayers(roomCode);
+		state = await loadRawRoomState(roomCode);
+		if (noHumansLeft || state.status !== 'active') {
+			const view = await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null });
+			return { view, commandsIssued: 0 };
+		}
+		sessionId = await getSessionIdByRoomCode(roomCode);
+		botMembers = sessionId ? await loadBotMembers(sessionId) : new Map<string, string | null>();
+		buildNoOpView = () => loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null });
 	}
 
-	// Run the deadline drain up front. runRoomCommand does this too, but a bot with NO legal
-	// plan issues zero commands — if the humans are also idle (waiting on that bot), nothing
-	// would ever trigger the drain and the room would hang. The poll tick is the one thing
-	// guaranteed to keep firing, so it must be able to unstick the room by itself.
-	await enforceRoomDeadlines(roomCode);
-	// Every human seated at the start has gone (ARC_HUMAN_ABSENT_MS): close the game here and
-	// drive nothing. A game started with only bot/AI seats is never closed by this.
-	const noHumansLeft = await closeRoomIfNoHumanPlayers(roomCode);
-	state = await loadRawRoomState(roomCode);
-	if (noHumansLeft || state.status !== 'active') {
-		const view = await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null });
-		return { view, commandsIssued: 0 };
-	}
+	// Load catalog + policies LAZILY: a no-op tick (all bots waiting on humans or Claude)
+	// avoids loading PlayCatalog, neural weights, and remote fleet clients altogether.
+	let cachedCatalog: Awaited<ReturnType<typeof loadPlayCatalog>> | null = null;
+	const getCatalog = async () => (cachedCatalog ??= await loadPlayCatalog());
+	let lastCommitCache: number | null | undefined = undefined;
+	const getLastCommit = async () => {
+		if (lastCommitCache !== undefined) return lastCommitCache;
+		lastCommitCache = sessionId ? await lastCommitAt(sessionId) : null;
+		return lastCommitCache;
+	};
 
-	// Authoritative bot identity + strategy comes from the DB (`is_bot` / `bot_profile`),
-	// not the display name — so a human-named matchmaking bot is still driven here. Loaded
-	// once per tick (the seats don't change mid-tick); empty map ⇒ falls back to 🤖 names.
-	const sessionId = await getSessionIdByRoomCode(roomCode);
-	const botMembers = sessionId ? await loadBotMembers(sessionId) : new Map<string, string | null>();
-
-	// Trained ML policy, loaded once per tick (lazily: only when some seat is planned — a
-	// tick where every bot is an AI seat still waiting on the worker loads nothing). Null
-	// when no weights are bundled; the live bot then uses the same legal-action contract
-	// with uniform selection, not the retired strategic heuristic profiles.
 	const policies: {
 		loaded: boolean;
 		neural: Awaited<ReturnType<typeof getNeuralPolicy>>;
@@ -508,7 +524,7 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 		// removed (AI players off) it is simply a neural bot.
 		if (isAiBotProfile(botMembers.get(botMemberId))) {
 			if (aiEnabled && sessionId) {
-				const since = await lastCommitAt(sessionId);
+				const since = await getLastCommit();
 				const waited = since == null ? Number.POSITIVE_INFINITY : Date.now() - since;
 				if (waited < aiSeatTimeoutMs()) continue;
 				console.warn(
@@ -518,7 +534,7 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 		} else if (!BOTS_ENABLED) {
 			continue;
 		}
-		await loadPolicies();
+		const [catalog] = await Promise.all([getCatalog(), loadPolicies()]);
 		const { neural: neuralPolicy, fleet: remoteV2Fleet } = policies;
 		const remoteV2 = remoteV2Fleet.length ? remoteV2Fleet[botOrdinal % remoteV2Fleet.length] : null;
 
@@ -631,11 +647,17 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 			}
 		}
 
-		// Re-load so the next bot sees the freshest state (phase may have advanced).
-		state = await loadRawRoomState(roomCode);
-		if (state.status !== 'active') break;
+		// Re-load only if this seat actually issued commands (so the next bot sees the freshest state).
+		if (commands.length > 0) {
+			lastCommitCache = undefined;
+			state = await loadRawRoomState(roomCode);
+			if (state.status !== 'active') break;
+		}
 	}
 
-	const view = await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null });
+	const view =
+		commandsIssued > 0
+			? await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null }, { includeAffordances: true })
+			: await buildNoOpView();
 	return { view, commandsIssued };
 }

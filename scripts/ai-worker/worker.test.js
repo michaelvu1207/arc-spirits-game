@@ -220,4 +220,75 @@ describe('ai worker', () => {
 		expect(pickAction('{"action":"a7"}', ITEM.actions)).toBeNull();
 		expect(pickAction('a2', ITEM.actions)?.id).toBe('a2');
 	});
+
+	test('sends x-arc-ai-skip for in-flight decisions and backs off on 402 / deep idle', async () => {
+		let releaseGateway;
+		let holdNext = true;
+		const gateway = await stub({
+			'POST /v1/chat/completions': async () => {
+				if (holdNext) {
+					holdNext = false;
+					await new Promise((r) => (releaseGateway = r));
+				}
+				return [200, { choices: [{ message: { role: 'assistant', content: '{"action":"a1"}' } }] }];
+			}
+		});
+		let pendingStatus = 200;
+		const site = await stub({
+			'GET /api/ai/pending': () =>
+				pendingStatus === 200 ? [200, { items: [ITEM] }] : [pendingStatus, { error: 'disabled' }],
+			'POST /api/ai/act': () => [200, { ok: true, revision: 13 }]
+		});
+		servers.push(gateway, site);
+		let fakeNow = 1_000_000;
+		const worker = createWorker(
+			{
+				site: site.url,
+				key: 'worker-key',
+				gatewayUrl: `${gateway.url}/v1`,
+				token: 'tok',
+				model: 'anthropic/claude-opus-5-5',
+				effort: 'medium'
+			},
+			{ log: () => {}, now: () => fakeNow }
+		);
+
+		// First poll starts Blue at rev 12; while it is in-flight, the next poll sends x-arc-ai-skip.
+		const first = await worker.poll();
+		expect(first.started).toHaveLength(1);
+		expect(worker.nextDelay()).toBe(5_000);
+
+		await worker.poll();
+		const pendingCalls = site.calls.filter((c) => c.key === 'GET /api/ai/pending');
+		expect(pendingCalls[0].headers['x-arc-ai-skip']).toBeUndefined();
+		expect(pendingCalls[1].headers['x-arc-ai-skip']).toBe('ROOM01:Blue:12');
+
+		while (!releaseGateway) await new Promise((r) => setTimeout(r, 5));
+		releaseGateway();
+		await Promise.all(first.started);
+
+		// Idle progression: 3s active → 30s after 1m idle → 60s after 10m idle.
+		expect(worker.nextDelay()).toBe(3_000);
+		fakeNow += 65_000;
+		expect(worker.nextDelay()).toBe(30_000);
+		fakeNow += 10 * 60_000;
+		expect(worker.nextDelay()).toBe(60_000);
+
+		// 402 exponential backoff: 60s → 120s → 240s → 300s cap, reset on 200.
+		pendingStatus = 402;
+		await expect(worker.poll()).rejects.toThrow('pending 402');
+		expect(worker.nextDelay()).toBe(60_000);
+		await expect(worker.poll()).rejects.toThrow('pending 402');
+		expect(worker.nextDelay()).toBe(120_000);
+		await expect(worker.poll()).rejects.toThrow('pending 402');
+		expect(worker.nextDelay()).toBe(240_000);
+		await expect(worker.poll()).rejects.toThrow('pending 402');
+		expect(worker.nextDelay()).toBe(300_000);
+
+		pendingStatus = 200;
+		const recovered = await worker.poll();
+		expect(worker.nextDelay()).toBe(5_000); // reset backoff & picked up ITEM into inFlight
+		await Promise.all(recovered.started);
+		expect(worker.nextDelay()).toBe(3_000);
+	});
 });

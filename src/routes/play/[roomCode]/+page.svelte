@@ -23,6 +23,7 @@
 	} from '$lib/stores/assetStore.svelte';
 	import { stopMenu, playMenuSfx, primeMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import {
+		applyTickRoomView,
 		claimSeat,
 		seatTakeback,
 		getPlayState,
@@ -144,7 +145,22 @@
 	// built-in bot stand in for an AI seat whose worker is off or slow.
 	let aiPlayers = $state(false);
 	const hasAiSeats = $derived(room ? SEAT_COLORS.some((s) => room.seats[s]?.isAi === true) : false);
-	const ticksBots = () => BOTS_ENABLED || hasAiSeats;
+	const hasBuiltInBots = $derived(
+		BOTS_ENABLED && room
+			? SEAT_COLORS.some((s) => isBotSeat(room.seats[s]) && room.seats[s]?.isAi !== true)
+			: false
+	);
+	// Track when the room's revision last moved so AI-only rooms only call `/bots/tick` as
+	// a timeout fallback (near the 90s server AI timeout) instead of hammering Vercel every 1.3s.
+	let lastRevisionSeen = -1;
+	let lastRevisionAt = Date.now();
+	$effect(() => {
+		const rev = room?.revision ?? -1;
+		if (rev !== lastRevisionSeen) {
+			lastRevisionSeen = rev;
+			lastRevisionAt = Date.now();
+		}
+	});
 
 	// ── Party derivations ────────────────────────────────────────────────────
 	/** In the room (joined), as opposed to a visitor who only opened the link. */
@@ -441,49 +457,62 @@
 			.catch(() => {});
 
 		let botTimer: ReturnType<typeof setInterval> | null = null;
-		let backupBotTimer: ReturnType<typeof setInterval> | null = null;
 		let removeImmersiveInputGuard: (() => void) | null = null;
 		if (browser) {
 			document.documentElement.classList.add('immersive-play');
 			document.body.classList.add('immersive-play');
 			window.scrollTo(0, 0);
 			removeImmersiveInputGuard = installScrollLock();
+			let tickInFlight = false;
+			let lastAiFallbackTickAt = 0;
+			const AI_FALLBACK_WAIT_MS = 85_000;
+			const AI_FALLBACK_RETRY_MS = 15_000;
 			const tickBots = () => {
 				const roomCode = room?.roomCode;
-				if (!roomCode) return;
-				void postPlayJson(`/api/play/sessions/${encodeURIComponent(roomCode)}/bots/tick`, {}).catch(
-					() => {}
-				);
+				if (!roomCode || tickInFlight) return;
+				tickInFlight = true;
+				void postPlayJson<RoomView & { commandsIssued?: number }>(
+					`/api/play/sessions/${encodeURIComponent(roomCode)}/bots/tick`,
+					{}
+				)
+					.then((res) => {
+						if (res?.projection && (res.commandsIssued ?? 0) > 0) {
+							applyTickRoomView(res);
+						}
+					})
+					.catch(() => {})
+					.finally(() => {
+						tickInFlight = false;
+					});
 			};
 			botTimer = setInterval(() => {
-				// Drive any bot seats while we host an active game. We DON'T gate on a
-				// name check: ranked matchmaking backfills human-named bots (no 🤖), so a
-				// name-based `hasBots` misses them and they'd freeze. The server's tickBots
-				// is authoritative and a cheap no-op when the session has no bot members.
-				if (!ticksBots() || !isHost || room?.status !== 'active') return;
-				tickBots();
-			}, 1300);
-
-			// Backup tick: if the host (a human) drops mid-game in a multi-human match, the
-			// primary tick above stops and bots would freeze. Non-host seated humans fire a
-			// slower redundant tick so the game stays alive. Redundant ticks are safe — the
-			// server's tickBots uses CAS + botSeatNeedsToAct, so a bot that already acted is
-			// a no-op. We keep this cadence slow to minimize wasted requests. A bit of
-			// per-client jitter spreads the load when several non-hosts remain.
-			// Note: a SOLO human leaving a vs-bots game is fine — the room is then abandoned
-			// by presence rules; this backup only matters when other humans remain.
-			const backupPeriod = 4000 + Math.floor(Math.random() * 1000); // 4–5s with jitter
-			backupBotTimer = setInterval(() => {
-				if (!ticksBots() || isHost || mySeat === null || room?.status !== 'active') return;
-				tickBots();
-			}, backupPeriod);
+				// Only the host is authorized by POST /bots/tick (non-host calls 403).
+				if (!isHost || room?.status !== 'active') return;
+				// Built-in neural bots (local game / BOTS_ENABLED): drive promptly when present.
+				if (hasBuiltInBots) {
+					tickBots();
+					return;
+				}
+				// Production AI-only rooms: the laptop worker drives AI seats via /api/ai/*.
+				// Only call /bots/tick as a safety fallback once the room has stalled near the
+				// 90s server AI timeout (cuts ~2,770 req/hr of no-op host ticks to ~0).
+				if (hasAiSeats) {
+					const now = Date.now();
+					if (
+						now - lastRevisionAt >= AI_FALLBACK_WAIT_MS &&
+						now - lastAiFallbackTickAt >= AI_FALLBACK_RETRY_MS
+					) {
+						lastAiFallbackTickAt = now;
+						tickBots();
+					}
+				}
+			}, 1500);
 		}
 
 		return () => {
 			preloadAbort.abort();
 			playState.disconnect();
 			if (botTimer) clearInterval(botTimer);
-			if (backupBotTimer) clearInterval(backupBotTimer);
 			if (browser) {
 				removeImmersiveInputGuard?.();
 				document.documentElement.classList.remove('immersive-play');

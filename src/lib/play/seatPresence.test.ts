@@ -41,7 +41,7 @@ function membersOf(state: PublicGameState, ago: Partial<Record<SeatColor, number
 const WATCHER = { memberId: 'watcher', displayName: 'Kai (new phone)' };
 
 describe('seatPresence', () => {
-	test('a seat is away after 20 s without a poll and can be taken back after 1 min; bots never are', () => {
+	test('a seat is away after SEAT_AWAY_MS without a poll and can be taken back after 1 min; bots never are', () => {
 		const state = newGame();
 		const [a, b, c] = state.activeSeats;
 		const presence = seatPresence(
@@ -50,7 +50,11 @@ describe('seatPresence', () => {
 			NOW
 		);
 		expect(presence[a]).toMatchObject({ away: false, canTakeBack: false });
-		expect(presence[b]).toMatchObject({ away: true, canTakeBack: false, awaySeconds: 25 });
+		expect(presence[b]).toMatchObject({
+			away: true,
+			canTakeBack: false,
+			awaySeconds: Math.floor((SEAT_AWAY_MS + 5_000) / 1000)
+		});
 		expect(presence[c]).toMatchObject({ away: true, canTakeBack: true });
 		expect(seatPresence(state, membersOf(state, { [a]: 999_999 }, [a]), NOW)[a]).toBeUndefined();
 	});

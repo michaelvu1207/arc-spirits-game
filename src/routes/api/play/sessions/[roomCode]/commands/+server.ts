@@ -40,9 +40,10 @@ export const POST: RequestHandler = async ({ request, params, locals }) => {
 		userId: user.id,
 		expectedRevision,
 		command,
-		cmdId
+		cmdId,
+		includeAffordances: true
 	});
-	// Post-command affordances ride along so the client's action surface never
-	// goes stale between polls (mirrors the WS ack, which is a full RoomView v2).
+	// Post-command affordances are computed in-band inside runRoomCommand from the
+	// already-loaded state/catalog (withAffordances is a no-op pass-through here).
 	return json(await withAffordances(roomCode, view));
 };

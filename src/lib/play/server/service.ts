@@ -41,6 +41,8 @@ import {
 	humanAbsentMs,
 	noHumanPlayersLeft,
 	seatedHumanLastSeen,
+	LOBBY_MAX_AGE_MS,
+	LOBBY_PRESENCE_WINDOW_MS,
 	type RoomCloseReason,
 	type RoomLiveness
 } from '../roomLifecycle';
@@ -48,6 +50,8 @@ import { DEFAULT_BOT_PROFILE_KEY, aiModelId, isAiBotProfile } from '../bots/cont
 import { aiPlayersEnabled } from './aiPlayers';
 import { loadPlayCatalog } from './catalog';
 import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
+import { broadcastRoomEvent } from '$lib/server/realtimeBroadcast';
+import { computeAffordances, type SeatAffordances } from '../viewV2';
 import {
 	commitRoomMutation,
 	CommitNotReadyError,
@@ -73,6 +77,7 @@ import {
 	answerSeatRequest,
 	liveSeatRequests,
 	requestSeat,
+	SEAT_AWAY_MS,
 	seatPresence,
 	takebackRefusalMessage,
 	type PresenceMember as SeatPresenceMember,
@@ -144,6 +149,8 @@ type SessionMessageRow = {
 	created_at: string;
 };
 
+export type PlaySessionMetaRow = Omit<PlaySessionRow, 'public_state' | 'scenario' | 'game_id'>;
+
 export interface RoomView {
 	projection: SpectatorProjection;
 	member: {
@@ -152,7 +159,13 @@ export interface RoomView {
 		seatColor: SeatColor | null;
 		displayName: string | null;
 	};
+	/** Per-seat action surface computed in-band when requested (avoids a duplicate DB read). */
+	affordances?: Partial<Record<SeatColor, SeatAffordances>>;
 }
+
+export type ConditionalRoomViewResult =
+	| { notModified: true; revision: number; roomCode: string }
+	| { notModified: false; view: RoomView };
 
 function parseJsonValue<T>(value: T | string | null | undefined, fallback: T): T {
 	if (value == null) return fallback;
@@ -218,6 +231,36 @@ function asState(row: PlaySessionRow): PublicGameState {
 	return state;
 }
 
+const SESSION_META_COLUMNS =
+	'id, room_code, status, revision, mode, visibility, created_at, started_at, ended_at, ranked_season_id';
+const SESSION_META_COLUMNS_LEGACY =
+	'id, room_code, status, revision, mode, created_at, started_at, ended_at';
+
+/** Lightweight session metadata read WITHOUT the monolithic `public_state` JSONB blob. */
+async function getSessionMetaByRoomCode(roomCode: string): Promise<PlaySessionMetaRow | null> {
+	const code = normalizeRoomCode(roomCode);
+	const res = await getPlayAdmin()
+		.from(PLAY_TABLES.SESSIONS)
+		.select(SESSION_META_COLUMNS)
+		.eq('room_code', code)
+		.maybeSingle();
+
+	if (res.error) {
+		if (isMissingColumn(res.error)) {
+			const legacy = await getPlayAdmin()
+				.from(PLAY_TABLES.SESSIONS)
+				.select(SESSION_META_COLUMNS_LEGACY)
+				.eq('room_code', code)
+				.maybeSingle();
+			if (legacy.error) throw kitError(500, `Failed to load session: ${legacy.error.message}`);
+			return (legacy.data as PlaySessionMetaRow | null) ?? null;
+		}
+		throw kitError(500, `Failed to load session: ${res.error.message}`);
+	}
+
+	return (res.data as PlaySessionMetaRow | null) ?? null;
+}
+
 async function getSessionByRoomCode(roomCode: string): Promise<PlaySessionRow | null> {
 	const { data, error } = await getPlayAdmin()
 		.from(PLAY_TABLES.SESSIONS)
@@ -234,14 +277,14 @@ async function getSessionByRoomCode(roomCode: string): Promise<PlaySessionRow | 
 
 /** The play mode ('casual' | 'ranked') of a room, or null if the room doesn't exist. */
 export async function getSessionModeByRoomCode(roomCode: string): Promise<PlayMode | null> {
-	const session = await getSessionByRoomCode(normalizeRoomCode(roomCode));
+	const session = await getSessionMetaByRoomCode(roomCode);
 	return session?.mode ?? null;
 }
 
 /** The session id (uuid) for a room, or null if the room doesn't exist. Exposed so the
  *  bot driver can key its per-session bot-member lookup off the room code it already holds. */
 export async function getSessionIdByRoomCode(roomCode: string): Promise<string | null> {
-	const session = await getSessionByRoomCode(normalizeRoomCode(roomCode));
+	const session = await getSessionMetaByRoomCode(roomCode);
 	return session?.id ?? null;
 }
 
@@ -294,9 +337,10 @@ async function attachSeatFlags(
 	sessionId: string,
 	projection: SpectatorProjection,
 	state: PublicGameState,
-	viewerMemberId: string | null
+	viewerMemberId: string | null,
+	preloadedMembers?: { id: string; is_bot: boolean; bot_profile: string | null; last_seen_at: string; display_name: string }[]
 ): Promise<SpectatorProjection> {
-	const rows = await loadSeatMembers(sessionId);
+	const rows = preloadedMembers ?? (await loadSeatMembers(sessionId));
 	const byId = new Map(rows.map((row) => [row.id, row]));
 	for (const seat of SEAT_COLORS) {
 		const row = byId.get(projection.seats[seat]?.memberId ?? '');
@@ -403,7 +447,7 @@ async function getViewerMemberBySessionAndUser(
 
 /** Authenticate a caller within a session by their validated user identity. */
 async function resolveMemberForSession(
-	session: PlaySessionRow,
+	session: Pick<PlaySessionRow, 'id'>,
 	userId?: string | null
 ): Promise<SessionMemberRow | null> {
 	if (!userId) return null;
@@ -419,7 +463,7 @@ export async function authenticateRoomMember(
 	roomCode: string,
 	userId: string | null | undefined
 ): Promise<{ memberId: string; role: MemberRole } | null> {
-	const session = await getSessionByRoomCode(normalizeRoomCode(roomCode));
+	const session = await getSessionMetaByRoomCode(roomCode);
 	if (!session) return null;
 	const member = await resolveMemberForSession(session, userId);
 	return member ? { memberId: member.id, role: member.role } : null;
@@ -437,7 +481,7 @@ export async function mintRoomWsTicket(
 	roomCode: string,
 	userId: string
 ): Promise<{ ticket: string; expiresAt: string; role: WsTicketRole }> {
-	const session = await getSessionByRoomCode(normalizeRoomCode(roomCode));
+	const session = await getSessionMetaByRoomCode(roomCode);
 	if (!session) throw kitError(404, 'Room not found.');
 	const member = await getViewerMemberBySessionAndUser(session.id, userId);
 	const facts = admissionFacts(session);
@@ -458,7 +502,7 @@ export async function mintRoomWsTicket(
 }
 
 /** The pure admission facts for a session row (visibility normalized). */
-function admissionFacts(session: PlaySessionRow) {
+function admissionFacts(session: Pick<PlaySessionRow, 'mode' | 'visibility' | 'status'>) {
 	return {
 		mode: session.mode === 'ranked' ? ('ranked' as const) : ('casual' as const),
 		visibility: roomVisibility(session),
@@ -509,11 +553,30 @@ function actorForMember(state: PublicGameState, member: SessionMemberRow): GameA
 	};
 }
 
-async function updateLastSeen(memberId: string) {
+/** Minimum gap between `last_seen_at` DB writes for the same member. Keeps
+ *  liveness comfortably inside SEAT_AWAY_MS (40s) while cutting redundant UPDATE
+ *  churn during rapid command/broadcast bursts. */
+const LAST_SEEN_THROTTLE_MS = 8_000;
+
+async function updateLastSeen(memberId: string, nowIso = new Date().toISOString()) {
 	await getPlayAdmin()
 		.from(PLAY_TABLES.MEMBERS)
-		.update({ last_seen_at: new Date().toISOString() })
+		.update({ last_seen_at: nowIso })
 		.eq('id', memberId);
+}
+
+/** Refresh `last_seen_at` only if the stored timestamp is older than LAST_SEEN_THROTTLE_MS.
+ *  Updates `member.last_seen_at` in memory so subsequent liveness checks see the fresh time. */
+async function maybeUpdateLastSeen(
+	member: { id: string; is_bot?: boolean | null; last_seen_at?: string | null } | null | undefined,
+	nowMs = Date.now()
+): Promise<void> {
+	if (!member || member.is_bot) return;
+	const prevMs = member.last_seen_at ? Date.parse(member.last_seen_at) : Number.NaN;
+	if (Number.isFinite(prevMs) && nowMs - prevMs < LAST_SEEN_THROTTLE_MS) return;
+	const nowIso = new Date(nowMs).toISOString();
+	member.last_seen_at = nowIso;
+	await updateLastSeen(member.id, nowIso);
 }
 
 async function syncMemberMirrors(sessionId: string, state: PublicGameState) {
@@ -1966,12 +2029,10 @@ function scenarioDisplayName(scenario: PublicGameState['scenario']): string | nu
  * Host names AND presence are resolved from one batched members query.
  */
 export async function listOpenRooms(): Promise<RoomSummary[]> {
-	// Opportunistic, host-independent cleanup before listing.
-	await closeAbandonedRooms();
-
 	const admin = getPlayAdmin();
-	// `select('*')` keeps this readable on pre-migration rows (no `visibility` column
-	// yet); visibility is normalized in code either way.
+	// Single-pass load + opportunistic cleanup: previously closeAbandonedRooms() and
+	// listOpenRooms() each fetched `SELECT *` (including `public_state`) and all members
+	// for every open room back-to-back. Loading once halves DB reads & payload transfer.
 	const { data, error } = await admin
 		.from(PLAY_TABLES.SESSIONS)
 		.select('*')
@@ -1983,19 +2044,15 @@ export async function listOpenRooms(): Promise<RoomSummary[]> {
 		throw kitError(500, `Failed to list rooms: ${error.message}`);
 	}
 
-	// Central admission: ONLY public casual rooms are browsable. Ranked, matchmade
-	// and rematch rooms are private and never leak through the public list.
-	const rows = ((data as PlaySessionRow[] | null) ?? []).filter((row) =>
-		canListPublicly(admissionFacts(row))
-	);
-	if (rows.length === 0) return [];
+	const allOpen = (data as PlaySessionRow[] | null) ?? [];
+	if (allOpen.length === 0) return [];
 
-	// One batched query resolves both the host name and lobby presence (avoids N+1).
-	const sessionIds = rows.map((r) => r.id);
+	// One batched query resolves host names and presence for both sweeping and listing.
+	const allIds = allOpen.map((r) => r.id);
 	const { data: memberRows, error: memberError } = await admin
 		.from(PLAY_TABLES.MEMBERS)
 		.select('id, session_id, display_name, role, last_seen_at, is_bot, user_id')
-		.in('session_id', sessionIds);
+		.in('session_id', allIds);
 
 	if (memberError) {
 		throw kitError(500, `Failed to load room members: ${memberError.message}`);
@@ -2022,32 +2079,39 @@ export async function listOpenRooms(): Promise<RoomSummary[]> {
 	}
 
 	const now = Date.now();
-	return rows
-		.filter((row) =>
-			// Hide any room the sweep would have closed (lobby aged-out/abandoned, or an
-			// abandoned active game) even if a CAS race left it un-swept this tick.
-			isRoomOpen(roomLivenessFrom(row, membersBySession.get(row.id) ?? []), now)
-		)
-		.map((row) => {
-			const state = parseJsonValue<PublicGameState | null>(row.public_state, null);
-			const seats = state ? Object.values(state.seats) : [];
-			const occupiedSeats = seats.filter((seat) => seat.memberId != null).length;
-			const facts = admissionFacts(row);
-			return {
-				roomCode: row.room_code,
-				status: row.status,
-				mode: facts.mode,
-				visibility: facts.visibility,
-				rated: facts.mode === 'ranked',
-				hostName: hostBySession.get(row.id) ?? 'Anonymous',
-				occupiedSeats,
-				totalSeats: seats.length,
-				round: state?.round ?? 0,
-				scenarioName: scenarioDisplayName(state?.scenario ?? row.scenario),
-				createdAt: row.created_at,
-				startedAt: row.started_at
-			} satisfies RoomSummary;
-		});
+	const stillOpen: PlaySessionRow[] = [];
+	for (const row of allOpen) {
+		const roomMembers = membersBySession.get(row.id) ?? [];
+		const checked = await maybeCloseRoom(row, roomMembers);
+		if (
+			(checked.status === 'lobby' || checked.status === 'active') &&
+			canListPublicly(admissionFacts(checked)) &&
+			isRoomOpen(roomLivenessFrom(checked, roomMembers), now)
+		) {
+			stillOpen.push(checked);
+		}
+	}
+
+	return stillOpen.map((row) => {
+		const state = parseJsonValue<PublicGameState | null>(row.public_state, null);
+		const seats = state ? Object.values(state.seats) : [];
+		const occupiedSeats = seats.filter((seat) => seat.memberId != null).length;
+		const facts = admissionFacts(row);
+		return {
+			roomCode: row.room_code,
+			status: row.status,
+			mode: facts.mode,
+			visibility: facts.visibility,
+			rated: facts.mode === 'ranked',
+			hostName: hostBySession.get(row.id) ?? 'Anonymous',
+			occupiedSeats,
+			totalSeats: seats.length,
+			round: state?.round ?? 0,
+			scenarioName: scenarioDisplayName(state?.scenario ?? row.scenario),
+			createdAt: row.created_at,
+			startedAt: row.started_at
+		} satisfies RoomSummary;
+	});
 }
 
 /**
@@ -2063,24 +2127,121 @@ export interface RoomViewer {
 	trustedMemberId?: string | null;
 }
 
-export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): Promise<RoomView> {
+function findViewerInMembers(
+	members: SessionMemberRow[],
+	viewer: RoomViewer
+): SessionMemberRow | null {
+	if (viewer.trustedMemberId) {
+		return members.find((m) => m.id === viewer.trustedMemberId) ?? null;
+	}
+	if (viewer.userId) {
+		return members.find((m) => m.user_id === viewer.userId) ?? null;
+	}
+	return null;
+}
+
+async function computeViewAffordances(
+	view: RoomView,
+	state: PublicGameState,
+	catalog?: PlayCatalog | null
+): Promise<Partial<Record<SeatColor, SeatAffordances>>> {
+	const seat = view.member.seatColor;
+	if (!seat || view.projection.status !== 'active') return {};
+	try {
+		const resolved = catalog ?? (await loadPlayCatalog());
+		return { [seat]: computeAffordances(state, seat, resolved) };
+	} catch {
+		return {};
+	}
+}
+
+/**
+ * Fast conditional room-view load used by backup/heartbeat polls (`GET /view?sinceRevision=N`).
+ * When `sinceRevision` matches the current DB revision and no presence/lifecycle change
+ * requires re-projecting, skips loading `public_state`, `hashGameState`, and `computeAffordances`
+ * entirely — returning `{ notModified: true }` so the route answers `304 Not Modified`.
+ */
+export async function loadRoomViewConditional(
+	roomCode: string,
+	viewer: RoomViewer = {},
+	opts: { sinceRevision?: number | null; includeAffordances?: boolean } = {}
+): Promise<ConditionalRoomViewResult> {
+	const since = opts.sinceRevision;
+	if (since == null || !Number.isInteger(since) || since < 0) {
+		const view = await loadRoomView(roomCode, viewer, {
+			includeAffordances: opts.includeAffordances
+		});
+		return { notModified: false, view };
+	}
+
+	const meta = await getSessionMetaByRoomCode(roomCode);
+	if (!meta) {
+		throw kitError(404, 'Room not found.');
+	}
+
+	const members = await getMembersForSession(meta.id);
+	const member = findViewerInMembers(members, viewer);
+
+	// Exact same private-room admission check before any early return.
+	if (!canViewRoom(admissionFacts(meta), member != null)) {
+		throw kitError(404, 'Room not found.');
+	}
+
+	const now = Date.now();
+	await maybeUpdateLastSeen(member, now);
+
+	if (meta.revision === since) {
+		const hasUnownedHumans = members.some((m) => !m.is_bot && m.user_id == null);
+		const humans = members.filter((m) => !m.is_bot);
+		let safeNotModified = !hasUnownedHumans;
+
+		if (safeNotModified && meta.status === 'lobby') {
+			const createdMs = Date.parse(meta.created_at);
+			const agedOut = Number.isFinite(createdMs) && now - createdMs >= LOBBY_MAX_AGE_MS;
+			const anyPresent = humans.some((m) => now - (Date.parse(m.last_seen_at) || 0) <= LOBBY_PRESENCE_WINDOW_MS);
+			if (agedOut || !anyPresent) safeNotModified = false;
+		} else if (safeNotModified && meta.status === 'active') {
+			// If every human member is within SEAT_AWAY_MS, no seat's `away`/`canTakeBack`
+			// badge, `no_human_players` close, or `abandoned` close can have flipped.
+			const anyHumanAway = humans.some(
+				(m) => now - (Date.parse(m.last_seen_at) || 0) >= SEAT_AWAY_MS
+			);
+			if (anyHumanAway) safeNotModified = false;
+			// Ranked disconnect takeover needs full check if any human is stale.
+			if (meta.mode === 'ranked' && meta.ranked_season_id && anyHumanAway) {
+				safeNotModified = false;
+			}
+		}
+
+		if (safeNotModified) {
+			return { notModified: true, revision: meta.revision, roomCode: meta.room_code };
+		}
+	}
+
+	const view = await loadRoomView(roomCode, viewer, {
+		includeAffordances: opts.includeAffordances
+	});
+	return { notModified: false, view };
+}
+
+export async function loadRoomView(
+	roomCode: string,
+	viewer: RoomViewer = {},
+	opts: { includeAffordances?: boolean } = {}
+): Promise<RoomView> {
 	let session = await getSessionByRoomCode(roomCode);
 	if (!session) {
 		throw kitError(404, 'Room not found.');
 	}
 
-	// Opportunistic, host-independent enforcement: every connected client's ~1s SSE
-	// poll (and the page-load path) advances a phase that has run past its deadline,
-	// so a silent/disconnected seat can't stall the game. Cheap no-op when not due.
+	// Opportunistic, host-independent enforcement: advances a phase that has run past its
+	// deadline, so a silent/disconnected seat can't stall the game. Cheap no-op when not due.
 	session = await maybeEnforceDeadline(session);
 	session = await maybeTakeOverRankedDisconnects(session);
 
-	const rawMember = viewer.trustedMemberId
-		? await getMemberById(viewer.trustedMemberId)
-		: viewer.userId
-			? await getViewerMemberBySessionAndUser(session.id, viewer.userId)
-			: null;
-	const member = rawMember && rawMember.session_id === session.id ? rawMember : null;
+	// Load members ONCE and reuse across viewer resolution, maybeCloseRoom, and attachSeatFlags.
+	const members = await getMembersForSession(session.id);
+	const member = findViewerInMembers(members, viewer);
 
 	// Central admission: a private room (ranked/matchmade/rematch) exists only for
 	// its members — outsiders get 404 through view/spectate exactly like browse/join.
@@ -2089,19 +2250,20 @@ export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): P
 	}
 	// Stamp THIS member's liveness BEFORE the room-close check, so an actively
 	// polling member always counts as present — an `abandoned` close can never fire
-	// out from under someone who is here. (An `expired` lobby still closes regardless.)
-	if (member && !member.is_bot) {
-		await updateLastSeen(member.id);
-	}
+	// out from under someone who is here. (Throttled to LAST_SEEN_THROTTLE_MS.)
+	await maybeUpdateLastSeen(member);
 
 	// Opportunistic, host-independent close: reap this room if it's a lobby that aged
 	// out (≥30 min, never started) or a lobby/active game that was abandoned (no human
-	// present). No-op for finished/closed sessions. On close the revision bumps, so the
-	// SSE poll pushes the `closed` snapshot and the client bounces out of the room.
-	session = await maybeCloseRoom(session);
+	// present). Reuses `members` already loaded above.
+	session = await maybeCloseRoom(session, members);
 
 	const state = asState(session);
-	if (state.phase === 'awakening' || state.phase === 'cleanup') recomputeAwakenEligibility(state, await loadPlayCatalog());
+	let catalog: PlayCatalog | null = null;
+	if (state.phase === 'awakening' || state.phase === 'cleanup') {
+		catalog = await loadPlayCatalog();
+		recomputeAwakenEligibility(state, catalog);
+	}
 	const viewerContext = member?.is_bot && viewer.userId
 		? { role: 'spectator' as const, seatColor: null, displayName: member.display_name }
 		: viewerForMember(state, member);
@@ -2110,11 +2272,12 @@ export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): P
 			session.id,
 			buildSessionProjection(state, viewerContext),
 			state,
-			member?.id ?? null
+			member?.id ?? null,
+			members
 		),
 		session
 	);
-	return {
+	const view: RoomView = {
 		projection,
 		member: {
 			id: member?.id ?? null,
@@ -2123,6 +2286,10 @@ export async function loadRoomView(roomCode: string, viewer: RoomViewer = {}): P
 			displayName: projection.viewer.displayName
 		}
 	};
+	if (opts.includeAffordances) {
+		view.affordances = await computeViewAffordances(view, state, catalog);
+	}
+	return view;
 }
 
 /**
@@ -2289,7 +2456,7 @@ function chatMessageFromEventRow(row: SessionChatEventRow, roomCode: string): Ro
 }
 
 async function listRoomChatMessagesFromEvents(
-	session: PlaySessionRow,
+	session: Pick<PlaySessionRow, 'id' | 'room_code'>,
 	after: string | null | undefined,
 	limit: number
 ): Promise<RoomChatMessage[]> {
@@ -2343,7 +2510,8 @@ export async function listRoomChatMessages(params: {
 	after?: string | null;
 	limit?: number | null;
 }): Promise<RoomChatMessage[]> {
-	const session = await getSessionByRoomCode(params.roomCode);
+	// Metadata-only lookup: chat listing never needs the monolithic `public_state` JSONB blob.
+	const session = await getSessionMetaByRoomCode(params.roomCode);
 	if (!session) {
 		throw kitError(404, 'Room not found.');
 	}
@@ -2355,9 +2523,7 @@ export async function listRoomChatMessages(params: {
 	if (!canViewRoom(admissionFacts(session), member != null)) {
 		throw kitError(404, 'Room not found.');
 	}
-	if (member && !member.is_bot) {
-		void updateLastSeen(member.id).catch(() => {});
-	}
+	await maybeUpdateLastSeen(member).catch(() => {});
 
 	const limit = Math.max(1, Math.min(params.limit ?? 100, 100));
 	let afterCreatedAt: string | null = null;
@@ -2476,16 +2642,19 @@ export async function createRoomChatMessage(params: {
 			if (fallback.error) {
 				throw kitError(500, `Failed to send chat message: ${fallback.error.message}`);
 			}
-			void updateLastSeen(member.id).catch(() => {});
+			await maybeUpdateLastSeen(member).catch(() => {});
 			const message = chatMessageFromEventRow(fallback.data as SessionChatEventRow, session.room_code);
 			if (!message) throw kitError(500, 'Failed to read chat message.');
+			await broadcastRoomEvent(session.room_code, 'chat', { id: message.id });
 			return message;
 		}
 		throw kitError(500, `Failed to send chat message: ${error.message}`);
 	}
 
-	void updateLastSeen(member.id).catch(() => {});
-	return chatMessageFromRow(data as SessionMessageRow, session.room_code);
+	await maybeUpdateLastSeen(member).catch(() => {});
+	const message = chatMessageFromRow(data as SessionMessageRow, session.room_code);
+	await broadcastRoomEvent(session.room_code, 'chat', { id: message.id });
+	return message;
 }
 
 /**
@@ -2545,6 +2714,8 @@ export async function runRoomCommand(params: {
 	 * listed without this.
 	 */
 	reasoning?: { reason?: unknown; auto?: boolean } | null;
+	/** Attach per-seat affordances in-band using the state & catalog already in memory. */
+	includeAffordances?: boolean;
 }): Promise<RoomView> {
 	const roomCode = normalizeRoomCode(params.roomCode);
 	// Wire callers (userId) pass through the deny-by-default admission policy below;
@@ -2638,7 +2809,10 @@ export async function runRoomCommand(params: {
 						err instanceof Error ? err.message : err
 					);
 				}
-				return viewForMemberAndState(session, asState(session), member);
+				return viewForMemberAndState(session, asState(session), member, {
+					includeAffordances: params.includeAffordances,
+					catalog
+				});
 			}
 		}
 
@@ -2719,17 +2893,19 @@ export async function runRoomCommand(params: {
 		// Round-history snapshots (commitRound) now ride the durable effects outbox
 		// inside persistSessionUpdate — committed atomically, drained before this return.
 
-		// The acting member just made a request → they're alive. This (plus the /view
-		// poll in loadRoomView) is the only writer of last_seen_at, keeping it a
-		// trustworthy per-player liveness signal. Best-effort + off the critical path:
-		// don't make the player wait on a heartbeat write, and the next poll re-stamps it.
-		void updateLastSeen(member.id).catch(() => {});
+		// The acting member just made a request → they're alive. Throttled to avoid redundant
+		// Postgres writes during rapid command bursts, and awaited when due so serverless
+		// functions don't drop unawaited promises after returning.
+		await maybeUpdateLastSeen(member).catch(() => {});
 
 		// Project from the authoritative in-memory next-state we just persisted, with the
 		// member's role/seat recomputed locally (the same rule syncMemberMirrors applies).
 		// This drops a post-write SELECT round-trip that only re-read our own seat back —
 		// meaningful latency for cross-region players on every command.
-		return viewForMemberAndState(session, commandResult.state, member);
+		return viewForMemberAndState(session, commandResult.state, member, {
+			includeAffordances: params.includeAffordances,
+			catalog
+		});
 	}
 
 	throw kitError(409, 'This room is being updated by other players — please retry.');
@@ -2744,7 +2920,8 @@ export async function runRoomCommand(params: {
 async function viewForMemberAndState(
 	session: PlaySessionRow,
 	state: PublicGameState,
-	member: NonNullable<Awaited<ReturnType<typeof getMemberById>>>
+	member: NonNullable<Awaited<ReturnType<typeof getMemberById>>>,
+	opts: { includeAffordances?: boolean; catalog?: PlayCatalog | null; members?: SessionMemberRow[] } = {}
 ): Promise<RoomView> {
 	const occupiedSeat =
 		SEAT_COLORS.find((seat) => state.seats[seat].memberId === member.id) ?? null;
@@ -2760,18 +2937,93 @@ async function viewForMemberAndState(
 				displayName: member.display_name
 			}),
 			state,
-			member.id
+			member.id,
+			opts.members
 		),
 		session
 	);
 
-	return {
+	const view: RoomView = {
 		projection,
 		member: {
 			id: member.id,
 			role: projection.viewer.role,
 			seatColor: projection.viewer.seatColor,
 			displayName: projection.viewer.displayName
+		}
+	};
+	if (opts.includeAffordances) {
+		view.affordances = await computeViewAffordances(view, state, opts.catalog);
+	}
+	return view;
+}
+
+/**
+ * Single-pass room snapshot for `tickBots`: loads the session row ONCE, enforces any passed
+ * phase deadline, loads the members ONCE, closes the room if all seated humans are absent,
+ * and returns the fresh state + bot-member map + a lightweight view builder so a no-op bot
+ * tick never re-reads `public_state` 6–8 times.
+ */
+export interface BotTickContext {
+	sessionId: string;
+	state: PublicGameState;
+	botMembers: Map<string, string | null>;
+	closed: boolean;
+	buildHostView: (hostMemberId?: string | null) => Promise<RoomView>;
+}
+
+export async function loadBotTickContext(roomCode: string): Promise<BotTickContext> {
+	const code = normalizeRoomCode(roomCode);
+	let session = await getSessionByRoomCode(code);
+	if (!session) throw kitError(404, 'Room not found.');
+
+	session = await maybeEnforceDeadline(session);
+	const members = await getMembersForSession(session.id);
+
+	let closed = false;
+	if (session.status === 'active') {
+		const after = await closeIfNoHumanPlayers(session, members);
+		session = after;
+		closed = after.status !== 'active';
+	}
+
+	const state = asState(session);
+	if (state.phase === 'awakening' || state.phase === 'cleanup') {
+		recomputeAwakenEligibility(state, await loadPlayCatalog());
+	}
+
+	const botMembers = new Map<string, string | null>();
+	for (const m of members) {
+		if (m.is_bot) botMembers.set(m.id, m.bot_profile ?? null);
+	}
+
+	const capturedSession = session;
+	const capturedState = state;
+	return {
+		sessionId: capturedSession.id,
+		state: capturedState,
+		botMembers,
+		closed,
+		buildHostView: async (hostMemberId?: string | null) => {
+			const host = hostMemberId ? (members.find((m) => m.id === hostMemberId) ?? null) : null;
+			if (host) {
+				await maybeUpdateLastSeen(host).catch(() => {});
+				return viewForMemberAndState(capturedSession, capturedState, host, { members });
+			}
+			const projection = stampRoomMeta(
+				await attachSeatFlags(
+					capturedSession.id,
+					buildSessionProjection(capturedState, { role: 'spectator', seatColor: null, displayName: null }),
+					capturedState,
+					null,
+					members
+				),
+				capturedSession
+			);
+			return {
+				projection,
+				member: { id: null, role: 'spectator', seatColor: null, displayName: null }
+			};
 		}
 	};
 }
@@ -2905,6 +3157,7 @@ export async function listActiveAiRooms(limit: number): Promise<AiRoom[]> {
 		.limit(500);
 	if (active.error) throw kitError(500, `Failed to list active rooms: ${active.error.message}`);
 	const ids = ((active.data as { id: string }[] | null) ?? []).map((row) => row.id);
+	if (ids.length === 0) return [];
 	const members = await presenceMembers(ids);
 	const picked = ids.filter((id) => aiMemberSet(members.get(id) ?? []).size > 0).slice(0, limit);
 	if (picked.length === 0) return [];

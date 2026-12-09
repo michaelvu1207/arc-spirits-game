@@ -34,9 +34,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const MAX_IN_FLIGHT = 4;
-const FAST_POLL_MS = 2_000;
-const SLOW_POLL_MS = 10_000;
+export const FAST_POLL_MS = 3_000;
+export const IN_FLIGHT_POLL_MS = 5_000;
+export const SLOW_POLL_MS = 30_000;
+export const DEEP_IDLE_POLL_MS = 60_000;
 const IDLE_BEFORE_SLOW_MS = 60_000;
+const IDLE_BEFORE_DEEP_MS = 10 * 60_000;
+export const ERROR_BACKOFF_BASE_MS = 30_000;
+export const ERROR_BACKOFF_402_BASE_MS = 60_000;
+export const ERROR_BACKOFF_MAX_MS = 300_000;
 const GATEWAY_TIMEOUT_MS = 240_000;
 /** The proxy: one call may take this long. The site hands a seat to its built-in bot after 90 s. */
 const PROXY_TIMEOUT_MS = 80_000;
@@ -223,14 +229,17 @@ export function createWorker(cfg, deps = {}) {
 	const log = deps.log ?? ((line) => console.log(line));
 	const now = deps.now ?? (() => Date.now());
 	const sleep = deps.sleep;
-	/** "room:seat" being answered now: one model call at a time per seat. */
-	const inFlight = new Set();
+	/** "room:seat" → "room:seat:revision" being answered now: one model call at a time per seat. */
+	const inFlight = new Map();
 	/** decision → time given up (a decision with no usable answer is not asked again; the
 	 *  site's timeout plays it; pruned after 3 minutes). */
 	const done = new Map();
 	/** "room:seat" → time its last answer settled: items of a poll sent before that are stale. */
 	const settledAt = new Map();
 	let lastBusyAt = now();
+	let consecutiveErrors = 0;
+	let lastErrorStatus = 0;
+	const onSettled = deps.onSettled ?? (() => {});
 
 	const site = (path, init = {}) =>
 		fetchImpl(`${cfg.site}${path}`, {
@@ -310,8 +319,23 @@ export function createWorker(cfg, deps = {}) {
 	/** One poll: start a decision for every new due item (at most MAX_IN_FLIGHT at once). */
 	async function poll() {
 		const asked = now();
-		const res = await site('/api/ai/pending');
-		if (!res.ok) throw new Error(`pending ${res.status}`);
+		const skipValues = [...inFlight.values()];
+		const extraHeaders = skipValues.length > 0 ? { 'x-arc-ai-skip': skipValues.join(',') } : {};
+		let res;
+		try {
+			res = await site('/api/ai/pending', { headers: extraHeaders });
+		} catch (err) {
+			consecutiveErrors += 1;
+			lastErrorStatus = 0;
+			throw err;
+		}
+		if (!res.ok) {
+			consecutiveErrors += 1;
+			lastErrorStatus = res.status;
+			throw new Error(`pending ${res.status}`);
+		}
+		consecutiveErrors = 0;
+		lastErrorStatus = 0;
 		const { items = [] } = await res.json();
 		if (items.length > 0) lastBusyAt = now();
 		for (const [key, at] of done) if (now() - at > 180_000) done.delete(key);
@@ -324,7 +348,7 @@ export function createWorker(cfg, deps = {}) {
 			const exact = `${decision}@${item.revision}`;
 			if (inFlight.has(key) || done.has(decision) || done.has(exact) || (settledAt.get(key) ?? -1) >= asked) continue;
 			if (inFlight.size >= MAX_IN_FLIGHT) break;
-			inFlight.add(key);
+			inFlight.set(key, `${item.roomCode}:${item.seat}:${item.revision}`);
 			lastBusyAt = now();
 			started.push(
 				handle(item)
@@ -337,6 +361,7 @@ export function createWorker(cfg, deps = {}) {
 						inFlight.delete(key);
 						settledAt.set(key, now());
 						lastBusyAt = now();
+						onSettled();
 					})
 			);
 		}
@@ -344,7 +369,15 @@ export function createWorker(cfg, deps = {}) {
 	}
 
 	function nextDelay() {
-		return inFlight.size > 0 || now() - lastBusyAt < IDLE_BEFORE_SLOW_MS ? FAST_POLL_MS : SLOW_POLL_MS;
+		if (consecutiveErrors > 0) {
+			const base = lastErrorStatus === 402 ? ERROR_BACKOFF_402_BASE_MS : ERROR_BACKOFF_BASE_MS;
+			return Math.min(ERROR_BACKOFF_MAX_MS, base * Math.pow(2, Math.min(consecutiveErrors - 1, 4)));
+		}
+		if (inFlight.size > 0) return IN_FLIGHT_POLL_MS;
+		const idleFor = now() - lastBusyAt;
+		if (idleFor < IDLE_BEFORE_SLOW_MS) return FAST_POLL_MS;
+		if (idleFor < IDLE_BEFORE_DEEP_MS) return SLOW_POLL_MS;
+		return DEEP_IDLE_POLL_MS;
 	}
 
 	return { poll, nextDelay, inFlight };
@@ -359,9 +392,26 @@ async function main() {
 		process.exit(1);
 	}
 	console.log(`[ai] worker for ${cfg.site}, model ${cfg.model} (${cfg.effort}), ${cfg.proxy ? 'model proxy' : 'gateway'} ${cfg.gatewayUrl}`);
-	const worker = createWorker(cfg);
+	let wakeSleep = null;
+	const worker = createWorker(cfg, {
+		onSettled: () => {
+			if (wakeSleep) {
+				const fn = wakeSleep;
+				wakeSleep = null;
+				fn();
+			}
+		}
+	});
 	let stopping = false;
-	for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (stopping = true));
+	const stop = () => {
+		stopping = true;
+		if (wakeSleep) {
+			const fn = wakeSleep;
+			wakeSleep = null;
+			fn();
+		}
+	};
+	for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, stop);
 	let lastError = '';
 	while (!stopping) {
 		try {
@@ -372,7 +422,17 @@ async function main() {
 			if (message !== lastError) console.error(`[ai] poll failed: ${message}`);
 			lastError = message;
 		}
-		await new Promise((resolve) => setTimeout(resolve, worker.nextDelay()));
+		if (stopping) break;
+		await new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				wakeSleep = null;
+				resolve();
+			}, worker.nextDelay());
+			wakeSleep = () => {
+				clearTimeout(timer);
+				resolve();
+			};
+		});
 	}
 	console.log('[ai] stopped');
 	process.exit(0);

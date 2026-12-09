@@ -105,19 +105,40 @@ export interface AiPendingItem {
 	waitingMs: number;
 }
 
+/** Key identifying one (room, seat, revision) decision for the worker's in-flight skip list. */
+export function aiPendingSkipKey(roomCode: string, seat: SeatColor, revision: number): string {
+	return `${roomCode}:${seat}:${revision}`;
+}
+
 /**
  * Every AI seat that must act NOW in an ACTIVE room, at most {@link MAX_AI_ROOMS_PER_POLL}
  * rooms per call (the newest active rooms with AI seats). Read-only.
+ *
+ * Pass `opts.skipKeys` (`ROOM:Seat:Revision` entries already in-flight on the worker) to avoid
+ * loading the catalog or rebuilding multi-KB prompts for decisions Claude is already answering.
  */
-export async function listPendingAiDecisions(now = Date.now()): Promise<AiPendingItem[]> {
+export async function listPendingAiDecisions(
+	now = Date.now(),
+	opts: { skipKeys?: ReadonlySet<string> } = {}
+): Promise<AiPendingItem[]> {
 	const rooms = await listActiveAiRooms(MAX_AI_ROOMS_PER_POLL);
 	if (rooms.length === 0) return [];
+	const skip = opts.skipKeys;
+
+	// Collect only the rooms/seats not already in-flight before loading catalog or building prompts.
+	const due: { room: (typeof rooms)[number]; seats: SeatColor[] }[] = [];
+	for (const room of rooms) {
+		const seats = aiSeatsThatMustAct(room.state, [...room.aiSeats.keys()]).filter(
+			(seat) => !skip?.has(aiPendingSkipKey(room.roomCode, seat, room.revision))
+		);
+		if (seats.length > 0) due.push({ room, seats });
+	}
+	if (due.length === 0) return [];
+
 	const catalog = await loadPlayCatalog();
 	const system = aiSystemText(catalog);
 	const items: AiPendingItem[] = [];
-	for (const room of rooms) {
-		const seats = aiSeatsThatMustAct(room.state, [...room.aiSeats.keys()]);
-		if (seats.length === 0) continue;
+	for (const { room, seats } of due) {
 		const since = await lastCommitAt(room.sessionId);
 		const waitingMs = since == null ? 0 : Math.max(0, now - since);
 		for (const seat of seats) {

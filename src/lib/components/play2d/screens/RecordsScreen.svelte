@@ -94,7 +94,11 @@
 		(async () => {
 			await refresh();
 			if (cancelled) return;
-			interval = setInterval(refresh, 30000);
+			interval = setInterval(() => {
+				if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+					void refresh();
+				}
+			}, 60_000);
 		})();
 		return () => {
 			cancelled = true;

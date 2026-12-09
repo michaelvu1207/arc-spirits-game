@@ -26,8 +26,8 @@
 	let { backHref = '/play', backLabel = 'Menu' }: Props = $props();
 
 	const NAME_KEY = 'arc-player-name';
-	/** How often the list silently re-polls. */
-	const REFRESH_MS = 4000;
+	/** How often the list silently re-polls while visible. */
+	const REFRESH_MS = 15_000;
 
 	let rooms = $state<RoomSummary[]>([]);
 	let loading = $state(true);
@@ -260,9 +260,13 @@
 				invitations = config?.invitations === true;
 			})
 			.catch(() => {});
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible' && !busy) void refresh();
+		};
+		if (browser) document.addEventListener('visibilitychange', onVisibility);
 		const timer = setInterval(() => {
-			// Don't thrash the list mid-navigation.
-			if (!busy) void refresh();
+			// Don't thrash the list mid-navigation or while backgrounded.
+			if (!busy && (!browser || document.visibilityState === 'visible')) void refresh();
 		}, REFRESH_MS);
 		return () => {
 			// Unmount fences every in-flight poll (state writes AND its finally) AND
@@ -272,6 +276,7 @@
 			destroyed = true;
 			refreshSeq += 1;
 			clearInterval(timer);
+			if (browser) document.removeEventListener('visibilitychange', onVisibility);
 		};
 	});
 

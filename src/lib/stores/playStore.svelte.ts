@@ -36,18 +36,24 @@ let chatRoomCode = $state<string | null>(null);
 // location-interaction affordances in the play board.
 let affordances = $state<Partial<Record<SeatColor, SeatAffordances>>>({});
 
-// Live transport: a Supabase Realtime broadcast channel (push) backed by a slow
-// safety/enforcement poll. The DB trigger broadcasts a tiny `{revision}` signal on
-// `room:<code>` the instant a command commits; we then fetch our own owner-gated
-// projection from `/view`. Replaces the old per-second SSE poll + 30s function cap.
+// Live transport: a Supabase Realtime broadcast channel (push) backed by an adaptive
+// safety/enforcement poll. The DB trigger broadcasts `{revision}` on `room:<code>`
+// when a command commits, and chat broadcasts `chat` on `room:<code>`. While Realtime
+// is subscribed, backup polls run every 25s with `?sinceRevision=N` (304 Not Modified
+// when unchanged). Finished/closed rooms stop polling altogether.
 let channel: RealtimeChannel | null = null;
-let pollTimer: ReturnType<typeof setInterval> | null = null;
+let realtimeSubscribed = false;
+let channelHasSubscribedOnce = false;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let chatPollTimer: ReturnType<typeof setInterval> | null = null;
 let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 let refreshDebounce: ReturnType<typeof setTimeout> | null = null;
 let refreshing = false;
 let refreshQueued = false;
+let refreshQueuedForceFull = false;
 let lastOkAt = 0;
+let consecutiveErrors = 0;
+let nextAllowedRefreshAt = 0;
 let lifecycleBound = false;
 
 // Optional long-lived WebSocket projection transport (server/protocol.ts). It layers ON TOP
@@ -119,16 +125,20 @@ function resolveWsUrl(): string | null {
 }
 
 // Safety/enforcement poll cadence. Realtime broadcasts cover the responsive path
-// (≈150ms after any commit); this slower pull is the fallback that converges state
-// if a broadcast is ever dropped AND the heartbeat that keeps server-side deadline
-// enforcement / room-close running now that the 1s SSE poll is gone.
-const POLL_MS = 3_000;
-const CHAT_POLL_MS = 2_000;
+// (≈150ms after any commit); while Realtime is subscribed, backup/heartbeat pulls run
+// every 25s using `?sinceRevision=N` (metadata-only 304 on the server) — comfortably
+// inside SEAT_AWAY_MS (40s). If Realtime drops, cadence tightens to 5s until it rejoins.
+const POLL_REALTIME_MS = 25_000;
+const POLL_FALLBACK_MS = 5_000;
+// Chat messages are pushed over Realtime `chat` broadcasts; polling is a slow fallback
+// (visible multi-human rooms or open drawer only).
+const CHAT_POLL_MS = 30_000;
 // Only surface the "Connection lost / Reconnecting" banner once our state is THIS
-// stale. A normal blip (a dropped poll, a backgrounded tab, a websocket rejoin)
-// recovers well within this window — so the banner never flaps on a healthy line.
-const STALE_MS = 12_000;
-const WATCHDOG_TICK_MS = 3_000;
+// stale (scaled to the active poll cadence so healthy 25s polls never false-trip).
+const STALE_REALTIME_MS = 60_000;
+const STALE_FALLBACK_MS = 16_000;
+const WATCHDOG_TICK_MS = 5_000;
+const MAX_ERROR_BACKOFF_MS = 60_000;
 // Coalesce a burst of broadcasts (e.g. several rapid commits) into one fetch.
 const REFRESH_DEBOUNCE_MS = 80;
 
@@ -364,6 +374,28 @@ function setRoomView(
 	// WITHOUT the key (e.g. lobby endpoints) leaves the last block in place.
 	if (view.affordances) affordances = view.affordances;
 	error = null;
+	// Terminal room states (`finished` / `closed`) never need live `/view` polling or the
+	// hidden-tab presence worker. Keep chat open on `finished` only via Realtime/manual open.
+	if (room.status === 'finished' || room.status === 'closed') {
+		clearTimers();
+		setHiddenBeat(false);
+		if (room.status === 'closed') {
+			closeChannel();
+			stopTransport();
+		}
+	}
+}
+
+/** Apply a RoomView returned by an auxiliary endpoint (e.g. host `/bots/tick`) so the
+ *  client doesn't discard bot moves and wait for another `/view` poll. */
+export function applyTickRoomView(
+	view: RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }
+) {
+	if (!room || view.projection.roomCode !== room.roomCode) return;
+	if (!holdBackgroundView(view)) setRoomView(view);
+	lastOkAt = Date.now();
+	isConnected = true;
+	isReconnecting = false;
 }
 
 /**
@@ -419,6 +451,8 @@ function startTransport() {
 		onStatus: ({ connected }) => {
 			if (transport !== instance) return;
 			wsConnected = connected;
+			// Pause HTTP backup polls while WS is healthy; resume immediately if WS drops.
+			scheduleNextPoll();
 		},
 		onFatal: () => {
 			if (transport !== instance) return;
@@ -494,7 +528,7 @@ export async function postPlayJson<T>(
 
 function clearTimers() {
 	if (pollTimer) {
-		clearInterval(pollTimer);
+		clearTimeout(pollTimer);
 		pollTimer = null;
 	}
 	if (chatPollTimer) {
@@ -511,10 +545,72 @@ function clearTimers() {
 	}
 }
 
+/** True while this room is live and needs periodic backup polling (`lobby` or `active`). */
+function isRoomLive(): boolean {
+	return !!room?.roomCode && room.status !== 'closed' && room.status !== 'finished';
+}
+
+/** True when this viewer holds a seat or hosts a live room and must maintain presence
+ *  even while the tab is hidden (spectators & finished rooms never run the hidden worker). */
+function needsHiddenPresence(): boolean {
+	if (!isRoomLive()) return false;
+	return member?.seatColor != null || member?.role === 'host';
+}
+
+/** True when this room has multiple human players (or the chat drawer is currently open)
+ *  so fallback chat polling is useful. Solo/vs-AI games with a closed drawer skip polling. */
+function shouldPollChat(): boolean {
+	if (!isRoomLive()) return false;
+	if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+	if (chatOpen) return true;
+	const seats = room?.seats;
+	if (!seats) return true;
+	let humanSeats = 0;
+	for (const s of Object.values(seats)) {
+		if (s?.memberId && !s.isBot) humanSeats += 1;
+	}
+	// Lobby or multi-human game: poll slowly as fallback behind Realtime `chat` push.
+	return room?.status === 'lobby' || humanSeats > 1;
+}
+
+function currentPollIntervalMs(): number {
+	if (consecutiveErrors > 0) {
+		const exp = Math.min(MAX_ERROR_BACKOFF_MS, 5_000 * Math.pow(2, Math.min(consecutiveErrors, 4)));
+		return Math.max(exp, nextAllowedRefreshAt - Date.now());
+	}
+	return realtimeSubscribed ? POLL_REALTIME_MS : POLL_FALLBACK_MS;
+}
+
+function scheduleNextPoll() {
+	if (pollTimer) {
+		clearTimeout(pollTimer);
+		pollTimer = null;
+	}
+	if (!browser || !isRoomLive()) return;
+	// When a dedicated WS transport is connected and healthy, it pushes deltas directly.
+	if (wsConnected) return;
+	const delay = Math.max(1_000, currentPollIntervalMs());
+	pollTimer = setTimeout(() => {
+		pollTimer = null;
+		if (!isRoomLive()) return;
+		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+			// Hidden tabs rely on the conditional hidden-beat worker (seated humans only)
+			// instead of waking extra timers for spectators/idle tabs.
+			scheduleNextPoll();
+			return;
+		}
+		void refresh().finally(() => scheduleNextPoll());
+	}, delay);
+}
+
 /** The `/view` URL. Identity NEVER rides the URL: same-origin sends the session
  *  cookie, cross-origin sends the Bearer token via {@link playGetHeaders}. */
-function viewUrl(roomCode: string): string {
-	return apiUrl(`/api/play/sessions/${encodeURIComponent(roomCode)}/view`);
+function viewUrl(roomCode: string, sinceRevision?: number | null): string {
+	const base = `/api/play/sessions/${encodeURIComponent(roomCode)}/view`;
+	if (sinceRevision != null && Number.isInteger(sinceRevision) && sinceRevision >= 0) {
+		return apiUrl(`${base}?sinceRevision=${sinceRevision}`);
+	}
+	return apiUrl(base);
 }
 
 function chatUrl(roomCode: string, after?: string | null): string {
@@ -539,19 +635,25 @@ function playGetHeaders(_roomCode: string): Record<string, string> {
 
 /** Fetch our own owner-gated projection and apply it. Concurrency-coalesced: a
  *  refresh requested while one is in flight runs exactly once more afterwards, so a
- *  burst of broadcasts never stacks up overlapping fetches. A failure is swallowed —
- *  the watchdog (not a single dropped request) decides when to show the banner. */
-async function refresh(): Promise<void> {
-	if (!browser || !room?.roomCode || room.status === 'closed') return;
+ *  burst of broadcasts never stacks up overlapping fetches. Backup polls pass
+ *  `?sinceRevision=N` so unchanged rooms answer `304 Not Modified` cheaply. */
+async function refresh(opts: { forceFull?: boolean } = {}): Promise<void> {
+	if (!browser || !isRoomLive() || !room?.roomCode) return;
+	if (!opts.forceFull && Date.now() < nextAllowedRefreshAt) return;
 	if (refreshing) {
 		refreshQueued = true;
+		if (opts.forceFull) refreshQueuedForceFull = true;
 		return;
 	}
 	refreshing = true;
 	const token = roomOpToken();
 	const code = room.roomCode;
+	// If a phase deadline has passed, request a full view so server deadline enforcement runs.
+	const deadlineDue = room.phaseDeadline != null && Date.now() >= room.phaseDeadline;
+	const sinceRevision =
+		!opts.forceFull && !deadlineDue && typeof room.revision === 'number' ? room.revision : null;
 	try {
-		const res = await fetch(viewUrl(code), {
+		const res = await fetch(viewUrl(code, sinceRevision), {
 			headers: playGetHeaders(code),
 			credentials: isCrossOrigin ? 'include' : 'same-origin'
 		});
@@ -562,30 +664,51 @@ async function refresh(): Promise<void> {
 		// belong to the current room. Discard silently; the current room's own
 		// machinery owns the fresh view.
 		if (staleRoomOp(token)) return;
-		if (!res.ok) throw new Error(`Failed to refresh room view (status ${res.status})`);
+		if (res.status === 304) {
+			lastOkAt = Date.now();
+			consecutiveErrors = 0;
+			nextAllowedRefreshAt = 0;
+			isConnected = true;
+			isReconnecting = false;
+			return;
+		}
+		if (!res.ok) {
+			consecutiveErrors += 1;
+			if (res.status === 402 || res.status === 429) {
+				nextAllowedRefreshAt = Date.now() + MAX_ERROR_BACKOFF_MS;
+			}
+			throw new Error(`Failed to refresh room view (status ${res.status})`);
+		}
 		const view = (await res.json()) as RoomView;
 		if (staleRoomOp(token)) return;
 		if (!holdBackgroundView(view)) setRoomView(view);
 		lastOkAt = Date.now();
+		consecutiveErrors = 0;
+		nextAllowedRefreshAt = 0;
 		isConnected = true;
 		isReconnecting = false;
 	} catch {
+		if (!staleRoomOp(token) && consecutiveErrors === 0) {
+			consecutiveErrors += 1;
+		}
 		// Transient — let the staleness watchdog decide whether to flag a disconnect.
 	} finally {
 		refreshing = false;
 		if (refreshQueued) {
+			const forceFull = refreshQueuedForceFull;
 			refreshQueued = false;
-			void refresh();
+			refreshQueuedForceFull = false;
+			void refresh({ forceFull });
 		}
 	}
 }
 
 /** Debounce a broadcast-driven refresh so several rapid commits coalesce. */
-function scheduleRefresh() {
+function scheduleRefresh(opts: { forceFull?: boolean } = {}) {
 	if (refreshDebounce) return;
 	refreshDebounce = setTimeout(() => {
 		refreshDebounce = null;
-		void refresh();
+		void refresh(opts);
 	}, REFRESH_DEBOUNCE_MS);
 }
 
@@ -594,13 +717,15 @@ function closeChannel() {
 		supabase.removeChannel(channel);
 		channel = null;
 	}
+	realtimeSubscribed = false;
+	channelHasSubscribedOnce = false;
 	channelTopic = null;
 }
 
 /** (Re)subscribe to the room's realtime broadcast topic. Each `sync` message
- *  (emitted by the DB trigger on every revision bump) triggers a debounced refetch.
- *  supabase-js owns the socket's own reconnect/backoff; the poll + watchdog are the
- *  safety net, so transport status changes here don't directly flip the banner. */
+ *  (emitted by the DB trigger on every revision bump) triggers a debounced refetch
+ *  ONLY when its revision exceeds what we already have (eliminating self-echo after
+ *  our own POST /commands). `chat` broadcasts trigger an immediate incremental chat pull. */
 function openChannel() {
 	if (!browser || !room?.roomCode || room.status === 'closed') return;
 	closeChannel();
@@ -608,60 +733,86 @@ function openChannel() {
 	const ch = supabase.channel(`room:${code}`, {
 		config: { broadcast: { self: false }, private: false }
 	});
-	// Scope both callbacks to THIS channel instance: a broadcast or subscribe
-	// status from a channel that has since been replaced (room re-target, reset)
-	// must not drive refreshes against the current room's state.
-	ch.on('broadcast', { event: 'sync' }, () => {
-		if (channel === ch) scheduleRefresh();
+	// Scope callbacks to THIS channel instance: a broadcast or subscribe status from
+	// a channel that has since been replaced (room re-target, reset) must not drive
+	// refreshes against the current room's state.
+	ch.on('broadcast', { event: 'sync' }, (msg?: { payload?: { revision?: unknown } }) => {
+		if (channel !== ch) return;
+		const rev = typeof msg?.payload?.revision === 'number' ? msg.payload.revision : null;
+		// Self-echo & duplicate guard: if we already have this revision (e.g. from our
+		// own POST /commands response), skip the redundant GET /view!
+		if (rev !== null && room && rev <= room.revision) return;
+		scheduleRefresh({ forceFull: true });
+	});
+	ch.on('broadcast', { event: 'chat' }, () => {
+		if (channel !== ch || !room?.roomCode || room.status === 'closed') return;
+		void loadRoomChat(room.roomCode);
 	});
 	channel = ch;
 	channelTopic = `room:${code}`;
 	ch.subscribe((status) => {
 		if (channel !== ch) return;
-		// On a fresh subscribe, pull once to catch anything that changed between the
-		// server-rendered hydrate and the socket coming up.
-		if (status === 'SUBSCRIBED') void refresh();
+		if (status === 'SUBSCRIBED') {
+			const wasReconnect = channelHasSubscribedOnce;
+			channelHasSubscribedOnce = true;
+			realtimeSubscribed = true;
+			scheduleNextPoll();
+			// Pull on reconnect or when our last sync is >2s old (avoids the initial
+			// double/triple fetch right after loadPlayRoom / hydratePlayRoom).
+			if (isRoomLive() && (wasReconnect || Date.now() - lastOkAt > 2_000)) {
+				void refresh();
+			}
+		} else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+			realtimeSubscribed = false;
+			scheduleNextPoll();
+		}
 	});
 }
 
 /** Periodically check whether our state has gone stale (no successful refresh
- *  within STALE_MS). Only then do we show the banner AND proactively try to
- *  recover — re-subscribe the channel (the socket may have died silently on mobile)
- *  and force a refetch. A healthy line never trips this. */
+ *  within the active stale window). Only then do we show the banner AND try to
+ *  recover — respecting error backoff so a 402/outage never triggers a retry storm. */
 function startWatchdog() {
 	if (watchdogTimer) clearInterval(watchdogTimer);
 	watchdogTimer = setInterval(() => {
-		if (Date.now() - lastOkAt <= STALE_MS) return;
+		if (!isRoomLive()) return;
+		const staleLimit = realtimeSubscribed ? STALE_REALTIME_MS : STALE_FALLBACK_MS;
+		if (Date.now() - lastOkAt <= staleLimit) return;
 		isConnected = false;
 		isReconnecting = true;
-		openChannel();
+		if (Date.now() < nextAllowedRefreshAt) return;
+		if (!realtimeSubscribed) openChannel();
 		void refresh();
 	}, WATCHDOG_TICK_MS);
 }
 
 // ── Hidden-tab heartbeat ────────────────────────────────────────────────────
 // A browser slows the timers of a hidden tab (after some minutes, to about one a minute), so
-// the poll stops telling the server that this player is here: the seat would show as away and
-// then as free to take back (seatPresence.ts, SEAT_TAKEBACK_AWAY_MS). A worker's timers are not
-// slowed, so while the tab is hidden a worker ticks and the poll runs whenever the page's own
-// timer has fallen behind. A tab the system has frozen (a phone that put the browser to sleep)
-// sends nothing, and that player really is away.
-const HIDDEN_BEAT_MS = 10_000;
+// the poll stops telling the server that a seated player is here (seatPresence.ts). A worker's
+// timers are not slowed, so while hidden a worker ticks every 25s ONLY for seated humans/hosts
+// in a live room — sending `?sinceRevision=N` (metadata-only 304 on the server). Spectators
+// and finished/closed rooms never run the hidden worker.
+const HIDDEN_BEAT_MS = 25_000;
 let hiddenBeat: Worker | null = null;
 function setHiddenBeat(on: boolean) {
 	if (!browser || typeof Worker === 'undefined') return;
+	const active = on && needsHiddenPresence();
 	try {
 		if (!hiddenBeat) {
-			if (!on) return;
+			if (!active) return;
 			const source =
 				'let t=0;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}';
 			hiddenBeat = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
 			hiddenBeat.onmessage = () => {
 				if (document.visibilityState !== 'hidden') return;
+				if (!needsHiddenPresence()) {
+					setHiddenBeat(false);
+					return;
+				}
 				if (Date.now() - lastOkAt >= HIDDEN_BEAT_MS - 1_000) void refresh();
 			};
 		}
-		hiddenBeat.postMessage(on ? HIDDEN_BEAT_MS : 0);
+		hiddenBeat.postMessage(active ? HIDDEN_BEAT_MS : 0);
 	} catch {
 		// No workers here (an old browser, a strict policy): the page's own poll is all there is.
 		hiddenBeat = null;
@@ -674,9 +825,11 @@ function bindLifecycle() {
 	// Network came back, or the user returned to a backgrounded tab/app — the
 	// websocket is likely dead, so re-subscribe and refetch immediately.
 	const wake = () => {
-		if (!room?.roomCode || room.status === 'closed') return;
+		if (!isRoomLive()) return;
 		openChannel();
-		void refresh();
+		void refresh({ forceFull: true });
+		scheduleNextPoll();
+		if (shouldPollChat() && room?.roomCode) void loadRoomChat(room.roomCode);
 		// Nudge the WS transport too: if its socket died silently while backgrounded, ask for a
 		// fresh full view (the transport also drives its own backoff reconnect independently).
 		if (wsConnected) transport?.resync();
@@ -684,7 +837,7 @@ function bindLifecycle() {
 	window.addEventListener('online', wake);
 	document.addEventListener('visibilitychange', () => {
 		const visible = document.visibilityState === 'visible';
-		setHiddenBeat(!visible && !!room?.roomCode && room.status !== 'closed');
+		setHiddenBeat(!visible && needsHiddenPresence());
 		if (visible) wake();
 	});
 }
@@ -697,6 +850,8 @@ function disconnect() {
 	heldView = null;
 	commandsInFlight = 0;
 	navigationSeq += 1;
+	consecutiveErrors = 0;
+	nextAllowedRefreshAt = 0;
 	clearTimers();
 	setHiddenBeat(false);
 	closeChannel();
@@ -748,12 +903,12 @@ export function resetPlayIdentityState() {
 	}
 }
 
-function connect() {
+function connect(opts: { skipInitialRefresh?: boolean } = {}) {
 	if (!browser || !room?.roomCode) return;
 	bindLifecycle();
 	clearTimers();
 	// A room opened in a tab that is already hidden (a reload behind another tab).
-	setHiddenBeat(document.visibilityState === 'hidden');
+	setHiddenBeat(document.visibilityState === 'hidden' && needsHiddenPresence());
 	ensureChatRoom(room.roomCode);
 	// Retired credentials must not linger in browser profiles.
 	purgeLegacyCredentialStorage();
@@ -761,13 +916,23 @@ function connect() {
 	// clock fresh so the watchdog doesn't false-trip before the first poll lands.
 	isReconnecting = false;
 	isConnected = true;
+	consecutiveErrors = 0;
+	nextAllowedRefreshAt = 0;
 	lastOkAt = Date.now();
+	// Closed/finished rooms do not need live polling loops (finished still loads chat once
+	// and keeps the Realtime channel open for post-game chat messages).
+	if (room.status === 'closed') return;
 	openChannel();
-	startTransport();
-	void refresh();
 	void loadRoomChat(room.roomCode, { countUnread: false });
-	pollTimer = setInterval(() => void refresh(), POLL_MS);
-	chatPollTimer = setInterval(() => void loadRoomChat(room?.roomCode ?? null), CHAT_POLL_MS);
+	if (!isRoomLive()) return;
+	startTransport();
+	// SSR-hydrated views may lag by a beat, so hydratePlayRoom runs one conditional refresh;
+	// client-fetched loads (loadPlayRoom / create / join) just received fresh state and skip it.
+	if (!opts.skipInitialRefresh) void refresh();
+	scheduleNextPoll();
+	chatPollTimer = setInterval(() => {
+		if (shouldPollChat()) void loadRoomChat(room?.roomCode ?? null);
+	}, CHAT_POLL_MS);
 	startWatchdog();
 }
 
@@ -809,7 +974,7 @@ export async function loadPlayRoom(roomCode: string, options: RoomNavigationOpti
 		if (!current()) throw supersededError();
 		if (cancelled()) throw new RoomNavigationCancelled();
 		setRoomView(view);
-		if (browser) connect();
+		if (browser) connect({ skipInitialRefresh: true });
 		return view;
 	} catch (err) {
 		// A cancelled operation surfaces NO error — its component is gone.
@@ -935,7 +1100,7 @@ async function runRoomNavigation(
 		}
 		if (!current()) throw supersededError();
 		setRoomView(view);
-		if (browser) connect();
+		if (browser) connect({ skipInitialRefresh: true });
 		return view;
 	} catch (err) {
 		// An aborted fetch surfaces as the cancellation it is — never as an error
@@ -1054,7 +1219,12 @@ function mergeChatMessages(nextMessages: RoomChatMessage[], opts: { countUnread?
 
 export function setRoomChatOpen(open: boolean) {
 	chatOpen = open;
-	if (open) chatUnread = 0;
+	if (open) {
+		chatUnread = 0;
+		if (room?.roomCode && room.status !== 'closed') {
+			void loadRoomChat(room.roomCode, { countUnread: false });
+		}
+	}
 }
 
 // ── Chat operation sequencing + same-room coalescing ───────────────────────────

@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 	runRoomCommand: vi.fn(),
 	lastCommitAt: vi.fn(),
 	loadRawRoomState: vi.fn(),
+	loadBotTickContext: vi.fn(),
+	loadPlayCatalog: vi.fn(),
+	loadRoomView: vi.fn(),
 	planNeuralPhaseActions: vi.fn(),
 	planUniformLegalPhaseActions: vi.fn(),
 	getNeuralPolicy: vi.fn()
@@ -22,11 +25,12 @@ vi.mock('./service', () => ({
 	joinRoom: vi.fn(),
 	lastCommitAt: mocks.lastCommitAt,
 	loadBotMembers: vi.fn().mockResolvedValue(new Map([['ai-member', 'ai']])),
+	loadBotTickContext: mocks.loadBotTickContext,
 	loadRawRoomState: mocks.loadRawRoomState,
-	loadRoomView: vi.fn().mockResolvedValue({ roomCode: 'ROOM01' }),
+	loadRoomView: mocks.loadRoomView,
 	runRoomCommand: mocks.runRoomCommand
 }));
-vi.mock('./catalog', () => ({ loadPlayCatalog: vi.fn().mockResolvedValue({}) }));
+vi.mock('./catalog', () => ({ loadPlayCatalog: mocks.loadPlayCatalog }));
 vi.mock('../ml/neuralBot', () => ({
 	getNeuralPolicy: mocks.getNeuralPolicy,
 	planNeuralPhaseActions: mocks.planNeuralPhaseActions,
@@ -68,6 +72,15 @@ beforeEach(() => {
 	vi.spyOn(Date, 'now').mockReturnValue(NOW);
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	mocks.loadRawRoomState.mockImplementation(async () => activeState());
+	mocks.loadPlayCatalog.mockResolvedValue({});
+	mocks.loadRoomView.mockResolvedValue({ roomCode: 'ROOM01' });
+	mocks.loadBotTickContext.mockImplementation(async () => ({
+		sessionId: 'session-1',
+		state: activeState(),
+		botMembers: new Map([[AI_MEMBER, 'ai']]),
+		closed: false,
+		buildHostView: async () => ({ roomCode: 'ROOM01' })
+	}));
 	mocks.getNeuralPolicy.mockResolvedValue({ policy: 'bundled' });
 	mocks.planNeuralPhaseActions.mockReturnValue([COMMAND]);
 	mocks.runRoomCommand.mockResolvedValue({});
@@ -81,12 +94,14 @@ afterEach(() => {
 });
 
 describe('tickBots and AI seats', () => {
-	test('skips an AI seat the room has waited on for less than the timeout (no policy loaded)', async () => {
+	test('skips an AI seat the room has waited on for less than the timeout (no catalog, policy, or extra view loaded)', async () => {
 		mocks.lastCommitAt.mockResolvedValue(NOW - 30_000);
 		const result = await tickBots('ROOM01', 'human');
 		expect(result.commandsIssued).toBe(0);
 		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
 		expect(mocks.getNeuralPolicy).not.toHaveBeenCalled();
+		expect(mocks.loadPlayCatalog).not.toHaveBeenCalled();
+		expect(mocks.loadRoomView).not.toHaveBeenCalled();
 	});
 
 	test('plays it with the bundled policy, like a neural bot, after the timeout', async () => {
@@ -115,6 +130,7 @@ describe('tickBots and AI seats', () => {
 		delete process.env.ARC_AI_WORKER_KEY;
 		mocks.lastCommitAt.mockResolvedValue(NOW - 999_999);
 		expect((await tickBots('ROOM01', 'human')).commandsIssued).toBe(0);
+		expect(mocks.loadBotTickContext).not.toHaveBeenCalled();
 		expect(mocks.loadRawRoomState).not.toHaveBeenCalled();
 	});
 });

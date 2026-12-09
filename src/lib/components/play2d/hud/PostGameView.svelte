@@ -293,7 +293,21 @@
 	let rematchOpen = $state<RematchInfo | null>(null);
 	let rematchBusy = $state(false);
 	let rematchError = $state<string | null>(null);
-	const REMATCH_POLL_MS = 3000;
+	const REMATCH_POLL_MS = 12_000;
+	const REMATCH_POLL_OPEN_MS = 30_000;
+	const REMATCH_POLL_MAX_DURATION_MS = 10 * 60_000;
+
+	/** Only multi-human games can have ANOTHER player open a rematch lobby; solo/vs-AI
+	 *  games and spectators never need background rematch polling. */
+	const hasOtherHumans = $derived.by(() => {
+		if (!mySeat) return false;
+		let humans = 0;
+		for (const seat of room.activeSeats) {
+			const s = room.seats[seat];
+			if (s?.memberId && !s.isBot) humans += 1;
+		}
+		return humans > 1;
+	});
 
 	// Fences a rematch-scoped async result to the EXACT context it started under:
 	// the same signed-in account (a token refresh keeps the uid; a durable account
@@ -306,12 +320,20 @@
 	}
 
 	$effect(() => {
-		if (room.status !== 'finished') return;
+		if (room.status !== 'finished' || !hasOtherHumans) return;
 		const code = room.roomCode;
 		const fresh = rematchContext();
+		const startedAt = Date.now();
 		let cancelled = false;
 		let timer: ReturnType<typeof setTimeout> | null = null;
+		const schedule = () => {
+			if (cancelled || !fresh()) return;
+			if (Date.now() - startedAt >= REMATCH_POLL_MAX_DURATION_MS) return;
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			timer = setTimeout(poll, rematchOpen ? REMATCH_POLL_OPEN_MS : REMATCH_POLL_MS);
+		};
 		const poll = async () => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 			try {
 				// Identity rides the account session (cookie same-origin; Bearer for the
 				// cross-origin native shell) — the rematch status is member-only data.
@@ -333,12 +355,24 @@
 			} catch {
 				// Poll is best-effort; the button still works without it.
 			}
-			if (!cancelled && fresh()) timer = setTimeout(poll, REMATCH_POLL_MS);
+			schedule();
 		};
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible' && !cancelled && fresh()) {
+				if (timer) clearTimeout(timer);
+				if (Date.now() - startedAt < REMATCH_POLL_MAX_DURATION_MS) void poll();
+			}
+		};
+		if (typeof document !== 'undefined') {
+			document.addEventListener('visibilitychange', onVisibility);
+		}
 		void poll();
 		return () => {
 			cancelled = true;
 			if (timer) clearTimeout(timer);
+			if (typeof document !== 'undefined') {
+				document.removeEventListener('visibilitychange', onVisibility);
+			}
 		};
 	});
 

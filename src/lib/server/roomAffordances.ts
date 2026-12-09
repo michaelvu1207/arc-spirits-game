@@ -12,22 +12,43 @@ import type { RoomView } from '$lib/play/server/service';
 import { loadRawRoomState } from '$lib/play/server/service';
 import { loadPlayCatalog } from '$lib/play/server/catalog';
 import { computeAffordances, type SeatAffordances } from '$lib/play/viewV2';
-import type { SeatColor } from '$lib/play/types';
+import type { PlayCatalog, PublicGameState, SeatColor } from '$lib/play/types';
 
 export type RoomViewWithAffordances = RoomView & {
 	affordances: Partial<Record<SeatColor, SeatAffordances>>;
 };
 
 /**
+ * Compute and attach the viewer's own affordances from an already-loaded
+ * `PublicGameState` (zero extra DB queries and zero revision-drift race).
+ */
+export async function attachAffordancesFromState(
+	view: RoomView,
+	state: PublicGameState,
+	catalog?: PlayCatalog | null
+): Promise<RoomViewWithAffordances> {
+	const seat = view.member.seatColor;
+	if (!seat || view.projection.status !== 'active') return { ...view, affordances: {} };
+	try {
+		const resolvedCatalog = catalog ?? (await loadPlayCatalog());
+		return { ...view, affordances: { [seat]: computeAffordances(state, seat, resolvedCatalog) } };
+	} catch {
+		return { ...view, affordances: {} };
+	}
+}
+
+/**
  * Attach the viewer's own affordances (secrecy: only their seat) to a RoomView.
- * Best-effort: any failure — or a state revision that moved between the two
- * loads — degrades to an empty block, which the client treats as "no affordance
- * data" (legacy behavior), never as "nothing is legal".
+ * When the view already carries affordances computed in-band from the loaded
+ * state, returns it directly without re-reading Postgres.
  */
 export async function withAffordances(
 	roomCode: string,
-	view: RoomView
+	view: RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }
 ): Promise<RoomViewWithAffordances> {
+	if (view.affordances !== undefined) {
+		return view as RoomViewWithAffordances;
+	}
 	const seat = view.member.seatColor;
 	if (!seat || view.projection.status !== 'active') return { ...view, affordances: {} };
 	try {

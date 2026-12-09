@@ -19,12 +19,15 @@
  */
 import { SEAT_COLORS, type PublicGameState, type SeatColor, type SeatRequest } from './types';
 
-/** No poll for this long: the seat is shown as away. A client polls every 3 seconds. */
-export const SEAT_AWAY_MS = 20_000;
+/** No poll for this long: the seat is shown as away. Clients poll every ~25s while
+ *  Realtime is connected (with server last_seen_at writes throttled to 8s), so 40s
+ *  never false-triggers on a healthy player while still flagging drops well before
+ *  the 1-minute take-back threshold. */
+export const SEAT_AWAY_MS = 40_000;
 /** Away this long: the seat may be asked for. One minute (Michael, 2026-11-30: "1 min before a
  *  seat can be taken"). A browser slows the timers of a tab hidden for several minutes to about
  *  one a minute, which would put such a tab right at this limit; the play store therefore keeps
- *  polling from a worker while the tab is hidden (playStore.svelte.ts, setHiddenBeat). */
+ *  a lightweight conditional heartbeat worker running for seated humans while hidden. */
 export const SEAT_TAKEBACK_AWAY_MS = 60_000;
 /** A request nobody answered lapses. */
 export const SEAT_REQUEST_TTL_MS = 120_000;
