@@ -18,23 +18,36 @@ security definer
 set search_path = arc_spirits_2d, public
 as $$
 begin
-	if new.revision is distinct from old.revision or new.status is distinct from old.status then
-		if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+	if tg_op = 'UPDATE'
+		and new.revision is not distinct from old.revision
+		and new.status is not distinct from old.status then
+		return new;
+	end if;
+	if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+		begin
 			perform realtime.send(
-				jsonb_build_object('revision', new.revision, 'status', new.status),
+				jsonb_build_object(
+					'revision', new.revision,
+					'status', new.status,
+					'roomCode', new.room_code
+				),
 				'sync',
 				'room:' || new.room_code,
 				false
 			);
-		end if;
+		exception
+			when others then null;
+		end;
 	end if;
 	return new;
 end
 $$;
 
+-- Replace any manually-created legacy trigger so updates never double-broadcast.
+drop trigger if exists trg_broadcast_play_session_sync on arc_spirits_2d.play_game_sessions;
 drop trigger if exists play_game_sessions_broadcast_revision on arc_spirits_2d.play_game_sessions;
 create trigger play_game_sessions_broadcast_revision
-	after update on arc_spirits_2d.play_game_sessions
+	after insert or update on arc_spirits_2d.play_game_sessions
 	for each row execute function arc_spirits_2d.broadcast_room_revision();
 
 create or replace function arc_spirits_2d.broadcast_room_chat()
@@ -51,12 +64,16 @@ begin
 			from arc_spirits_2d.play_game_sessions s
 			where s.id = new.session_id;
 		if v_room_code is not null then
-			perform realtime.send(
-				jsonb_build_object('id', new.id),
-				'chat',
-				'room:' || v_room_code,
-				false
-			);
+			begin
+				perform realtime.send(
+					jsonb_build_object('id', new.id),
+					'chat',
+					'room:' || v_room_code,
+					false
+				);
+			exception
+				when others then null;
+			end;
 		end if;
 	end if;
 	return new;
