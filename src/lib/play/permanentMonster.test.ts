@@ -285,9 +285,11 @@ describe('monster abilities of 7 December 2026', () => {
 		expect(difficulty2Enraged(card, { difficulty2Kills: 2 })).toBe(true);
 		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(5);
 		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(0);
-		// A Difficulty 1 card counts Difficulty 1 defeats, not Difficulty 2 ones (Michael, 12 December 2026).
+		// Difficulty 1 and 2 defeats are counted together, for cards of both decks (Michael, 12 December 2026).
 		const d1 = { damage: 3, enragedAfterKills: 2, difficulty: 1 };
-		expect(difficulty2Enraged(d1, { difficulty2Kills: 5, difficulty1Kills: 1 })).toBe(false);
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 1, difficulty1Kills: 1 })).toBe(true);
+		expect(difficulty2Enraged(card, { difficulty2Kills: 0, difficulty1Kills: 2 })).toBe(true);
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 0, difficulty1Kills: 1 })).toBe(false);
 		expect(difficulty2Enraged(d1, { difficulty1Kills: 2 })).toBe(true);
 		expect(monsterDamageAgainst(d1, { difficulty1Kills: 2 })).toBe(3);
 		// A card without the mark (Difficulty 3, the permanent monster, an old save) never has it.

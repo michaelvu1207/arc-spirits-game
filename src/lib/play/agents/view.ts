@@ -143,11 +143,11 @@ function ownSection(
 	const reduction = (card: (typeof hand)[number]): string => {
 		const fight = { ...monsterFightContext(view as never, seat), difficulty2Kills: me.difficulty2Kills ?? 0, difficulty1Kills: me.difficulty1Kills ?? 0 };
 		const n = difficulty3DamageReduction(me.statusLevel, card, fight);
-		if (difficulty2Enraged(card, fight)) return ` — its ability is ON against you (you have defeated ${enragedKills(card, fight)} Difficulty ${card.difficulty} monsters): defeating it gives you ONLY an Arcane Abyss Summon, no VP and none of the rewards listed`;
+		if (difficulty2Enraged(card, fight)) return ` — its ability is ON against you (you have defeated ${enragedKills(card, fight)} Difficulty 1 or 2 monsters): defeating it gives you ONLY an Arcane Abyss Summon, no VP and none of the rewards listed`;
 		if (card.statusDamageReduction && fight.allEvil) return ' — every player is Evil, so you deal your full damage to it';
 		return n > 0 ? ` — you deal ${n} less damage to it at your status` : '';
 	};
-	lines.push(`  Monsters you have defeated: Difficulty 1: ${me.difficulty1Kills ?? 0}; Difficulty 2: ${me.difficulty2Kills ?? 0} (at ${DIFFICULTY_2_ENRAGED_KILLS} or more of a Difficulty, every further monster of that Difficulty gives you only an Arcane Abyss Summon, no VP; the permanent monster does not count)`);
+	lines.push(`  Difficulty 1 or 2 monsters you have defeated: ${(me.difficulty1Kills ?? 0) + (me.difficulty2Kills ?? 0)} (at ${DIFFICULTY_2_ENRAGED_KILLS} or more, every further Difficulty 1 or 2 monster gives you only an Arcane Abyss Summon, no VP; the permanent monster does not count)`);
 	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}${reduction(card)}`));
 	if (me.pendingMonsterDraw?.cards.length) {
 		lines.push('  Revealed monster cards (keep one):');

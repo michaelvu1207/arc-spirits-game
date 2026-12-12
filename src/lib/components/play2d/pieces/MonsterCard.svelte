@@ -180,7 +180,7 @@
 					{/if}
 					{#if card?.enragedAfterKills}
 						<div class="ability" data-testid="monster-card-enraged">
-							If you have defeated {card.enragedAfterKills} or more Difficulty {card.difficulty ?? 2} monsters: it rewards only an Arcane Abyss Summon (no VP)
+							If you have defeated {card.enragedAfterKills} or more Difficulty 1 or 2 monsters: it rewards only an Arcane Abyss Summon (no VP)
 						</div>
 					{/if}
 					{#if rewards.length > 0}

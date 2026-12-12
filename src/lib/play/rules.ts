@@ -111,12 +111,14 @@ export const DIFFICULTY_2_ENRAGED_KILLS = 2;
 // (no VP)". So the ability is now about the reward alone: a Difficulty 1 or 2 deck card defeated by a player who had
 // already defeated 2 or more cards of that Difficulty gives only an Arcane Abyss Summon. Its damage and Barrier are as
 // printed. `difficulty2Enraged` keeps its name: it says whether the ability is on against the fighter.
-/** The fighter's defeats that count for this card's ability: those of the card's own Difficulty deck. */
+/** The fighter's defeats that count for the ability: Difficulty 1 and Difficulty 2 deck cards together (Michael,
+ *  12 December 2026: "should be class 1 or 2"). The card is not looked at; it is kept in the signature for the callers. */
 export function enragedKills(
 	card: { difficulty?: number } | null | undefined,
 	fight: MonsterFightContext | undefined
 ): number {
-	return (card?.difficulty === 1 ? fight?.difficulty1Kills : fight?.difficulty2Kills) ?? 0;
+	void card;
+	return (fight?.difficulty1Kills ?? 0) + (fight?.difficulty2Kills ?? 0);
 }
 export function difficulty2Enraged(
 	card: { enragedAfterKills?: number; difficulty?: number } | null | undefined,
