@@ -497,7 +497,7 @@ describe('a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5
 		expect(monsterLine(card(3, true))).not.toContain('less damage');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain(
-			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. The permanent monster and Difficulty 1 cards take full damage from everyone.'
+			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. This status reduction is only on Difficulty 3 cards; the permanent monster takes full damage from everyone.'
 		);
 		expect(brief).not.toContain('Apocalypse');
 		expect(brief).not.toContain('APOCALYPSE');

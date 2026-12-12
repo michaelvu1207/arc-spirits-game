@@ -1277,7 +1277,7 @@ function killProbabilityAfterTrigger(
 	// is impossible. (skipTakeDamage from a Guardian dodges the hit entirely.)
 	const mitigation = (player.damageReduction ?? 0) + (player.deflect ?? 0);
 	// The Difficulty 2 ability and the all-Evil rule (rules.ts MonsterFightContext).
-	const fight = { ...monsterFightContext(sim, null), difficulty2Kills: player.difficulty2Kills ?? 0 };
+	const fight = { ...monsterFightContext(sim, null), difficulty2Kills: player.difficulty2Kills ?? 0, difficulty1Kills: player.difficulty1Kills ?? 0 };
 	const incoming = Math.max(0, monsterDamageAgainst(monster, fight) - mitigation);
 	// Deflected damage is dealt BACK to the monster (rules 2026-07-03) and counts toward
 	// the kill, so the roll only has to cover the remainder. A Guardian dodge

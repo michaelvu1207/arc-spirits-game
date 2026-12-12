@@ -1303,7 +1303,8 @@ export function monsterCardFromCatalog(
 		// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen player (rules.ts difficulty3DamageReduction); not the permanent monster.
 		...(!monster.permanent && difficulty === 3 ? { statusDamageReduction: true as const } : {}),
 		// A Difficulty 2 card is stronger against a player who has defeated 2 Difficulty 2 cards (rules.ts difficulty2Enraged).
-		...(!monster.permanent && difficulty === 2 ? { enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS } : {})
+		// Difficulty 1 deck cards have it too and count Difficulty 1 defeats (12 December 2026).
+		...(!monster.permanent && (difficulty === 1 || difficulty === 2) ? { enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS } : {})
 	};
 }
 

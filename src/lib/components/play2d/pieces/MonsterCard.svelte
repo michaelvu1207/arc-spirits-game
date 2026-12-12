@@ -180,7 +180,7 @@
 					{/if}
 					{#if card?.enragedAfterKills}
 						<div class="ability" data-testid="monster-card-enraged">
-							If you have defeated {card.enragedAfterKills} or more Difficulty 2 monsters: it deals {DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes {DIFFICULTY_2_ENRAGED_REDUCTION} less
+							If you have defeated {card.enragedAfterKills} or more Difficulty {card.difficulty ?? 2} monsters: it deals {DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes {DIFFICULTY_2_ENRAGED_REDUCTION} less
 						</div>
 					{/if}
 					{#if rewards.length > 0}

@@ -625,7 +625,7 @@ export interface MonsterState {
 	 *  takes full damage from everyone. */
 	statusDamageReduction?: true;
 	/** The ability of a Difficulty 2 deck card: against a player who has defeated this many Difficulty 2
-	 *  deck cards it deals 4 more damage and takes 4 less (rules.ts difficulty2Enraged). */
+	 *  deck cards it deals 4 more damage and takes 7 less (rules.ts difficulty2Enraged); since 12 December 2026 also on Difficulty 1 deck cards, which count Difficulty 1 defeats. */
 	enragedAfterKills?: number;
 	/** @deprecated The former Difficulty 3 mark (5 December 2026: a Fallen player could not fight the card). No longer
 	 *  written; a card from a saved game that has it is fought at every status and takes the status reduction. */
@@ -1017,6 +1017,8 @@ export interface PrivatePlayerState {
 	monsterDrawRound?: number;
 	/** Difficulty 2 deck cards this player has defeated (the Difficulty 2 ability reads it; rules.ts difficulty2Enraged). */
 	difficulty2Kills?: number;
+	/** Difficulty 1 deck cards this player has defeated (the same ability on Difficulty 1 cards). */
+	difficulty1Kills?: number;
 	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];

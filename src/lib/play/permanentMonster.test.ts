@@ -283,8 +283,13 @@ describe('monster abilities of 7 December 2026', () => {
 		expect(monsterDamageAgainst(card, { difficulty2Kills: 1 })).toBe(5);
 		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 1 })).toBe(0);
 		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(9);
-		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(4);
-		// A card without the mark (Difficulty 1, 3, the permanent monster, an old save) never has it.
+		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(7);
+		// A Difficulty 1 card counts Difficulty 1 defeats, not Difficulty 2 ones (Michael, 12 December 2026).
+		const d1 = { damage: 3, enragedAfterKills: 2, difficulty: 1 };
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 5, difficulty1Kills: 1 })).toBe(false);
+		expect(monsterDamageAgainst(d1, { difficulty1Kills: 2 })).toBe(7);
+		expect(difficulty3DamageReduction(0, d1, { difficulty1Kills: 2 })).toBe(7);
+		// A card without the mark (Difficulty 3, the permanent monster, an old save) never has it.
 		expect(monsterDamageAgainst({ damage: 5 }, { difficulty2Kills: 9 })).toBe(5);
 	});
 	it('a Difficulty 3 card takes full damage while every player is Evil', async () => {
@@ -298,12 +303,12 @@ describe('monster abilities of 7 December 2026', () => {
 		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 3 }, Blue: { statusLevel: 1 } } }, 'Red').allEvil).toBe(false);
 		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 0, difficulty2Kills: 3 }, Blue: {} } }, 'Red').difficulty2Kills).toBe(3);
 	});
-	it('the catalog writes the ability on Difficulty 2 deck cards only', async () => {
+	it('the catalog writes the ability on Difficulty 1 and 2 deck cards only', async () => {
 		const { monsterCardFromCatalog } = await import('./runtime');
 		const catalog = catalogWith(true);
 		const by = (id: string) => monsterCardFromCatalog(catalog.monsters!.find((m) => m.id === id)!, catalog);
 		expect(by('m-3').enragedAfterKills).toBe(2);
-		expect(by('m-1').enragedAfterKills).toBeUndefined();
+		expect(by('m-1').enragedAfterKills).toBe(2);
 		expect(by('m-4').enragedAfterKills).toBeUndefined();
 		expect(by('perm').enragedAfterKills).toBeUndefined();
 	});

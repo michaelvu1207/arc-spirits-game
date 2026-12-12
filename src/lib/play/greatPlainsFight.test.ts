@@ -188,7 +188,7 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(run(state, FIGHT).players.Red!.monsterHand![0].hp).toBe(31);
 	});
 
-	test('a Difficulty 2 card deals 4 more and takes 4 less from a player with 2 Difficulty 2 kills (Michael, 2026-12-07)', () => {
+	test('a Difficulty 2 card deals 4 more and takes 7 less from a player with 2 Difficulty 2 kills (Michael, 2026-12-07; 7 since 2026-12-12)', () => {
 		const d2 = () => card({ difficulty: 2, enragedAfterKills: 2, hp: 40, maxHp: 40, damage: 1 });
 		const fight = (kills: number) => {
 			const state = at('Forest Region', { hand: [d2()], classes: { Beast: 9 } });
@@ -203,7 +203,7 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		const plain = fight(1);
 		const enraged = fight(2);
 		expect(plain.hp).toBe(31); // the full 9
-		expect(enraged.hp).toBe(35); // 9 becomes 5
+		expect(enraged.hp).toBe(38); // 9 becomes 2
 		expect(enraged.lost - plain.lost).toBe(4); // it hits for 4 more
 		// The kill that makes it two is counted.
 		const state = at('Forest Region', { hand: [card({ difficulty: 2, enragedAfterKills: 2, hp: 1, maxHp: 1 })], classes: { Beast: 9 } });

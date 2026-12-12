@@ -78,7 +78,7 @@ export const DIFFICULTY_3_STATUS_REDUCTION: readonly [number, number, number, nu
  */
 export function difficulty3DamageReduction(
 	statusLevel: number | undefined,
-	card: { statusDamageReduction?: boolean; fallenCannotFight?: boolean; enragedAfterKills?: number } | null | undefined,
+	card: { statusDamageReduction?: boolean; fallenCannotFight?: boolean; enragedAfterKills?: number; difficulty?: number } | null | undefined,
 	fight?: MonsterFightContext
 ): number {
 	const enraged = difficulty2Enraged(card, fight) ? DIFFICULTY_2_ENRAGED_REDUCTION : 0;
@@ -95,6 +95,8 @@ export function difficulty3DamageReduction(
 export interface MonsterFightContext {
 	allEvil?: boolean;
 	difficulty2Kills?: number;
+	/** Difficulty 1 deck cards the fighter has defeated (the same ability on Difficulty 1 cards, 12 December 2026). */
+	difficulty1Kills?: number;
 }
 
 /**
@@ -106,16 +108,25 @@ export interface MonsterFightContext {
  */
 export const DIFFICULTY_2_ENRAGED_KILLS = 2;
 export const DIFFICULTY_2_ENRAGED_DAMAGE = 4;
-export const DIFFICULTY_2_ENRAGED_REDUCTION = 4;
+// 12 December 2026 (Michael: "raise it such that difficulty 1+2 monsters both have this 2 or more debuff, and will take 7
+// less damage"): Difficulty 1 deck cards have the ability too, each deck counting its own defeats, and the card takes 7 less (was 4).
+export const DIFFICULTY_2_ENRAGED_REDUCTION = 7;
+/** The fighter's defeats that count for this card's ability: those of the card's own Difficulty deck. */
+export function enragedKills(
+	card: { difficulty?: number } | null | undefined,
+	fight: MonsterFightContext | undefined
+): number {
+	return (card?.difficulty === 1 ? fight?.difficulty1Kills : fight?.difficulty2Kills) ?? 0;
+}
 export function difficulty2Enraged(
-	card: { enragedAfterKills?: number } | null | undefined,
+	card: { enragedAfterKills?: number; difficulty?: number } | null | undefined,
 	fight: MonsterFightContext | undefined
 ): boolean {
-	return !!card?.enragedAfterKills && (fight?.difficulty2Kills ?? 0) >= card.enragedAfterKills;
+	return !!card?.enragedAfterKills && enragedKills(card, fight) >= card.enragedAfterKills;
 }
 /** Damage `card` deals to this fighter: the printed damage, plus the Difficulty 2 ability when it is on. */
 export function monsterDamageAgainst(
-	card: { damage: number; enragedAfterKills?: number },
+	card: { damage: number; enragedAfterKills?: number; difficulty?: number },
 	fight: MonsterFightContext | undefined
 ): number {
 	return card.damage + (difficulty2Enraged(card, fight) ? DIFFICULTY_2_ENRAGED_DAMAGE : 0);
@@ -125,14 +136,15 @@ export function monsterDamageAgainst(
 export function monsterFightContext(
 	state: {
 		activeSeats?: readonly SeatColor[];
-		players: Partial<Record<SeatColor, { statusLevel?: number; difficulty2Kills?: number } | undefined>>;
+		players: Partial<Record<SeatColor, { statusLevel?: number; difficulty2Kills?: number; difficulty1Kills?: number } | undefined>>;
 	},
 	seat: SeatColor | null | undefined
 ): MonsterFightContext {
 	const seats = state.activeSeats ?? [];
 	return {
 		allEvil: seats.length > 0 && seats.every((s) => (state.players[s]?.statusLevel ?? 0) >= 2),
-		difficulty2Kills: (seat && state.players[seat]?.difficulty2Kills) || 0
+		difficulty2Kills: (seat && state.players[seat]?.difficulty2Kills) || 0,
+		difficulty1Kills: (seat && state.players[seat]?.difficulty1Kills) || 0
 	};
 }
 
