@@ -169,7 +169,7 @@ export type RewardIconMeaning =
 
 // ── icon_pool ids (stable DB content) ────────────────────────────────────────
 const SUMMON_ICON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
-const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
+export const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
 const CULTIVATE_ICON = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const BARRIER_ICON = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const ARCANE_BARRIER_ICON = 'c22cda08-e1f7-42ba-934b-2e9ffd105c80';

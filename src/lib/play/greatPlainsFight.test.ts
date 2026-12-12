@@ -188,7 +188,7 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(run(state, FIGHT).players.Red!.monsterHand![0].hp).toBe(31);
 	});
 
-	test('a Difficulty 2 card deals 4 more and takes 7 less from a player with 2 Difficulty 2 kills (Michael, 2026-12-07; 7 since 2026-12-12)', () => {
+	test('a Difficulty 2 card defeated after 2 Difficulty 2 kills gives only an Arcane Abyss Summon; its numbers do not change (Michael, 2026-12-12)', () => {
 		const d2 = () => card({ difficulty: 2, enragedAfterKills: 2, hp: 40, maxHp: 40, damage: 1 });
 		const fight = (kills: number) => {
 			const state = at('Forest Region', { hand: [d2()], classes: { Beast: 9 } });
@@ -203,12 +203,18 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		const plain = fight(1);
 		const enraged = fight(2);
 		expect(plain.hp).toBe(31); // the full 9
-		expect(enraged.hp).toBe(38); // 9 becomes 2
-		expect(enraged.lost - plain.lost).toBe(4); // it hits for 4 more
+		expect(enraged.hp).toBe(31); // the same: the ability no longer changes damage
+		expect(enraged.lost - plain.lost).toBe(0);
+		// Defeated with 2 kills already: the reward is the Arcane Abyss Summon alone.
+		const spent = at('Forest Region', { hand: [card({ difficulty: 2, enragedAfterKills: 2, hp: 1, maxHp: 1 })], classes: { Beast: 9 } });
+		spent.players.Red!.difficulty2Kills = 2;
+		expect(run(spent, FIGHT).players.Red!.pendingReward?.rewardTrack).toEqual(['12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e']);
 		// The kill that makes it two is counted.
 		const state = at('Forest Region', { hand: [card({ difficulty: 2, enragedAfterKills: 2, hp: 1, maxHp: 1 })], classes: { Beast: 9 } });
 		state.players.Red!.difficulty2Kills = 1;
-		expect(run(state, FIGHT).players.Red!.difficulty2Kills).toBe(2);
+		const second = run(state, FIGHT).players.Red!;
+		expect(second.difficulty2Kills).toBe(2);
+		expect(second.pendingReward?.rewardTrack ?? []).not.toEqual(['12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e']); // the second kill still gives the card's own rewards
 	});
 
 	test('Rest and the Monster Fight are separate actions of the same visit, in either order', () => {

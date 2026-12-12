@@ -11,7 +11,7 @@
 	 */
 	import type { MonsterState } from '$lib/play/types';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
-	import { difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_REDUCTION } from '$lib/play/rules';
+	import { difficulty3DamageReduction } from '$lib/play/rules';
 	import { originalImageUrl } from '$lib/storageImages';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
 	import {
@@ -180,7 +180,7 @@
 					{/if}
 					{#if card?.enragedAfterKills}
 						<div class="ability" data-testid="monster-card-enraged">
-							If you have defeated {card.enragedAfterKills} or more Difficulty {card.difficulty ?? 2} monsters: it deals {DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes {DIFFICULTY_2_ENRAGED_REDUCTION} less
+							If you have defeated {card.enragedAfterKills} or more Difficulty {card.difficulty ?? 2} monsters: it rewards only an Arcane Abyss Summon (no VP)
 						</div>
 					{/if}
 					{#if rewards.length > 0}

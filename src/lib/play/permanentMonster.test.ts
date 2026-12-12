@@ -276,19 +276,20 @@ describe('copies of the permanent monster', () => {
 });
 
 describe('monster abilities of 7 December 2026', () => {
-	it('a Difficulty 2 card is stronger against a player with 2 Difficulty 2 kills', async () => {
+	it('the ability of Difficulty 1 and 2 cards is on after 2 kills of that Difficulty; it changes no damage', async () => {
 		const { difficulty2Enraged, difficulty3DamageReduction, monsterDamageAgainst } = await import('./rules');
 		const card = { damage: 5, enragedAfterKills: 2 };
 		expect(difficulty2Enraged(card, { difficulty2Kills: 1 })).toBe(false);
 		expect(monsterDamageAgainst(card, { difficulty2Kills: 1 })).toBe(5);
 		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 1 })).toBe(0);
-		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(9);
-		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(7);
+		expect(difficulty2Enraged(card, { difficulty2Kills: 2 })).toBe(true);
+		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(5);
+		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(0);
 		// A Difficulty 1 card counts Difficulty 1 defeats, not Difficulty 2 ones (Michael, 12 December 2026).
 		const d1 = { damage: 3, enragedAfterKills: 2, difficulty: 1 };
 		expect(difficulty2Enraged(d1, { difficulty2Kills: 5, difficulty1Kills: 1 })).toBe(false);
-		expect(monsterDamageAgainst(d1, { difficulty1Kills: 2 })).toBe(7);
-		expect(difficulty3DamageReduction(0, d1, { difficulty1Kills: 2 })).toBe(7);
+		expect(difficulty2Enraged(d1, { difficulty1Kills: 2 })).toBe(true);
+		expect(monsterDamageAgainst(d1, { difficulty1Kills: 2 })).toBe(3);
 		// A card without the mark (Difficulty 3, the permanent monster, an old save) never has it.
 		expect(monsterDamageAgainst({ damage: 5 }, { difficulty2Kills: 9 })).toBe(5);
 	});

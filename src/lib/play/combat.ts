@@ -24,6 +24,7 @@ import { nextInt, nextId } from './rng';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
+import { ABYSS_SUMMON_ICON } from './locationInteractions';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
@@ -38,8 +39,6 @@ import {
 	enragedKills,
 	monsterDamageAgainst,
 	monsterFightContext,
-	DIFFICULTY_2_ENRAGED_DAMAGE,
-	DIFFICULTY_2_ENRAGED_REDUCTION,
 	INITIATIVE_DIE_SIDES,
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
@@ -838,11 +837,7 @@ export function fightMonster(
 	const reducedAttack = (damage: number): number => {
 		if (statusReduction <= 0) return damage;
 		const after = Math.max(0, damage - statusReduction);
-		log.push(
-			enraged
-				? `${monster.name}: you have defeated ${enragedKills(monster, fight)} Difficulty ${monster.difficulty} monsters — you deal ${DIFFICULTY_2_ENRAGED_REDUCTION} less damage to it (${damage} becomes ${after}).`
-				: `${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`
-		);
+		log.push(`${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`);
 		return after;
 	};
 
@@ -911,7 +906,7 @@ export function fightMonster(
 		);
 		({ corrupted, barrierLost, discarded, deflected } = hit);
 		log.push(
-			`${monster.name} attacks for ${monsterHit}${enraged ? ` (${monster.damage} + ${DIFFICULTY_2_ENRAGED_DAMAGE}: you have defeated ${enragedKills(monster, fight)} Difficulty ${monster.difficulty} monsters)` : ''} (${barrierLost} barrier lost).`
+			`${monster.name} attacks for ${monsterHit} (${barrierLost} barrier lost).`
 		);
 		if (deflected > 0) log.push(`Deflected ${deflected} damage back at ${monster.name}.`);
 		if (corrupted) log.push(`You were corrupted — status is now ${player.statusToken}.`);
@@ -966,7 +961,11 @@ export function fightMonster(
 	}
 	const vpGained = 0; // VP now comes from the reward selection, not a flat kill bonus.
 	if (killed) {
-		log.push(`${monster.name} defeated! Claim your rewards.`);
+		log.push(
+			enraged
+				? `${monster.name} defeated! You had already defeated ${enragedKills(monster, fight)} Difficulty ${monster.difficulty} monsters: it gives only an Arcane Abyss Summon.`
+				: `${monster.name} defeated! Claim your rewards.`
+		);
 		// Counted for the Difficulty 2 ability (deck cards only, not the permanent monster).
 		if (monster.difficulty === 2 && !monster.permanent) player.difficulty2Kills = (player.difficulty2Kills ?? 0) + 1;
 		if (monster.difficulty === 1 && !monster.permanent) player.difficulty1Kills = (player.difficulty1Kills ?? 0) + 1;
@@ -993,6 +992,9 @@ export function fightMonster(
 	// Snapshot the card AS FOUGHT (the Barrier it is left with after this combat; 0 on a kill) for
 	// the reward and the combat record. A surviving card keeps its damage in the player's hand.
 	const fought: MonsterState = { ...monster, hp: monster.hp };
+	// The ability of Difficulty 1 and 2 cards: defeated by a player who had already defeated 2 or more of that Difficulty,
+	// the card gives only an Arcane Abyss Summon (no VP, no other reward).
+	if (killed && enraged) fought.rewardTrack = [ABYSS_SUMMON_ICON];
 	if (killed) {
 		// A defeated card leaves the game at once.
 		player.monsterHand = (player.monsterHand ?? []).filter((card) => card !== monster);

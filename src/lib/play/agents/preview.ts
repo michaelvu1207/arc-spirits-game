@@ -45,7 +45,7 @@ import {
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
 import { interactionSummary, itemName } from './labels';
-import { difficulty2Enraged, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, monsterFightContext, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { difficulty2Enraged, difficulty3DamageReduction, monsterFightContext, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
 
@@ -284,7 +284,7 @@ function fightRowLine(
 function reductionNote(state: PublicGameState, seat: SeatColor, card: MonsterState): string {
 	const fight = monsterFightContext(state, seat);
 	const n = difficulty3DamageReduction(state.players[seat]?.statusLevel, card, fight);
-	if (difficulty2Enraged(card, fight)) return ` (its ability is on against you: it hits for ${card.damage + DIFFICULTY_2_ENRAGED_DAMAGE} and you deal ${n} less damage to it; counted in these fights)`;
+	if (difficulty2Enraged(card, fight)) return ` (its ability is on against you: defeating it gives only an Arcane Abyss Summon, no VP)`;
 	return n > 0 ? ` (at your status you deal ${n} less damage to it; counted in these fights)` : '';
 }
 

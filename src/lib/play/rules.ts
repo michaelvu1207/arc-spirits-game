@@ -81,11 +81,10 @@ export function difficulty3DamageReduction(
 	card: { statusDamageReduction?: boolean; fallenCannotFight?: boolean; enragedAfterKills?: number; difficulty?: number } | null | undefined,
 	fight?: MonsterFightContext
 ): number {
-	const enraged = difficulty2Enraged(card, fight) ? DIFFICULTY_2_ENRAGED_REDUCTION : 0;
-	if (!card?.statusDamageReduction && !card?.fallenCannotFight) return enraged;
+	if (!card?.statusDamageReduction && !card?.fallenCannotFight) return 0;
 	// No reduction while every player is Evil (Michael, 2026-12-07).
-	if (fight?.allEvil) return enraged;
-	return enraged + DIFFICULTY_3_STATUS_REDUCTION[Math.min(3, Math.max(0, statusLevel ?? 0))];
+	if (fight?.allEvil) return 0;
+	return DIFFICULTY_3_STATUS_REDUCTION[Math.min(3, Math.max(0, statusLevel ?? 0))];
 }
 
 /**
@@ -107,10 +106,11 @@ export interface MonsterFightContext {
  * the number (`MonsterState.enragedAfterKills`), so a card from an older saved game plays as before.
  */
 export const DIFFICULTY_2_ENRAGED_KILLS = 2;
-export const DIFFICULTY_2_ENRAGED_DAMAGE = 4;
-// 12 December 2026 (Michael: "raise it such that difficulty 1+2 monsters both have this 2 or more debuff, and will take 7
-// less damage"): Difficulty 1 deck cards have the ability too, each deck counting its own defeats, and the card takes 7 less (was 4).
-export const DIFFICULTY_2_ENRAGED_REDUCTION = 7;
+// 12 December 2026 (Michael): first "difficulty 1+2 monsters both have this 2 or more debuff, and will take 7 less damage",
+// then "actually you can just have it such that after 2 or more kills, this monster only rewards an arcane abyss summon
+// (no VP)". So the ability is now about the reward alone: a Difficulty 1 or 2 deck card defeated by a player who had
+// already defeated 2 or more cards of that Difficulty gives only an Arcane Abyss Summon. Its damage and Barrier are as
+// printed. `difficulty2Enraged` keeps its name: it says whether the ability is on against the fighter.
 /** The fighter's defeats that count for this card's ability: those of the card's own Difficulty deck. */
 export function enragedKills(
 	card: { difficulty?: number } | null | undefined,
@@ -124,12 +124,13 @@ export function difficulty2Enraged(
 ): boolean {
 	return !!card?.enragedAfterKills && enragedKills(card, fight) >= card.enragedAfterKills;
 }
-/** Damage `card` deals to this fighter: the printed damage, plus the Difficulty 2 ability when it is on. */
+/** Damage `card` deals to this fighter: the printed damage (the ability of Difficulty 1 and 2 cards no longer changes it). */
 export function monsterDamageAgainst(
 	card: { damage: number; enragedAfterKills?: number; difficulty?: number },
 	fight: MonsterFightContext | undefined
 ): number {
-	return card.damage + (difficulty2Enraged(card, fight) ? DIFFICULTY_2_ENRAGED_DAMAGE : 0);
+	void fight;
+	return card.damage;
 }
 
 /** The fight context of `seat` now. Evil is Corrupt or Fallen (status 2 or 3). */
