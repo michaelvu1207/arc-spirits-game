@@ -383,8 +383,8 @@ describe('play runtime', () => {
 		expect(bluePlayer).toBeDefined();
 		if (!redPlayer || !bluePlayer) return;
 		expect(redPlayer.selectedGuardian).toBe('Myrtle');
-		// Myrtle starts with 7 Barrier of 7; every other guardian with 4 of 4.
-		expect([redPlayer.barrier, redPlayer.maxBarrier]).toEqual([7, 7]);
+		// Myrtle starts with 6 Barrier of 6; every other guardian with 4 of 4.
+		expect([redPlayer.barrier, redPlayer.maxBarrier]).toEqual([6, 6]);
 		expect([bluePlayer.barrier, bluePlayer.maxBarrier]).toEqual([4, 4]);
 		// Every player starts with 1 Basic attack die.
 		expect(redPlayer.attackDice.map((d) => d.tier)).toEqual(['basic']);

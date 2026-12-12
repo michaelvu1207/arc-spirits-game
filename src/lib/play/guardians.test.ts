@@ -64,11 +64,15 @@ const answer = (state: PublicGameState, actor: GameActor, optionId: string) =>
 
 describe('the start of the game', () => {
 	const state = started('Myrtle', 'Nox', 'Taron');
-	test('every player starts with 1 Basic attack die', () => {
-		for (const seat of state.activeSeats) expect(state.players[seat]!.attackDice.map((d) => d.tier)).toEqual(['basic']);
+	test('every player starts with 1 Basic attack die, Nox with none', () => {
+		for (const seat of state.activeSeats)
+			expect(state.players[seat]!.attackDice.map((d) => d.tier)).toEqual(
+				state.players[seat]!.selectedGuardian === 'Nox' ? [] : ['basic']
+			);
+		expect(state.activeSeats.map((seat) => state.players[seat]!.selectedGuardian)).toContain('Nox');
 	});
-	test('Myrtle starts with 7 Barrier of 7, Nox with 2 of 2; the others with 4 of 4', () => {
-		expect([state.players.Red!.barrier, state.players.Red!.maxBarrier]).toEqual([7, 7]);
+	test('Myrtle starts with 6 Barrier of 6, Nox with 2 of 2; the others with 4 of 4', () => {
+		expect([state.players.Red!.barrier, state.players.Red!.maxBarrier]).toEqual([6, 6]);
 		expect([state.players.Blue!.barrier, state.players.Blue!.maxBarrier, state.players.Blue!.brokenBarrier]).toEqual([2, 2, 0]);
 		expect([state.players.Orange!.barrier, state.players.Orange!.maxBarrier]).toEqual([4, 4]);
 	});
@@ -303,7 +307,7 @@ describe('Taron', () => {
 			},
 			{ Orange: opts.orangeToo ? 'Fire Region' : 'Forest Region' }
 		);
-	test('alone with a single Evil player, Taron may start a combat; 2 VP when they are corrupted', () => {
+	test('alone with a single Evil player, Taron may start a combat; 1 VP when they are corrupted', () => {
 		let state = meet({ blueBarrier: 2 });
 		expect(state.phase).toBe('encounter');
 		expect([state.players.Red!.phaseReady, state.players.Blue!.phaseReady]).toEqual([false, false]);
@@ -312,7 +316,7 @@ describe('Taron', () => {
 		state = apply(state, BLUE, { type: 'passEncounter' });
 		expect(state.combats).toHaveLength(1);
 		expect(state.combats[0].sides.find((x) => x.seat === 'Blue')!.corrupted).toBe(true);
-		expect(state.players.Red!.victoryPoints).toBe(2);
+		expect(state.players.Red!.victoryPoints).toBe(1);
 		// Blue gets nothing for it (and, with no spirit to sacrifice here, pays 1 VP for its corruption).
 		expect(state.players.Blue!.victoryPoints).toBe(-1);
 		expect(state.phase).toBe('location');
@@ -346,7 +350,7 @@ describe('Taron', () => {
 		state = apply(state, RED, { type: 'initiatePvp' });
 		expect(state.combats).toHaveLength(1);
 		expect(state.players.Blue!.victoryPoints).toBe(1); // 2 for the attack, less 1 as above
-		expect(state.players.Red!.victoryPoints).toBe(2);
+		expect(state.players.Red!.victoryPoints).toBe(1);
 	});
 	test('the web game offers Taron the Evil player as the target, and only Taron chooses', () => {
 		const state = meet({ blueBarrier: 2 });
@@ -366,7 +370,7 @@ describe('Taron', () => {
 		expect(tainted.phase).toBe('encounter');
 		const after = apply(tainted, RED, { type: 'initiatePvp' });
 		expect(after.combats).toHaveLength(1);
-		expect(after.players.Red!.victoryPoints).toBe(2);
+		expect(after.players.Red!.victoryPoints).toBe(1);
 		// A Tainted Taron cannot fight a Tainted player.
 		expect(meet({ blueBarrier: 2, blueStatus: 1, redStatus: 1 }).phase).not.toBe('encounter');
 	});
@@ -376,7 +380,7 @@ describe('Taron', () => {
 		expect(state.players.Blue!.phaseReady).toBe(true); // only Taron chooses
 		state = apply(state, RED, { type: 'initiatePvp' });
 		expect(state.combats).toHaveLength(1);
-		expect(state.players.Red!.victoryPoints).toBe(2);
+		expect(state.players.Red!.victoryPoints).toBe(1);
 	});
 });
 
@@ -394,10 +398,10 @@ describe('Nox', () => {
 		state = apply(state, RED, { type: 'initiatePvp' });
 		return state;
 	};
-	test('gains 1 VP for the attack and 2 VP for each player corrupted', () => {
+	test('gains 1 VP for the attack and 1 VP for each player corrupted', () => {
 		const state = noxAttacks(2);
 		expect(state.combats.at(-1)!.sides.filter((x) => x.corrupted)).toHaveLength(2);
-		expect(state.players.Red!.victoryPoints).toBe(5);
+		expect(state.players.Red!.victoryPoints).toBe(3);
 	});
 	test('gains only the 1 VP for an attack that corrupts nobody', () => {
 		const state = noxAttacks(10);

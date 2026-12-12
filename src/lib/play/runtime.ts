@@ -27,7 +27,7 @@ import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
 import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, encounterAggressors, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
 import { gainBaseRune, offerRuneOfChoice, runeIdOfOrigin } from './effects/runeChoice';
-import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
+import { resetCombatFlags, takeDamage, fightMonster, loseMaxBarrierForCorruption, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
@@ -2332,6 +2332,7 @@ function reduceCommand(
 				// spirit sacrifice, exactly like the damage paths. A
 				// DOWNWARD move (purification) owes nothing.
 				if (activePlayer.player.statusLevel > oldStatus) {
+					loseMaxBarrierForCorruption(activePlayer.player);
 					activePlayer.player.barrier = activePlayer.player.maxBarrier;
 					activePlayer.player.brokenBarrier = 0;
 					activePlayer.player.corruptionCount = (activePlayer.player.corruptionCount ?? 0) + 1;

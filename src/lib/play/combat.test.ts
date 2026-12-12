@@ -140,6 +140,14 @@ describe('takeDamage', () => {
 		expect(p.brokenBarrier).toBe(2);
 	});
 
+	it('a corruption costs 1 Max Barrier, never below 1 (Michael, 11 December 2026)', () => {
+		const p = makePlayer({ barrier: 2, maxBarrier: 2, statusLevel: 2, statusToken: 'Corrupt', spirits: [] });
+		expect(takeDamage(p, 5).corrupted).toBe(true);
+		expect([p.barrier, p.maxBarrier, p.brokenBarrier]).toEqual([1, 1, 0]);
+		expect(takeDamage(p, 5).corrupted).toBe(true);
+		expect([p.barrier, p.maxBarrier]).toEqual([1, 1]); // the floor: a player always has a Barrier
+	});
+
 	it('corrupts when the hit empties the barrier EXACTLY (0 health), not just on overkill', () => {
 		// barrier 3, take exactly 3 → barrier hits 0 (all potential tokens on the Broken Barrier
 		// side). Under the old overkill rule (amount > barrier) this did NOT corrupt; now it must.
@@ -153,7 +161,7 @@ describe('takeDamage', () => {
 		const r = takeDamage(p, 3);
 		expect(r.corrupted).toBe(true);
 		expect(p.statusLevel).toBe(1); // status dropped one step
-		expect(p.barrier).toBe(4); // corruption instantly heals to full
+		expect(p.barrier).toBe(3); // corruption instantly heals to full (Max Barrier is 1 lower after each corruption)
 		expect(p.corruptionCount).toBe(1);
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
@@ -180,7 +188,7 @@ describe('takeDamage', () => {
 		expect(p.statusToken).toBe('Tainted');
 		// Corruption now INSTANTLY restores all health (broken barrier flips back to barrier),
 		// then bills the escalating sacrifice in forced spirit discards.
-		expect(p.barrier).toBe(4); // healed to maxTokens
+		expect(p.barrier).toBe(3); // healed to maxTokens (Max Barrier is 1 lower after each corruption)
 		expect(p.brokenBarrier).toBe(0);
 		expect(p.corruptionCount).toBe(1); // first corruption
 		// 1st corruption owes 1 forced discard. No slot-limit/overflow logic any more.
@@ -241,7 +249,7 @@ describe('takeDamage', () => {
 		expect(p.statusLevel).toBe(3); // can't drop past the last status
 		expect(p.statusToken).toBe('Fallen');
 		// Instant heal to full.
-		expect(p.barrier).toBe(4);
+		expect(p.barrier).toBe(3); // Max Barrier is 1 lower after the corruption
 		expect(p.brokenBarrier).toBe(0);
 		// Spirits are NOT auto-trimmed — the player chooses which to shed via discardSpirit.
 		expect(r.discarded).toBe(0);
@@ -273,7 +281,7 @@ describe('takeDamage', () => {
 		expect(r.corrupted).toBe(true);
 		expect(r.discarded).toBe(0); // no auto-trim
 		expect(p.spirits).toHaveLength(5); // tableau untouched — player chooses what to drop
-		expect(p.barrier).toBe(4); // instant heal to full
+		expect(p.barrier).toBe(3); // instant heal to full (Max Barrier is 1 lower after each corruption)
 		expect(p.corruptionCount).toBe(2); // second corruption
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 2, reason: undefined }); // owes 2
 	});
@@ -300,7 +308,7 @@ describe('takeDamage', () => {
 		expect(p.statusLevel).toBe(2);
 		expect(r.discarded).toBe(0); // takeDamage no longer mutates spirits
 		expect(p.spirits).toHaveLength(6); // tableau untouched until the player discards
-		expect(p.barrier).toBe(4); // instant heal to full
+		expect(p.barrier).toBe(3); // instant heal to full (Max Barrier is 1 lower after each corruption)
 		expect(p.corruptionCount).toBe(1);
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
@@ -333,7 +341,7 @@ describe('takeDamage', () => {
 		expect(p.statusLevel).toBe(2);
 		expect(p.corruptionCount).toBe(2);
 		expect(p.spirits).toHaveLength(7); // still nothing auto-trimmed
-		expect(p.barrier).toBe(4); // healed to full again
+		expect(p.barrier).toBe(2); // healed to full again (Max Barrier is 1 lower after each corruption)
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 3, reason: undefined });
 	});
 });

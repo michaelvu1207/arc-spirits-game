@@ -34,7 +34,7 @@ export const EMBERS_KIND = 'embersBurn';
 
 export const MYRTLE = 'Myrtle';
 /** Myrtle's Barrier and Max Barrier at the start of the game (4 for everyone else). */
-export const MYRTLE_START_BARRIER = 7; // 8 until 7 December 2026 (Michael: "myrtle should startt with 7 max barrier and barrier instead")
+export const MYRTLE_START_BARRIER = 6; // 7 until 11 December 2026 (Michael: "myrtle gets 1 less starting barrier"); 8 until 7 December 2026 (Michael: "myrtle should startt with 7 max barrier and barrier instead")
 
 export const PETRA = 'Petra';
 /** Where Petra may take augments off her spirits: the Great Plains (the destination is still named 'Forest Region' in the data). */
@@ -60,7 +60,7 @@ export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'sel
 
 export const TARON = 'Taron';
 /** VP Taron gains when the Evil player he started a combat with is corrupted in it. */
-export const TARON_CORRUPT_VP = 2; // 3 until 8 December 2026 (Michael: "for taron reduce it by 1")
+export const TARON_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "taron should get 1 less vp from corrupting"); 3 until 8 December 2026 (Michael: "for taron reduce it by 1")
 /**
  * The Evil player Taron may start a combat with: the only other player at Taron's location, and
  * Evil (Taron's own status does not matter). Null when there is none.
@@ -86,9 +86,14 @@ export const NOX_START_STATUS = 2;
 /** Nox's Barrier and Max Barrier at the start of the game (4 for everyone else). */
 export const NOX_START_BARRIER = 2;
 /** VP Nox gains for each player corrupted in an attack Nox made. Nox gets no other VP for an attack. */
-export const NOX_CORRUPT_VP = 2; // 4 until 8 December 2026 (Michael: "for nox, reduce their vp gained for corrupting others by 2")
+export const NOX_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "nox should gain 1 vp per corrupted player"); 4 until 8 December 2026 (Michael: "for nox, reduce their vp gained for corrupting others by 2")
 /** VP Nox gains for making an attack (Michael, 2026-12-07: "i would give nox 1 VP for initiating combat in addition for 4 for every corruption"). */
 export const NOX_ATTACK_VP = 1;
+/** Basic attack dice Nox starts with (Michael, 11 December 2026: "nox could also start with 0 starting attack dice"). */
+export const NOX_START_BASIC_DICE = 0;
+/** The Basic attack dice a guardian starts the game with. */
+export const startingBasicDice = (name: string | null | undefined): number =>
+	name === NOX ? NOX_START_BASIC_DICE : STARTING_BASIC_DICE;
 
 /** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
  *  exclipse"): they have no ability yet. Their art and data stay. */
@@ -105,7 +110,7 @@ export const isGuardian = (player: Guarded | null | undefined, name: string): bo
 /** The start of the game: the Basic attack dice of every player, Myrtle's Barrier, Nox's status. */
 export function applyGuardianStart(_state: PublicGameState, player: PrivatePlayerState): void {
 	// The id is fixed (not drawn from the game's random numbers), so the dice change nothing else in the game's order of draws.
-	for (let i = 0; i < STARTING_BASIC_DICE; i += 1)
+	for (let i = 0; i < startingBasicDice(player.selectedGuardian); i += 1)
 		player.attackDice.push({ instanceId: `die-start-${player.playerColor}-${i + 1}`, tier: 'basic' });
 	if (isGuardian(player, MYRTLE)) {
 		player.maxBarrier = MYRTLE_START_BARRIER;
@@ -330,7 +335,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
 	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
-	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier and Max Barrier ${NOX_START_BARRIER}. Gain ${NOX_ATTACK_VP} VP when you attack and ${NOX_CORRUPT_VP} VP for each player you corrupt, in place of the usual VP for attacks.`
+	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and ${NOX_CORRUPT_VP} VP for each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */
 export const guardianAbilityText = (name: string | null | undefined): string | null =>
@@ -339,5 +344,5 @@ export const guardianAbilityText = (name: string | null | undefined): string | n
 /** What a guardian starts the game with, for the screens that introduce it. */
 export function guardianStart(name: string | null | undefined): { barrier: number; status: string; basicDice: number } {
 	const barrier = name === MYRTLE ? MYRTLE_START_BARRIER : name === NOX ? NOX_START_BARRIER : 4;
-	return { barrier, status: STATUS_LADDER[name === NOX ? NOX_START_STATUS : 0], basicDice: STARTING_BASIC_DICE };
+	return { barrier, status: STATUS_LADDER[name === NOX ? NOX_START_STATUS : 0], basicDice: startingBasicDice(name) };
 }

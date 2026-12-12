@@ -331,6 +331,7 @@ export function takeDamage(
 		// spirit discards (1st corruption sheds 1, 2nd 2, 3rd 3, …; accumulates across one
 		// exchange). The owner picks which spirits to shed; the deadline drain auto-resolves any
 		// remainder. This is the single corruption site for combat.
+		loseMaxBarrierForCorruption(player);
 		player.barrier = player.maxBarrier;
 		player.brokenBarrier = 0;
 		player.corruptionCount = (player.corruptionCount ?? 0) + 1;
@@ -1009,6 +1010,18 @@ export function fightMonster(
 		initiative,
 		attackedFirst: attacksFirst
 	};
+}
+
+/** Max Barrier a player loses each time they are corrupted (Michael, 11 December 2026: "when you corrupt, you
+ *  shouold loose 1 max barrier"). It never goes below CORRUPTION_MIN_MAX_BARRIER, so a player always has a Barrier. */
+export const CORRUPTION_MAX_BARRIER_LOSS = 1;
+export const CORRUPTION_MIN_MAX_BARRIER = 1;
+/** Take the corruption's Max Barrier loss, before the Barrier is restored to the (new) maximum. */
+export function loseMaxBarrierForCorruption(player: { maxBarrier: number }): void {
+	player.maxBarrier = Math.max(
+		Math.min(player.maxBarrier, CORRUPTION_MIN_MAX_BARRIER),
+		player.maxBarrier - CORRUPTION_MAX_BARRIER_LOSS
+	);
 }
 
 /**

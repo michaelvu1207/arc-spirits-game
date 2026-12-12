@@ -434,7 +434,7 @@ describe('Mystic (3): "When you Cultivate, you may gain twice as many runes."', 
 	it('no Max Barrier after a corruption', () => {
 		const player = makePlayer({ barrier: 2, maxBarrier: 4, statusLevel: 0, spirits: [spirit(1, { Mystic: 3 })] });
 		takeDamage(player, 9, { state: makeState(player), seat: 'Red' }, []);
-		expect(player.maxBarrier).toBe(4);
+		expect(player.maxBarrier).toBe(3); // only the 1 Max Barrier every corruption costs
 	});
 
 	it('the class text in the game data', () => {
