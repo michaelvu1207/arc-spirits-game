@@ -19,13 +19,6 @@
      "icon_ids": [
       "8dd2b283-122b-4965-9184-f1f84e1216f4"
      ]
-    },
-    {
-     "count": 5,
-     "label": "On Cultivate: 1 Plant Rune, or Flower instead (one time)",
-     "icon_ids": [
-      "75134075-3347-49de-a740-eb99d20b1f1a"
-     ]
     }
    ],
    "hex_spirit_id": "e5dff9be-ac58-47bb-bd9d-69efb03dc393"
@@ -68,13 +61,6 @@
      "icon_ids": [
       "7248cdca-9b03-4951-bfba-a4d17f7b97c8"
      ]
-    },
-    {
-     "count": 5,
-     "label": "On Cultivate: 1 Fire Rune, or Firecracker instead (one time)",
-     "icon_ids": [
-      "895144a1-e0f6-4bdc-a4db-322423f1b922"
-     ]
     }
    ],
    "hex_spirit_id": "504c77b5-8f46-427d-a339-1ef11160b0d7"
@@ -99,13 +85,6 @@
      "label": "On Cultivate: 1 Mountain Rune",
      "icon_ids": [
       "87d1f1ad-9c0a-4a65-bb2b-16acebc2d019"
-     ]
-    },
-    {
-     "count": 5,
-     "label": "On Cultivate: 1 Mountain Rune, or Diamond instead (one time)",
-     "icon_ids": [
-      "ca4df196-67fb-4507-973d-1dfac277953d"
      ]
     }
    ],
@@ -148,13 +127,6 @@
      "label": "On Cultivate: 1 Water Rune",
      "icon_ids": [
       "4d34484d-4345-448d-b192-a425841ddbc4"
-     ]
-    },
-    {
-     "count": 5,
-     "label": "On Cultivate: 1 Water Rune, or Cleansing Teapot instead (one time)",
-     "icon_ids": [
-      "c8ef5d48-2289-4fee-a34d-b041d3e8bea6"
      ]
     }
    ],

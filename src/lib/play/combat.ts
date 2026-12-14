@@ -63,9 +63,7 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.attackRollAdvantage = false;
 	player.halveIncoming = false;
 	player.skipTakeDamage = false;
-	// An armed Firecracker ("strike first in one combat") keeps the flag on until the combat
-	// that spends it (useStrikeFirstCharge), so the player view shows what that combat does.
-	player.alwaysAttackFirst = (player.strikeFirstCharges ?? 0) > 0;
+	player.alwaysAttackFirst = false;
 	player.combatInitiativeBonus = 0;
 	player.discardDamageBonus = 0;
 	player.rerollZeroDice = false;
@@ -99,25 +97,6 @@ function hasSimultaneousAttack(
  *  2026-11-28: "mystic 2 should always grant initiative against monster"). */
 export function hasMysticInitiative(player: PrivatePlayerState): boolean {
 	return (awakenedClassCounts(player)['Mystic'] ?? 0) >= 2;
-}
-
-/**
- * Spend one armed Firecracker use ("gain the initiative in one combat if your side does not have
- * it") on THIS combat. Called after
- * the `inCombat` trigger, before any roll, in both the monster and the PvP path.
- */
-export function useStrikeFirstCharge(
-	player: PrivatePlayerState,
-	log: string[],
-	seat?: SeatColor,
-	catalog?: unknown
-): void {
-	if ((player.strikeFirstCharges ?? 0) <= 0) return;
-	player.strikeFirstCharges = (player.strikeFirstCharges ?? 0) - 1;
-	player.alwaysAttackFirst = true;
-	log.push(
-		`${seat ? `${seat} ` : ''}Firecracker: at least 1 initiative in this combat.`
-	);
 }
 
 /** Initiative dice this player rolls in a combat: the one every player has, plus the ones gained for good. */
@@ -582,12 +561,11 @@ export function resolveEncounterCombat(
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repEvil });
 
 	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
-	for (const { seat, player } of [...evil, ...good]) useStrikeFirstCharge(player, log, seat, catalog);
 	for (const { seat, player } of [...evil, ...good]) useSentinelDiscard(player, log, seat, catalog);
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
-	// (Feral, Firecracker, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
+	// (Feral, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
 	// none have 1. The side with more attacks first.
 	const diceHit = new Map<SeatColor, number>();
 	const sideInitiative = (group: EncounterCombatant[], label: string): number => {
@@ -851,7 +829,6 @@ export function fightMonster(
 	resetCombatFlags(player);
 	applyTrigger(state, seat, 'inCombat', log, { catalog });
 	beforeNavigationPowerCombat(state, seat, false);
-	useStrikeFirstCharge(player, log, undefined, catalog);
 	useSentinelDiscard(player, log, undefined, catalog);
 	let initiative: number;
 	/** "Gain 1 initiative" (Feral): added to what the dice give. */

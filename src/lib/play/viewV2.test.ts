@@ -293,7 +293,7 @@ describe('computeAffordances', () => {
 // ── §5.2 location-interaction affordances + §5.4 passBlockedReason ─────────────────────
 
 // Real reward-row icon ids (mirror locationInteractions.test.ts / the live DB).
-const ANY_RELIC_ICON = '6a85e06a-52cc-483c-aa59-38395a377307';
+const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
 const CYBER_TOKEN = '87d1f1ad-9c0a-4a65-bb2b-16acebc2d019';
 const CYBER_ORIGIN = 'fa7db249-d99d-4c1d-a37d-9027c9f5a31e';
 const CYBER_RUNE = '356f3ad2-4cac-4b69-a3cc-7559f8891d8e';
@@ -314,8 +314,8 @@ const LOC_CATALOG: PlayCatalog = {
 			rewardRows: [
 				// row 0: SPECIFIC-rune cost (Cyber ×2) → Magnet + 2 barrier restore.
 				{ type: 'trade', cost_icon_ids: [CYBER_TOKEN, CYBER_TOKEN], gain_icon_ids: [MAGNET_TOKEN, BARRIER, BARRIER] },
-				// row 1: WILDCARD cost (any relic) → an "or" augment (a choice group, no default).
-				{ type: 'trade', cost_icon_ids: [ANY_RELIC_ICON], gain_icon_ids: [{ kind: 'or', icon_ids: [SORCERER, STRATEGIST] }] },
+				// row 1: WILDCARD cost (any basic rune) → an "or" augment (a choice group, no default).
+				{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [{ kind: 'or', icon_ids: [SORCERER, STRATEGIST] }] },
 				// row 2: free gain of barrier restore (for the noEffectNow check).
 				{ type: 'gain', gain_icon_ids: [BARRIER] }
 			]
@@ -472,18 +472,18 @@ describe('computePendingReward — resolved monster rewards (§5.3)', () => {
 		state.players.Red!.pendingReward = {
 			monsterId: 'm1',
 			monsterName: 'Gloomfang',
-			rewardTrack: [VP_THREE_ICON, ANY_RELIC_ICON],
+			rewardTrack: [VP_THREE_ICON, ANY_RUNE_ICON],
 			chooseAmount: 1
 		};
 		const resolved = computeAffordances(state, 'Red', CATALOG).pendingReward!;
 		expect(resolved.monsterName).toBe('Gloomfang');
 		expect(resolved.chooseAmount).toBe(1);
-		const [vp, relic] = resolved.options;
+		const [vp, rune] = resolved.options;
 		expect(vp).toEqual({ index: 0, label: '3 Victory Points', iconToken: VP_THREE_ICON, effect: 'vp' });
 		expect(vp.chooseOptions).toBeUndefined();
-		expect(relic.index).toBe(1);
-		expect(relic.effect).toBe('chooseRune');
-		expect(relic.chooseOptions?.length ?? 0).toBeGreaterThan(0);
+		expect(rune.index).toBe(1);
+		expect(rune.effect).toBe('chooseRune');
+		expect(rune.chooseOptions?.length ?? 0).toBeGreaterThan(0);
 		// `index` is exactly what resolveMonsterReward.picks selects by — must match the resolver.
 		expect(resolved.options.map((o) => o.index)).toEqual([0, 1]);
 	});

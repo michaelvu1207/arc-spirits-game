@@ -31,7 +31,7 @@ export const GENERIC_AUGMENT_RUNE_ID = 'generic-spirit-augment';
 
 /**
  * The ONE path for gaining Spirit Augments (class abilities, location and Falconer trades,
- * monster/claim rewards, relic tools, navigation Powers): the augments go to the to-place pouch.
+ * monster/claim rewards, navigation Powers): the augments go to the to-place pouch.
  *
  * Smith — "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment
  * does not cause this ability again." With an awakened Smith, each augment gained here adds 1
@@ -292,23 +292,6 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 				Array.from({ length: amount }, () => ({ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' })),
 				log
 			);
-			break;
-		}
-		case 'gainRelic': {
-			const amount = scaled(action.amount);
-			// A relic is a usable, gold rune-slot item (wild type). Push it into the rune
-			// slots so it actually shows and can be spent on trades/awakens — the `relics`
-			// tally is kept for stats + awaken parity.
-			for (let i = 0; i < amount; i += 1) {
-				player.mats.push({
-					slotIndex: player.mats.length + 1,
-					hasRune: true,
-					name: 'Relic',
-					type: 'relic'
-				});
-			}
-			player.relics += amount;
-			log.push(`Gained ${amount} relic(s).`);
 			break;
 		}
 		case 'restoreBrokenBarrier': {

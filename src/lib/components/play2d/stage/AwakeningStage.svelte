@@ -178,7 +178,7 @@
 					hasRune: true,
 					id: runeId,
 					name: label,
-					type: mat?.type ?? (/relic/i.test(label) ? 'relic' : 'rune')
+					type: mat?.type ?? 'rune'
 				}),
 				group: runeId ?? `rune-name:${label}`
 			};

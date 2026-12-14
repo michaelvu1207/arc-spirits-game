@@ -820,11 +820,6 @@ export interface PlayCatalog {
 	 * catalog card of that difficulty is dealt (the behaviour before 2026-11-13).
 	 */
 	monsterPools?: MonsterPoolRow[];
-	/**
-	 * VP of a relic tool's "gain N VP or …" side, from relics.json ability text. Absent ⇒ 2 (every
-	 * catalog saved before 2026-11-13); loaders write it only when it is not 2, so those hashes stay.
-	 */
-	relicToolVp?: number;
 }
 
 
@@ -1140,14 +1135,8 @@ export interface PrivatePlayerState {
 	discardDamageBonus?: number;
 	/** Salamander: roll again each attack die that shows 0, once. Per combat. */
 	rerollZeroDice?: boolean;
-	/** Firecracker relic used for its effect: strike first in the next combat (count of uses). */
-	strikeFirstCharges?: number;
 	/** Wanderer: the location of the previous round (set when a new round begins). */
 	previousDestination?: string | null;
-	/** Origins whose 5-spirit relic this player already gained (a one-time reward). */
-	originRelicsGained?: string[];
-	/** Cultivator (5) already granted its relic this game (it grants it once per game). */
-	cultivatorRelicGained?: boolean;
 	/** The round of this player's last Arcane Alchemist conversion (one a round). */
 	alchemistConvertedRound?: number;
 	/** When true, the player ignores Stun effects. */

@@ -21,7 +21,7 @@
 
 import { abyssDrawBlockedBy } from '../abyssDrawOrder';
 import { awakenedClassCounts } from '../effects/apply';
-import { spiritsByOrigin } from '../effects/relicTools';
+import { spiritsByOrigin } from '../effects/originRewards';
 import { applyDeadlineAdvance, applyGameCommand } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
 import { hashGameState } from '../stateHash';

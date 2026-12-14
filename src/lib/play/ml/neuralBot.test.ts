@@ -68,7 +68,7 @@ const CATALOG: PlayCatalog = {
 			name: 'Abyss Maw',
 			damage: 1,
 			barrier: 1,
-			rewardTrack: [VP1, VP3, ABYSS_SUMMON, TEAPOT],
+			rewardTrack: [VP1, VP3, ABYSS_SUMMON, FOREST_RUNE],
 			dicePool: [],
 			chooseAmount: 2,
 			stage: 1,

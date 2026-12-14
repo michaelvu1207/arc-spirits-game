@@ -10,7 +10,7 @@ import { navigationPowerById } from '../navigationPowers';
 import { MONSTER_DECK_NAMES } from '../runtime';
 import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
-import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/originRewards';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
@@ -30,11 +30,10 @@ export interface ViewLike {
 	permanentMonster?: MonsterState;
 }
 
-/** A rune / augment / relic as a player names it. */
+/** A rune / augment as a player names it. */
 export function itemName(item: { name: string; type?: string }): string {
 	if (item.type === 'augment')
 		return /augment/i.test(item.name) ? item.name : `${item.name} Spirit Augment`;
-	if (item.type === 'relic') return /relic/i.test(item.name) ? item.name : `${item.name} relic`;
 	return item.name;
 }
 
@@ -78,7 +77,7 @@ export function interactionsAt(catalog: PlayCatalog, destination: string): Locat
 	return buildLocationInteractions(rows, destination);
 }
 
-/** The cost of a location action: "Any basic rune", "2 basic runes", "Fire Region rune + Any relic". */
+/** The cost of a location action: "Any basic rune", "2 basic runes", "Fire Region rune + Any basic rune". */
 export function costSummary(interaction: LocationInteraction): string {
 	const counts = new Map<string, number>();
 	for (const c of interaction.cost) counts.set(c.label, (counts.get(c.label) ?? 0) + 1);
@@ -160,7 +159,7 @@ function diceTiers(me: SeatPlayer | undefined, ids: string[] | undefined): strin
 		.join(' + ');
 }
 
-/** Runes/relics a gain puts on the mat (augments with a class go to the to-place pouch). */
+/** Runes a gain puts on the mat (augments with a class go to the to-place pouch). */
 function matItemsGained(
 	me: SeatPlayer | undefined,
 	gain: GainEffect,
@@ -172,7 +171,7 @@ function matItemsGained(
 	if (gain.type === 'rune') return onMat(gain.rune);
 	if (gain.type === 'chooseRune') return onMat(gain.options[choice ?? 0] ?? gain.options[0]);
 	if (gain.type === 'action' && gain.action === 'cultivate' && me) {
-		// applyCultivate: per origin, runeAt+ spirits → 1 rune (×2 with doubleRunes); relicAt+ → relic once.
+		// applyCultivate: per origin, runeAt+ spirits → 1 rune (×2 with doubleRunes).
 		const counts = spiritsByOrigin(me.spirits);
 		const mult = cultivateRuneMultiplier(me as PrivatePlayerState, catalog);
 		let n = 0;
@@ -197,8 +196,7 @@ function cultivateLabel(me: SeatPlayer | undefined, catalog?: PlayCatalog): stri
 	for (const [origin, r] of Object.entries(ORIGIN_REWARDS)) {
 		const c = counts[origin] ?? 0;
 		const runes = mult === 2 ? `2 ${origin} runes` : `${origin} rune`;
-		const relicOpen = c >= r.relicAt && !(me.originRelicsGained ?? []).includes(origin);
-		if (c >= r.runeAt) parts.push(relicOpen ? `${runes} or the ${origin} relic (you choose one)` : runes);
+		if (c >= r.runeAt) parts.push(runes);
 	}
 	for (const [origin, r] of Object.entries(RUNE_ONLY_ORIGINS)) {
 		if ((counts[origin] ?? 0) >= r.runeAt) parts.push(mult === 2 ? `2 ${origin} runes` : `${origin} rune`);
@@ -211,7 +209,7 @@ export function carryWarning(me: SeatPlayer | undefined, gained: number, paid = 
 	if (!me || gained <= 0) return '';
 	const after = (me.mats ?? []).filter((m) => m.hasRune).length - paid + gained;
 	if (after <= RUNE_CARRY_LIMIT) return '';
-	return ` — OVER THE CARRY LIMIT: you would hold ${after} runes/relics; ${after - RUNE_CARRY_LIMIT} must be discarded at Cleanup unless you spend them first`;
+	return ` — OVER THE CARRY LIMIT: you would hold ${after} runes; ${after - RUNE_CARRY_LIMIT} must be discarded at Cleanup unless you spend them first`;
 }
 
 /** The label the ACTING seat sees for one of its own legal commands. */
@@ -398,7 +396,7 @@ export function labelFor(
 			return `Discard spirit ${name}`;
 		}
 		case 'discardRune':
-			return `Discard ${runeName(me, cmd.slotIndex)} (you may carry at most ${RUNE_CARRY_LIMIT} runes/relics)`;
+			return `Discard ${runeName(me, cmd.slotIndex)} (you may carry at most ${RUNE_CARRY_LIMIT} runes)`;
 		case 'infiltratorSwap':
 			return `Mountain Goat swap: ${cmd.swaps
 				.map((s) => {

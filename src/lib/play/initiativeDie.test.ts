@@ -311,14 +311,6 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect([...seen].sort()).toEqual(['good', 'same']);
 		}
 	});
-	it('Firecracker: the armed use covers a missed die in that combat and is spent', () => {
-		for (const seed of SEEDS.slice(0, 200)) {
-			const { b, log } = fight(seed, { blue: { strikeFirstCharges: 1 } as never });
-			expect(['good', 'same']).toContain(first(log));
-			expect(log).toContain('Blue Firecracker: at least 1 initiative in this combat.');
-			expect(b.strikeFirstCharges).toBe(0);
-		}
-	});
 	it('Moon Mercenary: no strike first (its damage needs at least 1 initiative; see darkFighter.test.ts)', () => {
 		const seen = new Set<string>();
 		for (const seed of SEEDS.slice(0, 300)) {
@@ -330,19 +322,6 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			seen.add(first(log));
 		}
 		expect(seen.has('good')).toBe(true);
-	});
-	it('"your side has at least 1 initiative" (here: an armed Firecracker) makes 0 into 1, never more', () => {
-		let covered = 0, beaten = 0;
-		for (const seed of SEEDS) {
-			const { r, b, g, log, combat } = fight(seed, { red: { strikeFirstCharges: 1 } as never, green: {} });
-			const rolled = evilHit(r.initiativeRoll!);
-			const good = goodHit(b.initiativeRoll!) + goodHit(g!.initiativeRoll!);
-			expect(combat.sides[0].initiative).toBe(1);
-			if (!rolled) { covered += 1; expect(log).toContain('Evil has 1 initiative through an ability.'); }
-			if (good === 2) { beaten += 1; expect(first(log)).toBe('good'); }
-		}
-		expect(covered).toBeGreaterThan(100);
-		expect(beaten).toBeGreaterThan(30);
 	});
 	it('a Paladin in the fight breaks no tie: the same initiative is always at the same time', () => {
 		let ties = 0;

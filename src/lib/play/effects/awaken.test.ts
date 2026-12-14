@@ -44,7 +44,6 @@ import type {
 import type { MatSlotSnapshot } from '$lib/types';
 import { CATALOG_CLASSES, CATALOG_SPIRITS } from './__fixtures__/catalog-coverage';
 
-const ANY_RELIC = '19d72567-4ac8-4214-a21f-596bc88de8f7';
 const ANY_RUNE = '7ca279f0-1ca8-484a-a86e-0a87aaa7b312';
 const FIRE_RUNE = '480cd5f7-adea-481d-8ea9-aad776599d7b';
 const WATER_RUNE = '5eba8681-16b8-4563-b017-22c80a84b35b';
@@ -239,49 +238,6 @@ describe('checkAwakenCondition', () => {
 	// relic — it costs 1 Mountain Rune in the November 2026 data.)
 	// See runeMatch.ts wildcardMatch.
 	const FAIRY_RELIC = 'e02af831-e599-4676-9e37-820d19bfc3e1';
-	it('a 3 "any relic" cost: 2 relics + 2 origin runes held → NOT awakenable', () => {
-		const player = makePlayer({
-			spirits: [spirit(1, 'mod', 'Rune Smith')],
-			mats: [
-				rune(1, { id: FAIRY_RELIC, name: 'Fairy' }), // relic (no originId/classId)
-				rune(2, { id: FAIRY_RELIC, name: 'Fairy' }), // relic
-				rune(3, { id: WATER_RUNE, name: 'Water', originId: 'water-origin' }), // origin rune
-				rune(4, { id: 'cyber', name: 'Cyber', originId: 'cyber-origin' }) // origin rune
-			]
-		});
-		const awaken: NormalizedAwaken = {
-			kind: 'rune_cost',
-			mats: [{ runeId: ANY_RELIC, name: 'Any Relic', kind: 'relic', count: 3, wildcard: true }]
-		};
-		const check = checkAwakenCondition(ctxFor(player, catalogWith('mod', awaken)), {
-			spirit: player.spirits[0]
-		});
-		expect(check.ok).toBe(false);
-		expect(check.reason).toBe('insufficient_runes');
-		expect(check.kind).toBe('rune_cost');
-	});
-
-	// (a) a 3× any-relic cost with held = 3 origin RUNES → NOT awakenable (a rune
-	//     never pays a relic cost).
-	it('any-relic cost (×3): 3 origin RUNES held → NOT awakenable (rune ≠ relic)', () => {
-		const player = makePlayer({
-			spirits: [spirit(1, 'mod', 'Rune Smith')],
-			mats: [
-				rune(1, { id: WATER_RUNE, name: 'Water', originId: 'water-origin' }),
-				rune(2, { id: 'fire', name: 'Fire', originId: 'fire-origin' }),
-				rune(3, { id: 'cyber', name: 'Cyber', originId: 'cyber-origin' })
-			]
-		});
-		const awaken: NormalizedAwaken = {
-			kind: 'rune_cost',
-			mats: [{ runeId: ANY_RELIC, name: 'Any Relic', kind: 'relic', count: 3, wildcard: true }]
-		};
-		const check = checkAwakenCondition(ctxFor(player, catalogWith('mod', awaken)), {
-			spirit: player.spirits[0]
-		});
-		expect(check.ok).toBe(false);
-		expect(check.reason).toBe('insufficient_runes');
-	});
 
 	// (b) a 1× any-rune cost with held = 1 RELIC only → NOT awakenable (a relic
 	//     never pays a rune cost).
@@ -299,27 +255,6 @@ describe('checkAwakenCondition', () => {
 		});
 		expect(check.ok).toBe(false);
 		expect(check.reason).toBe('insufficient_runes');
-	});
-
-	// (c) positive controls: 3 relics → any-relic ok; 1 origin rune → any-rune ok.
-	it('a 3 "any relic" cost: 3 relics held → awakenable (positive control)', () => {
-		const player = makePlayer({
-			spirits: [spirit(1, 'mod', 'Rune Smith')],
-			mats: [
-				rune(1, { id: FAIRY_RELIC, name: 'Fairy' }),
-				rune(2, { id: FAIRY_RELIC, name: 'Fairy' }),
-				rune(3, { id: FAIRY_RELIC, name: 'Fairy' })
-			]
-		});
-		const awaken: NormalizedAwaken = {
-			kind: 'rune_cost',
-			mats: [{ runeId: ANY_RELIC, name: 'Any Relic', kind: 'relic', count: 3, wildcard: true }]
-		};
-		const check = checkAwakenCondition(ctxFor(player, catalogWith('mod', awaken)), {
-			spirit: player.spirits[0]
-		});
-		expect(check.ok).toBe(true);
-		expect(check.kind).toBe('rune_cost');
 	});
 
 	it('any-rune cost (×1): 1 origin rune held → awakenable (positive control)', () => {
@@ -376,30 +311,6 @@ describe('payAwakenCondition', () => {
 			true
 		);
 		expect(player.mats.find((r) => r.id === 'unrelated')!.hasRune).toBe(true);
-	});
-
-	it('Water Dragon mixed cost: 2 named + 1 Any-Relic wildcard, wildcard eats a relic', () => {
-		const player = makePlayer({
-			spirits: [spirit(1, 'water', 'Water Dragon')],
-			mats: [
-				rune(1, { id: WATER_RUNE }),
-				rune(2, { id: WATER_RUNE }),
-				rune(3, { name: 'Random Relic', id: 'misc' }) // relic-kind → satisfies Any Relic
-			]
-		});
-		const awaken: NormalizedAwaken = {
-			kind: 'rune_cost',
-			mats: [
-				{ runeId: WATER_RUNE, name: 'Water', kind: 'rune', count: 2, wildcard: false },
-				{ runeId: ANY_RELIC, name: 'Any Relic', kind: 'relic', count: 1, wildcard: true }
-			]
-		};
-		const pay = payAwakenCondition(ctxFor(player, catalogWith('water', awaken)), {
-			spirit: player.spirits[0]
-		});
-		expect(pay.ok).toBe(true);
-		// All three runes consumed (2 Water named + 1 wildcard = the misc relic).
-		expect(player.mats.every((r) => r.hasRune === false)).toBe(true);
 	});
 
 	it('prefers consuming the exact-name match before spending a wildcard', () => {
@@ -728,37 +639,6 @@ describe('runtime awakenSpirit gate', () => {
 		expect(out.mats.find((r) => r.id === 'keep')!.hasRune).toBe(true);
 	});
 
-	it('Water Dragon mixed cost resolves through the command path; wildcard accepts a relic', () => {
-		const awaken: NormalizedAwaken = {
-			kind: 'rune_cost',
-			mats: [
-				{ runeId: WATER_RUNE, name: 'Water', kind: 'rune', count: 2, wildcard: false },
-				{ runeId: ANY_RELIC, name: 'Any Relic', kind: 'relic', count: 1, wildcard: true }
-			]
-		};
-		const catalog = awakenCatalog(awaken);
-		const state = startedGame(catalog);
-		const red = state.players.Red!;
-		red.spirits = [spirit(1, 'sleeper', 'Sleeper')];
-		red.mats = [
-			rune(1, { id: WATER_RUNE }),
-			rune(2, { id: WATER_RUNE }),
-			rune(3, { id: 'unrelated', name: 'Trinket' })
-		];
-
-		const result = applyGameCommand(
-			state,
-			{ ...HOST, seatColor: 'Red' },
-			{ type: 'awakenSpirit', slotIndex: 1 },
-			catalog
-		);
-		expect(result.ok).toBe(true);
-		if (!result.ok) throw new Error(result.error.message);
-		const out = result.state.players.Red!;
-		expect(out.spirits[0].isFaceDown).toBe(false);
-		expect(out.mats.every((r) => r.hasRune === false)).toBe(true);
-	});
-
 	it('count-via-repeats: a 3-of-a-rune cost needs 3 (fails with 2)', () => {
 		const awaken: NormalizedAwaken = {
 			kind: 'rune_cost',
@@ -1073,31 +953,6 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 		// Fairy + Magnet are surfaced as ineligible with an engine-owned reason.
 		expect(offer.ineligible!.map((i) => runeSlot(i.ref)).sort()).toEqual([3, 4]);
 		expect(offer.ineligible!.every((i) => i.reason.includes('Flower'))).toBe(true);
-	});
-
-	it('rune_cost costSlots: a WILDCARD slot lists every held mat of its kind, no others', () => {
-		const sp = spirit(1, 'rc', 'Rune Cost');
-		const player = makePlayer({
-			spirits: [sp],
-			mats: [
-				rune(1, { id: 'fairy-id', name: 'Fairy' }), // relic (no originId)
-				rune(2, { id: 'teapot-id', name: 'Teapot' }), // relic
-				rune(3, { id: 'cyber-id', name: 'Cyber', originId: 'o-cyber' }) // origin rune
-			]
-		});
-		const awaken: NormalizedAwaken = {
-			kind: 'rune_cost',
-			mats: [{ runeId: ANY_RELIC, name: 'Any Relic', kind: 'relic', count: 1, wildcard: true }]
-		};
-		const offer = buildAwakenOffer(ctxFor(player, catalogWith('rc', awaken)), { spirit: sp })!;
-		expect(offer.costSlots).toHaveLength(1);
-		expect(offer.costSlots![0].wildcard).toBe(true);
-		// Wildcards have no named icon id.
-		expect(offer.costSlots![0].needRuneId).toBeUndefined();
-		expect(offer.costSlots![0].eligibleRefs.map(runeSlot)).toEqual([1, 2]);
-		expect(offer.requiresSelection).toBe(true);
-		// The origin rune can't pay an "Any Relic" cost → ineligible.
-		expect(offer.ineligible!.map((i) => runeSlot(i.ref))).toEqual([3]);
 	});
 
 	it('Any Rune excludes relics and includes eligible overflow beyond carry capacity', () => {

@@ -222,7 +222,6 @@ function costRequirementLabel(cost: CostRequirement): string {
 	switch (cost.match) {
 		case 'origin': return cost.originName;
 		case 'specialRune': return cost.runeName;
-		case 'anyRelic': return 'anyRelic';
 		case 'anyBasic': return 'anyBasic';
 	}
 }

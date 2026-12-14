@@ -10,8 +10,6 @@
 
 import type { EffectContext } from './context';
 import { CLASS_DECISIONS } from './abilities';
-import { decisions as RELIC_TOOL_DECISIONS } from './relicToolDecisions';
-import { decisions as ORIGIN_CULTIVATE_DECISIONS } from './originCultivate';
 import { decisions as RUNE_CHOICE_DECISIONS } from './runeChoice';
 import { EMBERS_KIND, PETRA_KIND, resolveEmbersBurn, resolvePetraTake } from '../guardians';
 
@@ -20,10 +18,6 @@ export const DECISION_RESOLVERS: Record<
 	(ctx: EffectContext, optionId: string, selectedInstanceIds?: string[]) => void
 > = {
 	...CLASS_DECISIONS,
-	// Relic tools (origin relics) are not a class, but resolve through the same cards.
-	...RELIC_TOOL_DECISIONS,
-	// The Cultivate origin reward (rune or relic).
-	...ORIGIN_CULTIVATE_DECISIONS,
 	// "Gain a rune of your choice" (Ocean Princess; a player mat with no rune of its own type).
 	...RUNE_CHOICE_DECISIONS,
 	// Embers (guardian): runes discarded at the reveal for more damage this round.

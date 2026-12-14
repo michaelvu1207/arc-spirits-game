@@ -151,9 +151,9 @@
 				</div>
 			</section>
 
-			<!-- Rune / relic -->
+			<!-- Rune -->
 			<section class="grp">
-				<span class="grp-h">Rune / Relic</span>
+				<span class="grp-h">Rune</span>
 				<div class="row">
 					<select class="sel grow" bind:value={runeId}>
 						<option value="">— pick a rune —</option>

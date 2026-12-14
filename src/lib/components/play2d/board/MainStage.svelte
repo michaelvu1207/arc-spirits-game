@@ -88,7 +88,7 @@
 		/** Awaken a face-down spirit; `discardRefs` names which items pay a discard
 		 *  cost when the owner chose (omitted ⇒ engine auto-picks). */
 		onAwaken: (slotIndex: number, discardRefs?: AwakenDiscardRef[]) => void;
-		/** Discard held runes/relics during Cleanup to get under the carry limit —
+		/** Discard held runes during Cleanup to get under the carry limit —
 		 *  the whole staged batch commits at once (W2c). */
 		onDiscardRunes: (slotIndexes: number[]) => void;
 		/** 'Mountain Goat': swap one attack die with each co-located player. */
@@ -374,7 +374,7 @@
 	const needsCorruptionDiscard = $derived(
 		activeAction !== 'combat' && (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0
 	);
-	// In the Awakening step a pending decision card (a relic tool) comes before the augment
+	// In the Awakening step a pending decision card comes before the augment
 	// placement screen, which used to cover it (play test 2; see stagePriority.ts).
 	// Petra (guardian) keeps unplaced augments as a reserve: the placement screen is offered
 	// once a round, in the Awakening step, and "Keep in reserve" puts it away for that round.

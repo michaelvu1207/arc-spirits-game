@@ -94,24 +94,6 @@ describe('Feral Beast: "Attacked: if by a monster or an Evil player, gain 1 init
 	});
 });
 
-describe('Cultivator (5): the relic only the first time per game', () => {
-	it('one relic card in three Cultivates; Max Barrier still grows', () => {
-		const player = makePlayer({
-			spirits: [1, 2, 3, 4, 5].map((slot) => spirit(slot, { Cultivator: 1 }))
-		});
-		const state = makeState(player);
-		const offers: number[] = [];
-		for (let i = 0; i < 3; i++) {
-			applyCultivate(state, 'Red', []);
-			offers.push(player.pendingDecisions.filter((d) => d.kind === 'cultivatorRelic').length);
-		}
-		expect(offers).toEqual([1, 1, 1]);
-		expect(player.cultivatorRelicGained).toBe(true);
-		expect(player.maxBarrier).toBe(10);
-		expect(classText('Cultivator', 5)).toContain('once per game');
-	});
-});
-
 // ── A summon on a full board replaces a spirit ───────────────────────────────
 
 function fullBoardWithAbyssDraw(catalog: PlayCatalog): PublicGameState {
@@ -192,14 +174,6 @@ describe('rules text for agents', () => {
 		expect(buildRulesBrief(frozen)).toContain('- Full board: when all 7 of your slots hold spirits, a summon may replace');
 	});
 
-	it('the view mentions the Cultivator relic only once it is taken', () => {
-		const state = fullBoardWithAbyssDraw(frozen);
-		expect(renderSeatView(seatProjection(state, 'Red'), 'Red', frozen)).not.toContain('Cultivator (5) relic');
-		state.players.Red!.cultivatorRelicGained = true;
-		expect(renderSeatView(seatProjection(state, 'Red'), 'Red', frozen)).toContain(
-			'Cultivator (5) relic already gained (once per game)'
-		);
-	});
 });
 
 // ── Capstone awaken numbers come from the data text ──────────────────────────
@@ -439,91 +413,6 @@ describe('Mystic (3): "When you Cultivate, you may gain twice as many runes."', 
 
 	it('the class text in the game data', () => {
 		expect(classText('Mystic', 3)).toContain('When you Cultivate, you may gain twice as many runes.');
-	});
-});
-
-describe('Cultivate: one reward per origin, the rune at 3+, the rune or the relic at 5+', () => {
-	const fire = (n: number, mystic = 0) =>
-		Array.from({ length: n }, (_, i) =>
-			spirit(i + 1, i === 0 && mystic ? { Mystic: mystic } : {}, { origins: { 'Fire Region': 1 } })
-		);
-	const cultivate = (spirits: ReturnType<typeof spirit>[]) => {
-		const player = makePlayer({ spirits });
-		const state = makeState(player);
-		applyCultivate(state, 'Red', []);
-		return { player, state };
-	};
-	const runes = (p: { mats: { hasRune: boolean; type?: string }[] }) =>
-		p.mats.filter((m) => m.hasRune && m.type !== 'relic').length;
-	const relics = (p: { mats: { hasRune: boolean; type?: string }[] }) =>
-		p.mats.filter((m) => m.hasRune && m.type === 'relic').length;
-	const ctxOf = (player: ReturnType<typeof makePlayer>, state: PublicGameState) =>
-		buildEffectContext({ state, seat: 'Red', player, trigger: 'awakeningPhase', log: [], traitCount: 0 });
-
-	it('2 spirits: nothing. 3 and 4 spirits: the rune at once, no card', () => {
-		expect(runes(cultivate(fire(2)).player)).toBe(0);
-		for (const n of [3, 4]) {
-			const { player } = cultivate(fire(n));
-			expect(runes(player)).toBe(1);
-			expect(player.pendingDecisions).toHaveLength(0);
-		}
-	});
-
-	it('5, 6 and 7 spirits: a card with the relic and the rune; nothing is given before the answer', () => {
-		for (const n of [5, 6, 7]) {
-			const { player } = cultivate(fire(n));
-			expect(runes(player) + relics(player)).toBe(0);
-			expect(player.pendingDecisions).toHaveLength(1);
-			expect(player.pendingDecisions[0].options.map((o) => o.label)).toEqual([
-				'The Firecracker relic (one time)',
-				'1 Fire Rune'
-			]);
-		}
-	});
-
-	it('the resolver gives exactly the chosen reward', () => {
-		const pick = (which: 'relic' | 'rune') => {
-			const { player, state } = cultivate(fire(5));
-			const card = player.pendingDecisions[0];
-			DECISION_RESOLVERS.originCultivate(ctxOf(player, state), card.options.find((o) => o.id.startsWith(which))!.id);
-			return player;
-		};
-		const relic = pick('relic');
-		expect([runes(relic), relics(relic), relic.originRelicsGained]).toEqual([0, 1, ['Fire Region']]);
-		const rune = pick('rune');
-		expect([runes(rune), relics(rune), rune.originRelicsGained ?? []]).toEqual([1, 0, []]);
-	});
-
-	it('after the relic is taken, 5+ gives the rune at once; the relic is one time', () => {
-		const player = makePlayer({ spirits: fire(6), originRelicsGained: ['Fire Region'] });
-		applyCultivate(makeState(player), 'Red', []);
-		expect([runes(player), relics(player), player.pendingDecisions.length]).toEqual([1, 0, 0]);
-	});
-
-	it('after the rune is chosen, the next Cultivate offers the relic again', () => {
-		const { player, state } = cultivate(fire(5));
-		DECISION_RESOLVERS.originCultivate(ctxOf(player, state), player.pendingDecisions[0].options[1].id);
-		player.pendingDecisions = [];
-		applyCultivate(state, 'Red', []);
-		expect(player.pendingDecisions).toHaveLength(1);
-	});
-
-	it('two cards in one round: the second "relic" answer gives the rune', () => {
-		const { player, state } = cultivate(fire(5));
-		applyCultivate(state, 'Red', []);
-		expect(player.pendingDecisions).toHaveLength(2);
-		const ctx = ctxOf(player, state);
-		for (const card of player.pendingDecisions) DECISION_RESOLVERS.originCultivate(ctx, card.options[0].id);
-		expect([runes(player), relics(player)]).toEqual([1, 1]);
-	});
-
-	it('with Mystic (3) doubling: the rune option is 2 runes; the relic is not doubled', () => {
-		const at3 = cultivate(fire(3, 3)).player;
-		expect(runes(at3)).toBe(2);
-		const { player, state } = cultivate(fire(5, 3));
-		expect(player.pendingDecisions[0].options[1].label).toBe('2 Fire Runes');
-		DECISION_RESOLVERS.originCultivate(ctxOf(player, state), player.pendingDecisions[0].options[1].id);
-		expect([runes(player), relics(player)]).toEqual([2, 0]);
 	});
 });
 

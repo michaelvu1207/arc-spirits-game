@@ -7,7 +7,7 @@
  *   (`src/lib/play/server/catalog.ts`) and its room-server port (`server/catalog.ts`). It is a
  *   third copy only because both originals are bound to a Supabase client; keep it identical to
  *   them. Two inputs have no local JSON copy, so they come from the frozen catalog, exactly as the
- *   local play-test proxy does: the rune/relic items (`mat_items`) and, for tables without their
+ *   local play-test proxy does: the rune items (`mat_items`) and, for tables without their
  *   own `reward_rows` on the Arcane Abyss, its reward row (the four region rows come from code,
  *   `regionRules.regionRewardRows`).
  *
@@ -18,11 +18,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { normalizeMonsterPools } from '../monsterPools';
-import { LEGACY_RELIC_TOOL_VP, relicToolVpFromAbilities } from '../effects/relicTools';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { normalizeAwaken, type AwakenRuneInfo } from '../awakenConditions';
-import { BASE_RUNES } from '../baseRunes';
+import { BASE_RUNES, REMOVED_ANY_RELIC_ID } from '../baseRunes';
 import { currentClassCounts, currentClassName } from '../classNames';
 import { regionCatalog } from '../regionRules';
 import { REGION_ORIGIN_NAMES } from '../regions';
@@ -105,9 +104,8 @@ export function loadLocalDesignCatalog(
 	const editions = readRows(dir, 'editions');
 
 	// mat_items: no local copy (see module comment). Same rename as the play-test proxy.
-	const mats = frozen.mats.map((mat) =>
-		mat.name === 'Teapot' ? { ...mat, name: 'Cleansing Teapot' } : mat
-	);
+	// Relics left the game on 2026-12-14: the frozen catalog's relic items are not served.
+	const mats = frozen.mats.filter((mat) => mat.kind !== 'relic' && mat.id !== REMOVED_ANY_RELIC_ID);
 	// Basic runes the engine knows and the frozen catalog predates (the Sun Rune and the Moon Rune
 	// of 2026-11-28). The site's catalog has them from the package's mat_items, so they are added
 	// here too: without them this catalog had 12 mats against the site's 14 and the release hash
@@ -231,12 +229,6 @@ export function loadLocalDesignCatalog(
 		})),
 		costDuplicates: (playEdition?.cost_duplicates as Record<string, number> | null) ?? null
 	};
-	// Relic tool VP from relics.json ability text ("You may gain N VP or …"). Written only when it
-	// is not the legacy 2, so catalogs of the old data keep their hash (relicTools.relicToolVp).
-	if (existsSync(join(dir, 'relics.json'))) {
-		const vp = relicToolVpFromAbilities(readRows(dir, 'relics'));
-		if (vp !== null && vp !== LEGACY_RELIC_TOOL_VP) catalog.relicToolVp = vp;
-	}
 	// Optional table: without it (or with no valid rows) the catalog and its hash are unchanged.
 	if (existsSync(join(dir, 'monster_pools.json'))) {
 		const pools = normalizeMonsterPools(readRows(dir, 'monster_pools'));

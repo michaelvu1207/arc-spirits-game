@@ -282,7 +282,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 		expect(p.monsterHand).toEqual([monster]);
 	});
 
-	it('gainAugment / gainRelic populate their fields', () => {
+	it('gainAugment populates its field', () => {
 		withSynthClass('SynthSpecials', [
 			{
 				trigger: 'onRest',
@@ -290,8 +290,7 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 					{
 						count: 1,
 						actions: [
-							{ kind: 'gainAugment', amount: 2 },
-							{ kind: 'gainRelic', amount: 1 }
+							{ kind: 'gainAugment', amount: 2 }
 						]
 					}
 				]
@@ -299,7 +298,6 @@ describe('new EffectAction kinds (via applyTrigger)', () => {
 		]);
 		const p = fireRest('SynthSpecials', 1, { barrier: 4, maxBarrier: 4 });
 		expect(p.unplacedAugments?.length ?? 0).toBe(2);
-		expect(p.relics).toBe(1);
 	});
 
 	it('restoreBrokenBarrier restores broken barrier (clamped at full health)', () => {

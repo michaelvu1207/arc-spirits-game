@@ -699,7 +699,7 @@ function appendMonsterRewardSemantics(
 				const ids: readonly string[] =
 					effect.rune.type === 'rune'
 						? REWARD_ORIGIN_RUNE_IDS
-						: effect.rune.type === 'relic'
+						: (effect.rune.type as string) === 'relic' // never true: relics left the game; kept so the feature layout stays
 							? REWARD_RELIC_IDS
 							: [];
 				const identity = ids.findIndex((id) => id === effect.rune.runeId);
@@ -708,7 +708,7 @@ function appendMonsterRewardSemantics(
 			}
 			case 'chooseRune': {
 				const isRelicChoice =
-					effect.options.length > 0 && effect.options.every((rune) => rune.type === 'relic');
+					effect.options.length > 0 && effect.options.every((rune) => (rune.type as string) === 'relic');
 				const isOriginChoice =
 					effect.options.length > 0 && effect.options.every((rune) => rune.type === 'rune');
 				if (isOriginChoice) x[9] += countScale;

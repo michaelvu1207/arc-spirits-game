@@ -210,11 +210,11 @@ describe('Elementalist (onCultivate: 1/2/3/5 upgrades at 2/3/4/5)', () => {
 	});
 });
 
-describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune or the relic once)', () => {
+describe('Cultivate action (origin rewards: 3+ spirits of an origin → 1 rune of it)', () => {
 	// Origin keys are the engine origin names (e.g. "Forest Region", regions.ts); the rune
 	// slot carries the BASE_RUNES name ("Forest Rune"). Calling card (origins.json):
-	// 3 spirits → "On Cultivate: 1 <origin> Rune"; 5 → "On Cultivate: <relic> (one time)".
-	it('Sun and Moon give their rune and no relic: 3 or 5 spirits → 1 rune, no relic card', () => {
+	// 3 spirits → "On Cultivate: 1 <origin> Rune". Relics left the game on 2026-12-14.
+	it('Sun and Moon give their rune: 3 or 5 spirits → 1 rune, no card', () => {
 		for (const origin of ['Sun', 'Moon']) {
 			for (const n of [3, 5]) {
 				const p = makePlayer({
@@ -224,8 +224,6 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 				expect(() => applyCultivate(makeState(p), 'Red', log)).not.toThrow();
 				expect(p.mats.map((r) => r.name)).toEqual([`${origin} Rune`]);
 				expect(p.pendingDecisions).toHaveLength(0);
-				expect(p.relics ?? 0).toBe(0);
-				expect(p.originRelicsGained ?? []).toHaveLength(0);
 			}
 		}
 		// Two spirits are not enough; mixed with a region both pay (3 Forest + 5 Sun → one rune each).
@@ -297,8 +295,6 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 			maxBarrier: 4,
 			barrier: 1,
 			brokenBarrier: 3,
-			// The Forest relic is already taken, so 5+ spirits give the rune with no choice card.
-			originRelicsGained: ['Forest Region'],
 			spirits: [
 				spirit(1, 'A', {}, { 'Forest Region': 1 }),
 				spirit(2, 'B', {}, { 'Forest Region': 1 }),
@@ -375,50 +371,22 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 		expect(p.maxBarrier).toBe(4);
 	});
 
-	it('five spirits of an origin offer its rune or its relic tool, the relic one time only', () => {
-		const p = makePlayer({
-			spirits: Array.from({ length: 5 }, (_, i) => spirit(i + 1, `W${i}`, {}, { 'Water Region': 1 }))
-		});
-		const state = makeState(p);
-		applyCultivate(state, 'Red', []);
-		const teapots = () => p.mats.filter((m) => m.name === 'Cleansing Teapot' && m.type === 'relic');
-		// One reward: a card "the relic or the rune", nothing given yet.
-		const card = p.pendingDecisions.find((d) => d.kind === 'originCultivate');
-		expect(card?.options.map((o) => o.id)).toEqual(['relic|Water Region|1', 'rune|Water Region|1']);
-		expect(p.mats).toHaveLength(0);
-		DECISION_RESOLVERS.originCultivate(ctxFor(p), 'relic|Water Region|1');
-		expect(teapots()).toHaveLength(1);
-		expect(teapots()[0].relicTool).toBe(true);
-		expect(p.mats.filter((m) => m.name === 'Water Rune')).toHaveLength(0);
-		expect(p.relics).toBe(1);
-		expect(p.originRelicsGained).toEqual(['Water Region']);
-		// The relic is taken: the next Cultivate gives the rune at once, no card.
-		p.pendingDecisions = [];
-		applyCultivate(state, 'Red', []);
-		expect(p.pendingDecisions.filter((d) => d.kind === 'originCultivate')).toHaveLength(0);
-		expect(teapots()).toHaveLength(1); // one time per player
-		expect(p.mats.filter((m) => m.name === 'Water Rune')).toHaveLength(1);
-	});
-
-	it('four spirits give the rune but not the relic; each land has its own relic', () => {
-		const four = makePlayer({
-			spirits: Array.from({ length: 4 }, (_, i) => spirit(i + 1, `F${i}`, {}, { 'Fire Region': 1 }))
-		});
-		applyCultivate(makeState(four), 'Red', []);
-		expect(four.mats.map((m) => m.name)).toEqual(['Fire Rune']);
-		expect(four.pendingDecisions).toHaveLength(0);
-		const relicFor = (origin: string) => {
-			const p = makePlayer({
-				spirits: Array.from({ length: 5 }, (_, i) => spirit(i + 1, `S${i}`, {}, { [origin]: 1 }))
-			});
-			applyCultivate(makeState(p), 'Red', []);
-			DECISION_RESOLVERS.originCultivate(ctxFor(p), `relic|${origin}|1`);
-			return p.mats.find((m) => m.type === 'relic')?.name;
-		};
-		expect(relicFor('Fire Region')).toBe('Firecracker');
-		expect(relicFor('Forest Region')).toBe('Flower');
-		expect(relicFor('Mountain Region')).toBe('Diamond');
-		expect(relicFor('Water Region')).toBe('Cleansing Teapot');
+	it('four, five and seven spirits of a land origin give its rune at once: no card, nothing else', () => {
+		for (const origin of ['Fire Region', 'Forest Region', 'Mountain Region', 'Water Region']) {
+			for (const n of [4, 5, 7]) {
+				const p = makePlayer({
+					spirits: Array.from({ length: n }, (_, i) => spirit(i + 1, `S${i}`, {}, { [origin]: 1 }))
+				});
+				applyCultivate(makeState(p), 'Red', []);
+				expect(p.mats).toHaveLength(1);
+				expect(p.mats[0]).toMatchObject({ type: 'rune', hasRune: true });
+				expect(p.pendingDecisions).toHaveLength(0);
+				// A second Cultivate gives the rune again, the same way.
+				applyCultivate(makeState(p), 'Red', []);
+				expect(p.mats.map((m) => m.name)).toEqual([p.mats[0].name, p.mats[0].name]);
+				expect(p.pendingDecisions).toHaveLength(0);
+			}
+		}
 	});
 
 	it('a spirit counts once even with a doubled origin trait', () => {

@@ -1127,7 +1127,7 @@
 		font-family: var(--font-display);
 		color: var(--brand-teal, #2fc7c7);
 	}
-	/* Wildcard awaken costs ("Any Rune" / "Any Relic") are labelled chips, not icons. */
+	/* Wildcard awaken costs ("Any Rune") are labelled chips, not icons. */
 	.dc-rune.wild {
 		padding: 4px 10px;
 		background: rgba(157, 77, 255, 0.12);

@@ -620,7 +620,7 @@ function interactionCanGrantClass(
 }
 
 function interactionCostsRelic(interaction: LocationInteraction | undefined): boolean {
-	return !!interaction?.cost.some((cost) => cost.match === 'anyRelic' || cost.match === 'specialRune');
+	return !!interaction?.cost.some((cost) => cost.match === 'specialRune');
 }
 
 function hp4ConversionNeed(

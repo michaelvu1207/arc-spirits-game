@@ -29,7 +29,7 @@
 	interface Props {
 		location: GameLocationAsset | null;
 		iconPool?: Map<string, IconPoolEntry>;
-		/** Full asset state — used to draw the icons of held relics/runes in the
+		/** Full asset state — used to draw the icons of held runes in the
 		 *  armed payment rack. */
 		assets: ReturnType<typeof getAssetState>;
 		player: PlayerProjection | null;
@@ -278,7 +278,7 @@
 	}
 
 	// Group only items that can satisfy at least one armed cost slot. This keeps
-	// opposite item kinds out of wildcard pickers ("Any Rune" never shows relics),
+	// opposite item kinds out of wildcard pickers ("Any Rune" never shows augments),
 	// while still including eligible overflow items because the cost slots index the
 	// player's complete mats array, including entries beyond carry capacity.
 	type MatGroup = { key: string; label: string; image: string | null; indexes: number[] };

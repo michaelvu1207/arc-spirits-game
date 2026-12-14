@@ -1,7 +1,6 @@
 /**
- * November 2026 catalog — deterministic tests for every new or changed class ability and for
- * the relic tools. Texts quoted from ~/ArcSpiritsArt/game/classes.json (`effect_schema`) and
- * relics.json (`ability`).
+ * November 2026 catalog — deterministic tests for every new or changed class ability.
+ * Texts quoted from ~/ArcSpiritsArt/game/classes.json (`effect_schema`).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -10,7 +9,6 @@ import { applyCultivate, applyTrigger } from './apply';
 import { checkAwakenCondition } from './awaken';
 import { buildEffectContext } from './context';
 import { DECISION_RESOLVERS } from './decisions';
-import { offerHeldRelicTools, CLEANSING_TEAPOT_ID, FIRECRACKER_ID, FLOWER_ID, DIAMOND_ID } from './relicTools';
 import {
 	fightMonster,
 	resetCombatFlags,
@@ -20,8 +18,6 @@ import {
 } from '../combat';
 import { WILDCARD_MAT_IDS } from '../awakenConditions';
 import { enterBenefits } from '../phases';
-import { upgradeRelicRuneSlots } from '../baseRunes';
-import { addGainedRune } from '../runtime';
 import { autoPickCostSlots, matchRewardCost, type CostRequirement } from '../locationInteractions';
 import type { MonsterState, PlayCatalog, PrivatePlayerState, PublicGameState, SeatColor } from '../types';
 import type { MatSlotSnapshot } from '$lib/types';
@@ -35,10 +31,6 @@ const MOUNTAIN_ORIGIN = 'fa7db249-d99d-4c1d-a37d-9027c9f5a31e';
 
 function rune(slotIndex: number, id: string, name: string, originId: string): MatSlotSnapshot {
 	return { slotIndex, hasRune: true, id, name, type: 'rune', originId };
-}
-
-function relicTool(slotIndex: number, id: string, name: string): MatSlotSnapshot {
-	return { slotIndex, hasRune: true, id, name, type: 'relic', special: true, relicTool: true };
 }
 
 /** A two-seat PvP state: Red (Good) and Blue (Evil) at the same location. */
@@ -360,18 +352,14 @@ describe('Traveling Trader — "In the Awakening Phase, you may discard 1 Rune t
 		trade(state, player, 'barrier|Fire Rune');
 		expect(player.mats.filter((m) => m.hasRune)).toHaveLength(1);
 	});
-	it('no card without a rune (a relic is not a rune), with a face-down Trader, or twice in a round', () => {
+	it('no card without a rune, with a face-down Trader, or twice in a round', () => {
 		expect(holding().player.pendingDecisions).toEqual([]);
-		expect(holding(relicTool(1, 'relic-x', 'Some Relic')).player.pendingDecisions).toEqual([]);
 		const down = makePlayer({ spirits: [spirit(1, { 'Traveling Trader': 1 }, { faceDown: true })], mats: [rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN)] });
 		applyTrigger(makeState(down), 'Red', 'awakeningPhase', []);
 		expect(down.pendingDecisions).toEqual([]);
 		const { player, state } = holding(rune(1, FIRE_RUNE, 'Fire Rune', FIRE_ORIGIN));
 		applyTrigger(state, 'Red', 'awakeningPhase', []);
 		expect(player.pendingDecisions).toHaveLength(1);
-	});
-	it('a relic tool (a named relic) does not pay a rune cost', () => {
-		expect(check({ 'Traveling Trader': 1 }, relicTool(2, 'relic-x', 'Some Relic'))).toBe(false);
 	});
 	it('trades: any held basic rune pays a rune-of-an-origin cost; an exact rune is spent first', () => {
 		const waterCost: CostRequirement[] = [
@@ -382,8 +370,6 @@ describe('Traveling Trader — "In the Awakening Phase, you may discard 1 Rune t
 		expect(matchRewardCost(waterCost, [mats[0]], [], { runesWild: true }).ok).toBe(true);
 		expect(matchRewardCost(waterCost, mats, [], { runesWild: true }).consumedArrayIndexes).toEqual([1]);
 		expect(autoPickCostSlots(waterCost, mats, { runesWild: true })).toEqual([1]);
-		const relicOnly = [relicTool(1, 'relic-x', 'Some Relic')];
-		expect(matchRewardCost(waterCost, relicOnly, [], { runesWild: true }).ok).toBe(false);
 	});
 });
 
@@ -448,7 +434,6 @@ describe('Fox Wanderer — "When you enter a location where you were not last ro
 		expect(player.attackDice).toHaveLength(0);
 	});
 });
-
 
 describe('Fire Assassin (Fire Assassin) — "Deal 5 more damage. After a combat in which you defeat an enemy, discard this spirit."', () => {
 	it('PvP: 5 more damage, with or without more initiative', () => {
@@ -521,188 +506,6 @@ describe('Relic Envoy — its old +3 initiative is gone (not in the text)', () =
 		const player = makePlayer({ spirits: [spirit(1, { 'Relic Envoy': 1 })] });
 		resetCombatFlags(player);
 		expect(player.initiative).toBe(0);
-	});
-});
-
-describe('Gained relics stay relics — a Firecracker / Flower / Diamond / Teapot gain is a relic tool', () => {
-	it('a gained Firecracker is held as a relic tool, not converted to a Fire Rune', () => {
-		const player = makePlayer();
-		addGainedRune(player, {
-			runeId: FIRECRACKER_ID,
-			name: 'Firecracker Relic',
-			originId: null,
-			classId: null,
-			special: true,
-			type: 'relic'
-		});
-		expect(player.mats).toHaveLength(1);
-		expect(player.mats[0]).toMatchObject({ id: FIRECRACKER_ID, type: 'relic', relicTool: true, hasRune: true });
-		expect(player.relics).toBe(1);
-	});
-});
-
-describe('Relic tools — "You may <effect>, then discard this." (no VP side)', () => {
-	// Current data (relics.json without a VP clause): the catalog carries relicToolVp 0.
-	const NO_VP = { guardians: [], spirits: [], mats: [], classes: [], dice: [], relicToolVp: 0 } as PlayCatalog;
-	const resolve = (player: PrivatePlayerState, state: PublicGameState, optionId: string, catalog: PlayCatalog = NO_VP) => {
-		const card = player.pendingDecisions.find((d) => d.kind === 'relicTool')!;
-		const ctx = buildEffectContext({ state, seat: 'Red', player, trigger: 'awakeningPhase', log: [], traitCount: 0, catalog });
-		DECISION_RESOLVERS.relicTool(ctx, optionId);
-	};
-
-	it('the Teapot cannot awaken a "Have 7 <Origin> Spirits" spirit without that board', () => {
-		const capstone = { id: 'cap', name: 'Forest Queen', cost: 9, classes: {}, origins: { 'Forest Region': 1 }, awaken: { kind: 'text', text: 'Have 7 Forest Spirits.' } };
-		const plain = { id: 'plain', name: 'Shorekeeper', cost: 7, classes: {}, origins: { 'Water Region': 1 }, awaken: { kind: 'text', text: 'Cultivate.' } };
-		const catalog = { ...NO_VP, spirits: [capstone, plain] } as unknown as PlayCatalog;
-		const board = (forest: number) => [
-			{ slotIndex: 1, id: 'cap', name: 'Forest Queen', cost: 9, classes: {}, origins: { 'Forest Region': 1 }, isFaceDown: true },
-			{ slotIndex: 2, id: 'plain', name: 'Shorekeeper', cost: 7, classes: {}, origins: { 'Water Region': 1 }, isFaceDown: true },
-			...Array.from({ length: forest }, (_, i) => ({ slotIndex: 3 + i, id: `f${i}`, name: `Forest ${i}`, cost: 3, classes: {}, origins: { 'Forest Region': 1 }, isFaceDown: false }))
-		];
-		const offered = (forest: number) => {
-			const player = makePlayer({ mats: [relicTool(1, CLEANSING_TEAPOT_ID, 'Cleansing Teapot')], relics: 1, spirits: board(forest) as never });
-			offerHeldRelicTools(makeState(player), player, [], catalog);
-			const card = player.pendingDecisions.find((d) => d.kind === 'relicTool')!;
-			return { ids: card.options.filter((o) => o.id.startsWith('awaken:')).map((o) => o.id.split(':').pop()), prompt: card.prompt };
-		};
-		expect(offered(4).ids).toEqual(['2']); // 5 Forest spirits with the capstone: not enough
-		expect(offered(5).ids).toEqual(['2']); // 6
-		expect(offered(6).ids).toEqual(['1', '2']); // 7 with the capstone itself
-		expect(offered(4).prompt).toContain('awakened origin spirits');
-	});
-
-	it('each held relic tool is offered once (keep / effect; no VP option)', () => {
-		const player = makePlayer({ mats: [relicTool(1, FLOWER_ID, 'Flower')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		offerHeldRelicTools(state, player, [], NO_VP); // a new round replaces the old card
-		const cards = player.pendingDecisions.filter((d) => d.kind === 'relicTool');
-		expect(cards).toHaveLength(1);
-		// The card header names the relic (it is not a class ability).
-		expect(cards[0].sourceLabel).toBe('Relic: Flower');
-		expect(cards[0].options.map((o) => o.id)).toEqual([
-			`keep:1:${FLOWER_ID}`,
-			`effect:1:${FLOWER_ID}`
-		]);
-	});
-
-	it('a vp answer gives no VP and keeps the relic', () => {
-		const player = makePlayer({ mats: [relicTool(1, DIAMOND_ID, 'Diamond')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		resolve(player, state, `vp:1:${DIAMOND_ID}`);
-		expect(player.victoryPoints).toBe(0);
-		expect(player.mats[0].hasRune).toBe(true);
-		expect(player.relics).toBe(1);
-	});
-
-	it('keep leaves the relic held', () => {
-		const player = makePlayer({ mats: [relicTool(1, DIAMOND_ID, 'Diamond')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		resolve(player, state, `keep:1:${DIAMOND_ID}`);
-		expect(player.mats[0].hasRune).toBe(true);
-	});
-
-	it('a stale card (the relic slot now holds something else) does nothing', () => {
-		const player = makePlayer({ mats: [relicTool(1, DIAMOND_ID, 'Diamond')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		player.mats[0] = relicTool(1, FLOWER_ID, 'Flower');
-		resolve(player, state, `vp:1:${DIAMOND_ID}`);
-		expect(player.victoryPoints).toBe(0);
-		expect(player.mats[0].hasRune).toBe(true);
-	});
-
-	it('Flower restores Barrier to full', () => {
-		const player = makePlayer({ barrier: 1, maxBarrier: 7, brokenBarrier: 6, mats: [relicTool(1, FLOWER_ID, 'Flower')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		resolve(player, state, `effect:1:${FLOWER_ID}`);
-		expect(player.barrier).toBe(7);
-		expect(player.brokenBarrier).toBe(0);
-		expect(player.mats[0].hasRune).toBe(false);
-	});
-
-	it('Diamond gives 1 Spirit Augment of your choice', () => {
-		const player = makePlayer({ mats: [relicTool(1, DIAMOND_ID, 'Diamond')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		resolve(player, state, `effect:1:${DIAMOND_ID}`);
-		expect(player.unplacedAugments).toHaveLength(1);
-	});
-
-	it('Firecracker: in your next combat you gain the initiative if you do not have it (one use)', () => {
-		const player = makePlayer({ mats: [relicTool(1, FIRECRACKER_ID, 'Firecracker')], relics: 1, monsterHand: [monster(5, 10), monster(5, 10)] });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		resolve(player, state, `effect:1:${FIRECRACKER_ID}`);
-		expect(player.strikeFirstCharges).toBe(1);
-		// The view shows the armed initiative at once, and a flag reset keeps it while armed.
-		expect(player.alwaysAttackFirst).toBe(true);
-		resetCombatFlags(player);
-		expect(player.alwaysAttackFirst).toBe(true);
-		const first = fightMonster(state, 'Red', undefined, 0)!;
-		expect(first.log).toContain('Firecracker: at least 1 initiative in this combat.');
-		expect(player.initiative).toBe(1);
-		expect(first.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
-		expect(player.strikeFirstCharges).toBe(0);
-		expect(player.alwaysAttackFirst).toBe(true); // what that combat did
-		const second = fightMonster(state, 'Red', undefined, 0)!;
-		expect(second.log.some((l) => l.includes('Firecracker'))).toBe(false);
-		expect(player.alwaysAttackFirst).toBe(false); // spent: the next combat has no such ability
-	});
-
-	it('Cleansing Teapot awakens a chosen face-down spirit (cost ignored) and fires awakening effects', () => {
-		const player = makePlayer({
-			barrier: 1,
-			maxBarrier: 6,
-			mats: [relicTool(1, CLEANSING_TEAPOT_ID, 'Cleansing Teapot')],
-			relics: 1,
-			spirits: [spirit(1, { 'Sun Chorus': 1 }), spirit(2, { 'Tide Huntress': 1 }, { faceDown: true, name: 'Tide Huntress' })]
-		});
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, [], NO_VP);
-		resolve(player, state, `awaken:1:${CLEANSING_TEAPOT_ID}:2`);
-		expect(player.spirits[1].isFaceDown).toBe(false);
-		expect(player.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(2); // Huntress on awaken
-		expect(player.maxBarrier).toBe(8); // Chorus: restore all Barrier, then 2 Max Barrier (intact)
-		expect(player.barrier).toBe(8);
-		expect(player.mats[0].hasRune).toBe(false);
-	});
-
-	it('the legacy relic → rune save migration leaves relic tools alone', () => {
-		const player = makePlayer({
-			mats: [
-				relicTool(1, FIRECRACKER_ID, 'Firecracker'),
-				{ slotIndex: 2, hasRune: true, id: FIRECRACKER_ID, name: 'Firecracker', type: 'relic' }
-			]
-		});
-		const state = makeState(player);
-		upgradeRelicRuneSlots(state);
-		expect(player.mats[0]).toMatchObject({ type: 'relic', id: FIRECRACKER_ID });
-		expect(player.mats[1]).toMatchObject({ type: 'rune', id: FIRE_RUNE }); // legacy slot converts
-	});
-
-	it('the Benefits step offers held relic tools', async () => {
-		const { enterBenefits } = await import('../phases');
-		const player = makePlayer({ mats: [relicTool(1, FLOWER_ID, 'Flower')], relics: 1 });
-		const state = makeState(player);
-		state.status = 'active';
-		enterBenefits(state);
-		expect(player.pendingDecisions.some((d) => d.kind === 'relicTool')).toBe(true);
-	});
-	it('a catalog without relicToolVp (saved before 2026-11-13) keeps the old 2 VP side, so old records replay', () => {
-		const player = makePlayer({ mats: [relicTool(1, DIAMOND_ID, 'Diamond')], relics: 1 });
-		const state = makeState(player);
-		offerHeldRelicTools(state, player, []);
-		const card = player.pendingDecisions.find((d) => d.kind === 'relicTool')!;
-		expect(card.options.map((o) => o.id)).toContain(`vp:1:${DIAMOND_ID}`);
-		expect(card.prompt).toBe('Diamond: You may gain 2 VP or gain 1 Spirit Augment of your choice, then discard this.');
-		const legacy = { guardians: [], spirits: [], mats: [], classes: [], dice: [] } as PlayCatalog;
-		resolve(player, state, `vp:1:${DIAMOND_ID}`, legacy);
-		expect(player.victoryPoints).toBe(2);
-		expect(player.mats[0].hasRune).toBe(false);
 	});
 });
 

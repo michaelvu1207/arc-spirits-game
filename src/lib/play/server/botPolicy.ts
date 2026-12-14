@@ -37,7 +37,7 @@ import {
 	nextMonsterCardCommand
 } from '../bots/monsterCardAutopilot';
 import { applyTrigger, awakenedClassCounts } from '../effects/apply';
-import { ORIGIN_REWARDS } from '../effects/relicTools';
+import { ORIGIN_REWARDS } from '../effects/originRewards';
 import {
 	ALL_DESTINATIONS,
 	SPIRIT_WORLD_ONLY,
@@ -561,8 +561,7 @@ function wantsInteraction(player: BotPlayer, profile: BotProfile, it: LocationIn
 			want ||= augmentWorth(player, profile, g.options, catalog) >= 0;
 		}
 		else if (g.type === 'rune') {
-			if (g.rune.type === 'relic') want ||= heldRelics < RELIC_TARGET; // buy awaken fuel
-			else want ||= true; // origin rune / augment — cheap build fuel
+			want ||= true; // origin rune / augment — cheap build fuel
 		}
 	}
 	return want;
@@ -2159,10 +2158,10 @@ export function planMediumPhaseActions(
 									(o) =>
 										!picks.includes(o.index) &&
 										o.effect.type === 'chooseRune' &&
-										o.effect.options.some((opt) => opt.type === 'relic')
+										o.effect.options.some((opt) => (opt.type as string) === 'relic')
 								);
 								if (relicOpt && relicOpt.effect.type === 'chooseRune') {
-									const ci = relicOpt.effect.options.findIndex((opt) => opt.type === 'relic');
+									const ci = relicOpt.effect.options.findIndex((opt) => (opt.type as string) === 'relic');
 									picks.push(relicOpt.index);
 									choices.push(ci >= 0 ? ci : 0);
 								}

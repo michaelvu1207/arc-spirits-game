@@ -111,7 +111,6 @@ function wildcardMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
 	// (Michael, 2026-11-28: "how come this person can't awaken the king?").
 	if (req.runeId === WILDCARD_MAT_IDS.anyRune)
 		return mat.kind === 'rune' && (mat.wildRune === true || mat.id === WILDCARD_MAT_IDS.anyRune || baseRuneIdForSlot(mat) !== null);
-	if (req.runeId === WILDCARD_MAT_IDS.anyRelic) return mat.kind === 'relic';
 	return false;
 }
 

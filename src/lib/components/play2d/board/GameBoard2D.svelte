@@ -970,7 +970,7 @@
 		}
 	}
 
-	// Held runes/relics over the carry limit must be discarded before cleanup can end.
+	// Held runes over the carry limit must be discarded before cleanup can end.
 	const runeOverflow = $derived(
 		(myPlayer?.mats ?? []).filter((r) => r.hasRune).length > RUNE_CARRY_LIMIT
 	);
@@ -1222,7 +1222,7 @@
 		<!-- ── The three columns: trait list · stage · players (BoardFrame lays them out). ── -->
 		<BoardFrame bind:this={frame} bind:stageCell={stageCellEl} bind:sidePage>
 			{#snippet left()}
-				<!-- The trait list reflects the scouted player while scouting; the rune/relic
+				<!-- The trait list reflects the scouted player while scouting; the rune
 				     carry slots sit as a row directly above it. -->
 				<SeatColumn
 					{room}

@@ -24,12 +24,16 @@ const VP3 = '54a61c34-6e05-44df-a4d1-115e004af31e'; // +3 VP
 const VP5 = '9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4'; // +5 VP
 const ABYSS_SUMMON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
 const AVATAR_BARRIER = '16daf8be-6ae0-4ace-b70c-cbb30e357664';
-const ANY_RELIC = '6a85e06a-52cc-483c-aa59-38395a377307';
 const ANY_RUNE = '36aab6c9-b98c-4e84-b097-e743f45dde82';
-const TEAPOT = 'c8ef5d48-2289-4fee-a34d-b041d3e8bea6';
-const FIRECRACKER = '895144a1-e0f6-4bdc-a4db-322423f1b922';
-const FLOWER = '75134075-3347-49de-a740-eb99d20b1f1a';
-const MAGNET = 'ca4df196-67fb-4507-973d-1dfac277953d';
+const WATER_RUNE = '4d34484d-4345-448d-b192-a425841ddbc4'; // a named origin rune (Water Rune)
+// Icons of the removed relics (relics left the game on 2026-12-14): they give nothing.
+const REMOVED_RELIC_ICONS = [
+	'6a85e06a-52cc-483c-aa59-38395a377307', // Any relic
+	'c8ef5d48-2289-4fee-a34d-b041d3e8bea6', // Cleansing Teapot
+	'895144a1-e0f6-4bdc-a4db-322423f1b922', // Firecracker
+	'75134075-3347-49de-a740-eb99d20b1f1a', // Flower
+	'ca4df196-67fb-4507-973d-1dfac277953d' // Diamond
+];
 
 // EXACTLY the distinct reward icons used by the live `monsters_v2` table — every
 // one MUST resolve, or some monster's reward would be silently dropped on kill.
@@ -39,7 +43,6 @@ const MONSTERS_V2_REWARD_ICONS = [
 	VP2,
 	VP3,
 	VP5,
-	ANY_RELIC,
 	ANY_RUNE
 ];
 
@@ -47,14 +50,11 @@ const MONSTERS_V2_REWARD_ICONS = [
 const ALL_LIVE_REWARD_ICONS = [
 	...MONSTERS_V2_REWARD_ICONS,
 	VP_RAW,
-	TEAPOT,
-	FIRECRACKER,
-	FLOWER,
-	MAGNET
+	WATER_RUNE
 ];
 
 // A monster whose reward track exercises VP, summon, a fixed rune and a choice.
-const REWARD_TRACK = [VP_RAW, VP3, ABYSS_SUMMON, TEAPOT];
+const REWARD_TRACK = [VP_RAW, VP3, ABYSS_SUMMON, WATER_RUNE];
 
 const CATALOG: PlayCatalog = {
 	guardians: [
@@ -164,19 +164,11 @@ describe('buildMonsterRewards / monsterGainFor (reward semantics)', () => {
 		expect(monsterGainFor(AVATAR_BARRIER)).toEqual({ type: 'gainMaxBarrier', amount: 1 });
 	});
 
-	test('a named relic token gives that relic (owner rule, 2026-11-12)', () => {
-		const gain = monsterGainFor(TEAPOT);
-		expect(gain?.type).toBe('rune');
-		if (gain?.type === 'rune') expect(gain.rune).toMatchObject({ name: 'Cleansing Teapot', type: 'relic' });
-	});
-
-	test('legacy relic rewards downgrade named relics while retaining Fairy Rune', () => {
-		const gain = monsterGainFor(ANY_RELIC);
-		expect(gain?.type).toBe('chooseRune');
-		if (gain?.type === 'chooseRune') {
-			expect(gain.options.length).toBeGreaterThan(1);
-			expect(gain.options.filter(o => o.type === 'rune').map(o => o.name).sort()).toEqual(['Fire Rune', 'Forest Rune', 'Mountain Rune', 'Water Rune']);
-			expect(gain.options.filter(o => o.type === 'relic')).toHaveLength(1);
+	test('the icons of the removed relics give nothing and are dropped from a card', () => {
+		for (const icon of REMOVED_RELIC_ICONS) {
+			expect(monsterGainFor(icon), icon).toBeNull();
+			expect(buildMonsterRewards([VP3, icon]).map((o) => o.index)).toEqual([0]);
+			expect(rewardClaimCount([VP3, icon])).toBe(1);
 		}
 	});
 
@@ -226,7 +218,7 @@ describe('monster-kill reward flow (engine)', () => {
 			const red = s.players.Red!;
 			expect(red.victoryPoints).toBe(4); // 1 VP + 3 VP
 			expect(red.pendingDraw?.sourceBag).toBe('Arcane Abyss Bag'); // the Abyss Summon
-			expect(red.mats.some((r) => r.name === 'Cleansing Teapot' && r.relicTool)).toBe(true); // the Teapot relic
+			expect(red.mats.some((r) => r.name === 'Water Rune' && r.type === 'rune')).toBe(true); // the Water Rune
 			expect(red.pendingReward).toBeNull();
 		}
 	});
@@ -261,13 +253,13 @@ describe('monster-kill reward flow (engine)', () => {
 		if (!pass.ok) expect(pass.error.code).toBe('draw_pending');
 	});
 
-	test('claiming a named relic puts the relic tool in a rune slot', () => {
+	test('claiming a named rune puts the rune in a rune slot', () => {
 		let s = killMonster();
 		const before = s.players.Red!.mats.filter((r) => r.hasRune).length;
-		s = apply(s, RED, { type: 'resolveMonsterReward', picks: [3] }); // Teapot
+		s = apply(s, RED, { type: 'resolveMonsterReward', picks: [3] }); // Water Rune
 		const after = s.players.Red!.mats.filter((r) => r.hasRune).length;
 		expect(after).toBe(before + 1);
-		expect(s.players.Red!.mats.some((r) => r.name === 'Cleansing Teapot' && r.relicTool)).toBe(true);
+		expect(s.players.Red!.mats.some((r) => r.name === 'Water Rune' && r.type === 'rune')).toBe(true);
 	});
 
 	test('a pending reward blocks ending the location phase until claimed', () => {
@@ -295,10 +287,10 @@ describe('monster-kill reward flow (engine)', () => {
 	});
 
 	test('a "choose a rune" pick grants the selected option', () => {
-		// A monster whose only reward is the Any-Relic choice.
+		// A monster whose only reward is the any-basic-rune choice.
 		const catalog: PlayCatalog = {
 			...CATALOG,
-			monsters: [{ ...CATALOG.monsters![0], rewardTrack: [ANY_RELIC], chooseAmount: 2 }]
+			monsters: [{ ...CATALOG.monsters![0], rewardTrack: [ANY_RUNE], chooseAmount: 2 }]
 		};
 		let s = createLobbyState({ roomCode: 'MONCHO', guardianNames: ['Red Guard', 'Blue Guard'] });
 		const run = (st: PublicGameState, a: GameActor, c: GameCommand) => {
@@ -324,7 +316,7 @@ describe('monster-kill reward flow (engine)', () => {
 		const second =
 			chooseOpt.effect.type === 'chooseRune' ? chooseOpt.effect.options[1].name : '';
 		s = run(s, RED, { type: 'resolveMonsterReward', picks: [chooseOpt.index], choices: [1] });
-		// The chosen option is granted wherever it belongs: a rune slot for relics/origin
+		// The chosen option is granted wherever it belongs: a rune slot for origin
 		// runes, or the augment pouch for a class rune (a spirit augment).
 		const grantedSecond =
 			s.players.Red!.mats.some((r) => r.name === second) ||
@@ -342,14 +334,11 @@ describe('monster-kill reward flow (engine)', () => {
 		expect(advanced.players.Red!.pendingReward).toBeNull();
 		expect(advanced.players.Red!.victoryPoints).toBe(4);
 		expect(advanced.players.Red!.pendingDraw).toBeNull();
-		expect(advanced.players.Red!.mats.some((r) => r.name === 'Cleansing Teapot' && r.relicTool)).toBe(true);
-		// The claimed Teapot is a relic tool, so its keep / 2 VP / effect card stops the chain
-		// at that step; the next forced advance goes on to the next round.
-		expect(advanced.phase).toBe('awakening');
-		expect(advanced.players.Red!.pendingDecisions.map((d) => d.kind)).toContain('relicTool');
-		const next = apply(advanced, RED, { type: 'forceAdvancePhase' });
-		expect(next.phase).toBe('navigation');
-		expect(next.round).toBe(round + 1);
+		expect(advanced.players.Red!.mats.some((r) => r.name === 'Water Rune' && r.type === 'rune')).toBe(true);
+		// No card is left open, so the forced advance runs on to the next round.
+		expect(advanced.players.Red!.pendingDecisions).toEqual([]);
+		expect(advanced.phase).toBe('navigation');
+		expect(advanced.round).toBe(round + 1);
 	});
 
 	test('the pending reward is owner-only in the spectator projection', () => {

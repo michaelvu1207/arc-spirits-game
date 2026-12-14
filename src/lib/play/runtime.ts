@@ -38,7 +38,6 @@ import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
-import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
@@ -562,18 +561,12 @@ function advanceDrawQueue(state: PublicGameState, player: PrivatePlayerState) {
 
 /** Add a reward-gained rune to the player's rune slots, carrying its identity. Exported for tests. */
 export function addGainedRune(player: PrivatePlayerState, rune: ResolvedRune, log?: string[]) {
-	// A gained Firecracker / Flower / Diamond / Cleansing Teapot is a relic TOOL (November 2026
-	// relics.json: "You may <effect>, then discard this."; no VP since 2026-11-13), not a base rune.
-	if (RELIC_TOOLS[rune.runeId]) {
-		grantRelicTool(player, rune.runeId, []);
-		return;
-	}
 	// "Any Spirit Augment" (ANY_AUGMENT_RUNE): a generic augment; its owner picks the type at placement.
 	if (rune.runeId === GENERIC_AUGMENT_RUNE_ID) {
 		gainSpiritAugments(player, [{ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' }], log);
 		return;
 	}
-	// Other relic ids (the "Any relic" wildcard) still resolve to a base rune.
+	// An id of one of the removed relics resolves to a base rune (old data only).
 	const runeId = RELIC_TO_RUNE[rune.runeId];
 	const base = runeId ? BASE_RUNES[runeId] : undefined;
 	if (base) rune = { runeId, name: base.name, originId: base.originId, classId: null, special: false, type: 'rune' };
@@ -2690,12 +2683,6 @@ function reduceCommand(
 			// — so there is no hard gate here. Augment placement / ability decisions are
 			// surfaced in-stage but never block (consistent with prior behavior); the Cleanup
 			// step still gates rune overflow + corruption.
-			// An unanswered relic card resolves as "keep" (the relic stays; it is offered again
-			// next round), so it is never carried open across Cleanup. "Done" is not blocked.
-			const keptLog: string[] = [];
-			if (keepUnansweredRelicTools(active.player, keptLog) > 0) {
-				active.player.lastAction = { key: 'awaken', label: 'Relic kept', log: keptLog };
-			}
 			active.player.phaseReady = true;
 			tryAdvanceFromAwakening(state, catalog);
 			return success(state);
@@ -3160,12 +3147,6 @@ function reduceCommand(
 				case 'rune': {
 					const r = catalog.mats.find((x) => x.id === grant.runeId);
 					if (!r) return failure('rune_missing', 'That rune is not in the catalog.');
-					// A named relic (Firecracker / Flower / Diamond / Cleansing Teapot) is a relic tool;
-					// without the flag, upgradeRelicRuneSlots would turn it into a base rune.
-					if (RELIC_TOOLS[r.id]) {
-						grantRelicTool(player, r.id, log);
-						break;
-					}
 					const slot = (player.mats.at(-1)?.slotIndex ?? 0) + 1;
 					player.mats.push({
 						slotIndex: slot,

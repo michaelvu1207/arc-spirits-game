@@ -76,7 +76,7 @@
 			tips: [
 				`Victory Points decide the winner: the first player to ${winPoints} points wins.`,
 				'Max Barrier absorbs combat damage before corruption lowers your status.',
-				'Runes and relics awaken face-down spirits and are capped during Cleanup.'
+				'Runes awaken face-down spirits and are capped during Cleanup.'
 			]
 		},
 		traits: {
@@ -220,7 +220,7 @@
 			summary:
 				'A monster kill gives every reward on its card at once; the fight screen shows what you gained.',
 			tips: [
-				'Some rewards grant direct VP, runes, relics, Max Barrier or dice.',
+				'Some rewards grant direct VP, runes, Max Barrier or dice.',
 				'Some rewards branch into another summon draw.',
 				'A rune reward asks which rune you take: tap it.',
 				'The permanent monster gives one reward of its card: tap the one you want.'
@@ -232,7 +232,7 @@
 			summary:
 				'The result view summarizes what the last action changed before returning to the action grid.',
 			tips: [
-				'Resource changes can include runes, relics, Max Barrier, dice and VP.',
+				'Resource changes can include runes, Max Barrier, dice and VP.',
 				'Class effects may add extra grants after the base action resolves.',
 				'Continue returns to the current phase once the result is reviewed.'
 			]
@@ -260,11 +260,10 @@
 		awakening: {
 			title: 'Awakening Guide',
 			eyebrow: 'Flip spirits',
-			summary: 'Awakening spends runes and relics to turn face-down spirits face-up.',
+			summary: 'Awakening spends runes to turn face-down spirits face-up.',
 			tips: [
 				'Awakened spirits activate their class traits.',
-				'Each face-down spirit lists the rune cost it needs.',
-				'Relics satisfy special rune requirements when a cost calls for them.'
+				'Each face-down spirit lists the rune cost it needs.'
 			]
 		},
 		cleanup: {
@@ -272,7 +271,7 @@
 			eyebrow: 'Round end',
 			summary: 'Cleanup prepares your board and carried resources for the next navigation phase.',
 			tips: [
-				'Rune and relic carry is limited between rounds.',
+				'Rune carry is limited between rounds.',
 				'Pending corruption or augment placement can block cleanup until resolved.',
 				'Committing cleanup readies your seat for the next round.'
 			]
@@ -280,7 +279,7 @@
 		runeCleanup: {
 			title: 'Rune Cleanup',
 			eyebrow: 'Carry limit',
-			summary: 'You are holding more runes or relics than the carry limit allows.',
+			summary: 'You are holding more runes than the carry limit allows.',
 			tips: [
 				'Keep up to four rune-bearing materials between rounds.',
 				'Discard extras before committing Cleanup.',
@@ -373,7 +372,7 @@
 	}
 
 	// ── Resources & rewards (real art, sourced by icon_pool id) ──────────────────
-	// Entries may carry one icon, two (a shared category like Runes & Relics), or a
+	// Entries may carry one icon, two (a shared category like Runes), or a
 	// glyph fallback where no art exists (Spirit Augment is a counter, not an icon).
 	const resources = $derived(
 		[
@@ -394,8 +393,8 @@
 			},
 			{
 				ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82', '6a85e06a-52cc-483c-aa59-38395a377307'],
-				label: 'Runes & Relics',
-				desc: `Tokens you spend to awaken your face-down spirits — each spirit lists a rune cost you pay from the runes you hold. Cultivating with 3 or more spirits of one origin gives 1 rune of that origin; with 5 or more you take that rune or the origin's relic instead (the relic one time). You keep up to 4 runes between rounds; relics are rarer special runes used by specific awaken costs.`
+				label: 'Runes',
+				desc: `Tokens you spend to awaken your face-down spirits — each spirit lists a rune cost you pay from the runes you hold. Cultivating with 3 or more spirits of one origin gives 1 rune of that origin. You keep up to 4 runes between rounds.`
 			},
 			{
 				ids: [] as string[],
@@ -447,7 +446,7 @@
 			{
 				id: '60e40dd5-c3cc-4f26-9aa3-2043b4106ade',
 				label: 'Cultivate',
-				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). With 5 or more, take that rune or the origin's relic instead (the relic one time; Sun and Moon have no relic). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
+				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
 			},
 			{
 				id: REST_ICON,

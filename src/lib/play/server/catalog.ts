@@ -3,8 +3,8 @@ import { currentClassCounts, currentClassName } from '../classNames';
 import { regionCatalog } from '../regionRules';
 import { fetchAssetsData, supabaseAssets, type AssetsData } from '$lib/supabase';
 import { normalizeMonsterPools } from '../monsterPools';
-import { LEGACY_RELIC_TOOL_VP, relicToolVpFromAbilities } from '../effects/relicTools';
 import { normalizeAwaken, type AwakenRuneInfo } from '../awakenConditions';
+import { REMOVED_ANY_RELIC_ID } from '../baseRunes';
 import type { PlayCatalog, PlayCatalogClass, PlayCatalogRune } from '../types';
 
 // The local game (scripts/local-game) sets ARC_PLAY_CATALOG_TTL_MS low, so a data edit
@@ -78,7 +78,9 @@ export function buildPlayCatalog(assets: AssetsData): PlayCatalog {
 				origins: countRolesByName(spirit.traits?.origin_ids ?? [], originNames),
 				awaken: normalizeAwaken(spirit.awaken_condition, runesById)
 			})),
+		// Relics left the game on 2026-12-14: items without an origin are not served.
 		mats: [...assets.mats]
+			.filter((mat) => matKind(mat) !== 'relic' && mat.id !== REMOVED_ANY_RELIC_ID)
 			.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
 			.map((mat) => ({
 				id: mat.id,
@@ -183,18 +185,6 @@ export async function loadPlayCatalog(): Promise<PlayCatalog> {
 	} catch {
 		/* no monster_pools table: unlimited pools */
 	}
-	// Relic tool VP from the relics table's ability text (the local game serves relics.json).
-	// A live game never replays an old record, so no table / no text ⇒ today's rule: 0 VP
-	// (Michael 2026-11-13). The field is written only when it is not the legacy 2.
-	let relicVp = 0;
-	try {
-		const { data, error } = await supabaseAssets.from('relics').select('id, ability');
-		relicVp = (error ? null : relicToolVpFromAbilities(data ?? [])) ?? 0;
-	} catch {
-		/* no relics table */
-	}
-	if (relicVp !== LEGACY_RELIC_TOOL_VP) catalog.relicToolVp = relicVp;
-
 	cachedCatalog = catalog;
 	cachedAt = now;
 	return catalog;

@@ -1,4 +1,3 @@
-import { isRelic } from '../../locationInteractions';
 import { ELEMENTALIST_UPGRADES } from '../../rules';
 import type { PrivatePlayerState } from '../../types';
 import { runAction } from '../actions';
@@ -9,18 +8,11 @@ import type { ClassAbility } from './types';
 //
 // Upgrades come from Cultivate only (Michael, 2026-11-22: "move elementalists to on cultivate
 // instead of on rest so it doesn't conflict with fighters"): 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5
-// Elementalists, the lowest die first. A lone Elementalist does nothing. The step at 5 needs no
-// relic (Michael, 2026-12-03: "rework the elementalist 5 to not need the relic" / "just gain 5
-// upgrade"); until then five Elementalists without a relic upgraded 4 times.
-
-/** Whether the player holds a relic (any relic; a used relic tool is gone). */
-export function holdsRelic(player: Pick<PrivatePlayerState, 'mats'>): boolean {
-	return (player.mats ?? []).some((m) => m.hasRune && isRelic(m));
-}
+// Elementalists, the lowest die first. A lone Elementalist does nothing.
 
 /**
  * The upgrades one Cultivate gives a player with `count` Elementalists: 1 / 2 / 3 / 5 at
- * 2 / 3 / 4 / 5, with or without a relic (`_player` is kept for the callers; it is not read).
+ * 2 / 3 / 4 / 5 (`_player` is kept for the callers; it is not read).
  */
 export function elementalistRestUpgrades(
 	catalog: unknown,

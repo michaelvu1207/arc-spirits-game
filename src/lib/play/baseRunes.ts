@@ -30,6 +30,9 @@ export const BASE_RUNES: Record<string, { name: string; originId: string }> = {
 		originId: '03c098a9-ff2e-46a7-8405-09aa8ece70b3'
 	}
 };
+/** The id of the removed "Any Relic" wildcard item (relics left the game on 2026-12-14). */
+export const REMOVED_ANY_RELIC_ID = '19d72567-4ac8-4214-a21f-596bc88de8f7';
+/** Ids of the removed relics → the basic rune that old data (saved games, old costs) gets instead. */
 export const RELIC_TO_RUNE: Record<string, string> = {
 	'8a0d54ca-aeab-405c-9e5c-1c1425d1aa86': '480cd5f7-adea-481d-8ea9-aad776599d7b',
 	'690a7e3b-5737-4494-bb8a-b58bee13f473': '34b2a963-f8c6-4fc0-8272-ddc50b0036a8',
@@ -118,13 +121,12 @@ export function baseRuneIdForSlot(
 	return Object.entries(BASE_RUNES).find(([, rune]) => rune.name === aliases[name])?.[0] ?? null;
 }
 
-/** Convert named legacy relic inventory one-for-one; Fairy Rune and Crown stay untouched. */
+/** Old saves: every held named relic (relic tools included, since relics left the game on
+ *  2026-12-14) becomes the basic rune of its origin, one for one. */
 export function upgradeRelicRuneSlots(state: PublicGameState): void {
 	for (const player of Object.values(state.players ?? {})) {
 		if (!player) continue;
 		for (const slot of player.mats ?? []) {
-			// Relic tools (November 2026) are real relics again; only legacy slots convert.
-			if (slot.relicTool) continue;
 			const names: Record<string, string> = {
 				Firecracker: '480cd5f7-adea-481d-8ea9-aad776599d7b',
 				Flower: '34b2a963-f8c6-4fc0-8272-ddc50b0036a8',
@@ -142,6 +144,7 @@ export function upgradeRelicRuneSlots(state: PublicGameState): void {
 				special: false
 			});
 			delete slot.classId;
+			delete (slot as { relicTool?: boolean }).relicTool;
 		}
 	}
 }

@@ -912,7 +912,7 @@ it('accepts an unchanged trade after JSONB reorders persisted object keys', () =
 	expect(s.players.Blue!.mats.find((m) => m.hasRune)?.id).toBe(RUNES[0].runeId);
 });
 
-it('accepts older Origin Runes and held wild runes for an Any basic rune trade, but rejects Any Relic', () => {
+it('accepts older Origin Runes and held wild runes for an Any basic rune trade, but rejects the marker of the removed Any Relic cost', () => {
 	// The Forest Power trade is gone (2026-12-05); the Water Region augment trade (row 1) has the
 	// same "Any basic rune" cost.
 	const atWater = () => {

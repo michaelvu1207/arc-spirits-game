@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * The seat column on the left of the board: the Powers the player holds, their rune and
-	 * relic slots as a row, and under it the list of traits. While another player's board is
+	 * slots as a row, and under it the list of traits. While another player's board is
 	 * being looked at, `player` is that player, so the column describes the board on the stage.
 	 *
 	 * The three sit together in the vertical middle; when they outgrow the column only the
@@ -50,13 +50,13 @@
 		max-height: 100%;
 		overflow: hidden;
 	}
-	/* Rune/relic carry slots as a row directly above the trait list. */
+	/* Rune carry slots as a row directly above the trait list. */
 	.rune-row {
 		flex: 0 0 auto;
 		pointer-events: auto;
 	}
 	/* Trait list sizes to its content (so the group can centre), but this host is
-	   the scroll boundary for the list. The rune/relic row above it never moves. */
+	   the scroll boundary for the list. The rune row above it never moves. */
 	.trait-host {
 		flex: 1 1 auto;
 		min-height: 0;

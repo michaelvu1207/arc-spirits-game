@@ -18,9 +18,9 @@ import { runAction } from './actions';
 import { runClassHandler } from './handlers';
 import { recordCultivateAwakenProgress } from './awakenHandlers';
 import { augmentContributions } from '../augments';
-import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from './relicTools';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from './originRewards';
 import { restBarrier } from '../rules';
-import { gainOriginRunes, offerOriginCultivateChoice } from './originCultivate';
+import { gainOriginRunes } from './originCultivate';
 
 /** Class trait counts from AWAKENED spirits only (unawakened classes are inactive).
  *  Placed spirit augments also contribute their class — but only while their host
@@ -196,8 +196,8 @@ export function cultivateRuneMultiplier(
 }
 
 /**
- * Cultivate grants the origin rewards (3 spirits → 1 origin rune; 5 → the origin's rune or its
- * relic, the relic once). Its class payoff remains separate: the Cultivator trigger grants max
+ * Cultivate grants the origin rewards (3+ spirits of an origin → 1 rune of that origin). Its
+ * class payoff remains separate: the Cultivator trigger grants max
  * barrier on the 2/3/4/5 → +1/+2/+3/+5 ladder, while Elementalist, Master and other classes hook
  * into the same `onCultivate` event.
  *
@@ -223,8 +223,8 @@ export function applyCultivate(
 
 	// Intrinsic Cultivate yield — the origin rewards of origins.json `calling_card`
 	// (November 2026): for each land origin, 3+ spirits of that origin → 1 rune of the
-	// origin; 5+ spirits → the origin's rune or its relic tool (the player chooses; the relic
-	// one time per player). Spirits count once each, awakened or face-down (origin is always
+	// origin (5+ spirits give the same; the relic of 5+ was removed with all relics on
+	// 2026-12-14). Spirits count once each, awakened or face-down (origin is always
 	// active). Rune Traveler's per-turn `doubleRunes` doubles the rune; so does Mystic (3) (the
 	// two do not stack).
 	const bySpirit = spiritsByOrigin(player.spirits);
@@ -232,12 +232,9 @@ export function applyCultivate(
 	for (const [origin, reward] of Object.entries(ORIGIN_REWARDS)) {
 		const spirits = bySpirit[origin] ?? 0;
 		if (spirits < reward.runeAt) continue;
-		const relicOpen =
-			spirits >= reward.relicAt && !(player.originRelicsGained ?? []).includes(origin);
-		if (relicOpen) offerOriginCultivateChoice(state, player, origin, runeMult, log);
-		else gainOriginRunes(player, origin, runeMult, log);
+		gainOriginRunes(player, origin, runeMult, log);
 	}
-	// Sun and Moon: 3+ spirits → 1 rune of the origin (doubled like the others); no relic.
+	// Sun and Moon: 3+ spirits → 1 rune of the origin (doubled like the others).
 	for (const [origin, reward] of Object.entries(RUNE_ONLY_ORIGINS)) {
 		if ((bySpirit[origin] ?? 0) >= reward.runeAt) gainOriginRunes(player, origin, runeMult, log);
 	}

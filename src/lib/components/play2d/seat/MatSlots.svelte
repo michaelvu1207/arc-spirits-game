@@ -13,7 +13,7 @@
 
 	let { player, assets, orientation = 'column' }: Props = $props();
 
-	// Only runes/relics actually carried (spent slots are dropped from the view).
+	// Only runes actually carried (spent slots are dropped from the view).
 	const held = $derived(
 		[...(player?.mats ?? [])].filter((r) => r.hasRune).sort((a, b) => a.slotIndex - b.slotIndex)
 	);

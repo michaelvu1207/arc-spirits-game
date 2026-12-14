@@ -7,7 +7,7 @@ import type { ClassAbility, ClassHandler } from './types';
  * incoming damage by 1 and increase your damage by 1.")
  *
  * It replaces the whole earlier ability (a relic of your choice on awakening; 3 less damage for every
- * unique relic held): no relic is gained and relics no longer matter.
+ * unique relic held); relics left the game on 2026-12-14.
  *
  * Sun spirits are counted as Shorekeeper counts Water spirits: awake spirits of the Sun origin, Solar
  * Guardian herself included. The reduction is added when damage is taken (`onTakeDamage`), the damage in

@@ -83,7 +83,7 @@ const ACTION_ABOUT: Record<string, string> = {
 	abyssSummon:
 		'Draw 4 spirits from the Arcane Abyss, then summon up to 2. They arrive face-down; awaken them later to switch their traits on. It uses your battle action for the round.',
 	cultivate:
-		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. With 5 or more, take that rune or the origin's relic instead (the relic one time). Then your Cultivate class abilities trigger.",
+		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. Then your Cultivate class abilities trigger.",
 	rest: `${REST_TEXT}, never above your Max Barrier. Then your Rest class abilities trigger.`,
 	monsterFight:
 		'Fight one monster card from your hand right here: the same fight as at the Arcane Abyss. It uses your battle action for the round.'
@@ -100,9 +100,7 @@ function nameOf(m: RewardIconMeaning | null, id: string, iconPool: Map<string, I
 		case 'originRune':
 			return BASE_RUNES[m.runeId]?.name ?? `${m.runeName} Rune`;
 		case 'specialRune':
-			return m.classId ? `${m.runeName} Augment` : `${m.runeName} Relic`;
-		case 'wildcardRelic':
-			return 'Any Relic';
+			return `${m.runeName} Augment`;
 		case 'anyRune':
 			return 'Any Basic Rune';
 		case 'attackDice':
@@ -133,11 +131,7 @@ function aboutOf(m: RewardIconMeaning | null, side: 'gain' | 'cost'): string {
 				? 'A basic rune: it pays awakening costs and trades. Sun and Moon runes come only from a Cultivate.'
 				: 'A basic rune: it pays awakening costs and trades.';
 		case 'specialRune':
-			return m.classId
-				? `A Spirit Augment: place it on one of your spirits to give it the ${m.runeName} class trait while that spirit is awakened.`
-				: 'A relic: a rarer rune that some awakening costs ask for. Any relic pays an "Any Relic" cost.';
-		case 'wildcardRelic':
-			return side === 'cost' ? 'Pay with any one relic you hold. Runes and augments do not count.' : 'Choose any one relic.';
+			return `A Spirit Augment: place it on one of your spirits to give it the ${m.runeName} class trait while that spirit is awakened.`;
 		case 'anyRune':
 			return side === 'cost'
 				? `Pay with any basic rune you hold (${orList(allBasicRuneNames())}).`
@@ -193,14 +187,13 @@ function costPhrase(tokens: RewardIconToken[], iconPool: Map<string, IconPoolEnt
 		const id = idsOf(token)[0];
 		if (!id) continue;
 		const m = meaningFor(id);
-		// Wildcards read as "any basic rune" / "any relic"; everything else by its name.
-		const name =
-			m?.kind === 'anyRune' ? 'basic rune' : m?.kind === 'wildcardRelic' ? 'relic' : nameOf(m, id, iconPool);
+		// The wildcard reads as "any basic rune"; everything else by its name.
+		const name = m?.kind === 'anyRune' ? 'basic rune' : nameOf(m, id, iconPool);
 		counts.set(name, (counts.get(name) ?? 0) + 1);
 	}
 	return andList(
 		[...counts].map(([name, n]) => {
-			const wild = name === 'basic rune' || name === 'relic';
+			const wild = name === 'basic rune';
 			if (wild) return n === 1 ? `any 1 ${name}` : `any ${n} ${name}s`;
 			return `${n} ${name}${n === 1 || name.endsWith('s') ? '' : 's'}`;
 		})

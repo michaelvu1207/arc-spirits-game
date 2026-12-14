@@ -33,12 +33,10 @@ import { getPowerAutoCommand } from './navigationPowerProgress';
 import { buildEffectContext } from './effects/context';
 import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effects/awaken';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
-import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
-import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
 import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
 import { TRADER_KIND } from './effects/classes/trader';
@@ -388,8 +386,6 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
 		recordTravelingTraderProgress(player);
 		expireLocationPhaseDecisions(state, seat, awakeningLog, catalog);
 		applyTrigger(state, seat, 'awakeningPhase', awakeningLog, { catalog });
-		// Relic tools: once per round, offer each held relic (keep / VP when the catalog's relic VP > 0 / its effect).
-		offerHeldRelicTools(state, player, awakeningLog, catalog);
 		// Surface the awakening-phase grants (Cursed Spirit rewards, Abyss Harbinger,
 		// Dawn Sovereign VP, …) so the player sees what they earned this round.
 		if (awakeningLog.length > 0) {
@@ -531,7 +527,6 @@ export function enterCleanup(state: PublicGameState, catalog?: PlayCatalog): voi
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
 		if (!player) continue;
-		keepUnansweredRelicTools(player, []);
 		// Trader: an unanswered card discards nothing and is not carried into the next round.
 		if ((player.pendingDecisions ?? []).some((d) => d.kind === TRADER_KIND))
 			player.pendingDecisions = player.pendingDecisions.filter((d) => d.kind !== TRADER_KIND);
@@ -540,7 +535,7 @@ export function enterCleanup(state: PublicGameState, catalog?: PlayCatalog): voi
 		// default reward now.
 		const open = (player.pendingDecisions ?? []).filter(
 			(d) =>
-				(d.kind === ORIGIN_CULTIVATE_KIND || d.kind === MASTER_CULTIVATE_KIND || d.kind === QUEEN_UNAWAKEN_KIND) &&
+				(d.kind === MASTER_CULTIVATE_KIND || d.kind === QUEEN_UNAWAKEN_KIND) &&
 				d.expiryOptionId
 		);
 		if (open.length === 0) continue;

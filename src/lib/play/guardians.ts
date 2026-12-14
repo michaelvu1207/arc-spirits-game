@@ -124,7 +124,7 @@ export function applyGuardianStart(_state: PublicGameState, player: PrivatePlaye
 	}
 }
 
-/** The runes a player holds (no relics, no class runes, no augments). */
+/** The runes a player holds (no class runes, no augments). */
 function heldRunes(player: PrivatePlayerState) {
 	return (player.mats ?? []).filter(
 		(r) =>

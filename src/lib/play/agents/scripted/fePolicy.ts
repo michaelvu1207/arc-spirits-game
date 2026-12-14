@@ -17,8 +17,8 @@ import { awakenedClassCounts } from '../../effects/apply';
 import { DICE_TIER_FACES } from '../../combat';
 import { elementalistRestUpgrades } from '../../effects/classes/elementalist';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from '../../effects/registry';
-import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/relicTools';
-import { isRelic, meaningFor } from '../../locationInteractions';
+import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/originRewards';
+import { meaningFor } from '../../locationInteractions';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
 import { difficulty3DamageReduction, MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
@@ -78,18 +78,8 @@ export interface FeParams {
 	hitCost: number;
 	/** Multiplier on the value of keeping a held power for later. */
 	powerKeep: number;
-	/** Rules where a relic raises the Elementalist Rest step (`elementalist5NeedsRelic`): points per
-	 *  extra upgrade per Rest that holding a relic gives, at full use (scaled down by the upgrade room
-	 *  left and by how far the Elementalist count is from the step). */
-	relic: number;
-	/** Weight on summoning toward 5 spirits of one origin (a Cultivate then takes its relic) while
-	 *  no relic is held. 0: no chase. */
-	originChase: number;
 	/** Multiplier on the value of Cultivator traits (Max Barrier on Cultivate). */
 	cultivator: number;
-	/** Use a held relic tool that the Elementalist step needs only when its effect is worth this
-	 *  multiple of the relic's value. */
-	relicUse: number;
 	/** Multiplier on the dice value of a Train while Fighter is below 5 (a Train pays more once the
 	 *  build is done; below 1 builds first). The name is kept from when the dice came on Rest. */
 	restBuilding: number;
@@ -123,10 +113,7 @@ export const DEFAULT_FE_PARAMS: FeParams = {
 	hold: 1,
 	hitCost: 0.1,
 	powerKeep: 0.6,
-	relic: 2,
-	originChase: 1,
 	cultivator: 1,
-	relicUse: 3,
 	restBuilding: 1,
 	lookahead: 1,
 	summonCultivator: 1,
@@ -160,8 +147,6 @@ export interface Situation {
 	cultivator: number;
 	tiers: DiceTier[];
 	runes: number;
-	/** Relics held (any relic, as the engine's `holdsRelic` counts them). */
-	relics: number;
 	faces: Record<DiceTier, number[]>;
 	mean: Record<DiceTier, number>;
 }
@@ -192,7 +177,6 @@ export function situationOf(
 		cultivator: counts.Cultivator ?? 0,
 		tiers: (me.attackDice ?? []).map((d: AttackDie) => d.tier),
 		runes: basicRuneCount(me),
-		relics: (me.mats ?? []).filter((m) => m?.hasRune && isRelic(m)).length,
 		faces,
 		mean
 	};
@@ -246,71 +230,25 @@ export function cultivateMaxBarrier(
 	return classAmount(catalog, 'Cultivator', 'onCultivate', cultivator, 'gainMaxBarrier');
 }
 
-/** The Cultivator count whose Cultivate offers a relic of choice (engine: cultivator.ts, 5). */
-const CULTIVATOR_RELIC_AT = 5;
-
-const RELIC_MATS = [{ hasRune: true, type: 'relic' as const, slotIndex: 0 }];
-const NO_MATS: never[] = [];
-
 export type UpgradeAction = 'rest' | 'cultivate' | 'summon' | 'kill';
 
 /**
  * Dice upgrades Elementalist gives for one action at `count` Elementalists, as the engine gives
- * them: on Cultivate only (1 / 2 / 3 / 5 at 2 / 3 / 4 / 5; 5 needs a relic, else as 4).
- * `relic`: whether the player holds a relic at that time.
+ * them: on Cultivate only (1 / 2 / 3 / 5 at 2 / 3 / 4 / 5).
  */
 export function elementalistUpgrades(
 	catalog: PlayCatalog,
 	action: UpgradeAction,
 	count: number,
-	relic: boolean,
 	kill?: { difficulty?: number; permanent?: boolean }
 ): number {
 	if (action !== 'cultivate') return 0;
-	return elementalistRestUpgrades(catalog, count, {
-		mats: relic ? RELIC_MATS : NO_MATS
-	} as never);
-}
-
-/** Extra upgrades per upgrading action (Rest or Cultivate, as the rules say) a held relic gives at
- *  `count` Elementalists (0 unless the rules gate a step on a relic). */
-export function relicRestGain(catalog: PlayCatalog, count: number): number {
-	const action = 'cultivate';
-	return (
-		elementalistUpgrades(catalog, action, count, true) -
-		elementalistUpgrades(catalog, action, count, false)
-	);
+	return elementalistRestUpgrades(catalog, count);
 }
 
 /** Summed tier level of dice (Basic 0, Enchanted 1, Exalted 2). */
 function upgradeLevel(tiers: DiceTier[]): number {
 	return tiers.reduce((n, t) => n + (t === 'enchanted' ? 1 : t === 'exalted' ? 2 : 0), 0);
-}
-
-/**
- * What one relic held now is worth to the build: the extra Rest upgrades it unlocks, scaled by the
- * upgrade room still left on a full set of dice and by how close the Elementalist step is.
- * 0 when the rules give a relic no Rest value.
- */
-export function relicWorth(s: Situation): number {
-	const gain = relicRestGain(s.catalog, Math.max(TARGET, s.elementalist));
-	if (gain <= 0) return 0;
-	const room = 2 * MAX_DICE - upgradeLevel(s.tiers.filter((t) => t !== 'arcane'));
-	if (room <= 0) return 0;
-	const near =
-		s.elementalist >= TARGET
-			? 1
-			: s.elementalist >= TARGET - 1
-				? 0.8
-				: s.elementalist >= 2
-					? 0.5
-					: 0.3;
-	return s.params.relic * gain * Math.min(1, room / (2 * MAX_DICE)) * near;
-}
-
-/** Value lost if the player gives up one relic now (only the last relic counts). */
-function lastRelicLoss(s: Situation): number {
-	return s.relics <= 1 ? relicWorth(s) : 0;
 }
 
 // ───────────────────────────── build model ─────────────────────────────
@@ -413,7 +351,6 @@ function basicRuneCount(me: Me): number {
 	return (me.mats ?? []).filter(
 		(m) =>
 			m?.hasRune &&
-			!m.relicTool &&
 			!m.special &&
 			/rune/i.test(m.name ?? '') &&
 			!/augment/i.test(m.name ?? '')
@@ -455,8 +392,6 @@ function keepValue(s: Situation, slot: number): number {
 		);
 	else if (aug) v += 0.2;
 	else if (!sp.isFaceDown && classNeed(s) > 0) v += s.params.host * 0.5; // a free host
-	// Spirits of the origin the relic chase counts on.
-	v += originKeep(s, sp.origins);
 	return v + 0.01 * sp.cost;
 }
 
@@ -703,7 +638,7 @@ function tiersAfterTrain(s: Situation, tiers = s.tiers): DiceTier[] {
 	return diceAfter(
 		tiers,
 		trainDice(s.fighter, s.catalog),
-		elementalistUpgrades(s.catalog, 'rest', s.elementalist, s.relics > 0)
+		elementalistUpgrades(s.catalog, 'rest', s.elementalist)
 	);
 }
 
@@ -814,16 +749,9 @@ function summonValue(s: Situation, drawSize = 4): number {
 		if (free > 0 && augmentHosts(s.me) < classNeed(s)) v += s.params.host;
 	}
 	v += s.params.rune * 0.8; // the reward hex
-	const up = elementalistUpgrades(s.catalog, 'summon', s.elementalist, s.relics > 0);
+	const up = elementalistUpgrades(s.catalog, 'summon', s.elementalist);
 	if (up > 0) v += diceValueDelta(s, s.tiers, diceAfter(s.tiers, 0, up));
-	// The chance to add a spirit of the origin the relic chase counts on.
-	v += originChaseValue(s) * 0.5;
 	return v;
-}
-
-/** Whether the origin's Cultivate relic is still open to this player. */
-function originRelicOpen(s: Situation, origin: string): boolean {
-	return !!ORIGIN_REWARDS[origin] && !(s.me.originRelicsGained ?? []).includes(origin);
 }
 
 /** Spirits per origin (the engine's count: every spirit, awake or not). */
@@ -831,84 +759,18 @@ function originCounts(s: Situation): Record<string, number> {
 	return spiritsByOrigin(s.me.spirits ?? []);
 }
 
-/** The origin closest to its relic (open, most spirits) and its spirit count. */
-function chaseOrigin(s: Situation): { origin: string; count: number } | null {
-	let best: { origin: string; count: number } | null = null;
-	for (const [origin, n] of Object.entries(originCounts(s))) {
-		if (!originRelicOpen(s, origin)) continue;
-		if (!best || n > best.count) best = { origin, count: n };
-	}
-	return best;
-}
-
-/** Share of the relic's worth that one more spirit of `origin` (now `n` spirits) brings: most for
- *  the spirit that reaches the relic count. */
-function originStep(origin: string, n: number): number {
-	const at = ORIGIN_REWARDS[origin]?.relicAt;
-	if (!at || n >= at) return 0;
-	return [0.5, 0.3, 0.15][at - (n + 1)] ?? 0.05;
-}
-
-/** Value of the relic chase for one more spirit of the best open origin (0 while a relic is held). */
-function originChaseValue(s: Situation): number {
-	if (s.params.originChase <= 0 || s.relics > 0) return 0;
-	const c = chaseOrigin(s);
-	if (!c) return 0;
-	return s.params.originChase * relicWorth(s) * originStep(c.origin, c.count);
-}
-
-/** Value of a spirit (or its origins) for the relic chase. */
-function originGain(s: Situation, origins: Record<string, number> | undefined): number {
-	if (s.params.originChase <= 0 || s.relics > 0 || !origins) return 0;
-	const counts = originCounts(s);
-	const worth = relicWorth(s);
-	let v = 0;
-	for (const [o, n] of Object.entries(origins)) {
-		if (!(n > 0) || !originRelicOpen(s, o)) continue;
-		v = Math.max(v, s.params.originChase * worth * originStep(o, counts[o] ?? 0));
-	}
-	return v;
-}
-
-/** Value lost for the relic chase if a spirit of these origins leaves. */
-function originKeep(s: Situation, origins: Record<string, number> | undefined): number {
-	if (s.params.originChase <= 0 || s.relics > 0 || !origins) return 0;
-	const counts = originCounts(s);
-	const worth = relicWorth(s);
-	let v = 0;
-	for (const [o, n] of Object.entries(origins)) {
-		if (!(n > 0) || !originRelicOpen(s, o)) continue;
-		v = Math.max(
-			v,
-			s.params.originChase * worth * originStep(o, Math.max(0, (counts[o] ?? 1) - 1))
-		);
-	}
-	return v;
-}
-
 function cultivateValue(s: Situation): number {
 	let v = 0;
-	const up = elementalistUpgrades(s.catalog, 'cultivate', s.elementalist, s.relics > 0);
+	const up = elementalistUpgrades(s.catalog, 'cultivate', s.elementalist);
 	if (up > 0) v += diceValueDelta(s, s.tiers, diceAfter(s.tiers, 0, up)) * s.params.upgradeScale;
-	// Cultivator: Max Barrier (capped), and its relic of choice.
+	// Cultivator: Max Barrier (capped).
 	const mb = Math.min(cultivateMaxBarrier(s.cultivator, s.catalog), MB_CAP - s.me.maxBarrier);
 	if (mb > 0) v += maxBarrierValue(s, mb) + healValue(s, s.me.barrier, mb);
-	let relicTaken = false;
-	if (
-		s.cultivator >= CULTIVATOR_RELIC_AT &&
-		!(s.me.cultivatorRelicGained)
-	) {
-		v += Math.max(s.params.rune, s.relics > 0 ? 0 : relicWorth(s));
-		relicTaken = true;
-	}
-	// Origin rewards: 3+ spirits a rune; 5+ the rune or the relic (once per origin).
+	// Origin rewards: 3+ spirits of an origin give its rune.
 	for (const [origin, n] of Object.entries(originCounts(s))) {
 		const reward = ORIGIN_REWARDS[origin];
 		if (!reward || n < reward.runeAt) continue;
-		if (n >= reward.relicAt && originRelicOpen(s, origin) && !relicTaken && s.relics === 0) {
-			v += Math.max(s.params.rune, relicWorth(s));
-			relicTaken = true;
-		} else v += s.params.rune;
+		v += s.params.rune;
 	}
 	return v;
 }
@@ -1304,7 +1166,7 @@ function scoreAction(
 			const held = (s.me.mats ?? []).filter((m) => m?.hasRune).length;
 			if (held <= 4) return null;
 			const m = s.me.mats?.find((x) => x.slotIndex === c.slotIndex);
-			const keep = matKeepValue(m) + (m && isRelic(m) ? lastRelicLoss(s) : 0);
+			const keep = matKeepValue(m);
 			return { score: 10 - keep, why: `discard ${m?.name ?? 'item'}` };
 		}
 		default:
@@ -1342,23 +1204,15 @@ function currentFightSetup(s: Situation): FightSetup {
 		tiers: s.tiers,
 		barrier: s.me.barrier,
 		reduction: enabled && power === 'battle-guard' ? 4 : 0,
-		strikeFirst:
-			(s.me.strikeFirstCharges ?? 0) > 0 ||
-			(enabled && power === 'sudden-strike'),
+		strikeFirst: enabled && power === 'sudden-strike',
 		extraArcane: enabled && power === 'battle-fury' ? 2 : 0
 	};
 }
 
 function matKeepValue(
-	m: { name?: string; relicTool?: boolean; special?: boolean } | undefined
+	m: { name?: string; special?: boolean } | undefined
 ): number {
 	if (!m) return 0;
-	if (m.relicTool) {
-		if (/firecracker/i.test(m.name ?? '')) return 1.5;
-		if (/diamond/i.test(m.name ?? '')) return 1.4;
-		if (/flower/i.test(m.name ?? '')) return 0.8;
-		return 0.3;
-	}
 	if (m.special) return 0.2;
 	return 0.7;
 }
@@ -1457,20 +1311,14 @@ function scoreSummon(
 	if (!spirit || !isFeSpirit(spirit.classes)) {
 		// Another class: only into a free slot, as a host for augments the build still needs.
 		const free = MAX_SLOTS - (s.me.spirits?.length ?? 0);
-		const chase = spirit ? originGain(s, spirit.origins) : 0;
 		if (c.replaceSlotIndex === undefined && free > 0 && augmentHosts(s.me) < classNeed(s))
 			return {
-				score: s.params.host + chase,
+				score: s.params.host,
 				why: `summon ${draw.name ?? 'a spirit'} as an augment host`
 			};
-		if (chase > 0) {
-			const v =
-				chase - (c.replaceSlotIndex !== undefined ? keepValue(s, c.replaceSlotIndex) + 0.1 : 0);
-			if (v > 0) return { score: v, why: `summon ${draw.name ?? 'a spirit'} for its origin relic` };
-		}
 		return { score: -0.2, why: 'not a build spirit' };
 	}
-	const gain = classGain(s, spirit.classes) + originGain(s, spirit.origins);
+	const gain = classGain(s, spirit.classes);
 	let v = gain + 0.3;
 	if (c.replaceSlotIndex !== undefined) v -= keepValue(s, c.replaceSlotIndex) + 0.1;
 	if (gain <= 0) v = c.replaceSlotIndex !== undefined ? -1 : 0.1;
@@ -1502,41 +1350,6 @@ function scoreDecision(
 	const opt = card?.options.find((o) => o.id === c.optionId);
 	const text = `${card?.prompt ?? ''} ${opt?.label ?? ''} ${label}`;
 	const id = c.optionId;
-	// Relic tools: keep / points / effect. Using one discards it: while the Elementalist step needs a
-	// relic, the last one is kept unless its effect is worth more than the upgrades it gives.
-	const loss = lastRelicLoss(s) * s.params.relicUse;
-	if (/^vp:/.test(id)) {
-		const vp = Number(/(\d+)\s*VP/i.exec(opt?.label ?? '')?.[1] ?? 0);
-		return { score: 1 + vp - loss, why: `relic for ${vp} points` };
-	}
-	if (/^effect:/.test(id) || /^awaken:/.test(id)) {
-		let v = 0.2;
-		if (/flower/i.test(text)) v = s.me.barrier < s.me.maxBarrier ? 2 : 0;
-		else if (/diamond/i.test(text)) v = nextAugmentClass(s) && augmentHosts(s.me) > 0 ? 2 : 0;
-		else if (/firecracker/i.test(text)) v = 2;
-		return {
-			score: 1 + v - loss,
-			why: `use the relic (${v.toFixed(2)} against ${loss.toFixed(2)})`
-		};
-	}
-	if (/^keep:/.test(id)) return { score: 1, why: 'keep relic' };
-	// Cultivate at 5+ spirits of an origin: the origin's relic or its rune(s).
-	if (card?.kind === 'originCultivate') {
-		if (/^relic\|/.test(id)) {
-			const v = s.relics > 0 ? 0.3 : Math.max(0.3, relicWorth(s));
-			return { score: 1 + v, why: `take the origin relic (${v.toFixed(2)})` };
-		}
-		const n = Number(id.split('|')[2] ?? 1) || 1;
-		return { score: 1 + n * s.params.rune, why: `take ${n} rune(s)` };
-	}
-	// A relic of choice (Cultivator (5), Cleric): one that is not a tool cannot be used up by mistake;
-	// when no Rest step needs a relic, the Firecracker (strike first) is the most useful tool.
-	if (card?.kind === 'cultivatorRelic' || /choose any relic/i.test(card?.prompt ?? '')) {
-		const name = opt?.label ?? '';
-		const gate = relicWorth(s) > 0;
-		const v = gate ? (/fairy/i.test(name) ? 2 : 1) : /firecracker/i.test(name) ? 2 : 1;
-		return { score: 1 + v, why: `choose ${name}` };
-	}
 	// Augment class choices (Fighter (5) "1 of any spirit augment" and similar).
 	const want = nextAugmentClass(s);
 	if (want && new RegExp(`\\b${want}\\b`, 'i').test(opt?.label ?? ''))

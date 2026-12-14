@@ -151,11 +151,4 @@ describe('monster initiative', () => {
 		expect([...seen].sort()).toEqual([1, 2]);
 	});
 
-	it('an armed Firecracker makes 0 into 1, never into 2', () => {
-		for (const seed of SEEDS) {
-			const { result } = fight(seed, {}, {}, { strikeFirstCharges: 1 } as never);
-			expect(result.initiative).toBe(1);
-			expect(result.attackedFirst).toBe(false);
-		}
-	});
 });

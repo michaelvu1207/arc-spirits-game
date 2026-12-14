@@ -133,7 +133,7 @@
 		pointer-events: none;
 	}
 	/* Right HUD scrolls vertically over the live world (no panel chrome). The trait
-	   column does NOT scroll as a whole: its rune/relic row stays pinned and only the
+	   column does NOT scroll as a whole: its rune row stays pinned and only the
 	   TraitTracker beneath it owns vertical scrolling. */
 	.players-col {
 		min-height: 0;

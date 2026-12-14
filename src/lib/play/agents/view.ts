@@ -10,7 +10,7 @@ import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
-import { spiritsByOrigin } from '../effects/relicTools';
+import { spiritsByOrigin } from '../effects/originRewards';
 import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 import { attackAverage, attackAverageText, expectedAttack } from '../combat';
 import {
@@ -74,7 +74,7 @@ function awakenRequirement(spiritId: string, catalog: PlayCatalog): string {
 function heldItems(player: SeatPlayer): string[] {
 	return (player.mats ?? [])
 		.filter((m) => m.hasRune)
-		.map((m) => `${m.name ?? 'rune'}${m.type === 'relic' ? ' (relic)' : ''}`);
+		.map((m) => `${m.name ?? 'rune'}`);
 }
 
 function ownSection(
@@ -103,10 +103,6 @@ function ownSection(
 			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} % each).`
 			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} %).`
 	);
-	if ((me.strikeFirstCharges ?? 0) > 0)
-		lines.push(
-			'  Firecracker armed: in your next combat you gain the initiative if your side does not have it.'
-		);
 	if ((me.sentinelDiscardIds?.length ?? 0) > 0)
 		lines.push(
 			`  Raged Berserker: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
@@ -127,11 +123,11 @@ function ownSection(
 			Object.entries(origins)
 				.map(([o, n]) => `${o} ${n}`)
 				.join(', ') || 'none'
-		}; origin relics already gained: ${(me.originRelicsGained ?? []).join(', ') || 'none'}${me.cultivatorRelicGained ? '; Cultivator (5) relic already gained (once per game)' : ''}`
+		}`
 	);
 	const items = heldItems(me);
 	lines.push(
-		`  Runes and relics held (${items.length}, carry limit ${RUNE_CARRY_LIMIT} at Cleanup): ${items.join(', ') || 'none'}`
+		`  Runes held (${items.length}, carry limit ${RUNE_CARRY_LIMIT} at Cleanup): ${items.join(', ') || 'none'}`
 	);
 	const powers = (me.powerInventory ?? []).map((id) => navigationPowerById(id)?.name ?? id);
 	lines.push(
@@ -219,7 +215,7 @@ function otherSection(seat: SeatColor, player: SeatPlayer, view: SpectatorProjec
 		.map((s) => `${listedName(s.name)}${s.isFaceDown ? ' (face-down)' : ''}`);
 	const lines = [
 		`${seat} (guardian ${player.selectedGuardian}): VP ${player.victoryPoints}; Barrier ${player.barrier}/${player.maxBarrier}; Status ${statusLine(player.statusLevel)}; dice ${diceLine(player)}; ${where}`,
-		`    spirits: ${spirits.join(', ') || 'none'}; active classes: ${classCountsLine(player)}; runes/relics: ${heldItems(player).length}`
+		`    spirits: ${spirits.join(', ') || 'none'}; active classes: ${classCountsLine(player)}; runes: ${heldItems(player).length}`
 	];
 	return lines;
 }
