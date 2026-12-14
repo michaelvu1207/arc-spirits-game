@@ -12,7 +12,7 @@ import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/originRewards';
 import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
-import { attackAverage, attackAverageText, expectedAttack } from '../combat';
+import { attackAverage, attackAverageText, expectedAttack, hasInitiativeReroll } from '../combat';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
@@ -98,10 +98,15 @@ function ownSection(
 	lines.push(`  ${attackLine(me, catalog)}`);
 	const hits = initiativeHits(me.statusLevel ?? 0);
 	const dice = 1 + Math.max(0, me.extraInitiativeDice ?? 0);
+	// Mystic (2): a die that does not show the status is rolled again, once.
+	const reroll = hasInitiativeReroll(me as never);
+	const miss = 1 - hits / INITIATIVE_DIE_SIDES;
+	const chance = Math.round(100 * (reroll ? 1 - miss * miss : 1 - miss));
+	const rerollNote = reroll ? ', with the Mystic (2) reroll' : '';
 	lines.push(
 		dice > 1
-			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} % each).`
-			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} %).`
+			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} % each${rerollNote}).`
+			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} %${rerollNote}).`
 	);
 	if ((me.sentinelDiscardIds?.length ?? 0) > 0)
 		lines.push(

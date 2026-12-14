@@ -47,9 +47,9 @@
 
 	// ── Numbers and sentences of the rules (rules.ts) ───────────────
 	const winPoints = VP_TO_WIN;
-	/** Sides of the 12-sided initiative die that hit at Pure / Tainted / Corrupt / Fallen. */
+	/** Sides of the 12-sided initiative die that show Pure / Tainted / Corrupt / Fallen. */
 	const dieHits = [0, 1, 2, 3].map((level) => initiativeHits(level));
-	const dieText = `one ${INITIATIVE_DIE_SIDES}-sided initiative die: ${dieHits.join(' / ')} of its sides hit at Pure / Tainted / Corrupt / Fallen`;
+	const dieText = `one ${INITIATIVE_DIE_SIDES}-sided initiative die: ${dieHits.join(' / ')} of its sides show Pure / Tainted / Corrupt / Fallen; a die that shows your status is 1 initiative`;
 	/** Barrier a Rest restores at Pure / Tainted / Corrupt / Fallen. */
 	const restByLevel = [0, 1, 2, 3].map((level) => restBarrier(level));
 	const restText = restByLevel.every((n) => n === restByLevel[0])
@@ -572,8 +572,8 @@
 					Barrier corrupts you — your status drops one level, your Barrier refills, and you discard
 					spirits of your choice: {sacrificeText}. Your spirit board stays at {MAX_SPIRITS} slots,
 					so you may refill it afterwards.
-						A lower status also makes your initiative die hit more often ({dieHits.join(' / ')} of
-						{INITIATIVE_DIE_SIDES} sides at Pure / Tainted / Corrupt / Fallen).
+						Your initiative die shows your status less often the further you fall ({dieHits.join(' / ')} of
+						{INITIATIVE_DIE_SIDES} sides show Pure / Tainted / Corrupt / Fallen).
 				</p>
 				<div class="status-list">
 					{#each statusLevels as s (s.name)}

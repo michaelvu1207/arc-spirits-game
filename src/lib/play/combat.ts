@@ -78,24 +78,12 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 }
 
 /**
- * A player who attacks at the same time as an enemy that would attack first: Mystic (count ≥2) in
- * fights with monsters only (Michael, 2026-11-21: against players a corrupted Mystic holder does not
- * attack, like anyone else). Since Mystic (2) also has at least 1 initiative against a monster, this
- * only repeats what the initiative already gives. (Sharpshooter had this until 2026-11-29.)
+ * Mystic (2): "You may reroll your initiative dice once in combat" (Michael, 2026-12-14; it replaces
+ * "at least 1 initiative against a monster"). Every combat, against monsters and players. A die that
+ * shows the player's status is never rolled again and a die that does not is always rolled again, once:
+ * that is the best use of the reroll in every case, since more initiative never hurts. So it needs no card.
  */
-function hasSimultaneousAttack(
-	player: PrivatePlayerState,
-	against: 'monster' | 'player' = 'monster'
-): boolean {
-	const c = awakenedClassCounts(player);
-	const mystic = (c['Mystic'] ?? 0) >= 2 && against !== 'player';
-	return mystic;
-}
-
-/** Mystic (2): "In combat with a monster, gain the initiative." The player ALWAYS has the
- *  initiative against a monster, so no initiative die is rolled for that fight (Michael,
- *  2026-11-28: "mystic 2 should always grant initiative against monster"). */
-export function hasMysticInitiative(player: PrivatePlayerState): boolean {
+export function hasInitiativeReroll(player: PrivatePlayerState): boolean {
 	return (awakenedClassCounts(player)['Mystic'] ?? 0) >= 2;
 }
 
@@ -105,13 +93,15 @@ export function initiativeDiceOf(player: Pick<PrivatePlayerState, 'extraInitiati
 }
 
 /**
- * Roll this player's initiative dice and return how many of them hit. Every player has ONE die
- * (Michael, 2026-11-26); a Paladin's owner has more (Michael, 2026-11-28: "paladin should gain 1
- * initiative dice permanently when awakened"). A die has 12 sides; how many of them give the
- * initiative depends on the status at the start of the combat (`initiativeHits`: Pure 8, Tainted 6,
- * Corrupt 4, Fallen 2). A roll of that number or less hits, and each die that hits is 1 initiative.
- * The sides rolled stay on the player for the records. `who` starts the log line ("You roll" /
- * "Red rolls"); the line of the first die keeps its wording, a further die says "another".
+ * Roll this player's initiative dice and return how many of them show the player's status. Every
+ * player has ONE die (Michael, 2026-11-26); a Paladin's owner has more (Michael, 2026-11-28: "paladin
+ * should gain 1 initiative dice permanently when awakened"). A die has 12 sides; how many of them show
+ * a status depends on the status at the start of the combat (`initiativeHits`: Pure 8, Tainted 6,
+ * Corrupt 4, Fallen 2: the sides 1 to that number). Each die that shows it is 1 initiative. With
+ * Mystic (2) every die that does not show it is rolled again, once ({@link hasInitiativeReroll}).
+ * The sides rolled stay on the player for the records (a die rolled again: its second side). `who`
+ * starts the log line ("You roll" / "Red rolls"); the line of the first die keeps its wording, a
+ * further die says "another".
  */
 export function rollInitiativeDice(
 	state: PublicGameState,
@@ -123,22 +113,29 @@ export function rollInitiativeDice(
 	const needs = initiativeHits(player.statusLevel ?? 0);
 	const status = STATUS_LADDER[Math.min(3, Math.max(0, player.statusLevel ?? 0))];
 	const rolls: number[] = [];
-	let hit = 0;
+	const line = (verb: string, die: number, roll: number) =>
+		`${verb} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} is on sides 1 to ${needs} of ${INITIATIVE_DIE_SIDES}) — ${roll <= needs ? `shows ${status}, 1 initiative` : `does not show ${status}`}.`;
 	for (let die = 0; die < initiativeDiceOf(player); die += 1) {
 		const roll = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
 		rolls.push(roll);
-		const hits = roll <= needs;
-		if (hits) hit += 1;
-		log.push(
-			`${who} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} needs ${needs} or less of ${INITIATIVE_DIE_SIDES}) — ${hits ? 'hit, 1 initiative' : 'miss'}.`
-		);
+		log.push(line(who, die, roll));
+	}
+	if (hasInitiativeReroll(player) && rolls.some((roll) => roll > needs)) {
+		log.push('Mystic (2): the initiative dice that do not show the status are rolled again, once.');
+		// "You roll" → "You reroll", "Red rolls" → "Red rerolls".
+		const again = who.replace(/ roll(s?)$/, ' reroll$1');
+		for (let die = 0; die < rolls.length; die += 1) {
+			if (rolls[die] <= needs) continue;
+			rolls[die] = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
+			log.push(line(again, die, rolls[die]));
+		}
 	}
 	player.initiativeRoll = rolls[0];
 	player.initiativeRolls = rolls;
-	return hit;
+	return rolls.filter((roll) => roll <= needs).length;
 }
 
-/** One player's initiative dice: true when at least one of them hit. See {@link rollInitiativeDice}. */
+/** One player's initiative dice: true when at least one of them shows the player's status. See {@link rollInitiativeDice}. */
 export function rollInitiativeDie(
 	state: PublicGameState,
 	player: PrivatePlayerState,
@@ -664,7 +661,7 @@ export function resolveEncounterCombat(
 					);
 				}
 			}
-			const attacksSimultaneously = player.stunImmune || hasSimultaneousAttack(player, 'player');
+			const attacksSimultaneously = !!player.stunImmune;
 			if (!canStun) {
 				if (corrupted) log.push(`${seat} is corrupted; its attack at the same time still lands.`);
 			} else if ((corrupted || player.barrier === 0) && !attacksSimultaneously) {
@@ -833,24 +830,11 @@ export function fightMonster(
 	let initiative: number;
 	/** "Gain 1 initiative" (Feral): added to what the dice give. */
 	const moreInitiative = player.combatInitiativeBonus ?? 0;
-	if (hasMysticInitiative(player) && initiativeDiceOf(player) === 1 && moreInitiative === 0) {
-		// No die: with one die the result is 1 either way, and the log used to show a missed roll
-		// ("no initiative … attacks first") and then the player's attack landing (Michael, 2026-11-28:
-		// "i have 2 mystics, but it said i failed").
+	initiative = rollInitiativeDice(state, player, catalog, log, 'You roll') + moreInitiative;
+	if (moreInitiative > 0) log.push(`You gain ${moreInitiative} initiative from an ability: ${initiative} in all.`);
+	if (initiative === 0 && player.alwaysAttackFirst) {
 		initiative = 1;
-		delete player.initiativeRoll;
-		player.initiativeRolls = [];
-		log.push('Mystic (2): you have 1 initiative against a monster. No initiative die is rolled.');
-	} else {
-		initiative = rollInitiativeDice(state, player, catalog, log, 'You roll') + moreInitiative;
-		if (moreInitiative > 0) log.push(`You gain ${moreInitiative} initiative from an ability: ${initiative} in all.`);
-		if (initiative === 0 && hasMysticInitiative(player)) {
-			initiative = 1;
-			log.push('Mystic (2): you have 1 initiative against a monster.');
-		} else if (initiative === 0 && player.alwaysAttackFirst) {
-			initiative = 1;
-			log.push('You have 1 initiative through an ability.');
-		}
+		log.push('You have 1 initiative through an ability.');
 	}
 	player.initiative = initiative;
 	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
@@ -908,7 +892,7 @@ export function fightMonster(
 		//    corrupted by a monster that attacked first cannot strike back; with the same initiative
 		//    the attacks are at the same time, so even a corrupting hit still lands
 		//    the player's damage (and can kill).
-		const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
+		const simultaneous = hasInitiative;
 		if (!corrupted || simultaneous) {
 			log.push(
 				corrupted

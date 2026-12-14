@@ -120,7 +120,7 @@ describe('the build in the report: Titan against a monster that deals 7', () => 
 		expect(player.barrier).toBe(9);
 		expect(player.statusLevel).toBe(2);
 		// The status name is in the initiative line; that line is not a corruption.
-		expect(result.log.some((line) => /Corrupt needs/.test(line))).toBe(true);
+		expect(result.log.some((line) => /Corrupt is on sides/.test(line))).toBe(true);
 		expect(result.log.some((line) => /^You were corrupted/.test(line))).toBe(false);
 	});
 });

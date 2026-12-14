@@ -126,19 +126,68 @@ describe('monster initiative', () => {
 		expect(other).toBeGreaterThan(50);
 	});
 
-	it('Mystic (2) with one die rolls nothing and has 1; with two dice it rolls and can attack first', () => {
-		for (const seed of SEEDS.slice(0, 40)) {
-			const { result, log } = fight(seed, { Mystic: 2 }, {});
-			expect(result.initiative).toBe(1);
-			expect(log).toContain('No initiative die is rolled');
+	it('Mystic (2): a die that does not show the status is rolled again, once; one that shows it is kept', () => {
+		// Michael, 2026-12-14: "mystic 2 should be you may reroll the initiative dice(s) once in combat".
+		// The player is Fallen: 2 of 12 sides show the status. One roll: 1/6. With the reroll: 11/36.
+		let plain = 0;
+		let mystic = 0;
+		let rerolled = 0;
+		for (const seed of SEEDS) {
+			plain += fight(seed, {}, {}).result.initiative;
+			const { result, log, player } = fight(seed, { Mystic: 2 }, {});
+			expect([0, 1]).toContain(result.initiative);
+			mystic += result.initiative;
+			// The die of the record is the last side rolled, and it decides.
+			expect(result.initiative).toBe(player.initiativeRolls![0] <= 2 ? 1 : 0);
+			const first = Number(/You roll the initiative die: (\d+) /.exec(log)![1]);
+			const again = /You reroll the initiative die: (\d+) /.exec(log);
+			if (first <= 2) {
+				// It showed the status: no reroll, and no second roll line.
+				expect(again).toBeNull();
+				expect(result.initiative).toBe(1);
+			} else {
+				rerolled += 1;
+				expect(log).toContain('Mystic (2): the initiative dice that do not show the status are rolled again, once.');
+				expect(Number(again![1])).toBe(player.initiativeRolls![0]);
+				// Once only: one reroll line for the one die.
+				expect(log.match(/You reroll /g)).toHaveLength(1);
+			}
 		}
+		expect(rerolled).toBeGreaterThan(250);
+		// 400 fights: about 67 with one roll, about 122 with the reroll.
+		expect(plain).toBeGreaterThan(40);
+		expect(plain).toBeLessThan(95);
+		expect(mystic).toBeGreaterThan(95);
+		expect(mystic).toBeLessThan(150);
+	});
+
+	it('Mystic (2) no longer gives 1 initiative by itself, and one Mystic rerolls nothing', () => {
+		let none = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, { Mystic: 2 }, { hp: 30 });
+			if (result.initiative === 0) {
+				none += 1;
+				// No initiative: the monster attacks first, and its corrupting hit stops the attack.
+				expect(log).toContain('has more initiative (1 against 0) — it attacks first');
+				expect(result.playerDamage).toBe(0);
+			}
+			expect(fight(seed, { Mystic: 1 }, {}).log).not.toContain('reroll');
+		}
+		expect(none).toBeGreaterThan(200);
+	});
+
+	it('Mystic (2) with two dice: each die that does not show the status is rolled again', () => {
 		const seen = new Set<number>();
 		for (const seed of SEEDS) {
-			const { result } = fight(seed, { Mystic: 2 }, {}, { extraInitiativeDice: 1 });
-			expect(result.initiative).toBeGreaterThanOrEqual(1);
+			const { result, log, player } = fight(seed, { Mystic: 2 }, {}, { extraInitiativeDice: 1, ...PURE });
+			const firstRolls = [...log.matchAll(/You roll (?:the|another) initiative die: (\d+) /g)].map((m) => Number(m[1]));
+			expect(firstRolls).toHaveLength(2);
+			const misses = firstRolls.filter((r) => r > 8).length;
+			expect((log.match(/You reroll /g) ?? []).length).toBe(misses);
+			expect(result.initiative).toBe(player.initiativeRolls!.filter((r) => r <= 8).length);
 			seen.add(result.initiative);
 		}
-		expect([...seen].sort()).toEqual([1, 2]);
+		expect([...seen].sort()).toEqual([0, 1, 2]);
 	});
 
 	it('Feral gains 1 initiative: 1 with a missed die (same time), 2 with a die that hits (attacks first)', () => {

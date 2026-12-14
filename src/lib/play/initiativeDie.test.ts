@@ -364,8 +364,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			const blue = combat.sides.find((s) => s.seat === 'Blue')!, red = combat.sides.find((s) => s.seat === 'Red')!;
 			expect(blue).toMatchObject({ initiative: good, initiativeRolls: b.initiativeRolls, initiativeDiceHit: good });
 			expect(red.initiativeRolls).toBeUndefined();
-			expect(log).toContain(`Blue rolls the initiative die: ${b.initiativeRolls![0]} (Pure needs ${initiativeHits(0)} or less of 12)`);
-			expect(log).toContain(`Blue rolls another initiative die: ${b.initiativeRolls![1]} (Pure needs ${initiativeHits(0)} or less of 12)`);
+			expect(log).toContain(`Blue rolls the initiative die: ${b.initiativeRolls![0]} (Pure is on sides 1 to ${initiativeHits(0)} of 12)`);
+			expect(log).toContain(`Blue rolls another initiative die: ${b.initiativeRolls![1]} (Pure is on sides 1 to ${initiativeHits(0)} of 12)`);
 			expect(first(log)).toBe(e > good ? 'evil' : good > e ? 'good' : 'same');
 			if (good > e) n.goodFirst += 1;
 			if (good === 2 && e === 1) expect(log).toContain('Good has more initiative (2 against 1) and attacks first.');
@@ -417,7 +417,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(classText('Elk Guardian')).toBe("In [Combat], if you have at least 1 initiative, halve incoming damage (round up).");
 		expect(classText('Feral Beast')).toBe('When a monster or an Evil player attacks you in [Combat], gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('two players on the same side who both hit have 2');
+		expect(brief).toContain('two players on the same side whose dice both show their status have 2');
 		expect(brief).toContain('The side with MORE initiative attacks first');
 		expect(brief).toContain('a side with 0 initiative then has 1');
 		expect(brief).not.toContain('has the initiative when any of its dice hits');

@@ -343,6 +343,6 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		expect(result.playerDamage).toBeGreaterThan(0);
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Mystic', 2)).toContain('with a monster');
+		expect(classText('Mystic', 2)).toContain('In [Combat], you may reroll your initiative dice once');
 	});
 });

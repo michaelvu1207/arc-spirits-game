@@ -1148,10 +1148,10 @@ function killProbabilityAfterTrigger(
 		// flat-damage spirits (Spirit Animals) — the very firepower the hp-rich rungs need. So only
 		// punch through when corruption is UNAVOIDABLE (incoming > maxBarrier, i.e. even a full barrier
 		// dies), the caller opts in (pursueCorruption), we have a simultaneous-attack class
-		// (Sharpshooter / Mystic ≥2) to still strike, and status ≤ 1 so we don't fall to Fallen.
+		// (Hero Ivern) to still strike, and status ≤ 1 so we don't fall to Fallen.
 		if (incoming < player.maxBarrier) return 0;
 		const c = awakenedClassCounts(player);
-		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1 || (c['Mystic'] ?? 0) >= 2;
+		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1;
 		if (allowCorruptKill && simultaneous && (player.statusLevel ?? 0) <= 1) {
 			return firepowerFromClone(sim, player, hpTarget, catalog, reduction);
 		}

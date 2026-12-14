@@ -528,7 +528,7 @@
     "position": 6,
     "icon_emoji": "🌀",
     "color": "#6b7280",
-    "description": "Reshapes spirit summons and unlocks doubled Cultivate runes, 1 initiative against monsters, and additional augment placement.",
+    "description": "Reshapes spirit summons and unlocks doubled Cultivate runes, an initiative reroll in combat, and additional augment placement.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:14.06095+00:00",
@@ -566,7 +566,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat] with a monster, you have at least 1 initiative. In addition to (1)."
+            "description": "In [Combat], you may reroll your initiative dice once. In addition to (1)."
           }
         ]
       }

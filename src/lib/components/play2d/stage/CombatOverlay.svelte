@@ -46,12 +46,25 @@
 		if (!myCombat) return [];
 		// The log has one line for each die ("Red rolls the initiative die: 4 … — gains the initiative.",
 		// "You roll another initiative die: …" for a Paladin's extra die): each die with its own result.
-		const fromLog: { key: string; seat: string; roll: number; mine: boolean; hit: boolean }[] = [];
+		// A die rolled again (Mystic (2): "You reroll the initiative die: …") replaces that seat's
+		// first die that did not show its status, so each die is drawn once, with its last side.
+		const fromLog: { key: string; seat: string; roll: number; mine: boolean; hit: boolean; again?: boolean }[] = [];
 		for (const line of myCombat.log ?? []) {
-			const m = /^(\w+) rolls? (?:the|another) initiative die: (\d+) .*— (gains the initiative|no initiative|hit, 1 initiative|miss)/.exec(line);
+			const m = /^(\w+) (rolls?|rerolls?) (?:the|another) initiative die: (\d+) .*— (gains the initiative|no initiative|hit, 1 initiative|miss|shows \w+, 1 initiative|does not show \w+)/.exec(line);
 			if (!m) continue;
 			const seat = m[1] === 'You' ? (mySeat as string) : m[1];
-			fromLog.push({ key: `${seat}-${fromLog.length}`, seat, roll: Number(m[2]), mine: seat === mySeat, hit: m[3] === 'gains the initiative' || m[3] === 'hit, 1 initiative' });
+			const hit = m[4] === 'gains the initiative' || m[4] === 'hit, 1 initiative' || m[4].startsWith('shows ');
+			const roll = Number(m[3]);
+			if (m[2].startsWith('reroll')) {
+				const first = fromLog.find((d) => d.seat === seat && !d.hit && !d.again);
+				if (first) {
+					first.roll = roll;
+					first.hit = hit;
+					first.again = true;
+					continue;
+				}
+			}
+			fromLog.push({ key: `${seat}-${fromLog.length}`, seat, roll, mine: seat === mySeat, hit });
 		}
 		if (fromLog.length > 0) return fromLog;
 		return myCombat.sides
@@ -60,18 +73,20 @@
 	});
 	const dieRule = $derived(dieRolls.length > 0);
 	/** In a monster fight: what an ability did about the initiative, in the words of the note under
-	 *  the title. Mystic (2) has the initiative with no die at all; Sharpshooter and "gain the
-	 *  initiative" abilities cover a die that missed. Null when only the die decided. */
+	 *  the title. Mystic (2) rolls again a die that did not show the status; Hero Ivern and "gain the
+	 *  initiative" abilities cover a die that did not. Null when only the die decided. */
 	const abilityNote = $derived.by(() => {
 		if (myCombat?.kind !== 'monster') return null;
 		const log = myCombat.log ?? [];
-		if (log.some((line) => /^Mystic \(2\): you have (the|1) initiative/.test(line)))
-			return 'Mystic (2): you have at least 1 initiative against a monster. You attack at the same time';
+		if (log.some((line) => /^Mystic \(2\): the initiative dice that do not show the status are rolled again/.test(line)))
+			return dieRolls.some((d) => d.mine && d.hit)
+				? 'Mystic (2): your initiative die was rolled again and now shows your status'
+				: 'Mystic (2): your initiative die was rolled again and still does not show your status';
 		if (dieRolls.some((d) => d.mine && d.hit)) return null;
 		if (log.some((line) => /^(Sharpshooter|Hero Ivern): you attack at the same time|(Sharpshooter|Hero Ivern) lets you attack at the same time/.test(line)))
-			return 'The die missed, but Hero Ivern lets you attack at the same time';
+			return 'The die does not show your status, but Hero Ivern lets you attack at the same time';
 		if (log.some((line) => /(gain the initiative|have 1 initiative) through an ability/.test(line)))
-			return 'The die missed, but an ability gives you 1 initiative: you attack at the same time';
+			return 'The die does not show your status, but an ability gives you 1 initiative: you attack at the same time';
 		return null;
 	});
 	const hadInitiative = $derived(
@@ -213,7 +228,7 @@
 			</div>
 		{/if}
 		{#if dieRule || abilityNote}
-			<!-- The initiative die of each player in the fight (none for Mystic (2) against a monster). -->
+			<!-- The initiative die of each player in the fight. -->
 			<div class="dice-row" data-testid="combat-initiative-dice">
 				{#each dieRolls as die (die.key)}
 					<span class="init-die" class:hit={die.hit} title="Initiative die (12 sides)">
