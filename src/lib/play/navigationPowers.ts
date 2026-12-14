@@ -301,7 +301,7 @@ export function isNavigationPowerRune(rune: {
 	originId?: string;
 	classId?: string;
 }): boolean {
-	if (!rune.hasRune || rune.classId || rune.type === 'relic' || rune.type === 'augment')
+	if (!rune.hasRune || rune.classId || rune.type === 'augment')
 		return false;
 	if (isWildRune(rune)) return true;
 	// The cost marker itself, and the marker of the removed "Any Relic" cost, are never held runes.

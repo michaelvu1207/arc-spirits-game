@@ -85,7 +85,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		combatDamageBonus: 0,
 		stunImmune: false,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		combatDamageMultiplier: 1,
 		attackRollAdvantage: false,
@@ -93,7 +92,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		skipTakeDamage: false,
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -118,11 +116,10 @@ function faceDownSpirit(id: string, name: string): PlaySpirit {
 /**
  * A held rune slot keyed by catalog rune id (matchMatCost prefers id matching).
  *
- * Kind matters for WILDCARD costs: "Any Rune" only accepts origin runes and
- * "Any Relic" only accepts relics. When a fixture pays a wildcard cost it
- * passes the wildcard's own id as `runeId`; we then stamp the matching FK column
- * so the held item classifies as the kind that wildcard accepts (origin runes
- * carry `originId`; everything else is relic-kind, which "Any Relic" accepts).
+ * Kind matters for WILDCARD costs: "Any Rune" only accepts origin runes. When a
+ * fixture pays a wildcard cost it passes the wildcard's own id as `runeId`; we then
+ * stamp the matching FK column so the held item classifies as the kind that wildcard
+ * accepts (origin runes carry `originId`).
  */
 function heldRune(slotIndex: number, runeId: string): MatSlotSnapshot {
  const id=canonicalAwakenRuneId(runeId);
@@ -195,7 +192,7 @@ const RUNE_COST_SPIRITS = ALL_SPIRITS.filter((s) => s.awaken_condition?.type ===
 const TEXT_SPIRITS = ALL_SPIRITS.filter((s) => s.awaken_condition?.type === 'text');
 const FREE_SPIRITS = ALL_SPIRITS.filter((s) => s.awaken_condition === null);
 
-/** Empty rune-info map → normalizeAwaken falls back to id-as-name + 'relic' kind.
+/** Empty rune-info map → normalizeAwaken falls back to id-as-name + 'rune' kind.
  *  matchMatCost matches held runes by their catalog `id` first, so this is enough
  *  to drive the rune_cost gate without a full rune catalog. */
 const EMPTY_RUNE_INFO: ReadonlyMap<string, AwakenRuneInfo> = new Map();

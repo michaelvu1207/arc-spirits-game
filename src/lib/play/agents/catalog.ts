@@ -104,8 +104,8 @@ export function loadLocalDesignCatalog(
 	const editions = readRows(dir, 'editions');
 
 	// mat_items: no local copy (see module comment). Same rename as the play-test proxy.
-	// Relics left the game on 2026-12-14: the frozen catalog's relic items are not served.
-	const mats = frozen.mats.filter((mat) => mat.kind !== 'relic' && mat.id !== REMOVED_ANY_RELIC_ID);
+	// The frozen catalog predates the removal of relics (2026-12-14): only its runes are served.
+	const mats = frozen.mats.filter((mat) => (mat.kind as string) === 'rune' && mat.id !== REMOVED_ANY_RELIC_ID);
 	// Basic runes the engine knows and the frozen catalog predates (the Sun Rune and the Moon Rune
 	// of 2026-11-28). The site's catalog has them from the package's mat_items, so they are added
 	// here too: without them this catalog had 12 mats against the site's 14 and the release hash

@@ -42,7 +42,6 @@ const avg = (f: number[]) => f.reduce((a, b) => a + b, 0) / f.length;
 const monster = (hp: number, damage: number, initiative: number) =>
 	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage, initiative, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as never;
 const tenBasic = () => dice(...Array<DiceTier>(10).fill('basic'));
-const relic = { slotIndex: 1, hasRune: true, id: 'firecracker', name: 'Firecracker', type: 'relic' } as never;
 const rune = { slotIndex: 1, hasRune: true, id: 'forest', name: 'Forest Rune', type: 'rune' } as never;
 
 /** The printed text of class `name` at `count` in the game data. */
@@ -206,7 +205,7 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 	});
 });
 
-describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5: with a relic, else 4)', () => {
+describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5', () => {
 	type Act = typeof applyCultivate;
 	/** Dice above Basic after one `act` (each upgrade lifts one Basic die to Enchanted while Basic dice remain). */
 	const after = (n: number, act: Act, mats: never[] = []) => {
@@ -215,19 +214,17 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		return p.attackDice.filter((d) => d.tier !== 'basic').length;
 	};
 	it('a Cultivate upgrades 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5 Elementalists, none at 1; a Rest upgrades nothing', () => {
-		expect([1, 2, 3, 4, 5, 6].map((n) => after(n, applyCultivate, [relic]))).toEqual([0, 1, 2, 3, 5, 5]);
-		expect([2, 3, 4, 5].map((n) => after(n, applyRest, [relic]))).toEqual([0, 0, 0, 0]);
+		expect([1, 2, 3, 4, 5, 6].map((n) => after(n, applyCultivate))).toEqual([0, 1, 2, 3, 5, 5]);
+		expect([2, 3, 4, 5].map((n) => after(n, applyRest))).toEqual([0, 0, 0, 0]);
 		expect(ELEMENTALIST_UPGRADES).toEqual([1, 2, 3, 5]);
 	});
-	it('the step at 5 needs no relic (Michael, 2026-12-03): 5 upgrades with a relic, with a rune, with nothing', () => {
+	it('the step at 5 needs no held item (Michael, 2026-12-03): 5 upgrades with a rune, and with nothing', () => {
 		expect(after(5, applyCultivate)).toBe(5);
 		expect(after(5, applyCultivate, [rune])).toBe(5);
-		expect(after(5, applyCultivate, [relic])).toBe(5);
-		expect(after(4, applyCultivate, [relic])).toBe(3);
 		expect(after(4, applyCultivate)).toBe(3);
 	});
 	it('a monster kill upgrades nothing', () => {
-		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })], mats: [relic] });
+		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })] });
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat: { dealt: 5, overkill: 0, killed: true, monsterDifficulty: 3 } });
 		expect(p.attackDice.every((d) => d.tier === 'basic')).toBe(true);
 	});
@@ -237,7 +234,7 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		// Two upgrades: the Basic die first, then one of the Enchanted dice.
 		expect(p.attackDice.map((d) => d.tier).sort()).toEqual(['enchanted', 'enchanted', 'exalted', 'exalted']);
 	});
-	it('ten Basic dice are ten Exalted dice after 4 Cultivates at 5 Elementalists without a relic', () => {
+	it('ten Basic dice are ten Exalted dice after 4 Cultivates at 5 Elementalists', () => {
 		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })] });
 		for (let i = 0; i < 3; i++) applyCultivate(makeState(p), 'Red', []);
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(false);

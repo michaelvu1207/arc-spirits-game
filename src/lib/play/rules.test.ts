@@ -1,8 +1,7 @@
 /**
- * The rule numbers of rules.ts, and rules of November 2026 that are now the one ruleset: Feral, Cultivator's
- * relic once per game, a summon that replaces a spirit on a full board, the capstone awaken numbers from the
+ * The rule numbers of rules.ts, and rules of November 2026 that are now the one ruleset: Feral, a summon that replaces a spirit on a full board, the capstone awaken numbers from the
  * data text, PvP paid per corrupted Good player, Fallen debt below 0 VP, Mystic (3) doubling the Cultivate runes,
- * the Cultivate rune or relic, Ram, and PvP at the Arcane Abyss. How each came about:
+ * Ram, and PvP at the Arcane Abyss. How each came about:
  * docs/rules-history-2026-11.md.
  *
  *   npx vitest run src/lib/play/rules.test.ts

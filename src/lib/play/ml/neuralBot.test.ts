@@ -41,9 +41,7 @@ import type { NeuralPolicy } from './net';
 const VP1 = '70792514-aa43-4526-a7a4-0f1e4ca55d71';
 const VP3 = '54a61c34-6e05-44df-a4d1-115e004af31e';
 const ABYSS_SUMMON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
-const TEAPOT = 'c8ef5d48-2289-4fee-a34d-b041d3e8bea6';
 const ANY_RUNE = '36aab6c9-b98c-4e84-b097-e743f45dde82';
-const ANY_RELIC = '6a85e06a-52cc-483c-aa59-38395a377307';
 const SPIRIT_WORLD_SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
 const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const TRAIN = 'bdded3f5-e405-4b68-b63a-9f5c2139beea';
@@ -427,9 +425,7 @@ describe('neural value action scoring', () => {
 				BARRIER,
 				FOREST_RUNE,
 				ANIMAL_AUGMENT,
-				TEAPOT,
-				ANY_RUNE,
-				ANY_RELIC
+				ANY_RUNE
 			],
 			chooseAmount: 2
 		};
@@ -462,26 +458,16 @@ describe('neural value action scoring', () => {
 			0,
 			0
 		]); // fixed Forest rune
-		expect(semantic({ type: 'resolveMonsterReward', picks: [8] }).slice(6, 9)).toEqual([
-			0,
-			0,
-			1 / 2
-		]);
-		expect(semantic({ type: 'resolveMonsterReward', picks: [8] }).slice(15, 20)).toEqual([
-			0,
-			1 / 2,
-			0,
-			0,
-			0
-		]); // fixed Teapot relic
 		const wildcard = semantic({
 			type: 'resolveMonsterReward',
-			picks: [9, 10],
-			choices: [1, 3]
+			picks: [8],
+			choices: [1]
 		});
-		expect(wildcard.slice(9, 11)).toEqual([1 / 2, 1 / 2]);
+		expect(wildcard.slice(9, 11)).toEqual([1 / 2, 0]); // slot 10 is unused
 		expect(wildcard.slice(11, 15)).toEqual([0, 1 / 2, 0, 0]); // Forest
-		expect(wildcard.slice(15, 20)).toEqual([0, 0, 0, 1 / 2, 0]); // Flower relic
+		// Slots 8 and 15..19 are unused (always 0): the layout of trained models is kept.
+		expect(wildcard[8]).toBe(0);
+		expect(wildcard.slice(15, 20)).toEqual([0, 0, 0, 0, 0]);
 
 		const nonReward = encodeAction(state, 'Red', { type: 'endLocationActions' }).slice(
 			MONSTER_REWARD_SEMANTIC_OFFSET
@@ -661,7 +647,7 @@ describe('neural value action scoring', () => {
 			0, // no material overflow
 			1, // four slots of carry headroom
 			0, // runes
-			0 // relics
+			0 // unused slot
 		]);
 
 		const late = structuredClone(early);
@@ -689,8 +675,8 @@ describe('neural value action scoring', () => {
 			...Array.from({ length: 2 }, (_, index) => ({
 				slotIndex: index + 4,
 				hasRune: true,
-				name: `Relic ${index}`,
-				type: 'relic' as const
+				name: `Augment ${index}`,
+				type: 'augment' as const
 			})),
 			{ slotIndex: 6, hasRune: false, name: 'Spent Rune', type: 'rune' as const }
 		];
@@ -707,7 +693,7 @@ describe('neural value action scoring', () => {
 		expect(tail[7]).toBeCloseTo(1 / 4);
 		expect(tail[8]).toBe(0);
 		expect(tail[9]).toBeCloseTo(3 / 8);
-		expect(tail[10]).toBeCloseTo(2 / 8);
+		expect(tail[10]).toBe(0); // unused slot
 
 		me.victoryPoints = 21;
 		expect(encodeObs(late, 'Red', CATALOG).slice(188, 193)).toEqual([

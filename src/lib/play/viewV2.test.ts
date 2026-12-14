@@ -358,21 +358,21 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 		const state = locationState([
 			mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
-			mat(3, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' })
+			mat(3, { id: 'some-augment', name: 'Some Augment', type: 'augment', classId: 'some-class' })
 		]);
 		const rows = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!;
 		expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
 		expect(rows[0].costSlots).toEqual([]);
 		expect(rows[0].affordable).toBe(true);
-		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the relic); no card held, so not now.
+		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the augment); no card held, so not now.
 		expect(rows[1].costSlots.map((c) => c.eligibleMatSlotIndexes)).toEqual([[0, 1], [0, 1]]);
 		expect(rows[1].affordable).toBe(false);
 	});
 
-	test('a region augment trade accepts Origin Runes instead of relics; its gain remains a choice group', () => {
+	test('a region augment trade accepts Origin Runes only; its gain remains a choice group', () => {
 		const state = locationState([
-			mat(1, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' }),
-			mat(2, { id: 'fairy', name: 'Fairy', type: 'relic' }),
+			mat(1, { id: 'aug-1', name: 'Augment 1', type: 'augment', classId: 'some-class' }),
+			mat(2, { id: 'aug-2', name: 'Augment 2', type: 'augment', classId: 'some-class' }),
 			mat(3, { id: CYBER_RUNE, originId: CYBER_ORIGIN, type: 'rune' })
 		]);
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
@@ -380,7 +380,7 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 		)!;
 		expect(row1.costSlots).toHaveLength(1);
 		expect(row1.costSlots[0].wildcard).toBe(true);
-		// Only the Origin Rune is eligible; relics cannot pay for this map trade.
+		// Only the Origin Rune is eligible; augments cannot pay for this map trade.
 		expect(row1.costSlots[0].eligibleMatSlotIndexes).toEqual([2]);
 		// The "or" augment gain surfaces as a choice group with no pre-selected default (S6).
 		expect(row1.choiceGroups).toHaveLength(1);

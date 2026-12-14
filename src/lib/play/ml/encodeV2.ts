@@ -4,7 +4,7 @@
  * Replaces the fixed-width summary in encode.ts (v1; currently 199 floats)
  * with per-entity token sets:
  * one global token, one token per seat, one per spirit on ANY board, one per market
- * slot, one per held rune/relic of the acting seat, and one monster token. Token
+ * slot, one per held rune of the acting seat, and one monster token. Token
  * counts are variable in-game, so every token family is emitted PADDED to a fixed
  * cap with an explicit 0/1 mask — dims are constant for a given catalog.
  *
@@ -104,7 +104,7 @@ export interface ObsV2Vocab {
 	classes: string[];
 	/** Sorted origin names appearing on any catalog spirit (8). */
 	origins: string[];
-	/** Sorted catalog mat (rune/relic) ids (12). */
+	/** Sorted catalog mat (rune) ids (12). */
 	runeIds: string[];
 	/** Sorted catalog spirit ids (53) — indexes the per-id bag-depletion counters. */
 	spiritIds: string[];
@@ -229,8 +229,8 @@ export function obsV2FieldNames(catalog: PlayCatalog): ObsV2FieldNames {
 			'spiritCount',
 			'faceDownCount',
 			'matRunes',
-			'matRelics',
-			'relicSpecials',
+			'unused1', // always 0 (layout of trained models kept)
+			'unused2', // always 0 (layout of trained models kept)
 			'augmentSpecials',
 			'attachedAugments',
 			'navLocked',
@@ -271,7 +271,7 @@ export function obsV2FieldNames(catalog: PlayCatalog): ObsV2FieldNames {
 		rune: [
 			'present',
 			'kind:rune',
-			'kind:relic',
+			'kind:unused', // always 0 (layout of trained models kept)
 			'kind:augment',
 			...vocab.runeIds.map((id) => `id:${id}`),
 			'special',
@@ -304,7 +304,7 @@ export interface EntityObsV2 {
 	spirits: number[][];
 	/** MARKET_CAP rows × market dim (all 6 slots always present; `filled` is a feature). */
 	market: number[][];
-	/** RUNES_CAP rows × rune dim — the ACTING seat's held runes/relics only. */
+	/** RUNES_CAP rows × rune dim — the ACTING seat's held runes only. */
 	runes: number[][];
 	monster: number[];
 	masks: {
@@ -347,13 +347,13 @@ function globalToken(state: PublicGameState, vocab: ObsV2Vocab, mon: MonsterStat
 	];
 }
 
-function matKind(mat: MatSlotSnapshot, catalog: PlayCatalog): 'rune' | 'relic' | 'augment' {
+function matKind(mat: MatSlotSnapshot, catalog: PlayCatalog): 'rune' | 'augment' {
 	if (mat.id) {
 		const entry = catalog.mats.find((m) => m.id === mat.id);
 		if (entry) return entry.kind;
 	}
 	const t = mat.type;
-	return t === 'relic' || t === 'augment' ? t : 'rune';
+	return t === 'augment' ? t : 'rune';
 }
 
 function seatToken(
@@ -395,10 +395,8 @@ function seatToken(
 
 	const heldMats = (p.mats ?? []).filter((m) => m.hasRune);
 	f.push(clamp01(heldMats.filter((m) => matKind(m, catalog) === 'rune').length / RUNE_CARRY_LIMIT));
-	f.push(
-		clamp01(heldMats.filter((m) => matKind(m, catalog) === 'relic').length / RUNE_CARRY_LIMIT)
-	);
-	f.push(clamp01((p.relics ?? 0) / 10));
+	f.push(0); // unused slot (always 0): kept so the feature layout of trained models stays the same
+	f.push(0); // unused slot (always 0): kept so the feature layout of trained models stays the same
 	f.push(clamp01((p.spiritAugments ?? 0) / 10));
 	f.push(clamp01((p.spiritAugmentAttachments?.length ?? 0) / MAX_SPIRITS));
 
@@ -518,7 +516,7 @@ function runeToken(mat: MatSlotSnapshot, catalog: PlayCatalog, vocab: ObsV2Vocab
 	const kind = matKind(mat, catalog);
 	f.push(1);
 	f.push(kind === 'rune' ? 1 : 0);
-	f.push(kind === 'relic' ? 1 : 0);
+	f.push(0); // unused slot (always 0): kept so the feature layout of trained models stays the same
 	f.push(kind === 'augment' ? 1 : 0);
 	const idx = mat.id ? vocab.runeIndex.get(mat.id) : undefined;
 	for (let i = 0; i < vocab.runeIds.length; i++) f.push(i === idx ? 1 : 0);

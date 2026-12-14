@@ -323,7 +323,7 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 		// Spent/discarded mats remain in their tableau slots until round compaction.
 		// Count only inventory the player can still spend this round.
 		f.push(clamp01((me.mats?.filter((mat) => mat.hasRune).length ?? 0) / POOL_NORM));
-		f.push(clamp01((me.relics ?? 0) / POOL_NORM));
+		f.push(0); // unused slot (always 0): kept so the feature layout of trained models stays the same
 		f.push(clamp01((me.spiritAugments ?? 0) / POOL_NORM));
 		f.push(clamp01((me.unplacedAugments?.length ?? 0) / POOL_NORM));
 		f.push(me.pendingDraw ? 1 : 0);
@@ -468,7 +468,7 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	f.push(clamp01(((me?.extraActions?.locationInteraction ?? 0) + (me?.extraActions?.[SPIRIT_WORLD_REPEAT] ?? 0)) / 3));
 	const heldMats = me?.mats?.filter((mat) => mat.hasRune) ?? [];
 	f.push(clamp01(heldMats.filter((mat) => mat.type === 'rune').length / 4));
-	f.push(clamp01(heldMats.filter((mat) => mat.type === 'relic').length / 4));
+	f.push(0); // unused slot (always 0): kept so the feature layout of trained models stays the same
 	f.push(clamp01(heldMats.filter((mat) => mat.type === 'augment').length / 4));
 
 	const colocatedOpps =
@@ -555,7 +555,7 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	f.push(me ? clamp01(Math.max(0, spendableCount - RUNE_CARRY_LIMIT) / RUNE_CARRY_LIMIT) : 0);
 	f.push(me ? clamp01(Math.max(0, RUNE_CARRY_LIMIT - spendableCount) / RUNE_CARRY_LIMIT) : 0);
 	f.push(me ? clamp01(spendableMats.filter((mat) => mat.type === 'rune').length / 8) : 0);
-	f.push(me ? clamp01(spendableMats.filter((mat) => mat.type === 'relic').length / 8) : 0);
+	f.push(0); // unused slot (always 0): kept so the feature layout of trained models stays the same
 
 	return f;
 }
@@ -626,8 +626,8 @@ const ACTION_EXTENSION_SLOTS = 32;
  * Every non-reward command gets an all-zero suffix.
  *
  * Slots:
- *   0 total VP; 1..5 action/barrier effects; 6..10 rune/relic effect kinds;
- *   11..14 resolved origin-rune identity; 15..19 resolved relic identity.
+ *   0 total VP; 1..5 action/barrier effects; 6, 7, 9 rune effect kinds (8 and 10 unused);
+ *   11..14 resolved origin-rune identity; 15..19 unused (always 0; the layout is kept).
  */
 export const MONSTER_REWARD_SEMANTIC_SLOTS = 20;
 // Stable rules identities. Never derive this ordering from catalog/track serialization.
@@ -636,13 +636,6 @@ const REWARD_ORIGIN_RUNE_IDS = [
 	'34b2a963-f8c6-4fc0-8272-ddc50b0036a8', // Forest / Forest Region
 	'480cd5f7-adea-481d-8ea9-aad776599d7b', // Fire Region
 	'5eba8681-16b8-4563-b017-22c80a84b35b' // Water Region / Water Region
-] as const;
-const REWARD_RELIC_IDS = [
-	'e02af831-e599-4676-9e37-820d19bfc3e1', // Fairy
-	'a6111d01-2c55-4b1f-854a-32887d92b8e1', // Teapot
-	'8a0d54ca-aeab-405c-9e5c-1c1425d1aa86', // Firecracker
-	'690a7e3b-5737-4494-bb8a-b58bee13f473', // Flower
-	'ee1486a0-8b61-499c-809b-b4de9920aa8f' // Magnet
 ] as const;
 const MAX_MONSTER_REWARD_VP_PER_PICK = 5;
 
@@ -695,34 +688,21 @@ function appendMonsterRewardSemantics(
 				x[5] += clamp01(effect.amount * countScale);
 				break;
 			case 'rune': {
-				x[effect.rune.type === 'rune' ? 6 : effect.rune.type === 'augment' ? 7 : 8] += countScale;
-				const ids: readonly string[] =
-					effect.rune.type === 'rune'
-						? REWARD_ORIGIN_RUNE_IDS
-						: (effect.rune.type as string) === 'relic' // never true: relics left the game; kept so the feature layout stays
-							? REWARD_RELIC_IDS
-							: [];
-				const identity = ids.findIndex((id) => id === effect.rune.runeId);
-				if (identity >= 0) x[(effect.rune.type === 'rune' ? 11 : 15) + identity] += countScale;
+				x[effect.rune.type === 'rune' ? 6 : 7] += countScale;
+				const identity =
+					effect.rune.type === 'rune' ? REWARD_ORIGIN_RUNE_IDS.findIndex((id) => id === effect.rune.runeId) : -1;
+				if (identity >= 0) x[11 + identity] += countScale;
 				break;
 			}
 			case 'chooseRune': {
-				const isRelicChoice =
-					effect.options.length > 0 && effect.options.every((rune) => (rune.type as string) === 'relic');
 				const isOriginChoice =
 					effect.options.length > 0 && effect.options.every((rune) => rune.type === 'rune');
 				if (isOriginChoice) x[9] += countScale;
-				if (isRelicChoice) x[10] += countScale;
 				const choice = cmd.choices?.[choiceCursor++] ?? 0;
 				const chosen = effect.options[choice] ?? effect.options[0];
 				if (!chosen) break;
-				const ids: readonly string[] = isOriginChoice
-					? REWARD_ORIGIN_RUNE_IDS
-					: isRelicChoice
-						? REWARD_RELIC_IDS
-						: [];
-				const identity = ids.findIndex((id) => id === chosen.runeId);
-				if (identity >= 0) x[(isOriginChoice ? 11 : 15) + identity] += countScale;
+				const identity = isOriginChoice ? REWARD_ORIGIN_RUNE_IDS.findIndex((id) => id === chosen.runeId) : -1;
+				if (identity >= 0) x[11 + identity] += countScale;
 				break;
 			}
 		}
@@ -933,9 +913,9 @@ export function encodeAction(
 				.map((index) => ({ index, mat: me?.mats?.[index] }))
 				.filter((entry) => entry.mat?.hasRune);
 			f[p + 2] = clamp01(selected.length / 4);
-			f[p + 3] = clamp01(selected.filter((entry) => entry.mat?.type === 'relic').length / 4);
+			f[p + 3] = 0; // unused slot (always 0): kept so the feature layout of trained models stays the same
 			f[p + 4] = clamp01(
-				selected.filter((entry) => entry.mat?.originId != null && entry.mat?.type !== 'relic')
+				selected.filter((entry) => entry.mat?.originId != null)
 					.length / 4
 			);
 			f[p + 5] = clamp01(selected.filter((entry) => entry.mat?.special === true).length / 4);
@@ -1125,11 +1105,11 @@ export function encodeAction(
 				.reduce((sum, grant) => sum + grant.amount, 0);
 			f[p] = clamp01((cmd.taintedMaxBarrier ?? 0) / 10);
 			f[p + 1] = clamp01(tainted / 10);
-			const relicCounts = [0, 0, 0, 0, 0];
+			const runePickCounts = [0, 0, 0, 0, 0];
 			for (const pick of cmd.corruptRunePicks ?? []) {
-				if (pick >= 0 && pick < relicCounts.length) relicCounts[pick] += 1;
+				if (pick >= 0 && pick < runePickCounts.length) runePickCounts[pick] += 1;
 			}
-			for (let i = 0; i < relicCounts.length; i += 1) f[p + 2 + i] = clamp01(relicCounts[i] / 7);
+			for (let i = 0; i < runePickCounts.length; i += 1) f[p + 2 + i] = clamp01(runePickCounts[i] / 7);
 			f[p + 7] = clamp01(
 				grants
 					.filter((grant) => grant.kind === 'vp')
@@ -1152,8 +1132,8 @@ export function encodeAction(
 		case 'discardRune': {
 			const mat = me?.mats?.find((entry) => entry.slotIndex === cmd.slotIndex);
 			f[p] = clamp01(cmd.slotIndex / 4);
-			f[p + 1] = mat?.type === 'relic' ? 1 : 0;
-			f[p + 2] = mat?.originId != null && mat?.type !== 'relic' ? 1 : 0;
+			f[p + 1] = 0; // unused slot (always 0): kept so the feature layout of trained models stays the same
+			f[p + 2] = mat?.originId != null ? 1 : 0;
 			f[p + 3] = mat?.special ? 1 : 0;
 			f[p + 4] = mat?.classId ? 1 : 0;
 			f[p + 5] = stableTextFeature(mat?.id ?? mat?.name, 61);

@@ -97,7 +97,6 @@ export function baseRuneIdForSlot(
 ): string | null {
 	if (slot.classId || slot.type === 'augment') return null;
 	if (slot.id && BASE_RUNES[slot.id]) return slot.id;
-	if (slot.type === 'relic') return null;
 	const byOrigin = Object.entries(BASE_RUNES).find(([, rune]) => rune.originId === slot.originId);
 	if (byOrigin) return byOrigin[0];
 	if (slot.id) return null;
@@ -135,7 +134,11 @@ export function upgradeRelicRuneSlots(state: PublicGameState): void {
 			};
 			const runeId = slot.id ? RELIC_TO_RUNE[slot.id] : names[slot.name ?? ''];
 			const info = runeId ? BASE_RUNES[runeId] : undefined;
-			if (!runeId || !info) continue;
+			if (!runeId || !info) {
+				// A relic with no rune of its own (the old Fairy, Crown): it is no longer an item.
+				if ((slot.type as string) === 'relic') slot.hasRune = false;
+				continue;
+			}
 			Object.assign(slot, {
 				id: runeId,
 				name: info.name,

@@ -33,7 +33,7 @@ export type GameEvent =
 	 *  event `onTrain` from 2026-12-01, merged back into Rest on 2026-12-05.) */
 	| 'onRest'
 	/**
-	 * A location interaction — e.g. a rune/relic trade (Mage).
+	 * A location interaction — e.g. a rune trade (Mage).
 	 * PLANNED SPLIT: a dedicated trade event carrying `{ given: { kind }, gained }`.
 	 */
 	| 'onLocationInteraction'

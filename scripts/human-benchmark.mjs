@@ -140,7 +140,7 @@ if (gameExport.replay?.catalogSha256 == null) {
 		`[human-benchmark] WARNING: export ${args.game} did not persist a catalog SHA; ` +
 			`reconstructing with the CURRENT catalog (${path.relative(root, catalogPath)}, ` +
 			`sha256=${sha256(catalogBytes).slice(0, 12)}…). Guardian identities and seed are exact, ` +
-			`but per-guardian starting spirits/relics may differ from the live deploy at game time.`
+			`but per-guardian starting spirits/runes may differ from the live deploy at game time.`
 	);
 }
 

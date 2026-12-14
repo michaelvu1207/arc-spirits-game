@@ -13,7 +13,7 @@ const env = Object.fromEntries(readFileSync(ENV_FILE, 'utf8').split('\n').filter
 const URL_ = env.PUBLIC_SUPABASE_URL, KEY = env.PUBLIC_SUPABASE_ANON_KEY;
 const headers = { apikey: KEY, authorization: `Bearer ${KEY}`, 'accept-profile': 'arc_spirits_assets' };
 
-const TABLES = ['origins', 'classes', 'runes', 'icon_pool', 'icons', 'rewards', 'reward_tokens', 'tokens', 'relics', 'augments', 'spirit_augments', 'statuses',
+const TABLES = ['origins', 'classes', 'runes', 'icon_pool', 'icons', 'rewards', 'reward_tokens', 'tokens', 'augments', 'spirit_augments', 'statuses',
   'monsters_v2', 'monsters', 'hex_spirits', 'guardians', 'game_locations', 'game_location_rows', 'dice_sides', 'custom_dice', 'dice_templates', 'extra_components', 'event_cards',
   'vengeance_cards', 'artifacts', 'artifact_tags', 'stage_dividers', 'travelers', 'traveler_quests', 'special_categories', 'rarity_traits', 'scenarios', 'edition_scenarios', 'editions', 'ui_settings'];
 const IMG = /\.(png|svg|jpe?g|webp|gif)(\?|$)/i;

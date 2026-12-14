@@ -124,7 +124,7 @@ describe('Sunflower Maiden', () => {
 });
 
 describe('Solar Guardian', () => {
-	it('no relic card on awakening; 1 less damage for every awake Sun spirit (Michael, 14 December 2026)', () => {
+	it('no card on awakening; 1 less damage for every awake Sun spirit (Michael, 14 December 2026)', () => {
 		const sun = (slot: number, classes: Record<string, number> = {}) => ({ ...spirit(slot, classes), origins: { Sun: 1 } });
 		const cleric = () => makePlayer({ barrier: 10, maxBarrier: 10, spirits: [sun(1, { 'Solar Guardian': 1 }), sun(2), spirit(3, { Fighter: 1 })] });
 		expect(fire(cleric(), 'awakening', { slotIndex: 1 }).player.pendingDecisions).toHaveLength(0);

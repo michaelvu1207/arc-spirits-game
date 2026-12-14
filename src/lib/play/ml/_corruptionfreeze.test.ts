@@ -203,7 +203,7 @@ describe('neural bot corruption freeze', () => {
 			};
 			const otherSeat = state.activeSeats.find((activeSeat) => activeSeat !== seat)!;
 			state.players[otherSeat]!.pendingAwakenReward = {
-				grants: [{ kind: 'relicChoice', amount: 1, source: 'Cursed Spirit' }]
+				grants: [{ kind: 'corruptChoice', amount: 1, source: 'Cursed Spirit' }]
 			};
 
 			const policy = await getNeuralPolicy();

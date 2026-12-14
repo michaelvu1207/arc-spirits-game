@@ -62,7 +62,7 @@ const MAX_MONSTER_REWARD_COMMANDS = 160;
 const MAX_ENGINE_CHOICE_COMMANDS = 512;
 
 /** Deterministic combinations without replacement. The game caps attack dice at ten, mats at
- * four and relic variants at five, so the bounded surfaces below stay small enough to dry-run. */
+ * four and rune-pick variants at five, so the bounded surfaces below stay small enough to dry-run. */
 function combinations<T>(
 	items: readonly T[],
 	count: number,

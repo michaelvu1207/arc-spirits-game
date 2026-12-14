@@ -130,7 +130,6 @@ function heldRunes(player: PrivatePlayerState) {
 		(r) =>
 			r.hasRune &&
 			!r.classId &&
-			r.type !== 'relic' &&
 			r.type !== 'augment' &&
 			(r.type === 'rune' || (!r.type && !!r.originId))
 	);

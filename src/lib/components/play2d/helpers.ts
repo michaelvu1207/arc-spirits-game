@@ -37,10 +37,6 @@ export function runeAssetFor(
 		const a = all.find((r) => r.origin_id === rune.originId);
 		if (a?.icon_path) return a;
 	}
-	if (rune.type === 'relic') {
-		const a = all.find((r) => r.name.toLowerCase() === 'fairy rune');
-		if (a?.icon_path) return a;
-	}
 	if (rune.name) {
 		const lower = rune.name.toLowerCase();
 		const exact = all.find((r) => r.name.toLowerCase() === lower);

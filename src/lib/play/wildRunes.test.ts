@@ -29,7 +29,7 @@ const forest: MatSlotSnapshot = {
 };
 const requirement = (
 	runeId: string,
-	kind: 'rune' | 'relic',
+	kind: 'rune' | 'augment',
 	wildcard = false
 ): AwakenMatRequirement => ({
 	runeId,
@@ -63,7 +63,7 @@ describe('held wild runes', () => {
 			consumedIndices: [0]
 		});
 		// An old cost that names an item which is not a rune is never paid by it.
-		expect(matchMatCost([requirement('fairy', 'relic')], held).ok).toBe(false);
+		expect(matchMatCost([requirement('fairy', 'augment')], held).ok).toBe(false);
 	});
 
 	it('does not stand in for an unmatched named rune, and each copy is consumed only once', () => {

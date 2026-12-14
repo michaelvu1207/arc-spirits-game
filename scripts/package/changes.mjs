@@ -14,7 +14,7 @@ const TITLES = {
 	monster_pools: 'Monster pools',
 	rules: 'Rule switches',
 	relics: 'Relics',
-	mat_items: 'Runes and relics',
+	mat_items: 'Runes',
 	custom_dice: 'Dice',
 	dice_sides: 'Dice sides',
 	editions: 'Editions',

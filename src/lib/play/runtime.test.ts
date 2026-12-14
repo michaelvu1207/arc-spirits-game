@@ -1891,7 +1891,6 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		const r = claim(state, 0, [2, 0]);
 		if (!r.ok) throw new Error(r.error.message);
 		const p = r.state.players.Red!;
-		expect(p.relics).toBe(0);
 		expect(p.mats.slice(before).map((x) => x.name)).toHaveLength(2);
 		expect(p.mats.slice(before).every((x) => x.type === 'rune')).toBe(true);
 	});

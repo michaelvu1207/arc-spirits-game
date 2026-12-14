@@ -109,12 +109,12 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(next.combats.at(-1)!.log[0]).toMatch(/^Great Plains Monster Fight: paid /);
 	});
 
-	test('not legal with 1 basic rune, with relics only, without a card, or with a defeated card', () => {
+	test('not legal with 1 basic rune, with augments only, without a card, or with a defeated card', () => {
 		expect(fails(at('Forest Region', { runes: [MOUNTAIN_RUNE] }), FIGHT)).toBe('cannot_afford');
 		expect(legal(at('Forest Region', { runes: [MOUNTAIN_RUNE] }), FIGHT)).toBe(false);
-		const relics = at('Forest Region', { runes: [] });
-		relics.players.Red!.mats = [1, 2].map((slotIndex) => ({ slotIndex, hasRune: true, type: 'relic', id: 'e02af831-e599-4676-9e37-820d19bfc3e1', name: 'Fairy Relic' })) as never;
-		expect(legal(relics, FIGHT)).toBe(false);
+		const augments = at('Forest Region', { runes: [] });
+		augments.players.Red!.mats = [1, 2].map((slotIndex) => ({ slotIndex, hasRune: true, type: 'augment', classId: 'some-class', name: 'Some Augment' })) as never;
+		expect(legal(augments, FIGHT)).toBe(false);
 		expect(legal(at('Forest Region', { hand: [] }), FIGHT)).toBe(false);
 		expect(legal(at('Forest Region', { hand: [card({ hp: 0 })] }), FIGHT)).toBe(false);
 		// The menu row is never resolved directly: the fight needs its card.

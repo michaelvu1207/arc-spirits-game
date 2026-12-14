@@ -262,7 +262,7 @@ describe('pace and plan note', () => {
 });
 
 describe('rules brief statements checked against the engine', () => {
-	it('"Any basic rune" is paid by origin runes and the wild Any Rune, never by relics or augments', () => {
+	it('"Any basic rune" is paid by origin runes and the wild Any Rune, never by augments', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain('"Any basic rune" costs are paid with one basic rune');
 		const req = { match: 'anyBasic' } as never;
@@ -279,9 +279,6 @@ describe('rules brief statements checked against the engine', () => {
 				req
 			)
 		).toBe(true);
-		expect(slotSatisfies({ hasRune: true, type: 'relic', name: 'X relic' } as never, req)).toBe(
-			false
-		);
 		expect(slotSatisfies({ hasRune: true, type: 'augment', name: 'X' } as never, req)).toBe(false);
 	});
 

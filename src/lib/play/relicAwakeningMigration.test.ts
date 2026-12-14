@@ -95,17 +95,19 @@ describe('live relic awakening migration', () => {
 			}
 			const old = fixture.spirits.find((s: any) => s.id === id);
 			expect(mats).toHaveLength(old.awaken_condition.rune_ids.length);
+			// A held item that is not a rune: it must not be spent.
 			mats.push({
-				id: 'e02af831-e599-4676-9e37-820d19bfc3e1',
-				name: 'Fairy Rune',
+				id: 'bystander',
+				name: 'Bystander Augment',
 				slotIndex: mats.length + 1,
-				type: 'relic',
+				type: 'augment',
+				classId: 'some-class',
 				hasRune: true
 			});
 			const result = run(game(id as string, mats), { type: 'awakenSpirit', slotIndex: 1 });
 			expect(result.players.Red!.spirits[0].isFaceDown).toBe(false);
 			expect(result.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual([
-				'Fairy Rune'
+				'Bystander Augment'
 			]);
 			const short = game(
 				id as string,
@@ -139,7 +141,7 @@ describe('live relic awakening migration', () => {
 			applyGameCommand(game(id, mats), actor, { type: 'awakenSpirit', slotIndex: 1 }, catalog).ok
 		).toBe(false);
 	});
-	test('converts named relics in old saves once and leaves Fairy Rune and Crown alone', () => {
+	test('converts named relics in old saves once; Fairy Rune and Crown are no longer items', () => {
 		const state = game(
 			material[0].id,
 			fixture.mats
@@ -156,13 +158,14 @@ describe('live relic awakening migration', () => {
 		const first = JSON.stringify(state.players.Red!.mats);
 		upgradeRelicRuneSlots(state);
 		expect(JSON.stringify(state.players.Red!.mats)).toBe(first);
+		// Relics left the game on 2026-12-14: the two relics with no rune of their own are dropped.
 		expect(
 			state.players
 				.Red!.mats.filter((m) => m.type === 'relic')
-				.map((m) => m.name)
+				.map((m) => `${m.name}:${m.hasRune}`)
 				.sort()
-		).toEqual(['Crown', 'Fairy Rune']);
-		expect(state.players.Red!.mats.filter((m) => m.type === 'rune')).toHaveLength(4);
+		).toEqual(['Crown:false', 'Fairy Rune:false']);
+		expect(state.players.Red!.mats.filter((m) => m.type === 'rune' && m.hasRune)).toHaveLength(4);
 	});
  test('a resumed old room refreshes its awakening offer after inventory conversion', () => {
   const state=game('25848694-6c69-408c-9b78-94948c6df3a6',[1,2].map(slotIndex=>({slotIndex,hasRune:true,type:'relic' as const,id:'8a0d54ca-aeab-405c-9e5c-1c1425d1aa86',name:'Firecracker'})));
@@ -181,7 +184,7 @@ describe('live relic awakening migration', () => {
 							{
 								runeId: '8a0d54ca-aeab-405c-9e5c-1c1425d1aa86',
 								name: 'Firecracker',
-								kind: 'relic' as const,
+								kind: 'relic' as never,
 								count: 2,
 								wildcard: false
 							}

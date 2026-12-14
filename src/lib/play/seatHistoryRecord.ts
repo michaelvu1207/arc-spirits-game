@@ -75,7 +75,7 @@ export interface PublicChanges {
 	spiritsGained: string[];
 	spiritsLost: string[];
 	awakened: string[];
-	/** Rune or relic name → how many more (or fewer) are held. */
+	/** Rune name → how many more (or fewer) are held. */
 	runes: Record<string, number>;
 	/** Attack die tier → how many more (or fewer) are held. */
 	dice: Record<string, number>;

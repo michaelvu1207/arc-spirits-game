@@ -485,8 +485,7 @@ function commandLabel(state: PublicGameState, seat: SeatColor, catalog: PlayCata
 	}
 	if (cmd.type === 'resolveAwakenReward') {
 		const tainted = cmd.taintedMaxBarrier === undefined ? '' : `:taintedBarrier${cmd.taintedMaxBarrier}`;
-		const relics = cmd.relicPicks?.length ? `:relics=${cmd.relicPicks.join('/')}` : '';
-		return `resolveAwakenReward${tainted}${relics}`;
+		return `resolveAwakenReward${tainted}`;
 	}
 	if (cmd.type !== 'resolveLocationInteraction') return cmd.type;
 	const destination = state.players[seat]?.navigationDestination ?? '<none>';

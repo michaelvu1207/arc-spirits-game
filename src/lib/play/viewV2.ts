@@ -146,9 +146,9 @@ export interface LocationInteractionAffordance {
 	freeTrade?: 'modInjector' | 'undercover';
 	/** One entry per cost requirement, in cost order. Empty for a free (gain) row. */
 	costSlots: {
-		/** Requirement label ("Mountain Region rune", "Any relic"). */
+		/** Requirement label ("Mountain Region rune", "Any basic rune"). */
 		need: string;
-		/** True for a wildcard cost ("any relic" / "any basic rune") — the only kind with a real
+		/** True for a wildcard cost ("any basic rune") — the only kind with a real
 		 *  choice of WHICH held copy to spend. */
 		wildcard: boolean;
 		/** ARRAY indices into `player.mats` of every held slot that could pay this requirement —

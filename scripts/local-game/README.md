@@ -104,8 +104,8 @@ allows it. The dev server writes to its own `.svelte-kit-local-<port>` folder
 All tables come from `<game-dir>/<table>.json` (default `data/` in this repo). Two tables
 have no local file and come from this repo, as in the agent harness (`src/lib/play/agents/catalog.ts`):
 
-- `mat_items` (runes and relics): the rows of `ml/catalog.json`, with the names from the local
-  `runes.json` and `relics.json`. A rune or relic that is only in the local files is added.
+- `mat_items` (runes): the rune rows of `ml/catalog.json`, with the names from the local
+  `runes.json`. A rune that is only in the local file is added.
 - `reward_row_assignments`: the Arcane Abyss row (Abyss summon) from `ml/catalog.json`. The
   three regions get their rows from code.
 
@@ -118,7 +118,7 @@ The storage path in each row is mapped to a local file (read only):
 | Spirit card faces | `~/ArcSpiritsArt/assets/exports/hex-spirits/<name>_front.png`, `_back.png` |
 | Class icons, augment tokens | `~/ArcSpiritsArt/references/icons/classes/` |
 | Origin icons | `~/ArcSpiritsArt/references/icons/origins/` |
-| Icon pool, relics | `~/ArcSpiritsArt/references/icons/icon_pool/` |
+| Icon pool | `~/ArcSpiritsArt/references/icons/icon_pool/` |
 | Base runes | `~/ArcSpiritsArt/references/icons/runes/` |
 | Guardians, location backgrounds, dice | the Tabletop Simulator image cache (`~/Library/Tabletop Simulator/Mods/Images`), a local copy of the storage bucket. Not used for spirit or monster card faces (an old copy can show old card text). Turn it off with `--no-tts-cache`. |
 

@@ -104,7 +104,7 @@ export const LOCATION_SECONDS = 120;
  * three post-location resolution steps (Benefits, Awakening, Cleanup). A forced
  * advance past any of these deadlines silently resolves an open obligation FOR the
  * player: auto-claiming a monster reward (making its `chooseRune` picks) or the
- * round's Benefits grants (defaulting the Tainted split + relic picks), abandoning an
+ * round's Benefits grants (defaulting the Tainted split + rune picks), abandoning an
  * un-flipped Awakening spirit / decision card, or auto-sacrificing for a Cleanup
  * corruption debt / rune overflow. When a PRESENT (non-bot) seat still holds such an
  * obligation we re-stamp a short grace instead of advancing, so an active player
@@ -140,7 +140,7 @@ export function phaseDurationMs(phase: GamePhase): number {
 }
 
 /**
- * Max runes (or relics) a player may CARRY into the next round. A player can hold
+ * Max runes a player may CARRY into the next round. A player can hold
  * more than this mid-round (overflow), but must discard down to the limit during
  * the Cleanup phase before the round can advance.
  */
@@ -201,7 +201,7 @@ export interface RoomChatMessage {
 
 export type SpiritSourceBag = 'Spirit World Bag' | 'Arcane Abyss Bag';
 export type DiceType = 'attack' | 'special' | 'defense';
-export type MatItemKind = 'rune' | 'augment' | 'relic';
+export type MatItemKind = 'rune' | 'augment';
 
 // ── Rules-engine additions (2D play mode) ─────────────────────────────────────
 
@@ -402,7 +402,7 @@ export interface PendingDecision {
 	kind: string;
 	prompt: string;
 	options: { id: string; label: string }[];
-	/** Card header text when the card does not come from a class (e.g. "Relic: Firecracker").
+	/** Card header text when the card does not come from a class (e.g. "Cultivate: Fire Region").
 	 *  Without it, the UI derives the class name from `kind`. */
 	sourceLabel?: string;
 	/** A Location-Phase card that ends when the Benefits step starts. An unanswered card is
@@ -467,9 +467,7 @@ export type AwakenGrant =
 	| { kind: 'augment'; amount: number; source: string }
 	| { kind: 'taintedChoice'; amount: number; source: string }
 	| { kind: 'corruptChoice'; amount: number; source: string }
-	| { kind: 'fallenChoice'; amount: number; source: string }
-	/** Legacy replay shape from before Corrupt became Max Barrier OR a basic Rune. */
-	| { kind: 'relicChoice'; amount: number; source: string };
+	| { kind: 'fallenChoice'; amount: number; source: string };
 /**
  * Awakening-Phase rewards awaiting this player in the Cleanup phase (Cursed Spirit,
  * Dawn Sovereign, Abyss Harbinger, Queen, Relic Sentinel). Owner-only in the
@@ -481,12 +479,12 @@ export interface PendingAwakenRewardState {
 
 /**
  * A specific item the player elects to discard to pay a spirit's awaken cost.
- *   - `rune`    → a held rune/relic slot (`slotIndex` into `player.runes`).
+ *   - `rune`    → a held rune slot (`slotIndex` into `player.runes`).
  *   - `spirit`  → a class-trait spirit (`slotIndex` into `player.spirits`).
  *   - `augment` → one spirit-augment token from the player's pool.
  *   - `attackDie` → one owned attack die, by its stable instance id.
  * Sent on `awakenSpirit` so the owner picks WHICH items satisfy a discard cost
- * (e.g. a Fairy Rune vs a Firecracker Relic) instead of the engine auto-choosing.
+ * (e.g. a Fire Rune vs a Water Rune) instead of the engine auto-choosing.
  */
 export type AwakenDiscardRef =
 	| { kind: 'rune'; slotIndex: number }
@@ -500,9 +498,9 @@ export type AwakenDiscardRef =
  */
 export interface AwakenDiscardOption {
 	ref: AwakenDiscardRef;
-	/** Display label (rune/relic/spirit name, or "Augment"). */
+	/** Display label (rune/spirit name, or "Augment"). */
 	label: string;
-	/** Catalog rune id for icon lookup (rune/relic options only). */
+	/** Catalog rune id for icon lookup (rune options only). */
 	runeId?: string;
 }
 
@@ -536,7 +534,7 @@ export interface AwakenOffer {
 	requiresSelection?: true;
 	/** Candidate items to discard. Empty for free flips and event-flag conditions
 	 *  that need no per-item choice; populated for scripted discard handlers
-	 *  (Faeries, relic/trait discards) AND rune-cost flips (the cost-eligible mats
+	 *  (Faeries, rune/trait discards) AND rune-cost flips (the cost-eligible mats
 	 *  only — see the S2 fix in buildAwakenOffer). */
 	options: AwakenDiscardOption[];
 	/**
@@ -563,14 +561,14 @@ export interface AwakenOffer {
 
 /** One unit of a `rune_cost` awaken cost, with the exact mats that can pay it. */
 export interface AwakenCostSlot {
-	/** Display label of the requirement ("Flower", "Any Relic"). */
+	/** Display label of the requirement ("Fire Rune", "Any Rune"). */
 	need: string;
 	/** Catalog rune id for icon lookup (named requirements only; absent for wildcards). */
 	needRuneId?: string;
-	/** True when any mat of the requirement's kind pays it ("Any Rune" / "Any Relic"). */
+	/** True when any mat of the requirement's kind pays it ("Any Rune"). */
 	wildcard: boolean;
 	/** ONLY the refs that legally satisfy THIS slot (a Flower slot lists held Flowers;
-	 *  an "Any Relic" slot lists every held relic). */
+	 *  an "Any Rune" slot lists every held rune). */
 	eligibleRefs: AwakenDiscardRef[];
 }
 
@@ -585,7 +583,7 @@ export interface AwakenIneligibleMat {
 
 /**
  * A face-down spirit the player CANNOT yet awaken — its condition isn't satisfiable
- * right now (e.g. a Faerie that wants a relic the player doesn't hold, or a
+ * right now (e.g. a Faerie that wants a rune the player doesn't hold, or a
  * location-gated discard they didn't travel to). Surfaced in Cleanup as a passive,
  * non-clickable hint so the owner always sees WHAT a face-down spirit needs to
  * awaken, even before they can pay it. Built alongside {@link AwakenOffer}; carries
@@ -719,14 +717,14 @@ export interface PlayCatalogGuardian {
 	originId: string | null;
 }
 
-/** One resolved mat line of a spirit's awaken cost (a rune/relic UUID + how many of it). */
+/** One resolved mat line of a spirit's awaken cost (a rune UUID + how many of it). */
 export interface AwakenMatRequirement {
 	runeId: string;
 	name: string;
 	kind: MatItemKind;
 	/** Number of copies of this rune required (repeated UUIDs collapse into this). */
 	count: number;
-	/** True for the two wildcard ids (Any Relic / Any Rune) — accepts any item of that kind. */
+	/** True for the wildcard id (Any Rune) — accepts any item of that kind. */
 	wildcard: boolean;
 }
 
@@ -1153,8 +1151,6 @@ export interface PrivatePlayerState {
 	encounterVote?: 'attack' | 'decline' | null;
 	/** Spirit Augment specials the player holds. */
 	spiritAugments: number;
-	/** Relic specials the player holds. */
-	relics: number;
 	/** Extra actions granted this round, keyed by action type. */
 	extraActions: Record<string, number>;
 	/** Wildling: its extra battle action was given this round (once a round; cleared with the round). */
@@ -1196,8 +1192,6 @@ export interface PrivatePlayerState {
 	 * begins. Modeled as a flag honored by the summon UI + bots.
 	 */
 	redrawAvailable: boolean;
-	/** Legacy replay field from the removed one-shot trade-cost waiver. */
-	freeNextRelicTrade: boolean;
 	/**
 	 * Status thresholds crossed this round, recorded by the `onStatusChange`
 	 * trigger and consumed in the Awakening Phase (cleanup) by the status-driven
@@ -1471,7 +1465,7 @@ export type DebugGrant =
 	| { kind: 'augment'; classId?: string; amount: number }
 	/** Add a catalog spirit to an open slot, face-up or face-down (to test awaken). */
 	| { kind: 'spirit'; spiritId: string; faceDown: boolean }
-	/** Add a catalog rune/relic/augment-item to the rune mat (e.g. to pay an awaken cost). */
+	/** Add a catalog rune/augment-item to the rune mat (e.g. to pay an awaken cost). */
 	| { kind: 'rune'; runeId: string }
 	/** Set the player's status level (0 Pure … 3 Fallen). */
 	| { kind: 'status'; level: number }
@@ -1528,8 +1522,6 @@ export type GameCommand =
 			corruptMaxBarrier?: number;
 			corruptRunePicks?: number[];
 			fallenMaxBarrier?: number;
-			/** Legacy replay payload; ignored by current Cursed Spirit grants. */
-			relicPicks?: number[];
 	  }
 	| { type: 'forceAdvancePhase' }
 	/** Say that this seat now reads `seatColor`'s bot reasoning (public; no game effect). */
@@ -1553,7 +1545,7 @@ export type GameCommand =
 	 * Flip a face-down spirit face-up, paying its awaken cost. `runeInstanceIds`
 	 * disambiguates which rune copies pay a `rune_cost`; `discardRefs` lets the
 	 * owner choose which items satisfy a scripted discard cost (a Fairy Rune vs a
-	 * Firecracker Relic, which relics/traits to shed). Both default to the engine's
+	 * Fire Rune, which runes/traits to shed). Both default to the engine's
 	 * auto-pick when omitted.
 	 */
 	| {
@@ -1572,7 +1564,7 @@ export type GameCommand =
 	| { type: 'manualAwaken'; slotIndex: number }
 	/**
 	 * DEV-ONLY god-mode grant. Mutates a player's state to hand them any resource for
-	 * testing ability UX (attack dice, max barrier, VP, a spirit, a rune/relic, an
+	 * testing ability UX (attack dice, max barrier, VP, a spirit, a rune, an
 	 * augment, a status level, full restore). `seatColor` targets another player (e.g. set
 	 * someone's corruption level from the roster); omitted ⇒ the sender's own seat.
 	 * Server-gated to dev builds in the commands endpoint — never resolvable in production.
@@ -1585,7 +1577,7 @@ export type GameCommand =
 	 * Summon, heals, trades are all rows); there are no generic always-available actions.
 	 * `choices[k]` selects which option to take for the k-th "or" gain in that row
 	 * (defaults to the first option). `costChoices` lets the player pick WHICH held
-	 * slot to discard for each WILDCARD cost ("any relic" / "any basic rune") — array
+	 * slot to discard for each WILDCARD cost ("any basic rune") — array
 	 * indices into `player.mats`. Omitted/invalid entries fall back to auto-pick, so
 	 * bots and specific (non-wildcard) costs are unaffected.
 	 */
@@ -1635,7 +1627,7 @@ export type GameCommand =
 	| { type: 'redrawHandDraws' }
 	| { type: 'flipSpirit'; slotIndex: number }
 	| { type: 'discardSpirit'; slotIndex: number }
-	/** Discard a held rune/relic (Cleanup phase) to get under the carry limit. */
+	/** Discard a held rune (Cleanup phase) to get under the carry limit. */
 	| { type: 'discardRune'; slotIndex: number }
 	/**
 	 * Throw away one of your own attack dice, by choice, at any time in an active game (Michael,

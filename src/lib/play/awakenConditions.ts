@@ -41,7 +41,7 @@ export interface AwakenRuneInfo {
 /**
  * Group a `rune_cost`'s repeated UUIDs into one requirement per distinct rune,
  * counting repeats. Resolves each rune's display name + kind from `runesById`
- * (falling back to the raw id / a 'relic' kind when unknown), and flags the two
+ * (falling back to the raw id / the 'rune' kind when unknown), and flags the
  * wildcard ids. Order of first appearance is preserved (no lossy collapsing).
  */
 export function normalizeRuneCost(
@@ -61,7 +61,7 @@ export function normalizeRuneCost(
 		byRune.set(runeId, {
 			runeId,
 			name: info?.name ?? runeId,
-			kind: wildcardKind(runeId) ?? info?.kind ?? 'relic',
+			kind: wildcardKind(runeId) ?? info?.kind ?? 'rune',
 			count: 1,
 			wildcard: isWildcardRuneId(runeId)
 		});

@@ -50,7 +50,7 @@ function runeCostRequiresSelection(
 		spendable
 	);
 	const consumedByNamed = new Set(namedPayment.ok ? namedPayment.consumedIndices : []);
-	for (const kind of ['rune', 'relic'] as const) {
+	for (const kind of ['rune'] as const) {
 		const wildcardCount = requirements
 			.filter((requirement) => requirement.wildcard && requirement.kind === kind)
 			.reduce((sum, requirement) => sum + requirement.count, 0);
@@ -177,7 +177,7 @@ export function payAwakenCondition(
 	if (!awaken) return { ok: true, discarded: [] };
 
 	if (awaken.kind === 'text') {
-		// A scripted text condition pays through its handler (discard relics/runes/
+		// A scripted text condition pays through its handler (discard runes/
 		// spirits/dice, consume an event progress flag). An unscripted text
 		// condition cannot be paid here — it needs the manual-confirm command.
 		const handler = catalogSpirit ? AWAKEN_HANDLERS[catalogSpirit.id] : undefined;
@@ -257,7 +257,7 @@ export function needsManualAwaken(ctx: EffectContext, target: AwakenTarget): boo
  * spirit is not auto-awakenable right now (caller should not offer it).
  *
  * Free flips and `rune_cost` flips carry no `options` (no per-item choice is
- * surfaced — rune copies are auto-matched); discard handlers (Faeries, relic/
+ * surfaced — rune copies are auto-matched); discard handlers (Faeries, rune/
  * trait discards) surface their candidates so the owner picks which to discard.
  */
 export function buildAwakenOffer(ctx: EffectContext, target: AwakenTarget): AwakenOffer | null {
@@ -352,7 +352,7 @@ export function buildAwakenOffer(ctx: EffectContext, target: AwakenTarget): Awak
 /**
  * Spell out a face-down spirit's awaken requirement REGARDLESS of payability — the
  * verbatim text condition, or a rune-cost summary. Used to surface a passive hint
- * for spirits the player can't yet awaken (Faeries waiting on a relic, etc.).
+ * for spirits the player can't yet awaken (Faeries waiting on a rune, etc.).
  */
 function describeRequirement(ctx: EffectContext, spirit: PlaySpirit): string {
 	const awaken = catalogSpiritFor(ctx, spirit)?.awaken;

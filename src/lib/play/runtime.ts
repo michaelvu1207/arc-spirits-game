@@ -228,7 +228,6 @@ function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePl
 		stunned: false,
 		encounterVote: null,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		// P4 per-combat flags (reset at the start of each combat).
 		combatDamageMultiplier: 1,
@@ -239,7 +238,6 @@ function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePl
 		// P5 per-turn / per-round flags (reset at navigation start each round).
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -571,8 +569,8 @@ export function addGainedRune(player: PrivatePlayerState, rune: ResolvedRune, lo
 	const base = runeId ? BASE_RUNES[runeId] : undefined;
 	if (base) rune = { runeId, name: base.name, originId: base.originId, classId: null, special: false, type: 'rune' };
 	// Spirit augments (class-linked runes) never occupy rune slots — they wait in the
-	// to-place pouch until the owner attaches one to a hex spirit. Relics (special
-	// runes with no class) and origin runes still take a rune slot as before.
+	// to-place pouch until the owner attaches one to a hex spirit. Origin runes take a
+	// rune slot.
 	if (rune.type === 'augment' && rune.classId) {
 		gainSpiritAugments(player, [{ runeId: rune.runeId, name: rune.name, classId: rune.classId }], log);
 		return;
@@ -589,7 +587,7 @@ export function addGainedRune(player: PrivatePlayerState, rune: ResolvedRune, lo
 	});
 }
 
-/** Runes/relics the player is currently carrying (occupied slots). */
+/** Runes the player is currently carrying (occupied slots). */
 function heldRuneCount(player: PrivatePlayerState): number {
 	return player.mats.filter((slot) => slot.hasRune).length;
 }
@@ -805,7 +803,7 @@ function drainPendingBeforeAdvance(state: PublicGameState, catalog: PlayCatalog)
 		return;
 	}
 	// In the Benefits phase, auto-claim any unclaimed Awakening-Phase rewards with default
-	// picks (all-Enchanted Tainted split, first relic) so an idle/disconnected player still
+	// picks (all-Enchanted Tainted split, first rune) so an idle/disconnected player still
 	// receives their grants instead of forfeiting them — and the claim gate can never deadlock.
 	if (state.phase === 'benefits') {
 		for (const seat of state.activeSeats) {
@@ -931,7 +929,7 @@ function locationDeadlineBlockingSeats(state: PublicGameState): SeatColor[] {
  *   - Benefits / Awakening / Cleanup → {@link seatHasResolutionWork}, the exact engine-side
  *     definition of "this seat has real resolution work" (phases.ts) that already gates
  *     auto-ready — so extending mirrors each phase's own commit/holdout guards: an unclaimed
- *     Benefits reward (auto-defaulted split + relic picks), an un-flipped Awakening spirit /
+ *     Benefits reward (auto-defaulted split + rune picks), an un-flipped Awakening spirit /
  *     decision / augment, or a Cleanup rune overflow / payable corruption sacrifice.
  * Empty in navigation/encounter (no silent-pick obligation — a missed nav lock just gets a
  * random destination, encounter is pass/initiate). Pure — the caller decides who is present.
@@ -1124,7 +1122,6 @@ function ensurePlayerCollections(player: PrivatePlayerState) {
 	player.stunned ??= false;
 	player.encounterVote ??= null;
 	player.spiritAugments ??= 0;
-	player.relics ??= 0;
 	// Back-compat: `blood`→`brokenBarrier` and `maxTokens`→`maxBarrier` renamed these JSON
 	// keys. Copy the legacy keys forward so in-flight saved games still load.
 	{
@@ -1147,7 +1144,6 @@ function ensurePlayerCollections(player: PrivatePlayerState) {
 	// P5 per-turn / per-round flags.
 	player.doubleRunes ??= false;
 	player.redrawAvailable ??= false;
-	player.freeNextRelicTrade ??= false;
 	player.becameTaintedThisRound ??= false;
 	player.becameCorruptThisRound ??= false;
 	player.becameFallenThisRound ??= false;
@@ -2643,7 +2639,7 @@ function reduceCommand(
 				return failure('reward_pending', 'Claim your monster rewards before ending your turn.');
 			}
 			// onLocationInteraction fires once per player as they finish their location
-			// interactions (Mage's rune/relic-trade prompt → manual, since the
+			// interactions (Mage's rune-trade prompt → manual, since the
 			// engine has no first-class trade command to hook each individual trade).
 			if (!active.player.phaseReady) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog });
@@ -2753,7 +2749,7 @@ function reduceCommand(
 			const slot = active.player.mats.find((r) => r.slotIndex === command.slotIndex && r.hasRune);
 			if (!slot) return failure('rune_missing', 'No rune in that slot to discard.');
 			slot.hasRune = false;
-			// A discarded rune/relic may have been a Faerie's only awaken candidate —
+			// A discarded rune may have been a Faerie's only awaken candidate —
 			// rebuild offers so a now-unpayable spirit drops its Cleanup card.
 			recomputeAwakenEligibility(state, catalog);
 			return success(state);
@@ -2944,7 +2940,7 @@ function reduceCommand(
 				// only in that it records the prompt — the flip is blocked.
 				//
 				// A SCRIPTED text condition that simply isn't satisfiable right now
-				// (wrong location, too few relics, event not fired) is a hard block, like
+				// (wrong location, too few runes, event not fired) is a hard block, like
 				// an unpayable rune cost — no manual prompt, since it WILL be auto-payable
 				// once the player meets the condition.
 				if (check.kind === 'text' && check.scripted !== true && check.text) {
@@ -3004,7 +3000,7 @@ function reduceCommand(
 			// onAwaken class effects resolve now that the spirit's classes are active.
 			applyTrigger(state, active.seatColor, 'awakening', log, { catalog, command });
 			// Rebuild eligibility + offers: the flipped spirit drops off and any cost
-			// just paid (discarded runes/relics/traits) reshapes the remaining offers.
+			// just paid (discarded runes/traits) reshapes the remaining offers.
 			recomputeAwakenEligibility(state, catalog);
 			active.player.lastAction = { key: 'awaken', label: `Awaken ${spirit.name}`, log };
 			return success(state);
@@ -3241,7 +3237,6 @@ function reduceCommand(
 
 			const log: string[] = [];
 			let tradedRunes = 0;
-			let tradedRelics = 0;
 
 			// Pay the cost first for every trade row. Class abilities may change what is
 			// gained, but they do not waive the database-authored cost.
@@ -3258,8 +3253,7 @@ function reduceCommand(
 					if (slot) {
 						slot.hasRune = false;
 						paid.push(slot.name ?? 'rune');
-						if (slot.type === 'relic') tradedRelics += 1;
-						else tradedRunes += 1;
+						tradedRunes += 1;
 					}
 				}
 				if (paid.length) log.push(`Paid ${paid.join(', ')}.`);
@@ -3376,11 +3370,11 @@ function reduceCommand(
 			}
 
 			// A trade just happened — fire the location-interaction hook carrying what
-			// was given up (Mage: +1 Enchanted per rune traded, +1 Exalted per relic).
-			if (tradedRunes > 0 || tradedRelics > 0) {
+			// was given up (Mage: +1 Enchanted per rune traded).
+			if (tradedRunes > 0) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', log, {
 					catalog,
-					trade: { runes: tradedRunes, relics: tradedRelics }
+					trade: { runes: tradedRunes }
 				});
 			}
 
@@ -3494,7 +3488,6 @@ function reduceCommand(
 			}
 			// The Monster Fight trade: pay its cost first (the trade's own payment rule).
 			let tradedRunes = 0;
-			let tradedRelics = 0;
 			const paid: string[] = [];
 			if (fightTrade && petraRearranging(state, active.player)) return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
 			if (fightTrade) {
@@ -3507,8 +3500,7 @@ function reduceCommand(
 					if (!slot) continue;
 					slot.hasRune = false;
 					paid.push(slot.name ?? 'rune');
-					if (slot.type === 'relic') tradedRelics += 1;
-					else tradedRunes += 1;
+					tradedRunes += 1;
 				}
 			}
 			const result = fightMonster(state, active.seatColor, catalog, command.handIndex);
@@ -3519,7 +3511,7 @@ function reduceCommand(
 				// A trade happened: the location-interaction hook carries what was given up.
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', result.log, {
 					catalog,
-					trade: { runes: tradedRunes, relics: tradedRelics }
+					trade: { runes: tradedRunes }
 				});
 			}
 			// Prince (Fire Assassin): discarded after a combat in which its owner defeats the enemy.

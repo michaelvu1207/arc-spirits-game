@@ -206,7 +206,7 @@ export interface GuardianAsset {
 	chibi_image_path: string | null;
 }
 
-// Mat (rune/relic) asset from Supabase (arc_spirits_assets.mat_items)
+// Mat (rune) asset from Supabase (arc_spirits_assets.mat_items)
 export interface MatAsset {
 	id: string;
 	name: string;

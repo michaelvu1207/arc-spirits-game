@@ -3,7 +3,7 @@ import { stableStringify } from '../play/agents/catalog';
 import type { PlayCatalog } from '../play/types';
 
 /**
- * Hash of everything in a catalog that the engine plays by. Rune and relic display names and the
+ * Hash of everything in a catalog that the engine plays by. Rune display names and the
  * order of the mats list are left out: the site (and the local game) name them from the design
  * data ("Any basic rune", "Diamond"), the agent harness from the frozen catalog ("Any Rune",
  * "Magnet"); the engine works by id. Used to prove that the catalog the site builds from a

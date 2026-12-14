@@ -78,7 +78,7 @@ checkout or clean). Not committed, by Michael's choice so far.
 - **Seat types:** `mock:random|greedy|first`, `codex[:model]` (Codex CLI, one session per seat),
   `gw[:model]` (direct HTTP to the omp gateway; the route for scale), `or:<model>` (OpenRouter, paid).
 - **What a player gets:** the rules brief with the full trait sheet (all classes with breakpoints,
-  all spirits with awaken cost, locations, monsters, Powers, relic tools); its own view each turn;
+  all spirits with awaken cost, locations, monsters, Powers); its own view each turn;
   recent events; engine-made previews of what each destination offers now; facts on each monster
   in hand (hit versus Barrier, test fight results); pace facts; legal actions. Answer: one action id
   and a reason. No plan note. One continuous conversation per seat for the whole game, no reset.

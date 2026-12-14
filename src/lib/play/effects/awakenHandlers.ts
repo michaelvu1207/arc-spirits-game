@@ -9,7 +9,7 @@ import { runesAreWild } from './matMatch';
  *
  *   - `check(ctx)`  → `{ ok, reason? }`: can the condition be satisfied RIGHT NOW
  *                     without mutating state? (Read-only.)
- *   - `pay(ctx)`    → perform the satisfying mutation (discard runes/relics/
+ *   - `pay(ctx)`    → perform the satisfying mutation (discard runes/
  *                     spirits/dice, clear progress flags). Only called after a
  *                     successful `check`.
  *
@@ -181,7 +181,7 @@ export function recordAwakenProgress(player: PrivatePlayerState, spiritId: strin
 }
 
 /** Did the player do a location interaction this round? A location row (`row:N`: rest, cultivate,
- *  summon, gain and trade rows). Navigation Powers, class cards and relic tools are not location
+ *  summon, gain and trade rows). Navigation Powers and class cards are not location
  *  interactions. */
 export function didLocationInteraction(player: PrivatePlayerState): boolean {
 	return (player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:'));
@@ -231,12 +231,12 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
 
 // ── Shared discard helper ─────────────────────────────────────────────────────
 
-export type DiscardWhat = 'relic' | 'rune' | 'classTrait';
+export type DiscardWhat = 'rune' | 'classTrait';
 
 export interface DiscardAtLocationSpec {
-	/** What to discard: a held relic, a held rune, or a class-trait (spirit/augment). */
+	/** What to discard: a held rune, or a class-trait (spirit/augment). */
 	what: DiscardWhat;
-	/** Optional display-name filter for relics/runes (substring, case-insensitive). */
+	/** Optional display-name filter for runes (substring, case-insensitive). */
 	name?: string;
 	/** For `classTrait`: the class whose spirits/augments count (e.g. 'Cultivator'). */
 	className?: string;
@@ -244,7 +244,7 @@ export interface DiscardAtLocationSpec {
 	count: number;
 	/** When set, the player must be navigating to this location to satisfy. */
 	locationName?: string;
-	/** Optional relic-barrier filter retained for replay-compatible custom content. */
+	/** Optional barrier filter retained for replay-compatible custom content. */
 	maxBarrier?: number;
 	/**
 	 * "X or Y" conditions (Floral/Lantern/Tidal Fairy): a second alternative spec.
@@ -256,7 +256,7 @@ export interface DiscardAtLocationSpec {
 
 /** The candidate items that satisfy ONE spec branch (no `or` alternative). For a
  *  classTrait branch these are the matching spirits plus the player's augment
- *  tokens; otherwise the matching held rune/relic slots. */
+ *  tokens; otherwise the matching held rune slots. */
 function optionsForBranch(
 	player: PrivatePlayerState,
 	spec: DiscardAtLocationSpec
@@ -274,20 +274,14 @@ function optionsForBranch(
 		}
 		return out;
 	}
-	// rune / relic candidates, keyed by their held-slot identity.
-	const wantRelic = spec.what === 'relic';
+	// rune candidates, keyed by their held-slot identity.
 	const out: AwakenDiscardOption[] = [];
 	for (const slot of player.mats) {
 		if (!slot?.hasRune) continue;
-		const isRelic = slot.type === 'relic';
-		if (wantRelic !== isRelic) continue;
 		if (spec.name && !(slot.name ?? '').toLowerCase().includes(spec.name.toLowerCase())) continue;
-		// Relic barriers are not tracked on the held-rune
-		// snapshot, so every held relic is treated as qualifying. The filter is kept
-		// in the spec for documentation + forward-compat if barrier metadata lands.
 		out.push({
 			ref: { kind: 'rune', slotIndex: slot.slotIndex },
-			label: slot.name ?? (isRelic ? 'Relic' : 'Rune'),
+			label: slot.name ?? 'Rune',
 			runeId: slot.id
 		});
 	}
@@ -401,7 +395,7 @@ function discardRefs(player: PrivatePlayerState, refs: AwakenDiscardRef[], log: 
 			const slot = player.mats.find((r) => r.slotIndex === ref.slotIndex && r.hasRune);
 			if (!slot) return false;
 			slot.hasRune = false;
-			log.push(`Discarded ${slot.name ?? (slot.type === 'relic' ? 'relic' : 'rune')}.`);
+			log.push(`Discarded ${slot.name ?? 'rune'}.`);
 		} else if (ref.kind === 'spirit') {
 			const idx = player.spirits.findIndex((s) => s.slotIndex === ref.slotIndex);
 			if (idx < 0) return false;
@@ -490,7 +484,7 @@ const TWIN_PYRES_DICE = 5;
 function fireRuneSlots(player: PrivatePlayerState) {
 	const wild = runesAreWild(player);
 	return player.mats.filter((slot) => {
-		if (!slot?.hasRune || slot.type === 'relic' || slot.type === 'augment') return false;
+		if (!slot?.hasRune || slot.type === 'augment') return false;
 		const id = baseRuneIdForSlot(slot);
 		return id === FIRE_RUNE_ID || (wild && id !== null);
 	});

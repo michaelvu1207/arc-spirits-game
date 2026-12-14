@@ -1,6 +1,6 @@
 /**
  * Solar Guardian — "For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
- * (Michael, 14 December 2026; the relic ability is gone.)
+ * (Michael, 14 December 2026.)
  */
 
 import { describe, expect, it } from 'vitest';
@@ -19,7 +19,7 @@ const board = (sun: number) => [
 ];
 
 describe('Solar Guardian', () => {
-	it('acts when damage is taken and in every combat; no relic on awakening any more', () => {
+	it('acts when damage is taken and in every combat; nothing happens on awakening', () => {
 		expect(ability.map((a) => a.on)).toEqual(['onTakeDamage', 'inCombat']);
 	});
 
@@ -41,13 +41,6 @@ describe('Solar Guardian', () => {
 		expect(monster.player.combatDamageBonus).toBe(3);
 		const fewer = fire({ 'Solar Guardian': 1 }, 'inCombat', { player: { spirits: board(1), combatDamageBonus: 0 } });
 		expect(fewer.player.combatDamageBonus).toBe(2);
-	});
-
-	it('relics no longer matter', () => {
-		const { player } = fire({ 'Solar Guardian': 1 }, 'onTakeDamage', {
-			player: { spirits: board(0), damageReduction: 0, mats: [{ slotIndex: 1, hasRune: true, name: 'Teapot', type: 'relic' }] }
-		});
-		expect(player.damageReduction).toBe(1); // herself only
 	});
 
 	it('is in the average attack', () => {

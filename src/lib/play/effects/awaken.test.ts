@@ -87,7 +87,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		combatDamageBonus: 0,
 		stunImmune: false,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		combatDamageMultiplier: 1,
 		attackRollAdvantage: false,
@@ -95,7 +94,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		skipTakeDamage: false,
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -117,8 +115,8 @@ function runeSlot(ref: AwakenDiscardRef): number {
 /**
  * A held rune slot. `id` matches a catalog rune id; `name` is the display
  * fallback. `originId`/`classId`/`special` let a fixture pin the item's KIND so
- * wildcard matching (Any Rune ⇒ origin runes, Any Relic ⇒ relics) is exercised
- * faithfully: classId ⇒ augment, else originId ⇒ rune, else relic.
+ * wildcard matching (Any Rune ⇒ origin runes) is exercised faithfully:
+ * classId ⇒ augment, else originId ⇒ rune, else not a rune.
  */
 function rune(
 	slotIndex: number,
@@ -232,19 +230,15 @@ describe('checkAwakenCondition', () => {
 		).toBe(true);
 	});
 
-	// Regression: wildcard costs are KIND-STRICT. "Any Relic" counts ONLY relic-kind
-	// held items — origin runes never pay it; "Any Rune" counts ONLY origin runes —
-	// relics never pay it. (A synthetic cost: the Rune Smith no longer costs three of any
-	// relic — it costs 1 Mountain Rune in the November 2026 data.)
-	// See runeMatch.ts wildcardMatch.
-	const FAIRY_RELIC = 'e02af831-e599-4676-9e37-820d19bfc3e1';
+	// Regression: wildcard costs are KIND-STRICT. "Any Rune" counts ONLY origin runes — an
+	// item that is not a rune never pays it. See matMatch.ts wildcardMatch.
+	const NOT_A_RUNE = 'not-a-rune-id';
 
-	// (b) a 1× any-rune cost with held = 1 RELIC only → NOT awakenable (a relic
-	//     never pays a rune cost).
-	it('any-rune cost (×1): 1 RELIC held → NOT awakenable (relic ≠ rune)', () => {
+	// A 1× any-rune cost with one held item that is no rune → NOT awakenable.
+	it('any-rune cost (×1): 1 item that is not a rune held → NOT awakenable', () => {
 		const player = makePlayer({
 			spirits: [spirit(1, 'sleeper', 'Sleeper')],
-			mats: [rune(1, { id: FAIRY_RELIC, name: 'Fairy' })] // relic, no originId
+			mats: [rune(1, { id: NOT_A_RUNE, name: 'Not a rune' })] // no originId
 		});
 		const awaken: NormalizedAwaken = {
 			kind: 'rune_cost',
@@ -407,7 +401,7 @@ describe('payAwakenCondition', () => {
 		const FAIRY = 'fairy-id';
 		const awaken: NormalizedAwaken = {
 			kind: 'rune_cost',
-			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'relic', count: 2, wildcard: false }]
+			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'rune', count: 2, wildcard: false }]
 		};
 		const makeMats = () => [
 			rune(1, { id: FLOWER, name: 'Flower' }),
@@ -669,7 +663,7 @@ describe('runtime awakenSpirit gate', () => {
 	});
 
 	// F1: an EXPLICIT, COMPLETE discard selection is BINDING — the exact case from the
-	// audit (cost "Flower ×2", player selected two Fairy Relics, engine silently discarded
+	// audit (cost "Flower ×2", player selected two other items, engine silently discarded
 	// two Flowers). Wrong picks now reject; right picks pay; no picks still auto-pick.
 	//
 	// Regression: the mats carry NO `guid` — the production snapshot shape. The prior
@@ -682,7 +676,7 @@ describe('runtime awakenSpirit gate', () => {
 		const FAIRY = 'fairy-id';
 		const awaken: NormalizedAwaken = {
 			kind: 'rune_cost',
-			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'relic', count: 2, wildcard: false }]
+			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'rune', count: 2, wildcard: false }]
 		};
 		const catalog = awakenCatalog(awaken);
 		const seed = () => {
@@ -700,7 +694,7 @@ describe('runtime awakenSpirit gate', () => {
 		};
 		const RED_A = { ...HOST, seatColor: 'Red' as const };
 
-		// Wrong items: two Fairy Relics for a Flower ×2 cost → REJECTED, nothing spent.
+		// Wrong items: two other items for a Flower ×2 cost → REJECTED, nothing spent.
 		const wrong = seed();
 		const rejected = applyGameCommand(
 			wrong,
@@ -761,7 +755,7 @@ describe('runtime awakenSpirit gate', () => {
 		const FLOWER = 'flower-id';
 		const awaken: NormalizedAwaken = {
 			kind: 'rune_cost',
-			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'relic', count: 2, wildcard: false }]
+			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'rune', count: 2, wildcard: false }]
 		};
 		const catalog = awakenCatalog(awaken);
 		const state = startedGame(catalog);
@@ -850,11 +844,6 @@ describe('runtime awakenSpirit gate', () => {
 
 const IDS = AWAKEN_SPIRIT_IDS;
 
-/** A held relic slot (type='relic'); `name` drives the substring filter. */
-function relic(slotIndex: number, name: string, hasRune = true): MatSlotSnapshot {
-	return { slotIndex, hasRune, name, type: 'relic' };
-}
-
 /** Build an awaken-handler context (effect context + the spirit being flipped). */
 function handlerCtx(player: PrivatePlayerState, spiritSlot: PlaySpirit, command?: GameCommand) {
 	return {
@@ -936,7 +925,7 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 		});
 		const awaken: NormalizedAwaken = {
 			kind: 'rune_cost',
-			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'relic', count: 2, wildcard: false }]
+			mats: [{ runeId: FLOWER, name: 'Flower', kind: 'rune', count: 2, wildcard: false }]
 		};
 		const offer = buildAwakenOffer(ctxFor(player, catalogWith('rc', awaken)), { spirit: sp })!;
 		// One cost slot per required unit (Flower ×2), each eligible only to the two Flowers.
@@ -955,14 +944,14 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 		expect(offer.ineligible!.every((i) => i.reason.includes('Flower'))).toBe(true);
 	});
 
-	it('Any Rune excludes relics and includes eligible overflow beyond carry capacity', () => {
+	it('Any Rune excludes items that are not runes and includes eligible overflow beyond carry capacity', () => {
 		const sp = spirit(1, 'rc', 'Rune Cost');
 		const player = makePlayer({
 			spirits: [sp],
 			mats: [
-				rune(1, { id: 'fairy-id', name: 'Fairy' }), // relic — excluded
+				rune(1, { id: 'fairy-id', name: 'Fairy' }), // no origin — excluded
 				rune(2, { id: 'forest-id', name: 'Forest', originId: 'o-forest' }),
-				rune(3, { id: 'teapot-id', name: 'Teapot' }), // relic — excluded
+				rune(3, { id: 'teapot-id', name: 'Teapot' }), // no origin — excluded
 				rune(4, { id: 'cyber-id', name: 'Cyber', originId: 'o-cyber' }),
 				rune(5, { id: 'tidal-id', name: 'Tidal', originId: 'o-tidal' }), // overflow
 				rune(6, { id: 'lantern-id', name: 'Lantern', originId: 'o-lantern' }) // overflow
@@ -1629,7 +1618,7 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 		expect(res.ok).toBe(true);
 		if (!res.ok) throw new Error(res.error.message);
 		// Mage is now a real onLocationInteraction trade handler — it grants
-		// Enchanted/Exalted dice per rune/relic traded (covered in effects.test.ts) and
+		// Enchanted/Exalted dice per rune traded (covered in effects.test.ts) and
 		// emits NO manual prompt on the bare end-of-location beat (no trade ⇒ no grant).
 		const prompts = res.state.players.Red!.manualPrompts.filter((p) => p.source === 'class');
 		expect(prompts).toHaveLength(0);

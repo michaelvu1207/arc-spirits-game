@@ -6,9 +6,9 @@ import { BASE_RUNES } from './baseRunes';
  * the player which rune.
  *
  * Reward semantics reuse the single source of truth in `locationInteractions.ts`
- * (`REWARD_ICON_SEMANTICS`). The one contextual difference: the "Any relic" and
- * "Any basic rune" wildcard icons are COSTS in a location trade row, but as a
- * monster reward they are GAINS — "choose any one of these items". This module is
+ * (`REWARD_ICON_SEMANTICS`). The one contextual difference: the
+ * "Any basic rune" wildcard icon is a COST in a location trade row, but as a
+ * monster reward it is a GAIN — "choose any one of these runes". This module is
  * the single place that maps a monster reward token to its claimable effect, so
  * the engine (runtime.ts), the UI menu (MonsterRewardMenu) and the bot policy all
  * agree.

@@ -16,9 +16,9 @@ const CACHE_TTL_MS =
 let cachedCatalog: PlayCatalog | null = null;
 let cachedAt = 0;
 
-/** Resolve a mat's catalog `kind` from its FK columns (matches PlayCatalogRune). */
-function matKind(mat: { origin_id: string | null }): PlayCatalogRune['kind'] {
-	return mat.origin_id ? 'rune' : 'relic';
+/** A mat item with an origin is a rune. A row without one is not served (old data). */
+function isRuneRow(mat: { id: string; origin_id: string | null }): boolean {
+	return !!mat.origin_id && mat.id !== REMOVED_ANY_RELIC_ID;
 }
 
 /**
@@ -52,7 +52,7 @@ export function buildPlayCatalog(assets: AssetsData): PlayCatalog {
 	const originNames = new Map(assets.origins.map((entry) => [entry.id, REGION_ORIGIN_NAMES[entry.id] ?? entry.name]));
 	// Mat name+kind by id, for normalizing each spirit's awaken mat cost.
 	const runesById = new Map<string, AwakenRuneInfo>(
-		assets.mats.map((mat) => [mat.id, { name: mat.name, kind: matKind(mat) }])
+		assets.mats.filter(isRuneRow).map((mat) => [mat.id, { name: mat.name, kind: 'rune' as const }])
 	);
 
 	return regionCatalog({
@@ -78,14 +78,13 @@ export function buildPlayCatalog(assets: AssetsData): PlayCatalog {
 				origins: countRolesByName(spirit.traits?.origin_ids ?? [], originNames),
 				awaken: normalizeAwaken(spirit.awaken_condition, runesById)
 			})),
-		// Relics left the game on 2026-12-14: items without an origin are not served.
 		mats: [...assets.mats]
-			.filter((mat) => matKind(mat) !== 'relic' && mat.id !== REMOVED_ANY_RELIC_ID)
+			.filter(isRuneRow)
 			.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
 			.map((mat) => ({
 				id: mat.id,
 				name: mat.name,
-				kind: matKind(mat),
+				kind: 'rune' as const,
 				originId: mat.origin_id
 			})),
 		classes: [...assets.classes]

@@ -18,7 +18,7 @@ export const TRADER_BASIC_DICE = 3;
 type Slot = PrivatePlayerState['mats'][number];
 /** A held rune (an origin rune or the Any Rune), not an augment. */
 const isRune = (slot: Slot): boolean =>
-	slot.hasRune && !slot.classId && slot.type !== 'relic' && slot.type !== 'augment' && (slot.type === 'rune' || !!slot.originId);
+	slot.hasRune && !slot.classId && slot.type !== 'augment' && (slot.type === 'rune' || !!slot.originId);
 
 export const ability: ClassAbility[] = [
 	{

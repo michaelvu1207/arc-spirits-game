@@ -42,10 +42,8 @@ export interface EffectCombatInfo {
 
 /** What a resolved trade interaction gave up (Mage hooks `onLocationInteraction`). */
 export interface TradePayload {
-	/** Number of (non-relic) runes spent on the trade's cost. */
+	/** Number of runes spent on the trade's cost. */
 	runes: number;
-	/** Number of relics spent on the trade's cost. */
-	relics: number;
 }
 
 /**

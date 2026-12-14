@@ -707,7 +707,7 @@ async function maybeEnforceDeadline(session: PlaySessionRow): Promise<PlaySessio
 	// reward / in-flight draw, the round's Benefits grants, an un-flipped Awakening spirit or
 	// decision, a Cleanup corruption sacrifice / rune overflow) EXTENDS the deadline rather
 	// than being force-advanced — a forced advance would silently resolve it FOR them (incl.
-	// `chooseRune` and Benefits split/relic picks). Bots are excluded (they resolve during
+	// `chooseRune` and Benefits split/rune picks). Bots are excluded (they resolve during
 	// their own tick), and the extension is bounded so a disconnected seat can't stall the
 	// room: after the budget the backstop advance below fires. `botSeats` is loaded ONLY when
 	// an obligation is actually open (the rare path), never on the hot no-op.
@@ -1610,12 +1610,7 @@ function grantAwakenRunes(player: PrivatePlayerState, awaken: NormalizedAwaken |
 	let slot = (player.mats.at(-1)?.slotIndex ?? 0) + 1;
 	for (const req of awaken.mats) {
 		for (let n = 0; n < req.count; n += 1) {
-			const wildcardKind = req.wildcard
-				? req.runeId === WILDCARD_MAT_IDS.anyRune
-					? 'rune'
-					: 'relic'
-				: req.kind;
-			const isRune = req.wildcard ? wildcardKind === 'rune' : req.kind === 'rune';
+			const isRune = req.wildcard ? req.runeId === WILDCARD_MAT_IDS.anyRune : req.kind === 'rune';
 			const isAugment = req.wildcard ? false : req.kind === 'augment';
 			player.mats.push({
 				slotIndex: slot++,
@@ -1637,7 +1632,6 @@ function grantAwakenRunes(player: PrivatePlayerState, awaken: NormalizedAwaken |
  *     handler's `check` passes and `pay` consumes it on awaken;
  *   - "Discard N of any attack dice" (Space Invader) → grant enough attack dice;
  *   - "Discard N Arcane Abyss Spirits" → seed N spare cost 7–9 spirits to discard;
- *   - unique-relic costs → satisfied by distinct starting relics.
  * No-op for `rune_cost` (handled by grantAwakenRunes) and free flips.
  */
 function satisfyAwakenCondition(

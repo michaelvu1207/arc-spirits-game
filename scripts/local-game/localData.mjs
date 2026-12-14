@@ -97,7 +97,7 @@ function buildAbyssRows(frozen, locations, notes) {
 
 /**
  * Read all tables. Returns `{ tables, extras, notes }`: `tables` maps a table name to its rows,
- * `extras` holds the local rune/relic rows (their `icon` field names an icon_pool row), and
+ * `extras` holds the local rune rows (their `icon` field names an icon_pool row), and
  * `notes` lists what was missing or added.
  */
 export function loadLocalTables({ gameDir, repoRoot }) {
@@ -110,5 +110,5 @@ export function loadLocalTables({ gameDir, repoRoot }) {
 	const abyss = buildAbyssRows(frozen, tables.game_locations, notes);
 	tables.game_location_rows = [...tables.game_location_rows, ...abyss.rows];
 	tables.reward_row_assignments = abyss.assignments;
-	return { tables, extras: { runesAndRelics: mats.localRows }, notes };
+	return { tables, extras: { localRunes: mats.localRows }, notes };
 }

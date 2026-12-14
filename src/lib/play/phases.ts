@@ -452,7 +452,7 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 	// text; its effects live in effects/classes/theCorruptor.ts.)
 	// Queen gives no VP (classes/worldEnder.ts).
 	// (Relic Sentinel's old "+6 VP at 24 VP while Good" claim is not in the November 2026
-	// text; its relic guard lives in effects/classes/worldGuardian.ts.)
+	// text.)
 
 	return grants;
 }
@@ -517,20 +517,20 @@ export function tryAdvanceFromAwakening(state: PublicGameState, catalog?: PlayCa
 }
 
 /**
- * Cleanup step — the final housekeeping phase: trim held runes/relics down to the
+ * Cleanup step — the final housekeeping phase: trim held runes down to the
  * carry limit and resolve any outstanding corruption sacrifice, then pass. The grants
  * (Benefits) and awaken flips happened in the two prior phases.
  */
 export function enterCleanup(state: PublicGameState, catalog?: PlayCatalog): void {
 	// Backstop for seats that did not press "Done awakening" (auto-ready, host force-advance,
-	// deadline): an unanswered relic card resolves as "keep" before Cleanup.
+	// deadline): cards that are not carried into the next round are closed before Cleanup.
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
 		if (!player) continue;
 		// Trader: an unanswered card discards nothing and is not carried into the next round.
 		if ((player.pendingDecisions ?? []).some((d) => d.kind === TRADER_KIND))
 			player.pendingDecisions = player.pendingDecisions.filter((d) => d.kind !== TRADER_KIND);
-		// A Cultivate card made after the Location step (rules `cultivateRuneOrRelic`,
+		// A Cultivate card made after the Location step (rule
 		// `masterBarrierChoice`) is not carried into the next round: unanswered, it gives its
 		// default reward now.
 		const open = (player.pendingDecisions ?? []).filter(
@@ -602,7 +602,7 @@ export function recomputeAwakenEligibility(state: PublicGameState, catalog?: Pla
 			});
 			if (!canAutoAwaken(ctx, { spirit: s })) {
 				// Not yet payable — surface a passive hint of what it needs (Faeries
-				// waiting on a relic, location-gated discards, etc.).
+				// waiting on a rune, location-gated discards, etc.).
 				const lockedOffer = buildAwakenLockedOffer(ctx, { spirit: s });
 				if (lockedOffer) locked.push(lockedOffer);
 				continue;

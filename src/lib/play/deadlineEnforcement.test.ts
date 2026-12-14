@@ -307,7 +307,7 @@ describe('location deadline extension (resolvePassedDeadline)', () => {
  * Extension coverage for the three post-location resolution phases (Benefits, Awakening,
  * Cleanup), the twin of the Location bug: a forced advance past their deadline silently
  * resolves an open obligation FOR the player — Benefits auto-claims the round's grants with
- * default Tainted-split + relic picks, Awakening abandons an un-resolved decision / flip,
+ * default Tainted-split + rune picks, Awakening abandons an un-resolved decision / flip,
  * Cleanup auto-sacrifices spirits for a corruption debt. `resolvePassedDeadline` now extends
  * for a present, non-bot seat in ANY of these phases (blocking work mirrors
  * `seatHasResolutionWork`), bounded by the same per-phase grace budget.

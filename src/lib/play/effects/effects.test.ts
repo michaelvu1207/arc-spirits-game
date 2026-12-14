@@ -49,7 +49,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		combatDamageBonus: 0,
 		stunImmune: false,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		combatDamageMultiplier: 1,
 		attackRollAdvantage: false,
@@ -57,7 +56,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		skipTakeDamage: false,
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -670,7 +668,6 @@ describe('Cursed Spirit (cleanup claim — no longer an awakeningPhase auto-gran
 		});
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
 		expect(p.attackDice).toHaveLength(0);
-		expect(p.relics).toBe(0);
 		expect(p.unplacedAugments?.length ?? 0).toBe(0);
 	});
 });

@@ -496,14 +496,10 @@ function interactionCanGrantClass(
 	return !!interaction?.gains.some((gain) => gainCanGrantClass(gain, catalog, className));
 }
 
-function interactionCostsRelic(interaction: LocationInteraction | undefined): boolean {
+function interactionCostsSpecialItem(interaction: LocationInteraction | undefined): boolean {
 	return !!interaction?.cost.some(
 		(cost) => cost.match === 'specialRune'
 	);
-}
-
-function heldRelicCount(player: PublicGameState['players'][SeatColor] | undefined): number {
-	return (player?.mats ?? []).filter((slot) => slot.hasRune && slot.type === 'relic').length;
 }
 
 function filterGoodTargetActionDisciplineActions(
@@ -566,7 +562,7 @@ function filterGoodTargetActionDisciplineActions(
 		const improvesCultivatorProgress = nextCultivatorProgress > currentCultivatorProgress;
 		if (
 			needsCultivatorTicket &&
-			interactionCostsRelic(interaction) &&
+			interactionCostsSpecialItem(interaction) &&
 			!improvesCultivatorProgress
 		) {
 			return false;
@@ -1211,8 +1207,6 @@ function goodBuilderHp4ScoreFloorActionScore(
 	const afterCounts = awakenedClassCounts(after);
 	const beforePendingAugments = pendingAugmentClassCounts(before, catalog);
 	const afterPendingAugments = pendingAugmentClassCounts(after, catalog);
-	const beforeRelics = heldRelicCount(before);
-	const afterRelics = heldRelicCount(after);
 	const vpDelta = (after.victoryPoints ?? 0) - (before.victoryPoints ?? 0);
 	const statusDelta = (after.statusLevel ?? 0) - (before.statusLevel ?? 0);
 	const hp = monster ? (monster.maxHp ?? monster.hp ?? 0) : 0;
@@ -1313,14 +1307,6 @@ function goodBuilderHp4ScoreFloorActionScore(
 		case 'resolveLocationInteraction': {
 			const interaction = locationInteractionForAction(state, seat, catalog, action);
 			if (interactionGrantsCursed(interaction)) score -= 15_000;
-			if (
-				interactionCostsRelic(interaction) &&
-				beforeRelics > afterRelics &&
-				needsCultivatorTicket &&
-				cultivatorProgressDelta <= 0
-			) {
-				score -= 18_000;
-			}
 			if (
 				cultivatorProgressDelta > 0 &&
 				interactionCanGrantClass(interaction, catalog, 'Cultivator')
@@ -1531,7 +1517,6 @@ function goodBuilderOracleDestinations(
 		((counts['Hero Mintyheart'] ?? 0) <= 0 && (player.maxBarrier ?? 0) >= 8);
 	const wantsTeam =
 		player.spirits.length < 6 || wantsPassiveScorer || (counts['Beast'] ?? 0) < 2;
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const hasWorldGuardianFinish = (counts['Relic Sentinel'] ?? 0) > 0 && vp >= 24;
 	const hasHealerRestVp = (counts['Hero Mintyheart'] ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
 	const cleanFarmReady =
@@ -1617,7 +1602,6 @@ function goodBuilderSupportOracleDestinations(
 		survivalTarget > 0 &&
 		(player.maxBarrier ?? 0) >= survivalTarget &&
 		(player.barrier ?? 0) < survivalTarget;
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const hasWorldGuardianFinish = (counts['Relic Sentinel'] ?? 0) > 0 && vp >= 24;
 	const hasHealerRestVp = (counts['Hero Mintyheart'] ?? 0) > 0 && (player.maxBarrier ?? 0) >= 10;
 	const wantsScorer =
@@ -1666,7 +1650,6 @@ function goodBuilderNoncontestSupportDestinations(
 		survivalTarget > 0 && maxBarrier >= survivalTarget && barrier < survivalTarget;
 	const needsMaxBarrier =
 		survivalTarget > 0 && maxBarrier < survivalTarget && (counts.Cultivator ?? 0) >= 2;
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const wantsPassiveScorer =
 		(raw['Overseer'] ?? 0) <= 0 ||
 		((raw['Relic Sentinel'] ?? 0) <= 0 && vp >= 12) ||
@@ -1726,10 +1709,7 @@ function goodNonfallenFarmBuildDestinations(
 	const maxBarrier = player.maxBarrier ?? 0;
 	const needsDamage = monsterHp > 0 && attack < monsterHp + 0.5 && firepower < threshold;
 	const canRestoreWithLantern = (counts.Cultivator ?? 0) >= 2 || maxBarrier < survivalTarget;
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	if (needsDamage) return ['Water Region'];
-	if (barrier < Math.min(maxBarrier, survivalTarget) && hasRelic)
-		return ['Forest Region', 'Fire Region'];
 	if (barrier < Math.min(maxBarrier, survivalTarget) || canRestoreWithLantern)
 		return ['Fire Region', 'Water Region'];
 	if (farm.valid && farm.rewardVp > 0) return ['Arcane Abyss'];
@@ -1892,7 +1872,6 @@ function goodNonfallenFarmTargetPivotDestinations(
 	const clean = computeKillProbability(state, seat, catalog, { allowCorruptKill: false });
 	const firepower = firepowerKillProbability(state, seat, catalog);
 	const attack = expectedAttack(player);
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const wantsScorer =
 		vp >= 18 ||
 		(raw['Overseer'] ?? 0) <= 0 ||
@@ -1967,7 +1946,6 @@ function goodNonfallenFarmTargetEvadeDestinations(
 	const clean = computeKillProbability(state, seat, catalog, { allowCorruptKill: false });
 	const firepower = firepowerKillProbability(state, seat, catalog);
 	const attack = expectedAttack(player);
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const needsRestore =
 		survivalTarget > 0 && maxBarrier >= survivalTarget && barrier < survivalTarget;
 	const needsMaxBarrier =
@@ -2023,7 +2001,6 @@ function goodNonfallenScoreFloorDestinations(
 	const raw = allClassCounts(player);
 	const spiritAnimal = counts['Beast'] ?? 0;
 	const cultivatorProgress = (counts.Cultivator ?? 0) + (pendingAugments.Cultivator ?? 0);
-	const hasRelic = (player.mats ?? []).some((r) => r.hasRune && r.type === 'relic');
 	const canSurviveNow = survivalTarget <= 0 || barrier >= survivalTarget;
 	const canRestore = survivalTarget <= 0 || maxBarrier >= survivalTarget;
 	const damageReady =

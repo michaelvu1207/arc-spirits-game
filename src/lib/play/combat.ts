@@ -108,8 +108,8 @@ export function initiativeDiceOf(player: Pick<PrivatePlayerState, 'extraInitiati
  * Roll this player's initiative dice and return how many of them hit. Every player has ONE die
  * (Michael, 2026-11-26); a Paladin's owner has more (Michael, 2026-11-28: "paladin should gain 1
  * initiative dice permanently when awakened"). A die has 12 sides; how many of them give the
- * initiative depends on the status at the start of the combat (`initiativeHits`: Pure 4, Tainted 6,
- * Corrupt 7, Fallen 8). A roll of that number or less hits, and each die that hits is 1 initiative.
+ * initiative depends on the status at the start of the combat (`initiativeHits`: Pure 8, Tainted 6,
+ * Corrupt 4, Fallen 2). A roll of that number or less hits, and each die that hits is 1 initiative.
  * The sides rolled stay on the player for the records. `who` starts the log line ("You roll" /
  * "Red rolls"); the line of the first die keeps its wording, a further die says "another".
  */
