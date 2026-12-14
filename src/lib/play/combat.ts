@@ -33,6 +33,7 @@ import { captainDamage } from './effects/classes/captain';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
+import { SOLAR_GUARDIAN_PER_SUN_SPIRIT, sunSpiritCount } from './effects/classes/ancientMagus';
 import {
 	difficulty3DamageReduction,
 	difficulty2Enraged,
@@ -468,6 +469,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
+	// Solar Guardian: 1 more damage for every awake Sun spirit, in every combat.
+	if (has('Solar Guardian')) add('Solar Guardian', sunSpiritCount(player) * SOLAR_GUARDIAN_PER_SUN_SPIRIT);
 	add('Battle Fury', furyDice * arcaneMean);
 	// Captain: 1 more damage for every other awake Hero, in every combat.
 	if (has('Hero Captain')) add('Hero Captain', captainDamage(player, counts['Hero Captain'] ?? 0));

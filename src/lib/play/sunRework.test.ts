@@ -124,33 +124,13 @@ describe('Sunflower Maiden', () => {
 });
 
 describe('Solar Guardian', () => {
-	const cleric = () => makePlayer({ spirits: [spirit(1, { 'Solar Guardian': 1 }), spirit(2, { Fighter: 1 })] });
-	it("a relic choice card (Cultivator's options) on this spirit's own awakening only", () => {
-		const { player, state } = fire(cleric(), 'awakening', { slotIndex: 1 });
-		const card = player.pendingDecisions[0];
-		expect(card.kind).toBe('clericRelic');
-		expect(card.options.map((o) => o.label)).toEqual([
-			'Fairy Relic',
-			'Cleansing Teapot Relic',
-			'Firecracker Relic',
-			'Flower Relic',
-			'Diamond Relic'
-		]);
-		const log = resolveFirst(state, '2');
-		expect(log).toContain('Solar Guardian: gained Firecracker Relic.');
-		expect(player.relics).toBe(1);
-		expect(player.mats[0]).toMatchObject({ name: 'Firecracker Relic', type: 'relic', relicTool: true });
-		expect(fire(cleric(), 'awakening', { slotIndex: 2 }).player.pendingDecisions).toHaveLength(0);
-	});
-	it('3 less damage per unique relic', () => {
-		const player = makePlayer({
-			barrier: 10,
-			maxBarrier: 10,
-			spirits: [spirit(1, { 'Solar Guardian': 1 })],
-			mats: [{ slotIndex: 1, hasRune: true, name: 'Flower Relic', type: 'relic' }]
-		});
+	it('no relic card on awakening; 1 less damage for every awake Sun spirit (Michael, 14 December 2026)', () => {
+		const sun = (slot: number, classes: Record<string, number> = {}) => ({ ...spirit(slot, classes), origins: { Sun: 1 } });
+		const cleric = () => makePlayer({ barrier: 10, maxBarrier: 10, spirits: [sun(1, { 'Solar Guardian': 1 }), sun(2), spirit(3, { Fighter: 1 })] });
+		expect(fire(cleric(), 'awakening', { slotIndex: 1 }).player.pendingDecisions).toHaveLength(0);
+		const player = cleric();
 		takeDamage(player, 5, { state: makeState(player), seat: 'Red', catalog: frozen }, []);
-		expect(player.barrier).toBe(8);
+		expect(player.barrier).toBe(7); // 5 less 2 Sun spirits
 	});
 });
 
@@ -319,7 +299,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.',
 		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		'Solar Guardian': "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
+		'Solar Guardian': 'For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
 		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {

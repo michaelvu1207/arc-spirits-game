@@ -1136,7 +1136,7 @@
     "position": 19,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Reduces incoming damage for each unique relic you hold.",
+    "description": "Reduces incoming damage and deals more damage for each Sun spirit.",
     "footer": "",
     "created_at": "2026-03-20T00:45:30.2334+00:00",
     "updated_at": "2026-10-16T04:45:15.064938+00:00",
@@ -1149,7 +1149,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3."
+            "description": "For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
           }
         ]
       }
