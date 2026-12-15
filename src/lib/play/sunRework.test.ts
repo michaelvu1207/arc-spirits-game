@@ -249,7 +249,7 @@ describe('PvP Victory Points: 2 for the attack, 1 more for each player corrupted
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen' });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each Good player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each player corrupted)'
 		);
 	});
 });

@@ -490,54 +490,20 @@ describe('Mountain Monk (the old onTakeDamage rule is gone)', () => {
 // ── P4: combat-trigger class coverage (onMonsterKill / awakening) ─────────────
 
 describe('Hero Zarek (onMonsterKill)', () => {
-	it('gains 1 potential when overkilling by ≥2 on a kill', () => {
-		const p = makePlayer({
-			maxBarrier: 4,
-			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 7, overkill: 3, killed: true }
-		});
-		expect(p.maxBarrier).toBe(5); // +1 potential
-		expect(p.attackDice).toHaveLength(0); // no enchanted die (it killed)
-	});
-
-	it('does NOT gain potential when overkill is below 1', () => {
-		const p = makePlayer({
-			maxBarrier: 4,
-			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 5, overkill: 0, killed: true }
-		});
-		expect(p.maxBarrier).toBe(4);
-	});
-
-	it('gains nothing when it does NOT kill (no attack die)', () => {
-		const p = makePlayer({
-			maxBarrier: 10,
-			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 2, overkill: 0, killed: false }
-		});
-		expect(p.attackDice).toHaveLength(0);
-		expect(p.maxBarrier).toBe(10); // no potential (no overkill)
-	});
-
-	it('activates per fighter — two Adaptive Fighters grant two potential on an overkill', () => {
-		const p = makePlayer({
-			maxBarrier: 4,
-			spirits: [
-				spirit(1, 'A', { 'Hero Zarek': 1 }, {}),
-				spirit(2, 'B', { 'Hero Zarek': 1 }, {})
-			]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 7, overkill: 3, killed: true }
-		});
-		expect(p.maxBarrier).toBe(6); // +1 potential × 2 fighters
-		expect(p.attackDice).toHaveLength(0); // killed → no enchanted die
+	// Since 15 December 2026 Hero Zarek is "If you are Good and have 10 Attack Dice, deal 3 more
+	// damage in [Combat]." (effects/classes/adaptiveFighter.test.ts). A kill gives it nothing.
+	it('gains nothing from a kill, with or without damage to spare, one copy or two', () => {
+		for (const overkill of [0, 3]) {
+			const p = makePlayer({
+				maxBarrier: 4,
+				spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {}), spirit(2, 'B', { 'Hero Zarek': 1 }, {})]
+			});
+			applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
+				combat: { dealt: 7, overkill, killed: true }
+			});
+			expect(p.maxBarrier).toBe(4);
+			expect(p.attackDice).toHaveLength(0);
+		}
 	});
 });
 

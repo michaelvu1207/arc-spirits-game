@@ -341,7 +341,7 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 1 more VP for each 
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Overseer': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each Good player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each player corrupted)'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view, 'Red', frozen)).toBe('Do not attack this round (pass the encounter)');
 	});

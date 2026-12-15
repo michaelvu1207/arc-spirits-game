@@ -273,9 +273,12 @@ export function labelFor(
 			if (isGuardian(me, TARON) && others.length === 1 && (others[0][1]?.statusLevel ?? 0) >= 2)
 				return `Taron: start a combat with ${others[0][0]}, the more corrupt player you are alone with (you gain ${TARON_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
 			const pay = isGuardian(state.players[seat], NOX)
-				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP} VP for each Good player corrupted`
-				: `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each Good player corrupted`;
-			return `Attack the Good players at your location (PvP group attack${pay})`;
+				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP} VP for each player corrupted`
+				: `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each player corrupted`;
+			// While every player is Evil, a Fallen player attacks the Corrupt players at the location.
+			return others.length > 0 && others.every(([, p]) => (p?.statusLevel ?? 0) >= 2)
+				? `Attack the Corrupt players at your location (every player is Evil, so Fallen players may attack Corrupt players; PvP group attack${pay})`
+				: `Attack the Good players at your location (PvP group attack${pay})`;
 		}
 		case 'passEncounter':
 			return 'Do not attack this round (pass the encounter)';

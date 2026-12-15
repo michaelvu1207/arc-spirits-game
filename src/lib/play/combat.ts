@@ -30,6 +30,7 @@ import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
 import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
 import { captainDamage } from './effects/classes/captain';
+import { zarekDamage } from './effects/classes/adaptiveFighter';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
@@ -450,6 +451,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	add('Battle Fury', furyDice * arcaneMean);
 	// Captain: 1 more damage for every other awake Hero, in every combat.
 	if (has('Hero Captain')) add('Hero Captain', captainDamage(player, counts['Hero Captain'] ?? 0));
+	// Hero Zarek: 3 more damage while the player has all 10 attack dice.
+	if (has('Hero Zarek')) add('Hero Zarek', zarekDamage(player, counts['Hero Zarek'] ?? 0));
 	// The guardian's own damage: Illumina's Sun and Moon spirits, Embers' runes discarded this round.
 	add('Illumina', illuminaDamage(player));
 	if (isGuardian(player, EMBERS)) add('Embers', player.embersDamageThisRound ?? 0);

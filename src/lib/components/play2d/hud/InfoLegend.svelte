@@ -148,7 +148,7 @@
 			eyebrow: 'Round reveal',
 			summary: 'The reveal shows where each player committed before the round enters those realms.',
 			tips: [
-				'Good players sharing a location with an Evil player may become encounter targets, at the Arcane Abyss too.',
+				'Good players sharing a location with an Evil player may become encounter targets, at the Arcane Abyss too. While every player is Evil, Corrupt players sharing a location with a Fallen player may become targets.',
 				'Players at the Arcane Abyss then draw or fight monster cards.',
 				'The reveal is informational; the next screen hosts the active choices.'
 			]
@@ -242,7 +242,7 @@
 			eyebrow: 'Shared realm',
 			summary: 'Encounter handles player conflicts after destinations are revealed.',
 			tips: [
-				'Fallen players are Evil-aligned and may attack co-located Good players.',
+				'Corrupt and Fallen players are Evil-aligned and may attack co-located Good players. While every player is Evil, Fallen players may attack co-located Corrupt players.',
 				'Group attacks require eligible Evil players at that location to agree.',
 				'Holding or passing skips the attack choice for your seat.'
 			]
@@ -411,14 +411,14 @@
 	// ── Player status / corruption ladder (grounded in the engine) ───────────────
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
 	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
-	// Only Fallen is Evil (isEvilAlignment).
+	// Corrupt and Fallen are Evil (isEvilAlignment).
 	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you gain ${pvpVpPerCorrupted(null)} more VP for each one you corrupt`;
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',
-		Corrupt: 'Deeply corrupted. Still Good-aligned.',
+		Corrupt: `Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. While every player is Evil, Fallen players may attack you.`,
 		Fallen:
-			`Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. ` +
+			`Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. While every player is Evil, you may attack co-located Corrupt players instead. ` +
 			'You can’t fall any further; further corruptions still cost their sacrifice, and each spirit you can’t pay costs 1 VP.'
 	});
 	const statusLevels = $derived(

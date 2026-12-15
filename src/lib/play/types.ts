@@ -241,6 +241,27 @@ export function isEvilAlignment(statusLevel: number): boolean {
 	return statusLevel >= 2;
 }
 
+/** True when every player in the game is Evil (Corrupt or Fallen). */
+export function allPlayersEvil(state: { activeSeats: readonly string[]; players: Record<string, { statusLevel?: number } | undefined> }): boolean {
+	return state.activeSeats.length > 0 && state.activeSeats.every((s) => isEvilAlignment(state.players[s]?.statusLevel ?? 0));
+}
+
+/**
+ * Who may attack whom in the Encounter phase.
+ *  - Normally: Evil players (Corrupt, Fallen) attack the Good players (Pure, Tainted) at their location.
+ *  - While EVERY player in the game is Evil, there is no Good player left to attack: then Fallen players
+ *    may attack the Corrupt players at their location (Michael, 15 December 2026: "if all players are
+ *    evil, then fallen players may attack corrupt players").
+ */
+export function isEncounterAttacker(state: Parameters<typeof allPlayersEvil>[0], seat: string): boolean {
+	const level = state.players[seat]?.statusLevel ?? 0;
+	return allPlayersEvil(state) ? level >= 3 : isEvilAlignment(level);
+}
+export function isEncounterDefender(state: Parameters<typeof allPlayersEvil>[0], seat: string): boolean {
+	const level = state.players[seat]?.statusLevel ?? 0;
+	return allPlayersEvil(state) ? level === 2 : !isEvilAlignment(level);
+}
+
 /** The spirit-board cap — flat now. Corruption no longer shrinks your slots by status; instead
  *  each corruption forces an escalating sacrifice (see setCorruptionDiscardObligation). */
 export const MAX_SPIRITS = 7;

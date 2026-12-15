@@ -21,15 +21,22 @@ import { augmentContributions } from '../augments';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from './originRewards';
 import { restBarrier } from '../rules';
 import { gainOriginRunes } from './originCultivate';
+import { HERO_CLASS_FALLBACK } from './heroes';
+import { isEvilAlignment } from '../types';
 
 /** Class trait counts from AWAKENED spirits only (unawakened classes are inactive).
  *  Placed spirit augments also contribute their class — but only while their host
  *  spirit is awakened (they follow the spirit); see {@link augmentContributions}. */
 export function awakenedClassCounts(player: PrivatePlayerState): Record<string, number> {
 	const counts: Record<string, number> = {};
+	// Every Hero ability starts with "If you are Good" (Michael, 15 December 2026): while the player is
+	// Evil (Corrupt or Fallen) an awake Hero gives no class count, so none of its abilities work. The
+	// Hero is still an awake Hero spirit (Hero Captain counts it by spirit, not by class).
+	const heroesOff = isEvilAlignment(player.statusLevel ?? 0);
 	for (const spirit of player.spirits) {
 		if (spirit.isFaceDown) continue;
 		for (const [cls, n] of Object.entries(spirit.classes ?? {})) {
+			if (heroesOff && HERO_CLASS_FALLBACK.has(cls)) continue;
 			counts[cls] = (counts[cls] ?? 0) + (typeof n === 'number' ? n : 1);
 		}
 	}

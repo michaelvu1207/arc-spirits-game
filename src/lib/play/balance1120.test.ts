@@ -167,17 +167,17 @@ describe('Cursed Spirit: the dice of the Tainted reward are Basic', () => {
 	});
 });
 
-describe('Hero Zarek: no attack dice for a fight that does not kill', () => {
+describe('Hero Zarek: a fight gives no attack dice and (since 15 December 2026) no Max Barrier', () => {
 	const fire = (combat: { dealt: number; overkill: number; killed: boolean }) => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Hero Zarek': 1 })] });
 		const before = p.maxBarrier;
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat });
 		return { dice: p.attackDice.map((d) => d.tier).join(','), maxBarrier: p.maxBarrier - before };
 	};
-	it('a failed kill gives nothing, an overkill by 1 or more gives 1 Max Barrier', () => {
+	it('a failed kill gives nothing, and so does a kill with damage to spare', () => {
 		expect(fire({ dealt: 1, overkill: 0, killed: false })).toEqual({ dice: '', maxBarrier: 0 });
-		expect(fire({ dealt: 9, overkill: 2, killed: true })).toEqual({ dice: '', maxBarrier: 1 });
-		expect(fire({ dealt: 8, overkill: 1, killed: true })).toEqual({ dice: '', maxBarrier: 1 });
+		expect(fire({ dealt: 9, overkill: 2, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
+		expect(fire({ dealt: 8, overkill: 1, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
 		expect(fire({ dealt: 7, overkill: 0, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
 	});
 });
@@ -320,7 +320,7 @@ describe('Hero Nyra converts once a round, 2 augments each time (Michael, 2026-1
 		expect(cultivate()).toBe(1);
 	});
 	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('When you Cultivate, you may convert 2 of your Spirit Augments into 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you Cultivate, you may convert 2 of your Spirit Augments into 1 Arcane Attack Dice (once a round).');
 	});
 });
 

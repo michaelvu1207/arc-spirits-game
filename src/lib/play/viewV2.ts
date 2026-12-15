@@ -32,7 +32,7 @@ import type {
 	SeatColor,
 	SpectatorProjection
 } from './types';
-import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
+import { ALL_DESTINATIONS, isEncounterAttacker, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import { abyssAffordance, type AbyssAffordance } from './abyssAffordance';
 import { canApply } from './legality';
 import { seatHasResolutionWork } from './phases';
@@ -827,7 +827,7 @@ export function computeEncounter(
 	const duel = taronDuelTarget(state, seat);
 	if (duel)
 		return { eligibleTargets: [duel], votesPending: (player.encounterVote ?? null) === null ? [seat] : [], taronDuel: true };
-	if (!isEvilAlignment(player.statusLevel)) return undefined;
+	if (!isEncounterAttacker(state, seat)) return undefined;
 	const eligibleTargets = encounterGoodTargets(state, seat, catalog);
 	if (eligibleTargets.length === 0) return undefined;
 	const aggressors = encounterEvilAggressorsAt(state, player.navigationDestination ?? null, catalog);

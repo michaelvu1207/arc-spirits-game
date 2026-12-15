@@ -65,6 +65,8 @@ type AbyssActor = {
 	monsterDrawCount?: number;
 	/** Where the player is this round (Hero Ironmane's draws count as battle actions only at the Arcane Abyss). */
 	navigationDestination?: string | null;
+	/** Status (Hero Ironmane works only while the player is Good). */
+	statusLevel?: number;
 };
 /** `extraActions` key of Star Traveler: one more use of each location action at a Spirit World location. */
 export const SPIRIT_WORLD_REPEAT = 'spiritWorldLocationInteraction';
@@ -87,6 +89,8 @@ export const DRAW_AS_BATTLE = 'drawAsBattle';
  *  (Monster Fight trade) there is no draw to trade, so it adds no battle action there. */
 const drawsBecomeBattleActions = (player: AbyssActor): boolean =>
 	(player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0 &&
+	// "If you are Good": a player who became Evil after the Navigation reveal has lost it.
+	(player.statusLevel ?? 0) < 2 &&
 	(player.navigationDestination == null || player.navigationDestination === 'Arcane Abyss');
 
 /** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`:

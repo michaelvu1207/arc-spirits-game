@@ -167,7 +167,7 @@ describe('the working tables (lab/data)', () => {
 		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
 		// Since 2026-12-05 in place of the monster draw (Michael: "instead of drawing a monster card,
 		// you may instead do a battle action in place of this action").
-		expect(brief).toContain('At the Arcane Abyss, instead of drawing a monster card, you may take a battle action.');
+		expect(brief).toContain('If you are Good, at the Arcane Abyss, instead of drawing a monster card, you may take a battle action.');
 		expect(brief).toContain('with Hero Ironmane awake you may take one more in place of your monster draw of the visit');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});

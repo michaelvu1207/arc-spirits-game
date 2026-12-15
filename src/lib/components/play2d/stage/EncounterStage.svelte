@@ -48,11 +48,11 @@
 		{#if taronDuel}
 			Taron: you are alone with one player more corrupt than you. Start a combat with them? +{TARON_CORRUPT_VP} VP if you corrupt them.
 		{:else if nox}
-			Attack the Good players here: +{NOX_ATTACK_VP} VP for the attack and +{NOX_CORRUPT_VP} VP for each player you corrupt.
-			{#if needsAllies}Every Evil player at this location must agree.{/if}
+			Attack the players shown here: +{NOX_ATTACK_VP} VP for the attack and +{NOX_CORRUPT_VP} VP for each player you corrupt.
+			{#if needsAllies}Every player here who may attack must agree.{/if}
 		{:else}
-			Attack the Good players here for +{PVP_VP_ENGAGE} VP, and +{PVP_VP_PER_CORRUPTED} VP more for each player you corrupt.
-			{#if needsAllies}Every Evil player at this location must agree.{/if}
+			Attack the players shown here for +{PVP_VP_ENGAGE} VP, and +{PVP_VP_PER_CORRUPTED} VP more for each player you corrupt.
+			{#if needsAllies}Every player here who may attack must agree.{/if}
 		{/if}
 	</p>
 	<div class="targets" data-testid="encounter-targets">

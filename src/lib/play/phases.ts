@@ -26,7 +26,9 @@ import {
 	ALL_DESTINATIONS,
 	RUNE_CARRY_LIMIT,
 	STATUS_LADDER,
-	isEvilAlignment
+	isEvilAlignment,
+	isEncounterAttacker,
+	isEncounterDefender
 } from './types';
 import { nextInt } from './rng';
 import { getPowerAutoCommand } from './navigationPowerProgress';
@@ -258,8 +260,8 @@ export function encounterAggressors(
 	for (const [dest, seats] of Object.entries(state.locationOccupancy)) {
 		if (!pvpAllowedAt(dest)) continue;
 		const list = (seats ?? []) as SeatColor[];
-		const evil = list.filter((s) => isEvilAlignment(state.players[s]?.statusLevel ?? 0));
-		const good = list.filter((s) => !isEvilAlignment(state.players[s]?.statusLevel ?? 0));
+		const evil = list.filter((s) => isEncounterAttacker(state, s));
+		const good = list.filter((s) => isEncounterDefender(state, s));
 		if (evil.length > 0 && good.length > 0) {
 			for (const s of evil) actors.add(s);
 		}

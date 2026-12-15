@@ -44,7 +44,7 @@ import { runesAreWild } from './effects/matMatch';
 import { locationLabel } from './locations';
 import { applyCorruptionEffects } from './effects/corruption';
 import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress } from './effects/awakenHandlers';
-import { STATUS_LADDER, isEvilAlignment, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
+import { STATUS_LADDER, isEvilAlignment, isEncounterAttacker, isEncounterDefender, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
 
 const DICE_GRID_START_X = -0.5;
 const DICE_GRID_START_Z = 0;
@@ -3610,7 +3610,7 @@ function reduceCommand(
 			// An Evil aggressor passing is a DECLINE vote — the group attack needs every
 			// co-located Evil player to agree, so one decline cancels it for that location.
 			if (
-				(isEvilAlignment(active.player.statusLevel) &&
+				(isEncounterAttacker(state, active.seatColor) &&
 					encounterGoodTargets(state, active.seatColor, catalog).length > 0) ||
 				taronDuelTarget(state, active.seatColor)
 			) {
@@ -3629,11 +3629,16 @@ function reduceCommand(
 			if (!active) return failure('seat_required', 'Only seated players can initiate combat.');
 			// Taron (guardian) may start a combat with the single Evil player he is alone with.
 			const duel = taronDuelTarget(state, active.seatColor);
-			if (!isEvilAlignment(active.player.statusLevel) && !duel) {
-				return failure('not_evil', 'Only Evil-aligned players may initiate combat.');
+			if (!isEncounterAttacker(state, active.seatColor) && !duel) {
+				return failure(
+					'not_evil',
+					isEvilAlignment(active.player.statusLevel)
+						? 'While every player is Evil, only Fallen players may initiate combat.'
+						: 'Only Evil-aligned players may initiate combat.'
+				);
 			}
 			if (encounterGoodTargets(state, active.seatColor, catalog).length === 0 && !duel) {
-				return failure('no_targets', 'There are no Good players at your location to attack.');
+				return failure('no_targets', 'There are no players at your location that you may attack.');
 			}
 			// Cast this aggressor's ATTACK vote. The group strike fires only once EVERY
 			// co-located Evil player has voted to attack (unanimous); a single decline
@@ -3666,7 +3671,7 @@ export function encounterGoodTargets(
 		(s) =>
 			s !== seat &&
 			state.players[s]?.navigationDestination === dest &&
-			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterDefender(state, s)
 	);
 }
 
@@ -3682,13 +3687,13 @@ export function encounterEvilAggressorsAt(
 	const hasGood = state.activeSeats.some(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
-			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterDefender(state, s)
 	);
 	if (!hasGood) return [];
 	return state.activeSeats.filter(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
-			isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterAttacker(state, s)
 	);
 }
 
@@ -3726,7 +3731,7 @@ function resolveEncounterLocationIfReady(
 	const goodSeats = state.activeSeats.filter(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
-			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterDefender(state, s)
 	);
 	// Two Evil players (Taron and the one he attacks): Taron is the attacking side.
 	const taronTarget = taron ? taronDuelTarget(state, taron) : null;
@@ -3763,7 +3768,7 @@ function resolveEncounterLocationIfReady(
 	// stolen, just gain 1 more instead"); the corrupted player loses nothing.
 	if (corruptedGood > 0 && evilAttack)
 		combat.log.push(
-			`${corruptedGood} Good player${corruptedGood === 1 ? '' : 's'} corrupted: each attacker gains ${pvpVpPerCorrupted(catalog) * corruptedGood} more VP.`
+			`${corruptedGood} defending player${corruptedGood === 1 ? '' : 's'} corrupted: each attacker gains ${pvpVpPerCorrupted(catalog) * corruptedGood} more VP.`
 		);
 	for (const side of combat.sides) {
 		if (!side.corrupted) continue;
