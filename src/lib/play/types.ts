@@ -1142,10 +1142,12 @@ export interface PrivatePlayerState {
 	 * every combat and each one that hits is 1 initiative.
 	 */
 	extraInitiativeDice?: number;
-	/** Spirits this player has discarded in the game, not counting corruption (Hero Ironmane). */
+	/** Spirits this player has discarded in this round, not counting corruption (Hero Ironmane). */
 	spiritsDiscarded?: number;
 	/** Initiative Dice already gained from Hero Ironmane (one for each awake copy, once). */
 	ironmaneDiceGained?: number;
+	/** Exalted Attack Dice Root Druid has given this player (makes their ids). */
+	druidDiceMade?: number;
 	/** The side of the initiative die this player rolled in the last combat (1 to 12). */
 	initiativeRoll?: number;
 	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */

@@ -263,14 +263,12 @@ describe('the Great Plains trade also gives a monster draw (Michael, 2026-12-15:
 		expect(state.players.Red!.plainsFight).toEqual({ round: state.round, draws: 0, fights: 0 });
 	});
 
-	test('any Difficulty deck may be drawn from; the permanent monster is not taken here', () => {
+	test('any Difficulty deck may be drawn from', () => {
 		expect(decks.length).toBeGreaterThan(0);
 		for (const difficulty of decks) {
 			const state = run(at('Forest Region'), { type: 'drawMonsterCards', difficulty });
 			expect(state.players.Red!.pendingMonsterDraw!.cards[0].difficulty).toBe(difficulty);
 		}
-		expect(legal(at('Forest Region'), { type: 'drawMonsterCards', difficulty: 1, permanent: true })).toBe(false);
-		expect(fails(at('Forest Region'), { type: 'drawMonsterCards', difficulty: 1, permanent: true })).toBe('not_in_abyss');
 	});
 
 	test('a fight first: the payment of the fight covers one draw afterwards', () => {
@@ -325,7 +323,7 @@ describe('what players and bots are told', () => {
 	test('the rules brief lists the action and explains the fight there', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain('- Great Plains: (1) Rest; (2) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand (the fight uses a battle action)');
-		expect(brief).toContain('FIGHTING AT THE GREAT PLAINS: its action 2 is a trade: pay 2 basic runes to draw one monster card from any Difficulty deck and to fight one monster card from your hand right there');
+		expect(brief).toContain('FIGHTING AT THE GREAT PLAINS: its action 2 is a trade: pay 2 basic runes to draw one monster card (from any Difficulty deck, or the permanent monster) and to fight one monster card from your hand right there');
 		expect(brief).toContain('A fight at the Great Plains is a fight for every "do not fight" condition of that round.');
 		expect(brief).toContain('Rest (a Great Plains action)');
 	});

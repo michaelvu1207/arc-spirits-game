@@ -1,6 +1,6 @@
 /**
- * Hero Ironmane — "If you are Good, once you have discarded 5 or more spirits (not through
- * corruption), gain 1 Initiative Die permanently." (Michael, 2026-12-15.) Until that day: a monster
+ * Hero Ironmane — "If you are Good, once you have discarded 5 or more spirits in one round (not
+ * through corruption), gain 1 Initiative Die permanently." (Michael, 2026-12-15.) Until that day: a monster
  * draw at the Arcane Abyss could be used as a battle action.
  */
 
@@ -76,6 +76,16 @@ describe('Hero Ironmane (an Initiative Die after 5 spirits discarded)', () => {
 		expect(player.extraInitiativeDice).toBe(2);
 		checkIronmane(player, []);
 		expect(player.extraInitiativeDice).toBe(2);
+	});
+
+	it('the count is for one round: discards of earlier rounds are gone (phases.ts sets it to 0)', () => {
+		const player = ironmane();
+		for (let i = 0; i < 4; i += 1) noteSpiritDiscarded(player, []);
+		player.spiritsDiscarded = 0; // a new round starts
+		for (let i = 0; i < 4; i += 1) noteSpiritDiscarded(player, []);
+		expect(player.extraInitiativeDice ?? 0).toBe(0);
+		noteSpiritDiscarded(player, []);
+		expect(player.extraInitiativeDice).toBe(1);
 	});
 
 	it('no longer turns a monster draw into a battle action', () => {

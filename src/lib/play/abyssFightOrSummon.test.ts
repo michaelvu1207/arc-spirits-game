@@ -165,7 +165,7 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).not.toMatch(/Abyssal Execution|uses a Power/);
 		expect(brief).not.toContain('ONLY a monster reward');
 		// Hero Ironmane no longer gives a battle action (Michael, 2026-12-15: an Initiative Die after 5 discards).
-		expect(brief).toContain('If you are Good, once you have discarded 5 or more spirits (not through corruption), gain 1 Initiative Die permanently.');
+		expect(brief).toContain('If you are Good, once you have discarded 5 or more spirits in one round (not through corruption), gain 1 Initiative Die permanently.');
 		expect(brief).not.toContain('in place of your monster draw');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});

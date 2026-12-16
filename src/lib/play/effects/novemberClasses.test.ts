@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { fire, makePlayer, makeState, spirit } from './classes/testHelpers';
 import { applyCultivate, applyTrigger } from './apply';
+import { syncJungleGirl } from './classes/wildling';
 import { checkAwakenCondition } from './awaken';
 import { buildEffectContext } from './context';
 import { DECISION_RESOLVERS } from './decisions';
@@ -381,7 +382,7 @@ describe('Old Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier.
 	});
 });
 
-describe('Jungle Girl — "At the Arcane Abyss, you have 1 more battle action." (2026-12-15)', () => {
+describe('Jungle Girl — "At the Arcane Abyss, gain 1 more battle action." (2026-12-15)', () => {
 	const navigate = (destination: string, faceDown = false) =>
 		fire({ 'Jungle Girl': 1 }, 'onNavigate', {
 			player: { navigationDestination: destination as never, spirits: [spirit(1, { 'Jungle Girl': 1 }, { faceDown })] }
@@ -395,6 +396,20 @@ describe('Jungle Girl — "At the Arcane Abyss, you have 1 more battle action." 
 	it('at another location, or face-down: nothing', () => {
 		expect(navigate('Forest Region').player.extraActions.combat ?? 0).toBe(0);
 		expect(navigate('Arcane Abyss', true).player.extraActions.combat ?? 0).toBe(0);
+	});
+	it('Ocean King moves her away from the Arcane Abyss: the battle action is gone; moved there: it is given', () => {
+		const away = navigate('Arcane Abyss').player;
+		away.navigationDestination = 'Forest Region';
+		const log: string[] = [];
+		syncJungleGirl(away, log);
+		expect(away.extraActions.combat ?? 0).toBe(0);
+		expect(log).toContain('Jungle Girl: no longer at the Arcane Abyss — her battle action is gone.');
+		const to = navigate('Forest Region').player;
+		to.navigationDestination = 'Arcane Abyss';
+		syncJungleGirl(to, []);
+		expect(to.extraActions.combat).toBe(1);
+		syncJungleGirl(to, []);
+		expect(to.extraActions.combat).toBe(1); // not twice
 	});
 	it('defeating a monster gives no extra battle action any more', () => {
 		// Fire Queen: 6 damage with no dice, so a monster with 5 Barrier is defeated.

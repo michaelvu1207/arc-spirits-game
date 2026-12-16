@@ -329,6 +329,13 @@ export function labelFor(
 		case 'drawMonsterCards': {
 			if (cmd.permanent) {
 				const card = state.permanentMonster;
+				const here = me?.navigationDestination ?? '';
+				const trade = here === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, here);
+				if (trade) {
+					const runes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+					const pay = plainsFightCredit(me, state.round ?? 0).draws > 0 ? 'already paid this round' : `pay ${runes.length ? runes.join(' + ') : costSummary(trade)}`;
+					return `${locationLabel(here)} action ${trade.rowIndex + 1}: ${pay} → take the permanent monster ${card ? monsterLine(card) : ''} into your hand; the same payment lets you fight one card from your hand here this round`;
+				}
 				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (four players: two such cards, otherwise one; a card you hold is not free for the others until you defeat it; this is your draw of this visit)`;
 			}
 			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);

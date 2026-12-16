@@ -3429,17 +3429,26 @@ function reduceCommand(
 			if (!active || (active.player.navigationDestination !== 'Arcane Abyss' && !plainsTrade)) return failure('not_in_abyss', 'You must be at the Arcane Abyss to draw monster cards (or pay at the Great Plains).');
 			if (active.player.pendingMonsterDraw?.cards.length) return failure('monster_draw_pending', 'Keep one of the revealed monster cards first.');
 			if (plainsTrade) {
-				if (command.permanent) return failure('not_in_abyss', 'The permanent monster is taken at the Arcane Abyss only.');
 				if (active.player.phaseReady || active.player.pendingPowerDrafts?.length) return failure('power_pending', 'Finish your Power choice first.');
 				if (active.player.pendingDraw || active.player.handDraws.length > 0) return failure('draw_pending', 'Resolve your drawn spirits first.');
-				if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
+				// Any monster may be taken here: a card of a deck, or the permanent monster (Michael, 2026-12-15).
+				const plainsPermanent = command.permanent ? permanentMonsterOf(catalog) : null;
+				if (command.permanent) {
+					if (!plainsPermanent) return failure('no_permanent_monster', 'This game has no permanent monster.');
+					if (permanentMonsterHolder(state)) return failure('permanent_monster_taken', `${plainsPermanent.name} is in a hand. It comes back when its holder defeats it.`);
+					if ((active.player.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT) return failure('monster_hand_full', `Your hand is full (${active.player.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT}). Defeat your monster card first.`);
+				} else if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
 				if (plainsFightCredit(active.player, state.round).draws <= 0) {
 					const payment = payPlainsFight(state, active.player, plainsTrade, command.costChoices);
 					if (!payment) return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${plainsTrade.cost.length} basic runes).`);
 					if (payment === 'petra') return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
 					applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog, trade: { runes: payment.runes } });
 				}
-				if (!drawMonsterCardsForPlayer(state, active.player, command.difficulty, catalog)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
+				if (plainsPermanent) {
+					active.player.monsterHand ??= [];
+					active.player.monsterHand.push(monsterCardFromCatalog(plainsPermanent, catalog));
+					state.permanentMonster ??= monsterCardFromCatalog(plainsPermanent, catalog);
+				} else if (!drawMonsterCardsForPlayer(state, active.player, command.difficulty, catalog)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
 				active.player.plainsFight!.draws -= 1;
 				return success(state);
 			}

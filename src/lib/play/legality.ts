@@ -215,9 +215,12 @@ export function canApply(
 			// The Great Plains Monster Fight trade: 2 basic runes give a draw from any deck and a fight.
 			const plainsTrade = !me || me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
 			if (me && plainsTrade) {
-				if (command.permanent || me.pendingMonsterDraw?.cards.length) return false;
+				if (me.pendingMonsterDraw?.cards.length) return false;
 				if (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0) return false;
-				if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return false;
+				if (command.permanent) {
+					if (!(catalog?.monsters ?? []).some((m) => m.permanent) || permanentMonsterHolder(state)) return false;
+					if ((me.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT) return false;
+				} else if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return false;
 				if (plainsFightCredit(me, state.round).draws > 0) return true;
 				if (petraRearranging(state, me)) return false;
 				return matchRewardCost(plainsTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok;

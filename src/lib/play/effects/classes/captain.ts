@@ -4,8 +4,8 @@ import { gainBaseRune, RUNE_CHOICES } from '../runeChoice';
 import type { ClassAbility, ClassDecisions } from './types';
 
 /**
- * Captain — "If you are Good, when you defeat a Difficulty 1 or higher monster, you may gain 1
- * Spirit Augment or 1 rune of your choice." (Michael, 2026-12-15: "if you are good, when you kill a
+ * Captain — "If you are Good, when you defeat a monster other than Abyss Lurker, you may gain 1
+ * Spirit Augment or 1 rune of your choice." (Worded so on 2026-12-15, with Michael's agreement.) (Michael, 2026-12-15: "if you are good, when you kill a
  * monster, you can gain a spirit augment or one of any rune", then "captain should be class 1 or
  * above monster".)
  *  - Difficulty 1 or higher: a card of the Difficulty 1, 2 or 3 decks. The permanent monster does

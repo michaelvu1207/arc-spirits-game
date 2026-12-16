@@ -3,6 +3,7 @@ import { RETIRED_DESTINATIONS, type NavigationDestination, type SeatColor } from
 import { runAction } from '../actions';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
+import { syncJungleGirl } from './wildling';
 
 // Ocean King — "At the Navigation reveal, you may change your destination and gain 2 Arcane Attack
 // Dice." (Michael, 3 December 2026: "Storm king should be at navigation reveal, you may change your
@@ -62,5 +63,6 @@ export const decisions: ClassDecisions = {
 		ctx.player.pendingDestination = dest;
 		rebuildOccupancy(ctx);
 		ctx.log.push(`Ocean King: changed destination to ${locationLabel(dest)}.`);
+		syncJungleGirl(ctx.player, ctx.log);
 	}
 };

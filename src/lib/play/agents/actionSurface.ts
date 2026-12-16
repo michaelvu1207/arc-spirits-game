@@ -312,9 +312,15 @@ function monsterCardCommands(state: PublicGameState, seat: SeatColor, catalog: P
 	if (reveal.length > 0) return reveal.map((_, index) => ({ type: 'keepMonsterCard', index }));
 	if (plainsTrade) {
 		const payments = plainsFightCredit(me, state.round).draws > 0 ? [undefined] : wildcardPayments(plainsTrade, me);
-		return ([1, 2, 3] as const).flatMap((difficulty) =>
+		const fromDecks = ([1, 2, 3] as const).flatMap((difficulty) =>
 			payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty, ...(costChoices ? { costChoices } : {}) }))
 		);
+		// The permanent monster may be taken here too, when nobody holds it.
+		const permanent =
+			state.permanentMonster && !permanentMonsterHolder(state)
+				? payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty: 1, permanent: true, ...(costChoices ? { costChoices } : {}) }))
+				: [];
+		return [...fromDecks, ...permanent];
 	}
 	const draws: GameCommand[] = ([1, 2, 3] as const).map((difficulty) => ({ type: 'drawMonsterCards', difficulty }));
 	// The permanent monster (when the game has one and nobody holds it): take it instead of drawing from a deck.
