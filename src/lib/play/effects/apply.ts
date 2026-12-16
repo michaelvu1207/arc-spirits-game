@@ -31,7 +31,7 @@ export function awakenedClassCounts(player: PrivatePlayerState): Record<string, 
 	const counts: Record<string, number> = {};
 	// Every Hero ability starts with "If you are Good" (Michael, 15 December 2026): while the player is
 	// Evil (Corrupt or Fallen) an awake Hero gives no class count, so none of its abilities work. The
-	// Hero is still an awake Hero spirit (Hero Captain counts it by spirit, not by class).
+	// Hero is still an awake Hero spirit.
 	const heroesOff = isEvilAlignment(player.statusLevel ?? 0);
 	for (const spirit of player.spirits) {
 		if (spirit.isFaceDown) continue;
