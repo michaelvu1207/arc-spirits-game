@@ -285,7 +285,12 @@ export async function runAgentGame(opts: RunGameOptions): Promise<GameSummary> {
 	const started = performance.now();
 	const { catalog, budget } = opts;
 	const seats = seatsFor(opts.controllers.length);
-	const guardians = pickGuardians(catalog, opts.seed, seats.length);
+	// Tests only: ARC_TEST_GUARDIAN=<name> in the environment of the run seats every player with that
+	// one guardian (Michael, 2026-12-15: "have everyone be pip"). The header records it per seat.
+	const sameGuardian = typeof process !== 'undefined' ? process.env?.ARC_TEST_GUARDIAN : undefined;
+	if (sameGuardian && !catalog.guardians.some((g) => g.name === sameGuardian))
+		throw new Error(`ARC_TEST_GUARDIAN: the catalog has no guardian named ${sameGuardian}`);
+	const guardians = sameGuardian ? seats.map(() => sameGuardian) : pickGuardians(catalog, opts.seed, seats.length);
 	const setups: SeatSetup[] = seats.map((seat, i) => ({
 		seat,
 		guardian: guardians[i],

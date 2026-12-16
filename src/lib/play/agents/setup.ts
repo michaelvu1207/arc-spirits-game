@@ -64,6 +64,13 @@ export function createAgentLobby(
 			),
 			`claimSeat ${seat}`
 		);
+		// Tests only: a guardian that another seat already holds (a game where every player has the
+		// same guardian) cannot be chosen through the lobby command, so the seat is set directly.
+		const takenByOther = Object.entries(state.seats).some(([color, s]) => color !== seat && s.selectedGuardian === guardian);
+		if (takenByOther && state.guardianPool.includes(guardian)) {
+			state.seats[seat] = { ...state.seats[seat], selectedGuardian: guardian };
+			continue;
+		}
 		state = expectOk(
 			applyGameCommand(
 				state,
