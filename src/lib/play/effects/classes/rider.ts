@@ -4,7 +4,7 @@ import type { PrivatePlayerState } from '../../types';
 import { druidAfterUpgrade, runAction } from '../actions';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Wolf Rider — "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice."
+// Wolf Rider — "When you Rest, gain 1 [Spirit Augment] or upgrade the weakest 3 attack dice."
 // (Michael, 3 December 2026: "reword wolf rider to, when you rest, gain 1 spirit augment or upgrade
 // the weakest 3 attack dice.")
 //

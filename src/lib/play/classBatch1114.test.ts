@@ -51,7 +51,7 @@ describe('mysticSwap23: Mystic (2) attacks at the same time, Mystic (3) doubles 
 	});
 	it('the printed texts in the game data', () => {
 		expect(classText('Mystic', 2)).toContain('you may reroll your initiative dice once');
-		expect(classText('Mystic', 3)).toContain('twice as many runes');
+		expect(classText('Mystic', 3)).toContain('twice as many [Runes]');
 	});
 });
 
@@ -88,7 +88,7 @@ describe('Young Shepherd: each Beast spirit may hold 3 Spirit Augments (2026-12-
 	});
 });
 
-describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment (since 3 December 2026: "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice.")', () => {
+describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment (since 3 December 2026: "When you Rest, gain 1 [Spirit Augment] or upgrade the weakest 3 attack dice.")', () => {
 	const rest = (attackDice: PrivatePlayerState['attackDice'] = []) => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Forest Region', attackDice });
 		applyRest(makeState(p), 'Red', [], { catalog: frozen });
@@ -208,7 +208,7 @@ function afterKill(catalog: PlayCatalog, falconer: 'spirit' | 'none' = 'spirit',
 	expect(s.players.Red!.pendingReward?.monsterName).toBe(target === 'permanent' ? 'Abyss Lurker' : 'Deck Monster');
 	return s;
 }
-describe('Eagle Keeper: "When you Rest, you may gain 1 rune of your choice." (2026-12-15)', () => {
+describe('Eagle Keeper: "When you Rest, you may gain 1 [Rune] of your choice." (2026-12-15)', () => {
 	const CAT = falconerCatalog();
 	const navigate = (destination: string, faceDown = false) => {
 		const p = makePlayer({ navigationDestination: destination as never, spirits: [spirit(1, { 'Eagle Keeper': 1 }, { faceDown })] });

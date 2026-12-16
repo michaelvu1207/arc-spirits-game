@@ -145,7 +145,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], deal 1 more damage for each Spirit Augment on your spirits."
+            "description": "In [Combat], deal 1 more damage for each [Spirit Augment] on your spirits."
           }
         ]
       }
@@ -343,7 +343,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 5 Basic Attack Dice and 1 of any Spirit Augment."
+            "description": "When you Rest, gain 5 Basic Attack Dice and 1 of any [Spirit Augment]."
           }
         ]
       }
@@ -396,7 +396,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade your weakest attack dice."
+            "description": "When you [Cultivate], upgrade your weakest attack dice."
           }
         ],
         "count_translations": {
@@ -416,7 +416,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade your weakest attack dice 2 times."
+            "description": "When you [Cultivate], upgrade your weakest attack dice 2 times."
           }
         ]
       },
@@ -425,7 +425,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade your weakest attack dice 3 times."
+            "description": "When you [Cultivate], upgrade your weakest attack dice 3 times."
           }
         ]
       },
@@ -434,7 +434,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, upgrade your weakest attack dice 5 times."
+            "description": "When you [Cultivate], upgrade your weakest attack dice 5 times."
           }
         ]
       }
@@ -548,7 +548,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, you may gain twice as many runes. In addition to (1) and (2)."
+            "description": "When you [Cultivate], you may gain twice as many [Runes]. In addition to (1) and (2)."
           }
         ]
       },
@@ -557,7 +557,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain Spirit Augments, you may place them on a spirit with one existing augment. In addition to (1), (2) and (3)."
+            "description": "When you gain [Spirit Augments], you may place them on a spirit with one existing augment. In addition to (1), (2) and (3)."
           }
         ]
       },
@@ -606,7 +606,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Awakening] phase, if you became Tainted this round, gain 1 Max Barrier or 1 Basic Attack Dice for every Cursed Spirit."
+            "description": "In the [Awakening] phase, if you became Tainted this round, gain 1 Max [Barrier] or 1 Basic Attack Dice for every Cursed Spirit."
           }
         ]
       },
@@ -615,7 +615,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Awakening] phase, if you became Corrupt this round, gain 1 Max Barrier or 1 of any Rune for every Cursed Spirit."
+            "description": "In the [Awakening] phase, if you became Corrupt this round, gain 1 Max [Barrier] or 1 of any [Rune] for every Cursed Spirit."
           }
         ]
       },
@@ -624,7 +624,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Awakening] phase, if you became Fallen this round, gain 1 Max Barrier or 1 Spirit Augment for every Cursed Spirit."
+            "description": "In the [Awakening] phase, if you became Fallen this round, gain 1 Max [Barrier] or 1 [Spirit Augment] for every Cursed Spirit."
           }
         ]
       }
@@ -782,7 +782,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, gain 1 Max Barrier."
+            "description": "When you [Cultivate], gain 1 Max [Barrier]."
           }
         ]
       },
@@ -791,7 +791,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, gain 2 Max Barrier."
+            "description": "When you [Cultivate], gain 2 Max [Barrier]."
           }
         ]
       },
@@ -800,7 +800,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, gain 3 Max Barrier."
+            "description": "When you [Cultivate], gain 3 Max [Barrier]."
           }
         ]
       },
@@ -809,7 +809,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, gain 5 Max Barrier."
+            "description": "When you [Cultivate], gain 5 Max [Barrier]."
           }
         ]
       }
@@ -884,7 +884,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each of your Beast spirits may hold up to 3 Spirit Augments."
+            "description": "Each of your Beast spirits may hold up to 3 [Spirit Augments]."
           }
         ]
       }
@@ -916,7 +916,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If you are Good, when you Cultivate, you may convert 2 of your Spirit Augments into 1 Arcane Attack Dice (once a round)."
+            "description": "If you are Good, when you [Cultivate], you may convert 2 of your [Spirit Augments] into 1 Arcane Attack Dice (once a round)."
           }
         ]
       }
@@ -949,7 +949,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain a Spirit Augment, you may gain 1 more of your choice."
+            "description": "When you gain a [Spirit Augment], you may gain 1 more of your choice."
           }
         ]
       }
@@ -1107,7 +1107,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If you are Good, when you Rest, if you have 10 Max Barrier, you may restore 3 Barrier."
+            "description": "If you are Good, when you Rest, if you have 10 Max [Barrier], you may restore 3 [Barrier]."
           }
         ]
       }
@@ -1294,7 +1294,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If you are Good, when you defeat a monster other than Abyss Lurker, you may gain 1 Spirit Augment or 1 rune of your choice."
+            "description": "If you are Good, when you defeat a monster other than Abyss Lurker, you may gain 1 [Spirit Augment] or 1 [Rune] of your choice."
           }
         ]
       }
@@ -1326,7 +1326,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate with 6 awakened Forest spirits, gain 4 VP.",
+            "description": "When you [Cultivate] with 6 awakened Forest spirits, gain 4 VP.",
             "description_translations": {
               "de": "Erhalte 1 Arkaner Angriff für je 2 Arkane Tropfen, die du hast.",
               "es": "Obtén 1 Ataque Arcano por cada 2 Gotas Arcanas que tengas.",
@@ -1408,7 +1408,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, you may gain 1 rune of your choice."
+            "description": "When you Rest, you may gain 1 [Rune] of your choice."
           }
         ]
       }
@@ -1436,7 +1436,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are not Evil and all your spirits are awakened, gain 1 rune of your choice."
+            "description": "Each [Awakening] phase, if you are not Evil and all your spirits are awakened, gain 1 [Rune] of your choice."
           }
         ]
       }
@@ -1492,7 +1492,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."
+            "description": "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice."
           }
         ]
       }
@@ -1520,7 +1520,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, gain 2 Max Barrier or restore 2 Barrier."
+            "description": "When you [Cultivate], gain 2 Max [Barrier] or restore 2 [Barrier]."
           }
         ]
       }
@@ -1660,7 +1660,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice."
+            "description": "When you Rest, gain 1 [Spirit Augment] or upgrade the weakest 3 attack dice."
           }
         ]
       }
@@ -1744,7 +1744,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier."
+            "description": "When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier]."
           }
         ]
       }
@@ -1772,7 +1772,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, you may restore up to 2 Barrier of another player's monster. If you do, restore up to 2 Barrier."
+            "description": "When you [Cultivate], you may restore up to 2 [Barrier] of another player's monster. If you do, restore up to 2 [Barrier]."
           }
         ]
       }
@@ -1859,7 +1859,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you take damage, if your Barrier is full, take 5 less."
+            "description": "When you take damage, if your [Barrier] is full, take 5 less."
           }
         ]
       }
@@ -1888,7 +1888,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier."
+            "description": "Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 Max [Barrier]."
           }
         ]
       }

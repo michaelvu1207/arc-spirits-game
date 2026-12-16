@@ -6,7 +6,7 @@ import { augmentCapacityForSpirit, ownerAugmentCapacity } from '../../augments';
 import type { PrivatePlayerState } from '../../types';
 
 /**
- * Herder (Young Shepherd) — "Each of your Beast spirits may hold up to 3 Spirit Augments."
+ * Herder (Young Shepherd) — "Each of your Beast spirits may hold up to 3 [Spirit Augments]."
  * (Michael, 2026-12-15.) Capacity only (a Beast spirit has Beast on its own card; read by
  * augments.ts `ownerAugmentCapacity`); no triggered ability, so its awakening gives nothing.
  */

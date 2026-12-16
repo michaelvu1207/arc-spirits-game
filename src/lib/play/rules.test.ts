@@ -411,7 +411,7 @@ describe('Mystic (3): "When you Cultivate, you may gain twice as many runes."', 
 	});
 
 	it('the class text in the game data', () => {
-		expect(classText('Mystic', 3)).toContain('When you Cultivate, you may gain twice as many runes.');
+		expect(classText('Mystic', 3)).toContain('When you [Cultivate], you may gain twice as many [Runes].');
 	});
 });
 

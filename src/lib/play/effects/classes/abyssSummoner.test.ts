@@ -7,7 +7,7 @@ const queen = (faceDown = false) =>
 const forest = (n: number, faceDown = false) =>
 	Array.from({ length: n }, (_, i) => spirit(2 + i, {}, { origins: { 'Forest Region': 1 }, faceDown }));
 
-describe('Forest Queen: "When you Cultivate with 6 awakened Forest spirits, gain 4 VP."', () => {
+describe('Forest Queen: "When you [Cultivate] with 6 awakened Forest spirits, gain 4 VP."', () => {
 	it('has one handler, on Cultivate', () => {
 		expect(ability.map((a) => a.on)).toEqual(['onCultivate']);
 		expect([SUMMONER_FOREST_NEED, SUMMONER_CULTIVATE_VP]).toEqual([6, 4]);

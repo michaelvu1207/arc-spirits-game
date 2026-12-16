@@ -199,9 +199,9 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 	});
 	it('the class texts in the game data say so', () => {
 		expect(classText('Fighter', 4)).toBe('When you Rest, gain 3 Basic Attack Dice.');
-		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any Spirit Augment');
-		expect(classText('Cultivator', 4)).toBe('When you Cultivate, gain 3 Max Barrier.');
-		expect(classText('Cultivator', 5)).toContain('gain 5 Max Barrier');
+		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any [Spirit Augment]');
+		expect(classText('Cultivator', 4)).toBe('When you [Cultivate], gain 3 Max [Barrier].');
+		expect(classText('Cultivator', 5)).toContain('gain 5 Max [Barrier]');
 	});
 });
 
@@ -242,9 +242,9 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5', 
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(true);
 	});
 	it('the class texts in the game data say Cultivate', () => {
-		expect(classText('Elementalist', 2)).toBe('When you Cultivate, upgrade your weakest attack dice.');
-		expect(classText('Elementalist', 4)).toBe('When you Cultivate, upgrade your weakest attack dice 3 times.');
-		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade your weakest attack dice 5 times.');
+		expect(classText('Elementalist', 2)).toBe('When you [Cultivate], upgrade your weakest attack dice.');
+		expect(classText('Elementalist', 4)).toBe('When you [Cultivate], upgrade your weakest attack dice 3 times.');
+		expect(classText('Elementalist', 5)).toBe('When you [Cultivate], upgrade your weakest attack dice 5 times.');
 	});
 });
 
@@ -320,7 +320,7 @@ describe('Hero Nyra converts once a round, 2 augments each time (Michael, 2026-1
 		expect(cultivate()).toBe(1);
 	});
 	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you Cultivate, you may convert 2 of your Spirit Augments into 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you [Cultivate], you may convert 2 of your [Spirit Augments] into 1 Arcane Attack Dice (once a round).');
 	});
 });
 

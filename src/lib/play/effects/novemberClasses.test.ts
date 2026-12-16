@@ -506,7 +506,7 @@ describe('Fire Fox — "In combat, if another player is at your location, deal 4
 	});
 });
 
-describe('Sun Chorus — "When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier."', () => {
+describe('Sun Chorus — "When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier]."', () => {
 	it('restores all Barrier and adds 2 max barrier on an awakening', () => {
 		const { player } = fire({ 'Sun Chorus': 1 }, 'awakening', {
 			command: { slotIndex: 1 },

@@ -1,6 +1,6 @@
 import type { ClassAbility } from './types';
 
-// Summoner (Forest Queen) — "When you Cultivate with 6 awakened Forest spirits, gain 4 VP."
+// Summoner (Forest Queen) — "When you [Cultivate] with 6 awakened Forest spirits, gain 4 VP."
 // (Michael, 2 December 2026: "i thought florality 's ability was gain 4 VP when you cultivate with 6
 // awakened forest spirits", then "change the ability for florality to this".)
 // Awakened Forest spirits = your face-up spirits with the Forest Region origin; Florality herself is
