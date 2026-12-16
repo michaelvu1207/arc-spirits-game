@@ -2015,7 +2015,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(busy.players.Red!.awakenProgress['awaken:travelingTrader']).toBeUndefined();
 	});
 
-	test('five other Moon spirits awaken: "Navigate to the Arcane Abyss while Fallen, but don\'t fight the monster."; Moon Traitor: only go there (2026-12-15)', () => {
+	test('five other Moon spirits awaken: "Go to the Arcane Abyss while Fallen. Do no location interactions."; Moon Traitor: any status (2026-12-15)', () => {
 		const MOON: Record<string, string> = {
 			'awaken:moonrend': 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 			'awaken:argentLoom': 'e75cb10c-fee4-488b-a213-e663c0fecae7',
@@ -2039,10 +2039,11 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		};
 		// Fallen, at the Abyss, no fight: every one of the six.
 		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).sort());
-		// Corrupt is not enough for five of them (it is for The Corruptor). Moon Traitor: any status, a fight is allowed.
+		// Corrupt is not enough for five of them (it is for The Corruptor). Moon Traitor: any status.
 		expect(endAt('Arcane Abyss', 2, [])).toEqual(['awaken:veiledAcolyte']);
-		expect(endAt('Arcane Abyss', 0, ['combat'])).toEqual(['awaken:veiledAcolyte']);
-		expect(endAt('Arcane Abyss', 3, ['combat'])).toEqual(['awaken:veiledAcolyte']); // fought the monster
+		expect(endAt('Arcane Abyss', 0, [])).toEqual(['awaken:veiledAcolyte']);
+		expect(endAt('Arcane Abyss', 3, ['combat'])).toEqual([]); // fought the monster
+		expect(endAt('Arcane Abyss', 3, ['abyssSummonAction'])).toEqual([]); // took the Arcane Abyss Summon
 		expect(endAt('Forest Region', 3, [])).toEqual([]); // not at the Abyss
 	});
 

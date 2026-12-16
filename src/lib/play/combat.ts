@@ -440,6 +440,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const add = (source: string, amount: number) => {
 		if (amount > 0) parts.push({ source, amount });
 	};
+	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
 	if (has('Fire Queen')) add('Fire Queen', TITAN_DAMAGE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);

@@ -448,7 +448,7 @@ describe('Fire Assassin (Fire Assassin) — "Deal 5 more damage. After a combat 
 	// see runtime.test.ts ("Fire Assassin").
 });
 
-describe('Fire Salamander — "When you discard me, gain 2 Enchanted Attack Dice." (2026-12-15)', () => {
+describe('Fire Salamander — "In combat, roll again each attack dice that shows 0, once. When you discard me, gain 2 Enchanted Attack Dice." (2026-12-15)', () => {
 	it('discarded while awake: 2 Enchanted Attack Dice', () => {
 		const player = makePlayer({ spirits: [] });
 		applyTrigger(makeState(player), 'Red', 'onSpiritDiscard', [], { counts: { 'Fire Salamander': 1 } });
@@ -459,8 +459,20 @@ describe('Fire Salamander — "When you discard me, gain 2 Enchanted Attack Dice
 		applyTrigger(makeState(player), 'Red', 'onSpiritDiscard', [], { counts: { Fighter: 1 } });
 		expect(player.attackDice).toHaveLength(0);
 	});
-	it('no reroll of a 0 in combat any more', () => {
-		expect(fire({ 'Fire Salamander': 1 }, 'inCombat').player.rerollZeroDice ?? false).toBe(false);
+	it('arms the reroll flag in combat', () => {
+		expect(fire({ 'Fire Salamander': 1 }, 'inCombat').player.rerollZeroDice).toBe(true);
+	});
+	it('rolls more total damage than the same seed without the reroll (zeros are re-rolled)', () => {
+		const dice = Array.from({ length: 10 }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
+		const totals = (reroll: boolean) => {
+			let sum = 0;
+			for (let seed = 1; seed <= 20; seed += 1) {
+				const player = makePlayer({ attackDice: dice, rerollZeroDice: reroll });
+				sum += rollAttack(makeState(player, {}, seed), player);
+			}
+			return sum;
+		};
+		expect(totals(true)).toBeGreaterThan(totals(false));
 	});
 });
 

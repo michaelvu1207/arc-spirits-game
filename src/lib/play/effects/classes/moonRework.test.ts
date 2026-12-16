@@ -213,7 +213,7 @@ describe('Moon Traitor — "When a player with Moon spirits attacks you in comba
 	});
 });
 
-describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen, but don\'t fight the monster." (The Corruptor: any status; Moon Traitor since 2026-12-15: only go there)', () => {
+describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no location interactions." (The Corruptor and, since 2026-12-15, Moon Traitor: any status)', () => {
 	const SIX = [
 		[IDS.moonrend, KEYS.moonrend],
 		[IDS.argentLoom, KEYS.argentLoom],
@@ -251,9 +251,15 @@ describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen,
 		for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
 	});
 
-	it('a fight with the monster (Moon Traitor excepted), another location, or a spirit that is not held: no flag', () => {
-		expect(Object.keys(visit({ actionsUsedThisRound: ['combat'] }).player.awakenProgress)).toEqual([KEYS.veiledAcolyte]);
-		expect(Object.keys(visit({ actionsUsedThisRound: ['combat'], statusLevel: 0 }).player.awakenProgress)).toEqual([KEYS.veiledAcolyte]);
+	it('a fight, a monster draw or the Arcane Abyss Summon there, another location, or a spirit that is not held: no flag', () => {
+		expect(visit({ actionsUsedThisRound: ['combat'] }).player.awakenProgress).toEqual({});
+		expect(visit({ actionsUsedThisRound: ['abyssSummonAction'] }).player.awakenProgress).toEqual({});
+		const drew = makePlayer({ navigationDestination: 'Arcane Abyss', statusLevel: 3, monsterDrawRound: 4, spirits: [faceDown(IDS.nightWitch)] });
+		recordAbyssVisitAwakenProgress(drew, 4);
+		expect(drew.awakenProgress ?? {}).toEqual({});
+		// A draw of an earlier round does not count against this visit.
+		recordAbyssVisitAwakenProgress(drew, 5);
+		expect(Object.keys(drew.awakenProgress)).toEqual([KEYS.nightWitch]);
 		expect(visit({ navigationDestination: 'Forest Region' }).player.awakenProgress).toEqual({});
 		expect(visit({ spirits: [] }).player.awakenProgress).toEqual({});
 	});
@@ -272,7 +278,7 @@ describe('Moon awaken conditions — "Navigate to the Arcane Abyss while Fallen,
 	it('Moon Traitor awakens at any status once the Abyss was visited', () => {
 		const target = faceDown(IDS.veiledAcolyte);
 		const player = makePlayer({ statusLevel: 0, spirits: [target] });
-		expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_visit_required' });
+		expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_without_combat_required' });
 		recordAwakenProgress(player, IDS.veiledAcolyte, KEYS.veiledAcolyte);
 		expect(awakenCheck(player, target)).toEqual({ ok: true });
 	});

@@ -2647,8 +2647,8 @@ function reduceCommand(
 			if (!active.player.phaseReady) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog });
 			}
-			// The Moon spirits' awaken: the Arcane Abyss without fighting the monster.
-			recordAbyssVisitAwakenProgress(active.player);
+			// The Moon spirits' awaken: the Arcane Abyss with no location interaction there.
+			recordAbyssVisitAwakenProgress(active.player, state.round);
 			active.player.phaseReady = true;
 			tryAdvanceFromLocation(state, catalog);
 			return success(state);

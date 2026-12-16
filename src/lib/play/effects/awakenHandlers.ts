@@ -1,5 +1,6 @@
 import { baseRuneIdForSlot } from '../baseRunes';
 import { noteSpiritDiscarded } from './classes/ironmane';
+import { ABYSS_SUMMON_USED } from '../locationInteractions';
 import { runesAreWild } from './matMatch';
 /**
  * Scripted `text`-awaken handlers (Phase 6).
@@ -194,7 +195,7 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
  * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
  * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
-const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean; mayFight?: boolean }[] = [
+const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean }[] = [
 	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, fallen: false },
 	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, fallen: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, fallen: true },
@@ -202,17 +203,25 @@ const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean; may
 	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, fallen: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, fallen: true },
 	// Moon Traitor (Michael, 2026-12-15): "navigate to Arcane Abyss and you don't have to be fallen".
-	// Read as: any status, and fighting there is allowed.
-	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: false, mayFight: true }
+	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: false }
 ];
 
+/** Whether the player did a location interaction at the Arcane Abyss in round `round`: a monster
+ *  draw (or taking the permanent monster), a fight, or the Arcane Abyss Summon action. */
+export function didAbyssInteraction(player: PrivatePlayerState, round?: number): boolean {
+	const used = player.actionsUsedThisRound ?? [];
+	if (used.includes('combat') || used.includes(ABYSS_SUMMON_USED) || didLocationInteraction(player)) return true;
+	return round !== undefined && player.monsterDrawRound === round;
+}
+
 /** Called when a player ends the Location step: the destination was the Arcane Abyss and the
- *  player did not fight the monster. The flag is kept until the spirit awakens. */
-export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void {
+ *  player did no location interaction there (Michael, 2026-12-15: "you cannot do any location
+ *  interactions in the Arcane Abyss"; until then only a fight was barred). The flag is kept until
+ *  the spirit awakens. */
+export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState, round?: number): void {
 	if (player.navigationDestination !== 'Arcane Abyss') return;
-	const fought = (player.actionsUsedThisRound ?? []).includes('combat');
-	for (const { spiritId, key, fallen, mayFight } of ABYSS_VISIT_AWAKENS) {
-		if (fought && !mayFight) continue;
+	if (didAbyssInteraction(player, round)) return;
+	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
 		// The Corruptor: any status. The others: Fallen.
 		if (fallen && !isFallen(player)) continue;
 		recordAwakenProgress(player, spiritId, key);
@@ -750,7 +759,7 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
 	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
 	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'abyss_while_fallen_required')),
-	[IDS.veiledAcolyte]: progressFlagHandler(KEYS.veiledAcolyte, 'abyss_visit_required'),
+	[IDS.veiledAcolyte]: progressFlagHandler(KEYS.veiledAcolyte, 'abyss_without_combat_required'),
 	// "Cultivate." (the three Fairies)
 	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),
 	[IDS.lanternFairy]: progressFlagHandler(KEYS.lanternFairy, 'cultivate_required'),

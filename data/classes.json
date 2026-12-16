@@ -1679,7 +1679,7 @@
     "position": 58,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gives 2 Enchanted Attack Dice when you discard it.",
+    "description": "Rolls again the attack dice that show 0, and gives 2 Enchanted Attack Dice when you discard it.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1688,7 +1688,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you discard me, gain 2 Enchanted Attack Dice."
+            "description": "In [Combat], roll again each attack dice that shows 0, once. When you discard me, gain 2 Enchanted Attack Dice."
           }
         ]
       }
