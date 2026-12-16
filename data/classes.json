@@ -903,7 +903,7 @@
     "position": 26,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "While you are Good, can turn 2 Spirit Augments into an Arcane Attack Dice when you Cultivate, once a round.",
+    "description": "While you are Good, can discard 3 Spirit Augments to gain 2 Arcane Attack Dice when you Cultivate, once a round.",
     "footer": "",
     "created_at": "2026-04-05T02:12:52.192563+00:00",
     "updated_at": "2026-10-16T04:45:15.631165+00:00",
@@ -916,7 +916,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If you are Good, when you [Cultivate], you may convert 2 of your [Spirit Augments] into 1 Arcane Attack Dice (once a round)."
+            "description": "If you are Good, when you [Cultivate], you may discard 3 of your [Spirit Augments] to gain 2 Arcane Attack Dice (once a round)."
           }
         ]
       }

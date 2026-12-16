@@ -287,10 +287,10 @@ describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (M
 	});
 });
 
-describe('Hero Nyra converts once a round, 2 augments each time (Michael, 2026-11-22 and 2026-12-06)', () => {
+describe('Hero Nyra converts once a round, 3 augments for 2 dice (Michael, 2026-11-22 and 2026-12-16)', () => {
 	const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
 	const setup = () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2'), aug(1, 'r3'), aug(1, 'r4')] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2'), aug(1, 'r3'), aug(1, 'r4'), aug(1, 'r5'), aug(1, 'r6')] });
 		const state = makeState(p);
 		state.round = 3;
 		const cultivate = () => { p.pendingDecisions = []; const log: string[] = []; applyCultivate(state, 'Red', log); return p.pendingDecisions.filter((d) => d.kind === ALCHEMIST_AUGMENT_KIND).length; };
@@ -301,16 +301,16 @@ describe('Hero Nyra converts once a round, 2 augments each time (Michael, 2026-1
 	it('after a conversion a second Cultivate in the same round offers nothing; the next round offers again', () => {
 		const { p, state, cultivate, convert } = setup();
 		expect(cultivate()).toBe(1);
-		convert('aug:1:r1|1:r2');
-		expect(arcane(p)).toBe(1);
+		convert('aug:1:r1|1:r2|1:r3');
+		expect(arcane(p)).toBe(2);
 		expect(cultivate()).toBe(0);
-		convert('aug:1:r3|1:r4'); // a stale card answered late converts nothing
-		expect(arcane(p)).toBe(1);
-		expect(p.spiritAugmentAttachments).toHaveLength(2);
+		convert('aug:1:r4|1:r5|1:r6'); // a stale card answered late converts nothing
+		expect(arcane(p)).toBe(2);
+		expect(p.spiritAugmentAttachments).toHaveLength(3);
 		state.round += 1;
 		expect(cultivate()).toBe(1);
-		convert('aug:1:r3|1:r4');
-		expect(arcane(p)).toBe(2);
+		convert('aug:1:r4|1:r5|1:r6');
+		expect(arcane(p)).toBe(4);
 	});
 	it('declining keeps the offer for a later Cultivate of the round', () => {
 		const { p, cultivate, convert } = setup();
@@ -320,7 +320,7 @@ describe('Hero Nyra converts once a round, 2 augments each time (Michael, 2026-1
 		expect(cultivate()).toBe(1);
 	});
 	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you [Cultivate], you may convert 2 of your [Spirit Augments] into 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you [Cultivate], you may discard 3 of your [Spirit Augments] to gain 2 Arcane Attack Dice (once a round).');
 	});
 });
 
