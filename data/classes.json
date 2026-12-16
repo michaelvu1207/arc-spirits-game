@@ -949,7 +949,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you gain a [Spirit Augment], you may gain 1 more of your choice."
+            "description": "When you gain a [Spirit Augment], you may gain 1 more of the same type."
           }
         ]
       }

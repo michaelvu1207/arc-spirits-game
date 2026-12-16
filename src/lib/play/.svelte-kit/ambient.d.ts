@@ -38,9 +38,7 @@
  * The above values will be the same _even if_ different values for `ENVIRONMENT` or `PUBLIC_BASE_URL` are set at runtime, as they are statically replaced in your code with their build time values.
  */
 declare module '$env/static/private' {
-	export const npm_package_engines_npm: string;
 	export const CLAUDE_CODE_MESSAGING_TOKEN: string;
-	export const npm_config_legacy_peer_deps: string;
 	export const NoDefaultCurrentDirectoryInExePath: string;
 	export const CLAUDE_EFFORT: string;
 	export const CLAUDE_CODE_ENTRYPOINT: string;
@@ -52,6 +50,7 @@ declare module '$env/static/private' {
 	export const CLAUDE_CODE_CHILD_SESSION: string;
 	export const TMPDIR: string;
 	export const npm_config_global_prefix: string;
+	export const CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS: string;
 	export const T3CODE_THREAD_ID: string;
 	export const FPATH: string;
 	export const CLAUDE_AGENT_SDK_VERSION: string;
@@ -71,7 +70,6 @@ declare module '$env/static/private' {
 	export const PATH: string;
 	export const MCP_CONNECTION_NONBLOCKING: string;
 	export const npm_package_json: string;
-	export const npm_config_engine_strict: string;
 	export const _: string;
 	export const npm_config_userconfig: string;
 	export const npm_config_init_module: string;
@@ -79,20 +77,19 @@ declare module '$env/static/private' {
 	export const PWD: string;
 	export const npm_lifecycle_event: string;
 	export const EDITOR: string;
-	export const npm_package_name: string;
 	export const T3CODE_LAN: string;
 	export const npm_config_npm_version: string;
 	export const XPC_FLAGS: string;
-	export const npm_package_engines_node: string;
 	export const CLAUDE_CODE_SESSION_ATTENDED: string;
 	export const npm_config_node_gyp: string;
-	export const npm_package_version: string;
+	export const T3CODE_CLAUDE_CLI: string;
 	export const XPC_SERVICE_NAME: string;
 	export const HOME: string;
 	export const SHLVL: string;
 	export const ANTHROPIC_BASE_URL: string;
 	export const T3CODE_HOME: string;
 	export const CLAUDE_CODE_EXECPATH: string;
+	export const CLAUDE_CODE_TASK_LIST_ID: string;
 	export const HOMEBREW_PREFIX: string;
 	export const npm_config_cache: string;
 	export const ANTHROPIC_AUTH_TOKEN: string;
@@ -204,9 +201,7 @@ declare module '$env/static/public' {
  */
 declare module '$env/dynamic/private' {
 	export const env: {
-		npm_package_engines_npm: string;
 		CLAUDE_CODE_MESSAGING_TOKEN: string;
-		npm_config_legacy_peer_deps: string;
 		NoDefaultCurrentDirectoryInExePath: string;
 		CLAUDE_EFFORT: string;
 		CLAUDE_CODE_ENTRYPOINT: string;
@@ -218,6 +213,7 @@ declare module '$env/dynamic/private' {
 		CLAUDE_CODE_CHILD_SESSION: string;
 		TMPDIR: string;
 		npm_config_global_prefix: string;
+		CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS: string;
 		T3CODE_THREAD_ID: string;
 		FPATH: string;
 		CLAUDE_AGENT_SDK_VERSION: string;
@@ -237,7 +233,6 @@ declare module '$env/dynamic/private' {
 		PATH: string;
 		MCP_CONNECTION_NONBLOCKING: string;
 		npm_package_json: string;
-		npm_config_engine_strict: string;
 		_: string;
 		npm_config_userconfig: string;
 		npm_config_init_module: string;
@@ -245,20 +240,19 @@ declare module '$env/dynamic/private' {
 		PWD: string;
 		npm_lifecycle_event: string;
 		EDITOR: string;
-		npm_package_name: string;
 		T3CODE_LAN: string;
 		npm_config_npm_version: string;
 		XPC_FLAGS: string;
-		npm_package_engines_node: string;
 		CLAUDE_CODE_SESSION_ATTENDED: string;
 		npm_config_node_gyp: string;
-		npm_package_version: string;
+		T3CODE_CLAUDE_CLI: string;
 		XPC_SERVICE_NAME: string;
 		HOME: string;
 		SHLVL: string;
 		ANTHROPIC_BASE_URL: string;
 		T3CODE_HOME: string;
 		CLAUDE_CODE_EXECPATH: string;
+		CLAUDE_CODE_TASK_LIST_ID: string;
 		HOMEBREW_PREFIX: string;
 		npm_config_cache: string;
 		ANTHROPIC_AUTH_TOKEN: string;

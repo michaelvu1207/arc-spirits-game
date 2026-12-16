@@ -1982,7 +1982,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		p.spiritAugmentAttachments = [];
 		p.unplacedAugments = [];
 		addGainedRune(p, { runeId: 'augment-fighter', name: 'Fighter Augment', type: 'augment', classId: 'cls-x', originId: null, special: false });
-		expect(p.unplacedAugments!.map((a) => a.name)).toEqual(['Fighter Augment', 'Spirit Augment']);
+		expect(p.unplacedAugments!.map((a) => a.name)).toEqual(['Fighter Augment', 'Fighter Augment']); // 1 more of the same type (2026-12-15)
 		const placed = applyGameCommand(
 			state,
 			red,

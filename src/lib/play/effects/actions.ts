@@ -33,10 +33,12 @@ export const GENERIC_AUGMENT_RUNE_ID = 'generic-spirit-augment';
  * The ONE path for gaining Spirit Augments (class abilities, location and Falconer trades,
  * monster/claim rewards, navigation Powers): the augments go to the to-place pouch.
  *
- * Smith — "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment
- * does not cause this ability again." With an awakened Smith, each augment gained here adds 1
- * generic augment (the owner picks its type at placement, or discards it: "you may"). The extras
- * are pushed directly, so they never call this again. Returns the number of Smith extras.
+ * Smith — "When you gain a Spirit Augment, you may gain 1 more of the same type." (Michael,
+ * 15 December 2026: "rune smith should give you one more of the same type"; until then the extra
+ * one was of the owner's choice.) With an awakened Smith, each augment gained here adds a copy of
+ * itself (the owner may discard it: "you may"). A gained augment of the owner's choice gives one
+ * more of the owner's choice. The copy is not tied to a spirit slot. The extras are pushed
+ * directly, so they never call this again. Returns the number of Smith extras.
  */
 export function gainSpiritAugments(
 	player: PrivatePlayerState,
@@ -47,13 +49,14 @@ export function gainSpiritAugments(
 	player.unplacedAugments ??= [];
 	player.unplacedAugments.push(...augments);
 	if (!hasAwakenedClass(player, 'Rune Smith')) return 0;
-	for (let i = 0; i < augments.length; i += 1) {
-		player.unplacedAugments.push({ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' });
+	for (const augment of augments) {
+		const { boundSlotIndex: _slot, boundLabel: _label, ...sameType } = augment;
+		player.unplacedAugments.push({ ...sameType });
 	}
 	log?.push(
 		augments.length === 1
-			? 'Rune Smith: gained 1 more Spirit Augment of your choice (you may discard it).'
-			: `Rune Smith: gained ${augments.length} more Spirit Augments of your choice (you may discard them).`
+			? 'Rune Smith: gained 1 more Spirit Augment of the same type (you may discard it).'
+			: `Rune Smith: gained ${augments.length} more Spirit Augments of the same types (you may discard them).`
 	);
 	return augments.length;
 }

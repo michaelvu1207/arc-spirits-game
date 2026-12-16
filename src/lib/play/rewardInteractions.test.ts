@@ -314,7 +314,7 @@ describe('updated trade class rules', () => {
 
 		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 1, choices: [2] }); // pick Mystic augment
 
-		expect(s.players.Red!.unplacedAugments?.map((a) => a.name)).toEqual(['Mystic', 'Spirit Augment']);
+		expect(s.players.Red!.unplacedAugments?.map((a) => a.name)).toEqual(['Mystic', 'Mystic']); // Rune Smith: 1 more of the same type (2026-12-15)
 		expect(s.players.Red!.mats.filter((r) => r.hasRune).length).toBe(0);
 		expect(s.players.Red!.lastAction?.log.some((l) => /Smith/i.test(l))).toBe(true);
 	});
