@@ -3,7 +3,7 @@
  * Labels only read what the acting seat may know (its own private state and public state).
  */
 
-import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, ABYSS_SUMMON_USED } from '../locationInteractions';
+import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, plainsFightCredit, ABYSS_SUMMON_USED } from '../locationInteractions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
 import { navigationPowerById } from '../navigationPowers';
@@ -48,7 +48,7 @@ export function gainLabel(gain: GainEffect, choice?: number): string {
 					cultivate: 'Cultivate',
 					spiritWorldSummon: 'Spirit World Summon',
 					abyssSummon: 'Arcane Abyss Summon',
-					monsterFight: 'fight one monster card from your hand (uses a battle action)'
+					monsterFight: 'draw one monster card from any Difficulty deck and fight one monster card from your hand (the fight uses a battle action)'
 				} as const
 			)[gain.action];
 		case 'gainMaxBarrier':
@@ -335,6 +335,14 @@ export function labelFor(
 			const band = deck
 				? `, Barrier ${deck.barrierMin}-${deck.barrierMax}, ${deck.count ?? '?'} cards left`
 				: '';
+			const plainsDest = me?.navigationDestination ?? '';
+			const plainsTrade = plainsDest === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, plainsDest);
+			if (plainsTrade) {
+				const paidRunes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+				const covered = plainsFightCredit(me, state.round ?? 0).draws > 0;
+				const pay = covered ? 'already paid this round' : `pay ${paidRunes.length ? paidRunes.join(' + ') : costSummary(plainsTrade)}`;
+				return `${locationLabel(plainsDest)} action ${plainsTrade.rowIndex + 1}: ${pay} → draw the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band}); you keep it or put it back on top, and the same payment lets you fight one card from your hand here this round`;
+			}
 			return `Draw the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band}): you then keep it or put it back on top (this is your draw of this visit)`;
 		}
 		case 'keepMonsterCard': {
@@ -360,7 +368,8 @@ export function labelFor(
 			const trade = atAbyss ? null : monsterFightTradeAt(catalog.locations, dest);
 			if (!trade) return fight;
 			const paid = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
-			return `${locationLabel(dest)} action ${trade.rowIndex + 1}: pay ${paid.length ? paid.join(' + ') : costSummary(trade)} → ${fight}`;
+			if (plainsFightCredit(me, state.round ?? 0).fights > 0) return `${locationLabel(dest)} action ${trade.rowIndex + 1}: already paid this round → ${fight}`;
+			return `${locationLabel(dest)} action ${trade.rowIndex + 1}: pay ${paid.length ? paid.join(' + ') : costSummary(trade)} → ${fight} (the same payment also lets you draw one monster card here)`;
 		}
 		case 'resolveMonsterReward': {
 			const options = me?.pendingReward ? buildMonsterRewards(me.pendingReward.rewardTrack) : [];

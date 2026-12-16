@@ -195,7 +195,8 @@ describe('drawMonsterCards', () => {
 		const nav = started();
 		expect(rejectCode(nav, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('wrong_phase');
 
-		const elsewhere = toLocation(started(), 'Forest Region', 'Arcane Abyss');
+		// The Spirit Sanctuary has no Monster Fight trade (the Great Plains has one since 2026-12-15).
+		const elsewhere = toLocation(started(), 'Water Region', 'Arcane Abyss');
 		expect(rejectCode(elsewhere, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('not_in_abyss');
 		// Blue, who is at the Abyss, may draw.
 		expect(seat(run(elsewhere, BLUE, { type: 'drawMonsterCards', difficulty: 1 }), 'Blue').pendingMonsterDraw?.cards).toHaveLength(1);

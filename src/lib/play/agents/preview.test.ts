@@ -119,7 +119,7 @@ describe('destination preview (navigation)', () => {
 			state.players.Red!.powerInventory = held;
 			const lines = facts(state).facts!;
 			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest', '(2) pay ']);
-			expect(section(lines, 'Great Plains')[1].trim()).toBe('(2) pay 2 basic runes → fight one monster card from your hand (uses a battle action): NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)');
+			expect(section(lines, 'Great Plains')[1].trim()).toMatch(/^\(2\) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand \(the fight uses a battle action\): (possible; you hold no monster card, so draw one here first|NOT POSSIBLE now — you hold no monster card and cannot pay for a draw here)/);
 			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
 			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
 		}

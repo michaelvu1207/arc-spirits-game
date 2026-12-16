@@ -31,7 +31,7 @@ import { resetCombatFlags, takeDamage, fightMonster, loseMaxBarrierForCorruption
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
-import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance, isMonsterFightRow, monsterFightTradeAt } from './locationInteractions';
+import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, plainsFightCredit, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance, isMonsterFightRow, monsterFightTradeAt } from './locationInteractions';
 import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
@@ -1049,6 +1049,33 @@ function discardBoardSpirit(
 	runtimeBag.count = runtimeBag.contents.length;
 	state.bags.history = buildHistoryBags(state.bags);
 	return discardLog;
+}
+
+/**
+ * Pay the Great Plains Monster Fight trade once (2 basic runes): the payment gives 1 monster draw
+ * from any deck and 1 monster fight this round (Michael, 2026-12-15: "a two-rune cost to draw a
+ * monster card and do a monster fight"). Returns null when the player cannot pay.
+ */
+function payPlainsFight(
+	state: PublicGameState,
+	player: PrivatePlayerState,
+	trade: { cost: Parameters<typeof matchRewardCost>[0]; rowIndex: number },
+	costChoices: number[] | undefined
+): { runes: number; paid: string[] } | 'petra' | null {
+	if (petraRearranging(state, player)) return 'petra';
+	const matched = matchRewardCost(trade.cost, player.mats, costChoices, { runesWild: runesAreWild(player) });
+	if (!matched.ok) return null;
+	const paid: string[] = [];
+	for (const arrayIndex of matched.consumedArrayIndexes) {
+		const slot = player.mats[arrayIndex];
+		if (!slot) continue;
+		slot.hasRune = false;
+		paid.push(slot.name ?? 'rune');
+	}
+	const credit = plainsFightCredit(player, state.round);
+	player.plainsFight = { round: state.round, draws: credit.draws + 1, fights: credit.fights + 1 };
+	player.actionsUsedThisRound.push(`row:${trade.rowIndex}`);
+	return { runes: paid.length, paid };
 }
 
 /** Prince: "After a combat in which you defeat an enemy, discard this spirit." */
@@ -3394,8 +3421,28 @@ function reduceCommand(
 		case 'drawMonsterCards': {
 			if (state.status !== 'active' || state.phase !== 'location') return failure('wrong_phase', 'Monster cards can only be drawn at the Abyss.');
 			const active = activePlayerForActor(state, actor);
-			if (!active || active.player.navigationDestination !== 'Arcane Abyss') return failure('not_in_abyss', 'You must be at the Arcane Abyss to draw monster cards.');
+			// At the Great Plains the Monster Fight trade (2 basic runes) gives a draw from any deck and a fight.
+			const plainsTrade =
+				!active || active.player.navigationDestination === 'Arcane Abyss'
+					? null
+					: monsterFightTradeAt(catalog.locations, active.player.navigationDestination);
+			if (!active || (active.player.navigationDestination !== 'Arcane Abyss' && !plainsTrade)) return failure('not_in_abyss', 'You must be at the Arcane Abyss to draw monster cards (or pay at the Great Plains).');
 			if (active.player.pendingMonsterDraw?.cards.length) return failure('monster_draw_pending', 'Keep one of the revealed monster cards first.');
+			if (plainsTrade) {
+				if (command.permanent) return failure('not_in_abyss', 'The permanent monster is taken at the Arcane Abyss only.');
+				if (active.player.phaseReady || active.player.pendingPowerDrafts?.length) return failure('power_pending', 'Finish your Power choice first.');
+				if (active.player.pendingDraw || active.player.handDraws.length > 0) return failure('draw_pending', 'Resolve your drawn spirits first.');
+				if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
+				if (plainsFightCredit(active.player, state.round).draws <= 0) {
+					const payment = payPlainsFight(state, active.player, plainsTrade, command.costChoices);
+					if (!payment) return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${plainsTrade.cost.length} basic runes).`);
+					if (payment === 'petra') return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
+					applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog, trade: { runes: payment.runes } });
+				}
+				if (!drawMonsterCardsForPlayer(state, active.player, command.difficulty, catalog)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
+				active.player.plainsFight!.draws -= 1;
+				return success(state);
+			}
 			// A full hand may still draw from a deck (the card can replace a held one).
 			const swapDraw = !command.permanent;
 			if ((active.player.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT && !swapDraw) return failure('monster_hand_full', `Your hand is full (${active.player.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT}). Defeat your monster card first.`);
@@ -3431,7 +3478,7 @@ function reduceCommand(
 			const active = activePlayerForActor(state, actor);
 			const pending = active?.player.pendingMonsterDraw;
 			if (!active || state.phase !== 'location' || !pending?.cards.length) return failure('monster_draw_missing', 'Draw monster cards first.');
-			if (active.player.navigationDestination !== 'Arcane Abyss') return failure('not_in_abyss', 'Keep monster cards at the Abyss.');
+			if (active.player.navigationDestination !== 'Arcane Abyss' && !monsterFightTradeAt(catalog.locations, active.player.navigationDestination)) return failure('not_in_abyss', 'Keep monster cards at the Abyss.');
 			if (!Number.isInteger(command.index) || command.index < 0 || command.index >= pending.cards.length) return failure('monster_card_invalid', 'Choose one of the revealed monster cards.');
 			active.player.monsterHand ??= [];
 			const revealed = pending.cards[command.index];
@@ -3489,28 +3536,22 @@ function reduceCommand(
 						: 'You have no monster-combat actions left this round.'
 				);
 			}
-			// The Monster Fight trade: pay its cost first (the trade's own payment rule).
+			// The Monster Fight trade: a payment of this round that still holds a fight covers it;
+			// otherwise pay its cost first (that payment also gives a monster draw).
 			let tradedRunes = 0;
-			const paid: string[] = [];
+			let paid: string[] = [];
 			if (fightTrade && petraRearranging(state, active.player)) return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
-			if (fightTrade) {
-				const matched = matchRewardCost(fightTrade.cost, active.player.mats, command.costChoices, {
-					runesWild: runesAreWild(active.player)
-				});
-				if (!matched.ok) return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${fightTrade.cost.length} basic runes).`);
-				for (const arrayIndex of matched.consumedArrayIndexes) {
-					const slot = active.player.mats[arrayIndex];
-					if (!slot) continue;
-					slot.hasRune = false;
-					paid.push(slot.name ?? 'rune');
-					tradedRunes += 1;
-				}
+			if (fightTrade && plainsFightCredit(active.player, state.round).fights <= 0) {
+				const payment = payPlainsFight(state, active.player, fightTrade, command.costChoices);
+				if (!payment || payment === 'petra') return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${fightTrade.cost.length} basic runes).`);
+				tradedRunes = payment.runes;
+				paid = payment.paid;
 			}
+			if (fightTrade) active.player.plainsFight!.fights -= 1;
 			const result = fightMonster(state, active.seatColor, catalog, command.handIndex);
 			if (!result) return failure('combat_failed', 'Combat could not be resolved.');
-			if (fightTrade) {
+			if (fightTrade && tradedRunes > 0) {
 				result.log.unshift(`${locationLabel(active.player.navigationDestination ?? '')} Monster Fight: paid ${paid.join(', ')}.`);
-				active.player.actionsUsedThisRound.push(`row:${fightTrade.rowIndex}`);
 				// A trade happened: the location-interaction hook carries what was given up.
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', result.log, {
 					catalog,

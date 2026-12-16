@@ -35,7 +35,7 @@ import type {
 	PrivatePlayerState,
 	PublicGameState
 } from './types';
-import { buildLocationInteractions, isAbyssSummonRow, isMonsterFightRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft, monsterFightTradeAt } from './locationInteractions';
+import { buildLocationInteractions, isAbyssSummonRow, isMonsterFightRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft, monsterFightTradeAt, plainsFightCredit } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
@@ -202,7 +202,7 @@ export function canApply(
 			if (me.navigationDestination !== 'Arcane Abyss' && !fightTrade) return false;
 			if (fightTrade && petraRearranging(state, me)) return false;
 			if (fightTrade && (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0)) return false;
-			if (fightTrade && !matchRewardCost(fightTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;
+			if (fightTrade && plainsFightCredit(me, state.round).fights <= 0 && !matchRewardCost(fightTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
 			// The Arcane Abyss Summon action, once taken, holds the place of one fight.
@@ -212,6 +212,16 @@ export function canApply(
 		case 'drawMonsterCards': {
 			if (!active || state.phase !== 'location') return false;
 			const me = seatPlayer(state, actor);
+			// The Great Plains Monster Fight trade: 2 basic runes give a draw from any deck and a fight.
+			const plainsTrade = !me || me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
+			if (me && plainsTrade) {
+				if (command.permanent || me.pendingMonsterDraw?.cards.length) return false;
+				if (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0) return false;
+				if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return false;
+				if (plainsFightCredit(me, state.round).draws > 0) return true;
+				if (petraRearranging(state, me)) return false;
+				return matchRewardCost(plainsTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok;
+			}
 			return (
 				!!me &&
 				me.navigationDestination === 'Arcane Abyss' &&
@@ -228,7 +238,7 @@ export function canApply(
 		case 'keepMonsterCard': {
 			if (!active || state.phase !== 'location') return false;
 			const me = seatPlayer(state, actor);
-			if (!me || me.navigationDestination !== 'Arcane Abyss' || !me.pendingMonsterDraw || !Number.isInteger(command.index) || command.index < 0 || command.index >= me.pendingMonsterDraw.cards.length) return false;
+			if (!me || (me.navigationDestination !== 'Arcane Abyss' && !monsterFightTradeAt(catalog?.locations, me.navigationDestination)) || !me.pendingMonsterDraw || !Number.isInteger(command.index) || command.index < 0 || command.index >= me.pendingMonsterDraw.cards.length) return false;
 			if (command.returnToDeck) return true;
 			if (command.replaceHandIndex !== undefined) return Number.isInteger(command.replaceHandIndex) && !!me.monsterHand?.[command.replaceHandIndex];
 			return (me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT;

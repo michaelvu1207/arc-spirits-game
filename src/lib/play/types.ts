@@ -1029,6 +1029,10 @@ export interface PrivatePlayerState {
 	pendingMonsterDraw?: MonsterDrawState | null;
 	/** Round of this player's last monster-deck draw. */
 	monsterDrawRound?: number;
+	/** The Great Plains Monster Fight trade (Michael, 2026-12-15: pay 2 basic runes to draw a monster
+	 *  card and do a monster fight): what payments of round `round` still give. Each payment gives 1
+	 *  draw and 1 fight; both are optional. */
+	plainsFight?: { round: number; draws: number; fights: number };
 	/** Difficulty 2 deck cards this player has defeated (the Difficulty 2 ability reads it; rules.ts difficulty2Enraged). */
 	difficulty2Kills?: number;
 	/** Difficulty 1 deck cards this player has defeated (the same ability on Difficulty 1 cards). */
@@ -1618,7 +1622,7 @@ export type GameCommand =
 	// `resolveLocationInteraction`); omitted or invalid entries fall back to auto-pick.
 	| { type: 'startCombat'; handIndex: number; costChoices?: number[] }
 	/** Draw (reveal) the top monster card of an Abyss difficulty deck. */
-	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean }
+	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean; /** At the Great Plains: the rune slots that pay the Monster Fight trade. */ costChoices?: number[] }
 	/**
 	 * Keep the revealed card (one card is revealed). `returnToDeck` puts the revealed card back on top
 	 * of its deck instead of keeping it; `replaceHandIndex` keeps it and puts that held card back on

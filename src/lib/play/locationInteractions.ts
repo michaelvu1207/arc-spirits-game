@@ -728,6 +728,16 @@ export function locationCostRequiresSelection(
 	return false;
 }
 
+/** What the Great Plains Monster Fight payments of round `round` still give this player: each
+ *  payment of the trade gives 1 monster draw and 1 monster fight (Michael, 2026-12-15). */
+export function plainsFightCredit(
+	player: { plainsFight?: { round: number; draws: number; fights: number } } | null | undefined,
+	round: number
+): { draws: number; fights: number } {
+	const credit = player?.plainsFight;
+	return credit && credit.round === round ? { draws: credit.draws, fights: credit.fights } : { draws: 0, fights: 0 };
+}
+
 /**
  * The Monster Fight trade of `destination` (the Great Plains), or null where a fight is not a
  * location trade (the Arcane Abyss, where fights need no payment, and the other locations).

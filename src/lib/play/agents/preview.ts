@@ -262,7 +262,13 @@ function fightRowLine(
 	const me = s.players[seat]!;
 	const head = `(${n}) ${interactionSummary(row)}`;
 	const hand = me.monsterHand ?? [];
-	if (hand.length === 0) return `${head}: NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)`;
+	if (hand.length === 0) {
+		// No card to fight yet: the same payment draws one here first.
+		const canDraw = ([1, 2, 3] as const).some((difficulty) => errorOf(s, seat, { type: 'drawMonsterCards', difficulty }, catalog) === null);
+		return canDraw
+			? `${head}: possible; you hold no monster card, so draw one here first, then you may fight it with the same payment`
+			: `${head}: NOT POSSIBLE now — you hold no monster card and cannot pay for a draw here`;
+	}
 	const tries = hand.map((card, handIndex) => ({ card, error: errorOf(s, seat, { type: 'startCombat', handIndex }, catalog) }));
 	const open = tries.filter((t) => t.error === null);
 	if (open.length === 0) {
@@ -275,7 +281,7 @@ function fightRowLine(
 		];
 		return `${head}: NOT POSSIBLE now — ${[...new Set(tries.map((t) => t.error))].join('; ')}; you hold ${payers.join(', ') || 'no basic rune'} that pays it`;
 	}
-	return `${head}: possible; you may fight ${open.map((t) => t.card.name).join(' or ')} (trial fights below); repeatable only while you have a battle action left`;
+	return `${head}: possible; you may fight ${open.map((t) => t.card.name).join(' or ')} (trial fights below), and draw one monster card with the same payment; the fight is repeatable only while you have a battle action left`;
 }
 
 // ── Monster facts ───────────────────────────────────────────────────────────
