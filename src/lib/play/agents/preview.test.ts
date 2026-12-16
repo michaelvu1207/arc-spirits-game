@@ -290,9 +290,9 @@ describe('rules brief statements checked against the engine', () => {
 		expect(brief).not.toMatch(/\bTrain\b/);
 		expect(brief).not.toMatch(/Mountain Region action/);
 		expect(brief).toContain('one of the three Spirit World locations (Great Plains, Spirit Sanctuary, Mystical Forest)');
-		// The game data (data/classes.json) prints Fighter, Hero Mintyheart and Wolf Rider on Rest.
+		// The game data (data/classes.json) prints Eagle Keeper, Fighter, Hero Mintyheart and Wolf Rider on Rest.
 		const local = loadCatalogSpec('local').catalog;
-		expect(restClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart', 'Wolf Rider']);
+		expect(restClasses(local).sort()).toEqual(['Eagle Keeper', 'Fighter', 'Hero Mintyheart', 'Wolf Rider']);
 		expect(buildRulesBrief(local)).toMatch(/classes with one: [A-Za-z ,]+\)\./);
 		let state = newGame();
 		for (const seat of state.activeSeats)

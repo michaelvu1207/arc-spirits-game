@@ -236,7 +236,7 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 
 	// onNavigate fires once per active player AFTER every destination is public, so
 	// co-location is correct (Rune Traveler shares its doubleRunes flag with the
-	// players already revealed at the same location). Manual destination-change (Storm King) /
+	// players already revealed at the same location). Manual destination-change (Ocean King) /
 	// Undercover prompts surface here too.
 	for (const seat of state.activeSeats) {
 		if (!state.players[seat]?.navigationDestination) continue;

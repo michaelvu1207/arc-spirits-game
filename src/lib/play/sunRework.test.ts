@@ -153,18 +153,18 @@ describe('Bastion against monsters', () => {
 		const result = fightMonster(makeState(player, {}, seed), 'Red', frozen, 0)!;
 		return { lost: result.barrierLost, initiative: player.initiative ?? 0 };
 	};
-	it('a monster hit is halved when the player has at least 1 initiative, and lands in full at 0', () => {
+	it('a monster hit is 2 less when the player has at least 1 initiative, and lands in full at 0', () => {
 		const seen = new Set<number>();
 		for (let seed = 1; seed <= 60; seed += 1) {
 			for (const m of [monster(2), monster()]) {
 				const { lost, initiative } = fight(m, seed);
-				expect(lost).toBe(initiative >= 1 ? 5 : 10);
+				expect(lost).toBe(initiative >= 1 ? 8 : 10);
 				seen.add(lost);
 			}
 		}
-		expect([...seen].sort((a, b) => a - b)).toEqual([5, 10]);
+		expect([...seen].sort((a, b) => a - b)).toEqual([8, 10]);
 	});
-	it('PvP: with 0 initiative the hit is not halved', () => {
+	it('PvP: with 0 initiative the hit is not reduced', () => {
 		const player = makePlayer({ barrier: 10, maxBarrier: 10, initiative: 0, spirits: [spirit(1, { 'Elk Guardian': 1 })] });
 		const state = makeState(player, { Blue: makePlayer({ playerColor: 'Blue' }) });
 		const r = takeDamage(player, 6, { state, seat: 'Red', catalog: frozen, opponent: 'Blue', opponentInitiative: 1 }, []);
@@ -300,7 +300,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.',
 		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
 		'Solar Guardian': 'For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
-		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
+		'Elk Guardian': 'In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.'
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);

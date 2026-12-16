@@ -1430,7 +1430,7 @@ function classNeedValue(
 			// +4 combat initiative and wins initiative ties (November 2026). The weight below was tuned
 			// for the old max-barrier restore text and is not re-tuned yet.
 			return needMaxBarrier ? (c < 1 ? 8 : 1) : 2;
-		case 'Storm King':
+		case 'Ocean King':
 			return c < 1 ? 8 : 1;
 		case 'Root Druid':
 			return needDice || needMaxBarrier ? (c < 1 ? 7 : 2) : 1;

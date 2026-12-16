@@ -567,17 +567,17 @@ describe('Forest Queen (runtime bag behavior)', () => {
 	});
 });
 
-describe('Yak Herder', () => {
+describe('Young Shepherd', () => {
 	it('is no longer listed in MANUAL_CLASSES', () => {
-		expect(MANUAL_CLASSES.has('Yak Herder')).toBe(false);
+		expect(MANUAL_CLASSES.has('Young Shepherd')).toBe(false);
 	});
 });
 
 // ── P5: onNavigate coverage ───────────────────────────────────────────────────
 
-describe('Storm King (onNavigate)', () => {
+describe('Ocean King (onNavigate)', () => {
 	it('offers a change-destination decision without the removed +4 initiative', () => {
-		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Storm King': 1 }, {})] });
+		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Ocean King': 1 }, {})] });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
 		expect(p.initiative).toBe(0);
 		expect(p.manualPrompts.filter((m) => m.source === 'class')).toHaveLength(0);
@@ -588,7 +588,7 @@ describe('Storm King (onNavigate)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (built-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Storm King')).toBe(false);
+		expect(MANUAL_CLASSES.has('Ocean King')).toBe(false);
 	});
 });
 

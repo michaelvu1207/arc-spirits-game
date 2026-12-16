@@ -156,7 +156,7 @@ describe('initiative: what the players read', () => {
 		expect(classText('Fire Queen')).toBe('In [Combat], deal 6 more damage. When you take damage, take 6 less.');
 		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
 		expect(classText('The Corruptor')).toBe('When I awaken, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit.');
-		expect(classText('Storm King')).toBe('At the [Navigation] reveal, you may change your destination and gain 2 Arcane Attack Dice.');
+		expect(classText('Ocean King')).toBe('At the [Navigation] reveal, you may change your destination and gain 2 Arcane Attack Dice.');
 		expect(classText('Moon Mercenary')).toBe('In [Combat], if you have at least 1 initiative, deal 5 more damage.');
 		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
 		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
@@ -202,7 +202,7 @@ describe('firetailDamage: "Deal 4 more damage while another player is at your lo
 		}
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Fire Fox')).toBe('In a round when another player is at your location, deal 4 more damage in [Combat].');
+		expect(classText('Fire Fox')).toBe('In [Combat], if another player is at your location, deal 4 more damage.');
 	});
 });
 
@@ -397,12 +397,12 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(Math.abs(same / 300 - 4 / 9)).toBeLessThan(0.08);
 		expect(Math.abs(first / 300 - 4 / 9)).toBeLessThan(0.08);
 	});
-	it('Elk Guardian halves when its side has at least 1 initiative; Fire Assassin deals 5 more either way', () => {
+	it('Elk Guardian takes 2 less when its side has at least 1 initiative; Fire Assassin deals 5 more either way', () => {
 		let halved = 0, twoOne = 0;
 		for (const seed of SEEDS) {
 			const { r, or, b, log } = fight(seed, { red: { spirits: [spirit(1, { 'Fire Assassin': 1 })] }, blue: { spirits: [spirit(1, { 'Elk Guardian': 1 })] }, orange: {} });
 			const e = evilHit(r.initiativeRoll!) + evilHit(or!.initiativeRoll!), good = goodHit(b.initiativeRoll!);
-			const h = log.includes('Elk Guardian: you have initiative — incoming damage is halved.');
+			const h = log.includes('Elk Guardian: you have initiative — take 2 less damage.');
 			expect(h).toBe(good >= 1);
 			expect(log).toContain('Fire Assassin: 5 more damage.');
 			if (h) halved += 1;
@@ -413,8 +413,8 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 	});
 	it('the cards and the rules text in the words of the sum', () => {
 		expect(classText('Ash Paladin')).toBe("When I awaken, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
-		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard me.');
-		expect(classText('Elk Guardian')).toBe("In [Combat], if you have at least 1 initiative, halve incoming damage (round up).");
+		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. When you defeat the opposing side, discard me.');
+		expect(classText('Elk Guardian')).toBe('In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.');
 		expect(classText('Feral Beast')).toBe('When a monster or an Evil player attacks you in [Combat], gain 1 initiative.');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('two players on the same side whose dice both show their status have 2');

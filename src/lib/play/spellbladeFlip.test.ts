@@ -1,5 +1,5 @@
 /**
- * Spellblade (Storm King): "At the [Navigation] reveal, you may change your destination and gain
+ * Spellblade (Ocean King): "At the [Navigation] reveal, you may change your destination and gain
  * 2 Arcane Attack Dice."
  * Michael, 2026-12-03: "Storm king should be at navigation reveal, you may change your destination
  * and gain 2 Arcane Attack Dice."
@@ -15,19 +15,19 @@ import type { GameActor, GameCommand, PlayCatalog, PrivatePlayerState, PublicGam
 
 const arcane = (p: PrivatePlayerState) => p.attackDice.filter((d) => d.tier === 'arcane').length;
 
-describe('Storm King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNavigate)', () => {
-	it('an awakened Storm King gains 2 Arcane dice and still gets the destination-change card', () => {
+describe('Ocean King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNavigate)', () => {
+	it('an awakened Ocean King gains 2 Arcane dice and still gets the destination-change card', () => {
 		expect(STORM_KING_ARCANE_DICE).toBe(2);
-		const { player, log } = fire({ 'Storm King': 1 }, 'onNavigate', {
+		const { player, log } = fire({ 'Ocean King': 1 }, 'onNavigate', {
 			player: { navigationDestination: 'Fire Region' as never }
 		});
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane']);
-		expect(log).toContain('Storm King: Gained 2 arcane attack dice.');
+		expect(log).toContain('Ocean King: Gained 2 arcane attack dice.');
 		expect(player.pendingDecisions.map((d) => d.kind)).toEqual(['deepSeaHunterRedirect']);
 	});
 
 	it('the dice are added to the dice already held', () => {
-		const { player } = fire({ 'Storm King': 1 }, 'onNavigate', {
+		const { player } = fire({ 'Ocean King': 1 }, 'onNavigate', {
 			player: { attackDice: [{ instanceId: 'b1', tier: 'basic' }, { instanceId: 'e1', tier: 'enchanted' }] }
 		});
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'enchanted', 'arcane', 'arcane']);
@@ -35,18 +35,18 @@ describe('Storm King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNav
 
 	it('the dice cap applies: one place left gives 1 die, a full pool gives none', () => {
 		const basics = (n: number) => Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
-		const nearCap = fire({ 'Storm King': 1 }, 'onNavigate', { player: { attackDice: basics(MAX_ATTACK_DICE - 1) } });
+		const nearCap = fire({ 'Ocean King': 1 }, 'onNavigate', { player: { attackDice: basics(MAX_ATTACK_DICE - 1) } });
 		expect(nearCap.player.attackDice).toHaveLength(MAX_ATTACK_DICE);
 		expect(arcane(nearCap.player)).toBe(1);
-		const full = fire({ 'Storm King': 1 }, 'onNavigate', { player: { attackDice: basics(MAX_ATTACK_DICE) } });
+		const full = fire({ 'Ocean King': 1 }, 'onNavigate', { player: { attackDice: basics(MAX_ATTACK_DICE) } });
 		expect(full.player.attackDice).toHaveLength(MAX_ATTACK_DICE);
 		expect(arcane(full.player)).toBe(0);
-		expect(full.log).toContain(`Storm King: Attack-dice pool is already at the cap (${MAX_ATTACK_DICE}).`);
+		expect(full.log).toContain(`Ocean King: Attack-dice pool is already at the cap (${MAX_ATTACK_DICE}).`);
 	});
 
-	it('a Storm King that is not awakened gives no dice and no card', () => {
+	it('a Ocean King that is not awakened gives no dice and no card', () => {
 		const { player } = fire({}, 'onNavigate', {
-			player: { spirits: [spirit(1, { 'Storm King': 1 }, { faceDown: true })] }
+			player: { spirits: [spirit(1, { 'Ocean King': 1 }, { faceDown: true })] }
 		});
 		expect(player.attackDice).toHaveLength(0);
 		expect(player.pendingDecisions).toHaveLength(0);
@@ -54,7 +54,7 @@ describe('Storm King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNav
 
 	it('other players at the location lose no Barrier and gain no dice', () => {
 		const blue = makePlayer({ playerColor: 'Blue', barrier: 6, maxBarrier: 6, navigationDestination: 'Fire Region' as never });
-		const { player } = fire({ 'Storm King': 1 }, 'onNavigate', {
+		const { player } = fire({ 'Ocean King': 1 }, 'onNavigate', {
 			player: { navigationDestination: 'Fire Region' as never },
 			extra: { Blue: blue }
 		});
@@ -108,9 +108,9 @@ function revealWithRed(redClasses: Record<string, number>, faceDown = false) {
 	return { state, before, red: state.players.Red!, blue: state.players.Blue! };
 }
 
-describe('Storm King at the real Navigation reveal (reducer)', () => {
+describe('Ocean King at the real Navigation reveal (reducer)', () => {
 	it('the owner gains 2 Arcane dice; the other player at the location keeps Barrier and dice', () => {
-		const { red, blue, before } = revealWithRed({ 'Storm King': 1 });
+		const { red, blue, before } = revealWithRed({ 'Ocean King': 1 });
 		expect(red.attackDice.length - before.red).toBe(2);
 		expect(arcane(red) - before.redArcane).toBe(2);
 		expect(red.pendingDecisions.some((d) => d.kind === 'deepSeaHunterRedirect')).toBe(true);
@@ -119,8 +119,8 @@ describe('Storm King at the real Navigation reveal (reducer)', () => {
 		expect(blue.attackDice).toEqual(before.blue.attackDice);
 	});
 
-	it('a face-down Storm King: no dice at the reveal', () => {
-		const { red, before } = revealWithRed({ 'Storm King': 1 }, true);
+	it('a face-down Ocean King: no dice at the reveal', () => {
+		const { red, before } = revealWithRed({ 'Ocean King': 1 }, true);
 		expect(red.attackDice.length).toBe(before.red);
 		expect(red.pendingDecisions.some((d) => d.kind === 'deepSeaHunterRedirect')).toBe(false);
 	});

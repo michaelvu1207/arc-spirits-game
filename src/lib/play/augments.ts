@@ -55,12 +55,12 @@ export function ownerAugmentCapacity(
 	catalog?: unknown
 ): number {
 	let base = augmentCapacityForSpirit(spirit);
-	// Herder: with an awakened Herder, each Arcane spirit (cost 7+) holds 2.
+	// Young Shepherd: with one awake, each Beast spirit (Beast on its own card) holds 3.
 	if (
-		(spirit.cost ?? 0) >= ARCANE_ABYSS_COST_MIN &&
-		(player.spirits ?? []).some((s) => !s.isFaceDown && (s.classes?.['Yak Herder'] ?? 0) > 0)
+		(spirit.classes?.['Beast'] ?? 0) > 0 &&
+		(player.spirits ?? []).some((s) => !s.isFaceDown && (s.classes?.['Young Shepherd'] ?? 0) > 0)
 	) {
-		base = Math.max(base, 2);
+		base = Math.max(base, 3);
 	}
 	let soulWeavers = 0;
 	for (const owned of player.spirits ?? []) {

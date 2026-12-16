@@ -5,7 +5,7 @@
     "position": 42,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Halves incoming damage in combat while you have at least 1 initiative.",
+    "description": "Reduces incoming damage in combat while you have at least 1 initiative.",
     "footer": "",
     "created_at": "2026-10-24T00:44:08.236005+00:00",
     "updated_at": "2026-10-24T00:45:45.842864+00:00",
@@ -16,7 +16,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
+            "description": "In [Combat], if you have at least 1 initiative, reduce incoming damage by 2."
           }
         ]
       }
@@ -491,7 +491,7 @@
   },
   {
     "id": "d94cc132-6e83-4527-9f15-2365fde69518",
-    "name": "Storm King",
+    "name": "Ocean King",
     "position": 45,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -866,11 +866,11 @@
   },
   {
     "id": "41180098-1490-4223-9a5a-415a6ec89ca0",
-    "name": "Yak Herder",
+    "name": "Young Shepherd",
     "position": 35,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Lets each of your Arcane spirits hold two Spirit Augments.",
+    "description": "Lets each of your Beast spirits hold three Spirit Augments.",
     "footer": "",
     "created_at": "2026-04-22T00:16:36.468675+00:00",
     "updated_at": "2026-10-16T04:45:16.662911+00:00",
@@ -884,7 +884,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each of your Arcane spirits may hold up to 2 Spirit Augments."
+            "description": "Each of your Beast spirits may hold up to 3 Spirit Augments."
           }
         ]
       }
@@ -1399,7 +1399,7 @@
     "position": 48,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains a rune of the region you navigate to.",
+    "description": "Can gain a rune of your choice when you Rest.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1408,7 +1408,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you navigate to a region, gain 1 Rune of that region."
+            "description": "When you Rest, you may gain 1 rune of your choice."
           }
         ]
       }
@@ -1539,7 +1539,7 @@
     "position": 53,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Has an extra battle action once a round when you defeat a monster.",
+    "description": "Has 1 more battle action at the Arcane Abyss.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1548,7 +1548,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Once a round, when you defeat a monster, you have 1 extra battle action."
+            "description": "At the Arcane Abyss, you have 1 more battle action."
           }
         ]
       }
@@ -1595,7 +1595,7 @@
     "position": 55,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Deals 5 more damage, and is discarded after a combat in which your side defeats the other side.",
+    "description": "Deals 5 more damage, and is discarded when you defeat the opposing side.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1604,7 +1604,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], deal 5 more damage. After a combat in which you defeat a side, discard me."
+            "description": "In [Combat], deal 5 more damage. When you defeat the opposing side, discard me."
           }
         ]
       }
@@ -1679,7 +1679,7 @@
     "position": 58,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Rolls again the attack dice that show 0.",
+    "description": "Gives 2 Enchanted Attack Dice when you discard it.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1688,7 +1688,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], roll again each attack dice that shows 0, once."
+            "description": "When you discard me, gain 2 Enchanted Attack Dice."
           }
         ]
       }
@@ -1716,7 +1716,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In a round when another player is at your location, deal 4 more damage in [Combat]."
+            "description": "In [Combat], if another player is at your location, deal 4 more damage."
           }
         ]
       }
@@ -1772,7 +1772,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Cultivate, you may restore 4 Barrier of another player's monster. If you do, restore 4 Barrier."
+            "description": "When you Cultivate, you may restore up to 2 Barrier of another player's monster. If you do, restore up to 2 Barrier."
           }
         ]
       }
@@ -1817,11 +1817,11 @@
   },
   {
     "id": "ff60a2fc-5228-490f-be21-65fb1ea11f6a",
-    "name": "Fallen Princess",
+    "name": "Moon Traitor",
     "position": 64,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Reduces incoming damage by the damage you deal to a player.",
+    "description": "Gains initiative and damage when a player with Moon spirits attacks you.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1830,7 +1830,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you deal damage to a player in [Combat], reduce incoming damage by the same amount."
+            "description": "When a player with Moon spirits attacks you in [Combat], gain 1 initiative and deal 4 more damage."
           }
         ]
       }

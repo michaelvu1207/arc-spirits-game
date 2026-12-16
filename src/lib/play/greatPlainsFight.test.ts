@@ -141,14 +141,12 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(held(next)).toBe(2); // a refused fight pays nothing
 	});
 
-	test('Jungle Girl: the extra battle action after a kill allows a second paid fight, never a third', () => {
+	test('Jungle Girl: her extra battle action is at the Arcane Abyss only, so no second paid fight here (2026-12-15)', () => {
 		const hand = [card({ id: 'a', name: 'First' }), card({ id: 'b', name: 'Second', hp: 40, maxHp: 40 }), card({ id: 'c', name: 'Third' })];
 		const runes = Array.from({ length: 6 }, () => MOUNTAIN_RUNE);
-		let state = run(at('Forest Region', { runes, hand, classes: { 'Jungle Girl': 1 } }), FIGHT);
-		expect(state.players.Red!.extraActions.combat).toBe(1);
-		expect(legal(state, FIGHT)).toBe(true);
-		state = run(state, FIGHT);
-		expect(held(state)).toBe(2);
+		const state = run(at('Forest Region', { runes, hand, classes: { 'Jungle Girl': 1 } }), FIGHT);
+		expect(state.players.Red!.extraActions.combat ?? 0).toBe(0);
+		expect(held(state)).toBe(4); // paid for one fight only
 		expect(legal(state, FIGHT)).toBe(false);
 	});
 

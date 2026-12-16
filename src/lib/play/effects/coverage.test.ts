@@ -180,9 +180,9 @@ const ENGINE_HANDLED_CLASSES = new Set<string>([
 	'Root Druid', // actions.gainAttackDice — +1 Exalted die per Exalted die gained (Nov 12)
 	'Fire Assassin', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
 	'Moon Cultist', // types.setCorruptionDiscardObligation — 1 fewer sacrifice
-	'Fallen Princess', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
+	'Moon Traitor', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
 	// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
-	'Yak Herder',
+	'Young Shepherd',
 	// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).
 	'Eagle Keeper'
 ]);

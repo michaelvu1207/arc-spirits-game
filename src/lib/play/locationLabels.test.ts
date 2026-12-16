@@ -55,7 +55,7 @@ describe('location labels', () => {
 		expect(label('Arcane Abyss')).toMatch(/^Go to Arcane Abyss /);
 	});
 
-	it('Storm King offers the new names and keeps the internal ids', () => {
+	it('Ocean King offers the new names and keeps the internal ids', () => {
 		const choose = stormKing.flatMap((a) => a.breakpoints ?? []).flatMap((b) => b.actions)[0] as {
 			options: { id: string; label: string }[];
 		};

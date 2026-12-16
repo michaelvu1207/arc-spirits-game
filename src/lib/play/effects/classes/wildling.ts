@@ -1,21 +1,19 @@
 import { runAction } from '../actions';
 import type { ClassAbility } from './types';
 
-// Wildling (Jungle Girl) — "Once a round, when you defeat a monster, you have 1 extra battle
-// action." (Michael, 2026-11-29: "change the ability of Wildling such that Once a turn when you
-// kill a monster, you gain another Monster Attack action.")
-//  - The extra action is a battle action (`extraActions['combat']`, the same as Monster Hunter's):
-//    the allowance of the round is read when the player starts a fight, so it can be used at once.
-//  - Once a round: `wildlingActionUsed` is set here and cleared when the next round starts.
-// Until 2026-11-29 the class gave 1 Exalted Attack Dice with every gain of attack dice; that is gone.
+// Wildling (Jungle Girl) — "At the Arcane Abyss, you have 1 more battle action." (Michael,
+// 2026-12-15: "gain one monster battle action in the arcane abyss".)
+//  - Given at the Navigation reveal of every round in which the owner's destination is the Arcane
+//    Abyss (`extraActions['combat']`, cleared when the next round starts). No kill is needed.
+//  - Not at the Great Plains: the paid fight there stays at the owner's normal battle actions.
+// Until 2026-12-15: once a round, 1 extra battle action after defeating a monster.
 export const ability: ClassAbility[] = [
 	{
-		on: 'onMonsterKill',
+		on: 'onNavigate',
 		run(ctx) {
-			if (!ctx.combat?.killed || ctx.player.wildlingActionUsed) return;
-			ctx.player.wildlingActionUsed = true;
-			ctx.log.push('Jungle Girl: defeated a monster — 1 extra battle action this round.');
-			runAction(ctx, { kind: 'extraAction', actionKey: 'combat', amount: 1 });
+			if (ctx.player.navigationDestination !== 'Arcane Abyss') return;
+			ctx.log.push('Jungle Girl: at the Arcane Abyss — 1 more battle action this round.');
+			runAction(ctx, { kind: 'extraAction', actionKey: 'combat', amount: ctx.traitCount > 0 ? ctx.traitCount : 1 });
 		}
 	}
 ];

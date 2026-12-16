@@ -91,7 +91,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Mystic': soulWeaver,
 	'Forest Queen': abyssSummoner,
 	'Rune Smith': modInjector,
-	'Storm King': deepSeaHunter,
+	'Ocean King': deepSeaHunter,
 	'Cursed Spirit': cursedSpirit,
 	'The Corruptor': theCorruptor,
 	'Dark Loom': arcaneAdvisor,
@@ -111,7 +111,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Hero Ironmane': ironmane,
 	'Star Traveler': childProdigy,
 	'Aureate Mage': runeMage,
-	'Yak Herder': fairyDroid,
+	'Young Shepherd': fairyDroid,
 	'Hero Zarek': adaptiveFighter,
 	'Solar Guardian': ancientMagus,
 	'Mountain Goat': infiltrator,
@@ -131,7 +131,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Fire Fox': firetail,
 	'Sun Chorus': chorus,
 	'Night Witch': witch,
-	'Fallen Princess': acolyte,
+	'Moon Traitor': acolyte,
 	'Dawn Knight': shieldbearer,
 	'Sunflower Maiden': gardener
 };

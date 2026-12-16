@@ -1236,7 +1236,7 @@ describe('AWAKEN_HANDLERS origin cultivate progress', () => {
 describe('AWAKEN_HANDLERS "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits."', () => {
 	const cases = [
 		[IDS.caldera, 'Fire Queen', 'Fire Region'],
-		[IDS.stormKing, 'Storm King', 'Water Region'],
+		[IDS.stormKing, 'Ocean King', 'Water Region'],
 		[IDS.hollowbloom, 'Forest Queen', 'Forest Region']
 	] as const;
 	for (const [id, name, origin] of cases) {
@@ -1731,8 +1731,8 @@ describe('Phase 6 coverage closure', () => {
 		expect(MANUAL_CLASSES.has('Mountain Goat')).toBe(false);
 		expect(HANDLER_CLASSES.has('Mountain Goat')).toBe(true);
 		// Herder is the augment capacity of Arcane spirits (augments.ts): no trigger, no manual prompt.
-		expect(MANUAL_CLASSES.has('Yak Herder')).toBe(false);
-		expect(HANDLER_CLASSES.has('Yak Herder')).toBe(false);
+		expect(MANUAL_CLASSES.has('Young Shepherd')).toBe(false);
+		expect(HANDLER_CLASSES.has('Young Shepherd')).toBe(false);
 	});
 
 	it('every class in the game is encoded, handled, or allowlisted (no silent no-op)', () => {
@@ -1756,9 +1756,9 @@ describe('Phase 6 coverage closure', () => {
 			'Root Druid',
 			'Fire Assassin',
 			'Moon Cultist',
-			'Fallen Princess',
+			'Moon Traitor',
 			// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
-			'Yak Herder',
+			'Young Shepherd',
 			// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).
 			'Eagle Keeper'
 		]);

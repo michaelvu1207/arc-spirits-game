@@ -440,7 +440,6 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const add = (source: string, amount: number) => {
 		if (amount > 0) parts.push({ source, amount });
 	};
-	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
 	if (has('Fire Queen')) add('Fire Queen', TITAN_DAMAGE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
@@ -624,18 +623,7 @@ export function resolveEncounterCombat(
 		log.push(`${attackerLabel} deals ${dmg} to each ${defenderLabel} player.`);
 		let maxLost = 0;
 		for (const { seat, player } of defenders) {
-			// Acolyte: "When you deal damage to a player, reduce incoming damage by the same quantity."
-			// The quantity is what this player deals in the exchange: already dealt when its side
-			// attacked first, else its locked roll.
-			let incoming = dmg;
-			if ((awakenedClassCounts(player)['Fallen Princess'] ?? 0) > 0) {
-				const own = dealt.get(seat) ?? lockedRolls.get(seat) ?? 0;
-				const cut = Math.min(dmg, Math.max(0, own));
-				if (cut > 0) {
-					incoming = dmg - cut;
-					log.push(`${seat} Fallen Princess: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
-				}
-			}
+			const incoming = dmg;
 			// opponentInitiative = the attacking SIDE's pooled total, so Bastion judges
 			// against the whole side (not just the representative seat).
 			const { corrupted, deflected, barrierLost } = takeDamage(

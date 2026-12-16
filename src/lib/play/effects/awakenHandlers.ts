@@ -20,7 +20,7 @@ import { runesAreWild } from './matMatch';
  *   2. cultivate progress — Contessa, Arcane Huntress and the three location
  *      Fairies. `applyCultivate` records the matching progress flags.
  *   3. event progress — Shadowtaker (The Corruptor), Traveling Trader and the Moon rework spirits
- *      (Moon Mercenary, Night Witch, Moon Cultist, Fallen Princess); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
+ *      (Moon Mercenary, Night Witch, Moon Cultist, Moon Traitor); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
  *      needs the owner Fallen at the moment of awakening ({@link fallenToAwaken}).
  *
  * Every spirit listed here is "scripted"; a text spirit NOT keyed here falls to
@@ -148,7 +148,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Moon Mercenary, Night Witch, Moon Cultist, Fallen Princess: visited the Arcane Abyss without
+	/** Moon Mercenary, Night Witch, Moon Cultist, Moon Traitor: visited the Arcane Abyss without
 	 *  fighting while Fallen (one flag for each spirit). */
 	moonrend: 'awaken:moonrend',
 	nightWitch: 'awaken:nightWitch',
@@ -194,22 +194,25 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
  * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
  * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
-const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean }[] = [
+const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean; mayFight?: boolean }[] = [
 	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, fallen: false },
 	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, fallen: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, fallen: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, fallen: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, fallen: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: true }
+	// Moon Traitor (Michael, 2026-12-15): "navigate to Arcane Abyss and you don't have to be fallen".
+	// Read as: any status, and fighting there is allowed.
+	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: false, mayFight: true }
 ];
 
 /** Called when a player ends the Location step: the destination was the Arcane Abyss and the
  *  player did not fight the monster. The flag is kept until the spirit awakens. */
 export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void {
 	if (player.navigationDestination !== 'Arcane Abyss') return;
-	if ((player.actionsUsedThisRound ?? []).includes('combat')) return;
-	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
+	const fought = (player.actionsUsedThisRound ?? []).includes('combat');
+	for (const { spiritId, key, fallen, mayFight } of ABYSS_VISIT_AWAKENS) {
+		if (fought && !mayFight) continue;
 		// The Corruptor: any status. The others: Fallen.
 		if (fallen && !isFallen(player)) continue;
 		recordAwakenProgress(player, spiritId, key);
@@ -678,7 +681,7 @@ export function parseHaveOriginOrDiscard(
 }
 
 /**
- * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Fire Queen; Storm King;
+ * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Fire Queen; Ocean King;
  * Forest Queen). The first branch is free once the player holds `need` spirits of the origin
  * (awakened or not; the spirit itself counts). Since 2 December 2026 the game data reads "Have 6 awakened
  * <Origin> Spirits.": with the word "awakened" only face-up spirits of the origin count (so the face-down
@@ -747,7 +750,7 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
 	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
 	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'abyss_while_fallen_required')),
-	[IDS.veiledAcolyte]: fallenToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_fallen_required')),
+	[IDS.veiledAcolyte]: progressFlagHandler(KEYS.veiledAcolyte, 'abyss_visit_required'),
 	// "Cultivate." (the three Fairies)
 	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),
 	[IDS.lanternFairy]: progressFlagHandler(KEYS.lanternFairy, 'cultivate_required'),
