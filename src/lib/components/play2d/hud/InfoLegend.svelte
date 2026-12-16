@@ -416,9 +416,9 @@
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',
-		Corrupt: `Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. While every player is Evil, Fallen players may attack you.`,
+		Corrupt: `Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. If all players are Evil, you may be attacked by Fallen players.`,
 		Fallen:
-			`Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. While every player is Evil, you may attack co-located Corrupt players instead. ` +
+			`Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. If all players are Evil, you may attack Corrupt players. ` +
 			'You can’t fall any further; further corruptions still cost their sacrifice, and each spirit you can’t pay costs 1 VP.'
 	});
 	const statusLevels = $derived(
