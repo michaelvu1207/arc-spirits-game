@@ -1,4 +1,5 @@
 import { baseRuneIdForSlot } from '../baseRunes';
+import { noteSpiritDiscarded } from './classes/ironmane';
 import { runesAreWild } from './matMatch';
 /**
  * Scripted `text`-awaken handlers (Phase 6).
@@ -401,6 +402,7 @@ function discardRefs(player: PrivatePlayerState, refs: AwakenDiscardRef[], log: 
 			if (idx < 0) return false;
 			const [removed] = player.spirits.splice(idx, 1);
 			log.push(`Discarded trait spirit ${removed.name}.`);
+			noteSpiritDiscarded(player, log);
 		} else if (ref.kind === 'augment') {
 			if ((player.spiritAugments ?? 0) <= 0) return false;
 			player.spiritAugments -= 1;
