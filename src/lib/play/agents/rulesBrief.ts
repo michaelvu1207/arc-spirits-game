@@ -25,7 +25,7 @@ import {
 	SPIRIT_WORLD_COST_MAX,
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
-import { CORRUPTION_MAX_BARRIER_LOSS, CORRUPTION_MIN_MAX_BARRIER, DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
+import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, ILLUMINA_DAMAGE_PER_SPIRIT, MYRTLE_START_BARRIER, NOX_ATTACK_VP, NOX_CORRUPT_VP, NOX_START_BARRIER, NOX_START_BASIC_DICE, PETRA_PLACE_NAME, STARTING_BASIC_DICE, TARON_CORRUPT_VP } from '../guardians';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS } from '../effects/originRewards';
 import { monsterDifficulty } from '../runtime';
@@ -115,7 +115,7 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1) with Barrier ${NOX_START_BARRIER}/${NOX_START_BARRIER} (Max Barrier ${NOX_START_BARRIER}) instead of 4/4, and with ${NOX_START_BASIC_DICE} Basic attack dice instead of ${STARTING_BASIC_DICE}. In place of the usual VP for an attack, Nox gains ${NOX_ATTACK_VP} VP for making an attack and ${NOX_CORRUPT_VP} VP for each player corrupted in it. Everything else about status applies to Nox as to any player.`,
 		'',
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
-		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), you lose ${CORRUPTION_MAX_BARRIER_LOSS} Max Barrier for the rest of the game (never below ${CORRUPTION_MIN_MAX_BARRIER}), your Barrier is restored to that new maximum, and you must sacrifice spirits of your choice — 1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and ${SACRIFICE_MAX} for every corruption after your ${SACRIFICE_MAX}th: it stops growing there). If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
+		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), your Barrier is restored to your Max Barrier, and you must sacrifice spirits of your choice — 1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and ${SACRIFICE_MAX} for every corruption after your ${SACRIFICE_MAX}th: it stops growing there). If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
 		`- Spirit slots: ${MAX_SPIRITS} at every status; a status drop costs only that sacrifice, and you may refill to ${MAX_SPIRITS}.`,
 		`- Corrupt and Fallen are Evil; Pure and Tainted are Good. Only Evil players can attack players: Good players, or, while every player is Evil, a Fallen player may attack Corrupt players. An Evil attacker gets ${PVP_VP_ENGAGE} VP for the attack itself and ${pvpVpPerCorrupted(catalog)} more VP for each opposing player corrupted in it (the corrupted player loses no VP; with several Evil attackers each one gets it). When both sides attack at the same time, both always deal their damage, also a player the other hit corrupts; only a side that attacks first stops the players it corrupts from striking back.`,
 		'',
