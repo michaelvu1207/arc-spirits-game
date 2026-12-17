@@ -1315,7 +1315,7 @@ export function monsterCardFromCatalog(
 		livesTotal: 1,
 		ladderIndex: monster.order,
 		ladderMax: 0,
-		// A monster's initiative is not on the card: every monster has 1 (combat.ts MONSTER_INITIATIVE).
+		// A monster's initiative is not on the card: it rolls its die in each fight (combat.ts rollMonsterInitiative).
 		...(monster.permanent ? { permanent: true } : {}),
 		// The ability of a Difficulty 3 card that is not the permanent monster: Barrier restored after a fight it survives.
 		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {}),
@@ -3580,6 +3580,7 @@ function reduceCommand(
 					{
 						seat: active.seatColor,
 						initiative: result.initiative,
+						opponentInitiative: result.monsterInitiative,
 						...(result.attackedFirst ? { attackedFirst: true } : {}),
 						rolled: true,
 						damageDealt: result.playerDamage,

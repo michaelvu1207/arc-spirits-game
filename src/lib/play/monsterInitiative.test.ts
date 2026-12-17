@@ -1,9 +1,11 @@
 /**
- * A monster has 1 initiative and the side with more initiative attacks first (Michael, 2026-11-29:
- * "monsters have 1 initiative, a player with 2 initiative can attack first").
+ * A monster rolls its own initiative die: 1 initiative on 9 of 12 sides, else 0 (Michael, 2026-12-17: "add a
+ * monster initiative dice ... a 9/12 chance of having the initiative"; before, every monster had 1). The side
+ * with more initiative attacks first (Michael, 2026-11-29).
  */
 import { describe, expect, it } from 'vitest';
 import { fightMonster, MONSTER_INITIATIVE } from './combat';
+import { MONSTER_INITIATIVE_HITS } from './rules';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import type { DiceTier, MonsterState, PrivatePlayerState } from './types';
 
@@ -36,15 +38,49 @@ function fight(
 }
 
 describe('monster initiative', () => {
-	it('a monster has 1 initiative', () => {
+	it('the monster die: 1 initiative on 9 of 12 sides, 0 on the others', () => {
 		expect(MONSTER_INITIATIVE).toBe(1);
+		expect(MONSTER_INITIATIVE_HITS).toBe(9);
+		let withInitiative = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, {}, {});
+			expect([0, 1]).toContain(result.monsterInitiative);
+			const roll = Number(/Test Monster rolls the monster initiative die: (\d+) /.exec(log)![1]);
+			expect(result.monsterInitiative).toBe(roll <= 9 ? 1 : 0);
+			withInitiative += result.monsterInitiative;
+		}
+		// 400 fights: about 300 with the initiative.
+		expect(Math.abs(withInitiative / SEEDS.length - 9 / 12)).toBeLessThan(0.07);
 	});
 
-	it('one die never gives more than 1: the player does not attack first', () => {
+	it('a monster without initiative: 1 initiative attacks first, none attacks at the same time', () => {
+		let first = 0;
+		let same = 0;
+		for (const seed of SEEDS) {
+			const { result, log } = fight(seed, {}, { hp: 30 }, PURE);
+			if (result.monsterInitiative !== 0) continue;
+			if (result.initiative === 1) {
+				first += 1;
+				expect(result.attackedFirst).toBe(true);
+				expect(log).toContain('You have more initiative than Test Monster (1 against 0) — you attack first.');
+			} else {
+				same += 1;
+				expect(result.attackedFirst).toBe(false);
+				expect(log).toContain('You and Test Monster have the same initiative (0 against 0) — you attack at the same time.');
+				// 9 damage against 5 Barrier corrupts, and the attack still lands.
+				expect(result.corrupted).toBe(true);
+				expect(result.playerDamage).toBeGreaterThanOrEqual(4);
+			}
+		}
+		expect(first).toBeGreaterThan(30);
+		expect(same).toBeGreaterThan(10);
+	});
+
+	it('one die never gives more than 1: the player attacks first only against a monster without initiative', () => {
 		for (const seed of SEEDS) {
 			const { result } = fight(seed, {}, {});
 			expect(result.initiative).toBeLessThanOrEqual(1);
-			expect(result.attackedFirst).toBe(false);
+			expect(result.attackedFirst).toBe(result.initiative > result.monsterInitiative);
 		}
 	});
 
@@ -53,7 +89,7 @@ describe('monster initiative', () => {
 		for (const seed of SEEDS) {
 			// 4 Exalted dice deal at least 4; the monster has 4 Barrier left. Pure: both dice hit in 4/9 of the fights.
 			const { player, result, log } = fight(seed, {}, { hp: 4 }, { extraInitiativeDice: 1, ...PURE });
-			if (result.initiative < 2) {
+			if (result.initiative <= result.monsterInitiative) {
 				expect(result.attackedFirst).toBe(false);
 				continue;
 			}
@@ -90,7 +126,7 @@ describe('monster initiative', () => {
 		let same = 0;
 		for (const seed of SEEDS) {
 			const { result, log } = fight(seed, {}, { hp: 30 }, { extraInitiativeDice: 1 });
-			if (result.initiative !== 1) continue;
+			if (result.initiative !== 1 || result.monsterInitiative !== 1) continue;
 			same += 1;
 			expect(result.attackedFirst).toBe(false);
 			expect(log).toContain('you attack at the same time');
@@ -104,7 +140,7 @@ describe('monster initiative', () => {
 		let none = 0;
 		for (const seed of SEEDS) {
 			const { result, log } = fight(seed, {}, { hp: 30 });
-			if (result.initiative !== 0) continue;
+			if (result.initiative !== 0 || result.monsterInitiative !== 1) continue;
 			none += 1;
 			expect(log).toContain('has more initiative (1 against 0) — it attacks first');
 			expect(result.playerDamage).toBe(0);
@@ -165,7 +201,7 @@ describe('monster initiative', () => {
 		let none = 0;
 		for (const seed of SEEDS) {
 			const { result, log } = fight(seed, { Mystic: 2 }, { hp: 30 });
-			if (result.initiative === 0) {
+			if (result.initiative === 0 && result.monsterInitiative === 1) {
 				none += 1;
 				// No initiative: the monster attacks first, and its corrupting hit stops the attack.
 				expect(log).toContain('has more initiative (1 against 0) — it attacks first');
@@ -173,7 +209,7 @@ describe('monster initiative', () => {
 			}
 			expect(fight(seed, { Mystic: 1 }, {}).log).not.toContain('reroll');
 		}
-		expect(none).toBeGreaterThan(200);
+		expect(none).toBeGreaterThan(150);
 	});
 
 	it('Mystic (2) with two dice: each die that does not show the status is rolled again', () => {
@@ -195,7 +231,7 @@ describe('monster initiative', () => {
 		for (const seed of SEEDS) {
 			const { result } = fight(seed, { 'Feral Beast': 1 }, {});
 			seen.add(result.initiative);
-			expect(result.attackedFirst).toBe(result.initiative === 2);
+			expect(result.attackedFirst).toBe(result.initiative > result.monsterInitiative);
 		}
 		expect([...seen].sort()).toEqual([1, 2]);
 	});

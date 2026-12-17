@@ -180,7 +180,7 @@
 			tips: [
 				'Once per visit, pick a deck (I, II or III) and reveal its top card: keep it, put it back on top of the deck, or keep it and put one of your own cards back on its deck (the damage on that card is lost). You hold 1 monster card at a time.',
 				'The decks are shared: players at the Arcane Abyss draw one after the other, the one with the fewest points at the start of the round first.',
-				`Tap a card in your hand to fight it. You roll ${dieText}. A monster has 1 initiative: with more you attack first, with the same you attack at the same time, with none the monster attacks first. Damage stays on the card.`,
+				`Tap a card in your hand to fight it. You roll ${dieText}. The monster rolls its own initiative die (1 initiative on 9 of 12 sides, otherwise 0): with more initiative you attack first, with the same you attack at the same time, with less the monster attacks first. Damage stays on the card.`,
 				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other.',
 				'You may also fight a card you hold at the Great Plains: pay 2 basic runes for it. It uses your battle action the same way.',
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
@@ -208,7 +208,7 @@
 				'Combat rolls your attack dice and compares damage against the monster or player fight.',
 			tips: [
 				'Attack dice tiers get stronger from Basic to Arcane.',
-				`Each player in a fight rolls ${dieText}. Every die that hits is 1 initiative. A monster always has 1 initiative.`,
+				`Each player in a fight rolls ${dieText}. Every die that hits is 1 initiative. A monster rolls its own initiative die: 1 initiative on 9 of 12 sides, otherwise 0.`,
 				'The side with more initiative attacks first; with the same number both attack at the same time. Against players a side adds up its players\' initiative. A player who is corrupted before attacking does not attack, and a monster that is defeated before it attacks deals no damage.',
 				'Max Barrier absorbs incoming damage before corruption applies.',
 				'Combat can produce pending rewards or forced spirit discards.'

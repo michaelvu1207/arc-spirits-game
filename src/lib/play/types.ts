@@ -705,6 +705,8 @@ export interface CombatSide {
 	damageDealt: number;
 	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
 	attackedFirst?: boolean;
+	/** Monster fights from 2026-12-17: what the monster's initiative die gave (1 or 0). Older records lack it: 1. */
+	opponentInitiative?: number;
 	/** Which side of a group Encounter (PvP) this combatant fought on. */
 	side?: 'evil' | 'good';
 	/** Knocked out of the exchange (zero barrier / corrupted, not stun-immune). */

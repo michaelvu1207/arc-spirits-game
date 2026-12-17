@@ -89,10 +89,12 @@
 			return 'The die does not show your status, but an ability gives you 1 initiative: you attack at the same time';
 		return null;
 	});
+	/** What the monster's initiative die gave (records before 2026-12-17 lack it: every monster had 1). */
+	const monsterInit = $derived(mySide?.opponentInitiative ?? 1);
 	const hadInitiative = $derived(
 		myCombat?.kind === 'monster'
 			? // The record holds the real initiative (dice and "gain 1 initiative"); older records hold 0.
-				(mySide?.initiative ?? 0) >= 1 || dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
+				(mySide?.initiative ?? 0) >= monsterInit || dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
 			: dieRule && (mySide?.initiative ?? 0) > 0
 	);
 	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
@@ -241,11 +243,11 @@
 				{#if myCombat.monster}
 					<span class="die-note">
 						{attackedFirst
-							? `You have ${mySide?.initiative ?? 2} initiative, the monster has 1: you attack first`
+							? `You have ${mySide?.initiative ?? 2} initiative, the monster has ${monsterInit}: you attack first`
 							: (abilityNote ??
 								(hadInitiative
-									? 'You have 1 initiative, the same as the monster: you attack at the same time'
-									: 'No initiative, the monster has 1: the monster attacks first'))}
+									? `You have ${mySide?.initiative ?? 0} initiative, the same as the monster: you attack at the same time`
+									: `No initiative, the monster has ${monsterInit}: the monster attacks first`))}
 					</span>
 				{/if}
 			</div>

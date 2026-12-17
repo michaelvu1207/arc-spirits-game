@@ -41,6 +41,7 @@ import {
 	monsterDamageAgainst,
 	monsterFightContext,
 	INITIATIVE_DIE_SIDES,
+	MONSTER_INITIATIVE_HITS,
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
@@ -204,8 +205,10 @@ export interface FightResult {
 	barrierLost: number;
 	corrupted: boolean;
 	killed: boolean;
-	/** The player's initiative in this fight; the monster has {@link MONSTER_INITIATIVE}. */
+	/** The player's initiative in this fight. */
 	initiative: number;
+	/** What the monster's initiative die gave in this fight: 1 or 0. */
+	monsterInitiative: number;
 	/** True when the player had more initiative than the monster and attacked before it. */
 	attackedFirst: boolean;
 	/**
@@ -763,12 +766,22 @@ export function monsterBarrierLeft(monster: Pick<MonsterState, 'hp'>): number {
 /** The fight log line of a player whom the monster corrupted before the player's attack (read by agents/preview.ts). */
 export const LOG_CORRUPTED_BEFORE_ATTACK = 'You were corrupted before attacking, so you do not attack.';
 
-/** A monster's initiative in every fight (Michael, 2026-11-29: "monsters have 1 initiative, a player
- *  with 2 initiative can attack first"). */
+/** The most initiative a monster can have: its one die gives 1 or 0 (rules.ts MONSTER_INITIATIVE_HITS; until
+ *  2026-12-17 a monster always had 1: Michael, 2026-11-29, "monsters have 1 initiative"). */
 export const MONSTER_INITIATIVE = 1;
 
+/** Roll the monster's initiative die: 1 initiative on sides 1 to MONSTER_INITIATIVE_HITS, else 0. */
+export function rollMonsterInitiative(state: PublicGameState, name: string, log: string[]): number {
+	const roll = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
+	const hit = roll <= MONSTER_INITIATIVE_HITS;
+	log.push(
+		`${name} rolls the monster initiative die: ${roll} (1 initiative on sides 1 to ${MONSTER_INITIATIVE_HITS} of ${INITIATIVE_DIE_SIDES}) — ${hit ? '1 initiative' : 'no initiative'}.`
+	);
+	return hit ? MONSTER_INITIATIVE : 0;
+}
+
 /**
- * Resolve one full monster fight for `seat`. A monster has 1 initiative. The player rolls the
+ * Resolve one full monster fight for `seat`. The monster rolls its initiative die (1 or 0). The player rolls the
  * initiative dice and each die that hits is 1 initiative: with more than the monster the player
  * attacks first (a monster defeated by that attack does not attack), with the same the player
  * attacks at the same time, with less the monster attacks first. A player corrupted before
@@ -827,20 +840,22 @@ export function fightMonster(
 	player.initiative = initiative;
 	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
 	applyTrigger(state, seat, 'onInitiative', log, { catalog });
-	const hasInitiative = initiative >= MONSTER_INITIATIVE;
+	// Lock the combat value before damage (rolled before the monster's die, so the attack dice of a
+	// fight do not depend on it).
+	const rolledDamage = rollAttack(state, player, catalog);
+	const monsterInitiative = rollMonsterInitiative(state, monster.name, log);
+	/** At least as much initiative as the monster: the player's attack lands whatever the monster's hit does. */
+	const hasInitiative = initiative >= monsterInitiative;
 	/** More initiative than the monster: the player attacks before it. */
-	const attacksFirst = initiative > MONSTER_INITIATIVE;
+	const attacksFirst = initiative > monsterInitiative;
 	// One line says the order, in the three words of the rules: first, at the same time, or after.
 	log.push(
 		attacksFirst
-			? `You have more initiative than ${monster.name} (${initiative} against ${MONSTER_INITIATIVE}) — you attack first.`
+			? `You have more initiative than ${monster.name} (${initiative} against ${monsterInitiative}) — you attack first.`
 			: hasInitiative
-				? `You and ${monster.name} have the same initiative (${initiative} against ${MONSTER_INITIATIVE}) — you attack at the same time.`
-				: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
+				? `You and ${monster.name} have the same initiative (${initiative} against ${monsterInitiative}) — you attack at the same time.`
+				: `${monster.name} has more initiative (${monsterInitiative} against ${initiative}) — it attacks first.`
 	);
-	// Lock the combat value before damage.
-	const rolledDamage = rollAttack(state, player, catalog);
-
 	const hpBeforeStrike = monsterBarrierLeft(monster);
 	let corrupted = false;
 	let barrierLost = 0;
@@ -853,7 +868,7 @@ export function fightMonster(
 		const hit = takeDamage(
 			player,
 			monsterHit,
-			{ state, seat, catalog, opponentInitiative: MONSTER_INITIATIVE, vsMonster: true },
+			{ state, seat, catalog, opponentInitiative: monsterInitiative, vsMonster: true },
 			log
 		);
 		({ corrupted, barrierLost, discarded, deflected } = hit);
@@ -964,6 +979,7 @@ export function fightMonster(
 		log,
 		fought,
 		initiative,
+		monsterInitiative,
 		attackedFirst: attacksFirst
 	};
 }

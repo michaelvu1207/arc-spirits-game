@@ -58,7 +58,7 @@ describe('initiative: the die', () => {
 	});
 });
 
-describe('initiative: a fight with a monster (the monster always has the initiative)', () => {
+describe('initiative: a fight with a monster (cases where the monster die gave 1 initiative)', () => {
 	/** A fight whose hit corrupts the player (Barrier 3, hit 5): whether the player's damage landed. */
 	const corruptingFight = (status: number, seed: number, spirits: PrivatePlayerState['spirits'] = []) => {
 		const p = at(status, { barrier: 3, maxBarrier: 6, spirits, monsterHand: [monster(40, 5)] } as never);
@@ -72,6 +72,7 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 				const { res, roll, log } = corruptingFight(status, seed);
 				const hit = roll! <= initiativeHits(status);
 				if (hit) hits += 1;
+				if (res.monsterInitiative !== 1) continue;
 				expect(res.corrupted).toBe(true);
 				expect(res.playerDamage > 0).toBe(hit);
 				expect(log.includes('You attack at the same time as the monster')).toBe(hit);
@@ -81,12 +82,13 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 			expect(Math.abs(hits / SEEDS.length - initiativeHits(status) / 12)).toBeLessThan(0.07);
 		}
 	});
-	it('the player never attacks before the monster: its hit lands even when the player kills it', () => {
+	it('the player attacks before the monster only with more initiative: otherwise its hit lands even when the player kills it', () => {
 		for (const seed of SEEDS.slice(0, 100)) {
 			const p = at(3, { monsterHand: [monster(1, 2)] } as never);
 			const res = fightMonster(makeState(p, {}, seed), 'Red', frozen, 0)!;
 			expect(res.killed).toBe(true);
-			expect(res.barrierLost).toBe(2);
+			expect(res.attackedFirst).toBe(res.initiative > res.monsterInitiative);
+			expect(res.barrierLost).toBe(res.attackedFirst ? 0 : 2);
 		}
 	});
 	it('Feral gains 1 initiative against a monster: a missed die is the same time, a die that hits attacks first', () => {
@@ -102,7 +104,7 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 					expect(res.initiative).toBe(1);
 					expect(res.barrierLost).toBeGreaterThan(0);
 					expect(log).toContain('You gain 1 initiative from an ability: 1 in all.');
-					expect(log).toContain('have the same initiative (1 against 1) — you attack at the same time.');
+					expect(log).toContain(res.monsterInitiative === 1 ? 'have the same initiative (1 against 1) — you attack at the same time.' : '(1 against 0) — you attack first.');
 				} else {
 					first += 1;
 					expect(res.initiative).toBe(2);
@@ -128,6 +130,10 @@ describe('initiative: a fight with a monster (the monster always has the initiat
 			const res = fightMonster(makeState(p, {}, seed), 'Red', frozen, 0)!;
 			const hit = p.initiativeRoll! <= initiativeHits(1);
 			expect(p.initiative).toBe(hit ? 1 : 0);
+			if (res.monsterInitiative !== 1) {
+				expect(res.log.join(' / ')).toContain(hit ? 'You have more initiative than Test Monster (1 against 0) — you attack first.' : 'You and Test Monster have the same initiative (0 against 0) — you attack at the same time.');
+				continue;
+			}
 			expect(res.log.join(' / ')).toContain(hit ? 'You and Test Monster have the same initiative (1 against 1) — you attack at the same time.' : 'Test Monster has more initiative (1 against 0) — it attacks first.');
 		}
 	});
@@ -165,8 +171,8 @@ describe('initiative: what the players read', () => {
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('Every player has ONE initiative die with 12 sides. The only way to get more: when Ash Paladin awakens, its owner gains 1 more initiative die for the rest of the game.');
 		expect(brief).toContain('Pure 8 of 12 (67 %), Tainted 6 of 12 (50 %), Corrupt 4 of 12 (33 %), Fallen 2 of 12 (17 %)');
-		expect(brief).toContain('A monster always has 1 initiative, and the same rule holds against it: with 2 or more initiative');
-		expect(brief).toContain('With MORE initiative than the monster (2 or more) you attack first');
+		expect(brief).toContain('A monster rolls its own initiative die in every fight: on 9 of its 12 sides it has 1 initiative, on the other 3 it has 0, and the same rule holds against it');
+		expect(brief).toContain('With MORE initiative than the monster (1 against its 0, or 2 or more against its 1) you attack first');
 		expect(brief).not.toMatch(/strike first|strikes first/);
 	});
 });
@@ -376,7 +382,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(Math.abs(n.zero / SEEDS.length - 1 / 9)).toBeLessThan(0.05);
 		expect(n.goodFirst).toBeGreaterThan(350);
 	});
-	it('two initiative dice against a monster (it has 1): two hits attack first, one hit at the same time, none after it', () => {
+	it('two initiative dice against a monster that rolled 1: two hits attack first, one hit at the same time, none after it', () => {
 		// Michael, 2026-11-29: "monsters have 1 initiative, a player with 2 initiative can attack first".
 		let same = 0, first = 0;
 		for (const seed of SEEDS.slice(0, 300)) {
@@ -386,6 +392,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 			expect(p.initiativeRolls).toHaveLength(2);
 			const log = res.log.join(' / ');
 			expect(res.initiative).toBe(hits);
+			if (res.monsterInitiative !== 1) continue;
 			expect(res.attackedFirst).toBe(hits === 2);
 			expect(log.includes('You have more initiative than Test Monster (2 against 1) — you attack first.')).toBe(hits === 2);
 			expect(log.includes('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.')).toBe(hits === 1);

@@ -44,6 +44,10 @@ export const MAGE_AWAKEN_ARCANE_DICE = 2;
 
 /** Initiative is one die for each player, with this many sides. */
 export const INITIATIVE_DIE_SIDES = 12;
+/** The monster's initiative die (Michael, 2026-12-17: "add a monster initiative dice ... a 9/12 chance of having
+ *  the initiative"): in every fight the monster rolls one die of {@link INITIATIVE_DIE_SIDES} sides and has
+ *  1 initiative on this many of them, 0 on the rest. Until then every monster had 1 initiative. */
+export const MONSTER_INITIATIVE_HITS = 9;
 /** Sides of the initiative die that hit at Pure, Tainted, Corrupt and Fallen (a roll of that number or less hits).
  *  Reversed on 2026-12-05 (was 4 / 6 / 7 / 8; Michael: "you have higher initiative if you're good", "i'm completely reversing the dice"),
  *  first to 8 / 7 / 6 / 4, then the same day to 8 / 6 / 4 / 2 (Michael: "tainted should now be 6, corrupt 4, fallen 2"). */
