@@ -222,12 +222,12 @@ function trainAugments(s: Situation, fighter = s.fighter): number {
 	return classAmount(s.catalog, 'Fighter', 'onRest', fighter, 'gainAugment');
 }
 
-/** Max Barrier a Cultivate gives at this Cultivator count. */
+/** Max Barrier a Rest gives at this Cultivator count (on Cultivate until 2026-12-17). */
 export function cultivateMaxBarrier(
 	cultivator: number,
 	catalog?: unknown
 ): number {
-	return classAmount(catalog, 'Cultivator', 'onCultivate', cultivator, 'gainMaxBarrier');
+	return classAmount(catalog, 'Cultivator', 'onRest', cultivator, 'gainMaxBarrier');
 }
 
 export type UpgradeAction = 'rest' | 'cultivate' | 'summon' | 'kill';

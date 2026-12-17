@@ -285,6 +285,8 @@ describe('Cultivate action (origin rewards: 3+ spirits of an origin → 1 rune o
 			spirits: [spirit(1, 'A', { Cultivator: 2 }, {})]
 		});
 		applyCultivate(makeState(pool), 'Red', []);
+		expect(pool.maxBarrier).toBe(0); // since 2026-12-17 Cultivator pays on Rest, not on Cultivate
+		applyRest(makeState(pool), 'Red', []);
 		expect(pool.maxBarrier).toBe(1); // count 2 → +1 potential
 	});
 
@@ -399,31 +401,31 @@ describe('Cultivate action (origin rewards: 3+ spirits of an origin → 1 rune o
 	});
 });
 
-describe('Cultivator (onCultivate → potential by awakened count)', () => {
+describe('Cultivator (onRest → potential by awakened count)', () => {
 	const cult = (slot: number, name: string, faceDown = false) =>
 		spirit(slot, name, { Cultivator: 1 }, { 'Forest Region': 1 }, faceDown);
 
 	it('two awakened Cultivators → +1 potential', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1'), cult(2, 'C2')] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(5);
 	});
 
 	it('three awakened Cultivators → +2 potential', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1'), cult(2, 'C2'), cult(3, 'C3')] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(6);
 	});
 
 	it('a lone Cultivator grants no potential (the ladder starts at 2)', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1')] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(4);
 	});
 
 	it('only AWAKENED Cultivators count (face-down are inactive)', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1'), cult(2, 'C2', true)] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(4); // one awakened → below the count-2 breakpoint
 	});
 
@@ -432,7 +434,7 @@ describe('Cultivator (onCultivate → potential by awakened count)', () => {
 			maxBarrier: 9,
 			spirits: [cult(1, 'C1'), cult(2, 'C2'), cult(3, 'C3'), cult(4, 'C4')] // count 4 → +3
 		});
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(10);
 	});
 });

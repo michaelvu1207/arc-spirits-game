@@ -98,7 +98,7 @@ describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die pe
 			maxBarrier: 4,
 			spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { Cultivator: 2 })]
 		});
-		applyTrigger(makeState(player), 'Red', 'onCultivate', []);
+		applyTrigger(makeState(player), 'Red', 'onRest', []);
 		// Cultivator (2): +1 Max Barrier, which arrives intact; Paladin restores nothing on top.
 		expect(player.maxBarrier).toBe(5);
 		expect(player.barrier).toBe(3);

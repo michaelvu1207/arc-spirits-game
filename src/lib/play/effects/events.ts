@@ -27,7 +27,7 @@ export type GameEvent =
 	| 'onSpiritSummon'
 	/** A spirit leaves the player's tableau (Healer, Captain, Sharpshooter). */
 	| 'onSpiritDiscard'
-	/** The Cultivate action (Cultivator, Arcane Alchemist, Captain). */
+	/** The Cultivate action (Hero Nyra, Forest Queen; Cultivator moved to Rest on 2026-12-17). */
 	| 'onCultivate'
 	/** The Rest action (Forest Region): Fighter, Hero Mintyheart, Wolf Rider. (Train, its own
 	 *  event `onTrain` from 2026-12-01, merged back into Rest on 2026-12-05.) */

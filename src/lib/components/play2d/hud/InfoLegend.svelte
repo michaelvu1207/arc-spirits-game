@@ -446,12 +446,12 @@
 			{
 				id: '60e40dd5-c3cc-4f26-9aa3-2043b4106ade',
 				label: 'Cultivate',
-				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
+				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). Then resolve Cultivate class abilities.`
 			},
 			{
 				id: REST_ICON,
 				label: 'Rest',
-				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice at 2/3/4/5 traits).`
+				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice and Cultivator gains Max Barrier at 2/3/4/5 traits).`
 			},
 			{
 				id: MONSTER_FIGHT_ICON,
