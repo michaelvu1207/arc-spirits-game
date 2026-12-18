@@ -66,13 +66,13 @@ describe('average attack', () => {
 	});
 
 	it('Hunter and Assassin are listed with their condition and are not in the number; Prince is in it', () => {
-		const { player } = setup({ 'Snow Hunter': 1, 'Fire Assassin': 1, 'Moon Mercenary': 1 }, ['exalted']);
+		const { player } = setup({ 'Snow Hunter': 1, 'Fire Assassin': 1, 'Shadow Fighter': 1 }, ['exalted']);
 		const average = attackAverage(player);
 		expect(average.total).toBeCloseTo(1.5 + 5);
 		expect(average.parts).toEqual([{ source: 'Fire Assassin', amount: 5 }]);
 		expect(average.situational.map((part) => `${part.source} +${part.amount} ${part.when}`)).toEqual([
 			'Snow Hunter +4 against a monster',
-			'Moon Mercenary +5 with at least 1 initiative'
+			'Shadow Fighter +5 with at least 1 initiative'
 		]);
 	});
 

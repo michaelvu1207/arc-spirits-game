@@ -188,9 +188,9 @@ describe('neural value action scoring', () => {
 			{
 				slotIndex: 6,
 				id: 'dark-fighter',
-				name: 'Moon Mercenary',
+				name: 'Shadow Fighter',
 				cost: 4,
-				classes: { 'Moon Mercenary': 1 },
+				classes: { 'Shadow Fighter': 1 },
 				origins: {},
 				isFaceDown: true
 			}
@@ -205,7 +205,7 @@ describe('neural value action scoring', () => {
 		state.players.Red!.awakenOffers = [
 			{
 				slotIndex: 6,
-				spiritName: 'Moon Mercenary',
+				spiritName: 'Shadow Fighter',
 				requirement: 'Discard 4 Attack Dice',
 				discardCount: 4,
 				requiresSelection: true,

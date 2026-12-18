@@ -416,7 +416,7 @@ export interface AttackAverage {
  *  - Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
- * (a monster), Firetail (another player at the location), Hero Ivern and Moon Mercenary (at least
+ * (a monster), Firetail (another player at the location), Hero Ivern and Shadow Fighter (at least
  * 1 initiative). Sentinel's discard is a choice and is not listed.
  */
 export function attackAverage(player: PrivatePlayerState): AttackAverage {
@@ -463,8 +463,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Fire Fox'))
 		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Moon Mercenary'))
-		situational.push({ source: 'Moon Mercenary', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
+	if (has('Shadow Fighter'))
+		situational.push({ source: 'Shadow Fighter', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -587,7 +587,7 @@ export function resolveEncounterCombat(
 	};
 	const initE = sideInitiative(evil, 'Evil');
 	const initG = sideInitiative(good, 'Good');
-	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	// The initiative is known: abilities that need it (Hero Ivern, Shadow Fighter) land before the roll.
 	for (const { seat } of evil) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repGood });
 	for (const { seat } of good) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repEvil });
 
@@ -707,7 +707,7 @@ export function resolveEncounterCombat(
 		}
 		player.witchBorrowedDice = [];
 	}
-	// `onPlayerCorrupt` (no class uses it since 2026-12-05; Moon Mercenary did). One event for each player of
+	// `onPlayerCorrupt` (no class uses it since 2026-12-05; Shadow Fighter did). One event for each player of
 	// the other side who was corrupted in this combat, for every player who attacked.
 	for (const [attackers, defenders] of [[evil, good], [good, evil]] as const) {
 		const corruptedCount = defenders.filter((x) => corruptedSeats.has(x.seat)).length;
@@ -838,7 +838,7 @@ export function fightMonster(
 		log.push('You have 1 initiative through an ability.');
 	}
 	player.initiative = initiative;
-	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	// The initiative is known: abilities that need it (Hero Ivern, Shadow Fighter) land before the roll.
 	applyTrigger(state, seat, 'onInitiative', log, { catalog });
 	// Lock the combat value before damage (rolled before the monster's die, so the attack dice of a
 	// fight do not depend on it).

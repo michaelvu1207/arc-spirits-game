@@ -225,7 +225,7 @@ describe('Ocean Princess — "In the Awakening Phase, if you are not Evil and al
 
 describe('Feral Beast — "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
 	it('the Good Feral side gains 1 initiative against an Evil attacker and deals no extra damage', () => {
-		const { state } = pvp({ spirits: [spirit(1, { 'Feral Beast': 1 })] }, { spirits: [spirit(1, { 'Moon Mercenary': 1 })] });
+		const { state } = pvp({ spirits: [spirit(1, { 'Feral Beast': 1 })] }, { spirits: [spirit(1, { 'Shadow Fighter': 1 })] });
 		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 		const red = combat.sides.find((s) => s.seat === 'Red')!;
 		expect([1, 2]).toContain(red.initiative); // Feral's 1, and 1 more when the die hits

@@ -104,7 +104,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Fire Queen': golemOfWishes,
 	'Tide Huntress': dragonWarrior,
 	'Ash Paladin': darkAssassin,
-	'Moon Mercenary': darkFighter,
+	'Shadow Fighter': darkFighter,
 	'Shorekeeper': aquamaiden,
 	'Raged Berserker': firekeeper,
 	'Elk Guardian': disruptor,

@@ -1571,7 +1571,7 @@ describe('manualAwaken command', () => {
 		const unscripted = checkCtx(player, 'x', { kind: 'text', text: 'bespoke' });
 		expect(needsManualAwaken(unscripted.ctx, { spirit: unscripted.spirit })).toBe(true);
 
-		const scriptedPlayer = makePlayer({ spirits: [spirit(1, IDS.moonrend, 'Moon Mercenary')] });
+		const scriptedPlayer = makePlayer({ spirits: [spirit(1, IDS.moonrend, 'Shadow Fighter')] });
 		const scripted = checkCtx(scriptedPlayer, IDS.moonrend, {
 			kind: 'text',
 			text: 'Attack another player.'

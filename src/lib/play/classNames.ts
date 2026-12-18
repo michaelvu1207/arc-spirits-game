@@ -136,7 +136,7 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Nhal: 'The Corruptor',
 	'Solar Cleric': 'Solar Guardian',
 	Hollowbloom: 'Forest Queen',
-	Moonrend: 'Moon Mercenary',
+	Moonrend: 'Shadow Fighter',
 	'Cocky Fighter': 'Fire Assassin',
 	'Dawn Chorus': 'Sun Chorus',
 	'Veiled Acolyte': 'Moon Traitor',
@@ -151,7 +151,10 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	// Princess is Moon Traitor.
 	'Storm King': 'Ocean King',
 	'Yak Herder': 'Young Shepherd',
-	'Fallen Princess': 'Moon Traitor'
+	'Fallen Princess': 'Moon Traitor',
+
+	// 18 December 2026 (Michael: "rename moon mercenary to shadow fighter").
+	'Moon Mercenary': 'Shadow Fighter'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that

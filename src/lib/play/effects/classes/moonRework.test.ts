@@ -163,7 +163,7 @@ describe('Moon Cultist — "When you become Corrupted, you sacrifice no spirits.
 
 describe('Moon Traitor — "When a player with Moon spirits attacks you in combat, gain 1 initiative and deal 4 more damage." (2026-12-15)', () => {
 	const traitor = [spirit(1, { 'Moon Traitor': 1 })];
-	const moon = (faceDownMoon = false) => [spirit(1, { 'Moon Mercenary': 1 }, { origins: { Moon: 1 }, faceDown: faceDownMoon })];
+	const moon = (faceDownMoon = false) => [spirit(1, { 'Shadow Fighter': 1 }, { origins: { Moon: 1 }, faceDown: faceDownMoon })];
 	/** Red is attacked by Blue (Fallen); fires Red's combat abilities. */
 	function attacked(redSpirits: PlaySpirit[], blueSpirits: PlaySpirit[], red: Partial<PrivatePlayerState> = {}) {
 		const { state, red: r } = pvp({ spirits: redSpirits, ...red }, { spirits: blueSpirits });

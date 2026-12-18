@@ -41,7 +41,7 @@ export type GameEvent =
 	/** Combat prep: fires for the attacker BEFORE rolling (combat-bonus / initiative classes). */
 	| 'inCombat'
 	/** In a combat, after the initiative is known and before the attack roll (Hero Ivern, Moon
-	 *  Mercenary: more damage with at least 1 initiative). `player.initiative` holds the number. */
+	 *  Fighter: more damage with at least 1 initiative). `player.initiative` holds the number. */
 	| 'onInitiative'
 	/** Inside `takeDamage`, BEFORE damage applies (Guardian, Bastion, Aquamaiden, Firekeeper). */
 	| 'onTakeDamage'

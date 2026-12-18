@@ -21,7 +21,7 @@ import { runesAreWild } from './matMatch';
  *   2. cultivate progress — Contessa, Arcane Huntress and the three location
  *      Fairies. `applyCultivate` records the matching progress flags.
  *   3. event progress — Shadowtaker (The Corruptor), Traveling Trader and the Moon rework spirits
- *      (Moon Mercenary, Night Witch, Moon Cultist, Moon Traitor); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
+ *      (Shadow Fighter, Night Witch, Moon Cultist, Moon Traitor); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
  *      needs the owner Fallen at the moment of awakening ({@link fallenToAwaken}).
  *
  * Every spirit listed here is "scripted"; a text spirit NOT keyed here falls to
@@ -105,7 +105,7 @@ export const AWAKEN_SPIRIT_IDS = {
 	lanternFairy: 'c0d12557-4615-4c60-a93c-622e5fc70eae',
 	meteorShower: '5dc44c85-8224-4c49-89ff-90a37aa10040',
 	shadowtaker: 'fc667265-edd6-4c28-b96e-6e505188ce72',
-	/** Moon Mercenary (once Moonrend, the Twice-Striking; Assassin): "Attack another player." */
+	/** Shadow Fighter (once Moonrend, the Twice-Striking; Assassin): "Attack another player." */
 	moonrend: 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 	tidalFairy: '36bb656c-49fe-4d50-a037-b29dbd1bfa91',
 	// "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (November 2026 catalog)
@@ -149,7 +149,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Moon Mercenary, Night Witch, Moon Cultist, Moon Traitor: visited the Arcane Abyss without
+	/** Shadow Fighter, Night Witch, Moon Cultist, Moon Traitor: visited the Arcane Abyss without
 	 *  fighting while Fallen (one flag for each spirit). */
 	moonrend: 'awaken:moonrend',
 	nightWitch: 'awaken:nightWitch',
