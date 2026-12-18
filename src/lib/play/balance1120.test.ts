@@ -126,7 +126,10 @@ describe('Rest restores 4 / 4 / 3 / 2 Barrier at Pure / Tainted / Corrupt / Fall
 
 describe('Fairy: Enchanted dice when it awakens', () => {
 	it('gives 1 Enchanted dice per spirit of its origin, and no initiative', () => {
+		// Max Barrier 10: no choice of Max Barrier (rule of 2026-12-18), the dice come at once.
 		const p = makePlayer({
+			maxBarrier: 10,
+			barrier: 10,
 			spirits: [
 				spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } }),
 				spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } }),

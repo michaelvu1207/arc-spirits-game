@@ -15,7 +15,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { fire, makePlayer, spirit, ctxFor } from './testHelpers';
-import { fairyModule } from './fairy';
+import { fairyModule, decisions, FAIRY_AWAKEN_KIND } from './fairy';
+// The old tests run at Max Barrier 10, where the Fairy has no choice and the dice come at once.
 
 const ability = fairyModule('Forest Fairy').ability;
 
@@ -34,7 +35,7 @@ describe('Fairy', () => {
 		const ally2 = spirit(3, { 'Hero Mintyheart': 1 }, { origins: { Floral: 1 } });
 		const other = spirit(4, { Fighter: 1 }, { origins: { Tidal: 1 } });
 		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [fairy, ally1, ally2, other] },
+			player: { maxBarrier: 10, barrier: 10, spirits: [fairy, ally1, ally2, other] },
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(3);
@@ -46,7 +47,7 @@ describe('Fairy', () => {
 		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
 		const ally = spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } });
 		const { log } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [fairy, ally] },
+			player: { maxBarrier: 10, barrier: 10, spirits: [fairy, ally] },
 			command: { slotIndex: 1 }
 		});
 		expect(log.some((l) => l.includes('Gained 2 enchanted attack dice.'))).toBe(true);
@@ -59,7 +60,7 @@ describe('Fairy', () => {
 		const t = spirit(2, { Fighter: 1 }, { origins: { Tidal: 1 } });
 		const l = spirit(3, { 'Hero Mintyheart': 1 }, { origins: { Lantern: 1 } });
 		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [fairy, t, l] },
+			player: { maxBarrier: 10, barrier: 10, spirits: [fairy, t, l] },
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(1);
@@ -69,7 +70,7 @@ describe('Fairy', () => {
 		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
 		const multi = spirit(2, { Fighter: 1 }, { origins: { Tidal: 1, Floral: 1 } });
 		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [fairy, multi] },
+			player: { maxBarrier: 10, barrier: 10, spirits: [fairy, multi] },
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(2); // fairy + multi
@@ -78,7 +79,7 @@ describe('Fairy', () => {
 	it('a Fairy with no origin gives nothing (no dice, no initiative)', () => {
 		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: {} });
 		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [fairy] },
+			player: { maxBarrier: 10, barrier: 10, spirits: [fairy] },
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(0);
@@ -89,7 +90,7 @@ describe('Fairy', () => {
 		const notFairy = spirit(1, { Fighter: 1 }, { origins: { Floral: 1 } });
 		const fairyElsewhere = spirit(2, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
 		const { player, log } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [notFairy, fairyElsewhere] },
+			player: { maxBarrier: 10, barrier: 10, spirits: [notFairy, fairyElsewhere] },
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(0);
@@ -100,7 +101,7 @@ describe('Fairy', () => {
 	it('does nothing when no command.slotIndex is threaded', () => {
 		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
 		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits: [fairy] }
+			player: { maxBarrier: 10, barrier: 10, spirits: [fairy] }
 		});
 		expect(player.attackDice).toHaveLength(0);
 		expect(player.initiative).toBe(0);
@@ -113,7 +114,7 @@ describe('Fairy', () => {
 			spirits.push(spirit(i, { Fighter: 1 }, { origins: { Floral: 1 } }));
 		}
 		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
-			player: { spirits },
+			player: { maxBarrier: 10, barrier: 10, spirits },
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(10);
@@ -122,7 +123,7 @@ describe('Fairy', () => {
 	it('handler unit test: mutates ctx.player directly via ctxFor', () => {
 		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
 		const ally = spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } });
-		const player = makePlayer({ spirits: [fairy, ally] });
+		const player = makePlayer({ maxBarrier: 10, barrier: 10, spirits: [fairy, ally] });
 		const ctx = ctxFor(player, { trigger: 'awakening', command: { slotIndex: 1 } });
 		ability[0].run!(ctx);
 		expect(player.attackDice).toHaveLength(2);
@@ -137,9 +138,40 @@ describe('Fairy', () => {
 		const forest = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
 		const water = spirit(2, { 'Water Fairy': 1 }, { origins: { Tidal: 1 } });
 		const { player } = fire({ 'Forest Fairy': 1, 'Water Fairy': 1 }, 'awakening', {
-			player: makePlayer({ spirits: [forest, water], attackDice: [] }),
+			player: makePlayer({ maxBarrier: 10, barrier: 10, spirits: [forest, water], attackDice: [] }),
 			command: { slotIndex: 1 }
 		});
 		expect(player.attackDice).toHaveLength(1);
+	});
+
+	it('below Max Barrier 10: a card offers every split of dice and Max Barrier (Michael, 2026-12-18)', () => {
+		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
+		const ally1 = spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } });
+		const ally2 = spirit(3, { Fighter: 1 }, { origins: { Floral: 1 } });
+		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
+			player: { maxBarrier: 4, barrier: 4, spirits: [fairy, ally1, ally2] },
+			command: { slotIndex: 1 }
+		});
+		expect(player.attackDice).toHaveLength(0);
+		const card = player.pendingDecisions.find((d) => d.kind === FAIRY_AWAKEN_KIND)!;
+		expect(card.options.map((o) => o.id)).toEqual(['split:3:0', 'split:3:1', 'split:3:2', 'split:3:3']);
+		expect(card.options[1].label).toBe('Gain 2 Enchanted Attack Dice and 1 Max Barrier');
+		expect(card.expiryOptionId).toBe('split:3:0');
+		const ctx = ctxFor(player);
+		decisions[FAIRY_AWAKEN_KIND](ctx, 'split:3:2');
+		expect(player.maxBarrier).toBe(6);
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['enchanted']);
+	});
+
+	it('the Max Barrier part never passes 10', () => {
+		const fairy = spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } });
+		const ally = spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } });
+		const ally2 = spirit(3, { Fighter: 1 }, { origins: { Floral: 1 } });
+		const { player } = fire({ 'Forest Fairy': 1 }, 'awakening', {
+			player: { maxBarrier: 9, barrier: 9, spirits: [fairy, ally, ally2] },
+			command: { slotIndex: 1 }
+		});
+		const card = player.pendingDecisions.find((d) => d.kind === FAIRY_AWAKEN_KIND)!;
+		expect(card.options.map((o) => o.id)).toEqual(['split:3:0', 'split:3:1']);
 	});
 });

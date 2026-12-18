@@ -40,6 +40,7 @@ import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, emb
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
+import { FAIRY_AWAKEN_KIND } from './effects/classes/fairy';
 import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
 import { TRADER_KIND } from './effects/classes/trader';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
@@ -539,7 +540,7 @@ export function enterCleanup(state: PublicGameState, catalog?: PlayCatalog): voi
 		// default reward now.
 		const open = (player.pendingDecisions ?? []).filter(
 			(d) =>
-				(d.kind === MASTER_CULTIVATE_KIND || d.kind === QUEEN_UNAWAKEN_KIND) &&
+				(d.kind === MASTER_CULTIVATE_KIND || d.kind === QUEEN_UNAWAKEN_KIND || d.kind === FAIRY_AWAKEN_KIND) &&
 				d.expiryOptionId
 		);
 		if (open.length === 0) continue;
