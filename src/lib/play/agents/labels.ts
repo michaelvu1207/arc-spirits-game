@@ -137,7 +137,7 @@ export function monsterLine(card: MonsterState): string {
 	const rewards = buildMonsterRewards(card.rewardTrack)
 		.map((r) => r.label)
 		.join(', ');
-	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less (not while every player is Evil)` : ''}${card.enragedAfterKills ? `; ability: against a player who has defeated ${card.enragedAfterKills} or more Difficulty 1 or 2 monsters it gives only an Arcane Abyss Summon (no VP)` : ''}; rewards: ${rewards || 'none'}]`;
+	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less (not while every player is Evil)` : ''}${card.enragedAfterKills ? `; ability: against a player who has defeated ${card.enragedAfterKills} or more Difficulty ${card.difficulty} monsters it gives only an Arcane Abyss Summon (no VP)` : ''}; rewards: ${rewards || 'none'}]`;
 }
 
 function spiritBySlot(me: SeatPlayer | undefined, slot: number): PlaySpirit | undefined {

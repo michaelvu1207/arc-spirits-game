@@ -930,7 +930,7 @@ export function fightMonster(
 	if (killed) {
 		log.push(
 			enraged
-				? `${monster.name} defeated! You had already defeated ${enragedKills(monster, fight)} Difficulty 1 or 2 monsters: it gives only an Arcane Abyss Summon.`
+				? `${monster.name} defeated! You had already defeated ${enragedKills(monster, fight)} Difficulty ${monster.difficulty} monsters: it gives only an Arcane Abyss Summon.`
 				: `${monster.name} defeated! Claim your rewards.`
 		);
 		// Counted for the Difficulty 2 ability (deck cards only, not the permanent monster).

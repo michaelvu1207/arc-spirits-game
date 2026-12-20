@@ -285,10 +285,15 @@ describe('monster abilities of 7 December 2026', () => {
 		expect(difficulty2Enraged(card, { difficulty2Kills: 2 })).toBe(true);
 		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(5);
 		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(0);
-		// Difficulty 1 and 2 defeats are counted together, for cards of both decks (Michael, 12 December 2026).
+		// Each Difficulty counts only its own defeats (Michael, 19 December 2026: "It's not if I kill 2 class 1,
+		// then I can't kill/get stuff for class 2").
 		const d1 = { damage: 3, enragedAfterKills: 2, difficulty: 1 };
-		expect(difficulty2Enraged(d1, { difficulty2Kills: 1, difficulty1Kills: 1 })).toBe(true);
-		expect(difficulty2Enraged(card, { difficulty2Kills: 0, difficulty1Kills: 2 })).toBe(true);
+		const d2 = { damage: 5, enragedAfterKills: 2, difficulty: 2 };
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 1, difficulty1Kills: 1 })).toBe(false);
+		expect(difficulty2Enraged(d2, { difficulty2Kills: 1, difficulty1Kills: 1 })).toBe(false);
+		expect(difficulty2Enraged(d2, { difficulty2Kills: 0, difficulty1Kills: 2 })).toBe(false);
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 2, difficulty1Kills: 0 })).toBe(false);
+		expect(difficulty2Enraged(d2, { difficulty2Kills: 2, difficulty1Kills: 0 })).toBe(true);
 		expect(difficulty2Enraged(d1, { difficulty2Kills: 0, difficulty1Kills: 1 })).toBe(false);
 		expect(difficulty2Enraged(d1, { difficulty1Kills: 2 })).toBe(true);
 		expect(monsterDamageAgainst(d1, { difficulty1Kills: 2 })).toBe(3);
