@@ -398,10 +398,12 @@ describe('Nox', () => {
 		state = apply(state, RED, { type: 'initiatePvp' });
 		return state;
 	};
-	test('gains 1 VP for the attack and 1 VP for each player corrupted', () => {
+	test('gains 1 VP for the attack and steals 1 VP from each player corrupted', () => {
 		const state = noxAttacks(2);
 		expect(state.combats.at(-1)!.sides.filter((x) => x.corrupted)).toHaveLength(2);
 		expect(state.players.Red!.victoryPoints).toBe(3);
+		for (const side of state.combats.at(-1)!.sides.filter((x) => x.corrupted))
+			expect(state.players[side.seat]!.victoryPoints).toBe(-1);
 	});
 	test('gains only the 1 VP for an attack that corrupts nobody', () => {
 		const state = noxAttacks(10);

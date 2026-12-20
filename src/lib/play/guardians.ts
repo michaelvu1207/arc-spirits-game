@@ -85,7 +85,7 @@ export const NOX = 'Nox';
 export const NOX_START_STATUS = 2;
 /** Nox's Barrier and Max Barrier at the start of the game (4 for everyone else). */
 export const NOX_START_BARRIER = 2;
-/** VP Nox gains for each player corrupted in an attack Nox made. Nox gets no other VP for an attack. */
+/** VP Nox steals from each player corrupted in an attack Nox made (stolen since 20 December 2026, like the usual VP). */
 export const NOX_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "nox should gain 1 vp per corrupted player"); 4 until 8 December 2026 (Michael: "for nox, reduce their vp gained for corrupting others by 2")
 /** VP Nox gains for making an attack (Michael, 2026-12-07: "i would give nox 1 VP for initiating combat in addition for 4 for every corruption"). */
 export const NOX_ATTACK_VP = 1;
@@ -334,7 +334,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
 	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
-	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and ${NOX_CORRUPT_VP} VP for each player you corrupt, in place of the usual VP for attacks.`
+	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */
 export const guardianAbilityText = (name: string | null | undefined): string | null =>

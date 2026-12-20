@@ -3752,8 +3752,8 @@ export function encounterEvilAggressorsAt(
 
 /**
  * Resolve the group Encounter at `dest` once every Evil aggressor there has voted.
- * Unanimous `'attack'` → run the group combat (each Evil attacker scores 2 VP plus 1 more per Good player
- * corrupted — see pvpVpForAttack — plus awaken progress; Good players get and lose nothing); any `'decline'`
+ * Unanimous `'attack'` → run the group combat (each Evil attacker scores 2 VP and steals 1 VP from each Good
+ * player corrupted — see pvpVpForAttack — plus awaken progress); any `'decline'`
  * → no combat. Idempotent: a PvP combat already recorded for these seats this round
  * short-circuits, so it never resolves twice.
  */
@@ -3811,18 +3811,29 @@ function resolveEncounterLocationIfReady(
 	for (const s of evilAttack ? evilSeats : []) {
 		const p = state.players[s];
 		if (!p) continue;
-		// Nox ignores the VP an Evil status gives for an attack: 1 VP for the attack and 4 VP for each player corrupted instead.
+		// Nox ignores the VP an Evil status gives for an attack: 1 VP for the attack and 1 VP stolen from each player corrupted instead.
 		if (isGuardian(p, NOX)) {
 			p.victoryPoints += NOX_ATTACK_VP + NOX_CORRUPT_VP * corruptedGood;
 			combat.log.push(`Nox (${s}): ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP * corruptedGood} VP for ${corruptedGood} player${corruptedGood === 1 ? '' : 's'} corrupted (in place of the usual VP for an attack).`);
 		} else p.victoryPoints += pvpVpForAttack(corruptedGood);
 	}
-	// Each Evil attacker gains 1 more VP per corrupted Good player (5 December 2026: "remove points
-	// stolen, just gain 1 more instead"); the corrupted player loses nothing.
-	if (corruptedGood > 0 && evilAttack)
-		combat.log.push(
-			`${corruptedGood} defending player${corruptedGood === 1 ? '' : 's'} corrupted: each attacker gains ${pvpVpPerCorrupted(catalog) * corruptedGood} more VP.`
-		);
+	// The VP for a corrupted player is STOLEN from that player (Michael, 20 December 2026: "the point gained by
+	// corrupting the player should be stealing one from that player instead of gaining 1"): each corrupted
+	// defender loses it to every Evil attacker. Not stopped at 0 VP (VP may be negative).
+	if (corruptedGood > 0 && evilAttack) {
+		let stolenEach = 0;
+		for (const s of evilSeats) {
+			const p = state.players[s];
+			if (p) stolenEach += isGuardian(p, NOX) ? NOX_CORRUPT_VP : pvpVpPerCorrupted(catalog);
+		}
+		for (const side of combat.sides) {
+			if (side.side !== 'good' || !side.corrupted) continue;
+			const victim = state.players[side.seat];
+			if (!victim) continue;
+			victim.victoryPoints -= stolenEach;
+			combat.log.push(`${side.seat} was corrupted: ${stolenEach} VP stolen by the attacking side.`);
+		}
+	}
 	for (const side of combat.sides) {
 		if (!side.corrupted) continue;
 		const p = state.players[side.seat];
