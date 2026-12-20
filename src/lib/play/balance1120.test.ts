@@ -251,7 +251,7 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5', 
 	});
 });
 
-describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (Michael, 2026-11-22)', () => {
+describe('a card with a restore ability restores Barrier after a fight it survives (Difficulty 3 from 22 Nov to 20 Dec 2026; no card has it now)', () => {
 	const d3 = (hp: number, restore?: number) => ({ ...(monster(hp, 5, 100) as object), difficulty: 3, ...(restore ? { restoreAfterCombat: restore } : {}) }) as never;
 	/** A player with `beast` Beast traits and no dice deals exactly `beast` damage; Barrier 20 so the hit of 5 never corrupts. */
 	const fighter = (beast: number, card: never) => makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { Beast: beast })], monsterHand: [card] });
@@ -276,17 +276,16 @@ describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (M
 		const p = fighter(9, d3(16));
 		expect(fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(7);
 	});
-	it('the ability is on Difficulty 3 cards only, not on the permanent monster; the players are told', () => {
+	it('no card has the ability since 20 December 2026 (Difficulty 3 has Barrier 30 in its place); the players read nothing about it', () => {
 		const m = (stage: number, permanent = false) => ({ id: `m${stage}`, name: 'M', damage: 5, barrier: 16, rewardTrack: [], dicePool: [], chooseAmount: 0, stage, order: 1, ...(permanent ? { permanent: true } : {}) }) as never;
-		expect(difficulty3Restore(3)).toBe(5);
+		expect(difficulty3Restore(3)).toBe(0);
 		expect(difficulty3Restore(2)).toBe(0);
-		expect(monsterCardFromCatalog(m(3), frozen).restoreAfterCombat).toBe(5);
+		expect(monsterCardFromCatalog(m(3), frozen).restoreAfterCombat).toBeUndefined();
 		expect(monsterCardFromCatalog(m(2), frozen).restoreAfterCombat).toBeUndefined();
 		expect(monsterCardFromCatalog(m(3, true), frozen).restoreAfterCombat).toBeUndefined();
-		expect(monsterLine(monsterCardFromCatalog(m(3), frozen))).toContain('ability: restores 5 Barrier after a fight it survives');
-		// A Difficulty 2 card has its own ability since 7 December 2026, not the restore.
+		expect(monsterLine(monsterCardFromCatalog(m(3), frozen))).not.toContain('restores');
 		expect(monsterLine(monsterCardFromCatalog(m(2), frozen))).not.toContain('restores');
-		expect(buildRulesBrief(frozen)).toContain('DIFFICULTY 3 ABILITY: every Difficulty 3 monster restores 5 Barrier');
+		expect(buildRulesBrief(frozen)).not.toContain('DIFFICULTY 3 ABILITY');
 	});
 });
 
@@ -440,13 +439,13 @@ describe('a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5
 		expect(dealt[3].log).toContain('M: you are Fallen — you deal 5 less damage to it (9 becomes 4).');
 		expect(dealt[0].log.some((l) => l.includes('less damage'))).toBe(false);
 	});
-	it('through the real command, with the Difficulty 3 restore after: Corrupt 16 → 9 → 14, Fallen 16 → 12 → 16', () => {
+	it('through the real command (no restore since 20 December 2026): Corrupt 16 → 9, Fallen 16 → 12', () => {
 		const hpAfter = (level: number) => {
 			const result = fight(atAbyss(level, card(3)));
 			expect(result.ok).toBe(true);
 			return result.ok ? result.state.players.Red!.monsterHand![0].hp : -1;
 		};
-		expect([0, 1, 2, 3].map(hpAfter)).toEqual([12, 12, 14, 16]);
+		expect([0, 1, 2, 3].map(hpAfter)).toEqual([7, 7, 9, 12]);
 	});
 	it('never below 0: a Fallen player with 3 damage deals 0', () => {
 		const r = fightMonster(atAbyss(3, bare(3), { beast: 3 }), 'Red', frozen)!;

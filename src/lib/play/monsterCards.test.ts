@@ -344,18 +344,18 @@ describe('startCombat: fight a monster card from your hand', () => {
 		expect(hand(s, 'Red')[1].hp).toBeLessThan(hpAfterFirst);
 	});
 
-	test('a Difficulty 3 card that survives a fight restores 5 Barrier, never above its printed Barrier', () => {
+	test('a Difficulty 3 card that survives a fight keeps all its damage (no restore since 20 December 2026)', () => {
 		let s = toLocation(started());
 		s = drawMonsterViaCommands(s, RED, CATALOG, { difficulty: 3 });
 		const drawn = hand(s, 'Red')[0];
-		expect(drawn.restoreAfterCombat).toBe(5);
+		expect(drawn.restoreAfterCombat).toBeUndefined();
 		drawn.hp = drawn.maxHp - 6;
 		s.players.Red!.attackDice = exaltedDice(1);
 		s = run(s, RED, { type: 'startCombat', handIndex: 0 });
 		const dealt = s.combats.at(-1)!.sides[0].damageDealt;
 		expect(dealt).toBeGreaterThan(0);
-		expect(hand(s, 'Red')[0].hp).toBe(Math.min(drawn.maxHp, drawn.maxHp - 6 - dealt + 5));
-		// A Difficulty 1 or 2 card has no such ability.
+		expect(hand(s, 'Red')[0].hp).toBe(drawn.maxHp - 6 - dealt);
+		// A Difficulty 1 or 2 card has no restore either.
 		s = toLocation(finishRound(s), 'Arcane Abyss', 'Forest Region');
 		s.players.Red!.monsterHand = [];
 		s = drawMonsterViaCommands(s, RED, CATALOG, { difficulty: 2 });

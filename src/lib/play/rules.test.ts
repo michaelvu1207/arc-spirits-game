@@ -60,9 +60,9 @@ describe('rules.ts', () => {
 		expect([-1, 0, 1, 2, 3, 4].map(initiativeHits)).toEqual([8, 8, 6, 4, 2, 2]);
 	});
 
-	it('only a Difficulty 3 card restores Barrier after a fight, 5', () => {
-		expect(DIFFICULTY_3_RESTORE).toBe(5);
-		expect([undefined, 1, 2, 3].map(difficulty3Restore)).toEqual([0, 0, 0, 5]);
+	it('no card restores Barrier after a fight (Difficulty 3 did, 5, until 20 December 2026)', () => {
+		expect(DIFFICULTY_3_RESTORE).toBe(0);
+		expect([undefined, 1, 2, 3].map(difficulty3Restore)).toEqual([0, 0, 0, 0]);
 	});
 
 	it('an Evil player may attack at every location, the Arcane Abyss too; a game is won at 30', () => {
