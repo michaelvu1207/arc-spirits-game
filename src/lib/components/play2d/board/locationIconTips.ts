@@ -86,7 +86,7 @@ const ACTION_ABOUT: Record<string, string> = {
 		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. Then your Cultivate class abilities trigger.",
 	rest: `${REST_TEXT}, never above your Max Barrier. Then your Rest class abilities trigger.`,
 	monsterFight:
-		'Fight one monster card from your hand right here: the same fight as at the Arcane Abyss. It uses your battle action for the round.'
+		'Draw one monster card (from any Difficulty deck, or the Abyss Lurker) and fight one monster card from your hand right here: the same fight as at the Arcane Abyss. The fight uses your battle action for the round.'
 };
 
 /** A display name for one icon. */

@@ -213,8 +213,8 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	// 2026-12-05; the old Rest icon row) still met in old data resolves to Rest.
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
 	[TRAIN_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
-	// Monster Fight (Great Plains trade, an app-defined token): fight one monster card from your hand.
-	[MONSTER_FIGHT_ICON]: { kind: 'action', action: 'monsterFight', label: 'Monster Fight' },
+	// Great Plains trade (an app-defined token): draw one monster card and fight one monster card from your hand.
+	[MONSTER_FIGHT_ICON]: { kind: 'action', action: 'monsterFight', label: 'Monster Draw and Monster Fight' },
 
 	// The Avatar Barrier token adds one potential token (maximum barrier) without
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.

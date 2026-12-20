@@ -455,8 +455,8 @@
 			},
 			{
 				id: MONSTER_FIGHT_ICON,
-				label: 'Monster Fight',
-				desc: 'Great Plains trade: pay 2 basic runes to draw one monster card from any Difficulty deck and to fight one monster card from your hand right there. Each part is optional. The same fight as at the Arcane Abyss; it uses your battle action.'
+				label: 'Monster Draw and Monster Fight',
+				desc: 'Great Plains trade: pay 2 basic runes to draw one monster card (from any Difficulty deck, or the Abyss Lurker) and to fight one monster card from your hand right there. Each part is optional. The same fight as at the Arcane Abyss; it uses your battle action.'
 			}
 		]
 			.map((e) => ({ ...e, url: iconPoolUrl(assets.iconPool, e.id) }))
