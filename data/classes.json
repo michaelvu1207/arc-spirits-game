@@ -809,7 +809,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 5 Max [Barrier]."
+            "description": "When you Rest, gain 5 Max [Barrier] and 1 [Rune] of your choice."
           }
         ]
       }

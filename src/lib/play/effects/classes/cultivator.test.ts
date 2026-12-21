@@ -47,6 +47,17 @@ describe('Cultivator', () => {
 		expect(log.join("\n")).toContain('Gained 5 max barrier.');
 	});
 
+	it('count 5 also offers 1 rune of your choice on each Rest; count 4 does not (Michael, 2026-12-21)', () => {
+		const five = fire({ Cultivator: 5 }, 'onRest', { player: { maxBarrier: 0, barrier: 0, brokenBarrier: 0 } });
+		const cards = five.player.pendingDecisions.filter((d) => d.kind === 'runeOfChoice');
+		expect(cards).toHaveLength(1);
+		expect(cards[0].sourceLabel).toBe('Cultivator');
+		expect(cards[0].options.map((o) => o.label)).toEqual(['Fire Rune', 'Forest Rune', 'Mountain Rune', 'Water Rune']);
+		expect(five.player.maxBarrier).toBe(5);
+		const four = fire({ Cultivator: 4 }, 'onRest', { player: { maxBarrier: 0, barrier: 0, brokenBarrier: 0 } });
+		expect(four.player.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(0);
+	});
+
 	it('count 5 caps gained potential at 10 (no overflow past maxTokens 10)', () => {
 		// Starting from maxTokens 7, +5 would be 12 but caps at 10 -> grew 3.
 		const { player, log } = fire({ Cultivator: 5 }, 'onRest', {

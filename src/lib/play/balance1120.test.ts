@@ -203,7 +203,7 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 		expect(classText('Fighter', 4)).toBe('When you Rest, gain 3 Basic Attack Dice.');
 		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any [Spirit Augment]');
 		expect(classText('Cultivator', 4)).toBe('When you Rest, gain 3 Max [Barrier].');
-		expect(classText('Cultivator', 5)).toContain('gain 5 Max [Barrier]');
+		expect(classText('Cultivator', 5)).toBe('When you Rest, gain 5 Max [Barrier] and 1 [Rune] of your choice.');
 	});
 });
 
