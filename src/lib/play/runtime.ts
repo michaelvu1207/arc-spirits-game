@@ -1957,6 +1957,7 @@ function reduceCommand(
 			// not a corruption sacrifice) and the new spirit takes its slot.
 			let replaceLog: string[] = [];
 			let replacedName: string | null = null;
+			let replacedHadAugment = false;
 			if (command.replaceSlotIndex !== undefined) {
 				if (firstOpenSpiritSlot(activePlayer.player)) {
 					return failure('slot_open', 'You have an open spirit slot: summon into it instead.');
@@ -1971,6 +1972,10 @@ function reduceCommand(
 					return failure('spirit_missing', 'No spirit exists in that slot.');
 				}
 				replacedName = replaced.name;
+				// Read before the discard: the augments leave with the spirit (Hero Nyra).
+				replacedHadAugment = (activePlayer.player.spiritAugmentAttachments ?? []).some(
+					(attachment) => attachment.spiritSlotIndex === command.replaceSlotIndex
+				);
 				replaceLog = discardBoardSpirit(state, activePlayer.seatColor, replaced, catalog);
 			}
 			const slotIndex =
@@ -2050,6 +2055,13 @@ function reduceCommand(
 				command,
 				counts: spirit.classes
 			});
+			// A summon that took the place of a spirit (Hero Nyra): fires for the whole awakened board.
+			if (command.replaceSlotIndex !== undefined) {
+				applyTrigger(state, activePlayer.seatColor, 'onSpiritSummonReplacement', [], {
+					catalog,
+					summon: { replacedSlotIndex: command.replaceSlotIndex, replacedHadAugment }
+				});
+			}
 
 			// Keep cleanup awaken offers/eligibility consistent if an abyss spirit
 			// auto-awakened mid-summon, and surface that awaken result.

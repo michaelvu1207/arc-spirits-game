@@ -46,6 +46,14 @@ export interface TradePayload {
 	runes: number;
 }
 
+/** What a summon did to a full board of spirits. */
+export interface SpiritSummonPayload {
+	/** The slot whose spirit was discarded for the new one. */
+	replacedSlotIndex?: number;
+	/** Whether that spirit carried at least one placed Spirit Augment. */
+	replacedHadAugment?: boolean;
+}
+
 /**
  * Everything a class/trait effect handler may read or mutate. `state`, `seat`,
  * `player`, `catalog`, `log` and `trigger` are always present; the rest are
@@ -79,6 +87,8 @@ export interface EffectContext {
 	combat?: EffectCombatInfo;
 	/** What a resolved trade gave up, for `onLocationInteraction` (Mage). */
 	trade?: TradePayload;
+	/** What a summon replaced (Hero Nyra). */
+	summon?: SpiritSummonPayload;
 	/** Active players sharing this player's location (excludes self, order-stable). */
 	colocated: PrivatePlayerState[];
 }
@@ -108,6 +118,8 @@ export interface BuildContextInput {
 	newStatus?: number;
 	combat?: EffectCombatInfo;
 	trade?: TradePayload;
+	/** What a summon replaced (Hero Nyra). */
+	summon?: SpiritSummonPayload;
 	/** Override the co-located set (defaults to {@link colocatedPlayers}). */
 	colocated?: PrivatePlayerState[];
 }
@@ -128,6 +140,7 @@ export function buildEffectContext(input: BuildContextInput): EffectContext {
 		newStatus: input.newStatus,
 		combat: input.combat,
 		trade: input.trade,
+		summon: input.summon,
 		colocated: input.colocated ?? colocatedPlayers(input.state, input.seat)
 	};
 }

@@ -25,6 +25,8 @@ export type GameEvent =
 	 * PLANNED SPLIT: carry `{ world: 'spiritWorld' | 'abyss' }` so the redraw scopes.
 	 */
 	| 'onSpiritSummon'
+	/** A summon took the place of one of the player's spirits, with all 7 slots full (Hero Nyra). */
+	| 'onSpiritSummonReplacement'
 	/** A spirit leaves the player's tableau (Healer, Captain, Sharpshooter). */
 	| 'onSpiritDiscard'
 	/** The Cultivate action (Hero Nyra, Forest Queen; Cultivator moved to Rest on 2026-12-17). */
@@ -72,6 +74,7 @@ export const EVENT_TIMELINE: readonly GameEvent[] = [
 	'onPlayerInteraction',
 	'locationPhase',
 	'onSpiritSummon',
+	'onSpiritSummonReplacement',
 	'onSpiritDiscard',
 	'onCultivate',
 	'onRest',

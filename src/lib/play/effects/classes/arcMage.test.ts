@@ -1,92 +1,71 @@
 import { describe, it, expect } from 'vitest';
-import { fire, makePlayer, ctxFor, spirit } from './testHelpers';
-import { ALCHEMIST_AUGMENT_KIND, decisions } from './arcMage';
+import { makePlayer, makeState, spirit } from './testHelpers';
 import { applyTrigger } from '../apply';
-import type { AttackDie, PrivatePlayerState } from '../../types';
+import type { PrivatePlayerState } from '../../types';
 
-// Hero Nyra — "When you Cultivate, you may discard 3 of your Spirit Augments to gain 2 Arcane
-// Attack Dice (once a round)." (3 for 2 since 2026-12-16.) A card lists every set of three placed
-// augments ("No" last); the chosen three are removed and give 2 Arcane dice. Once a round.
+// Hero Nyra — "If you are Good, when you summon a spirit and discard a spirit with a Spirit Augment
+// on it, gain 1 Arcane Attack Dice (once a round)." (Michael, 2026-12-20.) The runtime fires
+// `onSpiritSummonReplacement` when a summon takes the place of a spirit on a full board and says
+// whether that spirit carried a placed Spirit Augment.
 
-const MAGE = { runeId: 'aug-mage', spiritId: 's2', spiritSlotIndex: 2, className: 'Aureate Mage', classId: 'c-mage' };
-const THIRD = { runeId: 'aug-beast', spiritId: 's2', spiritSlotIndex: 2, className: 'Beast', classId: 'c-beast' };
-const AUGMENT = { runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter', classId: 'c-fighter' };
-
-function alchemist(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerState {
-	return makePlayer({
-		spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })],
-		spiritAugmentAttachments: [{ ...AUGMENT }, { ...MAGE }, { ...THIRD }],
-		...overrides
-	});
+function nyra(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerState {
+	return makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })], ...overrides });
 }
 
-function basicDice(n: number): AttackDie[] {
-	return Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
+const arcane = (p: PrivatePlayerState) => p.attackDice.filter((d) => d.tier === 'arcane').length;
+
+function replace(p: PrivatePlayerState, hadAugment: boolean, round = 3) {
+	const state = makeState(p);
+	state.round = round;
+	const log: string[] = [];
+	applyTrigger(state, 'Red', 'onSpiritSummonReplacement', log, {
+		summon: { replacedSlotIndex: 2, replacedHadAugment: hadAugment }
+	});
+	return log;
 }
 
 describe('Hero Nyra', () => {
-	it('offers the opt-in conversion card on cultivate when three Spirit Augments are placed', () => {
-		const { player, log } = fire({ 'Hero Nyra': 1 }, 'onCultivate', {
-			player: { spirits: alchemist().spirits, spiritAugmentAttachments: [{ ...AUGMENT }, { ...MAGE }, { ...THIRD }] }
-		});
-		expect(player.pendingDecisions).toHaveLength(1);
-		const dec = player.pendingDecisions[0];
-		expect(dec.kind).toBe(ALCHEMIST_AUGMENT_KIND);
-		expect(dec.options.map((o) => o.id)).toEqual(['aug:2:aug-fighter|2:aug-mage|2:aug-beast', 'no']);
-		expect(log.some((l) => l.includes('discard 3 Spirit Augments'))).toBe(true);
+	it('gives 1 Arcane die when the replaced spirit carried a Spirit Augment', () => {
+		const p = nyra();
+		const log = replace(p, true);
+		expect(arcane(p)).toBe(1);
+		expect(p.pendingDecisions).toHaveLength(0);
+		expect(log.some((l) => l.includes('Hero Nyra'))).toBe(true);
 	});
 
-	it('does NOT offer a card with only two placed augments', () => {
-		const { player } = fire({ 'Hero Nyra': 1 }, 'onCultivate', {
-			player: { spirits: alchemist().spirits, spiritAugmentAttachments: [{ ...AUGMENT }, { ...MAGE }] }
-		});
-		expect(player.pendingDecisions).toHaveLength(0);
+	it('gives nothing when the replaced spirit carried no Spirit Augment', () => {
+		const p = nyra();
+		replace(p, false);
+		expect(arcane(p)).toBe(0);
 	});
 
-	it('does NOT offer a card without a placed augment, however many dice are held', () => {
-		const { player } = fire({ 'Hero Nyra': 1 }, 'onCultivate', {
-			player: { attackDice: basicDice(8) }
-		});
-		expect(player.pendingDecisions).toHaveLength(0);
+	it('gives the die once a round, and again in the next round', () => {
+		const p = nyra();
+		replace(p, true, 3);
+		replace(p, true, 3);
+		expect(arcane(p)).toBe(1);
+		replace(p, true, 4);
+		expect(arcane(p)).toBe(2);
 	});
 
-	it('does not offer the card on a non-cultivate trigger', () => {
-		const { player } = fire({ 'Hero Nyra': 1 }, 'awakening', {
-			player: { spirits: alchemist().spirits, spiritAugmentAttachments: [{ ...AUGMENT }] }
-		});
-		expect(player.pendingDecisions).toHaveLength(0);
+	it('gives nothing on Cultivate, however many Spirit Augments are placed', () => {
+		const aug = (runeId: string) => ({ runeId, spiritId: 's2', spiritSlotIndex: 2, className: 'Beast', classId: 'c-beast' });
+		const p = nyra({ spiritAugmentAttachments: [aug('a'), aug('b'), aug('c')] as never });
+		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
+		expect(arcane(p)).toBe(0);
+		expect(p.pendingDecisions).toHaveLength(0);
+		expect(p.spiritAugmentAttachments).toHaveLength(3);
 	});
 
-	it('converting removes the three chosen augments and gives 2 Arcane dice (other dice untouched)', () => {
-		const player = alchemist({ attackDice: [{ instanceId: 'x', tier: 'exalted' }] });
-		const ctx = ctxFor(player);
-		ctx.state.round = 2;
-		decisions[ALCHEMIST_AUGMENT_KIND](ctx, 'aug:2:aug-fighter|2:aug-mage|2:aug-beast');
-		expect(player.spiritAugmentAttachments).toEqual([]);
-		expect(player.attackDice.map((d) => d.tier).sort()).toEqual(['arcane', 'arcane', 'exalted']);
-		expect(ctx.log).toContain('Hero Nyra: discarded the Fighter, Aureate Mage and Beast augments for 2 Arcane Attack Dice.');
+	it('gives nothing while the player is Evil (every Hero ability needs Good)', () => {
+		const p = nyra({ statusLevel: 2, statusToken: 'Corrupt' } as never);
+		replace(p, true);
+		expect(arcane(p)).toBe(0);
 	});
 
-	it('No does nothing (opt-out)', () => {
-		const player = alchemist();
-		const ctx = ctxFor(player);
-		ctx.state.round = 2;
-		decisions[ALCHEMIST_AUGMENT_KIND](ctx, 'no');
-		expect(player.spiritAugmentAttachments).toHaveLength(3);
-		expect(player.attackDice).toHaveLength(0);
-	});
-
-	it('is once a round: a second conversion in the same round is refused, and no new card comes', () => {
-		const more = (n: string) => ({ ...AUGMENT, runeId: n, className: 'Beast', classId: 'c-beast' });
-		const player = alchemist({ spiritAugmentAttachments: [{ ...AUGMENT }, { ...MAGE }, { ...THIRD }, more('aug-b1'), more('aug-b2'), more('aug-b3')] });
-		const ctx = ctxFor(player, { trigger: 'onCultivate' });
-		ctx.state.round = 2;
-		decisions[ALCHEMIST_AUGMENT_KIND](ctx, 'aug:2:aug-fighter|2:aug-mage|2:aug-beast');
-		decisions[ALCHEMIST_AUGMENT_KIND](ctx, 'aug:2:aug-b1|2:aug-b2|2:aug-b3');
-		expect(player.attackDice).toHaveLength(2);
-		expect(player.spiritAugmentAttachments).toHaveLength(3);
-		expect(ctx.log).toContain('Hero Nyra: already converted augments this round.');
-		applyTrigger(ctx.state, 'Red', 'onCultivate', []);
-		expect(player.pendingDecisions).toHaveLength(0);
+	it('gives nothing without an awake Hero Nyra', () => {
+		const p = makePlayer({ spirits: [spirit(1, { Fighter: 1 }), spirit(2, {})] });
+		replace(p, true);
+		expect(arcane(p)).toBe(0);
 	});
 });

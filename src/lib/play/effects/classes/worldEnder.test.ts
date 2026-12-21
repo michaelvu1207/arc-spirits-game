@@ -81,7 +81,7 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.unplacedAugments ?? []).toHaveLength(0);
 	});
-	it('Hero Nyra: discards three placed Spirit Augments for 2 Arcane Attack Dice', () => {
+	it('Hero Nyra: Cultivate with three placed Spirit Augments offers nothing; a replaced spirit with an augment gives 1 Arcane die', () => {
 		const p = makePlayer({
 			spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })],
 			spiritAugmentAttachments: [
@@ -92,12 +92,10 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		});
 		const state = makeState(p);
 		applyTrigger(state, 'Red', 'onCultivate', []);
-		const card = p.pendingDecisions.find((d) => d.kind === 'alchemistAugment')!;
-		expect(card.options.map((o) => o.id)).toEqual(['aug:2:aug-fighter|2:aug-mage|2:aug-beast', 'no']);
-		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onCultivate', log: [], traitCount: 0 });
-		DECISION_RESOLVERS.alchemistAugment(ctx, 'aug:2:aug-fighter|2:aug-mage|2:aug-beast');
-		expect(p.spiritAugmentAttachments).toEqual([]);
-		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane']);
+		expect(p.pendingDecisions).toEqual([]);
+		expect(p.spiritAugmentAttachments).toHaveLength(3);
+		applyTrigger(state, 'Red', 'onSpiritSummonReplacement', [], { summon: { replacedSlotIndex: 2, replacedHadAugment: true } });
+		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
 	});
 	it('Hero Nyra: no card without a placed augment, even with 4 attack dice', () => {
 		const p = makePlayer({

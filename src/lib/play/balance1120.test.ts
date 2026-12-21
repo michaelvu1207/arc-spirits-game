@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { DICE_TIER_FACES, expectedAttack, fightMonster, resetCombatFlags, rollAttack, takeDamage, useSentinelDiscard } from './combat';
 import { applyGameCommand, monsterCardFromCatalog } from './runtime';
 import { applyCultivate, applyRest, applyTrigger } from './effects/apply';
-import { ALCHEMIST_AUGMENT_KIND, decisions as alchemistDecisions } from './effects/classes/arcMage';
 import { SENTINEL_DISCARD_KIND, ability as sentinelAbility, decisions as sentinelDecisions } from './effects/classes/firekeeper';
 import {
 	CURSED_SPIRIT_DICE_TIER,
@@ -289,40 +288,40 @@ describe('a card with a restore ability restores Barrier after a fight it surviv
 	});
 });
 
-describe('Hero Nyra converts once a round, 3 augments for 2 dice (Michael, 2026-11-22 and 2026-12-16)', () => {
-	const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
-	const setup = () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2'), aug(1, 'r3'), aug(1, 'r4'), aug(1, 'r5'), aug(1, 'r6')] });
+describe('Hero Nyra: 1 Arcane die for a replaced spirit with a Spirit Augment (Michael, 2026-12-20)', () => {
+	const arcane = (p: { attackDice: { tier: DiceTier }[] }) => p.attackDice.filter((d) => d.tier === 'arcane').length;
+	it('Cultivate offers nothing any more; the replacement event gives the die once a round', () => {
+		const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2'), aug(1, 'r3')] });
 		const state = makeState(p);
 		state.round = 3;
-		const cultivate = () => { p.pendingDecisions = []; const log: string[] = []; applyCultivate(state, 'Red', log); return p.pendingDecisions.filter((d) => d.kind === ALCHEMIST_AUGMENT_KIND).length; };
-		const convert = (id: string) => alchemistDecisions[ALCHEMIST_AUGMENT_KIND]!({ state, player: p, log: [], seat: 'Red' } as never, id);
-		return { p, state, cultivate, convert };
-	};
-	const arcane = (p: { attackDice: { tier: DiceTier }[] }) => p.attackDice.filter((d) => d.tier === 'arcane').length;
-	it('after a conversion a second Cultivate in the same round offers nothing; the next round offers again', () => {
-		const { p, state, cultivate, convert } = setup();
-		expect(cultivate()).toBe(1);
-		convert('aug:1:r1|1:r2|1:r3');
-		expect(arcane(p)).toBe(2);
-		expect(cultivate()).toBe(0);
-		convert('aug:1:r4|1:r5|1:r6'); // a stale card answered late converts nothing
-		expect(arcane(p)).toBe(2);
-		expect(p.spiritAugmentAttachments).toHaveLength(3);
-		state.round += 1;
-		expect(cultivate()).toBe(1);
-		convert('aug:1:r4|1:r5|1:r6');
-		expect(arcane(p)).toBe(4);
-	});
-	it('declining keeps the offer for a later Cultivate of the round', () => {
-		const { p, cultivate, convert } = setup();
-		expect(cultivate()).toBe(1);
-		convert('no');
+		applyCultivate(state, 'Red', []);
+		expect(p.pendingDecisions).toHaveLength(0);
 		expect(arcane(p)).toBe(0);
-		expect(cultivate()).toBe(1);
+		const replaced = () => applyTrigger(state, 'Red', 'onSpiritSummonReplacement', [], { summon: { replacedSlotIndex: 2, replacedHadAugment: true } });
+		replaced();
+		replaced();
+		expect(arcane(p)).toBe(1);
+		state.round += 1;
+		replaced();
+		expect(arcane(p)).toBe(2);
 	});
-	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you [Cultivate], you may discard 3 of your [Spirit Augments] to gain 2 Arcane Attack Dice (once a round).');
+	it('the class text in the game data says it', () => {
+		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you summon a spirit and discard a spirit with a [Spirit Augment] on it, gain 1 Arcane Attack Dice (once a round).');
+	});
+});
+
+describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20)', () => {
+	const RUNES: Record<string, string> = {
+		'Fire Fairy': '480cd5f7-adea-481d-8ea9-aad776599d7b',
+		'Forest Fairy': '34b2a963-f8c6-4fc0-8272-ddc50b0036a8',
+		'Water Fairy': '5eba8681-16b8-4563-b017-22c80a84b35b'
+	};
+	it('each Fairy in the game data costs exactly one rune of its type, not Cultivate', () => {
+		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; awaken_condition: unknown }[];
+		const fairies = spirits.filter((s) => s.name in RUNES);
+		expect(fairies).toHaveLength(3);
+		for (const f of fairies) expect(f.awaken_condition).toEqual({ type: 'rune_cost', rune_ids: [RUNES[f.name]] });
 	});
 });
 

@@ -138,6 +138,26 @@ describe('a summon on a full board replaces a spirit of the player\'s choice', (
 		expect(after.lastAction?.label).toContain(`replacing ${old.name}`);
 	});
 
+	it('Hero Nyra: replacing a spirit that carries a Spirit Augment gives 1 Arcane die, once a round (Michael, 2026-12-20)', () => {
+		const arcaneDice = (p: { attackDice: { tier: string }[] }) => p.attackDice.filter((d) => d.tier === 'arcane').length;
+		const run = (withAugment: boolean, sameRoundAgain = false) => {
+			const state = fullBoardWithAbyssDraw(frozen);
+			const red = state.players.Red!;
+			const nyra = frozen.spirits.find((s) => s.name === 'Hero Nyra')!;
+			red.spirits[0] = { slotIndex: 1, id: nyra.id, name: nyra.name, cost: nyra.cost, classes: nyra.classes, origins: nyra.origins, isFaceDown: false };
+			red.statusLevel = 0;
+			red.attackDice = [];
+			if (withAugment) red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: red.spirits[2].id, spiritSlotIndex: 3, className: 'Beast', classId: 'c-beast' } as never];
+			if (sameRoundAgain) red.nyraReplacementRound = state.round;
+			const result = applyGameCommand(state, botActorFor(state, 'Red'), replace, frozen);
+			if (!result.ok) throw new Error(result.error.message);
+			return arcaneDice(result.state.players.Red!);
+		};
+		expect(run(true)).toBe(1);
+		expect(run(false)).toBe(0);
+		expect(run(true, true)).toBe(0);
+	});
+
 	it('not allowed while a slot is open, nor for an empty slot', () => {
 		const state = fullBoardWithAbyssDraw(frozen);
 		const red = state.players.Red!;

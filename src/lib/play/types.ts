@@ -1168,8 +1168,8 @@ export interface PrivatePlayerState {
 	rerollZeroDice?: boolean;
 	/** Wanderer: the location of the previous round (set when a new round begins). */
 	previousDestination?: string | null;
-	/** The round of this player's last Arcane Alchemist conversion (one a round). */
-	alchemistConvertedRound?: number;
+	/** The round in which Hero Nyra last gave her die for a replaced spirit with a Spirit Augment (once a round). */
+	nyraReplacementRound?: number;
 	/** When true, the player ignores Stun effects. */
 	stunImmune: boolean;
 	/** Knocked out of the CURRENT combat exchange (hit zero barrier / corrupted, and
