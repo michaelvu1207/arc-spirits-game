@@ -150,7 +150,8 @@ describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits."
 			player.corruptionCount = count;
 			player.pendingCorruptionDiscard = null;
 			setCorruptionDiscardObligation(player);
-			expect(player.pendingCorruptionDiscard?.count ?? 0).toBe(owed);
+			const pending = player.pendingCorruptionDiscard as { count: number } | null | undefined;
+			expect(pending?.count ?? 0).toBe(owed);
 		}
 		expect(player.spirits).toHaveLength(4);
 	});
