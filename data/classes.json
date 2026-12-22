@@ -1821,7 +1821,7 @@
     "position": 64,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains initiative and damage when a player with Moon spirits attacks you.",
+    "description": "Gains initiative and damage when an Evil player attacks you.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1830,7 +1830,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When a player with Moon spirits attacks you in [Combat], gain 1 initiative and deal 4 more damage."
+            "description": "When an Evil player attacks you in [Combat], gain 1 initiative and deal 4 more damage."
           }
         ]
       }

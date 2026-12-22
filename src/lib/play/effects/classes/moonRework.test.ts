@@ -169,7 +169,7 @@ describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits."
 	});
 });
 
-describe('Moon Traitor — "When a player with Moon spirits attacks you in combat, gain 1 initiative and deal 4 more damage." (2026-12-15)', () => {
+describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 initiative and deal 4 more damage." (2026-12-22)', () => {
 	const traitor = [spirit(1, { 'Moon Traitor': 1 })];
 	const moon = (faceDownMoon = false) => [spirit(1, { 'Shadow Fighter': 1 }, { origins: { Moon: 1 }, faceDown: faceDownMoon })];
 	/** Red is attacked by Blue (Fallen); fires Red's combat abilities. */
@@ -180,24 +180,25 @@ describe('Moon Traitor — "When a player with Moon spirits attacks you in comba
 		return { red: r, log };
 	}
 
-	it('attacked by a player with an awake Moon spirit: 1 initiative and 4 more damage', () => {
-		const { red, log } = attacked(traitor, moon());
-		expect(red.combatInitiativeBonus).toBe(1);
-		expect(red.combatDamageBonus).toBe(4);
-		expect(log).toContain('Moon Traitor: a player with Moon spirits attacks you — gain 1 initiative and deal 4 more damage.');
-	});
-	it('the attacker has no Moon spirit, or only a face-down one: nothing', () => {
-		for (const blueSpirits of [[spirit(1, { 'Fire Queen': 1 }, { origins: { 'Fire Region': 1 } })], moon(true)]) {
-			const { red } = attacked(traitor, blueSpirits);
-			expect(red.combatInitiativeBonus ?? 0).toBe(0);
-			expect(red.combatDamageBonus).toBe(0);
+	it('attacked by an Evil player, with or without Moon spirits: 1 initiative and 4 more damage', () => {
+		for (const blueSpirits of [moon(), moon(true), [spirit(1, { 'Fire Queen': 1 }, { origins: { 'Fire Region': 1 } })], []]) {
+			const { red, log } = attacked(traitor, blueSpirits);
+			expect(red.combatInitiativeBonus).toBe(1);
+			expect(red.combatDamageBonus).toBe(4);
+			expect(log).toContain('Moon Traitor: an Evil player attacks you — gain 1 initiative and deal 4 more damage.');
 		}
+	});
+	it('the Evil player is at another location: nothing', () => {
+		const { state, red } = pvp({ spirits: traitor }, { spirits: moon(), navigationDestination: 'Fire Region' });
+		applyTrigger(state, 'Red', 'inCombat', [], { opponent: 'Blue' });
+		expect(red.combatInitiativeBonus ?? 0).toBe(0);
+		expect(red.combatDamageBonus).toBe(0);
 	});
 	it('a face-down Moon Traitor: nothing', () => {
 		const { red } = attacked([spirit(1, { 'Moon Traitor': 1 }, { faceDown: true })], moon());
 		expect(red.combatDamageBonus).toBe(0);
 	});
-	it('the owner attacks (it is Fallen, the other player Good): nothing, even when that player has Moon spirits', () => {
+	it('the owner attacks (it is Fallen, the other player Good): nothing', () => {
 		const r = makePlayer({ statusLevel: 3, navigationDestination: 'Forest Region', spirits: traitor });
 		const b = makePlayer({ playerColor: 'Blue', statusLevel: 0, navigationDestination: 'Forest Region', spirits: moon() });
 		const state = makeState(r, { Blue: b });
