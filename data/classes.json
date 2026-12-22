@@ -1830,7 +1830,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When an Evil player attacks you in [Combat], gain 1 initiative and deal 4 more damage."
+            "description": "When an Evil player attacks you in [Combat], gain 1 initiative and deal 2 more damage."
           }
         ]
       }

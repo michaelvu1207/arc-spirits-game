@@ -169,7 +169,7 @@ describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits."
 	});
 });
 
-describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 initiative and deal 4 more damage." (2026-12-22)', () => {
+describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 initiative and deal 2 more damage." (2026-12-22)', () => {
 	const traitor = [spirit(1, { 'Moon Traitor': 1 })];
 	const moon = (faceDownMoon = false) => [spirit(1, { 'Shadow Fighter': 1 }, { origins: { Moon: 1 }, faceDown: faceDownMoon })];
 	/** Red is attacked by Blue (Fallen); fires Red's combat abilities. */
@@ -180,12 +180,12 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 		return { red: r, log };
 	}
 
-	it('attacked by an Evil player, with or without Moon spirits: 1 initiative and 4 more damage', () => {
+	it('attacked by an Evil player, with or without Moon spirits: 1 initiative and 2 more damage', () => {
 		for (const blueSpirits of [moon(), moon(true), [spirit(1, { 'Fire Queen': 1 }, { origins: { 'Fire Region': 1 } })], []]) {
 			const { red, log } = attacked(traitor, blueSpirits);
 			expect(red.combatInitiativeBonus).toBe(1);
-			expect(red.combatDamageBonus).toBe(4);
-			expect(log).toContain('Moon Traitor: an Evil player attacks you — gain 1 initiative and deal 4 more damage.');
+			expect(red.combatDamageBonus).toBe(2);
+			expect(log).toContain('Moon Traitor: an Evil player attacks you — gain 1 initiative and deal 2 more damage.');
 		}
 	});
 	it('the Evil player is at another location: nothing', () => {
@@ -206,13 +206,13 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 		expect(r.combatDamageBonus).toBe(0);
 		expect(r.combatInitiativeBonus ?? 0).toBe(0);
 	});
-	it('in the fight itself the 4 damage lands on the attacker', () => {
+	it('in the fight itself the 2 damage lands on the attacker', () => {
 		const fight = (redSpirits: PlaySpirit[]) => {
 			const { state, blue } = pvp({ spirits: redSpirits, barrier: 40, maxBarrier: 40 }, { spirits: moon(), barrier: 40, maxBarrier: 40 });
 			resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
 			return 40 - blue.barrier;
 		};
-		expect(fight(traitor) - fight([])).toBe(4);
+		expect(fight(traitor) - fight([])).toBe(2);
 	});
 	it('against a monster: nothing; the old damage cut is gone', () => {
 		const monster = { id: 'm', name: 'Test Monster', hp: 50, maxHp: 50, damage: 4, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 } as unknown as MonsterState;
