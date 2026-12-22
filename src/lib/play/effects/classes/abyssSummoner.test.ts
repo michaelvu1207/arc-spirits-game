@@ -7,16 +7,16 @@ const queen = (faceDown = false) =>
 const forest = (n: number, faceDown = false) =>
 	Array.from({ length: n }, (_, i) => spirit(2 + i, {}, { origins: { 'Forest Region': 1 }, faceDown }));
 
-describe('Forest Queen: "When you [Cultivate] with 6 awakened Forest spirits, gain 3 VP."', () => {
+describe('Forest Queen: "When you [Cultivate] with 6 awakened Forest spirits, gain 4 VP."', () => {
 	it('has one handler, on Cultivate', () => {
 		expect(ability.map((a) => a.on)).toEqual(['onCultivate']);
-		expect([SUMMONER_FOREST_NEED, SUMMONER_CULTIVATE_VP]).toEqual([6, 3]);
+		expect([SUMMONER_FOREST_NEED, SUMMONER_CULTIVATE_VP]).toEqual([6, 4]);
 	});
 
-	it('6 awakened Forest spirits (she is one of them): 3 VP on a Cultivate', () => {
+	it('6 awakened Forest spirits (she is one of them): 4 VP on a Cultivate', () => {
 		const { player, log } = fire({ 'Forest Queen': 1 }, 'onCultivate', { player: { spirits: [queen(), ...forest(5)] } });
-		expect(player.victoryPoints).toBe(3);
-		expect(log).toContain('Forest Queen: Cultivated with 6 awakened Forest spirits — gain 3 VP.');
+		expect(player.victoryPoints).toBe(4);
+		expect(log).toContain('Forest Queen: Cultivated with 6 awakened Forest spirits — gain 4 VP.');
 	});
 
 	it('face-down Forest spirits do not count', () => {

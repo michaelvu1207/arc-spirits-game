@@ -134,24 +134,31 @@ describe('Night Witch — "When you Cultivate, you may restore up to 2 Barrier o
 	});
 });
 
-describe('Moon Cultist — "When you become Corrupted, you sacrifice no spirits."', () => {
-	it('a corruption: no sacrifice and no VP, whatever the count of corruptions', () => {
+describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits." (2026-12-22)', () => {
+	it('the first and second corruption cost no spirit; the third costs 1, the fourth 2', () => {
 		const player = makePlayer({
 			barrier: 1,
 			maxBarrier: 4,
-			spirits: [spirit(1, { 'Moon Cultist': 1 }), spirit(2, {}), spirit(3, {})]
+			spirits: [spirit(1, { 'Moon Cultist': 1 }), spirit(2, {}), spirit(3, {}), spirit(4, {})]
 		});
 		const log: string[] = [];
 		takeDamage(player, 2, { state: makeState(player), seat: 'Red' }, log);
 		expect(player.victoryPoints).toBe(0);
 		expect(player.pendingCorruptionDiscard ?? null).toBeNull();
-		expect(log).toContain('Moon Cultist: corrupted — no spirits are sacrificed.');
-		for (const count of [2, 3, 4, 6]) {
+		expect(log).toContain('Moon Cultist: corrupted — 2 fewer spirits are discarded.');
+		for (const [count, owed] of [[2, 0], [3, 1], [4, 2]] as const) {
 			player.corruptionCount = count;
+			player.pendingCorruptionDiscard = null;
 			setCorruptionDiscardObligation(player);
-			expect(player.pendingCorruptionDiscard ?? null).toBeNull();
+			expect(player.pendingCorruptionDiscard?.count ?? 0).toBe(owed);
 		}
-		expect(player.spirits).toHaveLength(3);
+		expect(player.spirits).toHaveLength(4);
+	});
+	it('with the cap of 4, a later corruption still costs 2', () => {
+		const player = makePlayer({ spirits: [spirit(1, { 'Moon Cultist': 1 }), spirit(2, {}), spirit(3, {}), spirit(4, {})] });
+		player.corruptionCount = 6;
+		setCorruptionDiscardObligation(player, undefined, { maxCount: 4 });
+		expect(player.pendingCorruptionDiscard?.count).toBe(2);
 	});
 	it('face-down Cultist: no VP and the full sacrifice', () => {
 		const player = makePlayer({ barrier: 1, maxBarrier: 4, spirits: [spirit(1, { 'Moon Cultist': 1 }, { faceDown: true }), spirit(2, {})] });

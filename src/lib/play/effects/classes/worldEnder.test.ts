@@ -60,7 +60,7 @@ describe('Moon Cultist: no point when corrupted', () => {
 		const log: string[] = [];
 		applyCorruptionEffects(p, log);
 		expect(p.victoryPoints).toBe(0);
-		expect(log).toContain('Moon Cultist: corrupted — no spirits are sacrificed.');
+		expect(log).toContain('Moon Cultist: corrupted — 2 fewer spirits are discarded.');
 	});
 });
 

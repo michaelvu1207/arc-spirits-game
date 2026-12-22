@@ -1,7 +1,8 @@
 import type { ClassAbility } from './types';
 
-// Summoner (Forest Queen) — "When you [Cultivate] with 6 awakened Forest spirits, gain 3 VP."
-// (3 since 15 December 2026, Michael: "forest queen should give 3 points/turn instead of 4".)
+// Summoner (Forest Queen) — "When you [Cultivate] with 6 awakened Forest spirits, gain 4 VP."
+// (4 again since 22 December 2026, Michael: "forest queen should give 4 vp instead of 3". It was 3
+// from 15 December 2026: "forest queen should give 3 points/turn instead of 4".)
 // (Michael, 2 December 2026: "i thought florality 's ability was gain 4 VP when you cultivate with 6
 // awakened forest spirits", then "change the ability for florality to this".)
 // Awakened Forest spirits = your face-up spirits with the Forest Region origin; Florality herself is
@@ -11,7 +12,7 @@ import type { ClassAbility } from './types';
 // Cultivate with at least 7 Forest spirits, gain 2 points."
 
 export const SUMMONER_FOREST_NEED = 6;
-export const SUMMONER_CULTIVATE_VP = 3;
+export const SUMMONER_CULTIVATE_VP = 4;
 
 export const ability: ClassAbility[] = [
 	{
