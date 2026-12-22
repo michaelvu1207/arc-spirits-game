@@ -62,10 +62,10 @@ describe('average attack', () => {
 		expect(attackAverage(ram).parts).toContainEqual({ source: 'Mountain Goat', amount: 2 });
 	});
 
-	it('Fire Salamander: a 0 is rolled again once', () => {
+	it('Fire Salamander: a die that shows less than its average is rolled again once', () => {
 		const { player } = setup({ 'Fire Salamander': 1 }, ['basic', 'arcane', 'exalted']);
-		// basic 1/3 + (4/6)(1/3), arcane 2 + (2/6)(2), exalted 1.5 (no 0 on the die)
-		expect(expectedAttack(player)).toBeCloseTo(1 / 3 + 2 / 9 + 2 + 2 / 3 + 1.5);
+		// basic 1/3 + (4/6)(1/3); arcane 2 + (2 + 2 + 1)/6 (the 0s and the 1); exalted 1.5 + (3/6)(0.5) (the 1s)
+		expect(expectedAttack(player)).toBeCloseTo(1 / 3 + 2 / 9 + 2 + 5 / 6 + 1.5 + 0.25);
 	});
 
 	it('Hunter and Assassin are listed with their condition and are not in the number; Prince is in it', () => {

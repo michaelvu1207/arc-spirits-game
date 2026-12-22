@@ -1164,12 +1164,13 @@ export interface PrivatePlayerState {
 	witchBorrowedDice?: { fromSeat: SeatColor; die: AttackDie }[];
 	/** Sentinel: the damage of the dice discarded before this combat's roll (`sentinelDamagePerDie` each). Per combat. */
 	discardDamageBonus?: number;
-	/** Salamander: roll again each attack die that shows 0, once. Per combat. */
-	rerollZeroDice?: boolean;
+	/** Fire Salamander: roll again each attack die that shows less than its average, once. Per combat. */
+	rerollAttackDice?: boolean;
 	/** Wanderer: the location of the previous round (set when a new round begins). */
 	previousDestination?: string | null;
-	/** The round in which Hero Nyra last gave her die for a replaced spirit with a Spirit Augment (once a round). */
-	nyraReplacementRound?: number;
+	/** Spirit slots a class answer asked the runtime to discard through the normal discard (Hero Nyra's
+	 *  3 spirits); the runtime empties it right after the answer. */
+	queuedSpiritDiscards?: number[];
 	/** When true, the player ignores Stun effects. */
 	stunImmune: boolean;
 	/** Knocked out of the CURRENT combat exchange (hit zero barrier / corrupted, and

@@ -15,8 +15,7 @@ import {
 	resetCombatFlags,
 	resolveEncounterCombat,
 	rollAttack,
-	takeDamage
-} from '../combat';
+	takeDamage, hasInitiativeReroll } from '../combat';
 import { WILDCARD_MAT_IDS } from '../awakenConditions';
 import { enterBenefits } from '../phases';
 import { autoPickCostSlots, matchRewardCost, type CostRequirement } from '../locationInteractions';
@@ -426,18 +425,43 @@ describe('Jungle Girl — "At the Arcane Abyss, gain 1 more battle action." (202
 	});
 });
 
-describe('Fox Wanderer — "When you enter a location where you were not last round, gain 2 Basic Attack Dice."', () => {
-	it('gains 2 basic dice at a new location', () => {
-		const { player } = fire({ 'Fox Wanderer': 1 }, 'onNavigate', {
-			player: { navigationDestination: 'Water Region', previousDestination: 'Fire Region' }
-		});
+describe('Fox Wanderer — "When you enter a location where you were not last round, gain 2 Basic Attack Dice or upgrade one of your weakest attack dice." (2026-12-21)', () => {
+	const move = { navigationDestination: 'Water Region', previousDestination: 'Fire Region' } as const;
+	const dice = (...tiers: ('basic' | 'enchanted' | 'exalted' | 'arcane')[]) => tiers.map((tier, i) => ({ instanceId: `d${i}`, tier }));
+	const card = (p: { pendingDecisions: { kind: string }[] }) => p.pendingDecisions.filter((d) => d.kind === 'foxWanderer');
+	it('no die that can go up: 2 Basic dice at once, no card', () => {
+		const { player } = fire({ 'Fox Wanderer': 1 }, 'onNavigate', { player: { ...move } });
 		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
+		expect(card(player)).toHaveLength(0);
+		const strong = fire({ 'Fox Wanderer': 1 }, 'onNavigate', { player: { ...move, attackDice: dice('exalted', 'arcane') } }).player;
+		expect(strong.attackDice.map((d) => d.tier)).toEqual(['exalted', 'arcane', 'basic', 'basic']);
+	});
+	it('with a die that can go up and room for dice: a card with both; each answer does its half', () => {
+		const start = () => fire({ 'Fox Wanderer': 1 }, 'onNavigate', { player: { ...move, attackDice: dice('basic', 'enchanted') } });
+		const a = start();
+		expect(card(a.player)).toHaveLength(1);
+		expect(a.player.pendingDecisions[0].options.map((o) => o.id)).toEqual(['dice', 'upgrade']);
+		expect(a.player.pendingDecisions[0].expiryOptionId).toBe('dice');
+		expect(a.player.attackDice).toHaveLength(2);
+		const ctx = (s: ReturnType<typeof start>) => buildEffectContext({ state: s.state, seat: 'Red', player: s.player, trigger: 'onNavigate', log: [], traitCount: 1 });
+		DECISION_RESOLVERS.foxWanderer(ctx(a), 'upgrade');
+		expect(a.player.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted']);
+		const b = start();
+		DECISION_RESOLVERS.foxWanderer(ctx(b), 'dice');
+		expect(b.player.attackDice.map((d) => d.tier)).toEqual(['basic', 'enchanted', 'basic', 'basic']);
+	});
+	it('with all 10 attack dice: the upgrade at once, no card', () => {
+		const { player } = fire({ 'Fox Wanderer': 1 }, 'onNavigate', { player: { ...move, attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic') } });
+		expect(card(player)).toHaveLength(0);
+		expect(player.attackDice.filter((d) => d.tier === 'enchanted')).toHaveLength(1);
+		expect(player.attackDice).toHaveLength(10);
 	});
 	it('gains nothing at the same location as last round', () => {
 		const { player } = fire({ 'Fox Wanderer': 1 }, 'onNavigate', {
-			player: { navigationDestination: 'Water Region', previousDestination: 'Water Region' }
+			player: { navigationDestination: 'Water Region', previousDestination: 'Water Region', attackDice: dice('basic') }
 		});
-		expect(player.attackDice).toHaveLength(0);
+		expect(player.attackDice).toHaveLength(1);
+		expect(card(player)).toHaveLength(0);
 	});
 });
 
@@ -463,7 +487,7 @@ describe('Fire Assassin (Fire Assassin) — "Deal 5 more damage. After a combat 
 	// see runtime.test.ts ("Fire Assassin").
 });
 
-describe('Fire Salamander — "In combat, roll again each attack dice that shows 0, once. When you discard me, gain 2 Enchanted Attack Dice." (2026-12-15)', () => {
+describe('Fire Salamander — "In Combat, you may reroll your initiative dice and your attack dice once. When you discard me, gain 2 Enchanted Attack Dice." (2026-12-21)', () => {
 	it('discarded while awake: 2 Enchanted Attack Dice', () => {
 		const player = makePlayer({ spirits: [] });
 		applyTrigger(makeState(player), 'Red', 'onSpiritDiscard', [], { counts: { 'Fire Salamander': 1 } });
@@ -475,14 +499,33 @@ describe('Fire Salamander — "In combat, roll again each attack dice that shows
 		expect(player.attackDice).toHaveLength(0);
 	});
 	it('arms the reroll flag in combat', () => {
-		expect(fire({ 'Fire Salamander': 1 }, 'inCombat').player.rerollZeroDice).toBe(true);
+		expect(fire({ 'Fire Salamander': 1 }, 'inCombat').player.rerollAttackDice).toBe(true);
 	});
-	it('rolls more total damage than the same seed without the reroll (zeros are re-rolled)', () => {
+	it('an awake Fire Salamander gives the initiative reroll, as Mystic (2) does; a face-down one does not', () => {
+		expect(hasInitiativeReroll(makePlayer({ spirits: [spirit(1, { 'Fire Salamander': 1 })] }))).toBe(true);
+		expect(hasInitiativeReroll(makePlayer({ spirits: [spirit(1, { 'Fire Salamander': 1 }, { faceDown: true })] }))).toBe(false);
+		expect(hasInitiativeReroll(makePlayer({ spirits: [spirit(1, { Fighter: 1 })] }))).toBe(false);
+	});
+	it('not just zeros: an Exalted die never shows 0, and its 1s are rolled again', () => {
+		const dice = Array.from({ length: 10 }, (_, i) => ({ instanceId: `d${i}`, tier: 'exalted' as const }));
+		const totals = (reroll: boolean) => {
+			let sum = 0;
+			for (let seed = 1; seed <= 40; seed += 1) {
+				const player = makePlayer({ attackDice: dice, rerollAttackDice: reroll });
+				sum += rollAttack(makeState(player, {}, seed), player);
+			}
+			return sum / 40;
+		};
+		expect(totals(false)).toBeGreaterThan(14);
+		expect(totals(false)).toBeLessThan(16);
+		expect(totals(true)).toBeGreaterThan(16.5); // 10 dice x 1.75
+	});
+	it('rolls more total damage than the same seed without the reroll (Basic dice: the 0s)', () => {
 		const dice = Array.from({ length: 10 }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
 		const totals = (reroll: boolean) => {
 			let sum = 0;
 			for (let seed = 1; seed <= 20; seed += 1) {
-				const player = makePlayer({ attackDice: dice, rerollZeroDice: reroll });
+				const player = makePlayer({ attackDice: dice, rerollAttackDice: reroll });
 				sum += rollAttack(makeState(player, {}, seed), player);
 			}
 			return sum;

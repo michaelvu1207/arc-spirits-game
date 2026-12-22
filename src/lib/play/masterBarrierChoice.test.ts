@@ -62,4 +62,12 @@ describe('Master on Cultivate', () => {
 		applyTrigger(makeState(p), 'Red', 'onCultivate', [], { catalog: frozen });
 		expect([p.barrier, p.maxBarrier, (p.pendingDecisions ?? []).length]).toEqual([3, 5, 0]);
 	});
+	it('takes 1 less damage in a combat (Michael, 2026-12-21); a face-down Old Master does not', () => {
+		const awake = makePlayer({ spirits: [spirit(1, { 'Old Master': 1 })] });
+		applyTrigger(makeState(awake), 'Red', 'inCombat', []);
+		expect(awake.damageReduction).toBe(1);
+		const asleep = makePlayer({ spirits: [spirit(1, { 'Old Master': 1 }, { faceDown: true })] });
+		applyTrigger(makeState(asleep), 'Red', 'inCombat', []);
+		expect(asleep.damageReduction).toBe(0);
+	});
 });

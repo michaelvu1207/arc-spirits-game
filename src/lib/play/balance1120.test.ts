@@ -288,26 +288,18 @@ describe('a card with a restore ability restores Barrier after a fight it surviv
 	});
 });
 
-describe('Hero Nyra: 1 Arcane die for a replaced spirit with a Spirit Augment (Michael, 2026-12-20)', () => {
-	const arcane = (p: { attackDice: { tier: DiceTier }[] }) => p.attackDice.filter((d) => d.tier === 'arcane').length;
-	it('Cultivate offers nothing any more; the replacement event gives the die once a round', () => {
+describe('Hero Nyra: on Rest, 1 Spirit Augment or 3 spirits for 1 Exalted die (Michael, 2026-12-21)', () => {
+	it('Cultivate offers nothing; Rest makes the card', () => {
 		const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
-		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2'), aug(1, 'r3')] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1')] });
 		const state = makeState(p);
-		state.round = 3;
 		applyCultivate(state, 'Red', []);
 		expect(p.pendingDecisions).toHaveLength(0);
-		expect(arcane(p)).toBe(0);
-		const replaced = () => applyTrigger(state, 'Red', 'onSpiritSummonReplacement', [], { summon: { replacedSlotIndex: 2, replacedHadAugment: true } });
-		replaced();
-		replaced();
-		expect(arcane(p)).toBe(1);
-		state.round += 1;
-		replaced();
-		expect(arcane(p)).toBe(2);
+		applyRest(state, 'Red', []);
+		expect(p.pendingDecisions.filter((d) => d.kind === 'nyraRest')).toHaveLength(1);
 	});
 	it('the class text in the game data says it', () => {
-		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you summon a spirit and discard a spirit with a [Spirit Augment] on it, gain 1 Arcane Attack Dice (once a round).');
+		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you [Rest], you may discard 1 [Spirit Augment] or 3 spirits to gain 1 Exalted Attack Dice.');
 	});
 });
 

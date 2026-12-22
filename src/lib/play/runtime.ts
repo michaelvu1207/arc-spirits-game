@@ -1957,7 +1957,6 @@ function reduceCommand(
 			// not a corruption sacrifice) and the new spirit takes its slot.
 			let replaceLog: string[] = [];
 			let replacedName: string | null = null;
-			let replacedHadAugment = false;
 			if (command.replaceSlotIndex !== undefined) {
 				if (firstOpenSpiritSlot(activePlayer.player)) {
 					return failure('slot_open', 'You have an open spirit slot: summon into it instead.');
@@ -1972,10 +1971,6 @@ function reduceCommand(
 					return failure('spirit_missing', 'No spirit exists in that slot.');
 				}
 				replacedName = replaced.name;
-				// Read before the discard: the augments leave with the spirit (Hero Nyra).
-				replacedHadAugment = (activePlayer.player.spiritAugmentAttachments ?? []).some(
-					(attachment) => attachment.spiritSlotIndex === command.replaceSlotIndex
-				);
 				replaceLog = discardBoardSpirit(state, activePlayer.seatColor, replaced, catalog);
 			}
 			const slotIndex =
@@ -2055,13 +2050,6 @@ function reduceCommand(
 				command,
 				counts: spirit.classes
 			});
-			// A summon that took the place of a spirit (Hero Nyra): fires for the whole awakened board.
-			if (command.replaceSlotIndex !== undefined) {
-				applyTrigger(state, activePlayer.seatColor, 'onSpiritSummonReplacement', [], {
-					catalog,
-					summon: { replacedSlotIndex: command.replaceSlotIndex, replacedHadAugment }
-				});
-			}
 
 			// Keep cleanup awaken offers/eligibility consistent if an abyss spirit
 			// auto-awakened mid-summon, and surface that awaken result.
@@ -2930,6 +2918,16 @@ function reduceCommand(
 					catalog
 				});
 				resolver(ctx, command.optionId, command.selectedInstanceIds);
+			}
+			// Spirits an answer pays with (Hero Nyra: 3 spirits) leave through the normal discard:
+			// their augments go with them, their discard effects fire, Hero Ironmane counts them.
+			if (active.player.queuedSpiritDiscards?.length) {
+				const slots = active.player.queuedSpiritDiscards;
+				active.player.queuedSpiritDiscards = [];
+				for (const slot of slots) {
+					const gone = active.player.spirits.find((entry) => entry.slotIndex === slot);
+					if (gone) log.push(...discardBoardSpirit(state, active.seatColor, gone, catalog));
+				}
 			}
 			// Remove the resolved decision regardless of the option taken.
 			active.player.pendingDecisions = active.player.pendingDecisions.filter(

@@ -13,6 +13,9 @@ import type { ClassAbility, ClassDecisions } from './types';
 
 export const MASTER_CULTIVATE_KIND = 'masterCultivate';
 export const MASTER_AMOUNT = 2;
+/** Damage Old Master takes off each hit in a combat (Michael, 2026-12-21: "old master should be able
+ *  to reduce incoming damage by 1"). In addition to the Cultivate ability; a reading. */
+export const MASTER_DAMAGE_REDUCTION = 1;
 const MAX_BARRIER_CAP = 10;
 
 type MasterOption = 'maxBarrier' | 'restore';
@@ -37,6 +40,10 @@ export function masterDefaultOption(
 }
 
 export const ability: ClassAbility[] = [
+	{
+		on: 'inCombat',
+		breakpoints: [{ count: 1, actions: [{ kind: 'reduceIncomingDamage', amount: MASTER_DAMAGE_REDUCTION }] }]
+	},
 	{
 		on: 'onCultivate',
 		run(ctx) {

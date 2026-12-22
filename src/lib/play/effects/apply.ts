@@ -12,7 +12,7 @@ import { applyGuardianCombat } from '../guardians';
 import type { PlayCatalog, PrivatePlayerState, PublicGameState, SeatColor } from '../types';
 import { CLASS_ABILITIES } from './abilities';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from './registry';
-import { buildEffectContext, type EffectCombatInfo, type SpiritSummonPayload, type TradePayload } from './context';
+import { buildEffectContext, type EffectCombatInfo, type TradePayload } from './context';
 import { colocatedPlayers } from './colocated';
 import { runAction } from './actions';
 import { runClassHandler } from './handlers';
@@ -66,7 +66,6 @@ export interface TriggerOptions {
 	newStatus?: number;
 	combat?: EffectCombatInfo;
 	trade?: TradePayload;
-	summon?: SpiritSummonPayload;
 	/**
 	 * Override the class counts the trigger fires against. Default is the player's whole
 	 * awakened tableau. `onSpiritSummon` passes the JUST-SUMMONED spirit's own classes so
@@ -122,8 +121,7 @@ export function applyTrigger(
 			oldStatus: opts.oldStatus,
 			newStatus: opts.newStatus,
 			combat: opts.combat,
-			trade: opts.trade,
-			summon: opts.summon
+			trade: opts.trade
 		});
 
 	for (const cls of candidateClasses) {

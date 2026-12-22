@@ -138,24 +138,31 @@ describe('a summon on a full board replaces a spirit of the player\'s choice', (
 		expect(after.lastAction?.label).toContain(`replacing ${old.name}`);
 	});
 
-	it('Hero Nyra: replacing a spirit that carries a Spirit Augment gives 1 Arcane die, once a round (Michael, 2026-12-20)', () => {
-		const arcaneDice = (p: { attackDice: { tier: string }[] }) => p.attackDice.filter((d) => d.tier === 'arcane').length;
-		const run = (withAugment: boolean, sameRoundAgain = false) => {
-			const state = fullBoardWithAbyssDraw(frozen);
-			const red = state.players.Red!;
-			const nyra = frozen.spirits.find((s) => s.name === 'Hero Nyra')!;
-			red.spirits[0] = { slotIndex: 1, id: nyra.id, name: nyra.name, cost: nyra.cost, classes: nyra.classes, origins: nyra.origins, isFaceDown: false };
-			red.statusLevel = 0;
-			red.attackDice = [];
-			if (withAugment) red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: red.spirits[2].id, spiritSlotIndex: 3, className: 'Beast', classId: 'c-beast' } as never];
-			if (sameRoundAgain) red.nyraReplacementRound = state.round;
-			const result = applyGameCommand(state, botActorFor(state, 'Red'), replace, frozen);
-			if (!result.ok) throw new Error(result.error.message);
-			return arcaneDice(result.state.players.Red!);
-		};
-		expect(run(true)).toBe(1);
-		expect(run(false)).toBe(0);
-		expect(run(true, true)).toBe(0);
+	it('Hero Nyra: answering her Rest card with 3 spirits discards them through the normal discard and gives 1 Exalted die (Michael, 2026-12-21)', () => {
+		const state = fullBoardWithAbyssDraw(frozen);
+		const red = state.players.Red!;
+		const nyra = frozen.spirits.find((s) => s.name === 'Hero Nyra')!;
+		red.spirits[0] = { slotIndex: 1, id: nyra.id, name: nyra.name, cost: nyra.cost, classes: nyra.classes, origins: nyra.origins, isFaceDown: false };
+		red.statusLevel = 0;
+		red.attackDice = [];
+		red.pendingDraw = null;
+		red.handDraws = [];
+		red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: red.spirits[2].id, spiritSlotIndex: 3, className: 'Beast', classId: 'c-beast' } as never];
+		const gone = [red.spirits[2], red.spirits[3], red.spirits[4]];
+		const bagBefore = gone.map((s) => abyssBagCount(state, s.id));
+		red.pendingDecisions = [{ id: 'dec-nyra', source: 'class', kind: 'nyraRest', prompt: 'Hero Nyra', options: [{ id: 'spirits:3,4,5', label: 'three' }, { id: 'no', label: 'No' }] } as never];
+		const result = applyGameCommand(state, botActorFor(state, 'Red'), { type: 'resolveDecision', decisionId: 'dec-nyra', optionId: 'spirits:3,4,5' }, frozen);
+		if (!result.ok) throw new Error(result.error.message);
+		const after = result.state.players.Red!;
+		expect(after.spirits.map((s) => s.slotIndex).sort()).toEqual([1, 2, 6, 7]);
+		expect(after.spiritAugmentAttachments).toEqual([]); // the augment left with its spirit
+		expect(after.attackDice.map((d) => d.tier)).toEqual(['exalted']);
+		expect(after.queuedSpiritDiscards ?? []).toEqual([]);
+		expect(after.pendingDecisions).toEqual([]);
+		// Each discarded card is back in its bag (two of the three may be copies of one spirit).
+		const perId = new Map<string, number>();
+		for (const s of gone) perId.set(s.id, (perId.get(s.id) ?? 0) + 1);
+		gone.forEach((s, i) => expect(abyssBagCount(result.state, s.id)).toBe(bagBefore[i] + perId.get(s.id)!));
 	});
 
 	it('not allowed while a slot is open, nor for an empty slot', () => {

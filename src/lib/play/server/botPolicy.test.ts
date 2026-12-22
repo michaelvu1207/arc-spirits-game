@@ -511,7 +511,9 @@ describe('bot policy — Phase 7 integration sweep (effects + awakening ON)', ()
 		for (const seat of state.activeSeats) {
 			const player = state.players[seat];
 			if (!player) continue;
-			expect(player.victoryPoints).toBeGreaterThanOrEqual(0);
+			// Victory Points may be below 0: a corrupted player loses 1 VP to each attacker, also at 0
+			// (the steal rule of 2026-12-20).
+			expect(Number.isInteger(player.victoryPoints)).toBe(true);
 			expect(player.barrier).toBeGreaterThanOrEqual(0);
 			expect(player.attackDice.length).toBeGreaterThanOrEqual(0);
 		}

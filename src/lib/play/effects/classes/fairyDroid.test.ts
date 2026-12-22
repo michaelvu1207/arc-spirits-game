@@ -6,7 +6,7 @@ import { augmentCapacityForSpirit, ownerAugmentCapacity } from '../../augments';
 import type { PrivatePlayerState } from '../../types';
 
 /**
- * Herder (Young Shepherd) — "Each of your Beast spirits may hold up to 3 [Spirit Augments]."
+ * Herder (Young Shepherd) — "You may place up to 3 [Spirit Augments] on each of your Beast spirits."
  * (Michael, 2026-12-15.) Capacity only (a Beast spirit has Beast on its own card; read by
  * augments.ts `ownerAugmentCapacity`); no triggered ability, so its awakening gives nothing.
  */
@@ -22,7 +22,7 @@ function awaken(player: PrivatePlayerState, slotIndex: number): string[] {
 
 const arcane = (slotIndex: number) => ({ ...spirit(slotIndex, {}), cost: 7 });
 
-describe('Young Shepherd — each of your Beast spirits may hold up to 3 Spirit Augments', () => {
+describe('Young Shepherd — you may place up to 3 Spirit Augments on each of your Beast spirits', () => {
 	it('its awakening gives no runes, even with Beasts on the board', () => {
 		const player = makePlayer({
 			spirits: [spirit(4, { 'Young Shepherd': 1 }), beast(1, 'Water Region'), beast(3, 'Forest Region')]

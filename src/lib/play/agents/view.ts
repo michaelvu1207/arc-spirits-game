@@ -12,7 +12,7 @@ import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
 import { spiritsByOrigin } from '../effects/originRewards';
 import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
-import { attackAverage, attackAverageText, expectedAttack, hasInitiativeReroll } from '../combat';
+import { attackAverage, attackAverageText, expectedAttack, initiativeRerollSource } from '../combat';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
@@ -98,11 +98,12 @@ function ownSection(
 	lines.push(`  ${attackLine(me, catalog)}`);
 	const hits = initiativeHits(me.statusLevel ?? 0);
 	const dice = 1 + Math.max(0, me.extraInitiativeDice ?? 0);
-	// Mystic (2): a die that does not show the status is rolled again, once.
-	const reroll = hasInitiativeReroll(me as never);
+	// Mystic (2) or Fire Salamander: a die that does not show the status is rolled again, once.
+	const rerollSource = initiativeRerollSource(me as never);
+	const reroll = rerollSource !== null;
 	const miss = 1 - hits / INITIATIVE_DIE_SIDES;
 	const chance = Math.round(100 * (reroll ? 1 - miss * miss : 1 - miss));
-	const rerollNote = reroll ? ', with the Mystic (2) reroll' : '';
+	const rerollNote = reroll ? `, with the ${rerollSource} reroll` : '';
 	lines.push(
 		dice > 1
 			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} % each${rerollNote}).`

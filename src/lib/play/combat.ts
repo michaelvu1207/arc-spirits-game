@@ -67,7 +67,7 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.alwaysAttackFirst = false;
 	player.combatInitiativeBonus = 0;
 	player.discardDamageBonus = 0;
-	player.rerollZeroDice = false;
+	player.rerollAttackDice = false;
 	player.combatValueThisFight = undefined;
 	// No class gives initiative: it is the initiative die, rolled at the start of each combat.
 	player.initiative = 0;
@@ -83,9 +83,26 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
  * "at least 1 initiative against a monster"). Every combat, against monsters and players. A die that
  * shows the player's status is never rolled again and a die that does not is always rolled again, once:
  * that is the best use of the reroll in every case, since more initiative never hurts. So it needs no card.
+ * Fire Salamander gives the same reroll (Michael, 2026-12-21: "fire salamander should be able to reroll
+ * your initiative dice and your attack dice"). The two do not add up: the dice are rolled again once.
  */
 export function hasInitiativeReroll(player: PrivatePlayerState): boolean {
-	return (awakenedClassCounts(player)['Mystic'] ?? 0) >= 2;
+	return initiativeRerollSource(player) !== null;
+}
+
+/** The class that gives this player the initiative reroll, for the log and the players' view. */
+export function initiativeRerollSource(player: PrivatePlayerState): 'Mystic (2)' | 'Fire Salamander' | null {
+	const counts = awakenedClassCounts(player);
+	if ((counts['Mystic'] ?? 0) >= 2) return 'Mystic (2)';
+	if ((counts['Fire Salamander'] ?? 0) >= 1) return 'Fire Salamander';
+	return null;
+}
+
+/** What rolling a die of these faces again adds on average when every side below the die's average
+ *  is rolled again once (Fire Salamander's attack reroll, used as well as it can be). */
+export function rerollGain(faces: number[]): number {
+	const mean = faces.reduce((a, b) => a + b, 0) / faces.length;
+	return faces.reduce((sum, face) => sum + (face < mean ? mean - face : 0), 0) / faces.length;
 }
 
 /** Initiative dice this player rolls in a combat: the one every player has, plus the ones gained for good. */
@@ -99,7 +116,8 @@ export function initiativeDiceOf(player: Pick<PrivatePlayerState, 'extraInitiati
  * should gain 1 initiative dice permanently when awakened"). A die has 12 sides; how many of them show
  * a status depends on the status at the start of the combat (`initiativeHits`: Pure 8, Tainted 6,
  * Corrupt 4, Fallen 2: the sides 1 to that number). Each die that shows it is 1 initiative. With
- * Mystic (2) every die that does not show it is rolled again, once ({@link hasInitiativeReroll}).
+ * Mystic (2) or Fire Salamander every die that does not show it is rolled again, once
+ * ({@link hasInitiativeReroll}).
  * The sides rolled stay on the player for the records (a die rolled again: its second side). `who`
  * starts the log line ("You roll" / "Red rolls"); the line of the first die keeps its wording, a
  * further die says "another".
@@ -122,7 +140,7 @@ export function rollInitiativeDice(
 		log.push(line(who, die, roll));
 	}
 	if (hasInitiativeReroll(player) && rolls.some((roll) => roll > needs)) {
-		log.push('Mystic (2): the initiative dice that do not show the status are rolled again, once.');
+		log.push(`${initiativeRerollSource(player)}: the initiative dice that do not show the status are rolled again, once.`);
 		// "You roll" → "You reroll", "Red rolls" → "Red rerolls".
 		const again = who.replace(/ roll(s?)$/, ' reroll$1');
 		for (let die = 0; die < rolls.length; die += 1) {
@@ -361,8 +379,13 @@ export function rollAttack(
 		let total = 0;
 		for (const die of player.attackDice) {
 			let face = rollTier(state, die.tier);
-			// Salamander: "roll again each attack dice that shows 0, once."
-			if (face === 0 && player.rerollZeroDice) face = rollTier(state, die.tier);
+			// Fire Salamander: "you may reroll your attack dice once". The game rolls again each die
+			// that shows less than that die's average (a 0 on every die, also a 1 on an Exalted or an
+			// Arcane die): the best use of the reroll for the damage. The second side stands.
+			if (player.rerollAttackDice) {
+				const faces = DICE_TIER_FACES[die.tier];
+				if (face < faces.reduce((a, b) => a + b, 0) / faces.length) face = rollTier(state, die.tier);
+			}
 			total += face;
 		}
 		return total;
@@ -412,7 +435,7 @@ export interface AttackAverage {
  * increasing class properly shows in the avg damage"). It follows `rollAttack` and the `inCombat`
  * handlers:
  *  - the mean of each attack die;
- *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
+ *  - Fire Salamander: a die that shows less than its average is rolled again once ({@link rerollGain});
  *  - Fire Queen +1 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
@@ -432,11 +455,11 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		const faces = DICE_TIER_FACES[tier];
 		const mean = faces.reduce((a, b) => a + b, 0) / faces.length;
 		dice += mean;
-		reroll += (faces.filter((face) => face === 0).length / faces.length) * mean;
+		reroll += rerollGain(faces);
 	}
 	const arcane = DICE_TIER_FACES.arcane;
 	const arcaneMean = arcane.reduce((a, b) => a + b, 0) / arcane.length;
-	const arcaneReroll = (arcane.filter((face) => face === 0).length / arcane.length) * arcaneMean;
+	const arcaneReroll = rerollGain(arcane);
 
 	const parts: AttackPart[] = [];
 	const add = (source: string, amount: number) => {
