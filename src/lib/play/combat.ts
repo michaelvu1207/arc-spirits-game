@@ -31,7 +31,7 @@ import { placedAugmentTotal } from './augments';
 import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
 import { zarekDamage } from './effects/classes/adaptiveFighter';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
-import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
+import { FIRE_QUEEN_PER_ARCANE, awakenedArcaneCount } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
 import { SOLAR_GUARDIAN_PER_SUN_SPIRIT, sunSpiritCount } from './effects/classes/ancientMagus';
 import {
@@ -413,7 +413,7 @@ export interface AttackAverage {
  * handlers:
  *  - the mean of each attack die;
  *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
- *  - Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
+ *  - Fire Queen +1 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Firetail (another player at the location), Hero Ivern and Shadow Fighter (at least
@@ -443,7 +443,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		if (amount > 0) parts.push({ source, amount });
 	};
 	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
-	if (has('Fire Queen')) add('Fire Queen', TITAN_DAMAGE);
+	// Fire Queen: 1 more damage for every awakened Arcane spirit (herself too), in every combat.
+	if (has('Fire Queen')) add('Fire Queen', awakenedArcaneCount(player) * FIRE_QUEEN_PER_ARCANE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));

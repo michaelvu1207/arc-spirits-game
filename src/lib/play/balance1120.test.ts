@@ -323,6 +323,11 @@ describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20)', (
 		expect(fairies).toHaveLength(3);
 		for (const f of fairies) expect(f.awaken_condition).toEqual({ type: 'rune_cost', rune_ids: [RUNES[f.name]] });
 	});
+	it('no Arcane spirit but the Fairies awakens for fewer than 2 runes (Michael, 2026-12-21: "increase the min rune cost of all arcane spirits to 2", "except for fairies")', () => {
+		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; cost: number; awaken_condition: { type: string; rune_ids?: string[] } | null }[];
+		const cheap = spirits.filter((s) => !(s.name in RUNES) && s.cost >= 7 && s.awaken_condition?.type === 'rune_cost' && (s.awaken_condition.rune_ids ?? []).length < 2);
+		expect(cheap.map((s) => s.name)).toEqual([]);
+	});
 });
 
 describe('Raged Berserker: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {

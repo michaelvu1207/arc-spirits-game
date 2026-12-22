@@ -8,9 +8,12 @@ import { attackAverage, attackAverageTitle, expectedAttack, fightMonster } from 
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import type { DiceTier, MonsterState, PrivatePlayerState } from './types';
 
+const ARCANE_COST: Record<string, number> = { 'Fire Queen': 9, 'Fire Fox': 7, 'Fire Salamander': 7, 'Mountain Goat': 7 };
+
 function setup(classes: Record<string, number>, tiers: DiceTier[], patch: Partial<PrivatePlayerState> = {}) {
 	const player = makePlayer({
-		spirits: Object.entries(classes).map(([cls, n], i) => spirit(i, { [cls]: n })),
+		// Arcane spirits get their Arcane cost: Fire Queen counts the awakened Arcane spirits (7 to 9).
+		spirits: Object.entries(classes).map(([cls, n], i) => ({ ...spirit(i, { [cls]: n }), cost: ARCANE_COST[cls] ?? 2 })),
 		attackDice: tiers.map((tier, i) => ({ instanceId: `d${i}`, tier })),
 		barrier: 10,
 		maxBarrier: 10,
@@ -28,18 +31,18 @@ describe('average attack', () => {
 		expect(attackAverage(player).parts).toEqual([]);
 	});
 
-	it('Titan adds 6 and Beast 1 for each trait (the build in the report: 10 Basic dice)', () => {
+	it('Fire Queen adds 1 for each awakened Arcane spirit (herself and Fire Fox) and Beast 1 for each trait', () => {
 		const { player } = setup({ 'Fire Queen': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic);
 		const average = attackAverage(player);
-		expect(average.total).toBeCloseTo(10 / 3 + 6 + 1);
+		expect(average.total).toBeCloseTo(10 / 3 + 2 + 1);
 		expect(average.parts).toEqual([
-			{ source: 'Fire Queen', amount: 6 },
+			{ source: 'Fire Queen', amount: 2 },
 			{ source: 'Beast', amount: 1 }
 		]);
 		// Firetail needs another player at the location: listed, not in the number.
 		expect(average.situational.map((part) => [part.source, part.amount])).toEqual([['Fire Fox', 4]]);
 		expect(attackAverageTitle(average)).toBe(
-			'Average attack 10.3: dice 3.3, Fire Queen +6, Beast +1. Not included: Fire Fox +4 with another player at your location.'
+			'Average attack 6.3: dice 3.3, Fire Queen +2, Beast +1. Not included: Fire Fox +4 with another player at your location.'
 		);
 	});
 
@@ -103,8 +106,8 @@ describe('average attack', () => {
 	});
 });
 
-describe('the build in the report: Titan against a monster that deals 7', () => {
-	it('takes 1, is not corrupted, and the fight record says so', () => {
+describe('Fire Queen with 2 awakened Arcane spirits against a monster that deals 7', () => {
+	it('takes 5, is not corrupted, and the fight record says so', () => {
 		const { state, player } = setup({ 'Fire Queen': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic, {
 			maxBarrier: 10,
 			barrier: 10,
@@ -115,9 +118,9 @@ describe('the build in the report: Titan against a monster that deals 7', () => 
 			{ id: 'm', name: 'The Bell of the Void', hp: 14, maxHp: 24, damage: 7, difficulty: 3, rewardTrack: [] } as unknown as MonsterState
 		];
 		const result = fightMonster(state, 'Red')!;
-		expect(result.barrierLost).toBe(1);
+		expect(result.barrierLost).toBe(5);
 		expect(result.corrupted).toBe(false);
-		expect(player.barrier).toBe(9);
+		expect(player.barrier).toBe(5);
 		expect(player.statusLevel).toBe(2);
 		// The status name is in the initiative line; that line is not a corruption.
 		expect(result.log.some((line) => /Corrupt is on sides/.test(line))).toBe(true);

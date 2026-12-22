@@ -412,8 +412,8 @@ describe('Jungle Girl — "At the Arcane Abyss, gain 1 more battle action." (202
 		expect(to.extraActions.combat).toBe(1); // not twice
 	});
 	it('defeating a monster gives no extra battle action any more', () => {
-		// Fire Queen: 6 damage with no dice, so a monster with 5 Barrier is defeated.
-		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Jungle Girl': 1 }), spirit(2, { 'Fire Queen': 1 })], monsterHand: [monster(0, 5)] });
+		// Fire Queen: 1 damage with no dice (herself an awakened Arcane spirit), so a monster with 1 Barrier is defeated.
+		const player = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Jungle Girl': 1 }), { ...spirit(2, { 'Fire Queen': 1 }), cost: 9 }], monsterHand: [monster(0, 1)] });
 		const result = fightMonster(makeState(player), 'Red', undefined, 0)!;
 		expect(result.killed).toBe(true);
 		expect(player.extraActions.combat ?? 0).toBe(0);

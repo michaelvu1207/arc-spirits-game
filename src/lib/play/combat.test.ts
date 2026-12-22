@@ -705,12 +705,12 @@ describe('Beast (inCombat)', () => {
 });
 
 describe('Fire Queen (inCombat)', () => {
-	it('deflects 4 damage so a 4-damage hit is fully absorbed', () => {
+	it('with 4 awakened Arcane spirits a 4-damage hit is fully absorbed', () => {
 		const p = makePlayer({
 			barrier: 4,
 			maxBarrier: 4,
 			attackDice: [],
-			spirits: [spirit(1, { 'Fire Queen': 1 })]
+			spirits: [{ ...spirit(1, { 'Fire Queen': 1 }), cost: 9 }, { ...spirit(2, {}), cost: 7 }, { ...spirit(3, {}), cost: 7 }, { ...spirit(4, {}), cost: 7 }]
 		});
 		const monster = makeMonster({ hp: 10, maxHp: 10, damage: 4 });
 		const result = fightMonster(makeState(p, monster, 1), 'Red');
@@ -837,14 +837,14 @@ describe('per-combat flags reset between combats', () => {
 			barrier: 6,
 			maxBarrier: 6,
 			attackDice: [],
-			spirits: [spirit(1, { 'Fire Queen': 1 })]
+			spirits: [{ ...spirit(1, { 'Fire Queen': 1 }), cost: 9 }, { ...spirit(2, {}), cost: 7 }, { ...spirit(3, {}), cost: 7 }, { ...spirit(4, {}), cost: 7 }]
 		});
 		const monster = makeMonster({ hp: 100, maxHp: 100, damage: 4 });
 		const state = makeState(p, monster, 1);
 
 		const first = fightMonster(state, 'Red');
-		expect(first!.barrierLost).toBe(0); // reduced by 6
-		expect(p.damageReduction).toBe(6);
+		expect(first!.barrierLost).toBe(0); // reduced by 4 (4 awakened Arcane spirits)
+		expect(p.damageReduction).toBe(4);
 
 		// Remove Golem; the next combat must NOT carry the stale deflect.
 		p.spirits = [];
