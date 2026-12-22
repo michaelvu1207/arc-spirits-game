@@ -1,8 +1,10 @@
 import type { ClassAbility } from './types';
 
-// Herder — "Each of your Arcane spirits may hold up to 2 Spirit Augments." Capacity only (Arcane =
-// cost 7 or more), read by augments.ts `ownerAugmentCapacity`; Herder has no triggered ability.
-// The old rules ("adjacent Beasts", "unlimited augments on this spirit", "2 augments on awaken",
-// "1 augment on each Beast", runes for Beasts on awaken) are gone.
+// Herder (Young Shepherd) — "You may place up to 3 [Spirit Augments] on each of your Beast spirits."
+// (Worded so on 2026-12-21, Michael: "you may place up to 3 spirit augments (not holding) ... if the
+// shepard is gone, the augments dont disappear". The limit is checked only when an augment is placed.)
+// (Michael, 2026-12-15: "you may put up to three augments on beast spirits"; the spirit was Yak
+// Herder until then, and let each Arcane spirit hold 2.) Capacity only, read by augments.ts
+// `ownerAugmentCapacity`; a Beast spirit is a spirit whose own card has the Beast class.
 
 export const ability: ClassAbility[] = [];

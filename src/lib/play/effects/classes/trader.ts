@@ -8,7 +8,7 @@ import type { ClassAbility, ClassDecisions } from './types';
 // ability such that you can pay 1 rune to gain 2 max barrier" "or 3 basic attack dice". The old
 // text, paying runes as runes of any type, is gone.)
 //  - One card each round, made when the Awakening Phase effects fire (the Benefits step), when
-//    the player holds a rune. A relic is not a rune.
+//    the player holds a rune.
 //  - An unanswered card is dropped at Cleanup: nothing is discarded.
 
 export const TRADER_KIND = 'traderExchange';
@@ -16,9 +16,9 @@ export const TRADER_MAX_BARRIER = 2;
 export const TRADER_BASIC_DICE = 3;
 
 type Slot = PrivatePlayerState['mats'][number];
-/** A held rune (an origin rune or the Any Rune), not a relic and not an augment. */
+/** A held rune (an origin rune or the Any Rune), not an augment. */
 const isRune = (slot: Slot): boolean =>
-	slot.hasRune && !slot.classId && slot.type !== 'relic' && slot.type !== 'augment' && (slot.type === 'rune' || !!slot.originId);
+	slot.hasRune && !slot.classId && slot.type !== 'augment' && (slot.type === 'rune' || !!slot.originId);
 
 export const ability: ClassAbility[] = [
 	{

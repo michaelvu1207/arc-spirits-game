@@ -144,8 +144,8 @@ export function buildImageIndex({ tables, extras, artDir, spiritNamesFile, ttsDi
 		ensurePath('icon_pool', row, 'file_path', file, `icons/${row.id}/local.png`);
 	}
 
-	// mat_items (runes and relics): base runes have their own icons, the rest use icon_pool.
-	const localMat = new Map((extras?.runesAndRelics ?? []).map((row) => [row.id, row]));
+	// mat_items (runes): base runes have their own icons, the rest use icon_pool.
+	const localMat = new Map((extras?.localRunes ?? []).map((row) => [row.id, row]));
 	for (const row of tables.mat_items ?? []) {
 		const local = localMat.get(row.id);
 		const file =

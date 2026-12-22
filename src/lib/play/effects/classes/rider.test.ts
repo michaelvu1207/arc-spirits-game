@@ -5,7 +5,7 @@ import { decisions, RIDER_UPGRADE_DICE, riderDefaultOption, riderUpgradeTargets 
 import { setCorruptionDiscardObligation } from '../../types';
 import type { DiceTier, PrivatePlayerState } from '../../types';
 
-/** Wolf Rider — "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice."
+/** Wolf Rider — "When you Rest, gain 1 [Spirit Augment] or upgrade the weakest 3 attack dice."
  *  (Michael, 2026-12-03.) Until then: "When you navigate to the Mountain Region from a different
  *  location, choose one: restore 3 Barrier, gain 3 Max Barrier, gain 3 Basic Attack Dice, or gain
  *  1 Spirit Augment of your choice." */

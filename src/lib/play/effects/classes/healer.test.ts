@@ -3,8 +3,8 @@ import { ability, decisions } from './healer';
 import { fire, ctxFor, makePlayer } from './testHelpers';
 
 /**
- * Healer — "When you Rest, if at 10 Max Barrier, restore 3 Barrier. When
- * discarded, restore 2 barrier." (No VP.)
+ * Healer — "If you are Good, when you Rest, if you have 10 Max Barrier, you may restore
+ * 3 Barrier." (No VP. Nothing on discard since 2026-12-15.)
  *
  * Encoding: a bespoke `onRest` run handler gated on `maxTokens >= 10`. Only then is
  * an opt-in decision card offered (`healerRestore`). The colocated `healerRestore`
@@ -41,24 +41,19 @@ describe('Hero Mintyheart (onRest → 10-potential gated restore-3 decision)', (
 		expect(player.pendingDecisions).toHaveLength(0);
 	});
 
-	it('exposes an onSpiritDiscard breakpoint plus the bespoke onRest run handler', () => {
-		expect(ability).toHaveLength(2);
-		const discard = ability.find((a) => a.on === 'onSpiritDiscard');
-		const train = ability.find((a) => a.on === 'onRest');
-		expect(discard?.breakpoints?.[0]).toMatchObject({
-			count: 1,
-			actions: [{ kind: 'restoreBarrier', amount: 2 }]
-		});
-		expect(typeof train?.run).toBe('function');
-		expect(train?.breakpoints).toBeUndefined();
+	it('has only the bespoke onRest run handler', () => {
+		expect(ability).toHaveLength(1);
+		expect(ability[0].on).toBe('onRest');
+		expect(typeof ability[0].run).toBe('function');
+		expect(ability[0].breakpoints).toBeUndefined();
 	});
 
-	it('on discard restores 2 barrier (flips 2 broken-barrier tokens back)', () => {
+	it('restores nothing when a spirit is discarded', () => {
 		const { player } = fire({ 'Hero Mintyheart': 1 }, 'onSpiritDiscard', {
 			player: { maxBarrier: 4, barrier: 0, brokenBarrier: 4 }
 		});
-		expect(player.barrier).toBe(2);
-		expect(player.brokenBarrier).toBe(2);
+		expect(player.barrier).toBe(0);
+		expect(player.brokenBarrier).toBe(4);
 	});
 });
 

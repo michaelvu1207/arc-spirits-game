@@ -12,7 +12,7 @@
 	import { showsAugmentPlacement } from '../stage/stagePriority';
 	import { NOX, PETRA } from '$lib/play/guardians';
 	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
-	import { buildLocationInteractions, isMonsterFightRow, type LocationInteraction } from '$lib/play/locationInteractions';
+	import { battleActionsThisRound, buildLocationInteractions, isMonsterFightRow, monsterFightsLeft, plainsFightCredit, type LocationInteraction } from '$lib/play/locationInteractions';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
@@ -74,7 +74,7 @@
 		/** Keep one of the two revealed monster cards; resolves once the room view updates. */
 		onKeepMonsterCard: (index: number, options?: KeepOptions) => void | Promise<unknown>;
 		/** Draw from a monster deck (reveal 2); resolves once the room view updates. */
-		onDrawMonsterCards: (difficulty: 1 | 2 | 3, permanent?: boolean) => void | Promise<unknown>;
+		onDrawMonsterCards: (difficulty: 1 | 2 | 3, permanent?: boolean, costChoices?: number[]) => void | Promise<unknown>;
 		/** Claim monster-kill rewards (Arcane Abyss): picks = track indices. */
 		onClaimReward: (picks: number[], choices: number[]) => void;
 		/** The automatic claim of a no-choice reward failed: the rewards row offers a button. */
@@ -88,7 +88,7 @@
 		/** Awaken a face-down spirit; `discardRefs` names which items pay a discard
 		 *  cost when the owner chose (omitted ⇒ engine auto-picks). */
 		onAwaken: (slotIndex: number, discardRefs?: AwakenDiscardRef[]) => void;
-		/** Discard held runes/relics during Cleanup to get under the carry limit —
+		/** Discard held runes during Cleanup to get under the carry limit —
 		 *  the whole staged batch commits at once (W2c). */
 		onDiscardRunes: (slotIndexes: number[]) => void;
 		/** 'Mountain Goat': swap one attack die with each co-located player. */
@@ -291,9 +291,10 @@
 		if (!myLocationConfig?.combatOnly || room.phase !== 'location') abyssMenuOpen = false;
 	});
 
-	// The Great Plains Monster Fight trade (2026-12-05): its row pays like any trade in the menu,
-	// then the stage asks which held card to fight; the fight itself is startCombat with that
-	// payment, and shows like a fight at the Arcane Abyss.
+	// The Great Plains trade (2026-12-05; draw added 2026-12-15): its row pays like any trade in the
+	// menu, then the stage shows the monster decks and the hand, as at the Arcane Abyss. One payment
+	// (2 basic runes) covers one monster card draw and one monster fight; the runes are paid with the
+	// first of the two (drawMonsterCards or startCombat carries the payment).
 	let plainsFight = $state<{ costChoices: number[] } | null>(null);
 	const fightRowIndexes = $derived(
 		new Set(
@@ -302,12 +303,31 @@
 				.map((row) => row.rowIndex)
 		)
 	);
+	/** What a payment of this round still holds: a draw, a fight. */
+	const plainsCredit = $derived(plainsFightCredit(myPlayer, room.round));
+	const plainsHeld = $derived(plainsCredit.draws > 0 || plainsCredit.fights > 0);
+	/** The Great Plains monster view: the trade was chosen, a payment still holds something, or a drawn card waits. */
+	const plainsOpen = $derived(
+		fightRowIndexes.size > 0 &&
+			room.phase === 'location' &&
+			(!!plainsFight || plainsHeld || !!myPlayer?.pendingMonsterDraw?.cards.length)
+	);
+	const plainsBattle = $derived({
+		left: myPlayer ? Math.max(0, monsterFightsLeft(myPlayer, true, room.round)) : 0,
+		total: myPlayer ? battleActionsThisRound(myPlayer, room.round) : 1,
+		summonUsesOne: false,
+		summonTaken: false
+	});
 	function resolveLocationRow(rowIndex: number, choices: number[], costChoices: number[]) {
 		if (fightRowIndexes.has(rowIndex)) plainsFight = { costChoices };
 		else onResolveInteraction(rowIndex, choices, costChoices);
 	}
+	function drawHere(difficulty: 1 | 2 | 3, permanent?: boolean) {
+		// A payment that still holds its draw covers it; otherwise the runes are paid now.
+		return onDrawMonsterCards(difficulty, permanent, plainsCredit.draws > 0 ? [] : (plainsFight?.costChoices ?? []));
+	}
 	function fightHere(handIndex: number) {
-		const pay = plainsFight?.costChoices ?? [];
+		const pay = plainsCredit.fights > 0 ? [] : (plainsFight?.costChoices ?? []);
 		plainsFight = null;
 		onStartCombat(handIndex, pay);
 	}
@@ -374,7 +394,7 @@
 	const needsCorruptionDiscard = $derived(
 		activeAction !== 'combat' && (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0
 	);
-	// In the Awakening step a pending decision card (a relic tool) comes before the augment
+	// In the Awakening step a pending decision card comes before the augment
 	// placement screen, which used to cover it (play test 2; see stagePriority.ts).
 	// Petra (guardian) keeps unplaced augments as a reserve: the placement screen is offered
 	// once a round, in the Awakening step, and "Keep in reserve" puts it away for that round.
@@ -698,34 +718,46 @@
 									onCancel={() => (showInfiltrator = false)}
 								/>
 							{:else}
-								{#if plainsFight}
-									<!-- Monster Fight: pick the held card to fight here (the runes are paid with it). -->
+								{#if plainsOpen}
+									<!-- The Great Plains trade: draw a monster card and fight one from the hand, as at the
+									     Arcane Abyss (2 basic runes pay for one draw and one fight). -->
 									<div class="plains-fight" data-testid="plains-fight">
-										<span class="plains-fight-title">Monster Fight: choose the card to fight. It uses your battle action.</span>
-										<div class="plains-fight-cards">
-											{#each myPlayer?.monsterHand ?? [] as card, i (i)}
-												{@const defeated = card.hp <= 0}
-												<button
-													type="button"
-													class="plains-fight-card"
-													disabled={busy || defeated}
-													data-testid="plains-fight-{i}"
-													onclick={() => fightHere(i)}
-												>
-													<MonsterCard {card} />
-													<span class="cta">
-														{defeated ? 'Defeated' : `Fight ${card.name}`}
-													</span>
-												</button>
-											{/each}
-										</div>
-										<button
-											type="button"
-											class="game-btn ghost ghost-btn"
-											disabled={busy}
-											data-testid="plains-fight-back"
-											onclick={() => (plainsFight = null)}>Back</button
-										>
+										<span class="plains-fight-title">
+											{plainsHeld
+												? `Paid this round: ${plainsCredit.draws > 0 ? 'a monster card draw' : ''}${plainsCredit.draws > 0 && plainsCredit.fights > 0 ? ' and ' : ''}${plainsCredit.fights > 0 ? 'a monster fight' : ''} left.`
+												: 'Pay 2 basic runes: draw a monster card and fight one from your hand. The runes are paid with the first of the two.'}
+										</span>
+										<AbyssStage
+											hand={myPlayer?.monsterHand ?? []}
+											pending={myPlayer?.pendingMonsterDraw}
+											decks={room.monsterDecks ?? []}
+											permanent={room.permanentMonster ?? null}
+											permanentHeldBy={room.permanentMonsterHeldBy
+												? (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).includes(mySeat as never)
+													? 'your'
+													: (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).map((seat) => room.seats[seat]?.displayName ?? seat).join(' and ')
+												: null}
+											drawUsed={plainsCredit.draws <= 0 && plainsCredit.fights > 0}
+											battle={plainsBattle}
+											draw={{ reveals: 1, canReturn: true, total: 1, left: plainsCredit.draws > 0 || !plainsHeld ? 1 : 0, waitsOn: null }}
+											initiative={myInitiative}
+											barrier={myPlayer?.barrier ?? 0}
+											actions={[]}
+											{busy}
+											onDraw={drawHere}
+											onKeep={onKeepMonsterCard}
+											onFight={fightHere}
+											onViewChange={(view) => (abyssView = view)}
+										/>
+										{#if !plainsHeld && !myPlayer?.pendingMonsterDraw?.cards.length}
+											<button
+												type="button"
+												class="game-btn ghost ghost-btn"
+												disabled={busy}
+												data-testid="plains-fight-back"
+												onclick={() => (plainsFight = null)}>Back</button
+											>
+										{/if}
 									</div>
 								{:else}
 								{#if canInfiltrate}

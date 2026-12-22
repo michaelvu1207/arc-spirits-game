@@ -31,21 +31,21 @@ import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCor
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
-import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance, isMonsterFightRow, monsterFightTradeAt } from './locationInteractions';
+import { buildLocationInteractions, matchRewardCost, originRuneOptions, type ResolvedRune, type GainEffect, ABYSS_SUMMON_USED, monsterFightsLeft, plainsFightCredit, isAbyssSummonRow, monsterDrawsLeft, monsterDrawsAllowed, countMonsterDraw, locationRowAllowance, isMonsterFightRow, monsterFightTradeAt } from './locationInteractions';
 import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monsterRewards';
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
-import { RELIC_TOOLS, grantRelicTool, keepUnansweredRelicTools } from './effects/relicTools';
+import { noteSpiritDiscarded } from './effects/classes/ironmane';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
 import { locationLabel } from './locations';
 import { applyCorruptionEffects } from './effects/corruption';
 import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress } from './effects/awakenHandlers';
-import { STATUS_LADDER, isEvilAlignment, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
+import { STATUS_LADDER, isEvilAlignment, isEncounterAttacker, isEncounterDefender, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
 
 const DICE_GRID_START_X = -0.5;
 const DICE_GRID_START_Z = 0;
@@ -229,7 +229,6 @@ function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePl
 		stunned: false,
 		encounterVote: null,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		// P4 per-combat flags (reset at the start of each combat).
 		combatDamageMultiplier: 1,
@@ -240,7 +239,6 @@ function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePl
 		// P5 per-turn / per-round flags (reset at navigation start each round).
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -562,24 +560,18 @@ function advanceDrawQueue(state: PublicGameState, player: PrivatePlayerState) {
 
 /** Add a reward-gained rune to the player's rune slots, carrying its identity. Exported for tests. */
 export function addGainedRune(player: PrivatePlayerState, rune: ResolvedRune, log?: string[]) {
-	// A gained Firecracker / Flower / Diamond / Cleansing Teapot is a relic TOOL (November 2026
-	// relics.json: "You may <effect>, then discard this."; no VP since 2026-11-13), not a base rune.
-	if (RELIC_TOOLS[rune.runeId]) {
-		grantRelicTool(player, rune.runeId, []);
-		return;
-	}
 	// "Any Spirit Augment" (ANY_AUGMENT_RUNE): a generic augment; its owner picks the type at placement.
 	if (rune.runeId === GENERIC_AUGMENT_RUNE_ID) {
 		gainSpiritAugments(player, [{ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' }], log);
 		return;
 	}
-	// Other relic ids (the "Any relic" wildcard) still resolve to a base rune.
+	// An id of one of the removed relics resolves to a base rune (old data only).
 	const runeId = RELIC_TO_RUNE[rune.runeId];
 	const base = runeId ? BASE_RUNES[runeId] : undefined;
 	if (base) rune = { runeId, name: base.name, originId: base.originId, classId: null, special: false, type: 'rune' };
 	// Spirit augments (class-linked runes) never occupy rune slots — they wait in the
-	// to-place pouch until the owner attaches one to a hex spirit. Relics (special
-	// runes with no class) and origin runes still take a rune slot as before.
+	// to-place pouch until the owner attaches one to a hex spirit. Origin runes take a
+	// rune slot.
 	if (rune.type === 'augment' && rune.classId) {
 		gainSpiritAugments(player, [{ runeId: rune.runeId, name: rune.name, classId: rune.classId }], log);
 		return;
@@ -596,7 +588,7 @@ export function addGainedRune(player: PrivatePlayerState, rune: ResolvedRune, lo
 	});
 }
 
-/** Runes/relics the player is currently carrying (occupied slots). */
+/** Runes the player is currently carrying (occupied slots). */
 function heldRuneCount(player: PrivatePlayerState): number {
 	return player.mats.filter((slot) => slot.hasRune).length;
 }
@@ -812,7 +804,7 @@ function drainPendingBeforeAdvance(state: PublicGameState, catalog: PlayCatalog)
 		return;
 	}
 	// In the Benefits phase, auto-claim any unclaimed Awakening-Phase rewards with default
-	// picks (all-Enchanted Tainted split, first relic) so an idle/disconnected player still
+	// picks (all-Enchanted Tainted split, first rune) so an idle/disconnected player still
 	// receives their grants instead of forfeiting them — and the claim gate can never deadlock.
 	if (state.phase === 'benefits') {
 		for (const seat of state.activeSeats) {
@@ -938,7 +930,7 @@ function locationDeadlineBlockingSeats(state: PublicGameState): SeatColor[] {
  *   - Benefits / Awakening / Cleanup → {@link seatHasResolutionWork}, the exact engine-side
  *     definition of "this seat has real resolution work" (phases.ts) that already gates
  *     auto-ready — so extending mirrors each phase's own commit/holdout guards: an unclaimed
- *     Benefits reward (auto-defaulted split + relic picks), an un-flipped Awakening spirit /
+ *     Benefits reward (auto-defaulted split + rune picks), an un-flipped Awakening spirit /
  *     decision / augment, or a Cleanup rune overflow / payable corruption sacrifice.
  * Empty in navigation/encounter (no silent-pick obligation — a missed nav lock just gets a
  * random destination, encounter is pass/initiate). Pure — the caller decides who is present.
@@ -1041,6 +1033,8 @@ function discardBoardSpirit(
 			counts: spirit.classes ?? {}
 		});
 	}
+	// Hero Ironmane counts every spirit discarded outside corruption.
+	noteSpiritDiscarded(player, discardLog);
 
 	// Return the card to the bag it came from (face-down ⇒ Arcane Abyss,
 	// otherwise by cost) and reshuffle so it isn't predictably drawn next.
@@ -1055,6 +1049,33 @@ function discardBoardSpirit(
 	runtimeBag.count = runtimeBag.contents.length;
 	state.bags.history = buildHistoryBags(state.bags);
 	return discardLog;
+}
+
+/**
+ * Pay the Great Plains Monster Fight trade once (2 basic runes): the payment gives 1 monster draw
+ * from any deck and 1 monster fight this round (Michael, 2026-12-15: "a two-rune cost to draw a
+ * monster card and do a monster fight"). Returns null when the player cannot pay.
+ */
+function payPlainsFight(
+	state: PublicGameState,
+	player: PrivatePlayerState,
+	trade: { cost: Parameters<typeof matchRewardCost>[0]; rowIndex: number },
+	costChoices: number[] | undefined
+): { runes: number; paid: string[] } | 'petra' | null {
+	if (petraRearranging(state, player)) return 'petra';
+	const matched = matchRewardCost(trade.cost, player.mats, costChoices, { runesWild: runesAreWild(player) });
+	if (!matched.ok) return null;
+	const paid: string[] = [];
+	for (const arrayIndex of matched.consumedArrayIndexes) {
+		const slot = player.mats[arrayIndex];
+		if (!slot) continue;
+		slot.hasRune = false;
+		paid.push(slot.name ?? 'rune');
+	}
+	const credit = plainsFightCredit(player, state.round);
+	player.plainsFight = { round: state.round, draws: credit.draws + 1, fights: credit.fights + 1 };
+	player.actionsUsedThisRound.push(`row:${trade.rowIndex}`);
+	return { runes: paid.length, paid };
 }
 
 /** Prince: "After a combat in which you defeat an enemy, discard this spirit." */
@@ -1131,7 +1152,6 @@ function ensurePlayerCollections(player: PrivatePlayerState) {
 	player.stunned ??= false;
 	player.encounterVote ??= null;
 	player.spiritAugments ??= 0;
-	player.relics ??= 0;
 	// Back-compat: `blood`→`brokenBarrier` and `maxTokens`→`maxBarrier` renamed these JSON
 	// keys. Copy the legacy keys forward so in-flight saved games still load.
 	{
@@ -1154,7 +1174,6 @@ function ensurePlayerCollections(player: PrivatePlayerState) {
 	// P5 per-turn / per-round flags.
 	player.doubleRunes ??= false;
 	player.redrawAvailable ??= false;
-	player.freeNextRelicTrade ??= false;
 	player.becameTaintedThisRound ??= false;
 	player.becameCorruptThisRound ??= false;
 	player.becameFallenThisRound ??= false;
@@ -1296,14 +1315,15 @@ export function monsterCardFromCatalog(
 		livesTotal: 1,
 		ladderIndex: monster.order,
 		ladderMax: 0,
-		// A monster's initiative is not on the card: every monster has 1 (combat.ts MONSTER_INITIATIVE).
+		// A monster's initiative is not on the card: it rolls its die in each fight (combat.ts rollMonsterInitiative).
 		...(monster.permanent ? { permanent: true } : {}),
 		// The ability of a Difficulty 3 card that is not the permanent monster: Barrier restored after a fight it survives.
 		...(!monster.permanent && difficulty3Restore(difficulty) > 0 ? { restoreAfterCombat: difficulty3Restore(difficulty) } : {}),
 		// A Difficulty 3 card takes 2 less damage from a Corrupt player, 5 less from a Fallen player (rules.ts difficulty3DamageReduction); not the permanent monster.
 		...(!monster.permanent && difficulty === 3 ? { statusDamageReduction: true as const } : {}),
 		// A Difficulty 2 card is stronger against a player who has defeated 2 Difficulty 2 cards (rules.ts difficulty2Enraged).
-		...(!monster.permanent && difficulty === 2 ? { enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS } : {})
+		// Difficulty 1 deck cards have it too and count Difficulty 1 defeats (12 December 2026).
+		...(!monster.permanent && (difficulty === 1 || difficulty === 2) ? { enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS } : {})
 	};
 }
 
@@ -2648,13 +2668,13 @@ function reduceCommand(
 				return failure('reward_pending', 'Claim your monster rewards before ending your turn.');
 			}
 			// onLocationInteraction fires once per player as they finish their location
-			// interactions (Mage's rune/relic-trade prompt → manual, since the
+			// interactions (Mage's rune-trade prompt → manual, since the
 			// engine has no first-class trade command to hook each individual trade).
 			if (!active.player.phaseReady) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog });
 			}
-			// The Moon spirits' awaken: the Arcane Abyss without fighting the monster.
-			recordAbyssVisitAwakenProgress(active.player);
+			// The Moon spirits' awaken: the Arcane Abyss with no location interaction there.
+			recordAbyssVisitAwakenProgress(active.player, state.round);
 			active.player.phaseReady = true;
 			tryAdvanceFromLocation(state, catalog);
 			return success(state);
@@ -2688,12 +2708,6 @@ function reduceCommand(
 			// — so there is no hard gate here. Augment placement / ability decisions are
 			// surfaced in-stage but never block (consistent with prior behavior); the Cleanup
 			// step still gates rune overflow + corruption.
-			// An unanswered relic card resolves as "keep" (the relic stays; it is offered again
-			// next round), so it is never carried open across Cleanup. "Done" is not blocked.
-			const keptLog: string[] = [];
-			if (keepUnansweredRelicTools(active.player, keptLog) > 0) {
-				active.player.lastAction = { key: 'awaken', label: 'Relic kept', log: keptLog };
-			}
 			active.player.phaseReady = true;
 			tryAdvanceFromAwakening(state, catalog);
 			return success(state);
@@ -2764,7 +2778,7 @@ function reduceCommand(
 			const slot = active.player.mats.find((r) => r.slotIndex === command.slotIndex && r.hasRune);
 			if (!slot) return failure('rune_missing', 'No rune in that slot to discard.');
 			slot.hasRune = false;
-			// A discarded rune/relic may have been a Faerie's only awaken candidate —
+			// A discarded rune may have been a Faerie's only awaken candidate —
 			// rebuild offers so a now-unpayable spirit drops its Cleanup card.
 			recomputeAwakenEligibility(state, catalog);
 			return success(state);
@@ -2905,6 +2919,16 @@ function reduceCommand(
 				});
 				resolver(ctx, command.optionId, command.selectedInstanceIds);
 			}
+			// Spirits an answer pays with (Hero Nyra: 3 spirits) leave through the normal discard:
+			// their augments go with them, their discard effects fire, Hero Ironmane counts them.
+			if (active.player.queuedSpiritDiscards?.length) {
+				const slots = active.player.queuedSpiritDiscards;
+				active.player.queuedSpiritDiscards = [];
+				for (const slot of slots) {
+					const gone = active.player.spirits.find((entry) => entry.slotIndex === slot);
+					if (gone) log.push(...discardBoardSpirit(state, active.seatColor, gone, catalog));
+				}
+			}
 			// Remove the resolved decision regardless of the option taken.
 			active.player.pendingDecisions = active.player.pendingDecisions.filter(
 				(entry) => entry.id !== command.decisionId
@@ -2955,7 +2979,7 @@ function reduceCommand(
 				// only in that it records the prompt — the flip is blocked.
 				//
 				// A SCRIPTED text condition that simply isn't satisfiable right now
-				// (wrong location, too few relics, event not fired) is a hard block, like
+				// (wrong location, too few runes, event not fired) is a hard block, like
 				// an unpayable rune cost — no manual prompt, since it WILL be auto-payable
 				// once the player meets the condition.
 				if (check.kind === 'text' && check.scripted !== true && check.text) {
@@ -3015,7 +3039,7 @@ function reduceCommand(
 			// onAwaken class effects resolve now that the spirit's classes are active.
 			applyTrigger(state, active.seatColor, 'awakening', log, { catalog, command });
 			// Rebuild eligibility + offers: the flipped spirit drops off and any cost
-			// just paid (discarded runes/relics/traits) reshapes the remaining offers.
+			// just paid (discarded runes/traits) reshapes the remaining offers.
 			recomputeAwakenEligibility(state, catalog);
 			active.player.lastAction = { key: 'awaken', label: `Awaken ${spirit.name}`, log };
 			return success(state);
@@ -3158,12 +3182,6 @@ function reduceCommand(
 				case 'rune': {
 					const r = catalog.mats.find((x) => x.id === grant.runeId);
 					if (!r) return failure('rune_missing', 'That rune is not in the catalog.');
-					// A named relic (Firecracker / Flower / Diamond / Cleansing Teapot) is a relic tool;
-					// without the flag, upgradeRelicRuneSlots would turn it into a base rune.
-					if (RELIC_TOOLS[r.id]) {
-						grantRelicTool(player, r.id, log);
-						break;
-					}
 					const slot = (player.mats.at(-1)?.slotIndex ?? 0) + 1;
 					player.mats.push({
 						slotIndex: slot,
@@ -3258,7 +3276,6 @@ function reduceCommand(
 
 			const log: string[] = [];
 			let tradedRunes = 0;
-			let tradedRelics = 0;
 
 			// Pay the cost first for every trade row. Class abilities may change what is
 			// gained, but they do not waive the database-authored cost.
@@ -3275,8 +3292,7 @@ function reduceCommand(
 					if (slot) {
 						slot.hasRune = false;
 						paid.push(slot.name ?? 'rune');
-						if (slot.type === 'relic') tradedRelics += 1;
-						else tradedRunes += 1;
+						tradedRunes += 1;
 					}
 				}
 				if (paid.length) log.push(`Paid ${paid.join(', ')}.`);
@@ -3393,11 +3409,11 @@ function reduceCommand(
 			}
 
 			// A trade just happened — fire the location-interaction hook carrying what
-			// was given up (Mage: +1 Enchanted per rune traded, +1 Exalted per relic).
-			if (tradedRunes > 0 || tradedRelics > 0) {
+			// was given up (Mage: +1 Enchanted per rune traded).
+			if (tradedRunes > 0) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', log, {
 					catalog,
-					trade: { runes: tradedRunes, relics: tradedRelics }
+					trade: { runes: tradedRunes }
 				});
 			}
 
@@ -3414,8 +3430,37 @@ function reduceCommand(
 		case 'drawMonsterCards': {
 			if (state.status !== 'active' || state.phase !== 'location') return failure('wrong_phase', 'Monster cards can only be drawn at the Abyss.');
 			const active = activePlayerForActor(state, actor);
-			if (!active || active.player.navigationDestination !== 'Arcane Abyss') return failure('not_in_abyss', 'You must be at the Arcane Abyss to draw monster cards.');
+			// At the Great Plains the Monster Fight trade (2 basic runes) gives a draw from any deck and a fight.
+			const plainsTrade =
+				!active || active.player.navigationDestination === 'Arcane Abyss'
+					? null
+					: monsterFightTradeAt(catalog.locations, active.player.navigationDestination);
+			if (!active || (active.player.navigationDestination !== 'Arcane Abyss' && !plainsTrade)) return failure('not_in_abyss', 'You must be at the Arcane Abyss to draw monster cards (or pay at the Great Plains).');
 			if (active.player.pendingMonsterDraw?.cards.length) return failure('monster_draw_pending', 'Keep one of the revealed monster cards first.');
+			if (plainsTrade) {
+				if (active.player.phaseReady || active.player.pendingPowerDrafts?.length) return failure('power_pending', 'Finish your Power choice first.');
+				if (active.player.pendingDraw || active.player.handDraws.length > 0) return failure('draw_pending', 'Resolve your drawn spirits first.');
+				// Any monster may be taken here: a card of a deck, or the permanent monster (Michael, 2026-12-15).
+				const plainsPermanent = command.permanent ? permanentMonsterOf(catalog) : null;
+				if (command.permanent) {
+					if (!plainsPermanent) return failure('no_permanent_monster', 'This game has no permanent monster.');
+					if (permanentMonsterHolder(state)) return failure('permanent_monster_taken', `${plainsPermanent.name} is in a hand. It comes back when its holder defeats it.`);
+					if ((active.player.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT) return failure('monster_hand_full', `Your hand is full (${active.player.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT}). Defeat your monster card first.`);
+				} else if (!state.bags.monsters.contents.some((entry) => entry.difficulty === command.difficulty)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
+				if (plainsFightCredit(active.player, state.round).draws <= 0) {
+					const payment = payPlainsFight(state, active.player, plainsTrade, command.costChoices);
+					if (!payment) return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${plainsTrade.cost.length} basic runes).`);
+					if (payment === 'petra') return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
+					applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog, trade: { runes: payment.runes } });
+				}
+				if (plainsPermanent) {
+					active.player.monsterHand ??= [];
+					active.player.monsterHand.push(monsterCardFromCatalog(plainsPermanent, catalog));
+					state.permanentMonster ??= monsterCardFromCatalog(plainsPermanent, catalog);
+				} else if (!drawMonsterCardsForPlayer(state, active.player, command.difficulty, catalog)) return failure('monster_deck_empty', `The Difficulty ${command.difficulty} deck is empty.`);
+				active.player.plainsFight!.draws -= 1;
+				return success(state);
+			}
 			// A full hand may still draw from a deck (the card can replace a held one).
 			const swapDraw = !command.permanent;
 			if ((active.player.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT && !swapDraw) return failure('monster_hand_full', `Your hand is full (${active.player.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT}). Defeat your monster card first.`);
@@ -3451,7 +3496,7 @@ function reduceCommand(
 			const active = activePlayerForActor(state, actor);
 			const pending = active?.player.pendingMonsterDraw;
 			if (!active || state.phase !== 'location' || !pending?.cards.length) return failure('monster_draw_missing', 'Draw monster cards first.');
-			if (active.player.navigationDestination !== 'Arcane Abyss') return failure('not_in_abyss', 'Keep monster cards at the Abyss.');
+			if (active.player.navigationDestination !== 'Arcane Abyss' && !monsterFightTradeAt(catalog.locations, active.player.navigationDestination)) return failure('not_in_abyss', 'Keep monster cards at the Abyss.');
 			if (!Number.isInteger(command.index) || command.index < 0 || command.index >= pending.cards.length) return failure('monster_card_invalid', 'Choose one of the revealed monster cards.');
 			active.player.monsterHand ??= [];
 			const revealed = pending.cards[command.index];
@@ -3509,34 +3554,26 @@ function reduceCommand(
 						: 'You have no monster-combat actions left this round.'
 				);
 			}
-			// The Monster Fight trade: pay its cost first (the trade's own payment rule).
+			// The Monster Fight trade: a payment of this round that still holds a fight covers it;
+			// otherwise pay its cost first (that payment also gives a monster draw).
 			let tradedRunes = 0;
-			let tradedRelics = 0;
-			const paid: string[] = [];
+			let paid: string[] = [];
 			if (fightTrade && petraRearranging(state, active.player)) return failure('petra_rearranging', `Petra: you took augments off at the ${PETRA_PLACE_NAME} this round, so you do no location action here.`);
-			if (fightTrade) {
-				const matched = matchRewardCost(fightTrade.cost, active.player.mats, command.costChoices, {
-					runesWild: runesAreWild(active.player)
-				});
-				if (!matched.ok) return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${fightTrade.cost.length} basic runes).`);
-				for (const arrayIndex of matched.consumedArrayIndexes) {
-					const slot = active.player.mats[arrayIndex];
-					if (!slot) continue;
-					slot.hasRune = false;
-					paid.push(slot.name ?? 'rune');
-					if (slot.type === 'relic') tradedRelics += 1;
-					else tradedRunes += 1;
-				}
+			if (fightTrade && plainsFightCredit(active.player, state.round).fights <= 0) {
+				const payment = payPlainsFight(state, active.player, fightTrade, command.costChoices);
+				if (!payment || payment === 'petra') return failure('cannot_afford', `You cannot pay the cost of the Monster Fight (${fightTrade.cost.length} basic runes).`);
+				tradedRunes = payment.runes;
+				paid = payment.paid;
 			}
+			if (fightTrade) active.player.plainsFight!.fights -= 1;
 			const result = fightMonster(state, active.seatColor, catalog, command.handIndex);
 			if (!result) return failure('combat_failed', 'Combat could not be resolved.');
-			if (fightTrade) {
+			if (fightTrade && tradedRunes > 0) {
 				result.log.unshift(`${locationLabel(active.player.navigationDestination ?? '')} Monster Fight: paid ${paid.join(', ')}.`);
-				active.player.actionsUsedThisRound.push(`row:${fightTrade.rowIndex}`);
 				// A trade happened: the location-interaction hook carries what was given up.
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', result.log, {
 					catalog,
-					trade: { runes: tradedRunes, relics: tradedRelics }
+					trade: { runes: tradedRunes }
 				});
 			}
 			// Prince (Fire Assassin): discarded after a combat in which its owner defeats the enemy.
@@ -3553,6 +3590,7 @@ function reduceCommand(
 					{
 						seat: active.seatColor,
 						initiative: result.initiative,
+						opponentInitiative: result.monsterInitiative,
 						...(result.attackedFirst ? { attackedFirst: true } : {}),
 						rolled: true,
 						damageDealt: result.playerDamage,
@@ -3635,7 +3673,7 @@ function reduceCommand(
 			// An Evil aggressor passing is a DECLINE vote — the group attack needs every
 			// co-located Evil player to agree, so one decline cancels it for that location.
 			if (
-				(isEvilAlignment(active.player.statusLevel) &&
+				(isEncounterAttacker(state, active.seatColor) &&
 					encounterGoodTargets(state, active.seatColor, catalog).length > 0) ||
 				taronDuelTarget(state, active.seatColor)
 			) {
@@ -3654,11 +3692,16 @@ function reduceCommand(
 			if (!active) return failure('seat_required', 'Only seated players can initiate combat.');
 			// Taron (guardian) may start a combat with the single Evil player he is alone with.
 			const duel = taronDuelTarget(state, active.seatColor);
-			if (!isEvilAlignment(active.player.statusLevel) && !duel) {
-				return failure('not_evil', 'Only Evil-aligned players may initiate combat.');
+			if (!isEncounterAttacker(state, active.seatColor) && !duel) {
+				return failure(
+					'not_evil',
+					isEvilAlignment(active.player.statusLevel)
+						? 'While every player is Evil, only Fallen players may initiate combat.'
+						: 'Only Evil-aligned players may initiate combat.'
+				);
 			}
 			if (encounterGoodTargets(state, active.seatColor, catalog).length === 0 && !duel) {
-				return failure('no_targets', 'There are no Good players at your location to attack.');
+				return failure('no_targets', 'There are no players at your location that you may attack.');
 			}
 			// Cast this aggressor's ATTACK vote. The group strike fires only once EVERY
 			// co-located Evil player has voted to attack (unanimous); a single decline
@@ -3691,7 +3734,7 @@ export function encounterGoodTargets(
 		(s) =>
 			s !== seat &&
 			state.players[s]?.navigationDestination === dest &&
-			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterDefender(state, s)
 	);
 }
 
@@ -3707,20 +3750,20 @@ export function encounterEvilAggressorsAt(
 	const hasGood = state.activeSeats.some(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
-			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterDefender(state, s)
 	);
 	if (!hasGood) return [];
 	return state.activeSeats.filter(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
-			isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterAttacker(state, s)
 	);
 }
 
 /**
  * Resolve the group Encounter at `dest` once every Evil aggressor there has voted.
- * Unanimous `'attack'` → run the group combat (each Evil attacker scores 2 VP plus 1 more per Good player
- * corrupted — see pvpVpForAttack — plus awaken progress; Good players get and lose nothing); any `'decline'`
+ * Unanimous `'attack'` → run the group combat (each Evil attacker scores 2 VP and steals 1 VP from each Good
+ * player corrupted — see pvpVpForAttack — plus awaken progress); any `'decline'`
  * → no combat. Idempotent: a PvP combat already recorded for these seats this round
  * short-circuits, so it never resolves twice.
  */
@@ -3751,7 +3794,7 @@ function resolveEncounterLocationIfReady(
 	const goodSeats = state.activeSeats.filter(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
-			!isEvilAlignment(state.players[s]?.statusLevel ?? 0)
+			isEncounterDefender(state, s)
 	);
 	// Two Evil players (Taron and the one he attacks): Taron is the attacking side.
 	const taronTarget = taron ? taronDuelTarget(state, taron) : null;
@@ -3778,18 +3821,29 @@ function resolveEncounterLocationIfReady(
 	for (const s of evilAttack ? evilSeats : []) {
 		const p = state.players[s];
 		if (!p) continue;
-		// Nox ignores the VP an Evil status gives for an attack: 1 VP for the attack and 4 VP for each player corrupted instead.
+		// Nox ignores the VP an Evil status gives for an attack: 1 VP for the attack and 1 VP stolen from each player corrupted instead.
 		if (isGuardian(p, NOX)) {
 			p.victoryPoints += NOX_ATTACK_VP + NOX_CORRUPT_VP * corruptedGood;
 			combat.log.push(`Nox (${s}): ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP * corruptedGood} VP for ${corruptedGood} player${corruptedGood === 1 ? '' : 's'} corrupted (in place of the usual VP for an attack).`);
 		} else p.victoryPoints += pvpVpForAttack(corruptedGood);
 	}
-	// Each Evil attacker gains 1 more VP per corrupted Good player (5 December 2026: "remove points
-	// stolen, just gain 1 more instead"); the corrupted player loses nothing.
-	if (corruptedGood > 0 && evilAttack)
-		combat.log.push(
-			`${corruptedGood} Good player${corruptedGood === 1 ? '' : 's'} corrupted: each attacker gains ${pvpVpPerCorrupted(catalog) * corruptedGood} more VP.`
-		);
+	// The VP for a corrupted player is STOLEN from that player (Michael, 20 December 2026: "the point gained by
+	// corrupting the player should be stealing one from that player instead of gaining 1"): each corrupted
+	// defender loses it to every Evil attacker. Not stopped at 0 VP (VP may be negative).
+	if (corruptedGood > 0 && evilAttack) {
+		let stolenEach = 0;
+		for (const s of evilSeats) {
+			const p = state.players[s];
+			if (p) stolenEach += isGuardian(p, NOX) ? NOX_CORRUPT_VP : pvpVpPerCorrupted(catalog);
+		}
+		for (const side of combat.sides) {
+			if (side.side !== 'good' || !side.corrupted) continue;
+			const victim = state.players[side.seat];
+			if (!victim) continue;
+			victim.victoryPoints -= stolenEach;
+			combat.log.push(`${side.seat} was corrupted: ${stolenEach} VP stolen by the attacking side.`);
+		}
+	}
 	for (const side of combat.sides) {
 		if (!side.corrupted) continue;
 		const p = state.players[side.seat];

@@ -10,9 +10,7 @@ import {
 } from './runtime';
 import { ARCANE_ABYSS_BAG, SPIRIT_WORLD_BAG } from './bags';
 import { deckCopiesForCost } from './bags';
-import { upgradeRelicRuneSlots } from './baseRunes';
 import { enterBenefits, enterCleanup, enterLocation } from './phases';
-import { offerHeldRelicTools } from './effects/relicTools';
 import { applyTrigger } from './effects/apply';
 import { GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import type { GameActor, NavigationDestination, PlayCatalog, PublicGameState } from './types';
@@ -61,12 +59,6 @@ const CATALOG: PlayCatalog = {
 			id: 'augment-fighter',
 			name: 'Fighter Augment',
 			kind: 'augment',
-			originId: null
-		},
-		{
-			id: 'relic-sun',
-			name: 'Sun Relic',
-			kind: 'relic',
 			originId: null
 		}
 	],
@@ -383,8 +375,8 @@ describe('play runtime', () => {
 		expect(bluePlayer).toBeDefined();
 		if (!redPlayer || !bluePlayer) return;
 		expect(redPlayer.selectedGuardian).toBe('Myrtle');
-		// Myrtle starts with 7 Barrier of 7; every other guardian with 4 of 4.
-		expect([redPlayer.barrier, redPlayer.maxBarrier]).toEqual([7, 7]);
+		// Myrtle starts with 6 Barrier of 6; every other guardian with 4 of 4.
+		expect([redPlayer.barrier, redPlayer.maxBarrier]).toEqual([6, 6]);
 		expect([bluePlayer.barrier, bluePlayer.maxBarrier]).toEqual([4, 4]);
 		// Every player starts with 1 Basic attack die.
 		expect(redPlayer.attackDice.map((d) => d.tier)).toEqual(['basic']);
@@ -501,13 +493,13 @@ describe('play runtime', () => {
 			expect(dice.map((die) => ({ faceIndex: die.faceIndex, rollRotation: die.rollRotation }))).not.toEqual(before);
 		});
 
-		test('spawns rune, augment, and relic props on the player mat', () => {
+		test('spawns rune and augment props on the player mat', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
 		if (!started.ok) throw new Error(started.error.message);
 
 		let state = started.state;
-		for (const runeId of ['rune-forest', 'augment-fighter', 'relic-sun'] as const) {
+		for (const runeId of ['rune-forest', 'augment-fighter'] as const) {
 			const next = applyGameCommand(
 				state,
 				{ ...HOST, seatColor: 'Red' },
@@ -519,8 +511,8 @@ describe('play runtime', () => {
 		}
 
 		const items = state.players.Red?.spawnedItems ?? [];
-		expect(items).toHaveLength(3);
-		expect(items.map((item) => item.kind)).toEqual(['rune', 'augment', 'relic']);
+		expect(items).toHaveLength(2);
+		expect(items.map((item) => item.kind)).toEqual(['rune', 'augment']);
 	});
 
 	// ── Rules v1.1 regression: the market family is not a player action, and a
@@ -1699,82 +1691,6 @@ describe('P5 onStatusChange wiring (adjustStatus corrupts a player)', () => {
 		expect(state.players.Red!.corruptedThisRound).toBe(true);
 	});
 
-	test('resolveDecision runs the resolver and clears the decision', () => {
-		const lobby = withLobbySelections();
-		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
-		if (!started.ok) throw new Error(started.error.message);
-
-		// Seed a relic-tool decision card (Diamond: "gain 1 Spirit Augment of your choice").
-		const DIAMOND = 'ee1486a0-8b61-499c-809b-b4de9920aa8f';
-		const red = started.state.players.Red!;
-		red.maxBarrier = 10;
-		red.attackDice = [
-			{ instanceId: 'd0', tier: 'basic' },
-			{ instanceId: 'd1', tier: 'basic' },
-			{ instanceId: 'd2', tier: 'basic' }
-		];
-		const slot = (red.mats.at(-1)?.slotIndex ?? 0) + 1;
-		red.mats.push({ slotIndex: slot, hasRune: true, id: DIAMOND, name: 'Diamond', type: 'relic', special: true, relicTool: true });
-		red.pendingDecisions = [
-			{
-				id: 'dec-1',
-				source: 'class',
-				kind: 'relicTool',
-				prompt: 'Diamond: use the relic?',
-				options: [
-					{ id: `keep:${slot}:${DIAMOND}`, label: 'Keep' },
-					{ id: `effect:${slot}:${DIAMOND}`, label: 'Gain 1 Spirit Augment' }
-				]
-			}
-		];
-
-		const resolved = applyGameCommand(
-			started.state,
-			{ ...HOST, seatColor: 'Red' },
-			{ type: 'resolveDecision', decisionId: 'dec-1', optionId: `effect:${slot}:${DIAMOND}` },
-			CATALOG
-		);
-		expect(resolved.ok).toBe(true);
-		if (!resolved.ok) return;
-		const after = resolved.state.players.Red!;
-		expect(after.pendingDecisions).toHaveLength(0); // cleared
-		expect(after.attackDice).toHaveLength(3);
-		expect(after.unplacedAugments?.length ?? 0).toBe(1); // granted (placeable)
-	});
-
-	test('an unanswered relic card resolves as "keep" when the player ends Awakening (and at Cleanup)', () => {
-		const lobby = withLobbySelections();
-		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
-		if (!started.ok) throw new Error(started.error.message);
-		const state = started.state;
-		const DIAMOND = 'ee1486a0-8b61-499c-809b-b4de9920aa8f';
-		for (const seat of ['Red', 'Blue'] as const) {
-			const p = state.players[seat]!;
-			p.mats = [{ slotIndex: 1, hasRune: true, id: DIAMOND, name: 'Diamond', type: 'relic', special: true, relicTool: true }];
-			p.pendingDecisions = [];
-			p.unplacedAugments = [];
-			offerHeldRelicTools(state, p, []);
-			expect(p.pendingDecisions.map((d) => d.kind)).toEqual(['relicTool']);
-		}
-		state.phase = 'awakening';
-		// Red presses "Done awakening" without answering: not blocked; the card closes as "keep".
-		const done = applyGameCommand(state, { ...HOST, seatColor: 'Red' }, { type: 'commitAwakening' }, CATALOG);
-		if (!done.ok) throw new Error(done.error.message);
-		const red = done.state.players.Red!;
-		expect(red.pendingDecisions.some((d) => d.kind === 'relicTool')).toBe(false);
-		expect(red.mats[0]).toMatchObject({ id: DIAMOND, hasRune: true }); // the relic stays
-		expect(red.lastAction?.log).toEqual(['Diamond: no answer — kept for later.']);
-		// Blue never pressed "Done" (force-advance / deadline): Cleanup closes its card the same way.
-		enterCleanup(done.state, CATALOG);
-		const blue = done.state.players.Blue!;
-		expect(['cleanup', 'navigation']).toContain(done.state.phase); // empty Cleanup may roll on at once
-		expect(blue.pendingDecisions.some((d) => d.kind === 'relicTool')).toBe(false);
-		expect(blue.mats[0]).toMatchObject({ id: DIAMOND, hasRune: true });
-		// The next round offers the kept relic again.
-		offerHeldRelicTools(done.state, red, []);
-		expect(red.pendingDecisions.map((d) => d.kind)).toEqual(['relicTool']);
-	});
-
 	test('resolveDecision rejects an unknown decision id', () => {
 		const lobby = withLobbySelections();
 		const started = applyGameCommand(lobby, { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, CATALOG);
@@ -1975,7 +1891,6 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		const r = claim(state, 0, [2, 0]);
 		if (!r.ok) throw new Error(r.error.message);
 		const p = r.state.players.Red!;
-		expect(p.relics).toBe(0);
 		expect(p.mats.slice(before).map((x) => x.name)).toHaveLength(2);
 		expect(p.mats.slice(before).every((x) => x.type === 'rune')).toBe(true);
 	});
@@ -2042,28 +1957,6 @@ describe('lobby canStart projection', () => {
 	});
 });
 
-describe('debugGrant of a named relic', () => {
-	test('gives the relic tool (not a base rune), and it stays a relic after the save upgrade', () => {
-		const FIRECRACKER = '8a0d54ca-aeab-405c-9e5c-1c1425d1aa86';
-		const catalog: PlayCatalog = {
-			...CATALOG,
-			mats: [...CATALOG.mats, { id: FIRECRACKER, name: 'Firecracker', kind: 'relic', originId: null }]
-		};
-		const started = applyGameCommand(withLobbySelections(), { ...HOST, seatColor: 'Red' }, { type: 'startGame' }, catalog);
-		if (!started.ok) throw new Error(started.error.message);
-		const granted = applyGameCommand(
-			started.state,
-			{ ...HOST, seatColor: 'Red' },
-			{ type: 'debugGrant', grant: { kind: 'rune', runeId: FIRECRACKER } },
-			catalog
-		);
-		if (!granted.ok) throw new Error(granted.error.message);
-		upgradeRelicRuneSlots(granted.state);
-		const slot = granted.state.players.Red!.mats.at(-1)!;
-		expect(slot).toMatchObject({ id: FIRECRACKER, name: 'Firecracker', type: 'relic', relicTool: true, hasRune: true });
-	});
-});
-
 describe('Mountain Region spirits (November 2026): Falconer and Rider through the reducer', () => {
 	const started = (): PublicGameState => {
 		const lobby = withLobbySelections();
@@ -2089,7 +1982,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		p.spiritAugmentAttachments = [];
 		p.unplacedAugments = [];
 		addGainedRune(p, { runeId: 'augment-fighter', name: 'Fighter Augment', type: 'augment', classId: 'cls-x', originId: null, special: false });
-		expect(p.unplacedAugments!.map((a) => a.name)).toEqual(['Fighter Augment', 'Spirit Augment']);
+		expect(p.unplacedAugments!.map((a) => a.name)).toEqual(['Fighter Augment', 'Fighter Augment']); // 1 more of the same type (2026-12-15)
 		const placed = applyGameCommand(
 			state,
 			red,
@@ -2122,7 +2015,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(busy.players.Red!.awakenProgress['awaken:travelingTrader']).toBeUndefined();
 	});
 
-	test('the six other Moon spirits awaken: "Navigate to the Arcane Abyss while Fallen, but don\'t fight the monster."', () => {
+	test('five other Moon spirits awaken: "Go to the Arcane Abyss while Fallen. Do no location interactions."; Moon Traitor: while Good (2026-12-22)', () => {
 		const MOON: Record<string, string> = {
 			'awaken:moonrend': 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 			'awaken:argentLoom': 'e75cb10c-fee4-488b-a213-e663c0fecae7',
@@ -2144,11 +2037,15 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 			if (!res.ok) throw new Error(res.error.message);
 			return Object.keys(res.state.players.Red!.awakenProgress).sort();
 		};
-		// Fallen, at the Abyss, no fight: every one of the six.
-		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).sort());
-		// Corrupt is not enough for these (it is for The Corruptor).
+		// Fallen, at the Abyss, no fight: the five Fallen ones; Moon Traitor needs a Good owner.
+		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).filter((k) => k !== 'awaken:veiledAcolyte').sort());
+		// Corrupt is not enough for any of the six (it is for The Corruptor).
 		expect(endAt('Arcane Abyss', 2, [])).toEqual([]);
+		// Good (Pure or Tainted): Moon Traitor only.
+		expect(endAt('Arcane Abyss', 1, [])).toEqual(['awaken:veiledAcolyte']);
+		expect(endAt('Arcane Abyss', 0, [])).toEqual(['awaken:veiledAcolyte']);
 		expect(endAt('Arcane Abyss', 3, ['combat'])).toEqual([]); // fought the monster
+		expect(endAt('Arcane Abyss', 3, ['abyssSummonAction'])).toEqual([]); // took the Arcane Abyss Summon
 		expect(endAt('Forest Region', 3, [])).toEqual([]); // not at the Abyss
 	});
 

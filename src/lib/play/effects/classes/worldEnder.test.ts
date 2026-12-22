@@ -60,7 +60,7 @@ describe('Moon Cultist: no point when corrupted', () => {
 		const log: string[] = [];
 		applyCorruptionEffects(p, log);
 		expect(p.victoryPoints).toBe(0);
-		expect(log).toContain('Moon Cultist: corrupted — no spirits are sacrificed.');
+		expect(log).toContain('Moon Cultist: corrupted — 2 fewer spirits are discarded.');
 	});
 });
 
@@ -81,30 +81,29 @@ describe('Captain, Arcane Alchemist and Healer reworks', () => {
 		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
 		expect(p.unplacedAugments ?? []).toHaveLength(0);
 	});
-	it('Hero Nyra: converts two placed Spirit Augments into 1 Arcane Attack Dice', () => {
+	it('Hero Nyra: Cultivate offers nothing; on Rest she offers a placed Spirit Augment for 1 Exalted die', () => {
 		const p = makePlayer({
 			spirits: [spirit(1, { 'Hero Nyra': 1 }), spirit(2, {}, { name: 'Carrier' })],
-			spiritAugmentAttachments: [
-				{ runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter', classId: 'c-fighter' },
-				{ runeId: 'aug-mage', spiritId: 's2', spiritSlotIndex: 2, className: 'Aureate Mage', classId: 'c-mage' }
-			]
+			spiritAugmentAttachments: [{ runeId: 'aug-fighter', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter', classId: 'c-fighter' }]
 		});
 		const state = makeState(p);
 		applyTrigger(state, 'Red', 'onCultivate', []);
-		const card = p.pendingDecisions.find((d) => d.kind === 'alchemistAugment')!;
-		expect(card.options.map((o) => o.id)).toEqual(['aug:2:aug-fighter|2:aug-mage', 'no']);
-		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onCultivate', log: [], traitCount: 0 });
-		DECISION_RESOLVERS.alchemistAugment(ctx, 'aug:2:aug-fighter|2:aug-mage');
+		expect(p.pendingDecisions).toEqual([]);
+		applyTrigger(state, 'Red', 'onRest', []);
+		const card = p.pendingDecisions.find((d) => d.kind === 'nyraRest')!;
+		expect(card.options.map((o) => o.id)).toEqual(['aug:2:aug-fighter', 'no']);
+		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onRest', log: [], traitCount: 0 });
+		DECISION_RESOLVERS.nyraRest(ctx, 'aug:2:aug-fighter');
 		expect(p.spiritAugmentAttachments).toEqual([]);
-		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
+		expect(p.attackDice.map((d) => d.tier)).toEqual(['exalted']);
 	});
-	it('Hero Nyra: no card without a placed augment, even with 4 attack dice', () => {
+	it('Hero Nyra: no card on Rest with one spirit and no placed augment, even with 4 attack dice', () => {
 		const p = makePlayer({
 			spirits: [spirit(1, { 'Hero Nyra': 1 })],
 			attackDice: Array.from({ length: 4 }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }))
 		});
-		applyTrigger(makeState(p), 'Red', 'onCultivate', []);
-		expect(p.pendingDecisions).toEqual([]);
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
+		expect(p.pendingDecisions.filter((d) => d.kind === 'nyraRest')).toEqual([]);
 	});
 	it('Hero Mintyheart: the Rest card gives no point', () => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Hero Mintyheart': 1 })], maxBarrier: 10, barrier: 5, brokenBarrier: 5 });

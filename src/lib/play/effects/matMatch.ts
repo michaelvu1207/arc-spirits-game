@@ -3,7 +3,7 @@ import { baseRuneIdForSlot } from '../baseRunes';
  * Generic mat-cost matcher used by the awakening gate.
  *
  * Given a spirit's normalized {@link AwakenMatRequirement}s and a player's held
- * mat slots (runes + relics), decide whether the cost can be paid and — if so —
+ * mat slots (runes), decide whether the cost can be paid and — if so —
  * exactly which mat slots to consume. This is pure, per-spirit-agnostic code:
  * requirements are matched by `runeId` (falling back to display `name`), wildcard
  * requirements accept any spendable mat OF THE KIND THEY STAND FOR, and counts are
@@ -38,7 +38,7 @@ export interface SpendableMat {
 	name: string | undefined;
 	/**
 	 * The held item's kind, derived from its FK columns with the same rule as the
-	 * catalog (`originId` ⇒ 'rune', else 'relic'). `undefined` only when the slot is
+	 * catalog (`originId` ⇒ 'rune'). `undefined` only when the slot is
 	 * too sparse to classify. Used so a WILDCARD requirement consumes only items of
 	 * the kind it accepts.
 	 */
@@ -71,10 +71,9 @@ export function spendableMats(
 	for (let arrayIndex = 0; arrayIndex < mats.length; arrayIndex += 1) {
 		const slot = mats[arrayIndex];
 		if (!slot?.hasRune) continue;
-		// Derive kind from the slot's FK columns, mirroring the catalog `matKind`
-		// rule (server/catalog.ts): origin ⇒ rune, else relic. Held wild runes
-		// have no fixed origin, so classify them explicitly.
-		const kind: MatItemKind = isWildRune(slot) || slot.originId ? 'rune' : 'relic';
+		// Derive kind from the slot's FK columns: an origin ⇒ rune. Held wild runes have no
+		// fixed origin, so classify them explicitly. Anything else is not a rune (an augment).
+		const kind: MatItemKind = isWildRune(slot) || slot.originId ? 'rune' : 'augment';
 		const wayfinderWild = opts.runesWild === true && baseRuneIdForSlot(slot) !== null;
 		out.push({
 			arrayIndex,
@@ -101,9 +100,7 @@ function namedMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
 
 /**
  * Does a held mat satisfy a WILDCARD requirement? A wildcard is KIND-STRICT and
- * accepts ONLY items of the kind it stands for: "Any Rune" ⇒ origin runes;
- * "Any Relic" ⇒ relics. A rune never pays a relic cost and a relic never pays a
- * rune cost. An unrecognized wildcard id matches NOTHING (returns false).
+ * accepts ONLY items of the kind it stands for: "Any Rune" ⇒ origin runes. An unrecognized wildcard id matches NOTHING (returns false).
  */
 function wildcardMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
 	// A held Any Rune (the star) is a rune of any type, so it pays an "any rune" cost too. It was
@@ -111,7 +108,6 @@ function wildcardMatch(req: AwakenMatRequirement, mat: SpendableMat): boolean {
 	// (Michael, 2026-11-28: "how come this person can't awaken the king?").
 	if (req.runeId === WILDCARD_MAT_IDS.anyRune)
 		return mat.kind === 'rune' && (mat.wildRune === true || mat.id === WILDCARD_MAT_IDS.anyRune || baseRuneIdForSlot(mat) !== null);
-	if (req.runeId === WILDCARD_MAT_IDS.anyRelic) return mat.kind === 'relic';
 	return false;
 }
 
@@ -203,7 +199,7 @@ export function matchMatCost(
 	}
 
 	// Pass 2: every WILDCARD requirement consumes any remaining spendable mat
-	// OF THE KIND IT ACCEPTS ("Any Relic" only consumes relics, "Any Rune" only
+	// OF THE KIND IT ACCEPTS ("Any Rune" only
 	// consumes origin runes) — never an item of the wrong kind.
 	for (const req of requirements) {
 		if (!req.wildcard) continue;
@@ -223,7 +219,7 @@ export function matchMatCost(
  * distinct spendable mat each, then require that exact pool to fully satisfy the
  * cost — no auto-pick fallback. Rejected when the selection is the wrong count,
  * references an unknown/unspendable mat, names the same copy twice, or contains an
- * item that can't fill any remaining requirement (e.g. a Fairy Relic offered for a
+ * item that can't fill any remaining requirement (e.g. an augment offered for a
  * Flower cost). Assignment order mirrors the non-strict path (named before wildcard)
  * so a valid selection consumes what the player expects.
  */

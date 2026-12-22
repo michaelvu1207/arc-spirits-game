@@ -193,7 +193,7 @@ describe('action surface regressions', () => {
 		while (red.mats.filter((m) => m.hasRune).length < 4)
 			red.mats.push({ ...runeTemplate, slotIndex: red.mats.length + 1 });
 		expect(labelOf()).toContain(
-			'OVER THE CARRY LIMIT: you would hold 5 runes/relics; 1 must be discarded at Cleanup'
+			'OVER THE CARRY LIMIT: you would hold 5 runes; 1 must be discarded at Cleanup'
 		);
 	});
 });

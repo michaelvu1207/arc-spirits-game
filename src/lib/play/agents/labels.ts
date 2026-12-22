@@ -3,17 +3,17 @@
  * Labels only read what the acting seat may know (its own private state and public state).
  */
 
-import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, ABYSS_SUMMON_USED } from '../locationInteractions';
+import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, plainsFightCredit, ABYSS_SUMMON_USED } from '../locationInteractions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
 import { navigationPowerById } from '../navigationPowers';
 import { MONSTER_DECK_NAMES } from '../runtime';
 import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
-import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/relicTools';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/originRewards';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
-import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_REDUCTION } from '../rules';
+import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 
@@ -30,11 +30,10 @@ export interface ViewLike {
 	permanentMonster?: MonsterState;
 }
 
-/** A rune / augment / relic as a player names it. */
+/** A rune / augment as a player names it. */
 export function itemName(item: { name: string; type?: string }): string {
 	if (item.type === 'augment')
 		return /augment/i.test(item.name) ? item.name : `${item.name} Spirit Augment`;
-	if (item.type === 'relic') return /relic/i.test(item.name) ? item.name : `${item.name} relic`;
 	return item.name;
 }
 
@@ -49,7 +48,7 @@ export function gainLabel(gain: GainEffect, choice?: number): string {
 					cultivate: 'Cultivate',
 					spiritWorldSummon: 'Spirit World Summon',
 					abyssSummon: 'Arcane Abyss Summon',
-					monsterFight: 'fight one monster card from your hand (uses a battle action)'
+					monsterFight: 'draw one monster card from any Difficulty deck and fight one monster card from your hand (the fight uses a battle action)'
 				} as const
 			)[gain.action];
 		case 'gainMaxBarrier':
@@ -78,7 +77,7 @@ export function interactionsAt(catalog: PlayCatalog, destination: string): Locat
 	return buildLocationInteractions(rows, destination);
 }
 
-/** The cost of a location action: "Any basic rune", "2 basic runes", "Fire Region rune + Any relic". */
+/** The cost of a location action: "Any basic rune", "2 basic runes", "Fire Region rune + Any basic rune". */
 export function costSummary(interaction: LocationInteraction): string {
 	const counts = new Map<string, number>();
 	for (const c of interaction.cost) counts.set(c.label, (counts.get(c.label) ?? 0) + 1);
@@ -138,7 +137,7 @@ export function monsterLine(card: MonsterState): string {
 	const rewards = buildMonsterRewards(card.rewardTrack)
 		.map((r) => r.label)
 		.join(', ');
-	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less (not while every player is Evil)` : ''}${card.enragedAfterKills ? `; ability: against a player who has defeated ${card.enragedAfterKills} or more Difficulty 2 monsters it deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage and takes ${DIFFICULTY_2_ENRAGED_REDUCTION} less` : ''}; rewards: ${rewards || 'none'}]`;
+	return `${card.name} [Difficulty ${card.difficulty ?? '?'}; Barrier ${card.hp}/${card.maxHp}; deals ${card.damage}${typeof card.initiative === 'number' ? `; initiative ${card.initiative}` : ''}${card.restoreAfterCombat ? `; ability: restores ${card.restoreAfterCombat} Barrier after a fight it survives` : ''}${difficulty3DamageReduction(3, card) > 0 ? `; a Corrupt player deals ${difficulty3DamageReduction(2, card)} less damage to it, a Fallen player ${difficulty3DamageReduction(3, card)} less (not while every player is Evil)` : ''}${card.enragedAfterKills ? `; ability: against a player who has defeated ${card.enragedAfterKills} or more Difficulty ${card.difficulty} monsters it gives only an Arcane Abyss Summon (no VP)` : ''}; rewards: ${rewards || 'none'}]`;
 }
 
 function spiritBySlot(me: SeatPlayer | undefined, slot: number): PlaySpirit | undefined {
@@ -160,7 +159,7 @@ function diceTiers(me: SeatPlayer | undefined, ids: string[] | undefined): strin
 		.join(' + ');
 }
 
-/** Runes/relics a gain puts on the mat (augments with a class go to the to-place pouch). */
+/** Runes a gain puts on the mat (augments with a class go to the to-place pouch). */
 function matItemsGained(
 	me: SeatPlayer | undefined,
 	gain: GainEffect,
@@ -172,7 +171,7 @@ function matItemsGained(
 	if (gain.type === 'rune') return onMat(gain.rune);
 	if (gain.type === 'chooseRune') return onMat(gain.options[choice ?? 0] ?? gain.options[0]);
 	if (gain.type === 'action' && gain.action === 'cultivate' && me) {
-		// applyCultivate: per origin, runeAt+ spirits → 1 rune (×2 with doubleRunes); relicAt+ → relic once.
+		// applyCultivate: per origin, runeAt+ spirits → 1 rune (×2 with doubleRunes).
 		const counts = spiritsByOrigin(me.spirits);
 		const mult = cultivateRuneMultiplier(me as PrivatePlayerState, catalog);
 		let n = 0;
@@ -197,8 +196,7 @@ function cultivateLabel(me: SeatPlayer | undefined, catalog?: PlayCatalog): stri
 	for (const [origin, r] of Object.entries(ORIGIN_REWARDS)) {
 		const c = counts[origin] ?? 0;
 		const runes = mult === 2 ? `2 ${origin} runes` : `${origin} rune`;
-		const relicOpen = c >= r.relicAt && !(me.originRelicsGained ?? []).includes(origin);
-		if (c >= r.runeAt) parts.push(relicOpen ? `${runes} or the ${origin} relic (you choose one)` : runes);
+		if (c >= r.runeAt) parts.push(runes);
 	}
 	for (const [origin, r] of Object.entries(RUNE_ONLY_ORIGINS)) {
 		if ((counts[origin] ?? 0) >= r.runeAt) parts.push(mult === 2 ? `2 ${origin} runes` : `${origin} rune`);
@@ -211,7 +209,7 @@ export function carryWarning(me: SeatPlayer | undefined, gained: number, paid = 
 	if (!me || gained <= 0) return '';
 	const after = (me.mats ?? []).filter((m) => m.hasRune).length - paid + gained;
 	if (after <= RUNE_CARRY_LIMIT) return '';
-	return ` — OVER THE CARRY LIMIT: you would hold ${after} runes/relics; ${after - RUNE_CARRY_LIMIT} must be discarded at Cleanup unless you spend them first`;
+	return ` — OVER THE CARRY LIMIT: you would hold ${after} runes; ${after - RUNE_CARRY_LIMIT} must be discarded at Cleanup unless you spend them first`;
 }
 
 /** The label the ACTING seat sees for one of its own legal commands. */
@@ -275,9 +273,12 @@ export function labelFor(
 			if (isGuardian(me, TARON) && others.length === 1 && (others[0][1]?.statusLevel ?? 0) >= 2)
 				return `Taron: start a combat with ${others[0][0]}, the more corrupt player you are alone with (you gain ${TARON_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
 			const pay = isGuardian(state.players[seat], NOX)
-				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP} VP for each Good player corrupted`
-				: `: you get ${PVP_VP_ENGAGE} VP for the attack and ${pvpVpPerCorrupted(catalog)} more VP for each Good player corrupted`;
-			return `Attack the Good players at your location (PvP group attack${pay})`;
+				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and steal ${NOX_CORRUPT_VP} VP from each player corrupted`
+				: `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each player corrupted`;
+			// While every player is Evil, a Fallen player attacks the Corrupt players at the location.
+			return others.length > 0 && others.every(([, p]) => (p?.statusLevel ?? 0) >= 2)
+				? `Attack the Corrupt players at your location (every player is Evil, so Fallen players may attack Corrupt players; PvP group attack${pay})`
+				: `Attack the Good players at your location (PvP group attack${pay})`;
 		}
 		case 'passEncounter':
 			return 'Do not attack this round (pass the encounter)';
@@ -328,12 +329,27 @@ export function labelFor(
 		case 'drawMonsterCards': {
 			if (cmd.permanent) {
 				const card = state.permanentMonster;
+				const here = me?.navigationDestination ?? '';
+				const trade = here === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, here);
+				if (trade) {
+					const runes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+					const pay = plainsFightCredit(me, state.round ?? 0).draws > 0 ? 'already paid this round' : `pay ${runes.length ? runes.join(' + ') : costSummary(trade)}`;
+					return `${locationLabel(here)} action ${trade.rowIndex + 1}: ${pay} → take the permanent monster ${card ? monsterLine(card) : ''} into your hand; the same payment lets you fight one card from your hand here this round`;
+				}
 				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (four players: two such cards, otherwise one; a card you hold is not free for the others until you defeat it; this is your draw of this visit)`;
 			}
 			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);
 			const band = deck
 				? `, Barrier ${deck.barrierMin}-${deck.barrierMax}, ${deck.count ?? '?'} cards left`
 				: '';
+			const plainsDest = me?.navigationDestination ?? '';
+			const plainsTrade = plainsDest === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, plainsDest);
+			if (plainsTrade) {
+				const paidRunes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+				const covered = plainsFightCredit(me, state.round ?? 0).draws > 0;
+				const pay = covered ? 'already paid this round' : `pay ${paidRunes.length ? paidRunes.join(' + ') : costSummary(plainsTrade)}`;
+				return `${locationLabel(plainsDest)} action ${plainsTrade.rowIndex + 1}: ${pay} → draw the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band}); you keep it or put it back on top, and the same payment lets you fight one card from your hand here this round`;
+			}
 			return `Draw the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band}): you then keep it or put it back on top (this is your draw of this visit)`;
 		}
 		case 'keepMonsterCard': {
@@ -354,12 +370,13 @@ export function labelFor(
 			const dest = me?.navigationDestination ?? '';
 			const atAbyss = dest === 'Arcane Abyss';
 			const note = battleActionNote(me, catalog, false, state.round, atAbyss);
-			const fight = `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster has 1 initiative; you roll your initiative dice: more than 1 means you attack first, 1 means at the same time, 0 means it attacks first${note ? `; ${note}` : ''})`;
+			const fight = `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster rolls its initiative die: 1 initiative on 9 of 12 sides, else 0; you roll your initiative dice: more initiative than the monster means you attack first, the same means at the same time, less means it attacks first${note ? `; ${note}` : ''})`;
 			// The Monster Fight trade of the Great Plains: the same fight, paid with 2 basic runes.
 			const trade = atAbyss ? null : monsterFightTradeAt(catalog.locations, dest);
 			if (!trade) return fight;
 			const paid = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
-			return `${locationLabel(dest)} action ${trade.rowIndex + 1}: pay ${paid.length ? paid.join(' + ') : costSummary(trade)} → ${fight}`;
+			if (plainsFightCredit(me, state.round ?? 0).fights > 0) return `${locationLabel(dest)} action ${trade.rowIndex + 1}: already paid this round → ${fight}`;
+			return `${locationLabel(dest)} action ${trade.rowIndex + 1}: pay ${paid.length ? paid.join(' + ') : costSummary(trade)} → ${fight} (the same payment also lets you draw one monster card here)`;
 		}
 		case 'resolveMonsterReward': {
 			const options = me?.pendingReward ? buildMonsterRewards(me.pendingReward.rewardTrack) : [];
@@ -398,7 +415,7 @@ export function labelFor(
 			return `Discard spirit ${name}`;
 		}
 		case 'discardRune':
-			return `Discard ${runeName(me, cmd.slotIndex)} (you may carry at most ${RUNE_CARRY_LIMIT} runes/relics)`;
+			return `Discard ${runeName(me, cmd.slotIndex)} (you may carry at most ${RUNE_CARRY_LIMIT} runes)`;
 		case 'infiltratorSwap':
 			return `Mountain Goat swap: ${cmd.swaps
 				.map((s) => {

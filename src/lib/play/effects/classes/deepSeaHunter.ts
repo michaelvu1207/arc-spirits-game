@@ -3,8 +3,9 @@ import { RETIRED_DESTINATIONS, type NavigationDestination, type SeatColor } from
 import { runAction } from '../actions';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
+import { syncJungleGirl } from './wildling';
 
-// Storm King — "At the Navigation reveal, you may change your destination and gain 2 Arcane Attack
+// Ocean King — "At the Navigation reveal, you may change your destination and gain 2 Arcane Attack
 // Dice." (Michael, 3 December 2026: "Storm king should be at navigation reveal, you may change your
 // destination and gain 2 Arcane Attack Dice.") The dice come at every Navigation reveal, through the
 // normal gain path (the dice cap applies). Until 3 December 2026 the class flipped 2 Barriers of all
@@ -61,6 +62,7 @@ export const decisions: ClassDecisions = {
 		ctx.player.navigationDestination = dest;
 		ctx.player.pendingDestination = dest;
 		rebuildOccupancy(ctx);
-		ctx.log.push(`Storm King: changed destination to ${locationLabel(dest)}.`);
+		ctx.log.push(`Ocean King: changed destination to ${locationLabel(dest)}.`);
+		syncJungleGirl(ctx.player, ctx.log);
 	}
 };

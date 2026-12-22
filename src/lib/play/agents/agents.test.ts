@@ -7,7 +7,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyDeadlineAdvance, applyGameCommand } from '../runtime';
 import { botActorFor } from '../server/botPolicy';
-import { offerHeldRelicTools, FIRECRACKER_ID } from '../effects/relicTools';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from '../types';
 import { agentLegalCommands, fairCut } from './actionSurface';
 import { BudgetExceededError, BudgetGuard } from './budget';
@@ -544,23 +543,6 @@ describe('decision points the bots skip reach the agent', () => {
 		)!;
 		const after = apply(state, 'Red', chosen);
 		expect(after.players.Red!.sentinelDiscardIds).toHaveLength(3);
-	});
-
-	it('a relic tool card offers keep / its effect, and no VP (relics give no VP since 2026-11-13)', () => {
-		let state = draftPowers(newGame(2, 46));
-		state = apply(state, 'Red', {
-			type: 'debugGrant',
-			grant: { kind: 'rune', runeId: FIRECRACKER_ID }
-		});
-		offerHeldRelicTools(state, state.players.Red!, [], { ...catalog, relicToolVp: 0 });
-		const labels = request(state, 'Red')
-			.actions.filter((a) => a.command.type === 'resolveDecision')
-			.map((a) => a.label);
-		expect(labels.some((l) => l.includes('Keep Firecracker'))).toBe(true);
-		expect(labels.some((l) => /\bVP\b/.test(l))).toBe(false);
-		expect(labels.some((l) => l.includes('your side has at least 1 initiative'))).toBe(
-			true
-		);
 	});
 
 	it('every offered command is accepted by the reducer', () => {

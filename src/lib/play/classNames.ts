@@ -94,7 +94,7 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Firetail: 'Fire Fox',
 	Gardener: 'Sunflower Maiden',
 	Healer: 'Hero Mintyheart',
-	Herder: 'Yak Herder',
+	Herder: 'Young Shepherd',
 	Hunter: 'Snow Hunter',
 	Huntress: 'Tide Huntress',
 	King: 'Aurelion',
@@ -115,7 +115,7 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Shieldbearer: 'Dawn Knight',
 	Smith: 'Rune Smith',
 	Sorcerer: 'The Argent Loom',
-	Spellblade: 'Storm King',
+	Spellblade: 'Ocean King',
 	Summoner: 'Hollowbloom',
 	Titan: 'Caldera',
 	Trader: 'Traveling Trader',
@@ -136,16 +136,25 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Nhal: 'The Corruptor',
 	'Solar Cleric': 'Solar Guardian',
 	Hollowbloom: 'Forest Queen',
-	Moonrend: 'Moon Mercenary',
+	Moonrend: 'Shadow Fighter',
 	'Cocky Fighter': 'Fire Assassin',
 	'Dawn Chorus': 'Sun Chorus',
-	'Veiled Acolyte': 'Fallen Princess',
+	'Veiled Acolyte': 'Moon Traitor',
 
 	// 2 December 2026, later (Michael: "remoe the names from the queens and kings, like floralithy the
 	// forest qween becomes forest queen"): the three capstones are Storm King, Fire Queen, Forest Queen.
-	'Zac, the Storm King': 'Storm King',
+	'Zac, the Storm King': 'Ocean King',
 	'Caldera, the Fire Queen': 'Fire Queen',
-	'Florality, the Forest Queen': 'Forest Queen'
+	'Florality, the Forest Queen': 'Forest Queen',
+
+	// 15 December 2026 (Michael): Storm King is Ocean King, Yak Herder is Young Shepherd, Fallen
+	// Princess is Moon Traitor.
+	'Storm King': 'Ocean King',
+	'Yak Herder': 'Young Shepherd',
+	'Fallen Princess': 'Moon Traitor',
+
+	// 18 December 2026 (Michael: "rename moon mercenary to shadow fighter").
+	'Moon Mercenary': 'Shadow Fighter'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that
@@ -154,7 +163,7 @@ export const REMOVED_CLASS_NAMES = ['Relic Envoy', 'Relic Sentinel', 'Woundreave
 
 /**
  * A spirit or class name as one item of a list joined with ", " or "; ". Since 2 December 2026
- * some names have a comma ("Storm King", "Fire Queen"); such a name is
+ * some names have a comma ("Ocean King", "Fire Queen"); such a name is
  * quoted, so the list still reads as one name per item.
  */
 export function listedName(name: string): string {

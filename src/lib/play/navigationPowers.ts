@@ -1,4 +1,5 @@
 import { isWildRune, WILDCARD_MAT_IDS } from './awakenConditions';
+import { REMOVED_ANY_RELIC_ID } from './baseRunes';
 
 /** Consumable powers committed alongside a navigation destination. */
 export const NAVIGATION_POWERS = [
@@ -300,9 +301,10 @@ export function isNavigationPowerRune(rune: {
 	originId?: string;
 	classId?: string;
 }): boolean {
-	if (!rune.hasRune || rune.classId || rune.type === 'relic' || rune.type === 'augment')
+	if (!rune.hasRune || rune.classId || rune.type === 'augment')
 		return false;
 	if (isWildRune(rune)) return true;
-	if (rune.id === WILDCARD_MAT_IDS.anyRelic || rune.id === WILDCARD_MAT_IDS.anyRune) return false;
+	// The cost marker itself, and the marker of the removed "Any Relic" cost, are never held runes.
+	if (rune.id === REMOVED_ANY_RELIC_ID || rune.id === WILDCARD_MAT_IDS.anyRune) return false;
 	return rune.type === 'rune' || (!rune.type && !!rune.originId);
 }

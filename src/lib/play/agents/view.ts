@@ -10,9 +10,9 @@ import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
-import { spiritsByOrigin } from '../effects/relicTools';
-import { difficulty2Enraged, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_DAMAGE, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
-import { attackAverage, attackAverageText, expectedAttack } from '../combat';
+import { spiritsByOrigin } from '../effects/originRewards';
+import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
+import { attackAverage, attackAverageText, expectedAttack, initiativeRerollSource } from '../combat';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
@@ -74,7 +74,7 @@ function awakenRequirement(spiritId: string, catalog: PlayCatalog): string {
 function heldItems(player: SeatPlayer): string[] {
 	return (player.mats ?? [])
 		.filter((m) => m.hasRune)
-		.map((m) => `${m.name ?? 'rune'}${m.type === 'relic' ? ' (relic)' : ''}`);
+		.map((m) => `${m.name ?? 'rune'}`);
 }
 
 function ownSection(
@@ -98,15 +98,17 @@ function ownSection(
 	lines.push(`  ${attackLine(me, catalog)}`);
 	const hits = initiativeHits(me.statusLevel ?? 0);
 	const dice = 1 + Math.max(0, me.extraInitiativeDice ?? 0);
+	// Mystic (2) or Fire Salamander: a die that does not show the status is rolled again, once.
+	const rerollSource = initiativeRerollSource(me as never);
+	const reroll = rerollSource !== null;
+	const miss = 1 - hits / INITIATIVE_DIE_SIDES;
+	const chance = Math.round(100 * (reroll ? 1 - miss * miss : 1 - miss));
+	const rerollNote = reroll ? `, with the ${rerollSource} reroll` : '';
 	lines.push(
 		dice > 1
-			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} % each).`
-			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides give you 1 initiative at your status (${Math.round((100 * hits) / INITIATIVE_DIE_SIDES)} %).`
+			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} % each${rerollNote}).`
+			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} %${rerollNote}).`
 	);
-	if ((me.strikeFirstCharges ?? 0) > 0)
-		lines.push(
-			'  Firecracker armed: in your next combat you gain the initiative if your side does not have it.'
-		);
 	if ((me.sentinelDiscardIds?.length ?? 0) > 0)
 		lines.push(
 			`  Raged Berserker: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
@@ -127,11 +129,11 @@ function ownSection(
 			Object.entries(origins)
 				.map(([o, n]) => `${o} ${n}`)
 				.join(', ') || 'none'
-		}; origin relics already gained: ${(me.originRelicsGained ?? []).join(', ') || 'none'}${me.cultivatorRelicGained ? '; Cultivator (5) relic already gained (once per game)' : ''}`
+		}`
 	);
 	const items = heldItems(me);
 	lines.push(
-		`  Runes and relics held (${items.length}, carry limit ${RUNE_CARRY_LIMIT} at Cleanup): ${items.join(', ') || 'none'}`
+		`  Runes held (${items.length}, carry limit ${RUNE_CARRY_LIMIT} at Cleanup): ${items.join(', ') || 'none'}`
 	);
 	const powers = (me.powerInventory ?? []).map((id) => navigationPowerById(id)?.name ?? id);
 	lines.push(
@@ -141,13 +143,13 @@ function ownSection(
 	lines.push(`  Monster hand (${hand.length}/${MONSTER_HAND_LIMIT}): ${hand.length ? '' : 'empty'}`);
 	/** A Difficulty 3 card takes less damage from a Corrupt or Fallen player (rules.ts difficulty3DamageReduction). */
 	const reduction = (card: (typeof hand)[number]): string => {
-		const fight = { ...monsterFightContext(view as never, seat), difficulty2Kills: me.difficulty2Kills ?? 0 };
+		const fight = { ...monsterFightContext(view as never, seat), difficulty2Kills: me.difficulty2Kills ?? 0, difficulty1Kills: me.difficulty1Kills ?? 0 };
 		const n = difficulty3DamageReduction(me.statusLevel, card, fight);
-		if (difficulty2Enraged(card, fight)) return ` — its ability is ON against you (you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters): it deals ${card.damage + DIFFICULTY_2_ENRAGED_DAMAGE} and you deal ${n} less damage to it`;
+		if (difficulty2Enraged(card, fight)) return ` — its ability is ON against you (you have defeated ${enragedKills(card, fight)} Difficulty ${card.difficulty} monsters): defeating it gives you ONLY an Arcane Abyss Summon, no VP and none of the rewards listed`;
 		if (card.statusDamageReduction && fight.allEvil) return ' — every player is Evil, so you deal your full damage to it';
 		return n > 0 ? ` — you deal ${n} less damage to it at your status` : '';
 	};
-	lines.push(`  Difficulty 2 monsters you have defeated: ${me.difficulty2Kills ?? 0} (at ${DIFFICULTY_2_ENRAGED_KILLS} or more, every Difficulty 2 monster deals ${DIFFICULTY_2_ENRAGED_DAMAGE} more damage to you and takes ${DIFFICULTY_2_ENRAGED_DAMAGE} less from you)`);
+	lines.push(`  Monsters you have defeated: Difficulty 1: ${me.difficulty1Kills ?? 0}, Difficulty 2: ${me.difficulty2Kills ?? 0} (each counted by itself: at ${DIFFICULTY_2_ENRAGED_KILLS} or more of a Difficulty, every further monster of that Difficulty gives you only an Arcane Abyss Summon, no VP; the permanent monster does not count)`);
 	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}${reduction(card)}`));
 	if (me.pendingMonsterDraw?.cards.length) {
 		lines.push('  Revealed monster cards (keep one):');
@@ -219,7 +221,7 @@ function otherSection(seat: SeatColor, player: SeatPlayer, view: SpectatorProjec
 		.map((s) => `${listedName(s.name)}${s.isFaceDown ? ' (face-down)' : ''}`);
 	const lines = [
 		`${seat} (guardian ${player.selectedGuardian}): VP ${player.victoryPoints}; Barrier ${player.barrier}/${player.maxBarrier}; Status ${statusLine(player.statusLevel)}; dice ${diceLine(player)}; ${where}`,
-		`    spirits: ${spirits.join(', ') || 'none'}; active classes: ${classCountsLine(player)}; runes/relics: ${heldItems(player).length}`
+		`    spirits: ${spirits.join(', ') || 'none'}; active classes: ${classCountsLine(player)}; runes: ${heldItems(player).length}`
 	];
 	return lines;
 }

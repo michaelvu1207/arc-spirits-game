@@ -23,11 +23,6 @@
   "7248cdca-9b03-4951-bfba-a4d17f7b97c8": 0.5,
   "87d1f1ad-9c0a-4a65-bb2b-16acebc2d019": 0.5,
   "4d34484d-4345-448d-b192-a425841ddbc4": 0.5,
-  "6a85e06a-52cc-483c-aa59-38395a377307": 4,
-  "895144a1-e0f6-4bdc-a4db-322423f1b922": 4,
-  "75134075-3347-49de-a740-eb99d20b1f1a": 4,
-  "ca4df196-67fb-4507-973d-1dfac277953d": 4,
-  "c8ef5d48-2289-4fee-a34d-b041d3e8bea6": 4,
   "d1df00d6-4098-48ac-a8cd-7c5f2f6d12d0": 4,
   "40934631-35fc-4936-943a-c607a9c607be": 1.5,
   "c9b3225f-c8a9-4aa8-8e43-56c39cf68974": 1.5,
@@ -41,5 +36,5 @@
   "95e4a832-18d6-5ec3-8d57-2d90118050d6": 1,
   "7d052532-89f1-44cf-8521-5a4f2aac5cd9": 0.5
  },
- "notes": "Subjective reward values in victory points (Michael, 2026-11-07): 5 VP is the best single reward; Abyss summon and a rune 0.5; a relic 4; Arcane die 6 and Exalted die 6 (Michael, 2026-11-20: worth the same; every die a monster drops is Arcane; 5 and 3 on 2026-11-19, 2 and 1 before), Enchanted die 1, Basic die 0.5; a spirit augment 1.5. Expected value E(d) = a + b * difficulty (1-15). Power = (value - E) / E."
+ "notes": "Subjective reward values in victory points (Michael, 2026-11-07): 5 VP is the best single reward; Abyss summon and a rune 0.5; Arcane die 6 and Exalted die 6 (Michael, 2026-11-20: worth the same; every die a monster drops is Arcane; 5 and 3 on 2026-11-19, 2 and 1 before), Enchanted die 1, Basic die 0.5; a spirit augment 1.5. Expected value E(d) = a + b * difficulty (1-15). Power = (value - E) / E."
 }

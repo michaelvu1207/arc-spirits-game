@@ -2,18 +2,13 @@ import { runAction } from '../actions';
 import { nextId } from '../../rng';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Healer (Hero Mintyheart) — "When you Rest, if at 10 Max Barrier, restore 3 Barrier. When
-// discarded, restore 2 Barrier." No point (Michael, 2026-11-18). It fired on Train from 2026-12-01;
-// Train merged back into Rest on 2026-12-05.
+// Healer (Hero Mintyheart) — "If you are Good, when you Rest, if you have 10 Max Barrier, you may
+// restore 3 Barrier." No point (Michael, 2026-11-18). The restore of 2 on discard was removed on
+// 2026-12-15 (Michael).
 //
-// The discard restore fires on `onSpiritDiscard` while an awakened Healer is in play. The on-Rest
-// opt-in (a bespoke `run` handler gated on the full 10 max barrier) offers the restore of 3 via
-// the `healerRestore` resolver.
+// The on-Rest opt-in (a bespoke `run` handler gated on the full 10 max barrier) offers the restore
+// of 3 via the `healerRestore` resolver.
 export const ability: ClassAbility[] = [
-	{
-		on: 'onSpiritDiscard',
-		breakpoints: [{ count: 1, actions: [{ kind: 'restoreBarrier', amount: 2 }] }]
-	},
 	{
 		on: 'onRest',
 		run(ctx) {

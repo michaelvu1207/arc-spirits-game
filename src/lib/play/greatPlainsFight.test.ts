@@ -109,12 +109,12 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(next.combats.at(-1)!.log[0]).toMatch(/^Great Plains Monster Fight: paid /);
 	});
 
-	test('not legal with 1 basic rune, with relics only, without a card, or with a defeated card', () => {
+	test('not legal with 1 basic rune, with augments only, without a card, or with a defeated card', () => {
 		expect(fails(at('Forest Region', { runes: [MOUNTAIN_RUNE] }), FIGHT)).toBe('cannot_afford');
 		expect(legal(at('Forest Region', { runes: [MOUNTAIN_RUNE] }), FIGHT)).toBe(false);
-		const relics = at('Forest Region', { runes: [] });
-		relics.players.Red!.mats = [1, 2].map((slotIndex) => ({ slotIndex, hasRune: true, type: 'relic', id: 'e02af831-e599-4676-9e37-820d19bfc3e1', name: 'Fairy Relic' })) as never;
-		expect(legal(relics, FIGHT)).toBe(false);
+		const augments = at('Forest Region', { runes: [] });
+		augments.players.Red!.mats = [1, 2].map((slotIndex) => ({ slotIndex, hasRune: true, type: 'augment', classId: 'some-class', name: 'Some Augment' })) as never;
+		expect(legal(augments, FIGHT)).toBe(false);
 		expect(legal(at('Forest Region', { hand: [] }), FIGHT)).toBe(false);
 		expect(legal(at('Forest Region', { hand: [card({ hp: 0 })] }), FIGHT)).toBe(false);
 		// The menu row is never resolved directly: the fight needs its card.
@@ -141,14 +141,12 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(held(next)).toBe(2); // a refused fight pays nothing
 	});
 
-	test('Jungle Girl: the extra battle action after a kill allows a second paid fight, never a third', () => {
+	test('Jungle Girl: her extra battle action is at the Arcane Abyss only, so no second paid fight here (2026-12-15)', () => {
 		const hand = [card({ id: 'a', name: 'First' }), card({ id: 'b', name: 'Second', hp: 40, maxHp: 40 }), card({ id: 'c', name: 'Third' })];
 		const runes = Array.from({ length: 6 }, () => MOUNTAIN_RUNE);
-		let state = run(at('Forest Region', { runes, hand, classes: { 'Jungle Girl': 1 } }), FIGHT);
-		expect(state.players.Red!.extraActions.combat).toBe(1);
-		expect(legal(state, FIGHT)).toBe(true);
-		state = run(state, FIGHT);
-		expect(held(state)).toBe(2);
+		const state = run(at('Forest Region', { runes, hand, classes: { 'Jungle Girl': 1 } }), FIGHT);
+		expect(state.players.Red!.extraActions.combat ?? 0).toBe(0);
+		expect(held(state)).toBe(4); // paid for one fight only
 		expect(legal(state, FIGHT)).toBe(false);
 	});
 
@@ -188,7 +186,7 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(run(state, FIGHT).players.Red!.monsterHand![0].hp).toBe(31);
 	});
 
-	test('a Difficulty 2 card deals 4 more and takes 4 less from a player with 2 Difficulty 2 kills (Michael, 2026-12-07)', () => {
+	test('a Difficulty 2 card defeated after 2 Difficulty 2 kills gives only an Arcane Abyss Summon; its numbers do not change (Michael, 2026-12-12)', () => {
 		const d2 = () => card({ difficulty: 2, enragedAfterKills: 2, hp: 40, maxHp: 40, damage: 1 });
 		const fight = (kills: number) => {
 			const state = at('Forest Region', { hand: [d2()], classes: { Beast: 9 } });
@@ -203,12 +201,18 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		const plain = fight(1);
 		const enraged = fight(2);
 		expect(plain.hp).toBe(31); // the full 9
-		expect(enraged.hp).toBe(35); // 9 becomes 5
-		expect(enraged.lost - plain.lost).toBe(4); // it hits for 4 more
+		expect(enraged.hp).toBe(31); // the same: the ability no longer changes damage
+		expect(enraged.lost - plain.lost).toBe(0);
+		// Defeated with 2 kills already: the reward is the Arcane Abyss Summon alone.
+		const spent = at('Forest Region', { hand: [card({ difficulty: 2, enragedAfterKills: 2, hp: 1, maxHp: 1 })], classes: { Beast: 9 } });
+		spent.players.Red!.difficulty2Kills = 2;
+		expect(run(spent, FIGHT).players.Red!.pendingReward?.rewardTrack).toEqual(['12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e']);
 		// The kill that makes it two is counted.
 		const state = at('Forest Region', { hand: [card({ difficulty: 2, enragedAfterKills: 2, hp: 1, maxHp: 1 })], classes: { Beast: 9 } });
 		state.players.Red!.difficulty2Kills = 1;
-		expect(run(state, FIGHT).players.Red!.difficulty2Kills).toBe(2);
+		const second = run(state, FIGHT).players.Red!;
+		expect(second.difficulty2Kills).toBe(2);
+		expect(second.pendingReward?.rewardTrack ?? []).not.toEqual(['12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e']); // the second kill still gives the card's own rewards
 	});
 
 	test('Rest and the Monster Fight are separate actions of the same visit, in either order', () => {
@@ -236,11 +240,90 @@ describe('the Great Plains has a Monster Fight trade', () => {
 	});
 });
 
+describe('the Great Plains trade also gives a monster draw (Michael, 2026-12-15: "a two-rune cost to draw a monster card and do a monster fight")', () => {
+	/** The decks that hold cards in this catalog. */
+	const decks = [...new Set(at('Forest Region').bags.monsters.contents.map((e) => e.difficulty))].sort() as (1 | 2 | 3)[];
+	const DRAW: GameCommand = { type: 'drawMonsterCards', difficulty: decks[0] };
+	const runesLeft = (state: PublicGameState) => state.players.Red!.mats.filter((m) => m.hasRune).length;
+
+	test('a draw pays the 2 runes, reveals a card of the chosen deck, and the same payment covers the fight', () => {
+		// An empty hand: the player comes with no monster card and draws one here.
+		let state = at('Forest Region', { runes: [MOUNTAIN_RUNE, MOUNTAIN_RUNE, WATER_RUNE], hand: [] });
+		expect(legal(state, DRAW)).toBe(true);
+		state = run(state, DRAW);
+		expect(runesLeft(state)).toBe(1);
+		expect(state.players.Red!.pendingMonsterDraw?.cards).toHaveLength(1);
+		expect(state.players.Red!.pendingMonsterDraw!.cards[0].difficulty).toBe(decks[0]);
+		expect(state.players.Red!.plainsFight).toEqual({ round: state.round, draws: 0, fights: 1 });
+		state = run(state, { type: 'keepMonsterCard', index: 0 });
+		expect(state.players.Red!.monsterHand).toHaveLength(1);
+		// The fight of the same payment costs nothing more.
+		state = run(state, FIGHT);
+		expect(runesLeft(state)).toBe(1);
+		expect(state.players.Red!.plainsFight).toEqual({ round: state.round, draws: 0, fights: 0 });
+	});
+
+	test('any Difficulty deck may be drawn from', () => {
+		expect(decks.length).toBeGreaterThan(0);
+		for (const difficulty of decks) {
+			const state = run(at('Forest Region'), { type: 'drawMonsterCards', difficulty });
+			expect(state.players.Red!.pendingMonsterDraw!.cards[0].difficulty).toBe(difficulty);
+		}
+	});
+
+	test('a fight first: the payment of the fight covers one draw afterwards', () => {
+		let state = at('Forest Region', { hand: [card({ hp: 40, maxHp: 40 })] });
+		state = run(state, FIGHT);
+		expect(runesLeft(state)).toBe(0);
+		expect(state.players.Red!.plainsFight).toEqual({ round: state.round, draws: 1, fights: 0 });
+		expect(legal(state, DRAW)).toBe(true);
+		state = run(state, DRAW);
+		expect(state.players.Red!.pendingMonsterDraw?.cards).toHaveLength(1);
+		expect(state.players.Red!.plainsFight).toEqual({ round: state.round, draws: 0, fights: 0 });
+	});
+
+	test('without 2 basic runes there is no draw; a second draw needs a second payment', () => {
+		expect(legal(at('Forest Region', { runes: [MOUNTAIN_RUNE] }), DRAW)).toBe(false);
+		expect(fails(at('Forest Region', { runes: [MOUNTAIN_RUNE] }), DRAW)).toBe('cannot_afford');
+		let state = run(at('Forest Region'), DRAW);
+		state = run(state, { type: 'keepMonsterCard', index: 0, returnToDeck: true });
+		expect(legal(state, DRAW)).toBe(false); // the 2 runes are spent, the draw of that payment is used
+		let rich = run(at('Forest Region', { runes: [MOUNTAIN_RUNE, MOUNTAIN_RUNE, WATER_RUNE, WATER_RUNE] }), DRAW);
+		rich = run(rich, { type: 'keepMonsterCard', index: 0, returnToDeck: true });
+		rich = run(rich, DRAW);
+		expect(runesLeft(rich)).toBe(0);
+		expect(rich.players.Red!.plainsFight).toEqual({ round: rich.round, draws: 0, fights: 2 });
+	});
+
+	test('a payment of an earlier round gives nothing', () => {
+		const state = at('Forest Region', { runes: [] });
+		state.players.Red!.plainsFight = { round: state.round - 1, draws: 1, fights: 1 };
+		expect(legal(state, DRAW)).toBe(false);
+		expect(legal(state, FIGHT)).toBe(false);
+	});
+
+	test('no monster draw at the other Spirit World locations', () => {
+		for (const destination of ['Water Region', 'Fire Region']) {
+			expect(legal(at(destination), DRAW)).toBe(false);
+			expect(fails(at(destination), DRAW)).toBe('not_in_abyss');
+		}
+	});
+
+	test('the agent surface offers the draws with their payment, labelled as the Great Plains trade', () => {
+		const state = at('Forest Region', { runes: [MOUNTAIN_RUNE, MOUNTAIN_RUNE, WATER_RUNE] });
+		const draws = agentLegalCommands(state, 'Red', catalog).commands.filter((c) => c.type === 'drawMonsterCards');
+		// Every deck that holds cards, two distinct payments each.
+		expect(draws).toHaveLength(decks.length * 2);
+		expect(draws.every((c) => c.type === 'drawMonsterCards' && c.costChoices?.length === 2)).toBe(true);
+		expect(labelFor(draws[0], state, 'Red', catalog)).toMatch(/^Great Plains action 2: pay Mountain Rune \+ Mountain Rune → draw the top card of the Difficulty \d deck/);
+	});
+});
+
 describe('what players and bots are told', () => {
 	test('the rules brief lists the action and explains the fight there', () => {
 		const brief = buildRulesBrief(catalog);
-		expect(brief).toContain('- Great Plains: (1) Rest; (2) pay 2 basic runes → fight one monster card from your hand (uses a battle action)');
-		expect(brief).toContain('FIGHTING AT THE GREAT PLAINS: its action 2 is a trade: pay 2 basic runes to fight one monster card from your hand right there.');
+		expect(brief).toContain('- Great Plains: (1) Rest; (2) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand (the fight uses a battle action)');
+		expect(brief).toContain('FIGHTING AT THE GREAT PLAINS: its action 2 is a trade: pay 2 basic runes to draw one monster card (from any Difficulty deck, or the permanent monster) and to fight one monster card from your hand right there');
 		expect(brief).toContain('A fight at the Great Plains is a fight for every "do not fight" condition of that round.');
 		expect(brief).toContain('Rest (a Great Plains action)');
 	});
@@ -273,7 +356,7 @@ describe('what players and bots are told', () => {
 		nav.players.Red!.navigationDestination = null;
 		const lines = destinationPreviewLines(nav, 'Red', catalog);
 		const plains = lines.slice(lines.indexOf('  Great Plains:'), lines.indexOf('  Spirit Sanctuary:'));
-		expect(plains[2]).toMatch(/^ {4}\(2\) pay 2 basic runes → fight one monster card from your hand \(uses a battle action\): possible; you may fight Plains Beast/);
+		expect(plains[2]).toMatch(/^ {4}\(2\) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand \(the fight uses a battle action\): possible; you may fight Plains Beast/);
 		expect(plains.some((l) => l.includes('monster fights here (engine trial fights'))).toBe(true);
 		expect(plains.some((l) => l.includes('Plains Beast (Barrier 40/40, hit 1)'))).toBe(true);
 	});

@@ -314,18 +314,9 @@ describe('updated trade class rules', () => {
 
 		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 1, choices: [2] }); // pick Mystic augment
 
-		expect(s.players.Red!.unplacedAugments?.map((a) => a.name)).toEqual(['Mystic', 'Spirit Augment']);
+		expect(s.players.Red!.unplacedAugments?.map((a) => a.name)).toEqual(['Mystic', 'Mystic']); // Rune Smith: 1 more of the same type (2026-12-15)
 		expect(s.players.Red!.mats.filter((r) => r.hasRune).length).toBe(0);
 		expect(s.players.Red!.lastAction?.log.some((l) => /Smith/i.test(l))).toBe(true);
 	});
 
-	test('the obsolete Undercover free-trade flag no longer waives a cost', () => {
-		let s = atLocation('Water Region');
-		s.players.Red!.freeNextRelicTrade = true;
-		s.players.Red!.mats = [];
-		const result = applyGameCommand(s, RED, { type: 'resolveLocationInteraction', rowIndex: 1, choices: [0] }, CATALOG);
-		expect(result.ok).toBe(false);
-		if (!result.ok) expect(result.error.code).toBe('cannot_afford');
-		expect(s.players.Red!.freeNextRelicTrade).toBe(true);
-	});
 });

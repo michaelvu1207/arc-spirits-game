@@ -9,7 +9,7 @@
 	 * A spirit whose cost leaves a choice opens the payment takeover (W1a): the stage becomes
 	 * the picker, picks are staged into the cost meter, and nothing is spent until Confirm
 	 * sends the exact items (the engine refuses any that do not pay the cost). What can pay is
-	 * the engine's list (`offer.costSlots`); an "Any Rune" cost never shows relics, not even
+	 * the engine's list (`offer.costSlots`); an "Any Rune" cost never shows other items, not even
 	 * dimmed. Scripted handlers ship no costSlots; their `options` are precise.
 	 */
 	import { onDestroy } from 'svelte';
@@ -99,7 +99,7 @@
 	// ── W1a payment takeover (plans/ux-overhaul.md §4.2) ─────────────────────
 	// Eligibility is engine-owned: `offer.costSlots` lists every held item that can
 	// satisfy each required unit. The payment rack renders ONLY that union — an
-	// "Any Rune" cost must not show relics, even as dimmed cards. Because costSlots
+	// "Any Rune" cost must not show other items, even as dimmed cards. Because costSlots
 	// scan the full held-mat array, eligible overflow runes beyond carry capacity are
 	// still selectable. Scripted handlers ship no costSlots; their `options` are precise.
 	let pickingSlot = $state<number | null>(null);
@@ -178,7 +178,7 @@
 					hasRune: true,
 					id: runeId,
 					name: label,
-					type: mat?.type ?? (/relic/i.test(label) ? 'relic' : 'rune')
+					type: mat?.type ?? 'rune'
 				}),
 				group: runeId ?? `rune-name:${label}`
 			};

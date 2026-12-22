@@ -4,7 +4,7 @@ import type { PlayCatalog, PlaySpirit } from '../types';
  * The hero classes (`class_type: 'human'` in the November 2026 catalog). Used only when the
  * play catalog carries no class rows (unit tests, frozen catalogs without `classes`).
  */
-const HERO_CLASS_FALLBACK = new Set([
+export const HERO_CLASS_FALLBACK: ReadonlySet<string> = new Set([
 	'Hero Mintyheart',
 	'Hero Ivern',
 	'Hero Nyra',

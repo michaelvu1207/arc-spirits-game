@@ -65,7 +65,7 @@ Seat specs: `gw` (= `gw:openai-codex/gpt-6.1-sol`, local gateway), `codex` (= `c
 1. **Rules brief** (first system message, the same bytes for the whole run, so providers can
    cache it). `rulesBrief.ts` builds it: a short core-rules part written from the engine and
    the docs, plus card text generated from the catalog and the engine's own tables (locations
-   and their actions, monster decks, Navigation Powers, relic tools, origin rewards, every
+   and their actions, monster decks, Navigation Powers, origin rewards, every
    class breakpoint text, every spirit). No strategy advice. Its sha256 goes in each header.
    The "rules brief" tests in `agents.test.ts` and `preview.test.ts` compare the hand-written
    statements (start Barrier, starting items, power draft, summon sizes, Rest capped at Max
@@ -117,7 +117,7 @@ It reuses `ml/actions.ts` `enumerateCandidates` and filters every candidate thro
 - Abyss monster cards: which deck to draw from, which revealed card to keep;
 - decision cards in every phase (Rider and Falconer cards come in the Location phase; the ML
   surface offers them only in Awakening), with dice pickers expanded per distinct tier set
-  (Sentinel, Arcane Alchemist); relic tools (keep / 2 VP / effect);
+  (Sentinel, Arcane Alchemist);
 - augment placement in every phase; every "or" option of a location row; monster rewards once
   per distinct rune choice; Cursed Spirit "Corrupt" rune picks.
 

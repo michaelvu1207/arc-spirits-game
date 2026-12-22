@@ -104,7 +104,7 @@ export const LOCATION_SECONDS = 120;
  * three post-location resolution steps (Benefits, Awakening, Cleanup). A forced
  * advance past any of these deadlines silently resolves an open obligation FOR the
  * player: auto-claiming a monster reward (making its `chooseRune` picks) or the
- * round's Benefits grants (defaulting the Tainted split + relic picks), abandoning an
+ * round's Benefits grants (defaulting the Tainted split + rune picks), abandoning an
  * un-flipped Awakening spirit / decision card, or auto-sacrificing for a Cleanup
  * corruption debt / rune overflow. When a PRESENT (non-bot) seat still holds such an
  * obligation we re-stamp a short grace instead of advancing, so an active player
@@ -140,7 +140,7 @@ export function phaseDurationMs(phase: GamePhase): number {
 }
 
 /**
- * Max runes (or relics) a player may CARRY into the next round. A player can hold
+ * Max runes a player may CARRY into the next round. A player can hold
  * more than this mid-round (overflow), but must discard down to the limit during
  * the Cleanup phase before the round can advance.
  */
@@ -201,7 +201,7 @@ export interface RoomChatMessage {
 
 export type SpiritSourceBag = 'Spirit World Bag' | 'Arcane Abyss Bag';
 export type DiceType = 'attack' | 'special' | 'defense';
-export type MatItemKind = 'rune' | 'augment' | 'relic';
+export type MatItemKind = 'rune' | 'augment';
 
 // ── Rules-engine additions (2D play mode) ─────────────────────────────────────
 
@@ -241,6 +241,27 @@ export function isEvilAlignment(statusLevel: number): boolean {
 	return statusLevel >= 2;
 }
 
+/** True when every player in the game is Evil (Corrupt or Fallen). */
+export function allPlayersEvil(state: { activeSeats: readonly string[]; players: Record<string, { statusLevel?: number } | undefined> }): boolean {
+	return state.activeSeats.length > 0 && state.activeSeats.every((s) => isEvilAlignment(state.players[s]?.statusLevel ?? 0));
+}
+
+/**
+ * Who may attack whom in the Encounter phase.
+ *  - Normally: Evil players (Corrupt, Fallen) attack the Good players (Pure, Tainted) at their location.
+ *  - While EVERY player in the game is Evil, there is no Good player left to attack: then Fallen players
+ *    may attack the Corrupt players at their location (Michael, 15 December 2026: "if all players are
+ *    evil, then fallen players may attack corrupt players").
+ */
+export function isEncounterAttacker(state: Parameters<typeof allPlayersEvil>[0], seat: string): boolean {
+	const level = state.players[seat]?.statusLevel ?? 0;
+	return allPlayersEvil(state) ? level >= 3 : isEvilAlignment(level);
+}
+export function isEncounterDefender(state: Parameters<typeof allPlayersEvil>[0], seat: string): boolean {
+	const level = state.players[seat]?.statusLevel ?? 0;
+	return allPlayersEvil(state) ? level === 2 : !isEvilAlignment(level);
+}
+
 /** The spirit-board cap — flat now. Corruption no longer shrinks your slots by status; instead
  *  each corruption forces an escalating sacrifice (see setCorruptionDiscardObligation). */
 export const MAX_SPIRITS = 7;
@@ -268,15 +289,19 @@ export function spiritLimitFor(_statusLevel?: number): number {
  * negative (a seat at 0 VP pays too).
  * `opts.maxOwed`: caps what THIS corruption owes.
  * `opts.maxCount` (`SACRIFICE_MAX`, 4): the cost stops growing there, so the 5th and later
- * corruptions cost 4 like the 4th (an awakened Cultist owes nothing at all).
+ * corruptions cost 4 like the 4th (an awakened Moon Cultist owes 2 fewer each time).
  */
+/** Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." */
+export const MOON_CULTIST_FEWER_SACRIFICES = 2;
+
 export function setCorruptionDiscardObligation(
 	player: PrivatePlayerState,
 	reason?: string,
 	opts?: { wasFallen?: boolean; vpBelowZero?: boolean; maxOwed?: number; maxCount?: number }
 ): number {
-	// Cultist: "When you become Corrupted, you sacrifice no spirits." (awakened Cultist only;
-	// Michael, 2026-11-28: no discard, and so no points lost for spirits that are missing).
+	// Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." (awakened Cultist only;
+	// Michael, 2026-12-22: "it should be discard 2 less spirits when corrupted". It was no
+	// sacrifice at all since 2026-11-28. Fewer owed also means fewer points lost for missing spirits.)
 	const cultist = (player.spirits ?? []).some(
 		(spirit) => !spirit.isFaceDown && (spirit.classes?.['Moon Cultist'] ?? 0) > 0
 	);
@@ -292,7 +317,7 @@ export function setCorruptionDiscardObligation(
 		}
 	}
 	const counted = Math.min(player.corruptionCount ?? 0, opts?.maxCount ?? Infinity);
-	let owed = cultist ? 0 : Math.max(0, counted);
+	let owed = Math.max(0, counted - (cultist ? MOON_CULTIST_FEWER_SACRIFICES : 0));
 	// This corruption owes at most `maxOwed`.
 	if (opts?.maxOwed != null) owed = Math.min(owed, opts.maxOwed);
 	if (owed <= 0) return 0;
@@ -402,7 +427,7 @@ export interface PendingDecision {
 	kind: string;
 	prompt: string;
 	options: { id: string; label: string }[];
-	/** Card header text when the card does not come from a class (e.g. "Relic: Firecracker").
+	/** Card header text when the card does not come from a class (e.g. "Cultivate: Fire Region").
 	 *  Without it, the UI derives the class name from `kind`. */
 	sourceLabel?: string;
 	/** A Location-Phase card that ends when the Benefits step starts. An unanswered card is
@@ -467,9 +492,7 @@ export type AwakenGrant =
 	| { kind: 'augment'; amount: number; source: string }
 	| { kind: 'taintedChoice'; amount: number; source: string }
 	| { kind: 'corruptChoice'; amount: number; source: string }
-	| { kind: 'fallenChoice'; amount: number; source: string }
-	/** Legacy replay shape from before Corrupt became Max Barrier OR a basic Rune. */
-	| { kind: 'relicChoice'; amount: number; source: string };
+	| { kind: 'fallenChoice'; amount: number; source: string };
 /**
  * Awakening-Phase rewards awaiting this player in the Cleanup phase (Cursed Spirit,
  * Dawn Sovereign, Abyss Harbinger, Queen, Relic Sentinel). Owner-only in the
@@ -481,12 +504,12 @@ export interface PendingAwakenRewardState {
 
 /**
  * A specific item the player elects to discard to pay a spirit's awaken cost.
- *   - `rune`    → a held rune/relic slot (`slotIndex` into `player.runes`).
+ *   - `rune`    → a held rune slot (`slotIndex` into `player.runes`).
  *   - `spirit`  → a class-trait spirit (`slotIndex` into `player.spirits`).
  *   - `augment` → one spirit-augment token from the player's pool.
  *   - `attackDie` → one owned attack die, by its stable instance id.
  * Sent on `awakenSpirit` so the owner picks WHICH items satisfy a discard cost
- * (e.g. a Fairy Rune vs a Firecracker Relic) instead of the engine auto-choosing.
+ * (e.g. a Fire Rune vs a Water Rune) instead of the engine auto-choosing.
  */
 export type AwakenDiscardRef =
 	| { kind: 'rune'; slotIndex: number }
@@ -500,9 +523,9 @@ export type AwakenDiscardRef =
  */
 export interface AwakenDiscardOption {
 	ref: AwakenDiscardRef;
-	/** Display label (rune/relic/spirit name, or "Augment"). */
+	/** Display label (rune/spirit name, or "Augment"). */
 	label: string;
-	/** Catalog rune id for icon lookup (rune/relic options only). */
+	/** Catalog rune id for icon lookup (rune options only). */
 	runeId?: string;
 }
 
@@ -536,7 +559,7 @@ export interface AwakenOffer {
 	requiresSelection?: true;
 	/** Candidate items to discard. Empty for free flips and event-flag conditions
 	 *  that need no per-item choice; populated for scripted discard handlers
-	 *  (Faeries, relic/trait discards) AND rune-cost flips (the cost-eligible mats
+	 *  (Faeries, rune/trait discards) AND rune-cost flips (the cost-eligible mats
 	 *  only — see the S2 fix in buildAwakenOffer). */
 	options: AwakenDiscardOption[];
 	/**
@@ -563,14 +586,14 @@ export interface AwakenOffer {
 
 /** One unit of a `rune_cost` awaken cost, with the exact mats that can pay it. */
 export interface AwakenCostSlot {
-	/** Display label of the requirement ("Flower", "Any Relic"). */
+	/** Display label of the requirement ("Fire Rune", "Any Rune"). */
 	need: string;
 	/** Catalog rune id for icon lookup (named requirements only; absent for wildcards). */
 	needRuneId?: string;
-	/** True when any mat of the requirement's kind pays it ("Any Rune" / "Any Relic"). */
+	/** True when any mat of the requirement's kind pays it ("Any Rune"). */
 	wildcard: boolean;
 	/** ONLY the refs that legally satisfy THIS slot (a Flower slot lists held Flowers;
-	 *  an "Any Relic" slot lists every held relic). */
+	 *  an "Any Rune" slot lists every held rune). */
 	eligibleRefs: AwakenDiscardRef[];
 }
 
@@ -585,7 +608,7 @@ export interface AwakenIneligibleMat {
 
 /**
  * A face-down spirit the player CANNOT yet awaken — its condition isn't satisfiable
- * right now (e.g. a Faerie that wants a relic the player doesn't hold, or a
+ * right now (e.g. a Faerie that wants a rune the player doesn't hold, or a
  * location-gated discard they didn't travel to). Surfaced in Cleanup as a passive,
  * non-clickable hint so the owner always sees WHAT a face-down spirit needs to
  * awaken, even before they can pay it. Built alongside {@link AwakenOffer}; carries
@@ -625,7 +648,7 @@ export interface MonsterState {
 	 *  takes full damage from everyone. */
 	statusDamageReduction?: true;
 	/** The ability of a Difficulty 2 deck card: against a player who has defeated this many Difficulty 2
-	 *  deck cards it deals 4 more damage and takes 4 less (rules.ts difficulty2Enraged). */
+	 *  deck cards it deals 4 more damage and takes 7 less (rules.ts difficulty2Enraged); since 12 December 2026 also on Difficulty 1 deck cards, which count Difficulty 1 defeats. */
 	enragedAfterKills?: number;
 	/** @deprecated The former Difficulty 3 mark (5 December 2026: a Fallen player could not fight the card). No longer
 	 *  written; a card from a saved game that has it is fought at every status and takes the status reduction. */
@@ -686,6 +709,8 @@ export interface CombatSide {
 	damageDealt: number;
 	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
 	attackedFirst?: boolean;
+	/** Monster fights from 2026-12-17: what the monster's initiative die gave (1 or 0). Older records lack it: 1. */
+	opponentInitiative?: number;
 	/** Which side of a group Encounter (PvP) this combatant fought on. */
 	side?: 'evil' | 'good';
 	/** Knocked out of the exchange (zero barrier / corrupted, not stun-immune). */
@@ -719,14 +744,14 @@ export interface PlayCatalogGuardian {
 	originId: string | null;
 }
 
-/** One resolved mat line of a spirit's awaken cost (a rune/relic UUID + how many of it). */
+/** One resolved mat line of a spirit's awaken cost (a rune UUID + how many of it). */
 export interface AwakenMatRequirement {
 	runeId: string;
 	name: string;
 	kind: MatItemKind;
 	/** Number of copies of this rune required (repeated UUIDs collapse into this). */
 	count: number;
-	/** True for the two wildcard ids (Any Relic / Any Rune) — accepts any item of that kind. */
+	/** True for the wildcard id (Any Rune) — accepts any item of that kind. */
 	wildcard: boolean;
 }
 
@@ -820,11 +845,6 @@ export interface PlayCatalog {
 	 * catalog card of that difficulty is dealt (the behaviour before 2026-11-13).
 	 */
 	monsterPools?: MonsterPoolRow[];
-	/**
-	 * VP of a relic tool's "gain N VP or …" side, from relics.json ability text. Absent ⇒ 2 (every
-	 * catalog saved before 2026-11-13); loaders write it only when it is not 2, so those hashes stay.
-	 */
-	relicToolVp?: number;
 }
 
 
@@ -1015,8 +1035,14 @@ export interface PrivatePlayerState {
 	pendingMonsterDraw?: MonsterDrawState | null;
 	/** Round of this player's last monster-deck draw. */
 	monsterDrawRound?: number;
+	/** The Great Plains Monster Fight trade (Michael, 2026-12-15: pay 2 basic runes to draw a monster
+	 *  card and do a monster fight): what payments of round `round` still give. Each payment gives 1
+	 *  draw and 1 fight; both are optional. */
+	plainsFight?: { round: number; draws: number; fights: number };
 	/** Difficulty 2 deck cards this player has defeated (the Difficulty 2 ability reads it; rules.ts difficulty2Enraged). */
 	difficulty2Kills?: number;
+	/** Difficulty 1 deck cards this player has defeated (the same ability on Difficulty 1 cards). */
+	difficulty1Kills?: number;
 	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];
@@ -1122,6 +1148,12 @@ export interface PrivatePlayerState {
 	 * every combat and each one that hits is 1 initiative.
 	 */
 	extraInitiativeDice?: number;
+	/** Spirits this player has discarded in this round, not counting corruption (Hero Ironmane). */
+	spiritsDiscarded?: number;
+	/** Initiative Dice already gained from Hero Ironmane (one for each awake copy, once). */
+	ironmaneDiceGained?: number;
+	/** Exalted Attack Dice Root Druid has given this player (makes their ids). */
+	druidDiceMade?: number;
 	/** The side of the initiative die this player rolled in the last combat (1 to 12). */
 	initiativeRoll?: number;
 	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */
@@ -1136,18 +1168,13 @@ export interface PrivatePlayerState {
 	witchBorrowedDice?: { fromSeat: SeatColor; die: AttackDie }[];
 	/** Sentinel: the damage of the dice discarded before this combat's roll (`sentinelDamagePerDie` each). Per combat. */
 	discardDamageBonus?: number;
-	/** Salamander: roll again each attack die that shows 0, once. Per combat. */
-	rerollZeroDice?: boolean;
-	/** Firecracker relic used for its effect: strike first in the next combat (count of uses). */
-	strikeFirstCharges?: number;
+	/** Fire Salamander: roll again each attack die that shows less than its average, once. Per combat. */
+	rerollAttackDice?: boolean;
 	/** Wanderer: the location of the previous round (set when a new round begins). */
 	previousDestination?: string | null;
-	/** Origins whose 5-spirit relic this player already gained (a one-time reward). */
-	originRelicsGained?: string[];
-	/** Cultivator (5) already granted its relic this game (it grants it once per game). */
-	cultivatorRelicGained?: boolean;
-	/** The round of this player's last Arcane Alchemist conversion (one a round). */
-	alchemistConvertedRound?: number;
+	/** Spirit slots a class answer asked the runtime to discard through the normal discard (Hero Nyra's
+	 *  3 spirits); the runtime empties it right after the answer. */
+	queuedSpiritDiscards?: number[];
 	/** When true, the player ignores Stun effects. */
 	stunImmune: boolean;
 	/** Knocked out of the CURRENT combat exchange (hit zero barrier / corrupted, and
@@ -1162,8 +1189,6 @@ export interface PrivatePlayerState {
 	encounterVote?: 'attack' | 'decline' | null;
 	/** Spirit Augment specials the player holds. */
 	spiritAugments: number;
-	/** Relic specials the player holds. */
-	relics: number;
 	/** Extra actions granted this round, keyed by action type. */
 	extraActions: Record<string, number>;
 	/** Wildling: its extra battle action was given this round (once a round; cleared with the round). */
@@ -1205,8 +1230,6 @@ export interface PrivatePlayerState {
 	 * begins. Modeled as a flag honored by the summon UI + bots.
 	 */
 	redrawAvailable: boolean;
-	/** Legacy replay field from the removed one-shot trade-cost waiver. */
-	freeNextRelicTrade: boolean;
 	/**
 	 * Status thresholds crossed this round, recorded by the `onStatusChange`
 	 * trigger and consumed in the Awakening Phase (cleanup) by the status-driven
@@ -1480,7 +1503,7 @@ export type DebugGrant =
 	| { kind: 'augment'; classId?: string; amount: number }
 	/** Add a catalog spirit to an open slot, face-up or face-down (to test awaken). */
 	| { kind: 'spirit'; spiritId: string; faceDown: boolean }
-	/** Add a catalog rune/relic/augment-item to the rune mat (e.g. to pay an awaken cost). */
+	/** Add a catalog rune/augment-item to the rune mat (e.g. to pay an awaken cost). */
 	| { kind: 'rune'; runeId: string }
 	/** Set the player's status level (0 Pure … 3 Fallen). */
 	| { kind: 'status'; level: number }
@@ -1537,8 +1560,6 @@ export type GameCommand =
 			corruptMaxBarrier?: number;
 			corruptRunePicks?: number[];
 			fallenMaxBarrier?: number;
-			/** Legacy replay payload; ignored by current Cursed Spirit grants. */
-			relicPicks?: number[];
 	  }
 	| { type: 'forceAdvancePhase' }
 	/** Say that this seat now reads `seatColor`'s bot reasoning (public; no game effect). */
@@ -1562,7 +1583,7 @@ export type GameCommand =
 	 * Flip a face-down spirit face-up, paying its awaken cost. `runeInstanceIds`
 	 * disambiguates which rune copies pay a `rune_cost`; `discardRefs` lets the
 	 * owner choose which items satisfy a scripted discard cost (a Fairy Rune vs a
-	 * Firecracker Relic, which relics/traits to shed). Both default to the engine's
+	 * Fire Rune, which runes/traits to shed). Both default to the engine's
 	 * auto-pick when omitted.
 	 */
 	| {
@@ -1581,7 +1602,7 @@ export type GameCommand =
 	| { type: 'manualAwaken'; slotIndex: number }
 	/**
 	 * DEV-ONLY god-mode grant. Mutates a player's state to hand them any resource for
-	 * testing ability UX (attack dice, max barrier, VP, a spirit, a rune/relic, an
+	 * testing ability UX (attack dice, max barrier, VP, a spirit, a rune, an
 	 * augment, a status level, full restore). `seatColor` targets another player (e.g. set
 	 * someone's corruption level from the roster); omitted ⇒ the sender's own seat.
 	 * Server-gated to dev builds in the commands endpoint — never resolvable in production.
@@ -1594,7 +1615,7 @@ export type GameCommand =
 	 * Summon, heals, trades are all rows); there are no generic always-available actions.
 	 * `choices[k]` selects which option to take for the k-th "or" gain in that row
 	 * (defaults to the first option). `costChoices` lets the player pick WHICH held
-	 * slot to discard for each WILDCARD cost ("any relic" / "any basic rune") — array
+	 * slot to discard for each WILDCARD cost ("any basic rune") — array
 	 * indices into `player.mats`. Omitted/invalid entries fall back to auto-pick, so
 	 * bots and specific (non-wildcard) costs are unaffected.
 	 */
@@ -1610,7 +1631,7 @@ export type GameCommand =
 	// `resolveLocationInteraction`); omitted or invalid entries fall back to auto-pick.
 	| { type: 'startCombat'; handIndex: number; costChoices?: number[] }
 	/** Draw (reveal) the top monster card of an Abyss difficulty deck. */
-	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean }
+	| { type: 'drawMonsterCards'; difficulty: 1 | 2 | 3; /** Take the permanent monster instead, when nobody holds it (difficulty is ignored). */ permanent?: boolean; /** At the Great Plains: the rune slots that pay the Monster Fight trade. */ costChoices?: number[] }
 	/**
 	 * Keep the revealed card (one card is revealed). `returnToDeck` puts the revealed card back on top
 	 * of its deck instead of keeping it; `replaceHandIndex` keeps it and puts that held card back on
@@ -1644,7 +1665,7 @@ export type GameCommand =
 	| { type: 'redrawHandDraws' }
 	| { type: 'flipSpirit'; slotIndex: number }
 	| { type: 'discardSpirit'; slotIndex: number }
-	/** Discard a held rune/relic (Cleanup phase) to get under the carry limit. */
+	/** Discard a held rune (Cleanup phase) to get under the carry limit. */
 	| { type: 'discardRune'; slotIndex: number }
 	/**
 	 * Throw away one of your own attack dice, by choice, at any time in an active game (Michael,

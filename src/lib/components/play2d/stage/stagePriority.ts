@@ -3,7 +3,7 @@
  * and GameBoard2D (the info panel), so both agree.
  *
  * Play test 2 (2026-11-12): in the Awakening step the "Place augments" screen covered a
- * pending relic-tool card. A pending decision card now comes first in that step; the
+ * pending decision card. A pending decision card now comes first in that step; the
  * augments wait and show again when the cards are answered.
  */
 export interface StagePriorityInput {

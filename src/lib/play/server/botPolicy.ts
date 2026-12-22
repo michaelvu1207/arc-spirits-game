@@ -37,7 +37,7 @@ import {
 	nextMonsterCardCommand
 } from '../bots/monsterCardAutopilot';
 import { applyTrigger, awakenedClassCounts } from '../effects/apply';
-import { ORIGIN_REWARDS } from '../effects/relicTools';
+import { ORIGIN_REWARDS } from '../effects/originRewards';
 import {
 	ALL_DESTINATIONS,
 	SPIRIT_WORLD_ONLY,
@@ -227,30 +227,6 @@ function destinationOfferingAction(
 	return null;
 }
 
-/**
- * The Spirit World that SELLS a class augment for one of `classNames` (a chooseRune trade). Class
- * augments live at specific realms — Fighter/Cultivator/Beast at Water Region, Elementalist
- * /Mystic at Mountain Region — and are a DETERMINISTIC way to push a class count PAST what the
- * shared spirit pool yields, up to a steep breakpoint. (Unlike praying for draws, buying an augment
- * is reliable, so committing relics to it is not the luck-based force-stacking we avoid for spirits.)
- */
-function destinationOfferingAugment(
-	catalog: PlayCatalog,
-	classNames: readonly string[]
-): NavigationDestination | null {
-	const ids = new Set(catalog.classes.filter((c) => classNames.includes(c.name)).map((c) => c.id));
-	for (const d of SPIRIT_WORLD_ONLY as readonly NavigationDestination[]) {
-		const rows = locationInteractionsFor(catalog, d);
-		if (
-			rows.some((r) =>
-				r.gains.some((g) => g.type === 'chooseRune' && g.options.some((o) => o.classId && ids.has(o.classId)))
-			)
-		)
-			return d;
-	}
-	return null;
-}
-
 /** Is there an awakened spirit with a free augment slot to host another class augment? Mirrors the
  *  placeAugments target search — used to avoid buying an augment we couldn't place (never unplaced). */
 function hasAugmentCapacity(player: BotPlayer): boolean {
@@ -261,26 +237,6 @@ function hasAugmentCapacity(player: BotPlayer): boolean {
 		).length;
 		return placed < ownerAugmentCapacity(player, s);
 	});
-}
-
-/**
- * Should the bot detour to Mountain Region to BUY an Elementalist augment? Only when it's worth crossing
- * a steep upgrade breakpoint it can't otherwise reach: dice are still upgradable, the Elementalist
- * count is adjacent to a big jump (3→4 lifts the Rest from 2→5 dice, 4→5 from 5→10), and it holds a
- * relic to pay AND an awakened spirit to host the augment. This is the DETERMINISTIC path past the
- * ~3 Elementalists the spirit pool yields — the only way the super-linear curve actually pays off.
- */
-function wantsElementalistAugment(player: BotPlayer, profile: BotProfile): boolean {
-	if (profile.pursuePvp || profile.pursueCorruption) return false;
-	if (!player.attackDice.some((d) => d.tier === 'basic' || d.tier === 'enchanted')) return false;
-	const c = awakenedClassCounts(player)['Elementalist'] ?? 0;
-	// Augment 1→2→3→4→5 toward the steep breakpoints. Crucially fires at count 1: a lone Elementalist
-	// upgrades NOTHING on the super-linear curve (breakpoint starts at 2), so a bot stuck at count 1
-	// with a basic-dice pool + a relic must be able to buy its way to count 2 — else it deadlocks,
-	// resting forever on 10 un-upgradable basic dice (the exact 100-round jam seen at hp4).
-	if (c < 1 || c >= 5) return false;
-	if (!player.mats.some((r) => r.hasRune && r.type === 'relic')) return false; // can pay the trade
-	return hasAugmentCapacity(player);
 }
 
 /**
@@ -322,57 +278,6 @@ function teamIncomplete(player: BotPlayer, profile: BotProfile, counts: Record<s
 	return false;
 }
 
-/** The Spirit World whose reward rows grant an Arcane-Abyss summon (Mountain Region: relic → abyssSummon).
- *  Deterministic access to the Abyss bag, where the arcane sources + action-economy spirits live. */
-function destinationOfferingAbyssSummon(catalog: PlayCatalog): NavigationDestination | null {
-	for (const d of SPIRIT_WORLD_ONLY as readonly NavigationDestination[]) {
-		const rows = locationInteractionsFor(catalog, d);
-		if (rows.some((r) => r.gains.some((g) => g.type === 'action' && g.action === 'abyssSummon'))) return d;
-	}
-	return null;
-}
-
-/** Should the bot detour to fish the Arcane Abyss bag for an ARCANE source? Only once the core
- *  build is done (dice exalted, max barrier maxed, sustain) but it still lacks arcane — Huntress
- *  (+3 arcane on awaken) / Sorcerer (exalted→arcane on rest) are the ~16+ damage the hp14 boss
- *  one-shot needs that a 10-exalted pool (mean 10) + scarce Spirit Animals can't reach. ~4 arcane
- *  sources in the 37-card bag → a few Cyber visits find one. Gated on pursueArcane + a relic to pay
- *  + no pending arcane recruit, so it neither over-fishes nor blocks the core build. */
-function wantsArcaneFish(player: BotPlayer, profile: BotProfile): boolean {
-	if (!profile.pursueArcane) return false;
-	if (!atDiceCap(player, profile)) return false;
-	if (player.attackDice.some((d) => d.tier === 'basic' || d.tier === 'enchanted')) return false;
-	if (player.maxBarrier < profile.maxBarrierTarget) return false;
-	if (!hasSustain(player) && !canRestoreBarrierViaEconomy(player)) return false;
-	if (hasArcaneSource(player)) return false;
-	if (player.pendingDraw || player.spirits.some((sp) => sp.isFaceDown)) return false; // pending recruit already
-	if (!player.mats.some((r) => r.hasRune && r.type === 'relic')) return false; // can pay the trade
-	return true;
-}
-
-/**
- * Should the bot fish the Arcane Abyss bag NOW — for a CLIMB-COMPRESSOR (Aquamaiden/Golem/Firekeeper/
- * Guardian damage-mitigation, or Paladin's damage-double) or, for pursueArcane builds, an arcane
- * source? These cost-7-9 spirits are the levers that collapse the ~17-round climb (mitigation lets
- * barrier survive two top-rung hits → far fewer restore-barrier rounds; Paladin one-shots the boss). Unlike
- * wantsArcaneFish (late, post-cap, arcane-only) this fires EARLIER — once a real dice pool has started
- * (≥4 dice) — so the compressor is awakened BEFORE the hard rungs. Gated on: a relic to pay the Cyber
- * City "relic → abyssSummon" trade, no recruit already pending (so it never stacks unawakened fishes),
- * and room (a free slot or cullable dead weight) so the keep can actually be placed.
- */
-function wantsAbyssFish(player: BotPlayer, profile: BotProfile): boolean {
-	if (profile.pursuePvp || profile.pursueCorruption) return false;
-	if (player.pendingDraw || player.spirits.some((sp) => sp.isFaceDown)) return false;
-	if (!player.mats.some((r) => r.hasRune && r.type === 'relic')) return false;
-	const room =
-		player.spirits.length < spiritLimitFor(player.statusLevel) ||
-		player.spirits.some((s) => !s.isFaceDown && keepValue(s, player, profile, null) <= 1);
-	if (!room) return false;
-	// The climb-compressor lever: fish once the dice pool has started, until we own a compressor.
-	if (player.attackDice.length >= 4 && !hasClimbCompressor(player)) return true;
-	// The arcane lever (pursueArcane only): defer to the stricter, post-core wantsArcaneFish.
-	return wantsArcaneFish(player, profile);
-}
 
 /**
  * Pick the ONE specialized Spirit World to visit this round (you only get one build action per
@@ -398,23 +303,6 @@ function chooseBuildDestination(
 		const d = legalDest(destinationOfferingAction(catalog, 'spiritWorldSummon'));
 		if (d) return d;
 	}
-	// 1a. Fish the Arcane Abyss for a COMPRESSOR (Mountain Region: relic → abyssSummon) — HIGH priority so a
-	//     Fairy relic is reserved for it before augments. Damage-mitigation (Aquamaiden/Golem/Firekeeper
-	//     /Guardian) lets barrier survive two top-rung hits → far fewer climb restore-barrier rounds; Paladin
-	//     doubles the roll on odd barrier → one-shots the boss. These cost-7-9 spirits collapse the
-	//     ~17-round climb, worth far more than an augment. wantsAbyssFish gates on ≥4 dice (core started),
-	//     a relic, room, and lacking a compressor, so it fires once mid-build and not again until awakened.
-	if (wantsAbyssFish(player, profile)) {
-		const d = legalDest(destinationOfferingAbyssSummon(catalog));
-		if (d) return d;
-	}
-	// 1b. Detour to buy an Elementalist augment (Mountain Region) to cross a steep upgrade breakpoint the
-	//     spirit pool can't reach — turns the basic→exalted Rest grind into 1–2 Rests. Deterministic,
-	//     so worth a relic + a round, unlike fishing draws for a 4th/5th Elementalist spirit.
-	if (wantsElementalistAugment(player, profile)) {
-		const d = legalDest(destinationOfferingAugment(catalog, ['Elementalist']));
-		if (d) return d;
-	}
 	// 2. Cultivate while max barrier is short and actionable.
 	if (
 		profile.cultivateForMaxBarrier &&
@@ -436,43 +324,23 @@ function chooseBuildDestination(
 		const d = legalDest(destinationOfferingAction(catalog, 'rest'));
 		if (d) return d;
 	}
-	// 3c. Late-game DAMAGE CAP: once the core build is done but expected attack can't one-shot the
-	//     toughest rung, buy Beast augments (+1 combat damage each, slot-free). Relics are
-	//     action economy: spend a held one on the Tidal "Animal" augment, else Cultivate for origin
-	//     runes (which trade up to relics) so the augment spree keeps funding itself.
-	{
-		const coreBuilt =
-			atDiceCap(player, profile) &&
-			player.maxBarrier >= profile.maxBarrierTarget &&
-			!player.attackDice.some((d) => d.tier === 'basic' || d.tier === 'enchanted');
-		const belowOneShot = expectedAttack(state, seat, catalog) < maxLadderHp(catalog) + 1;
-		if (coreBuilt && belowOneShot && hasAugmentCapacity(player)) {
-			const heldRelics = player.mats.filter((r) => r.hasRune && r.type === 'relic').length;
-			if (heldRelics >= 1) {
-				const d = legalDest(destinationOfferingAugment(catalog, ['Beast']));
-				if (d) return d;
-			}
-		}
-	}
 	// 4. Fallback: summon (more flat-damage spirits, or the bootstrap when nothing else is actionable).
 	const summon = legalDest(destinationOfferingAction(catalog, 'spiritWorldSummon'));
 	if (summon) return summon;
 	return chooseSpiritWorld(state, seat, catalog, profile, rng) ?? null;
 }
 
-const RELIC_TARGET = 5; // relics are awaken fuel + pay "any relic" costs — keep a few on hand
-
 /**
  * Should the bot resolve this location interaction? Plays a location like a thorough real player:
  * take every FREE gain (build action, free rune; a free barrier restore only when actually hurt), and any
- * affordable TRADE whose gain advances the build (buy relics up to a target, restore barrier when hurt, take
+ * affordable TRADE whose gain advances the build (restore barrier when hurt, take
  * runes/augments/class-runes/summons we can use). There is no artificial one-action cap — the bot
  * may resolve every worthwhile row the location offers (each row once per round).
  */
 /** Best chooseRune-option INDEX for an augment trade whose class augment CROSSES a useful
  * breakpoint — Fighter while still building dice, Cultivator while still building max barrier
  * (preferring the count nearest the cap-reaching breakpoint), or a flat-damage augment once
- * built — or -1 if none is worth it. Buying must ADVANCE the build, never just spend a relic. */
+ * built — or -1 if none is worth it. Buying must ADVANCE the build, never just spend a rune. */
 function augmentWorth(
 	player: BotPlayer,
 	profile: BotProfile,
@@ -491,8 +359,8 @@ function augmentWorth(
 		const c = counts[cls] ?? 0;
 		let score = 0;
 		// OPPORTUNISTIC ONLY: cross a steep tier you're ALREADY adjacent to (count 2→3 = +3, 3→4 = +5).
-		// Never from a low base (0/1 → +1 isn't worth a relic) and never to FORCE a count we don't
-		// nearly have — grinding draws/relics toward a far breakpoint is luck-based, so we don't.
+		// Never from a low base (0/1 → +1 isn't worth a rune) and never to FORCE a count we don't
+		// nearly have — grinding draws/runes toward a far breakpoint is luck-based, so we don't.
 		// Fighter augment raises the dice-ADD rate (super-linear 2/3/4/5 → +1/+2/+5/+10 per Rest). While
 		// dice are NOT yet capped this is the BINDING bottleneck — there is no point upgrading dice that
 		// don't exist yet — so it OUTRANKS the Elementalist (upgrade) augment and fires from count 2 (the
@@ -530,7 +398,6 @@ function augmentChoices(
 
 function wantsInteraction(player: BotPlayer, profile: BotProfile, it: LocationInteraction, catalog: PlayCatalog): boolean {
 	const hurt = player.barrier < player.maxBarrier;
-	const heldRelics = player.mats.filter((s) => s.hasRune && s.type === 'relic').length;
 	if (it.kind === 'gain') {
 		// Free. Take it — unless it's purely a barrier restore we don't need right now.
 		if (it.gains.every((g) => g.type === 'restoreBarrier')) return hurt;
@@ -540,29 +407,13 @@ function wantsInteraction(player: BotPlayer, profile: BotProfile, it: LocationIn
 	let want = false;
 	for (const g of it.gains) {
 		if (g.type === 'restoreBarrier') want ||= hurt;
-		else if (g.type === 'gainMaxBarrier')
-			want ||= player.maxBarrier < profile.maxBarrierTarget && heldRelics > 1;
 		else if (g.type === 'vp') want = true;
-		// A relic → 2nd build action this turn only when it clearly helps (still building dice/max barrier)
-		// and we can keep a relic in reserve — never just to spend.
-		else if (g.type === 'action')
-			// Spend relics on the abyss-summon fish (arcane) only. Do NOT blow them on an extra
-			// summon/build action — relics are reserved for the Elementalist augments (count→5, the
-			// dice-upgrade speed lever) and the late Spirit-Animal damage cap. Wasting the 2 starting
-			// Fairy relics on a 2nd summon was stranding the bot at Elementalist count 3 (the slow grind).
-			want ||= g.action === 'abyssSummon' && wantsAbyssFish(player, profile);
-		// Buy + place a class augment only when it CROSSES a useful breakpoint (see augmentWorth) — but
-		// RESERVE the relic when a compressor fish is wanted: the Abyss compressor (climb collapse) is
-		// worth far more than any augment, and the augment row otherwise resolves first (lower rowIndex)
-		// and spends the relic before the abyssSummon row can. Skipping it here lets the same Cyber visit
-		// fall through to the abyssSummon fish.
+		// Buy + place a class augment only when it CROSSES a useful breakpoint (see augmentWorth).
 		else if (g.type === 'chooseRune') {
-			if (wantsAbyssFish(player, profile)) continue;
 			want ||= augmentWorth(player, profile, g.options, catalog) >= 0;
 		}
 		else if (g.type === 'rune') {
-			if (g.rune.type === 'relic') want ||= heldRelics < RELIC_TARGET; // buy awaken fuel
-			else want ||= true; // origin rune / augment — cheap build fuel
+			want ||= true; // origin rune / augment — cheap build fuel
 		}
 	}
 	return want;
@@ -650,8 +501,7 @@ export interface BotProfile {
 	searchMultiplayer?: boolean;
 	/**
 	 * Pursue ARCANE BURST: spend a monster-reward token on an Arcane Abyss Summon to fish for an
-	 * arcane source (Sorcerer / Huntress), keep + awaken it (the starting Fairy relics
-	 * + claimed relics pay the "any relic" awaken cost), then rest to convert exalted dice → arcane
+	 * arcane source (Sorcerer / Huntress), keep + awaken it, then rest to convert exalted dice → arcane
 	 * (mean 2.0 vs 1.0). Roughly doubles firepower → one-shots the hp14 boss → collapses the round
 	 * count. The "full-scope" lever for the top tiers.
 	 */
@@ -668,7 +518,7 @@ export interface BotProfile {
 	/**
 	 * Pursue the EVIL-HUNTER / PvP line: build a small Cursed-Spirit + Sharpshooter core, then
 	 * deliberately corrupt all the way to Fallen at the Abyss (each crossing pays out the held
-	 * Cursed Spirits — max barrier → relic → augment), and from then on co-locate with the Good
+	 * Cursed Spirits — max barrier → rune → augment), and from then on co-locate with the Good
 	 * players every round to launch the unanimous group attack for +2 VP each, +2 per corruption. The
 	 * aggressive line the design wants to dominate. Implies corruption-aware play.
 	 */
@@ -1005,7 +855,7 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 	},
 	// PVPHUNTER — the aggressive Evil line the design wants to be dominant. Build a small Cursed +
 	// Sharpshooter core, descend to Fallen at the Abyss (each crossing pays the Cursed Spirits out:
-	// max barrier → relic → augment), then co-locate with the Good players every round and launch the
+	// max barrier → rune → augment), then co-locate with the Good players every round and launch the
 	// unanimous group attack for +2 VP each, +2 per corruption (Sharpshooter lets it strike through the
 	// corrupting descent hits). Low max barrier — it corrupts on purpose, so over-building is wasted.
 	pvphunter: {
@@ -1026,7 +876,7 @@ export const BOT_PROFILES: Record<string, BotProfile> = {
 		cultivatorTarget: 2
 	},
 	// CURSED — the Cursed-Spirit value engine WITHOUT PvP: stack Cursed Spirits, descend the
-	// corruption ladder through fights for the threshold rewards (max barrier → relic → augment,
+	// corruption ladder through fights for the threshold rewards (max barrier → rune → augment,
 	// each ×Cursed held), then convert that surplus into a normal VP win. Isolates the cursed
 	// economy from the PvP payoff so the battery can attribute each independently.
 	cursed: {
@@ -1277,7 +1127,7 @@ function killProbabilityAfterTrigger(
 	// is impossible. (skipTakeDamage from a Guardian dodges the hit entirely.)
 	const mitigation = (player.damageReduction ?? 0) + (player.deflect ?? 0);
 	// The Difficulty 2 ability and the all-Evil rule (rules.ts MonsterFightContext).
-	const fight = { ...monsterFightContext(sim, null), difficulty2Kills: player.difficulty2Kills ?? 0 };
+	const fight = { ...monsterFightContext(sim, null), difficulty2Kills: player.difficulty2Kills ?? 0, difficulty1Kills: player.difficulty1Kills ?? 0 };
 	const incoming = Math.max(0, monsterDamageAgainst(monster, fight) - mitigation);
 	// Deflected damage is dealt BACK to the monster (rules 2026-07-03) and counts toward
 	// the kill, so the roll only has to cover the remainder. A Guardian dodge
@@ -1298,10 +1148,10 @@ function killProbabilityAfterTrigger(
 		// flat-damage spirits (Spirit Animals) — the very firepower the hp-rich rungs need. So only
 		// punch through when corruption is UNAVOIDABLE (incoming > maxBarrier, i.e. even a full barrier
 		// dies), the caller opts in (pursueCorruption), we have a simultaneous-attack class
-		// (Sharpshooter / Mystic ≥2) to still strike, and status ≤ 1 so we don't fall to Fallen.
+		// (Hero Ivern) to still strike, and status ≤ 1 so we don't fall to Fallen.
 		if (incoming < player.maxBarrier) return 0;
 		const c = awakenedClassCounts(player);
-		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1 || (c['Mystic'] ?? 0) >= 2;
+		const simultaneous = (c['Hero Ivern'] ?? 0) >= 1;
 		if (allowCorruptKill && simultaneous && (player.statusLevel ?? 0) <= 1) {
 			return firepowerFromClone(sim, player, hpTarget, catalog, reduction);
 		}
@@ -1445,13 +1295,10 @@ function hasSustain(player: BotPlayer): boolean {
 
 /**
  * Can the bot restore barrier the SAFE way via the location economy instead of corrupting?
- * The restore barrier path is: Cultivate → origin runes → a rune trade that restores barrier
- * (every location's rune→relic row restores barrier), or a held relic → restore barrier at
- * Forest Region. True if it holds a relic, holds an origin rune, or has ≥3 same-origin spirits
- * to Cultivate runes from.
+ * The restore barrier path is: Cultivate → origin runes → a rune trade that restores barrier.
+ * True if it holds an origin rune, or has ≥3 same-origin spirits to Cultivate runes from.
  */
 function canRestoreBarrierViaEconomy(player: BotPlayer): boolean {
-	if (player.mats.some((r) => r.hasRune && r.type === 'relic')) return true;
 	if (player.mats.some((r) => r.hasRune && r.originId)) return true;
 	const byOrigin: Record<string, number> = {};
 	for (const sp of player.spirits) {
@@ -1470,27 +1317,12 @@ function canRestoreBarrierViaEconomy(player: BotPlayer): boolean {
  * arcane on awaken; Abyss Harbinger on corruption)? Arcane dice average 2.0 vs exalted's 1.0, so
  * an arcane source roughly DOUBLES firepower — the lever that one-shots the hp14 boss. When a
  * `pursueArcane` bot lacks one, it spends a monster-reward token on an Arcane Abyss Summon to
- * fish for it (its starting Fairy relics fuel the "any relic" awaken cost).
+ * fish for it.
  */
 function hasArcaneSource(player: BotPlayer): boolean {
 	if (player.attackDice.some((d) => d.tier === 'arcane')) return true;
 	const c = awakenedClassCounts(player);
 	return (c['Tide Huntress'] ?? 0) > 0 || (c['The Corruptor'] ?? 0) > 0;
-}
-
-/** Climb-compressors the bot fishes the Abyss for: mitigation, attack-first,
- * flat damage, or build acceleration from the current live class abilities. */
-function hasClimbCompressor(player: BotPlayer): boolean {
-	const c = awakenedClassCounts(player);
-	return (
-		(c['Shorekeeper'] ?? 0) > 0 ||
-		(c['Fire Queen'] ?? 0) > 0 ||
-		(c['Raged Berserker'] ?? 0) > 0 ||
-		(c['Mountain Monk'] ?? 0) > 0 ||
-		(c['Storm King'] ?? 0) > 0 ||
-		(c['Guardian'] ?? 0) > 0 ||
-		(c['Root Druid'] ?? 0) > 0
-	);
 }
 
 /**
@@ -1524,7 +1356,7 @@ function classNeedValue(
 		}
 		case 'Cursed Spirit':
 			// Corruption / PvP build: each awakened Cursed Spirit turns a corruption CROSSING into
-			// rewards (Tainted → +1 max barrier, Corrupt → relic, Fallen → augment). It keeps paying
+			// rewards (Tainted → +1 max barrier, Corrupt → rune, Fallen → augment). It keeps paying
 			// out until the player has crossed every threshold (Fallen), so it stays HIGH-value
 			// through the descent — never shed it to the forced corruption-sacrifice while we can
 			// still bank a crossing. Recruit a few while short; once Fallen it is spent (value 0).
@@ -1598,7 +1430,7 @@ function classNeedValue(
 			// +4 combat initiative and wins initiative ties (November 2026). The weight below was tuned
 			// for the old max-barrier restore text and is not re-tuned yet.
 			return needMaxBarrier ? (c < 1 ? 8 : 1) : 2;
-		case 'Storm King':
+		case 'Ocean King':
 			return c < 1 ? 8 : 1;
 		case 'Root Druid':
 			return needDice || needMaxBarrier ? (c < 1 ? 7 : 2) : 1;
@@ -1760,7 +1592,7 @@ function isBuiltOut(player: BotPlayer | undefined, profile: BotProfile): boolean
 		// barrier the build strands itself unable to restore barrier between fights (the corruption budget
 		// runs out at Fallen, well short of 30 VP). A sustain-less PvE build is NEVER "done": keep
 		// building (summon for a Healer) rather than climbing into a deadlock. Mirrors readyToClimb.
-		if (!hasSustain(player) && !canRestoreBarrierViaEconomy(player)) return false; // a Healer OR the relic/rune→barrier economy
+		if (!hasSustain(player) && !canRestoreBarrierViaEconomy(player)) return false; // a Healer OR the rune→barrier economy
 		if (player.attackDice.some((d) => d.tier === 'basic' || d.tier === 'enchanted')) return false;
 	}
 	return true;
@@ -1818,7 +1650,7 @@ function readyToClimb(
 	// safe early rungs with the tail of the build — it never throws an under-built bot at a hard rung.
 	// Climbing the whole ladder needs renewable barrier (a Healer / 3 Soul Weavers) so we
 	// don't burn the corruption budget; without it the climb stalls and falls out at Fallen.
-	if (!hasSustain(player) && !canRestoreBarrierViaEconomy(player)) return false; // a Healer OR the relic/rune→barrier economy
+	if (!hasSustain(player) && !canRestoreBarrierViaEconomy(player)) return false; // a Healer OR the rune→barrier economy
 	return expectedAttack(state, seat, catalog) >= maxLadderHp(catalog) * (profile.climbReadyFactor ?? 0.9);
 }
 
@@ -1835,22 +1667,16 @@ function readyToClimb(
  */
 function canStillRaiseDamage(player: BotPlayer, profile: BotProfile): boolean {
 	// Upgradable (basic/enchanted) dice only RAISE damage if we can ACTUALLY upgrade them: an
-	// Elementalist count ≥2 (the curve's first productive breakpoint — count 1 upgrades nothing), or a
-	// relic to buy the augment that reaches ≥2. A lone Elementalist with no relic and full slots leaves
+	// Elementalist count ≥2 (the curve's first productive breakpoint — count 1 upgrades nothing).
+	// A lone Elementalist with full slots leaves
 	// the dice FROZEN at tier — counting them as "raisable" kept wantMoreDamage's high fight-bar up and
 	// the bot summoned forever at the boss instead of taking its shot (the cullean boss-stall deadlock).
 	if (player.attackDice.some((d) => d.tier === 'basic' || d.tier === 'enchanted')) {
 		const ele = awakenedClassCounts(player)['Elementalist'] ?? 0;
-		const hasRelic = player.mats.some((r) => r.hasRune && r.type === 'relic');
-		if (ele >= 2 || (ele >= 1 && hasRelic)) return true;
+		if (ele >= 2) return true;
 	}
 	if (profile.pursueArcane && !hasArcaneSource(player)) return true;
 	if (player.spirits.length < spiritLimitFor(player.statusLevel)) return true;
-	// Slot-free flat damage: a Beast augment (+1 combat damage each) placed on any awakened
-	// host. The relic that pays for it is pure action economy (Cultivate → origin runes → relic
-	// trade, plus monster-reward relics), so this is a near-unlimited damage cap — keep buying until
-	// the boss one-shots. Gated on having augment capacity AND a way to fund a relic.
-	if (hasAugmentCapacity(player) && player.mats.some((r) => r.hasRune && r.type === 'relic')) return true;
 	return false;
 }
 
@@ -2033,7 +1859,7 @@ export function planMediumPhaseActions(
 			const canFight = abyssLegal && (climbFloor || pKill >= profile.killThreshold) && pKill >= bar;
 			// Deliberate corruption-reset: corrupting instantly restores barrier to full, a legitimate tempo play —
 			// it is FINE for the bot to corrupt itself. But it should PREFER the safe barrier restore when one is
-			// available (Cultivate → runes → a rune/relic trade that restores barrier, or a held relic →
+			// available (Cultivate → runes → a rune trade that restores barrier →
 			// restore barrier); corruption's escalating spirit-sacrifice makes it a poor *default*. So we only
 			// fall back to it when there's neither sustain NOR a way to restore barrier via the location economy.
 			// ONLY corruption builds take the reset (they BANK the crossing as a Cursed-Spirit reward). A
@@ -2087,7 +1913,7 @@ export function planMediumPhaseActions(
 			if (config?.combatOnly) {
 				// Arcane Abyss: fight, then claim rewards. Default = VP-first; a `pursueArcane` bot
 				// that has no arcane source yet instead banks an Arcane Abyss Summon (to fish for
-				// Sorcerer / Huntress) + a relic (awaken fuel), then VP for the rest.
+				// Sorcerer / Huntress), then VP for the rest.
 				// Fight UP TO the combat allowance (Ironmane → 2 fights per Abyss visit), always the
 				// hand card this seat is most likely to kill: the first fight is justified by the
 				// navigation gate; each bonus fight proceeds only if that card is survivable AND a
@@ -2123,7 +1949,7 @@ export function planMediumPhaseActions(
 							rp.maxBarrier >= profile.maxBarrierTarget &&
 							hasSustain(rp);
 						// Once the core build is done, fish for an arcane source by claiming ONE Abyss
-						// Summon (the starting Fairy relics pay its "any relic" awaken cost). Stop the
+						// Summon Stop the
 						// moment we own one — awakened OR face-down OR currently in hand — so we never
 						// pile up summons; and we ALWAYS keep a VP token alongside (the vpRanked fill
 						// below), so VP never stalls. Arcane then converts in via Sorcerer's rest.
@@ -2142,30 +1968,6 @@ export function planMediumPhaseActions(
 							if (summon) {
 								picks.push(summon.index);
 								choices.push(0);
-							}
-						}
-						// Grab ONE relic from the kill while the build still needs to fund Beast
-						// augments to reach the boss one-shot — the climb's reward track is the free relic
-						// supply for the late-game damage cap (each relic → a +1-damage Animal augment).
-						{
-							const rpNow = working.players[seat];
-							const needRelicForAug =
-								rpNow != null &&
-								hasAugmentCapacity(rpNow) &&
-								expectedAttack(working, seat, catalog) < maxLadderHp(catalog) + 1 &&
-								picks.length < pending.chooseAmount;
-							if (needRelicForAug) {
-								const relicOpt = opts.find(
-									(o) =>
-										!picks.includes(o.index) &&
-										o.effect.type === 'chooseRune' &&
-										o.effect.options.some((opt) => opt.type === 'relic')
-								);
-								if (relicOpt && relicOpt.effect.type === 'chooseRune') {
-									const ci = relicOpt.effect.options.findIndex((opt) => opt.type === 'relic');
-									picks.push(relicOpt.index);
-									choices.push(ci >= 0 ? ci : 0);
-								}
 							}
 						}
 						// Fill the remaining slots with the most valuable VP tokens.
@@ -2190,7 +1992,7 @@ export function planMediumPhaseActions(
 			} else if (destination) {
 				// Spirit World: a location's actions ARE its reward rows. Play it like a real player —
 				// resolve EVERY worthwhile interaction here (the free build action, free heals/runes,
-				// AND any affordable trade we want — relics, heals, class runes), not just one. Re-scan
+				// AND any affordable trade we want — heals, class runes), not just one. Re-scan
 				// after each resolve because affordability and what's wanted both change; place any
 				// summoned spirits between rows (a pending draw blocks the next interaction).
 				const cur = () => working.players[seat];
@@ -2302,7 +2104,7 @@ export function planMediumPhaseActions(
 			if (working.players[seat]?.pendingAwakenReward) {
 				// Take the Tainted corruption reward as MAX BARRIER while still below the max barrier
 				// target (99 → runtime clamps to the grant amount), else as Enchanted dice. This
-				// is what makes Cursed Spirits a real max barrier engine. Corrupt→relic / Fallen→
+				// is what makes Cursed Spirits a real max barrier engine. Corrupt→rune / Fallen→
 				// augment are auto-granted regardless of this choice.
 				const cp = working.players[seat];
 				const wantMaxBarrier = cp && cp.maxBarrier < profile.maxBarrierTarget ? 99 : 0;
@@ -2332,11 +2134,7 @@ export function planMediumPhaseActions(
 				const held = (working.players[seat]?.mats ?? []).filter((r) => r.hasRune);
 				if (held.length <= RUNE_CARRY_LIMIT) break;
 				runeGuard += 1;
-				// An arcane-pursuing bot hoards RELICS (they pay the "any relic" awaken cost for the
-				// arcane spirits), so it sheds plain runes first and only drops a relic as a last resort.
-				const nonRelic = held.filter((r) => r.type !== 'relic');
-				const droppable = profile.pursueArcane && nonRelic.length > 0 ? nonRelic : held;
-				const drop = droppable[droppable.length - 1];
+				const drop = held[held.length - 1];
 				if (!drop || !tryEmit({ type: 'discardRune', slotIndex: drop.slotIndex })) break;
 			}
 			// Shed the owed corruption-sacrifice spirits (lowest keep-value first) until the
@@ -2896,7 +2694,7 @@ export function planBotPhaseActions(
 			if (working.players[seat]?.pendingAwakenReward) {
 				// Take the Tainted corruption reward as MAX BARRIER while still below the max barrier
 				// target (99 → runtime clamps to the grant amount), else as Enchanted dice. This
-				// is what makes Cursed Spirits a real max barrier engine. Corrupt→relic / Fallen→
+				// is what makes Cursed Spirits a real max barrier engine. Corrupt→rune / Fallen→
 				// augment are auto-granted regardless of this choice.
 				const cp = working.players[seat];
 				const wantMaxBarrier = cp && cp.maxBarrier < profile.maxBarrierTarget ? 99 : 0;
@@ -2928,11 +2726,7 @@ export function planBotPhaseActions(
 				const held = (working.players[seat]?.mats ?? []).filter((r) => r.hasRune);
 				if (held.length <= RUNE_CARRY_LIMIT) break;
 				runeGuard += 1;
-				// An arcane-pursuing bot hoards RELICS (they pay the "any relic" awaken cost for the
-				// arcane spirits), so it sheds plain runes first and only drops a relic as a last resort.
-				const nonRelic = held.filter((r) => r.type !== 'relic');
-				const droppable = profile.pursueArcane && nonRelic.length > 0 ? nonRelic : held;
-				const drop = droppable[droppable.length - 1];
+				const drop = held[held.length - 1];
 				if (!drop || !tryEmit({ type: 'discardRune', slotIndex: drop.slotIndex })) break;
 			}
 			// Shed the owed corruption-sacrifice spirits (lowest keep-value first) until the

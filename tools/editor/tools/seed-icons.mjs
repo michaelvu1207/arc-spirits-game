@@ -13,7 +13,7 @@ const URL_ = env.PUBLIC_SUPABASE_URL, KEY = env.PUBLIC_SUPABASE_ANON_KEY;
 const headers = { apikey: KEY, authorization: `Bearer ${KEY}`, 'accept-profile': 'arc_spirits_assets' };
 const all = process.argv.includes('--all');
 
-const TABLES = ['origins', 'classes', 'runes', 'icon_pool', 'icons', 'rewards', 'reward_tokens', 'tokens', 'relics', 'augments', 'spirit_augments', 'statuses', 'status_icons',
+const TABLES = ['origins', 'classes', 'runes', 'icon_pool', 'icons', 'rewards', 'reward_tokens', 'tokens', 'augments', 'spirit_augments', 'statuses', 'status_icons',
   'monsters_v2', 'monsters', 'hex_spirits', 'guardians', 'game_locations', 'game_location_rows', 'dice_sides', 'custom_dice', 'dice_templates', 'extra_components', 'event_cards',
   'vengeance_cards', 'artifacts', 'artifact_tags', 'stage_dividers', 'travelers', 'traveler_quests', 'special_categories', 'rarity_traits', 'scenarios', 'edition_scenarios', 'ui_settings', 'editions'];
 const BIG = /card_image|game_print|art_raw|mat_path|chibi|background|combined|back_side|template|export|display_image|row_image|image_with_icons|card_base|event_card_image|image_path$/;

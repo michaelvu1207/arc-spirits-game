@@ -282,7 +282,7 @@ const toCleanup = (state: PublicGameState): PublicGameState => {
 describe('P5 onNavigate fires on reveal', () => {
 	test('Spellblade offers a destination change without adding initiative', () => {
 		let state = startedGame();
-		giveSpirit(state, 'Red', { 'Storm King': 1 });
+		giveSpirit(state, 'Red', { 'Ocean King': 1 });
 		expect(state.players.Red!.initiative).toBe(0);
 		state = lockBoth(state);
 		expect(state.revealedDestinations).toBe(true);
@@ -385,7 +385,6 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 		state = apply(state, RED, {
 			type: 'resolveAwakenReward',
 			taintedMaxBarrier: 0,
-			relicPicks: []
 		});
 		expect(state.players.Red!.victoryPoints).toBe(1);
 		expect(state.players.Red!.spirits).toHaveLength(1); // kept (Good)
@@ -404,7 +403,6 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 		state = apply(state, RED, {
 			type: 'resolveAwakenReward',
 			taintedMaxBarrier: 0,
-			relicPicks: []
 		});
 		expect(state.players.Red!.victoryPoints).toBe(30);
 		expect(state.status).toBe('finished');
@@ -429,7 +427,7 @@ describe('P5 determinism', () => {
 			giveSpirit(s, 'Red', { 'Aurelion': 1 });
 			s = lockBoth(s);
 			s = toCleanup(s);
-			return apply(s, RED, { type: 'resolveAwakenReward', taintedMaxBarrier: 0, relicPicks: [] });
+			return apply(s, RED, { type: 'resolveAwakenReward', taintedMaxBarrier: 0 });
 		};
 		expect(run(7).players.Red!).toEqual(run(7).players.Red!);
 		// King's +1 VP claim is paid the same way every time.
@@ -530,7 +528,6 @@ describe('resolution sequence auto-skip', () => {
 		state = apply(state, RED, {
 			type: 'resolveAwakenReward',
 			taintedMaxBarrier: 0,
-			relicPicks: []
 		});
 		// Claim was the last work anywhere → whole sequence collapses to round 2.
 		expect(state.players.Red!.victoryPoints).toBe(1);

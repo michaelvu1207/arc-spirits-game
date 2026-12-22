@@ -12,8 +12,8 @@
 // An AI game is replayed through the real engine from its record (no AI call) and must reach
 // the recorded final state hash. Files without a result (still playing) and files set aside
 // (`.abandoned-`, `.failed-`) are skipped. Each seat's result row also carries what the Trends
-// page counts: the final spirits, classes and origins, the runes and relics held and the
-// Navigation Powers used, each origin's peak count (with its relic), the monster fights and
+// page counts: the final spirits, classes and origins, the runes held and the
+// Navigation Powers used, each origin's peak count, the monster fights and
 // each round's Max Barrier, average attack and initiative (`stat_rounds`). Everything is keyed
 // by game id, so a pass can run again at any time; a file that changed is imported again, a
 // file that is gone is removed.
@@ -26,7 +26,7 @@ import { catalogHash, loadLocalDesignCatalog } from '../../src/lib/play/agents/c
 import { modelName } from '../../src/lib/play/agents/league/agents';
 import { expectedAttack, resetCombatFlags } from '../../src/lib/play/combat';
 import { applyTrigger } from '../../src/lib/play/effects/apply';
-import { ORIGIN_REWARDS, spiritsByOrigin } from '../../src/lib/play/effects/relicTools';
+import { spiritsByOrigin } from '../../src/lib/play/effects/originRewards';
 import { NAVIGATION_POWERS } from '../../src/lib/play/navigationPowers';
 import { loadRunCatalog } from '../../src/lib/play/agents/runCatalog';
 import type { GameSummary } from '../../src/lib/play/agents/runner';
@@ -273,7 +273,7 @@ function outcomes(byRound: Map<number, Row[]>, winnerSeat: string | null): SeatO
 		const seat = String(row.player_color);
 		let barrierGained = 0, barrierLost = 0, bloodGained = 0, bloodSpent = 0;
 		let prev: Row | null = null;
-		const held = new Set<string>(); // runes and relics held at the end of any round
+		const held = new Set<string>(); // runes held at the end of any round
 		const kept = new Map<string, { id: string; name: string; cost: number; origins: number; rounds: number; awake: number }>();
 		const spirits = (row.spirits as { id?: string; name?: string; isFaceDown?: boolean; classes?: Row; origins?: Row }[] | null) ?? [];
 		for (const r of rounds) {
@@ -342,13 +342,12 @@ function roundBags(bags: unknown, i: number, n: number): unknown {
 }
 
 /**
- * Per seat and origin: the highest count during the game, whether the seat gained the origin's
- * relic (null: the origin has no relic) and the count on the final board. Counted as the engine
- * counts for the Cultivate rewards (effects/relicTools.ts `spiritsByOrigin`): every spirit on the
+ * Per seat and origin: the highest count during the game and the count on the final board.
+ * Counted as the engine counts for the Cultivate rewards (effects/originRewards.ts `spiritsByOrigin`): every spirit on the
  * board with that origin, awake or face-down, each spirit once. Call it with every state the game
  * passes through; the last call sets the final count.
  */
-type OriginCounts = Record<string, { peak: number; relic: boolean | null; final: number }>;
+type OriginCounts = Record<string, { peak: number; final: number }>;
 function trackOrigins(state: PublicGameState, into: Map<string, OriginCounts>): void {
 	for (const [seat, player] of Object.entries(state.players)) {
 		if (!player) continue;
@@ -357,12 +356,10 @@ function trackOrigins(state: PublicGameState, into: Map<string, OriginCounts>): 
 		const now = spiritsByOrigin(player.spirits ?? []);
 		for (const e of Object.values(of)) e.final = 0;
 		for (const [origin, n] of Object.entries(now)) {
-			const e = (of[origin] ??= { peak: 0, relic: null, final: 0 });
+			const e = (of[origin] ??= { peak: 0, final: 0 });
 			e.peak = Math.max(e.peak, n);
 			e.final = n;
 		}
-		for (const [origin, e] of Object.entries(of))
-			e.relic = ORIGIN_REWARDS[origin] ? (player.originRelicsGained ?? []).includes(origin) : null;
 	}
 }
 

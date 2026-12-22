@@ -9,15 +9,13 @@ import { ANY_BASE_RUNE, BASE_RUNES, canonicalAwakenRuneId, migrateAwakenConditio
 import type { AwakenCondition } from '$lib/types';
 import type { AwakenMatRequirement, MatItemKind, NormalizedAwaken } from './types';
 
-/** The two wildcard rune UUIDs that accept any matching item when paying a cost. */
+/** The wildcard rune UUID that accepts any matching item when paying a cost. */
 export const WILDCARD_MAT_IDS = {
-	/** "Any Relic" — accepts any relic-kind item only. */
-	anyRelic: '19d72567-4ac8-4214-a21f-596bc88de8f7',
 	/** "Any Rune" — accepts any origin rune. */
 	anyRune: '7ca279f0-1ca8-484a-a86e-0a87aaa7b312'
 } as const;
 
-/** A held star rune can stand in for any origin rune, but never a relic. */
+/** A held star rune can stand in for any origin rune. */
 export function isWildRune(mat: { id?: string; type?: string }): boolean {
 	return mat.id === WILDCARD_MAT_IDS.anyRune && mat.type === 'rune';
 }
@@ -28,12 +26,9 @@ export function isWildcardRuneId(runeId: string): boolean {
 	return WILDCARD_MAT_ID_SET.has(runeId);
 }
 
-/** Wildcard kind is defined by the sentinel id, not by the sentinel row's FKs.
- * Production's "Any Relic" asset currently carries an origin_id, which would
- * otherwise misclassify it as a rune and suppress the relic payment picker. */
+/** Wildcard kind is defined by the sentinel id, not by the sentinel row's FKs. */
 function wildcardKind(runeId: string): MatItemKind | undefined {
 	if (runeId === WILDCARD_MAT_IDS.anyRune) return 'rune';
-	if (runeId === WILDCARD_MAT_IDS.anyRelic) return 'relic';
 	return undefined;
 }
 
@@ -46,7 +41,7 @@ export interface AwakenRuneInfo {
 /**
  * Group a `rune_cost`'s repeated UUIDs into one requirement per distinct rune,
  * counting repeats. Resolves each rune's display name + kind from `runesById`
- * (falling back to the raw id / a 'relic' kind when unknown), and flags the two
+ * (falling back to the raw id / the 'rune' kind when unknown), and flags the
  * wildcard ids. Order of first appearance is preserved (no lossy collapsing).
  */
 export function normalizeRuneCost(
@@ -66,7 +61,7 @@ export function normalizeRuneCost(
 		byRune.set(runeId, {
 			runeId,
 			name: info?.name ?? runeId,
-			kind: wildcardKind(runeId) ?? info?.kind ?? 'relic',
+			kind: wildcardKind(runeId) ?? info?.kind ?? 'rune',
 			count: 1,
 			wildcard: isWildcardRuneId(runeId)
 		});

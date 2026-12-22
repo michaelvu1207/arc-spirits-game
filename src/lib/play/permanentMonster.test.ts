@@ -276,15 +276,28 @@ describe('copies of the permanent monster', () => {
 });
 
 describe('monster abilities of 7 December 2026', () => {
-	it('a Difficulty 2 card is stronger against a player with 2 Difficulty 2 kills', async () => {
+	it('the ability of Difficulty 1 and 2 cards is on after 2 kills of that Difficulty; it changes no damage', async () => {
 		const { difficulty2Enraged, difficulty3DamageReduction, monsterDamageAgainst } = await import('./rules');
 		const card = { damage: 5, enragedAfterKills: 2 };
 		expect(difficulty2Enraged(card, { difficulty2Kills: 1 })).toBe(false);
 		expect(monsterDamageAgainst(card, { difficulty2Kills: 1 })).toBe(5);
 		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 1 })).toBe(0);
-		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(9);
-		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(4);
-		// A card without the mark (Difficulty 1, 3, the permanent monster, an old save) never has it.
+		expect(difficulty2Enraged(card, { difficulty2Kills: 2 })).toBe(true);
+		expect(monsterDamageAgainst(card, { difficulty2Kills: 2 })).toBe(5);
+		expect(difficulty3DamageReduction(0, card, { difficulty2Kills: 2 })).toBe(0);
+		// Each Difficulty counts only its own defeats (Michael, 19 December 2026: "It's not if I kill 2 class 1,
+		// then I can't kill/get stuff for class 2").
+		const d1 = { damage: 3, enragedAfterKills: 2, difficulty: 1 };
+		const d2 = { damage: 5, enragedAfterKills: 2, difficulty: 2 };
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 1, difficulty1Kills: 1 })).toBe(false);
+		expect(difficulty2Enraged(d2, { difficulty2Kills: 1, difficulty1Kills: 1 })).toBe(false);
+		expect(difficulty2Enraged(d2, { difficulty2Kills: 0, difficulty1Kills: 2 })).toBe(false);
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 2, difficulty1Kills: 0 })).toBe(false);
+		expect(difficulty2Enraged(d2, { difficulty2Kills: 2, difficulty1Kills: 0 })).toBe(true);
+		expect(difficulty2Enraged(d1, { difficulty2Kills: 0, difficulty1Kills: 1 })).toBe(false);
+		expect(difficulty2Enraged(d1, { difficulty1Kills: 2 })).toBe(true);
+		expect(monsterDamageAgainst(d1, { difficulty1Kills: 2 })).toBe(3);
+		// A card without the mark (Difficulty 3, the permanent monster, an old save) never has it.
 		expect(monsterDamageAgainst({ damage: 5 }, { difficulty2Kills: 9 })).toBe(5);
 	});
 	it('a Difficulty 3 card takes full damage while every player is Evil', async () => {
@@ -298,12 +311,12 @@ describe('monster abilities of 7 December 2026', () => {
 		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 3 }, Blue: { statusLevel: 1 } } }, 'Red').allEvil).toBe(false);
 		expect(monsterFightContext({ activeSeats: seats, players: { Red: { statusLevel: 0, difficulty2Kills: 3 }, Blue: {} } }, 'Red').difficulty2Kills).toBe(3);
 	});
-	it('the catalog writes the ability on Difficulty 2 deck cards only', async () => {
+	it('the catalog writes the ability on Difficulty 1 and 2 deck cards only', async () => {
 		const { monsterCardFromCatalog } = await import('./runtime');
 		const catalog = catalogWith(true);
 		const by = (id: string) => monsterCardFromCatalog(catalog.monsters!.find((m) => m.id === id)!, catalog);
 		expect(by('m-3').enragedAfterKills).toBe(2);
-		expect(by('m-1').enragedAfterKills).toBeUndefined();
+		expect(by('m-1').enragedAfterKills).toBe(2);
 		expect(by('m-4').enragedAfterKills).toBeUndefined();
 		expect(by('perm').enragedAfterKills).toBeUndefined();
 	});

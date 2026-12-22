@@ -164,11 +164,9 @@ describe('the working tables (lab/data)', () => {
 		// Powers are out of the game (2026-12-05): no Power (Abyssal Execution) uses a battle action.
 		expect(brief).not.toMatch(/Abyssal Execution|uses a Power/);
 		expect(brief).not.toContain('ONLY a monster reward');
-		// Monster Hunter is reworded for the choice (Michael: "monster hunter should still be able to trigger a fight").
-		// Since 2026-12-05 in place of the monster draw (Michael: "instead of drawing a monster card,
-		// you may instead do a battle action in place of this action").
-		expect(brief).toContain('At the Arcane Abyss, instead of drawing a monster card, you may take a battle action.');
-		expect(brief).toContain('with Hero Ironmane awake you may take one more in place of your monster draw of the visit');
+		// Hero Ironmane no longer gives a battle action (Michael, 2026-12-15: an Initiative Die after 5 discards).
+		expect(brief).toContain('If you are Good, once you have discarded 5 or more spirits in one round (not through corruption), gain 1 Initiative Die permanently.');
+		expect(brief).not.toContain('in place of your monster draw');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});
 });

@@ -65,6 +65,8 @@ type AbyssActor = {
 	monsterDrawCount?: number;
 	/** Where the player is this round (Hero Ironmane's draws count as battle actions only at the Arcane Abyss). */
 	navigationDestination?: string | null;
+	/** Status (Hero Ironmane works only while the player is Good). */
+	statusLevel?: number;
 };
 /** `extraActions` key of Star Traveler: one more use of each location action at a Spirit World location. */
 export const SPIRIT_WORLD_REPEAT = 'spiritWorldLocationInteraction';
@@ -87,6 +89,8 @@ export const DRAW_AS_BATTLE = 'drawAsBattle';
  *  (Monster Fight trade) there is no draw to trade, so it adds no battle action there. */
 const drawsBecomeBattleActions = (player: AbyssActor): boolean =>
 	(player.extraActions?.[DRAW_AS_BATTLE] ?? 0) > 0 &&
+	// "If you are Good": a player who became Evil after the Navigation reveal has lost it.
+	(player.statusLevel ?? 0) < 2 &&
 	(player.navigationDestination == null || player.navigationDestination === 'Arcane Abyss');
 
 /** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`:
@@ -155,9 +159,6 @@ export type RewardIconMeaning =
 			cultivateOnly?: boolean;
 	  }
 	| { kind: 'specialRune'; runeId: string; classId: string | null; runeName: string; label: string }
-	/** Wildcard for "any one relic": a cost in trades (pay any held relic), a gain
-	 *  in monster rewards (choose any one relic). Relic-only — runes/augments never match. */
-	| { kind: 'wildcardRelic'; label: string }
 	/** Victory points (monster-kill reward token). */
 	| { kind: 'victoryPoints'; amount: number; label: string }
 	/** "Any basic rune" gain wildcard — choose one of the four origin runes. */
@@ -169,12 +170,11 @@ export type RewardIconMeaning =
 
 // ── icon_pool ids (stable DB content) ────────────────────────────────────────
 const SUMMON_ICON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
-const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
+export const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
 const CULTIVATE_ICON = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 const BARRIER_ICON = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const ARCANE_BARRIER_ICON = 'c22cda08-e1f7-42ba-934b-2e9ffd105c80';
 const AVATAR_BARRIER_ICON = '16daf8be-6ae0-4ace-b70c-cbb30e357664';
-const ANY_RELIC_ICON = '6a85e06a-52cc-483c-aa59-38395a377307';
 // Victory-point reward tokens (monster reward tracks). The live `monsters_v2`
 // data uses `victory_point` (1), `2vp` (2), `3vp` (3) and `5vp` (5); `vp_raw` (1)
 // appears in the legacy `monsters` table. All map to a flat VP gain.
@@ -213,19 +213,14 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	// 2026-12-05; the old Rest icon row) still met in old data resolves to Rest.
 	[REST_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
 	[TRAIN_ICON]: { kind: 'action', action: 'rest', label: 'Rest' },
-	// Monster Fight (Great Plains trade, an app-defined token): fight one monster card from your hand.
-	[MONSTER_FIGHT_ICON]: { kind: 'action', action: 'monsterFight', label: 'Monster Fight' },
+	// Great Plains trade (an app-defined token): draw one monster card and fight one monster card from your hand.
+	[MONSTER_FIGHT_ICON]: { kind: 'action', action: 'monsterFight', label: 'Monster Draw and Monster Fight' },
 
 	// The Avatar Barrier token adds one potential token (maximum barrier) without
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.
 	[BARRIER_ICON]: { kind: 'restoreBarrier', label: 'Restore Barrier' },
 	[ARCANE_BARRIER_ICON]: { kind: 'restoreBarrier', label: 'Restore Barrier' },
 	[AVATAR_BARRIER_ICON]: { kind: 'gainMaxBarrier', label: 'Gain Max Barrier' },
-
-	// Wildcard for "any one relic". As a trade COST it is paid by any held relic
-	// (runes/augments never qualify); as a monster-reward GAIN the reward builder
-	// reinterprets it as "choose any one relic".
-	[ANY_RELIC_ICON]: { kind: 'wildcardRelic', label: 'Any relic' },
 
 	// Victory-point reward tokens (monster reward tracks).
 	[VP_RAW_ICON]: { kind: 'victoryPoints', amount: 1, label: '1 Victory Point' },
@@ -344,37 +339,6 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 		classId: '20d2a252-3655-4839-93a4-04db111c0617',
 		runeName: 'Cursed Spirit',
 		label: 'Cursed Spirit augment'
-	},
-
-	// Named relics — no class FK. As class-less specials they resolve to the 'relic'
-	// item kind, so they pay an "Any relic" trade cost.
-	'895144a1-e0f6-4bdc-a4db-322423f1b922': {
-		kind: 'specialRune',
-		runeId: '8a0d54ca-aeab-405c-9e5c-1c1425d1aa86',
-		classId: null,
-		runeName: 'Firecracker',
-		label: 'Firecracker rune'
-	},
-	'75134075-3347-49de-a740-eb99d20b1f1a': {
-		kind: 'specialRune',
-		runeId: '690a7e3b-5737-4494-bb8a-b58bee13f473',
-		classId: null,
-		runeName: 'Flower',
-		label: 'Flower rune'
-	},
-	'ca4df196-67fb-4507-973d-1dfac277953d': {
-		kind: 'specialRune',
-		runeId: 'ee1486a0-8b61-499c-809b-b4de9920aa8f',
-		classId: null,
-		runeName: 'Diamond',
-		label: 'Diamond relic'
-	},
-	'c8ef5d48-2289-4fee-a34d-b041d3e8bea6': {
-		kind: 'specialRune',
-		runeId: 'a6111d01-2c55-4b1f-854a-32887d92b8e1',
-		classId: null,
-		runeName: 'Cleansing Teapot',
-		label: 'Cleansing Teapot relic'
 	}
 };
 
@@ -389,30 +353,6 @@ export function originRuneOptions(): ResolvedRune[] {
 		.filter((m) => m.kind === 'originRune' && !m.cultivateOnly)
 		.map(toResolvedRune)
 		.filter((r): r is ResolvedRune => r !== null);
-}
-
-/**
- * The five RELICS — the game's relic item type (the other type is runes). An "Any relic"
- * wildcard gain lets the player choose one of these. Listed by rune id directly (Fairy
- * has no reward-icon entry but is still a relic).
- */
-const RELIC_RUNES: { runeId: string; name: string }[] = [
-	{ runeId: 'e02af831-e599-4676-9e37-820d19bfc3e1', name: 'Fairy' },
-	{ runeId: 'a6111d01-2c55-4b1f-854a-32887d92b8e1', name: 'Cleansing Teapot' },
-	{ runeId: '8a0d54ca-aeab-405c-9e5c-1c1425d1aa86', name: 'Firecracker' },
-	{ runeId: '690a7e3b-5737-4494-bb8a-b58bee13f473', name: 'Flower' },
-	{ runeId: 'ee1486a0-8b61-499c-809b-b4de9920aa8f', name: 'Diamond' }
-];
-
-export function relicOptions(): ResolvedRune[] {
-	return RELIC_RUNES.map((r) => ({
-		runeId: r.runeId,
-		name: `${r.name} Relic`,
-		originId: null,
-		classId: null,
-		special: true,
-		type: 'relic' as const
-	}));
 }
 
 /**
@@ -437,11 +377,10 @@ export interface ResolvedRune {
 	name: string;
 	originId: string | null;
 	classId: string | null;
-	/** True for class augments + relics. (Relics also have type==='relic', which is what
-	 *  actually pays an "Any relic" trade cost; this flag is only a display/data hint.) */
+	/** True for class augments (a display/data hint). */
 	special: boolean;
-	/** Mat-item kind stored on the slot: origin `rune`, class `augment`, or `relic`. */
-	type: 'rune' | 'augment' | 'relic';
+	/** Mat-item kind stored on the slot: origin `rune` or class `augment`. */
+	type: 'rune' | 'augment';
 }
 
 /**
@@ -475,8 +414,6 @@ export type GainEffect =
 export type CostRequirement =
 	| { match: 'origin'; originId: string; originName: string; label: string }
 	| { match: 'specialRune'; runeId: string; runeName: string; label: string }
-	/** "Pay any one relic" — satisfied ONLY by a held relic (type==='relic'). */
-	| { match: 'anyRelic'; label: string }
 	/** "Pay any one basic rune" — satisfied by any held origin rune. */
 	| { match: 'anyBasic'; label: string };
 
@@ -502,16 +439,15 @@ export function toResolvedRune(m: RewardIconMeaning): ResolvedRune | null {
 		};
 	}
 	if (m.kind === 'specialRune') {
+		// Every special item is a Spirit Augment of a class (relics left the game on 2026-12-14).
+		if (!m.classId) return null;
 		return {
 			runeId: m.runeId,
 			name: m.runeName,
 			originId: null,
 			classId: m.classId,
 			special: true,
-			// Class-linked specials are spirit augments; class-less specials
-			// (Fairy / Teapot / Firecracker / Flower / Magnet) are RELICS — one of the game's
-			// two item types (the other being runes), held in rune slots.
-			type: m.classId ? 'augment' : 'relic'
+			type: 'augment'
 		};
 	}
 	return null;
@@ -552,8 +488,6 @@ function gainEffectFor(token: RewardIconToken): GainEffect | null {
 			const rune = toResolvedRune(m);
 			return rune ? { type: 'rune', rune } : null;
 		}
-		case 'wildcardRelic':
-			return null; // wildcard is a cost, never a gain (monster rewards handle it separately)
 	}
 }
 
@@ -565,8 +499,6 @@ function costRequirementFor(token: RewardIconToken): CostRequirement | null {
 	const m = meaningFor(id);
 	if (!m) return null;
 	switch (m.kind) {
-		case 'wildcardRelic':
-			return { match: 'anyRelic', label: m.label };
 		case 'anyRune':
 			// "Any basic rune" — a gain wildcard when on the gain side, a "pay any one
 			// origin rune" requirement when on the cost side.
@@ -599,6 +531,9 @@ export function buildLocationInteractions(
 						.map(costRequirementFor)
 						.filter((c): c is CostRequirement => c !== null)
 				: [];
+		// A trade whose cost has an icon with no meaning (old data: a removed relic) is not an
+		// action: without this, the row would be offered with a part of its cost missing, or free.
+		if (cost.length !== costTokens.length) return;
 		out.push({
 			rowIndex,
 			kind: row.type,
@@ -613,18 +548,8 @@ export function buildLocationInteractions(
 
 // ── Cost matching against held runes ──────────────────────────────────────────
 
-/**
- * A held rune slot is a RELIC (payable for an "Any relic" cost) ONLY if its item kind is
- * 'relic'. Relics are the named relics (Firecracker / Flower / Magnet / Teapot) AND the
- * starting Fairy Relic every player begins with. A rune NEVER pays a relic cost and a
- * class augment never sits in the spendable pool, so neither one matches.
- */
-export function isRelic(slot: MatSlotSnapshot): boolean {
-	return slot.type === 'relic';
-}
-
 /** Payment options of the payer. `runesWild`: Trader ("You may pay your runes as runes of any
- *  type") — every held basic rune also pays a rune-of-an-origin cost. Relics never do. */
+ *  type") — every held basic rune also pays a rune-of-an-origin cost. */
 export interface CostOptions {
 	runesWild?: boolean;
 }
@@ -637,21 +562,18 @@ export function slotSatisfies(slot: MatSlotSnapshot, req: CostRequirement, opts?
 			return opts?.runesWild === true && isNavigationPowerRune(slot);
 		case 'specialRune':
 			return slot.id === req.runeId || slot.name === req.runeName;
-		case 'anyRelic':
-			// Relic-only: a rune or augment can never pay an "Any relic" cost.
-			return isRelic(slot);
 		case 'anyBasic':
 			// A basic rune is an origin rune (Cyber / Forest / Lantern / Tidal) — it
-			// carries an origin and is not a relic.
+			// carries an origin.
 			return isNavigationPowerRune(slot);
 	}
 }
 
-/** A wildcard cost ("any relic" / "any basic rune") is the only kind where the
+/** A wildcard cost ("any basic rune") is the only kind where the
  *  player has a meaningful choice of WHICH held item to discard — specific costs
  *  resolve to identical/interchangeable runes. */
 export function isWildcardCost(req: CostRequirement): boolean {
-	return req.match === 'anyRelic' || req.match === 'anyBasic';
+	return req.match === 'anyBasic';
 }
 
 /** Array indices into `mats` of every held slot that could pay `req` — the options
@@ -699,9 +621,8 @@ export function matchRewardCost(
 	const byIndex = new Map(available.map((entry) => [entry.arrayIndex, entry]));
 
 	const used = new Set<number>();
-	// Specific requirements first; wildcards ('anyRelic' / 'anyBasic') last so they
-	// never steal a rune a specific requirement needs. The two wildcards match
-	// disjoint pools (relics vs. basic/origin runes), so their order is immaterial.
+	// Specific requirements first; the wildcard ('anyBasic') last so it never steals a rune a
+	// specific requirement needs.
 	const ordered = [...cost].sort((a, b) => Number(isWildcardCost(a)) - Number(isWildcardCost(b)));
 
 	for (const req of ordered) {
@@ -788,7 +709,7 @@ export function locationCostRequiresSelection(
 	const consumedBySpecific = new Set(
 		auto.filter((pick, index): pick is number => pick !== null && !isWildcardCost(cost[index]))
 	);
-	for (const match of ['anyRelic', 'anyBasic'] as const) {
+	for (const match of ['anyBasic'] as const) {
 		const wildcardCount = cost.filter((requirement) => requirement.match === match).length;
 		if (wildcardCount === 0) continue;
 		const requirement = cost.find((candidate) => candidate.match === match)!;
@@ -805,6 +726,16 @@ export function locationCostRequiresSelection(
 		if (identities.size > 1) return true;
 	}
 	return false;
+}
+
+/** What the Great Plains Monster Fight payments of round `round` still give this player: each
+ *  payment of the trade gives 1 monster draw and 1 monster fight (Michael, 2026-12-15). */
+export function plainsFightCredit(
+	player: { plainsFight?: { round: number; draws: number; fights: number } } | null | undefined,
+	round: number
+): { draws: number; fights: number } {
+	const credit = player?.plainsFight;
+	return credit && credit.round === round ? { draws: credit.draws, fights: credit.fights } : { draws: 0, fights: 0 };
 }
 
 /**

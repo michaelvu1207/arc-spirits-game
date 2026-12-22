@@ -26,20 +26,21 @@ import {
 	ALL_DESTINATIONS,
 	RUNE_CARRY_LIMIT,
 	STATUS_LADDER,
-	isEvilAlignment
+	isEvilAlignment,
+	isEncounterAttacker,
+	isEncounterDefender
 } from './types';
 import { nextInt } from './rng';
 import { getPowerAutoCommand } from './navigationPowerProgress';
 import { buildEffectContext } from './effects/context';
 import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effects/awaken';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
-import { keepUnansweredRelicTools, offerHeldRelicTools } from './effects/relicTools';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
-import { ORIGIN_CULTIVATE_KIND } from './effects/originCultivate';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
+import { FAIRY_AWAKEN_KIND } from './effects/classes/fairy';
 import { QUEEN_UNAWAKEN_KIND } from './effects/classes/worldEnder';
 import { TRADER_KIND } from './effects/classes/trader';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
@@ -190,6 +191,8 @@ function beginNavigation(state: PublicGameState): void {
 			// round by onNavigate, so clear last round's allowance here first.
 			player.extraActions = {};
 			player.wildlingActionUsed = false;
+			// Hero Ironmane counts the spirits discarded in one round.
+			player.spiritsDiscarded = 0;
 			// Compact rune slots for the new round: drop spent/discarded slots,
 			// re-index, and enforce the carry limit (a host force-advance can bypass
 			// the cleanup discard, so trim here as a backstop).
@@ -236,7 +239,7 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 
 	// onNavigate fires once per active player AFTER every destination is public, so
 	// co-location is correct (Rune Traveler shares its doubleRunes flag with the
-	// players already revealed at the same location). Manual destination-change (Storm King) /
+	// players already revealed at the same location). Manual destination-change (Ocean King) /
 	// Undercover prompts surface here too.
 	for (const seat of state.activeSeats) {
 		if (!state.players[seat]?.navigationDestination) continue;
@@ -260,8 +263,8 @@ export function encounterAggressors(
 	for (const [dest, seats] of Object.entries(state.locationOccupancy)) {
 		if (!pvpAllowedAt(dest)) continue;
 		const list = (seats ?? []) as SeatColor[];
-		const evil = list.filter((s) => isEvilAlignment(state.players[s]?.statusLevel ?? 0));
-		const good = list.filter((s) => !isEvilAlignment(state.players[s]?.statusLevel ?? 0));
+		const evil = list.filter((s) => isEncounterAttacker(state, s));
+		const good = list.filter((s) => isEncounterDefender(state, s));
 		if (evil.length > 0 && good.length > 0) {
 			for (const s of evil) actors.add(s);
 		}
@@ -388,8 +391,6 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
 		recordTravelingTraderProgress(player);
 		expireLocationPhaseDecisions(state, seat, awakeningLog, catalog);
 		applyTrigger(state, seat, 'awakeningPhase', awakeningLog, { catalog });
-		// Relic tools: once per round, offer each held relic (keep / VP when the catalog's relic VP > 0 / its effect).
-		offerHeldRelicTools(state, player, awakeningLog, catalog);
 		// Surface the awakening-phase grants (Cursed Spirit rewards, Abyss Harbinger,
 		// Dawn Sovereign VP, …) so the player sees what they earned this round.
 		if (awakeningLog.length > 0) {
@@ -456,7 +457,7 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 	// text; its effects live in effects/classes/theCorruptor.ts.)
 	// Queen gives no VP (classes/worldEnder.ts).
 	// (Relic Sentinel's old "+6 VP at 24 VP while Good" claim is not in the November 2026
-	// text; its relic guard lives in effects/classes/worldGuardian.ts.)
+	// text.)
 
 	return grants;
 }
@@ -521,26 +522,25 @@ export function tryAdvanceFromAwakening(state: PublicGameState, catalog?: PlayCa
 }
 
 /**
- * Cleanup step — the final housekeeping phase: trim held runes/relics down to the
+ * Cleanup step — the final housekeeping phase: trim held runes down to the
  * carry limit and resolve any outstanding corruption sacrifice, then pass. The grants
  * (Benefits) and awaken flips happened in the two prior phases.
  */
 export function enterCleanup(state: PublicGameState, catalog?: PlayCatalog): void {
 	// Backstop for seats that did not press "Done awakening" (auto-ready, host force-advance,
-	// deadline): an unanswered relic card resolves as "keep" before Cleanup.
+	// deadline): cards that are not carried into the next round are closed before Cleanup.
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
 		if (!player) continue;
-		keepUnansweredRelicTools(player, []);
 		// Trader: an unanswered card discards nothing and is not carried into the next round.
 		if ((player.pendingDecisions ?? []).some((d) => d.kind === TRADER_KIND))
 			player.pendingDecisions = player.pendingDecisions.filter((d) => d.kind !== TRADER_KIND);
-		// A Cultivate card made after the Location step (rules `cultivateRuneOrRelic`,
+		// A Cultivate card made after the Location step (rule
 		// `masterBarrierChoice`) is not carried into the next round: unanswered, it gives its
 		// default reward now.
 		const open = (player.pendingDecisions ?? []).filter(
 			(d) =>
-				(d.kind === ORIGIN_CULTIVATE_KIND || d.kind === MASTER_CULTIVATE_KIND || d.kind === QUEEN_UNAWAKEN_KIND) &&
+				(d.kind === MASTER_CULTIVATE_KIND || d.kind === QUEEN_UNAWAKEN_KIND || d.kind === FAIRY_AWAKEN_KIND) &&
 				d.expiryOptionId
 		);
 		if (open.length === 0) continue;
@@ -607,7 +607,7 @@ export function recomputeAwakenEligibility(state: PublicGameState, catalog?: Pla
 			});
 			if (!canAutoAwaken(ctx, { spirit: s })) {
 				// Not yet payable — surface a passive hint of what it needs (Faeries
-				// waiting on a relic, location-gated discards, etc.).
+				// waiting on a rune, location-gated discards, etc.).
 				const lockedOffer = buildAwakenLockedOffer(ctx, { spirit: s });
 				if (lockedOffer) locked.push(lockedOffer);
 				continue;

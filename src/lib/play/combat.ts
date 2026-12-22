@@ -24,22 +24,24 @@ import { nextInt, nextId } from './rng';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
+import { ABYSS_SUMMON_ICON } from './locationInteractions';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
 import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
-import { captainDamage } from './effects/classes/captain';
+import { zarekDamage } from './effects/classes/adaptiveFighter';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
-import { TITAN_DAMAGE } from './effects/classes/golemOfWishes';
+import { FIRE_QUEEN_PER_ARCANE, awakenedArcaneCount } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
+import { SOLAR_GUARDIAN_PER_SUN_SPIRIT, sunSpiritCount } from './effects/classes/ancientMagus';
 import {
 	difficulty3DamageReduction,
 	difficulty2Enraged,
+	enragedKills,
 	monsterDamageAgainst,
 	monsterFightContext,
-	DIFFICULTY_2_ENRAGED_DAMAGE,
-	DIFFICULTY_2_ENRAGED_REDUCTION,
 	INITIATIVE_DIE_SIDES,
+	MONSTER_INITIATIVE_HITS,
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
@@ -62,12 +64,10 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.attackRollAdvantage = false;
 	player.halveIncoming = false;
 	player.skipTakeDamage = false;
-	// An armed Firecracker ("strike first in one combat") keeps the flag on until the combat
-	// that spends it (useStrikeFirstCharge), so the player view shows what that combat does.
-	player.alwaysAttackFirst = (player.strikeFirstCharges ?? 0) > 0;
+	player.alwaysAttackFirst = false;
 	player.combatInitiativeBonus = 0;
 	player.discardDamageBonus = 0;
-	player.rerollZeroDice = false;
+	player.rerollAttackDice = false;
 	player.combatValueThisFight = undefined;
 	// No class gives initiative: it is the initiative die, rolled at the start of each combat.
 	player.initiative = 0;
@@ -79,44 +79,30 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 }
 
 /**
- * A player who attacks at the same time as an enemy that would attack first: Mystic (count ≥2) in
- * fights with monsters only (Michael, 2026-11-21: against players a corrupted Mystic holder does not
- * attack, like anyone else). Since Mystic (2) also has at least 1 initiative against a monster, this
- * only repeats what the initiative already gives. (Sharpshooter had this until 2026-11-29.)
+ * Mystic (2): "You may reroll your initiative dice once in combat" (Michael, 2026-12-14; it replaces
+ * "at least 1 initiative against a monster"). Every combat, against monsters and players. A die that
+ * shows the player's status is never rolled again and a die that does not is always rolled again, once:
+ * that is the best use of the reroll in every case, since more initiative never hurts. So it needs no card.
+ * Fire Salamander gives the same reroll (Michael, 2026-12-21: "fire salamander should be able to reroll
+ * your initiative dice and your attack dice"). The two do not add up: the dice are rolled again once.
  */
-function hasSimultaneousAttack(
-	player: PrivatePlayerState,
-	against: 'monster' | 'player' = 'monster'
-): boolean {
-	const c = awakenedClassCounts(player);
-	const mystic = (c['Mystic'] ?? 0) >= 2 && against !== 'player';
-	return mystic;
+export function hasInitiativeReroll(player: PrivatePlayerState): boolean {
+	return initiativeRerollSource(player) !== null;
 }
 
-/** Mystic (2): "In combat with a monster, gain the initiative." The player ALWAYS has the
- *  initiative against a monster, so no initiative die is rolled for that fight (Michael,
- *  2026-11-28: "mystic 2 should always grant initiative against monster"). */
-export function hasMysticInitiative(player: PrivatePlayerState): boolean {
-	return (awakenedClassCounts(player)['Mystic'] ?? 0) >= 2;
+/** The class that gives this player the initiative reroll, for the log and the players' view. */
+export function initiativeRerollSource(player: PrivatePlayerState): 'Mystic (2)' | 'Fire Salamander' | null {
+	const counts = awakenedClassCounts(player);
+	if ((counts['Mystic'] ?? 0) >= 2) return 'Mystic (2)';
+	if ((counts['Fire Salamander'] ?? 0) >= 1) return 'Fire Salamander';
+	return null;
 }
 
-/**
- * Spend one armed Firecracker use ("gain the initiative in one combat if your side does not have
- * it") on THIS combat. Called after
- * the `inCombat` trigger, before any roll, in both the monster and the PvP path.
- */
-export function useStrikeFirstCharge(
-	player: PrivatePlayerState,
-	log: string[],
-	seat?: SeatColor,
-	catalog?: unknown
-): void {
-	if ((player.strikeFirstCharges ?? 0) <= 0) return;
-	player.strikeFirstCharges = (player.strikeFirstCharges ?? 0) - 1;
-	player.alwaysAttackFirst = true;
-	log.push(
-		`${seat ? `${seat} ` : ''}Firecracker: at least 1 initiative in this combat.`
-	);
+/** What rolling a die of these faces again adds on average when every side below the die's average
+ *  is rolled again once (Fire Salamander's attack reroll, used as well as it can be). */
+export function rerollGain(faces: number[]): number {
+	const mean = faces.reduce((a, b) => a + b, 0) / faces.length;
+	return faces.reduce((sum, face) => sum + (face < mean ? mean - face : 0), 0) / faces.length;
 }
 
 /** Initiative dice this player rolls in a combat: the one every player has, plus the ones gained for good. */
@@ -125,13 +111,16 @@ export function initiativeDiceOf(player: Pick<PrivatePlayerState, 'extraInitiati
 }
 
 /**
- * Roll this player's initiative dice and return how many of them hit. Every player has ONE die
- * (Michael, 2026-11-26); a Paladin's owner has more (Michael, 2026-11-28: "paladin should gain 1
- * initiative dice permanently when awakened"). A die has 12 sides; how many of them give the
- * initiative depends on the status at the start of the combat (`initiativeHits`: Pure 4, Tainted 6,
- * Corrupt 7, Fallen 8). A roll of that number or less hits, and each die that hits is 1 initiative.
- * The sides rolled stay on the player for the records. `who` starts the log line ("You roll" /
- * "Red rolls"); the line of the first die keeps its wording, a further die says "another".
+ * Roll this player's initiative dice and return how many of them show the player's status. Every
+ * player has ONE die (Michael, 2026-11-26); a Paladin's owner has more (Michael, 2026-11-28: "paladin
+ * should gain 1 initiative dice permanently when awakened"). A die has 12 sides; how many of them show
+ * a status depends on the status at the start of the combat (`initiativeHits`: Pure 8, Tainted 6,
+ * Corrupt 4, Fallen 2: the sides 1 to that number). Each die that shows it is 1 initiative. With
+ * Mystic (2) or Fire Salamander every die that does not show it is rolled again, once
+ * ({@link hasInitiativeReroll}).
+ * The sides rolled stay on the player for the records (a die rolled again: its second side). `who`
+ * starts the log line ("You roll" / "Red rolls"); the line of the first die keeps its wording, a
+ * further die says "another".
  */
 export function rollInitiativeDice(
 	state: PublicGameState,
@@ -143,22 +132,29 @@ export function rollInitiativeDice(
 	const needs = initiativeHits(player.statusLevel ?? 0);
 	const status = STATUS_LADDER[Math.min(3, Math.max(0, player.statusLevel ?? 0))];
 	const rolls: number[] = [];
-	let hit = 0;
+	const line = (verb: string, die: number, roll: number) =>
+		`${verb} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} is on sides 1 to ${needs} of ${INITIATIVE_DIE_SIDES}) — ${roll <= needs ? `shows ${status}, 1 initiative` : `does not show ${status}`}.`;
 	for (let die = 0; die < initiativeDiceOf(player); die += 1) {
 		const roll = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
 		rolls.push(roll);
-		const hits = roll <= needs;
-		if (hits) hit += 1;
-		log.push(
-			`${who} ${die === 0 ? 'the' : 'another'} initiative die: ${roll} (${status} needs ${needs} or less of ${INITIATIVE_DIE_SIDES}) — ${hits ? 'hit, 1 initiative' : 'miss'}.`
-		);
+		log.push(line(who, die, roll));
+	}
+	if (hasInitiativeReroll(player) && rolls.some((roll) => roll > needs)) {
+		log.push(`${initiativeRerollSource(player)}: the initiative dice that do not show the status are rolled again, once.`);
+		// "You roll" → "You reroll", "Red rolls" → "Red rerolls".
+		const again = who.replace(/ roll(s?)$/, ' reroll$1');
+		for (let die = 0; die < rolls.length; die += 1) {
+			if (rolls[die] <= needs) continue;
+			rolls[die] = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
+			log.push(line(again, die, rolls[die]));
+		}
 	}
 	player.initiativeRoll = rolls[0];
 	player.initiativeRolls = rolls;
-	return hit;
+	return rolls.filter((roll) => roll <= needs).length;
 }
 
-/** One player's initiative dice: true when at least one of them hit. See {@link rollInitiativeDice}. */
+/** One player's initiative dice: true when at least one of them shows the player's status. See {@link rollInitiativeDice}. */
 export function rollInitiativeDie(
 	state: PublicGameState,
 	player: PrivatePlayerState,
@@ -227,8 +223,10 @@ export interface FightResult {
 	barrierLost: number;
 	corrupted: boolean;
 	killed: boolean;
-	/** The player's initiative in this fight; the monster has {@link MONSTER_INITIATIVE}. */
+	/** The player's initiative in this fight. */
 	initiative: number;
+	/** What the monster's initiative die gave in this fight: 1 or 0. */
+	monsterInitiative: number;
 	/** True when the player had more initiative than the monster and attacked before it. */
 	attackedFirst: boolean;
 	/**
@@ -381,8 +379,13 @@ export function rollAttack(
 		let total = 0;
 		for (const die of player.attackDice) {
 			let face = rollTier(state, die.tier);
-			// Salamander: "roll again each attack dice that shows 0, once."
-			if (face === 0 && player.rerollZeroDice) face = rollTier(state, die.tier);
+			// Fire Salamander: "you may reroll your attack dice once". The game rolls again each die
+			// that shows less than that die's average (a 0 on every die, also a 1 on an Exalted or an
+			// Arcane die): the best use of the reroll for the damage. The second side stands.
+			if (player.rerollAttackDice) {
+				const faces = DICE_TIER_FACES[die.tier];
+				if (face < faces.reduce((a, b) => a + b, 0) / faces.length) face = rollTier(state, die.tier);
+			}
 			total += face;
 		}
 		return total;
@@ -432,11 +435,11 @@ export interface AttackAverage {
  * increasing class properly shows in the avg damage"). It follows `rollAttack` and the `inCombat`
  * handlers:
  *  - the mean of each attack die;
- *  - Salamander: a die that shows 0 is rolled again once, which adds (chance of 0) x (mean) a die;
- *  - Fire Queen +6; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
+ *  - Fire Salamander: a die that shows less than its average is rolled again once ({@link rerollGain});
+ *  - Fire Queen +1 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
- * (a monster), Firetail (another player at the location), Hero Ivern and Moon Mercenary (at least
+ * (a monster), Firetail (another player at the location), Hero Ivern and Shadow Fighter (at least
  * 1 initiative). Sentinel's discard is a choice and is not listed.
  */
 export function attackAverage(player: PrivatePlayerState): AttackAverage {
@@ -452,24 +455,27 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		const faces = DICE_TIER_FACES[tier];
 		const mean = faces.reduce((a, b) => a + b, 0) / faces.length;
 		dice += mean;
-		reroll += (faces.filter((face) => face === 0).length / faces.length) * mean;
+		reroll += rerollGain(faces);
 	}
 	const arcane = DICE_TIER_FACES.arcane;
 	const arcaneMean = arcane.reduce((a, b) => a + b, 0) / arcane.length;
-	const arcaneReroll = (arcane.filter((face) => face === 0).length / arcane.length) * arcaneMean;
+	const arcaneReroll = rerollGain(arcane);
 
 	const parts: AttackPart[] = [];
 	const add = (source: string, amount: number) => {
 		if (amount > 0) parts.push({ source, amount });
 	};
 	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
-	if (has('Fire Queen')) add('Fire Queen', TITAN_DAMAGE);
+	// Fire Queen: 1 more damage for every awakened Arcane spirit (herself too), in every combat.
+	if (has('Fire Queen')) add('Fire Queen', awakenedArcaneCount(player) * FIRE_QUEEN_PER_ARCANE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
+	// Solar Guardian: 1 more damage for every awake Sun spirit, in every combat.
+	if (has('Solar Guardian')) add('Solar Guardian', sunSpiritCount(player) * SOLAR_GUARDIAN_PER_SUN_SPIRIT);
 	add('Battle Fury', furyDice * arcaneMean);
-	// Captain: 1 more damage for every other awake Hero, in every combat.
-	if (has('Hero Captain')) add('Hero Captain', captainDamage(player, counts['Hero Captain'] ?? 0));
+	// Hero Zarek: 3 more damage while the player has all 10 attack dice.
+	if (has('Hero Zarek')) add('Hero Zarek', zarekDamage(player, counts['Hero Zarek'] ?? 0));
 	// The guardian's own damage: Illumina's Sun and Moon spirits, Embers' runes discarded this round.
 	add('Illumina', illuminaDamage(player));
 	if (isGuardian(player, EMBERS)) add('Embers', player.embersDamageThisRound ?? 0);
@@ -481,8 +487,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Fire Fox'))
 		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
-	if (has('Moon Mercenary'))
-		situational.push({ source: 'Moon Mercenary', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
+	if (has('Shadow Fighter'))
+		situational.push({ source: 'Shadow Fighter', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -578,12 +584,11 @@ export function resolveEncounterCombat(
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repEvil });
 
 	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
-	for (const { seat, player } of [...evil, ...good]) useStrikeFirstCharge(player, log, seat, catalog);
 	for (const { seat, player } of [...evil, ...good]) useSentinelDiscard(player, log, seat, catalog);
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
-	// (Feral, Firecracker, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
+	// (Feral, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
 	// none have 1. The side with more attacks first.
 	const diceHit = new Map<SeatColor, number>();
 	const sideInitiative = (group: EncounterCombatant[], label: string): number => {
@@ -606,7 +611,7 @@ export function resolveEncounterCombat(
 	};
 	const initE = sideInitiative(evil, 'Evil');
 	const initG = sideInitiative(good, 'Good');
-	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	// The initiative is known: abilities that need it (Hero Ivern, Shadow Fighter) land before the roll.
 	for (const { seat } of evil) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repGood });
 	for (const { seat } of good) applyTrigger(state, seat, 'onInitiative', log, { catalog, opponent: repEvil });
 
@@ -645,18 +650,7 @@ export function resolveEncounterCombat(
 		log.push(`${attackerLabel} deals ${dmg} to each ${defenderLabel} player.`);
 		let maxLost = 0;
 		for (const { seat, player } of defenders) {
-			// Acolyte: "When you deal damage to a player, reduce incoming damage by the same quantity."
-			// The quantity is what this player deals in the exchange: already dealt when its side
-			// attacked first, else its locked roll.
-			let incoming = dmg;
-			if ((awakenedClassCounts(player)['Fallen Princess'] ?? 0) > 0) {
-				const own = dealt.get(seat) ?? lockedRolls.get(seat) ?? 0;
-				const cut = Math.min(dmg, Math.max(0, own));
-				if (cut > 0) {
-					incoming = dmg - cut;
-					log.push(`${seat} Fallen Princess: deals ${own} damage — the incoming ${dmg} is reduced to ${incoming}.`);
-				}
-			}
+			const incoming = dmg;
 			// opponentInitiative = the attacking SIDE's pooled total, so Bastion judges
 			// against the whole side (not just the representative seat).
 			const { corrupted, deflected, barrierLost } = takeDamage(
@@ -682,7 +676,7 @@ export function resolveEncounterCombat(
 					);
 				}
 			}
-			const attacksSimultaneously = player.stunImmune || hasSimultaneousAttack(player, 'player');
+			const attacksSimultaneously = !!player.stunImmune;
 			if (!canStun) {
 				if (corrupted) log.push(`${seat} is corrupted; its attack at the same time still lands.`);
 			} else if ((corrupted || player.barrier === 0) && !attacksSimultaneously) {
@@ -737,7 +731,7 @@ export function resolveEncounterCombat(
 		}
 		player.witchBorrowedDice = [];
 	}
-	// `onPlayerCorrupt` (no class uses it since 2026-12-05; Moon Mercenary did). One event for each player of
+	// `onPlayerCorrupt` (no class uses it since 2026-12-05; Shadow Fighter did). One event for each player of
 	// the other side who was corrupted in this combat, for every player who attacked.
 	for (const [attackers, defenders] of [[evil, good], [good, evil]] as const) {
 		const corruptedCount = defenders.filter((x) => corruptedSeats.has(x.seat)).length;
@@ -796,12 +790,22 @@ export function monsterBarrierLeft(monster: Pick<MonsterState, 'hp'>): number {
 /** The fight log line of a player whom the monster corrupted before the player's attack (read by agents/preview.ts). */
 export const LOG_CORRUPTED_BEFORE_ATTACK = 'You were corrupted before attacking, so you do not attack.';
 
-/** A monster's initiative in every fight (Michael, 2026-11-29: "monsters have 1 initiative, a player
- *  with 2 initiative can attack first"). */
+/** The most initiative a monster can have: its one die gives 1 or 0 (rules.ts MONSTER_INITIATIVE_HITS; until
+ *  2026-12-17 a monster always had 1: Michael, 2026-11-29, "monsters have 1 initiative"). */
 export const MONSTER_INITIATIVE = 1;
 
+/** Roll the monster's initiative die: 1 initiative on sides 1 to MONSTER_INITIATIVE_HITS, else 0. */
+export function rollMonsterInitiative(state: PublicGameState, name: string, log: string[]): number {
+	const roll = 1 + nextInt(state.rng, INITIATIVE_DIE_SIDES);
+	const hit = roll <= MONSTER_INITIATIVE_HITS;
+	log.push(
+		`${name} rolls the monster initiative die: ${roll} (1 initiative on sides 1 to ${MONSTER_INITIATIVE_HITS} of ${INITIATIVE_DIE_SIDES}) — ${hit ? '1 initiative' : 'no initiative'}.`
+	);
+	return hit ? MONSTER_INITIATIVE : 0;
+}
+
 /**
- * Resolve one full monster fight for `seat`. A monster has 1 initiative. The player rolls the
+ * Resolve one full monster fight for `seat`. The monster rolls its initiative die (1 or 0). The player rolls the
  * initiative dice and each die that hits is 1 initiative: with more than the monster the player
  * attacks first (a monster defeated by that attack does not attack), with the same the player
  * attacks at the same time, with less the monster attacks first. A player corrupted before
@@ -836,11 +840,7 @@ export function fightMonster(
 	const reducedAttack = (damage: number): number => {
 		if (statusReduction <= 0) return damage;
 		const after = Math.max(0, damage - statusReduction);
-		log.push(
-			enraged
-				? `${monster.name}: you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters — you deal ${DIFFICULTY_2_ENRAGED_REDUCTION} less damage to it (${damage} becomes ${after}).`
-				: `${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`
-		);
+		log.push(`${monster.name}: you are ${STATUS_LADDER[startStatus]} — you deal ${statusReduction} less damage to it (${damage} becomes ${after}).`);
 		return after;
 	};
 
@@ -851,47 +851,35 @@ export function fightMonster(
 	resetCombatFlags(player);
 	applyTrigger(state, seat, 'inCombat', log, { catalog });
 	beforeNavigationPowerCombat(state, seat, false);
-	useStrikeFirstCharge(player, log, undefined, catalog);
 	useSentinelDiscard(player, log, undefined, catalog);
 	let initiative: number;
 	/** "Gain 1 initiative" (Feral): added to what the dice give. */
 	const moreInitiative = player.combatInitiativeBonus ?? 0;
-	if (hasMysticInitiative(player) && initiativeDiceOf(player) === 1 && moreInitiative === 0) {
-		// No die: with one die the result is 1 either way, and the log used to show a missed roll
-		// ("no initiative … attacks first") and then the player's attack landing (Michael, 2026-11-28:
-		// "i have 2 mystics, but it said i failed").
+	initiative = rollInitiativeDice(state, player, catalog, log, 'You roll') + moreInitiative;
+	if (moreInitiative > 0) log.push(`You gain ${moreInitiative} initiative from an ability: ${initiative} in all.`);
+	if (initiative === 0 && player.alwaysAttackFirst) {
 		initiative = 1;
-		delete player.initiativeRoll;
-		player.initiativeRolls = [];
-		log.push('Mystic (2): you have 1 initiative against a monster. No initiative die is rolled.');
-	} else {
-		initiative = rollInitiativeDice(state, player, catalog, log, 'You roll') + moreInitiative;
-		if (moreInitiative > 0) log.push(`You gain ${moreInitiative} initiative from an ability: ${initiative} in all.`);
-		if (initiative === 0 && hasMysticInitiative(player)) {
-			initiative = 1;
-			log.push('Mystic (2): you have 1 initiative against a monster.');
-		} else if (initiative === 0 && player.alwaysAttackFirst) {
-			initiative = 1;
-			log.push('You have 1 initiative through an ability.');
-		}
+		log.push('You have 1 initiative through an ability.');
 	}
 	player.initiative = initiative;
-	// The initiative is known: abilities that need it (Hero Ivern, Moon Mercenary) land before the roll.
+	// The initiative is known: abilities that need it (Hero Ivern, Shadow Fighter) land before the roll.
 	applyTrigger(state, seat, 'onInitiative', log, { catalog });
-	const hasInitiative = initiative >= MONSTER_INITIATIVE;
+	// Lock the combat value before damage (rolled before the monster's die, so the attack dice of a
+	// fight do not depend on it).
+	const rolledDamage = rollAttack(state, player, catalog);
+	const monsterInitiative = rollMonsterInitiative(state, monster.name, log);
+	/** At least as much initiative as the monster: the player's attack lands whatever the monster's hit does. */
+	const hasInitiative = initiative >= monsterInitiative;
 	/** More initiative than the monster: the player attacks before it. */
-	const attacksFirst = initiative > MONSTER_INITIATIVE;
+	const attacksFirst = initiative > monsterInitiative;
 	// One line says the order, in the three words of the rules: first, at the same time, or after.
 	log.push(
 		attacksFirst
-			? `You have more initiative than ${monster.name} (${initiative} against ${MONSTER_INITIATIVE}) — you attack first.`
+			? `You have more initiative than ${monster.name} (${initiative} against ${monsterInitiative}) — you attack first.`
 			: hasInitiative
-				? `You and ${monster.name} have the same initiative (${initiative} against ${MONSTER_INITIATIVE}) — you attack at the same time.`
-				: `${monster.name} has more initiative (${MONSTER_INITIATIVE} against ${initiative}) — it attacks first.`
+				? `You and ${monster.name} have the same initiative (${initiative} against ${monsterInitiative}) — you attack at the same time.`
+				: `${monster.name} has more initiative (${monsterInitiative} against ${initiative}) — it attacks first.`
 	);
-	// Lock the combat value before damage.
-	const rolledDamage = rollAttack(state, player, catalog);
-
 	const hpBeforeStrike = monsterBarrierLeft(monster);
 	let corrupted = false;
 	let barrierLost = 0;
@@ -904,12 +892,12 @@ export function fightMonster(
 		const hit = takeDamage(
 			player,
 			monsterHit,
-			{ state, seat, catalog, opponentInitiative: MONSTER_INITIATIVE, vsMonster: true },
+			{ state, seat, catalog, opponentInitiative: monsterInitiative, vsMonster: true },
 			log
 		);
 		({ corrupted, barrierLost, discarded, deflected } = hit);
 		log.push(
-			`${monster.name} attacks for ${monsterHit}${enraged ? ` (${monster.damage} + ${DIFFICULTY_2_ENRAGED_DAMAGE}: you have defeated ${fight.difficulty2Kills} Difficulty 2 monsters)` : ''} (${barrierLost} barrier lost).`
+			`${monster.name} attacks for ${monsterHit} (${barrierLost} barrier lost).`
 		);
 		if (deflected > 0) log.push(`Deflected ${deflected} damage back at ${monster.name}.`);
 		if (corrupted) log.push(`You were corrupted — status is now ${player.statusToken}.`);
@@ -931,7 +919,7 @@ export function fightMonster(
 		//    corrupted by a monster that attacked first cannot strike back; with the same initiative
 		//    the attacks are at the same time, so even a corrupting hit still lands
 		//    the player's damage (and can kill).
-		const simultaneous = hasSimultaneousAttack(player) || hasInitiative;
+		const simultaneous = hasInitiative;
 		if (!corrupted || simultaneous) {
 			log.push(
 				corrupted
@@ -964,9 +952,14 @@ export function fightMonster(
 	}
 	const vpGained = 0; // VP now comes from the reward selection, not a flat kill bonus.
 	if (killed) {
-		log.push(`${monster.name} defeated! Claim your rewards.`);
+		log.push(
+			enraged
+				? `${monster.name} defeated! You had already defeated ${enragedKills(monster, fight)} Difficulty ${monster.difficulty} monsters: it gives only an Arcane Abyss Summon.`
+				: `${monster.name} defeated! Claim your rewards.`
+		);
 		// Counted for the Difficulty 2 ability (deck cards only, not the permanent monster).
 		if (monster.difficulty === 2 && !monster.permanent) player.difficulty2Kills = (player.difficulty2Kills ?? 0) + 1;
+		if (monster.difficulty === 1 && !monster.permanent) player.difficulty1Kills = (player.difficulty1Kills ?? 0) + 1;
 	}
 	applyTrigger(state, seat, 'onMonsterKill', log, {
 		catalog,
@@ -990,6 +983,9 @@ export function fightMonster(
 	// Snapshot the card AS FOUGHT (the Barrier it is left with after this combat; 0 on a kill) for
 	// the reward and the combat record. A surviving card keeps its damage in the player's hand.
 	const fought: MonsterState = { ...monster, hp: monster.hp };
+	// The ability of Difficulty 1 and 2 cards: defeated by a player who had already defeated 2 or more of that Difficulty,
+	// the card gives only an Arcane Abyss Summon (no VP, no other reward).
+	if (killed && enraged) fought.rewardTrack = [ABYSS_SUMMON_ICON];
 	if (killed) {
 		// A defeated card leaves the game at once.
 		player.monsterHand = (player.monsterHand ?? []).filter((card) => card !== monster);
@@ -1007,6 +1003,7 @@ export function fightMonster(
 		log,
 		fought,
 		initiative,
+		monsterInitiative,
 		attackedFirst: attacksFirst
 	};
 }
@@ -1014,8 +1011,9 @@ export function fightMonster(
 /**
  * VP an Evil attacker earns from an attack on players (Michael, 2026-11-28: "if a player enters a
  * pvp battle, they gain 2 VP, plus 2 VP per players corrupted"; 2 December 2026: 1 VP stolen per player corrupted
- * instead; 5 December 2026: "remove points stolen, just gain 1 more instead"): 2 for the attack itself, plus 1 more
- * for each opposing player corrupted in it. Nobody loses VP for it. Good players get nothing for an exchange.
+ * instead; 5 December 2026: "remove points stolen, just gain 1 more instead"; 20 December 2026: stolen again): 2 for the
+ * attack itself, plus 1 stolen from each opposing player corrupted in it (the caller takes it from that player).
+ * Good players get nothing for an exchange.
  */
 export function pvpVpForAttack(corruptedOpponents: number): number {
 	return PVP_VP_ENGAGE + PVP_VP_PER_CORRUPTED * Math.max(0, corruptedOpponents);
@@ -1023,11 +1021,12 @@ export function pvpVpForAttack(corruptedOpponents: number): number {
 
 /** The Evil attacker's VP for the attack itself, whatever it does. */
 export const PVP_VP_ENGAGE = 2;
-/** VP the Evil attacker gains for each Good player corrupted in the attack (Michael, 5 December 2026:
- *  "remove points stolen, just gain 1 more instead"; from 2 to 5 December it was taken from the corrupted
- *  player). With several Evil attackers each one gains it; the corrupted player loses nothing. */
+/** VP the Evil attacker STEALS from each player corrupted in the attack: the corrupted player loses it, the
+ *  attacker gains it (Michael, 20 December 2026: "the point gained by corrupting the player should be stealing
+ *  one from that player instead of gaining 1"; it was a plain gain from 5 to 20 December, stolen from 2 to
+ *  5 December). With several Evil attackers each one steals it; the loss is not stopped at 0 VP. */
 export const PVP_VP_PER_CORRUPTED = 1;
-/** The VP an Evil attacker gains for each Good player corrupted (1). */
+/** The VP an Evil attacker steals from each player corrupted (1). */
 export function pvpVpPerCorrupted(catalog: unknown): number {
 	return PVP_VP_PER_CORRUPTED;
 }

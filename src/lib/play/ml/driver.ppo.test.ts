@@ -151,7 +151,7 @@ describe('driver PPO behavior distribution', () => {
 		expect(isStrategicCommand({ type: 'commitBenefits' }, 'engine-cycle')).toBe(false);
 		expect(
 			isStrategicDecision(
-				[{ type: 'commitBenefits' }, { type: 'resolveAwakenReward', relicPicks: [0] }],
+				[{ type: 'commitBenefits' }, { type: 'resolveAwakenReward', corruptRunePicks: [0] }],
 				'engine-cycle'
 			)
 		).toBe(true);

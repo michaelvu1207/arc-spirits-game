@@ -724,29 +724,6 @@
   "description_translations": {}
  },
  {
-  "id": "97e04432-9939-4be6-a783-4720c2903f52",
-  "name": "Rune: Crown",
-  "source_type": "rune",
-  "source_id": "745e019e-67af-4933-aa12-a70ceff0f090",
-  "file_path": "runes/745e019e-67af-4933-aa12-a70ceff0f090/icon.png",
-  "created_at": "2026-07-31T06:37:24.438641+00:00",
-  "updated_at": "2026-07-31T06:37:47.102567+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "kind": "relic",
-   "origin_id": null
-  },
-  "tags": [],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
   "id": "66d1b264-b85c-428a-85ca-75f2f7284ebd",
   "name": "Rune: Royal Family",
   "source_type": "rune",
@@ -905,29 +882,6 @@
   "description_translations": {}
  },
  {
-  "id": "895144a1-e0f6-4bdc-a4db-322423f1b922",
-  "name": "Rune: Firecracker",
-  "source_type": "rune",
-  "source_id": "8a0d54ca-aeab-405c-9e5c-1c1425d1aa86",
-  "file_path": "runes/8a0d54ca-aeab-405c-9e5c-1c1425d1aa86/icon.png",
-  "created_at": "2026-02-18T03:33:36.799438+00:00",
-  "updated_at": "2026-06-20T22:58:30.711838+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "class_id": null,
-   "origin_id": null
-  },
-  "tags": [],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
   "id": "c601942c-a6c5-453d-a27d-deb2452f20bb",
   "name": "Cultivator",
   "source_type": "class",
@@ -940,29 +894,6 @@
   "metadata": {
    "color": "#6b7280",
    "position": 5
-  },
-  "tags": [],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
-  "id": "6a85e06a-52cc-483c-aa59-38395a377307",
-  "name": "Rune: Any Relic",
-  "source_type": "rune",
-  "source_id": "19d72567-4ac8-4214-a21f-596bc88de8f7",
-  "file_path": "runes/19d72567-4ac8-4214-a21f-596bc88de8f7/icon.png",
-  "created_at": "2026-02-19T05:44:59.383328+00:00",
-  "updated_at": "2026-06-20T22:58:30.711838+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "class_id": null,
-   "origin_id": "d459ae53-da95-4323-b348-6720e52643d4"
   },
   "tags": [],
   "description": null,
@@ -1716,29 +1647,6 @@
   "metadata": {
    "color": "#8b5cf6",
    "position": 34
-  },
-  "tags": [],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
-  "id": "d1df00d6-4098-48ac-a8cd-7c5f2f6d12d0",
-  "name": "Rune: Fairy Rune",
-  "source_type": "rune",
-  "source_id": "e02af831-e599-4676-9e37-820d19bfc3e1",
-  "file_path": "runes/e02af831-e599-4676-9e37-820d19bfc3e1/icon.png",
-  "created_at": "2026-02-16T05:30:43.937498+00:00",
-  "updated_at": "2026-06-20T22:58:30.711838+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "class_id": null,
-   "origin_id": null
   },
   "tags": [],
   "description": null,
@@ -3423,29 +3331,6 @@
   "description_translations": {}
  },
  {
-  "id": "75134075-3347-49de-a740-eb99d20b1f1a",
-  "name": "Rune: Flower",
-  "source_type": "rune",
-  "source_id": "690a7e3b-5737-4494-bb8a-b58bee13f473",
-  "file_path": "runes/690a7e3b-5737-4494-bb8a-b58bee13f473/icon.png",
-  "created_at": "2026-02-18T03:31:04.349319+00:00",
-  "updated_at": "2026-06-20T22:58:30.711838+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "class_id": null,
-   "origin_id": null
-  },
-  "tags": [],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
   "id": "68d10912-82b7-4353-b302-6332bbce73b1",
   "name": "Cleric",
   "source_type": "class",
@@ -3585,29 +3470,6 @@
   "tags": [
    "icon"
   ],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
-  "id": "c8ef5d48-2289-4fee-a34d-b041d3e8bea6",
-  "name": "Rune: Teapot",
-  "source_type": "rune",
-  "source_id": "a6111d01-2c55-4b1f-854a-32887d92b8e1",
-  "file_path": "runes/a6111d01-2c55-4b1f-854a-32887d92b8e1/icon.png",
-  "created_at": "2026-02-18T03:32:01.922991+00:00",
-  "updated_at": "2026-06-21T00:33:55.76115+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "kind": "relic",
-   "origin_id": null
-  },
-  "tags": [],
   "description": null,
   "icon_guide_position": null,
   "icon_guide_name": null,
@@ -3838,29 +3700,6 @@
   "metadata": {
    "color": "#64748b",
    "position": 11
-  },
-  "tags": [],
-  "description": null,
-  "icon_guide_position": null,
-  "icon_guide_name": null,
-  "icon_guide_group": null,
-  "icon_guide_name_translations": {},
-  "icon_guide_group_translations": {},
-  "description_translations": {}
- },
- {
-  "id": "ca4df196-67fb-4507-973d-1dfac277953d",
-  "name": "Rune: Magnet",
-  "source_type": "rune",
-  "source_id": "ee1486a0-8b61-499c-809b-b4de9920aa8f",
-  "file_path": "runes/ee1486a0-8b61-499c-809b-b4de9920aa8f/icon.png",
-  "created_at": "2026-02-18T03:32:58.922395+00:00",
-  "updated_at": "2026-06-20T22:58:30.711838+00:00",
-  "export_as_token": false,
-  "source_table": "mat_items",
-  "metadata": {
-   "class_id": null,
-   "origin_id": null
   },
   "tags": [],
   "description": null,

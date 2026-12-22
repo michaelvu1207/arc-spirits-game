@@ -124,33 +124,13 @@ describe('Sunflower Maiden', () => {
 });
 
 describe('Solar Guardian', () => {
-	const cleric = () => makePlayer({ spirits: [spirit(1, { 'Solar Guardian': 1 }), spirit(2, { Fighter: 1 })] });
-	it("a relic choice card (Cultivator's options) on this spirit's own awakening only", () => {
-		const { player, state } = fire(cleric(), 'awakening', { slotIndex: 1 });
-		const card = player.pendingDecisions[0];
-		expect(card.kind).toBe('clericRelic');
-		expect(card.options.map((o) => o.label)).toEqual([
-			'Fairy Relic',
-			'Cleansing Teapot Relic',
-			'Firecracker Relic',
-			'Flower Relic',
-			'Diamond Relic'
-		]);
-		const log = resolveFirst(state, '2');
-		expect(log).toContain('Solar Guardian: gained Firecracker Relic.');
-		expect(player.relics).toBe(1);
-		expect(player.mats[0]).toMatchObject({ name: 'Firecracker Relic', type: 'relic', relicTool: true });
-		expect(fire(cleric(), 'awakening', { slotIndex: 2 }).player.pendingDecisions).toHaveLength(0);
-	});
-	it('3 less damage per unique relic', () => {
-		const player = makePlayer({
-			barrier: 10,
-			maxBarrier: 10,
-			spirits: [spirit(1, { 'Solar Guardian': 1 })],
-			mats: [{ slotIndex: 1, hasRune: true, name: 'Flower Relic', type: 'relic' }]
-		});
+	it('no card on awakening; 1 less damage for every awake Sun spirit (Michael, 14 December 2026)', () => {
+		const sun = (slot: number, classes: Record<string, number> = {}) => ({ ...spirit(slot, classes), origins: { Sun: 1 } });
+		const cleric = () => makePlayer({ barrier: 10, maxBarrier: 10, spirits: [sun(1, { 'Solar Guardian': 1 }), sun(2), spirit(3, { Fighter: 1 })] });
+		expect(fire(cleric(), 'awakening', { slotIndex: 1 }).player.pendingDecisions).toHaveLength(0);
+		const player = cleric();
 		takeDamage(player, 5, { state: makeState(player), seat: 'Red', catalog: frozen }, []);
-		expect(player.barrier).toBe(8);
+		expect(player.barrier).toBe(7); // 5 less 2 Sun spirits
 	});
 });
 
@@ -173,18 +153,18 @@ describe('Bastion against monsters', () => {
 		const result = fightMonster(makeState(player, {}, seed), 'Red', frozen, 0)!;
 		return { lost: result.barrierLost, initiative: player.initiative ?? 0 };
 	};
-	it('a monster hit is halved when the player has at least 1 initiative, and lands in full at 0', () => {
+	it('a monster hit is 2 less when the player has at least 1 initiative, and lands in full at 0', () => {
 		const seen = new Set<number>();
 		for (let seed = 1; seed <= 60; seed += 1) {
 			for (const m of [monster(2), monster()]) {
 				const { lost, initiative } = fight(m, seed);
-				expect(lost).toBe(initiative >= 1 ? 5 : 10);
+				expect(lost).toBe(initiative >= 1 ? 8 : 10);
 				seen.add(lost);
 			}
 		}
-		expect([...seen].sort((a, b) => a - b)).toEqual([5, 10]);
+		expect([...seen].sort((a, b) => a - b)).toEqual([8, 10]);
 	});
-	it('PvP: with 0 initiative the hit is not halved', () => {
+	it('PvP: with 0 initiative the hit is not reduced', () => {
 		const player = makePlayer({ barrier: 10, maxBarrier: 10, initiative: 0, spirits: [spirit(1, { 'Elk Guardian': 1 })] });
 		const state = makeState(player, { Blue: makePlayer({ playerColor: 'Blue' }) });
 		const r = takeDamage(player, 6, { state, seat: 'Red', catalog: frozen, opponent: 'Blue', opponentInitiative: 1 }, []);
@@ -254,22 +234,22 @@ const oneCorrupted = (s: PublicGameState) => {
 
 // ── the Victory Points of a player attack ────────────────────────────────────
 
-describe('PvP Victory Points: 2 for the attack, 1 more for each player corrupted (5 December 2026: nothing is stolen)', () => {
+describe('PvP Victory Points: 2 for the attack, 1 stolen from each player corrupted (20 December 2026)', () => {
 	it('formula', () => {
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
 	});
-	it('in a game: nobody corrupted 2 VP; one corrupted 3 VP and that player loses nothing', () => {
+	it('in a game: nobody corrupted 2 VP; one corrupted 3 VP and that player loses 1', () => {
 		expect(vps(pvpExchange(() => {}))).toEqual([2, 0, 0]);
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
 	});
 	it('the rules text and the initiatePvp label say so', () => {
 		expect(buildRulesBrief(frozen)).toContain(
-			'An Evil attacker gets 2 VP for the attack itself and 1 more VP for each opposing player corrupted in it (the corrupted player loses no VP; with several Evil attackers each one gets it).'
+			'An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals it).'
 		);
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen' });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each Good player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each player corrupted)'
 		);
 	});
 });
@@ -315,12 +295,12 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
 		'Aureate Mage': "When I awaken, gain 2 Arcane Attack Dice.",
-		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your Barrier and gain 2 Max Barrier.',
-		'Dawn Knight': 'When you take damage, if your Barrier is full, take 5 less.',
+		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier].',
+		'Dawn Knight': 'When you take damage, if your [Barrier] is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.',
-		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 Barrier and gain 1 Max Barrier.',
-		'Solar Guardian': "When I awaken, gain 1 relic of your choice. For every unique Relic you hold, reduce incoming damage by 3.",
-		'Elk Guardian': "In [Combat], if you have at least 1 initiative, halve incoming damage (round up)."
+		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 Max [Barrier].',
+		'Solar Guardian': 'For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
+		'Elk Guardian': 'In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.'
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
 		for (const [name, text] of Object.entries(FINAL)) expect(classText(name)).toBe(text);
@@ -363,6 +343,6 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		expect(result.playerDamage).toBeGreaterThan(0);
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Mystic', 2)).toContain('with a monster');
+		expect(classText('Mystic', 2)).toContain('In [Combat], you may reroll your initiative dice once');
 	});
 });

@@ -10,7 +10,7 @@
 		/** data-testid prefix per card: `${testidPrefix}-${index}`. */
 		testidPrefix?: string;
 		testid?: string;
-		/** 'lg' for payment takeovers (few cards), 'md' for dense racks (relic rows). */
+		/** 'lg' for payment takeovers (few cards), 'md' for dense racks (rune rows). */
 		size?: 'md' | 'lg';
 		ariaLabel?: string;
 	}

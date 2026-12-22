@@ -9,10 +9,11 @@ import type {
 } from '$lib/types';
 import { buildPlayCatalog } from './catalog';
 import { WILDCARD_MAT_IDS } from '../awakenConditions';
+import { REMOVED_ANY_RELIC_ID } from '../baseRunes';
 import type { NormalizedAwaken } from '../types';
 
 // ── Real DB sample ids (confirmed against arc_spirits_assets) ───────────────────
-const ANY_RELIC = WILDCARD_MAT_IDS.anyRelic; // 19d72567-… ("Any Relic")
+const ANY_RELIC = REMOVED_ANY_RELIC_ID; // 19d72567-… (the removed "Any Relic" cost; old data)
 const ANY_RUNE = WILDCARD_MAT_IDS.anyRune; // 7ca279f0-… ("Any Rune")
 const TEAPOT = 'a6111d01-2c55-4b1f-854a-32887d92b8e1'; // relic (no class_id/origin_id)
 const FLOWER = '690a7e3b-5737-4494-bb8a-b58bee13f473'; // relic
@@ -226,13 +227,14 @@ describe('buildPlayCatalog — classes', () => {
 });
 
 describe('buildPlayCatalog — mat kind resolution', () => {
-	test('resolves rune (origin_id) and relic (no origin_id)', () => {
+	test('serves runes (origin_id) only: rows without an origin (the removed relics) are dropped', () => {
 		const catalog = buildCatalog();
 		const byId = new Map(catalog.mats.map((r) => [r.id, r]));
-		// Augment catalog rows were removed; a mat with no origin_id is a relic
-		// (the old class_id-driven 'augment' kind no longer exists at the catalog layer).
-		expect(byId.get(SWORDSMAN)?.kind).toBe('relic');
 		expect(byId.get(FOREST)?.kind).toBe('rune');
-		expect(byId.get(TEAPOT)?.kind).toBe('relic');
+		// Relics left the game on 2026-12-14: no relic row, and no "Any Relic" marker, is served.
+		expect(byId.has(SWORDSMAN)).toBe(false);
+		expect(byId.has(TEAPOT)).toBe(false);
+		expect(byId.has(ANY_RELIC)).toBe(false);
+		expect(catalog.mats.every((r) => r.kind === 'rune')).toBe(true);
 	});
 });

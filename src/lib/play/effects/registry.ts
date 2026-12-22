@@ -52,7 +52,6 @@ export type EffectAction =
 	| { kind: 'deflect'; amount: number }
 	| { kind: 'combatBonus'; amount: number }
 	| { kind: 'gainAugment'; amount: number }
-	| { kind: 'gainRelic'; amount: number }
 	/** Restore broken barrier. A fixed amount, or half rounded up. */
 	| { kind: 'restoreBrokenBarrier'; amount?: number; fraction?: 'halfRoundUp' }
 	// ── P3 kinds (Rest / Cultivate coverage) ────────────────────────────────

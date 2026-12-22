@@ -69,7 +69,7 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import type { MonsterDeckSummary, MonsterDrawState, MonsterState } from '$lib/play/types';
-	import { MONSTER_HAND_LIMIT } from '$lib/play/rules';
+	import { DIFFICULTY_2_ENRAGED_KILLS, MONSTER_HAND_LIMIT, difficulty3DamageReduction } from '$lib/play/rules';
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -245,7 +245,17 @@
 	}
 	function deckAria(deck: MonsterDeckSummary): string {
 		const rewards = rewardsLine(deck);
-		return `Difficulty ${MONSTER_NUMERAL[deck.difficulty]} deck, ${MONSTER_DECK_NAMES[deck.difficulty]}: ${vpText(deck.vpValues, ' or ')} Victory Points, Barrier ${rangeText(deck.barrierMin, deck.barrierMax)}${rewards ? `, ${rewards}` : ''}, ${cardsLeft(deck.difficulty)} cards left`;
+		return `Difficulty ${MONSTER_NUMERAL[deck.difficulty]} deck, ${MONSTER_DECK_NAMES[deck.difficulty]}: ${vpText(deck.vpValues, ' or ')} Victory Points, Barrier ${rangeText(deck.barrierMin, deck.barrierMax)}${rewards ? `, ${rewards}` : ''}. ${deckAbility(deck.difficulty)}. ${cardsLeft(deck.difficulty)} cards left`;
+	}
+
+	/** The ability every card of a deck has, in the words of the card fronts (shown on the deck back too:
+	 *  Michael, 20 December 2026: "put the ability descriptions of the monsters on the back side as well"). */
+	function deckAbility(difficulty: MonsterDifficulty): string {
+		if (difficulty === 3) {
+			const card = { statusDamageReduction: true, difficulty: 3 };
+			return `Corrupt players deal ${difficulty3DamageReduction(2, card)} less damage to it, Fallen players ${difficulty3DamageReduction(3, card)} less. Not while every player is Evil`;
+		}
+		return `If you have defeated ${DIFFICULTY_2_ENRAGED_KILLS} or more Difficulty ${difficulty} monsters, this monster rewards only an Arcane Abyss Summon (no VP)`;
 	}
 
 	const anyCardsLeft = $derived(DIFFICULTIES.some((d) => cardsLeft(d) > 0));
@@ -283,7 +293,7 @@
 
 	function fightWarning(card: MonsterState): string | null {
 		if (card.damage < barrier) return null;
-		return `Warning: it deals ${card.damage} and you have ${barrier} Barrier, so it will likely corrupt you. If your initiative die hits (${initiative.hits} of ${initiative.sides} sides) you attack at the same time and your damage still lands; if it misses, the monster attacks first and you do not attack.`;
+		return `Warning: it deals ${card.damage} and you have ${barrier} Barrier, so it will likely corrupt you. If your initiative die shows your status (${initiative.hits} of ${initiative.sides} sides) you attack at the same time and your damage still lands; if it does not, the monster attacks first and you do not attack.`;
 	}
 
 	/** One card is revealed and it may be kept, put back, or swapped for a held card. */
@@ -623,6 +633,7 @@
 										? ` · ${rewardsLine(deck)}`
 										: ''}
 								</span>
+								<span class="ability" data-testid="monster-deck-ability-{d}">{deckAbility(d)}</span>
 								<span class="left">{left === 0 ? 'Empty' : `${left} left`}</span>
 								{#if left > 0 && waitsOn}
 									<span class="left wait">{waitsOn} draws first</span>
@@ -1050,6 +1061,11 @@
 		width: 1.1em;
 		height: 1.1em;
 		object-fit: contain;
+	}
+	.info .ability {
+		opacity: 0.85;
+		white-space: normal;
+		text-wrap: balance;
 	}
 	.info .left {
 		color: rgba(235, 230, 247, 0.7);

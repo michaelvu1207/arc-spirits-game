@@ -4,19 +4,19 @@ import { runAction } from '../actions';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
 
-// Witch (Night Witch) — "When you Cultivate, you may restore 4 Barrier of another player's
-// monster. If you do, restore 4 Barrier." (Michael, 2026-11-29: "for the character Night Witch,
+// Witch (Night Witch) — "When you Cultivate, you may restore up to 2 Barrier of another player's
+// monster. If you do, restore up to 2 Barrier." (2 since 2026-12-15; 4 before.) (Michael, 2026-11-29: "for the character Night Witch,
 // when you cultivate, you may restore 4 barriers for another player's monster and restore 4
 // barriers for yourself", and "you have to restore another monster's barrier in order to restore
 // your barriers".)
 //  - Another player's monster: a monster card in another player's hand. Only a card that has lost
 //    Barrier can be restored, so with no such card the Witch gives nothing and no card is made.
-//  - The monster gets up to 4 (never above its printed Barrier). The owner then restores 4.
+//  - The monster gets up to 2 (never above its printed Barrier). The owner then restores up to 2.
 //  - The card is made when the owner Cultivates and ends unanswered when the Benefits step starts.
 // The text of 2026-11-28 (follow the player with the most VP at Navigation Reveal) is gone.
 
 export const WITCH_RESTORE_KIND = 'witchRestore';
-export const WITCH_RESTORE = 4;
+export const WITCH_RESTORE = 2;
 
 /** Monster cards of the other players that have lost Barrier. */
 export function witchMonsterTargets(
@@ -49,14 +49,14 @@ export const ability: ClassAbility[] = [
 				source: 'class',
 				kind: WITCH_RESTORE_KIND,
 				sourceLabel: 'Night Witch',
-				prompt: `Night Witch: you Cultivated. You may restore ${WITCH_RESTORE} Barrier of another player's monster. If you do, restore ${WITCH_RESTORE} Barrier.`,
+				prompt: `Night Witch: you Cultivated. You may restore up to ${WITCH_RESTORE} Barrier of another player's monster. If you do, restore up to ${WITCH_RESTORE} Barrier.`,
 				options: [
 					{ id: 'skip', label: 'Restore nothing' },
 					...targets.map(({ seat, index, monster }) => {
 						const after = Math.min(monster.maxHp, monster.hp + WITCH_RESTORE);
 						return {
 							id: `restore|${seat}|${index}`,
-							label: `${seat}'s ${monster.name}: Barrier ${monster.hp} → ${after} of ${monster.maxHp}. You restore ${WITCH_RESTORE} Barrier.`
+							label: `${seat}'s ${monster.name}: Barrier ${monster.hp} → ${after} of ${monster.maxHp}. You restore up to ${WITCH_RESTORE} Barrier.`
 						};
 					})
 				],

@@ -73,7 +73,6 @@ describe('region rules', () => {
 			const rows = buildLocationInteractions(loc.rewardRows, name);
 			expect(rows).toHaveLength(count);
 			expect(rows.map((r) => r.rowIndex)).toEqual([0, 1].slice(0, count));
-			expect(rows.some((r) => r.cost.some((c) => c.match === 'anyRelic'))).toBe(false);
 			expect(rows.some((r) => r.gains.some((g) => g.type === 'navigationPower'))).toBe(false);
 		}
 		const rows = (name: string) =>

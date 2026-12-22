@@ -1,21 +1,30 @@
+import { MAX_ATTACK_DICE } from '../../types';
+import type { PrivatePlayerState } from '../../types';
 import type { ClassAbility } from './types';
 
-// Battle Adept — "If you overkill by 1 damage, gain 1 Max Barrier." (1 since 2026-11-28; it was 2.) Per-trait ('1+') so each
-// fighter activates. A fight that does not kill gives no attack dice (Michael, 2026-11-21).
+// Hero Zarek — "If you are Good and have 10 Attack Dice, deal 3 more damage in [Combat]."
+// (Michael, 15 December 2026: "if hero zarek is good and you have 10 dice, gain 3 damage". It
+// replaces "If you overkill by 1 damage, gain 1 Max Barrier.")
+//  - "If you are Good" is the rule of every Hero: an Evil player has no Hero class count
+//    (effects/apply.ts awakenedClassCounts), so this ability does not run for them.
+//  - The dice are counted when the combat starts, before Raged Berserker's dice are discarded.
+//  - Each awake Hero Zarek gives the 3 (two copies: 6), like Hero Captain.
+export const ZAREK_DAMAGE = 3;
+
+/** Hero Zarek's damage for `zareks` awake copies: 3 each while the player has all 10 attack dice. */
+export function zarekDamage(player: Pick<PrivatePlayerState, 'attackDice'>, zareks: number): number {
+	if ((player.attackDice?.length ?? 0) < MAX_ATTACK_DICE) return 0;
+	return Math.max(0, zareks) * ZAREK_DAMAGE;
+}
+
 export const ability: ClassAbility[] = [
 	{
-		on: 'onMonsterKill',
-		breakpoints: [
-			{
-				count: '1+',
-				actions: [
-					{
-						kind: 'conditional',
-						when: { kind: 'overkillAtLeast', amount: 1 },
-						then: [{ kind: 'gainMaxBarrier', amount: 1 }]
-					}
-				]
-			}
-		]
+		on: 'inCombat',
+		run(ctx) {
+			const amount = zarekDamage(ctx.player, ctx.traitCount);
+			if (amount <= 0) return;
+			ctx.player.combatDamageBonus += amount;
+			ctx.log.push(`Hero Zarek: you have ${MAX_ATTACK_DICE} attack dice — ${amount} more damage.`);
+		}
 	}
 ];

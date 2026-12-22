@@ -34,6 +34,7 @@ import {
 	isMonsterFightRow,
 	isWildcardCost,
 	monsterFightTradeAt,
+	plainsFightCredit,
 	originRuneOptions,
 	type LocationInteraction
 } from '../locationInteractions';
@@ -281,17 +282,22 @@ export function monsterFightCommands(
 	const trade = monsterFightTradeAt(catalog.locations, me.navigationDestination);
 	if (!trade) return [];
 	const out: GameCommand[] = [];
+	// A payment of this round that still holds a fight covers it: no second payment.
+	const payments = plainsFightCredit(me, state.round).fights > 0 ? [undefined] : wildcardPayments(trade, me);
 	(me.monsterHand ?? []).forEach((card, handIndex) => {
 		if (card.hp <= 0) return;
-		for (const costChoices of wildcardPayments(trade, me))
+		for (const costChoices of payments)
 			out.push({ type: 'startCombat', handIndex, ...(costChoices ? { costChoices } : {}) });
 	});
 	return out;
 }
 
-function monsterCardCommands(state: PublicGameState, seat: SeatColor): GameCommand[] {
+function monsterCardCommands(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog): GameCommand[] {
 	const me = state.players[seat];
-	if (!me || state.phase !== 'location' || me.navigationDestination !== 'Arcane Abyss') return [];
+	if (!me || state.phase !== 'location') return [];
+	// The Great Plains Monster Fight trade: 2 basic runes give a draw from any deck and a fight.
+	const plainsTrade = me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, me.navigationDestination);
+	if (me.navigationDestination !== 'Arcane Abyss' && !plainsTrade) return [];
 	const reveal = me.pendingMonsterDraw?.cards ?? [];
 	// One card is revealed: keep it, keep it and put a held card back on top
 	// of its deck, or put it back on top. A full hand can only swap or put back.
@@ -304,6 +310,18 @@ function monsterCardCommands(state: PublicGameState, seat: SeatColor): GameComma
 		];
 	}
 	if (reveal.length > 0) return reveal.map((_, index) => ({ type: 'keepMonsterCard', index }));
+	if (plainsTrade) {
+		const payments = plainsFightCredit(me, state.round).draws > 0 ? [undefined] : wildcardPayments(plainsTrade, me);
+		const fromDecks = ([1, 2, 3] as const).flatMap((difficulty) =>
+			payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty, ...(costChoices ? { costChoices } : {}) }))
+		);
+		// The permanent monster may be taken here too, when nobody holds it.
+		const permanent =
+			state.permanentMonster && !permanentMonsterHolder(state)
+				? payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty: 1, permanent: true, ...(costChoices ? { costChoices } : {}) }))
+				: [];
+		return [...fromDecks, ...permanent];
+	}
 	const draws: GameCommand[] = ([1, 2, 3] as const).map((difficulty) => ({ type: 'drawMonsterCards', difficulty }));
 	// The permanent monster (when the game has one and nobody holds it): take it instead of drawing from a deck.
 	if (state.permanentMonster && !permanentMonsterHolder(state)) draws.push({ type: 'drawMonsterCards', difficulty: 1, permanent: true });
@@ -481,7 +499,7 @@ export function agentCandidates(
 	// can be many) come after the other actions.
 	for (const decision of me.pendingDecisions ?? []) out.push(...decisionCommands(me, decision));
 	if (state.phase === 'location') {
-		out.push(...monsterCardCommands(state, seat));
+		out.push(...monsterCardCommands(state, seat, catalog));
 		out.push(...monsterRewardCommands(me));
 		out.push(...locationRowCommands(state, seat, catalog));
 		out.push(...monsterFightCommands(state, seat, catalog));
@@ -491,7 +509,7 @@ export function agentCandidates(
 	out.push(...awakenRewardCommands(me, state));
 	enumerateCandidates(state, seat, catalog, (cmd) => {
 		if (REGENERATED.has(cmd.type)) return;
-		if (paidFights && cmd.type === 'startCombat') return;
+		if (paidFights && (cmd.type === 'startCombat' || cmd.type === 'drawMonsterCards' || cmd.type === 'keepMonsterCard')) return;
 		out.push(cmd);
 	});
 	out.push(...replaceSummonCommands(me));

@@ -1,73 +1,46 @@
-import { nextId } from '../../rng';
-import { gainChosenRelic, relicChoiceOptions } from './cultivator';
-import type { ClassAbility, ClassDecisions, ClassHandler } from './types';
+import { runAction } from '../actions';
+import type { ClassAbility, ClassHandler } from './types';
 
 /**
- * Cleric (Solar Guardian) — "On this spirit's Awakening, gain 1 relic of your choice. For every unique
- * Relic you hold, reduce incoming damage by 3." (3 since 2026-11-30, Michael: "have solar cleric
- * reduce damage by 3 per relic"; it was 2.)
+ * Solar Guardian — "For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
+ * (Michael, 14 December 2026: "change the ability of solar guardian, for every sun spirit you have, reduce
+ * incoming damage by 1 and increase your damage by 1.")
  *
- * Bespoke `onTakeDamage` handler: it counts the UNIQUE relics the player holds
- * (`player.mats` entries with `type === 'relic'`, deduped by `name`) and raises
- * `player.damageReduction` by 3 per unique relic. `takeDamage` later consumes
- * `damageReduction` against the incoming hit, exactly like the declarative
- * `reduceIncomingDamage` action does for Aquamaiden/Firekeeper — so this surfaces
- * as a passive combat number plus a log line.
+ * It replaces the whole earlier ability (a relic of your choice on awakening; 3 less damage for every
+ * unique relic held); relics left the game on 2026-12-14.
  *
- * Counting unique relics requires reading `player.mats` (not a fixed amount), so
- * this can't be expressed by the declarative `reduceIncomingDamage` action and is
- * implemented as a `run` handler instead.
- *
- * The relic on awakening: when the awakened spirit itself is a Cleric, the same relic choice
- * card as Cultivator (5) (`clericRelic`).
+ * Sun spirits are counted as Shorekeeper counts Water spirits: awake spirits of the Sun origin, Solar
+ * Guardian herself included. The reduction is added when damage is taken (`onTakeDamage`), the damage in
+ * every combat, against a monster or a player (`inCombat`, a flat bonus like Snow Hunter's).
  */
 
-/** Cleric: the damage taken off for each unique relic held. */
-export const CLERIC_REDUCTION_PER_RELIC = 3;
+/** Damage taken off, and damage added, for each awake Sun spirit. */
+export const SOLAR_GUARDIAN_PER_SUN_SPIRIT = 1;
 
-/** Count distinct relics held, deduped by name (un-named relics each count once). */
-function uniqueRelicCount(runes: { type?: string; name?: string; slotIndex: number }[]): number {
-	const seen = new Set<string>();
-	for (const slot of runes) {
-		if (slot.type !== 'relic') continue;
-		// Dedupe by name; fall back to the slot index so an un-named relic still counts.
-		const key = slot.name ?? `__slot_${slot.slotIndex}`;
-		seen.add(key);
-	}
-	return seen.size;
+/** The player's awake Sun spirits. */
+export function sunSpiritCount(player: {
+	spirits?: { isFaceDown?: boolean; origins?: Record<string, number> }[];
+}): number {
+	return (player.spirits ?? []).reduce(
+		(total, spirit) => (spirit.isFaceDown ? total : total + (spirit.origins?.['Sun'] ?? 0)),
+		0
+	);
 }
 
-const reduceByRelics: ClassHandler = (ctx) => {
-	const unique = uniqueRelicCount(ctx.player.mats);
-	if (unique <= 0) return;
-	const amount = unique * CLERIC_REDUCTION_PER_RELIC;
+const reduceBySunSpirits: ClassHandler = (ctx) => {
+	const amount = sunSpiritCount(ctx.player) * SOLAR_GUARDIAN_PER_SUN_SPIRIT;
+	if (amount <= 0) return;
 	ctx.player.damageReduction += amount;
-	ctx.log.push(
-		`Solar Guardian: reduced incoming damage by ${amount} (${unique} unique relic${unique === 1 ? '' : 's'}).`
-	);
+	ctx.log.push(`Solar Guardian: ${amount} Sun Spirit(s) reduce incoming damage by ${amount}.`);
 };
 
-const relicOnOwnAwakening: ClassHandler = (ctx) => {
-	const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
-	const awakened = slot == null ? undefined : ctx.player.spirits.find((s) => s.slotIndex === slot);
-	if (!awakened || (awakened.classes?.['Solar Guardian'] ?? 0) <= 0) return;
-	ctx.player.pendingDecisions.push({
-		id: nextId(ctx.state.rng, 'dec'),
-		source: 'class',
-		kind: 'clericRelic',
-		prompt: 'Solar Guardian: choose any relic.',
-		options: relicChoiceOptions()
-	});
-	ctx.log.push('Solar Guardian: choose 1 relic.');
+const damageBySunSpirits: ClassHandler = (ctx) => {
+	const amount = sunSpiritCount(ctx.player) * SOLAR_GUARDIAN_PER_SUN_SPIRIT;
+	if (amount <= 0) return;
+	runAction(ctx, { kind: 'combatBonus', amount });
 };
 
 export const ability: ClassAbility[] = [
-	{ on: 'onTakeDamage', run: reduceByRelics },
-	{ on: 'awakening', run: relicOnOwnAwakening }
+	{ on: 'onTakeDamage', run: reduceBySunSpirits },
+	{ on: 'inCombat', run: damageBySunSpirits }
 ];
-
-export const decisions: ClassDecisions = {
-	clericRelic(ctx, optionId) {
-		gainChosenRelic(ctx, optionId, 'Solar Guardian');
-	}
-};

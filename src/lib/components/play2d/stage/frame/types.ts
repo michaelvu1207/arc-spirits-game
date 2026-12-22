@@ -28,7 +28,7 @@ export interface RackCandidate {
 
 /** One requirement slot in the commit bar's cost meter. */
 export interface MeterSlot {
-	/** Requirement label ("Flower", "Any relic", "Discard"). */
+	/** Requirement label ("Fire Rune", "Any Rune", "Discard"). */
 	need: string;
 	/** Requirement icon (dim until filled). */
 	needIcon?: string | null;

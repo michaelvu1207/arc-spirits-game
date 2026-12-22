@@ -1,7 +1,33 @@
+import { isEncounterAttacker, isEncounterDefender } from '../../types';
 import type { ClassAbility } from './types';
 
-// Acolyte — "When you deal damage to a player, reduce incoming damage by the same quantity."
-// (Michael, 2026-11-28; it restored that much Barrier before.) Engine-handled in the PvP exchange
-// (`combat.ts` resolveEncounterCombat → strike): the hit on an awakened Acolyte's owner is reduced
-// by the damage that player deals in the exchange (its locked roll). Monster combat is not affected.
-export const ability: ClassAbility[] = [];
+// Acolyte (Moon Traitor) — "When an Evil player attacks you in [Combat], gain 1 initiative and deal
+// 2 more damage." (Michael, 2026-12-22: "rework moon traitor such that it is an evil player instead
+// of a player with moon spirits", then "it should be deal 2 more damage"; it was 4. From 2026-12-15 it needed an attacker with Moon spirits; before
+// that the spirit was Fallen Princess and cut the incoming damage by the damage its owner dealt.)
+//  - Attacked: the owner is on the defending side of a fight between players.
+//  - An Evil player: an attacker at the owner's location. Only Evil players attack (Corrupt or
+//    Fallen; when every player is Evil, the Fallen attack the Corrupt), so every attacker counts.
+export const MOON_TRAITOR_INITIATIVE = 1;
+export const MOON_TRAITOR_DAMAGE = 2;
+
+export const ability: ClassAbility[] = [
+	{
+		on: 'inCombat',
+		run(ctx) {
+			if (ctx.opponent === undefined) return; // a monster fight
+			if (!isEncounterDefender(ctx.state, ctx.seat)) return;
+			const attacked = ctx.state.activeSeats.some((seat) => {
+				if (seat === ctx.seat || !isEncounterAttacker(ctx.state, seat)) return false;
+				const other = ctx.state.players[seat];
+				return !!other && other.navigationDestination === ctx.player.navigationDestination;
+			});
+			if (!attacked) return;
+			ctx.player.combatInitiativeBonus = (ctx.player.combatInitiativeBonus ?? 0) + MOON_TRAITOR_INITIATIVE;
+			ctx.player.combatDamageBonus += MOON_TRAITOR_DAMAGE;
+			ctx.log.push(
+				`Moon Traitor: an Evil player attacks you — gain ${MOON_TRAITOR_INITIATIVE} initiative and deal ${MOON_TRAITOR_DAMAGE} more damage.`
+			);
+		}
+	}
+];

@@ -106,8 +106,7 @@ off.
 - It never takes a fight whose hit is as large as its Barrier (monsters strike first).
 - Random things are replaced by their expectation: a draw from a monster deck is the better of
   two cards, a Summon adds the expected number of Beast spirits.
-- Outside the plan it takes a safe default: it declines trades, passes encounters, keeps
-  relics it has no use for, and answers other classes' decision cards with Max Barrier, a Beast
+- Outside the plan it takes a safe default: it declines trades, passes encounters, and answers other classes' decision cards with Max Barrier, a Beast
   augment or "no". It leaves Arcane spirits face-down (parameter `awaken`; awakening them made
   no measurable difference).
 - Limits: it knows only Beast, Cultivator, Monster Hunter and Battle Adept among the classes;

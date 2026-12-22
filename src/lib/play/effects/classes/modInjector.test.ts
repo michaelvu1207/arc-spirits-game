@@ -19,13 +19,13 @@ describe('Rune Smith', () => {
 		expect(ability).toEqual([]);
 	});
 
-	it('a trade-bought augment (location trade / reward rune path): the augment + 1 of your choice', () => {
+	it('a trade-bought augment (location trade / reward rune path): the augment + 1 more of the same type (2026-12-15)', () => {
 		const player = smithPlayer();
 		const log: string[] = [];
 		addGainedRune(player, { ...FIGHTER_AUGMENT, originId: null, special: false }, log);
 		expect(player.unplacedAugments!.map((a) => [a.name, a.classId])).toEqual([
 			['Fighter', 'cls-fighter'],
-			['Spirit Augment', undefined]
+			['Fighter', 'cls-fighter']
 		]);
 		expect(log.some((l) => l.startsWith('Rune Smith:'))).toBe(true);
 	});

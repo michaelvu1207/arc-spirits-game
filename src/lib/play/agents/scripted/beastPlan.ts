@@ -87,7 +87,7 @@ export interface PlanRules {
 	/** Barrier one Rest restores. */
 	heal: number;
 	maxBarrierCap: number;
-	/** Runes and relics kept at the end of a round. */
+	/** Runes kept at the end of a round. */
 	carry: number;
 	handLimit: number;
 	/** Damage one Beast trait gives. */

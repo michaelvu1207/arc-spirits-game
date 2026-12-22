@@ -1,4 +1,6 @@
 import { baseRuneIdForSlot } from '../baseRunes';
+import { noteSpiritDiscarded } from './classes/ironmane';
+import { ABYSS_SUMMON_USED } from '../locationInteractions';
 import { runesAreWild } from './matMatch';
 /**
  * Scripted `text`-awaken handlers (Phase 6).
@@ -9,7 +11,7 @@ import { runesAreWild } from './matMatch';
  *
  *   - `check(ctx)`  → `{ ok, reason? }`: can the condition be satisfied RIGHT NOW
  *                     without mutating state? (Read-only.)
- *   - `pay(ctx)`    → perform the satisfying mutation (discard runes/relics/
+ *   - `pay(ctx)`    → perform the satisfying mutation (discard runes/
  *                     spirits/dice, clear progress flags). Only called after a
  *                     successful `check`.
  *
@@ -19,7 +21,7 @@ import { runesAreWild } from './matMatch';
  *   2. cultivate progress — Contessa, Arcane Huntress and the three location
  *      Fairies. `applyCultivate` records the matching progress flags.
  *   3. event progress — Shadowtaker (The Corruptor), Traveling Trader and the Moon rework spirits
- *      (Moon Mercenary, Night Witch, Moon Cultist, Fallen Princess); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
+ *      (Shadow Fighter, Night Witch, Moon Cultist, Moon Traitor); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
  *      needs the owner Fallen at the moment of awakening ({@link fallenToAwaken}).
  *
  * Every spirit listed here is "scripted"; a text spirit NOT keyed here falls to
@@ -27,7 +29,7 @@ import { runesAreWild } from './matMatch';
  * DB description (translation columns are mojibake).
  */
 
-import { STATUS_LADDER } from '../types';
+import { STATUS_LADDER, isEvilAlignment } from '../types';
 import type {
 	AwakenDiscardOption,
 	AwakenDiscardRef,
@@ -103,7 +105,7 @@ export const AWAKEN_SPIRIT_IDS = {
 	lanternFairy: 'c0d12557-4615-4c60-a93c-622e5fc70eae',
 	meteorShower: '5dc44c85-8224-4c49-89ff-90a37aa10040',
 	shadowtaker: 'fc667265-edd6-4c28-b96e-6e505188ce72',
-	/** Moon Mercenary (once Moonrend, the Twice-Striking; Assassin): "Attack another player." */
+	/** Shadow Fighter (once Moonrend, the Twice-Striking; Assassin): "Attack another player." */
 	moonrend: 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 	tidalFairy: '36bb656c-49fe-4d50-a037-b29dbd1bfa91',
 	// "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (November 2026 catalog)
@@ -147,7 +149,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Moon Mercenary, Night Witch, Moon Cultist, Fallen Princess: visited the Arcane Abyss without
+	/** Shadow Fighter, Night Witch, Moon Cultist, Moon Traitor: visited the Arcane Abyss without
 	 *  fighting while Fallen (one flag for each spirit). */
 	moonrend: 'awaken:moonrend',
 	nightWitch: 'awaken:nightWitch',
@@ -155,8 +157,8 @@ export const AWAKEN_PROGRESS_KEYS = {
 	veiledAcolyte: 'awaken:veiledAcolyte'
 } as const;
 
-/** The engine's Fallen status (the top of the corruption ladder, statusLevel 3). In this engine
- *  Evil is the same status (`isEvilAlignment` = statusLevel ≥ 3). */
+/** The engine's Fallen status (the top of the corruption ladder, statusLevel 3). Evil is Corrupt
+ *  or Fallen (`isEvilAlignment` = statusLevel ≥ 2). */
 export function isFallen(player: Pick<PrivatePlayerState, 'statusLevel'>): boolean {
 	return (player.statusLevel ?? 0) >= STATUS_LADDER.length - 1;
 }
@@ -173,6 +175,19 @@ function fallenToAwaken(inner: AwakenHandler): AwakenHandler {
 	};
 }
 
+/** Moon Traitor (Michael, 2026-12-22): "moon traitor can only be awakened by good players, put that
+ *  in the awakening requirements." Good is Pure or Tainted. The owner must be Good at the Abyss
+ *  visit and at the moment of awakening (the same model as {@link fallenToAwaken}). */
+function goodToAwaken(inner: AwakenHandler): AwakenHandler {
+	return {
+		...inner,
+		check(ctx) {
+			if (isEvilAlignment(ctx.player.statusLevel ?? 0)) return { ok: false, reason: 'good_required' };
+			return inner.check(ctx);
+		}
+	};
+}
+
 /** Set an awaken progress flag, but only while the player holds that spirit face-down (the same
  *  rule as the other event flags). The flag stays until the spirit awakens. */
 export function recordAwakenProgress(player: PrivatePlayerState, spiritId: string, key: string): void {
@@ -181,7 +196,7 @@ export function recordAwakenProgress(player: PrivatePlayerState, spiritId: strin
 }
 
 /** Did the player do a location interaction this round? A location row (`row:N`: rest, cultivate,
- *  summon, gain and trade rows). Navigation Powers, class cards and relic tools are not location
+ *  summon, gain and trade rows). Navigation Powers and class cards are not location
  *  interactions. */
 export function didLocationInteraction(player: PrivatePlayerState): boolean {
 	return (player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:'));
@@ -193,24 +208,38 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
  * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
  * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
-const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean }[] = [
-	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, fallen: false },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: true }
+const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'good' }[] = [
+	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, status: 'any' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, status: 'fallen' },
+	// Moon Traitor: "Go to the Arcane Abyss while Good. Do no location interactions." (Michael,
+	// 2026-12-22: only Good players awaken it. From 2026-12-15 it was any status: "navigate to
+	// Arcane Abyss and you don't have to be fallen".)
+	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, status: 'good' }
 ];
 
+/** Whether the player did a location interaction at the Arcane Abyss in round `round`: a monster
+ *  draw (or taking the permanent monster), a fight, or the Arcane Abyss Summon action. */
+export function didAbyssInteraction(player: PrivatePlayerState, round?: number): boolean {
+	const used = player.actionsUsedThisRound ?? [];
+	if (used.includes('combat') || used.includes(ABYSS_SUMMON_USED) || didLocationInteraction(player)) return true;
+	return round !== undefined && player.monsterDrawRound === round;
+}
+
 /** Called when a player ends the Location step: the destination was the Arcane Abyss and the
- *  player did not fight the monster. The flag is kept until the spirit awakens. */
-export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState): void {
+ *  player did no location interaction there (Michael, 2026-12-15: "you cannot do any location
+ *  interactions in the Arcane Abyss"; until then only a fight was barred). The flag is kept until
+ *  the spirit awakens. */
+export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState, round?: number): void {
 	if (player.navigationDestination !== 'Arcane Abyss') return;
-	if ((player.actionsUsedThisRound ?? []).includes('combat')) return;
-	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
-		// The Corruptor: any status. The others: Fallen.
-		if (fallen && !isFallen(player)) continue;
+	if (didAbyssInteraction(player, round)) return;
+	for (const { spiritId, key, status } of ABYSS_VISIT_AWAKENS) {
+		// The Corruptor: any status. Moon Traitor: Good (Pure or Tainted). The others: Fallen.
+		if (status === 'fallen' && !isFallen(player)) continue;
+		if (status === 'good' && isEvilAlignment(player.statusLevel ?? 0)) continue;
 		recordAwakenProgress(player, spiritId, key);
 	}
 }
@@ -231,12 +260,12 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
 
 // ── Shared discard helper ─────────────────────────────────────────────────────
 
-export type DiscardWhat = 'relic' | 'rune' | 'classTrait';
+export type DiscardWhat = 'rune' | 'classTrait';
 
 export interface DiscardAtLocationSpec {
-	/** What to discard: a held relic, a held rune, or a class-trait (spirit/augment). */
+	/** What to discard: a held rune, or a class-trait (spirit/augment). */
 	what: DiscardWhat;
-	/** Optional display-name filter for relics/runes (substring, case-insensitive). */
+	/** Optional display-name filter for runes (substring, case-insensitive). */
 	name?: string;
 	/** For `classTrait`: the class whose spirits/augments count (e.g. 'Cultivator'). */
 	className?: string;
@@ -244,7 +273,7 @@ export interface DiscardAtLocationSpec {
 	count: number;
 	/** When set, the player must be navigating to this location to satisfy. */
 	locationName?: string;
-	/** Optional relic-barrier filter retained for replay-compatible custom content. */
+	/** Optional barrier filter retained for replay-compatible custom content. */
 	maxBarrier?: number;
 	/**
 	 * "X or Y" conditions (Floral/Lantern/Tidal Fairy): a second alternative spec.
@@ -256,7 +285,7 @@ export interface DiscardAtLocationSpec {
 
 /** The candidate items that satisfy ONE spec branch (no `or` alternative). For a
  *  classTrait branch these are the matching spirits plus the player's augment
- *  tokens; otherwise the matching held rune/relic slots. */
+ *  tokens; otherwise the matching held rune slots. */
 function optionsForBranch(
 	player: PrivatePlayerState,
 	spec: DiscardAtLocationSpec
@@ -274,20 +303,14 @@ function optionsForBranch(
 		}
 		return out;
 	}
-	// rune / relic candidates, keyed by their held-slot identity.
-	const wantRelic = spec.what === 'relic';
+	// rune candidates, keyed by their held-slot identity.
 	const out: AwakenDiscardOption[] = [];
 	for (const slot of player.mats) {
 		if (!slot?.hasRune) continue;
-		const isRelic = slot.type === 'relic';
-		if (wantRelic !== isRelic) continue;
 		if (spec.name && !(slot.name ?? '').toLowerCase().includes(spec.name.toLowerCase())) continue;
-		// Relic barriers are not tracked on the held-rune
-		// snapshot, so every held relic is treated as qualifying. The filter is kept
-		// in the spec for documentation + forward-compat if barrier metadata lands.
 		out.push({
 			ref: { kind: 'rune', slotIndex: slot.slotIndex },
-			label: slot.name ?? (isRelic ? 'Relic' : 'Rune'),
+			label: slot.name ?? 'Rune',
 			runeId: slot.id
 		});
 	}
@@ -401,12 +424,13 @@ function discardRefs(player: PrivatePlayerState, refs: AwakenDiscardRef[], log: 
 			const slot = player.mats.find((r) => r.slotIndex === ref.slotIndex && r.hasRune);
 			if (!slot) return false;
 			slot.hasRune = false;
-			log.push(`Discarded ${slot.name ?? (slot.type === 'relic' ? 'relic' : 'rune')}.`);
+			log.push(`Discarded ${slot.name ?? 'rune'}.`);
 		} else if (ref.kind === 'spirit') {
 			const idx = player.spirits.findIndex((s) => s.slotIndex === ref.slotIndex);
 			if (idx < 0) return false;
 			const [removed] = player.spirits.splice(idx, 1);
 			log.push(`Discarded trait spirit ${removed.name}.`);
+			noteSpiritDiscarded(player, log);
 		} else if (ref.kind === 'augment') {
 			if ((player.spiritAugments ?? 0) <= 0) return false;
 			player.spiritAugments -= 1;
@@ -490,7 +514,7 @@ const TWIN_PYRES_DICE = 5;
 function fireRuneSlots(player: PrivatePlayerState) {
 	const wild = runesAreWild(player);
 	return player.mats.filter((slot) => {
-		if (!slot?.hasRune || slot.type === 'relic' || slot.type === 'augment') return false;
+		if (!slot?.hasRune || slot.type === 'augment') return false;
 		const id = baseRuneIdForSlot(slot);
 		return id === FIRE_RUNE_ID || (wild && id !== null);
 	});
@@ -682,7 +706,7 @@ export function parseHaveOriginOrDiscard(
 }
 
 /**
- * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Fire Queen; Storm King;
+ * "Have 7 <Origin> Spirits, or discard 3 Arcane Abyss Spirits." (Fire Queen; Ocean King;
  * Forest Queen). The first branch is free once the player holds `need` spirits of the origin
  * (awakened or not; the spirit itself counts). Since 2 December 2026 the game data reads "Have 6 awakened
  * <Origin> Spirits.": with the word "awakened" only face-up spirits of the origin count (so the face-down
@@ -751,7 +775,7 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
 	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
 	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'abyss_while_fallen_required')),
-	[IDS.veiledAcolyte]: fallenToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_fallen_required')),
+	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),
 	// "Cultivate." (the three Fairies)
 	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),
 	[IDS.lanternFairy]: progressFlagHandler(KEYS.lanternFairy, 'cultivate_required'),

@@ -4,8 +4,7 @@ import type { AttackDie } from '../../types';
 import { nextId, createRng } from '../../rng';
 
 // Elementalist — on Cultivate, dice QUALITY upgrades on a ladder by Elementalist
-// count: 2/3/4/5 traits -> upgrade 1/2/3/5 times; the step at 5 counts only while the
-// player holds a relic (without one, 5 upgrade as 4 do). A lone Elementalist
+// count: 2/3/4/5 traits -> upgrade 1/2/3/5 times. A lone Elementalist
 // (count 1) does nothing, and Rest upgrades nothing. Each "upgrade" steps the lowest basic/enchanted attack die up
 // one tier (basic -> enchanted -> exalted); the generic ladder caps at exalted.
 //
@@ -21,9 +20,6 @@ function basicDice(n: number): AttackDie[] {
 	const rng = createRng(1);
 	return Array.from({ length: n }, () => ({ instanceId: nextId(rng, 'die'), tier: 'basic' as const }));
 }
-
-/** One held relic (the step at 5 Elementalists needed it until 2026-12-03). */
-const RELIC = { slotIndex: 1, hasRune: true, id: 'relic-1', name: 'A Relic', type: 'relic' as const };
 
 /** Count basic dice that were stepped up one tier (to enchanted) by the ladder. */
 function upgradedCount(dice: AttackDie[]): number {
@@ -55,15 +51,7 @@ describe('Elementalist', () => {
 		expect(log.join("\n")).toContain('Upgraded 3 attack dice to a higher tier.');
 	});
 
-	it('count 5 with a relic upgrades 5 dice on Cultivate', () => {
-		const { player, log } = fire({ 'Elementalist': 5 }, 'onCultivate', {
-			player: { attackDice: basicDice(12), mats: [RELIC] }
-		});
-		expect(upgradedCount(player.attackDice)).toBe(5);
-		expect(log.join("\n")).toContain('Upgraded 5 attack dice to a higher tier.');
-	});
-
-	it('count 5 without a relic also upgrades 5 dice (no relic needed since 2026-12-03)', () => {
+	it('count 5 upgrades 5 dice on Cultivate', () => {
 		const { player, log } = fire({ 'Elementalist': 5 }, 'onCultivate', {
 			player: { attackDice: basicDice(12) }
 		});
@@ -73,7 +61,7 @@ describe('Elementalist', () => {
 
 	it('Rest upgrades nothing', () => {
 		const { player, log } = fire({ 'Elementalist': 5 }, 'onRest', {
-			player: { attackDice: basicDice(12), mats: [RELIC] }
+			player: { attackDice: basicDice(12) }
 		});
 		expect(upgradedCount(player.attackDice)).toBe(0);
 		expect(log.some((l) => /Upgraded/.test(l))).toBe(false);
@@ -89,7 +77,7 @@ describe('Elementalist', () => {
 
 	it('picks the highest breakpoint at/below the count (count 6 still uses the count-5 rung)', () => {
 		const { player } = fire({ 'Elementalist': 6 }, 'onCultivate', {
-			player: { attackDice: basicDice(12), mats: [RELIC] }
+			player: { attackDice: basicDice(12) }
 		});
 		expect(upgradedCount(player.attackDice)).toBe(5);
 	});
@@ -107,7 +95,7 @@ describe('Elementalist', () => {
 		// exalted and then stops (exalted is excluded from the ladder), so it never
 		// becomes arcane regardless of how many upgrade `times` remain.
 		const { player } = fire({ 'Elementalist': 5 }, 'onCultivate', {
-			player: { attackDice: basicDice(1), mats: [RELIC] }
+			player: { attackDice: basicDice(1) }
 		});
 		expect(player.attackDice[0].tier).toBe('exalted');
 		expect(player.attackDice.some((d) => d.tier === 'arcane')).toBe(false);

@@ -9,8 +9,8 @@
  *
  * How it decides: `beastPlan.ts` holds a small model of the seat's own board. For every option
  * the model says how many points the board would have by the expected end of the game if the
- * option were taken, and the option with the most points wins. Decisions outside the plan (relic
- * tools, decision cards of other classes, trades) get a safe default.
+ * option were taken, and the option with the most points wins. Decisions outside the plan
+ * (decision cards of other classes, trades) get a safe default.
  */
 
 import { CLASS_ABILITIES } from '../../effects/abilities';
@@ -323,9 +323,7 @@ function basicRunes(me: Me): number {
 	return (me.mats ?? []).filter(
 		(m) =>
 			m?.hasRune &&
-			!m.relicTool &&
 			!m.special &&
-			m.type !== 'relic' &&
 			/rune/i.test(m.name ?? '') &&
 			!/augment/i.test(m.name ?? '')
 	).length;
@@ -559,8 +557,6 @@ function diceAfterUpgrades(s: BeastSituation, times: number): number {
 /** What a committed Power changes in the fights of the round. */
 function fightMods(s: BeastSituation, power: string | null, triggered = false): FightMods {
 	const mods: FightMods = {};
-	// An armed Firecracker. (`alwaysAttackFirst` is per-combat and stale between fights.)
-	if ((s.me.strikeFirstCharges ?? 0) > 0) mods.strikeFirst = true;
 	if (power === 'battle-guard') mods.reduce = POWER.battleGuardReduce;
 	if (power === 'battle-fury') mods.extraDamage = POWER.battleFuryDice * (s.mean.arcane ?? 0);
 	if (power === 'sudden-strike') mods.strikeFirst = true;
@@ -1141,16 +1137,10 @@ function spiritWorth(s: BeastSituation, slot: number): number {
 }
 
 function matWorth(
-	m: { name?: string; relicTool?: boolean; special?: boolean; type?: string } | undefined
+	m: { name?: string; special?: boolean; type?: string } | undefined
 ): number {
 	if (!m) return 0;
-	if (m.relicTool) {
-		if (/flower/i.test(m.name ?? '')) return 1.5;
-		if (/diamond/i.test(m.name ?? '')) return 1.4;
-		if (/firecracker/i.test(m.name ?? '')) return 1.2;
-		return 0.3;
-	}
-	if (m.special || m.type === 'relic') return 0.2;
+	if (m.special) return 0.2;
 	return 1;
 }
 
@@ -1164,32 +1154,13 @@ function scoreDecision(
 	const text = `${card?.prompt ?? ''} ${opt?.label ?? ''} ${label}`;
 	const id = c.optionId;
 	const lowBarrier = s.me.barrier <= Math.max(0, s.me.maxBarrier - s.rules.heal);
-	// A Cultivate with five spirits of an origin: the relic once, when it is one the plan uses.
-	if (card?.kind === 'originCultivate') {
-		const relic = /^relic\|/.test(id);
-		const useful = /flower|diamond|firecracker/i.test(
-			card.options.find((o) => /^relic\|/.test(o.id))?.label ?? ''
-		);
-		return { score: relic === useful ? 2 : 1, why: relic ? 'take the relic' : 'take the rune' };
-	}
-	// Relic tools: keep / points / effect.
-	if (/^vp:/.test(id)) return { score: 3, why: 'relic for points' };
-	if (/^effect:/.test(id) || /^awaken:/.test(id)) {
-		if (/flower/i.test(text)) return { score: lowBarrier ? 2 : 0, why: 'use Flower' };
-		if (/diamond/i.test(text)) return { score: s.state.hosts > 0 ? 2 : 0, why: 'use Diamond' };
-		if (/firecracker/i.test(text))
-			return { score: 2, why: 'use Firecracker (strike first next fight)' };
-		return { score: 0.2, why: 'use relic' };
-	}
-	if (/^keep:/.test(id)) return { score: 1, why: 'keep relic' };
-	// Choices of other classes: Max Barrier while it is below the cap, a Beast augment, a relic.
+	// Choices of other classes: Max Barrier while it is below the cap, a Beast augment.
 	const optLabel = opt?.label ?? '';
 	if (/max barrier/i.test(optLabel) && s.me.maxBarrier < MAX_BARRIER_CAP)
 		return { score: 3, why: 'choose Max Barrier' };
 	if (/\bBeast\b/i.test(optLabel)) return { score: 2.5, why: 'choose Beast' };
 	if (/spirit augment/i.test(optLabel) && s.state.hosts > 0)
 		return { score: 2.2, why: 'choose an augment' };
-	if (/^flower$/i.test(optLabel.trim())) return { score: 2, why: 'choose Flower' };
 	if (DECLINE.test(id) || /^no\b/i.test(optLabel)) return { score: 0.5, why: 'decline' };
 	return { score: 0.4, why: 'default option' };
 }

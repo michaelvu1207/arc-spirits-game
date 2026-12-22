@@ -32,7 +32,7 @@ import type {
 	SeatColor,
 	SpectatorProjection
 } from './types';
-import { ALL_DESTINATIONS, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
+import { ALL_DESTINATIONS, isEncounterAttacker, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import { abyssAffordance, type AbyssAffordance } from './abyssAffordance';
 import { canApply } from './legality';
 import { seatHasResolutionWork } from './phases';
@@ -146,9 +146,9 @@ export interface LocationInteractionAffordance {
 	freeTrade?: 'modInjector' | 'undercover';
 	/** One entry per cost requirement, in cost order. Empty for a free (gain) row. */
 	costSlots: {
-		/** Requirement label ("Mountain Region rune", "Any relic"). */
+		/** Requirement label ("Mountain Region rune", "Any basic rune"). */
 		need: string;
-		/** True for a wildcard cost ("any relic" / "any basic rune") — the only kind with a real
+		/** True for a wildcard cost ("any basic rune") — the only kind with a real
 		 *  choice of WHICH held copy to spend. */
 		wildcard: boolean;
 		/** ARRAY indices into `player.mats` of every held slot that could pay this requirement —
@@ -827,7 +827,7 @@ export function computeEncounter(
 	const duel = taronDuelTarget(state, seat);
 	if (duel)
 		return { eligibleTargets: [duel], votesPending: (player.encounterVote ?? null) === null ? [seat] : [], taronDuel: true };
-	if (!isEvilAlignment(player.statusLevel)) return undefined;
+	if (!isEncounterAttacker(state, seat)) return undefined;
 	const eligibleTargets = encounterGoodTargets(state, seat, catalog);
 	if (eligibleTargets.length === 0) return undefined;
 	const aggressors = encounterEvilAggressorsAt(state, player.navigationDestination ?? null, catalog);

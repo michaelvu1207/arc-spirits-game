@@ -3,7 +3,7 @@ import { makePlayer, makeState, spirit } from './testHelpers';
 import { takeDamage } from '../../combat';
 import type { PrivatePlayerState } from '../../types';
 
-/** Shieldbearer (Dawn Knight) — "When you take damage, if your Barrier is full, take 5 less."
+/** Shieldbearer (Dawn Knight) — "When you take damage, if your [Barrier] is full, take 5 less."
  *  Checked for each hit; the reduction is for that hit only. */
 describe('Dawn Knight', () => {
 	const hit = (player: PrivatePlayerState, amount: number) =>

@@ -50,45 +50,45 @@ describe('mysticSwap23: Mystic (2) attacks at the same time, Mystic (3) doubles 
 		expect([mult(2), mult(3)]).toEqual([1, 2]);
 	});
 	it('the printed texts in the game data', () => {
-		expect(classText('Mystic', 2)).toContain('you have at least 1 initiative');
-		expect(classText('Mystic', 3)).toContain('twice as many runes');
+		expect(classText('Mystic', 2)).toContain('you may reroll your initiative dice once');
+		expect(classText('Mystic', 3)).toContain('twice as many [Runes]');
 	});
 });
 
-describe('herderArcaneAugments: each Arcane spirit may hold 2 Spirit Augments', () => {
+describe('Young Shepherd: each Beast spirit may hold 3 Spirit Augments (2026-12-15)', () => {
 	const board = (herderFaceDown = false) =>
 		makePlayer({
 			spirits: [
-				{ ...spirit(1, { 'Yak Herder': 1 }, { faceDown: herderFaceDown }), cost: 7 },
-				{ ...spirit(2, { Fighter: 1 }), cost: 7 },
-				{ ...spirit(3, { Fighter: 1 }), cost: 3 }
+				{ ...spirit(1, { 'Young Shepherd': 1 }, { faceDown: herderFaceDown }), cost: 7 },
+				{ ...spirit(2, { Beast: 1 }), cost: 3 },
+				{ ...spirit(3, { Fighter: 1 }), cost: 7 }
 			],
 			spiritAugmentAttachments: [
 				{ runeId: 'a', spiritId: 's2', spiritSlotIndex: 2, className: 'Fighter' },
 				{ runeId: 'b', spiritId: 's3', spiritSlotIndex: 3, className: 'Fighter' }
 			]
 		});
-	it('capacity 2 for cost 7+, 1 for a Spirit World spirit', () => {
+	it('capacity 3 for a Beast spirit, 1 for any other spirit (Arcane too)', () => {
 		const p = board();
-		expect(p.spirits.map((s) => ownerAugmentCapacity(p, s))).toEqual([2, 2, 1]);
+		expect(p.spirits.map((s) => ownerAugmentCapacity(p, s))).toEqual([1, 3, 1]);
 	});
 	it('a face-down Herder: capacity 1', () => {
 		const down = board(true);
 		expect(down.spirits.map((s) => ownerAugmentCapacity(down, s))).toEqual([1, 1, 1]);
 	});
-	it('a second augment may go on the Arcane spirit that has one, not on the Spirit World spirit', () => {
+	it('a second augment may go on the Beast spirit that has one, not on another spirit that has one', () => {
 		const p = board();
 		const augment = { runeId: 'x', name: 'Spirit Augment' } as never;
 		expect(augmentPlacementEligibility(p, augment).eligibleSpiritSlots).toEqual([1, 2]);
 	});
 	it('gives no runes and no augments on awaken', () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Yak Herder': 1 }), spirit(2, { Beast: 1 }, { origins: { 'Fire Region': 1 } })] });
+		const p = makePlayer({ spirits: [spirit(1, { 'Young Shepherd': 1 }), spirit(2, { Beast: 1 }, { origins: { 'Fire Region': 1 } })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
 		expect([p.mats.filter((m) => m.hasRune).length, (p.unplacedAugments ?? []).length]).toEqual([0, 0]);
 	});
 });
 
-describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment (since 3 December 2026: "When you Rest, gain 1 Spirit Augment or upgrade the weakest 3 attack dice.")', () => {
+describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment (since 3 December 2026: "When you Rest, gain 1 [Spirit Augment] or upgrade the weakest 3 attack dice.")', () => {
 	const rest = (attackDice: PrivatePlayerState['attackDice'] = []) => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Wolf Rider': 1 })], navigationDestination: 'Forest Region', attackDice });
 		applyRest(makeState(p), 'Red', [], { catalog: frozen });
@@ -208,7 +208,7 @@ function afterKill(catalog: PlayCatalog, falconer: 'spirit' | 'none' = 'spirit',
 	expect(s.players.Red!.pendingReward?.monsterName).toBe(target === 'permanent' ? 'Abyss Lurker' : 'Deck Monster');
 	return s;
 }
-describe('Eagle Keeper (Eagle Keeper): "When you navigate to a region, gain 1 rune of that region."', () => {
+describe('Eagle Keeper: "When you Rest, you may gain 1 [Rune] of your choice." (2026-12-15)', () => {
 	const CAT = falconerCatalog();
 	const navigate = (destination: string, faceDown = false) => {
 		const p = makePlayer({ navigationDestination: destination as never, spirits: [spirit(1, { 'Eagle Keeper': 1 }, { faceDown })] });
@@ -217,17 +217,20 @@ describe('Eagle Keeper (Eagle Keeper): "When you navigate to a region, gain 1 ru
 		return { runes: p.mats.filter((m) => m.hasRune).map((m) => m.name), log };
 	};
 
-	it('a rune of the region it navigates to: Forest, Water, Fire (the Mountain Region left the map on 2026-12-05)', () => {
-		expect(navigate('Forest Region').runes).toEqual(['Forest Rune']);
-		expect(navigate('Mountain Region').runes).toEqual([]);
-		expect(navigate('Water Region').runes).toEqual(['Water Rune']);
-		expect(navigate('Fire Region').runes).toEqual(['Fire Rune']);
-		expect(navigate('Fire Region').log).toEqual(['Eagle Keeper: navigated to the Mystical Forest — gained 1 Fire Rune.']);
+	it('navigating gives no rune any more', () => {
+		for (const region of ['Forest Region', 'Water Region', 'Fire Region', 'Arcane Abyss']) expect(navigate(region).runes).toEqual([]);
 	});
 
-	it('nothing at the Arcane Abyss, and nothing while face-down', () => {
-		expect(navigate('Arcane Abyss').runes).toEqual([]);
-		expect(navigate('Forest Region', true).runes).toEqual([]);
+	it('a Rest gives one card for a rune of the owner\'s choice; nothing while face-down', () => {
+		const rest = (faceDown = false) => {
+			const p = makePlayer({ navigationDestination: 'Forest Region', spirits: [spirit(1, { 'Eagle Keeper': 1 }, { faceDown })] });
+			applyRest(makeState(p), 'Red', [], { catalog: frozen });
+			return p.pendingDecisions.filter((d) => d.kind === 'runeOfChoice' && d.sourceLabel === 'Eagle Keeper');
+		};
+		const cards = rest();
+		expect(cards).toHaveLength(1);
+		expect(cards[0].options.map((o) => o.label)).toEqual(['Fire Rune', 'Forest Rune', 'Mountain Rune', 'Water Rune']);
+		expect(rest(true)).toHaveLength(0);
 	});
 
 	it('the old rule is gone: a monster kill gives the usual rewards, no card, and the spirit stays', () => {

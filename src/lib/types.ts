@@ -13,7 +13,7 @@ export interface Spirit {
 	origins: Record<string, number>; // e.g., {"Astral Zone": 1}
 }
 
-// Mat slot entry on a player mat (4 slots). Holds a held rune or relic.
+// Mat slot entry on a player mat (4 slots). Holds a held rune.
 export interface MatSlotSnapshot {
 	slotIndex: number;
 	hasRune: boolean;
@@ -25,9 +25,6 @@ export interface MatSlotSnapshot {
 	classId?: string;
 	/** True for class/named special runes (carried from the reward path's resolved rune). */
 	special?: boolean;
-	/** A one-time relic tool ("<effect>, then discard this"; no VP since 2026-11-13); never converted
-	 *  to a base rune by the legacy relic → rune save migration. */
-	relicTool?: boolean;
 }
 
 // Augment attached directly on a spirit card (from game sync)
@@ -209,7 +206,7 @@ export interface GuardianAsset {
 	chibi_image_path: string | null;
 }
 
-// Mat (rune/relic) asset from Supabase (arc_spirits_assets.mat_items)
+// Mat (rune) asset from Supabase (arc_spirits_assets.mat_items)
 export interface MatAsset {
 	id: string;
 	name: string;

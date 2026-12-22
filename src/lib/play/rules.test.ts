@@ -1,8 +1,7 @@
 /**
- * The rule numbers of rules.ts, and rules of November 2026 that are now the one ruleset: Feral, Cultivator's
- * relic once per game, a summon that replaces a spirit on a full board, the capstone awaken numbers from the
+ * The rule numbers of rules.ts, and rules of November 2026 that are now the one ruleset: Feral, a summon that replaces a spirit on a full board, the capstone awaken numbers from the
  * data text, PvP paid per corrupted Good player, Fallen debt below 0 VP, Mystic (3) doubling the Cultivate runes,
- * the Cultivate rune or relic, Ram, and PvP at the Arcane Abyss. How each came about:
+ * Ram, and PvP at the Arcane Abyss. How each came about:
  * docs/rules-history-2026-11.md.
  *
  *   npx vitest run src/lib/play/rules.test.ts
@@ -61,9 +60,9 @@ describe('rules.ts', () => {
 		expect([-1, 0, 1, 2, 3, 4].map(initiativeHits)).toEqual([8, 8, 6, 4, 2, 2]);
 	});
 
-	it('only a Difficulty 3 card restores Barrier after a fight, 5', () => {
-		expect(DIFFICULTY_3_RESTORE).toBe(5);
-		expect([undefined, 1, 2, 3].map(difficulty3Restore)).toEqual([0, 0, 0, 5]);
+	it('no card restores Barrier after a fight (Difficulty 3 did, 5, until 20 December 2026)', () => {
+		expect(DIFFICULTY_3_RESTORE).toBe(0);
+		expect([undefined, 1, 2, 3].map(difficulty3Restore)).toEqual([0, 0, 0, 0]);
 	});
 
 	it('an Evil player may attack at every location, the Arcane Abyss too; a game is won at 30', () => {
@@ -91,24 +90,6 @@ describe('Feral Beast: "Attacked: if by a monster or an Evil player, gain 1 init
 		applyTrigger(makeState(player, { Blue: evil }), 'Red', 'inCombat', [], { opponent: 'Blue' });
 		expect(player.combatInitiativeBonus).toBe(1);
 		expect(player.combatDamageBonus).toBe(0);
-	});
-});
-
-describe('Cultivator (5): the relic only the first time per game', () => {
-	it('one relic card in three Cultivates; Max Barrier still grows', () => {
-		const player = makePlayer({
-			spirits: [1, 2, 3, 4, 5].map((slot) => spirit(slot, { Cultivator: 1 }))
-		});
-		const state = makeState(player);
-		const offers: number[] = [];
-		for (let i = 0; i < 3; i++) {
-			applyCultivate(state, 'Red', []);
-			offers.push(player.pendingDecisions.filter((d) => d.kind === 'cultivatorRelic').length);
-		}
-		expect(offers).toEqual([1, 1, 1]);
-		expect(player.cultivatorRelicGained).toBe(true);
-		expect(player.maxBarrier).toBe(10);
-		expect(classText('Cultivator', 5)).toContain('once per game');
 	});
 });
 
@@ -157,6 +138,33 @@ describe('a summon on a full board replaces a spirit of the player\'s choice', (
 		expect(after.lastAction?.label).toContain(`replacing ${old.name}`);
 	});
 
+	it('Hero Nyra: answering her Rest card with 3 spirits discards them through the normal discard and gives 1 Exalted die (Michael, 2026-12-21)', () => {
+		const state = fullBoardWithAbyssDraw(frozen);
+		const red = state.players.Red!;
+		const nyra = frozen.spirits.find((s) => s.name === 'Hero Nyra')!;
+		red.spirits[0] = { slotIndex: 1, id: nyra.id, name: nyra.name, cost: nyra.cost, classes: nyra.classes, origins: nyra.origins, isFaceDown: false };
+		red.statusLevel = 0;
+		red.attackDice = [];
+		red.pendingDraw = null;
+		red.handDraws = [];
+		red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: red.spirits[2].id, spiritSlotIndex: 3, className: 'Beast', classId: 'c-beast' } as never];
+		const gone = [red.spirits[2], red.spirits[3], red.spirits[4]];
+		const bagBefore = gone.map((s) => abyssBagCount(state, s.id));
+		red.pendingDecisions = [{ id: 'dec-nyra', source: 'class', kind: 'nyraRest', prompt: 'Hero Nyra', options: [{ id: 'spirits:3,4,5', label: 'three' }, { id: 'no', label: 'No' }] } as never];
+		const result = applyGameCommand(state, botActorFor(state, 'Red'), { type: 'resolveDecision', decisionId: 'dec-nyra', optionId: 'spirits:3,4,5' }, frozen);
+		if (!result.ok) throw new Error(result.error.message);
+		const after = result.state.players.Red!;
+		expect(after.spirits.map((s) => s.slotIndex).sort()).toEqual([1, 2, 6, 7]);
+		expect(after.spiritAugmentAttachments).toEqual([]); // the augment left with its spirit
+		expect(after.attackDice.map((d) => d.tier)).toEqual(['exalted']);
+		expect(after.queuedSpiritDiscards ?? []).toEqual([]);
+		expect(after.pendingDecisions).toEqual([]);
+		// Each discarded card is back in its bag (two of the three may be copies of one spirit).
+		const perId = new Map<string, number>();
+		for (const s of gone) perId.set(s.id, (perId.get(s.id) ?? 0) + 1);
+		gone.forEach((s, i) => expect(abyssBagCount(result.state, s.id)).toBe(bagBefore[i] + perId.get(s.id)!));
+	});
+
 	it('not allowed while a slot is open, nor for an empty slot', () => {
 		const state = fullBoardWithAbyssDraw(frozen);
 		const red = state.players.Red!;
@@ -192,14 +200,6 @@ describe('rules text for agents', () => {
 		expect(buildRulesBrief(frozen)).toContain('- Full board: when all 7 of your slots hold spirits, a summon may replace');
 	});
 
-	it('the view mentions the Cultivator relic only once it is taken', () => {
-		const state = fullBoardWithAbyssDraw(frozen);
-		expect(renderSeatView(seatProjection(state, 'Red'), 'Red', frozen)).not.toContain('Cultivator (5) relic');
-		state.players.Red!.cultivatorRelicGained = true;
-		expect(renderSeatView(seatProjection(state, 'Red'), 'Red', frozen)).toContain(
-			'Cultivator (5) relic already gained (once per game)'
-		);
-	});
 });
 
 // ── Capstone awaken numbers come from the data text ──────────────────────────
@@ -329,14 +329,14 @@ const attackerCorrupted = (s: PublicGameState) => {
 	s.players.Red!.victoryPoints = 5;
 };
 
-describe('PvP pays the Evil attacker 2 VP for the attack and 1 more VP for each Good player corrupted (nothing is stolen)', () => {
+describe('PvP pays the Evil attacker 2 VP for the attack and 1 VP stolen from each Good player corrupted', () => {
 	it('formula: 2 / 4 / 6 for 0 / 1 / 2 corrupted', () => {
 		expect(pvpVpPerCorrupted(PVP_CATALOG)).toBe(1);
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
 	});
 
-	it('one Good player corrupted: 2 VP + 1 VP more; that player loses nothing', () => {
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
+	it('one Good player corrupted: 2 VP + 1 VP stolen from that player', () => {
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
 	});
 
 	it('nobody corrupted: 2 VP for the attack', () => {
@@ -361,14 +361,13 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 1 more VP for each 
 
 	it('the brief and the labels say so', () => {
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and 1 more VP for each opposing player corrupted in it (the corrupted player loses no VP; with several Evil attackers each one gets it).');
-		expect(brief).not.toMatch(/steal|stolen/);
+		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals it).');
 		expect(brief).not.toContain('Each Good player in it gets');
 		expect(brief).toContain('each missing spirit costs 1 VP, even below 0 (VP can go negative).');
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Overseer': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and 1 more VP for each Good player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each player corrupted)'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view, 'Red', frozen)).toBe('Do not attack this round (pass the encounter)');
 	});
@@ -438,92 +437,7 @@ describe('Mystic (3): "When you Cultivate, you may gain twice as many runes."', 
 	});
 
 	it('the class text in the game data', () => {
-		expect(classText('Mystic', 3)).toContain('When you Cultivate, you may gain twice as many runes.');
-	});
-});
-
-describe('Cultivate: one reward per origin, the rune at 3+, the rune or the relic at 5+', () => {
-	const fire = (n: number, mystic = 0) =>
-		Array.from({ length: n }, (_, i) =>
-			spirit(i + 1, i === 0 && mystic ? { Mystic: mystic } : {}, { origins: { 'Fire Region': 1 } })
-		);
-	const cultivate = (spirits: ReturnType<typeof spirit>[]) => {
-		const player = makePlayer({ spirits });
-		const state = makeState(player);
-		applyCultivate(state, 'Red', []);
-		return { player, state };
-	};
-	const runes = (p: { mats: { hasRune: boolean; type?: string }[] }) =>
-		p.mats.filter((m) => m.hasRune && m.type !== 'relic').length;
-	const relics = (p: { mats: { hasRune: boolean; type?: string }[] }) =>
-		p.mats.filter((m) => m.hasRune && m.type === 'relic').length;
-	const ctxOf = (player: ReturnType<typeof makePlayer>, state: PublicGameState) =>
-		buildEffectContext({ state, seat: 'Red', player, trigger: 'awakeningPhase', log: [], traitCount: 0 });
-
-	it('2 spirits: nothing. 3 and 4 spirits: the rune at once, no card', () => {
-		expect(runes(cultivate(fire(2)).player)).toBe(0);
-		for (const n of [3, 4]) {
-			const { player } = cultivate(fire(n));
-			expect(runes(player)).toBe(1);
-			expect(player.pendingDecisions).toHaveLength(0);
-		}
-	});
-
-	it('5, 6 and 7 spirits: a card with the relic and the rune; nothing is given before the answer', () => {
-		for (const n of [5, 6, 7]) {
-			const { player } = cultivate(fire(n));
-			expect(runes(player) + relics(player)).toBe(0);
-			expect(player.pendingDecisions).toHaveLength(1);
-			expect(player.pendingDecisions[0].options.map((o) => o.label)).toEqual([
-				'The Firecracker relic (one time)',
-				'1 Fire Rune'
-			]);
-		}
-	});
-
-	it('the resolver gives exactly the chosen reward', () => {
-		const pick = (which: 'relic' | 'rune') => {
-			const { player, state } = cultivate(fire(5));
-			const card = player.pendingDecisions[0];
-			DECISION_RESOLVERS.originCultivate(ctxOf(player, state), card.options.find((o) => o.id.startsWith(which))!.id);
-			return player;
-		};
-		const relic = pick('relic');
-		expect([runes(relic), relics(relic), relic.originRelicsGained]).toEqual([0, 1, ['Fire Region']]);
-		const rune = pick('rune');
-		expect([runes(rune), relics(rune), rune.originRelicsGained ?? []]).toEqual([1, 0, []]);
-	});
-
-	it('after the relic is taken, 5+ gives the rune at once; the relic is one time', () => {
-		const player = makePlayer({ spirits: fire(6), originRelicsGained: ['Fire Region'] });
-		applyCultivate(makeState(player), 'Red', []);
-		expect([runes(player), relics(player), player.pendingDecisions.length]).toEqual([1, 0, 0]);
-	});
-
-	it('after the rune is chosen, the next Cultivate offers the relic again', () => {
-		const { player, state } = cultivate(fire(5));
-		DECISION_RESOLVERS.originCultivate(ctxOf(player, state), player.pendingDecisions[0].options[1].id);
-		player.pendingDecisions = [];
-		applyCultivate(state, 'Red', []);
-		expect(player.pendingDecisions).toHaveLength(1);
-	});
-
-	it('two cards in one round: the second "relic" answer gives the rune', () => {
-		const { player, state } = cultivate(fire(5));
-		applyCultivate(state, 'Red', []);
-		expect(player.pendingDecisions).toHaveLength(2);
-		const ctx = ctxOf(player, state);
-		for (const card of player.pendingDecisions) DECISION_RESOLVERS.originCultivate(ctx, card.options[0].id);
-		expect([runes(player), relics(player)]).toEqual([1, 1]);
-	});
-
-	it('with Mystic (3) doubling: the rune option is 2 runes; the relic is not doubled', () => {
-		const at3 = cultivate(fire(3, 3)).player;
-		expect(runes(at3)).toBe(2);
-		const { player, state } = cultivate(fire(5, 3));
-		expect(player.pendingDecisions[0].options[1].label).toBe('2 Fire Runes');
-		DECISION_RESOLVERS.originCultivate(ctxOf(player, state), player.pendingDecisions[0].options[1].id);
-		expect([runes(player), relics(player)]).toEqual([2, 0]);
+		expect(classText('Mystic', 3)).toContain('When you [Cultivate], you may gain twice as many [Runes].');
 	});
 });
 
@@ -596,7 +510,7 @@ describe('an Evil player may attack Good players at the Arcane Abyss', () => {
 	it('the attack resolves as a player fight, then the Abyss Location step follows', () => {
 		const state = pvpExchange(oneCorrupted, 'Arcane Abyss');
 		expect(state.combats.filter((c) => c.kind === 'pvp')).toHaveLength(1);
-		expect(vps(state)).toEqual([3, 0, 0]); // the same payout as in a region
+		expect(vps(state)).toEqual([3, -1, 0]); // the same payout as in a region
 		expect(state.players.Blue!.statusLevel).toBe(1); // corrupted once
 		expect(state.phase).toBe('location');
 	});
@@ -612,6 +526,6 @@ describe('an Evil player may attack Good players at the Arcane Abyss', () => {
 	});
 
 	it('regions are unchanged', () => {
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, 0, 0]);
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
 	});
 });

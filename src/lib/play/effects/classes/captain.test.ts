@@ -1,51 +1,91 @@
 /**
- * Captain — "In combat, deal 1 more damage for every other Hero." (Michael, 2026-12-05: "hero
- * captain should be gain 1 damage for every OTHER hero in your team".) Awake Heroes count; the
- * Captain does not count itself.
+ * Captain — "If you are Good, when you defeat a Difficulty 1 or higher monster, you may gain 1
+ * Spirit Augment or 1 rune of your choice." (Michael, 2026-12-15.) The permanent monster does not
+ * count. Until that day: 1 more damage in combat for every other awake Hero.
  */
 
 import { describe, it, expect } from 'vitest';
-import { ability, captainDamage } from './captain';
-import { fire, makePlayer, spirit } from './testHelpers';
+import { applyTrigger } from '../apply';
+import { RUNE_CHOICES } from '../runeChoice';
+import { ability, decisions, CAPTAIN_KILL_KIND } from './captain';
+import { ctxFor, makePlayer, makeState, spirit } from './testHelpers';
+import type { EffectCombatInfo } from '../context';
 
-/** A Captain and `others` more awake Heroes. */
-function team(others: number, faceDownOthers = 0) {
-	const spirits = [spirit(1, { 'Hero Captain': 1 })];
-	for (let i = 0; i < others; i += 1) spirits.push(spirit(2 + i, { 'Hero Ivern': 1 }));
-	for (let i = 0; i < faceDownOthers; i += 1) spirits.push(spirit(10 + i, { 'Hero Nyra': 1 }, { faceDown: true }));
-	return spirits;
+function kill(
+	over: Partial<EffectCombatInfo> = {},
+	playerOver: Parameters<typeof makePlayer>[0] = {},
+	captains = 1
+) {
+	const spirits = Array.from({ length: captains }, (_, i) => spirit(i + 1, { 'Hero Captain': 1 }));
+	const player = makePlayer({ spirits, ...playerOver });
+	const state = makeState(player);
+	const log: string[] = [];
+	applyTrigger(state, 'Red', 'onMonsterKill', log, {
+		combat: { dealt: 5, overkill: 0, killed: true, monsterDifficulty: 1, monsterPermanent: false, ...over }
+	});
+	const cards = (player.pendingDecisions ?? []).filter((d) => d.kind === CAPTAIN_KILL_KIND);
+	return { player, state, log, cards };
 }
 
-describe('Hero Captain (1 more damage for every other Hero)', () => {
-	it('alone: nothing', () => {
-		const { player, log } = fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits: team(0) } });
-		expect(player.combatDamageBonus).toBe(0);
+describe('Hero Captain (a Spirit Augment or a rune after defeating a Difficulty 1+ monster)', () => {
+	it('only fires on a defeated monster', () => {
+		expect(ability.map((x) => x.on)).toEqual(['onMonsterKill']);
+	});
+
+	it.each([1, 2, 3] as const)('a defeated Difficulty %i card gives one card', (difficulty) => {
+		const { cards, log } = kill({ monsterDifficulty: difficulty });
+		expect(cards).toHaveLength(1);
+		expect(cards[0].options.map((o) => o.id)).toEqual(['augment', ...RUNE_CHOICES.map(([id]) => id), 'none']);
+		expect(cards[0].expiryOptionId).toBe('augment');
+		expect(log.some((l) => l.includes('Hero Captain'))).toBe(true);
+	});
+
+	it('nothing for a fight the monster survives, or for the permanent monster', () => {
+		expect(kill({ killed: false }).cards).toHaveLength(0);
+		expect(kill({ monsterPermanent: true }).cards).toHaveLength(0);
+	});
+
+	it('nothing for a Corrupt or Fallen player', () => {
+		expect(kill({}, { statusLevel: 1 }).cards).toHaveLength(1);
+		expect(kill({}, { statusLevel: 2 }).cards).toHaveLength(0);
+		expect(kill({}, { statusLevel: 3 }).cards).toHaveLength(0);
+	});
+
+	it('two awake Captains give two cards; a face-down Captain gives none', () => {
+		expect(kill({}, {}, 2).cards).toHaveLength(2);
+		const faceDown = kill({}, { spirits: [spirit(1, { 'Hero Captain': 1 }, { faceDown: true })] });
+		expect(faceDown.cards).toHaveLength(0);
+	});
+
+	it('the Spirit Augment option puts one augment in the to-place pouch', () => {
+		const { player } = kill();
+		decisions[CAPTAIN_KILL_KIND](ctxFor(player), 'augment');
+		expect(player.unplacedAugments ?? []).toHaveLength(1);
+		expect(player.mats.filter((m) => m.hasRune)).toHaveLength(0);
+	});
+
+	it('a rune option puts that rune on the board', () => {
+		const { player } = kill();
+		const [runeId, runeName] = RUNE_CHOICES[2];
+		const log: string[] = [];
+		decisions[CAPTAIN_KILL_KIND]({ ...ctxFor(player), log }, runeId);
+		expect(player.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual([runeName]);
+		expect(player.unplacedAugments ?? []).toHaveLength(0);
+		expect(log).toContain(`Hero Captain: gained ${runeName}.`);
+	});
+
+	it('"Nothing" gives nothing', () => {
+		const { player } = kill();
+		decisions[CAPTAIN_KILL_KIND](ctxFor(player), 'none');
+		expect(player.unplacedAugments ?? []).toHaveLength(0);
+		expect(player.mats.filter((m) => m.hasRune)).toHaveLength(0);
+	});
+
+	it('gives no damage in combat any more', () => {
+		const spirits = [spirit(1, { 'Hero Captain': 1 }), spirit(2, { 'Hero Ivern': 1 }), spirit(3, { 'Hero Nyra': 1 })];
+		const player = makePlayer({ spirits });
+		const log: string[] = [];
+		applyTrigger(makeState(player), 'Red', 'inCombat', log, {});
 		expect(log.some((l) => l.includes('Hero Captain'))).toBe(false);
-	});
-
-	it('two other Heroes: 2 more damage; a Hero that is face-down and a spirit that is no Hero do not count', () => {
-		const spirits = [...team(2, 1), spirit(20, { 'Fire Queen': 1 })];
-		const { player, log } = fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits } });
-		// Fire Queen adds its own 6.
-		expect(player.combatDamageBonus).toBe(2 + 6);
-		expect(log).toContain('Hero Captain: 2 more damage for the other Heroes.');
-	});
-
-	it('a Hero by the old Human Enclave origin counts too', () => {
-		const spirits = [spirit(1, { 'Hero Captain': 1 }), spirit(2, {}, { origins: { 'Human Enclave': 1 } })];
-		expect(fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits } }).player.combatDamageBonus).toBe(1);
-	});
-
-	it('two Captains each count the other', () => {
-		const spirits = [spirit(1, { 'Hero Captain': 1 }), spirit(2, { 'Hero Captain': 1 }), spirit(3, { 'Hero Zarek': 1 })];
-		expect(captainDamage(makePlayer({ spirits }), 2)).toBe(4);
-		expect(fire({ 'Hero Captain': 1 }, 'inCombat', { player: { spirits } }).player.combatDamageBonus).toBe(4);
-	});
-
-	it('no Power after a kill, no Cultivate or discard clause', () => {
-		expect(ability.map((x) => x.on)).toEqual(['inCombat']);
-		const killed = fire({ 'Hero Captain': 1 }, 'onMonsterKill');
-		expect(killed.player.powerInventory ?? []).toHaveLength(0);
-		expect(fire({ 'Hero Captain': 1 }, 'onSpiritDiscard').player.attackDice).toHaveLength(0);
 	});
 });

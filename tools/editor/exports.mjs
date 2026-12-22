@@ -173,7 +173,7 @@ if (process.env.NIJI_HEX_AUTOGEN !== '0' && !process.env.NIJI_WORKER && !process
 
 // ---------- data editor: the local game tables in ~/ArcSpiritsArt/game/*.json ----------
 const GAME = join(ROOT, 'game');
-const EDITABLE = ['monsters_v2', 'classes', 'origins', 'runes', 'relics', 'augments', 'reward_sets']; // Michael (2026-11-07): monsters, classes, and the local runes table
+const EDITABLE = ['monsters_v2', 'classes', 'origins', 'runes', 'augments', 'reward_sets']; // Michael (2026-11-07): monsters, classes, and the local runes table
 const REWARDS = join(GAME, 'reward_values.json'); // subjective reward values (VP) + the expected-value curve
 const DEFAULT_REWARDS = { curve: { a: 1, b: 0.4 }, bands: { jackpot: 0.5, strong: 0.2, weak: -0.2, trap: -0.5 }, values: {} };
 const loadRewards = async () => (existsSync(REWARDS) ? { ...DEFAULT_REWARDS, ...JSON.parse(await readFile(REWARDS, 'utf8')) } : DEFAULT_REWARDS);
@@ -183,7 +183,6 @@ const tableName = (n) => EDITABLE.includes(String(n)) ? String(n) : null;
 // Symmetric reward sets (Michael, 2026-11-07): the four members of a set (one per land) share difficulty, health, damage and track;
 // only the origin token differs. Saving the sets re-applies them to their members in monsters_v2.json.
 const RUNE = { Fire: 'Rune: Lantern Lights', Forest: 'Rune: Forest', Mountain: 'Rune: Cyber City', Water: 'Rune: Tidal Tribe' };
-const RELIC = { Fire: 'Rune: Firecracker', Forest: 'Rune: Flower', Mountain: 'Rune: Magnet', Water: 'Rune: Teapot' };
 async function applySets(sets) {
   const [monsters, pool] = await Promise.all([game('monsters_v2'), game('icon_pool')]);
   const idOf = Object.fromEntries(pool.map((t) => [t.name, t.id]));
@@ -191,7 +190,7 @@ async function applySets(sets) {
     const st = m.set && sets.find((x) => x.id === m.set);
     if (!st) { if (m.set) delete m.set; continue; }
     m.sub_difficulty = Number(st.sub_difficulty); m.barrier = Number(st.barrier); m.damage = Number(st.damage);
-    m.reward_track = (st.template ?? []).map((n) => idOf[n === '{rune}' ? RUNE[m.theme] : n === '{relic}' ? RELIC[m.theme] : n]).filter(Boolean);
+    m.reward_track = (st.template ?? []).map((n) => idOf[n === '{rune}' ? RUNE[m.theme] : n]).filter(Boolean);
     m.choose_amount = m.reward_track.length;
   }
   await writeFile(join(GAME, 'monsters_v2.json'), JSON.stringify(monsters, null, 1));

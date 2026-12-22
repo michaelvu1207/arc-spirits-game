@@ -2,9 +2,9 @@
  * Class effects of one corruption event (the barrier is emptied in combat, or a status step up).
  * Called at both corruption sites (`combat.ts` takeDamage and the runtime `adjustStatus`), right
  * after the corruption count goes up. A corruption while already Fallen counts too.
- *  - Cultist: "When you become Corrupted, you sacrifice no spirits." (Michael, 2026-11-28; it was
- *    1 fewer.) The log line is here; the sacrifice itself is skipped in
- *    `setCorruptionDiscardObligation` (types.ts).
+ *  - Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." (Michael, 2026-12-22;
+ *    it was no sacrifice at all, and before that 1 fewer.) The log line is here; the sacrifice
+ *    itself is reduced in `setCorruptionDiscardObligation` (types.ts).
  *  - Aurelion: "If you are not Good, discard me." (Michael, 2026-12-06: "for aurelion, you must
  *    be good, otherwise discard".) Good is Pure or Tainted. A corruption that leaves the holder
  *    Corrupt or Fallen discards an awakened Aurelion at once, on top of the corruption's own
@@ -21,7 +21,7 @@ export function applyCorruptionEffects(
 	_opts: { wasFallen?: boolean; catalog?: unknown } = {}
 ): void {
 	if (hasAwakenedClass(player, 'Moon Cultist')) {
-		log?.push('Moon Cultist: corrupted — no spirits are sacrificed.');
+		log?.push('Moon Cultist: corrupted — 2 fewer spirits are discarded.');
 	}
 	// Before the sacrifice is set, so the sacrifice is counted on the spirits that are left;
 	// Aurelion does not pay for it.

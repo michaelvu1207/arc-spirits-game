@@ -137,10 +137,6 @@ async function resolveOneUiStep(page: Page): Promise<boolean> {
 
 	const claim = page.getByTestId('awaken-claim');
 	if (await claim.isVisible().catch(() => false)) {
-		// Relic benefits require an explicit choice for each row before commit.
-		for (const row of await claim.locator('[data-testid^="claim-relic-"]').all()) {
-			if (await row.isEnabled().catch(() => false)) await row.click();
-		}
 		if (await clickIfReady(page, 'awaken-claim-btn')) return true;
 	}
 

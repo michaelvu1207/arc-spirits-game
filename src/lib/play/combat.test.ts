@@ -76,7 +76,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		combatDamageBonus: 0,
 		stunImmune: false,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		combatDamageMultiplier: 1,
 		attackRollAdvantage: false,
@@ -84,7 +83,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		skipTakeDamage: false,
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -138,6 +136,12 @@ describe('takeDamage', () => {
 		expect(r.corrupted).toBe(false);
 		expect(p.barrier).toBe(2);
 		expect(p.brokenBarrier).toBe(2);
+	});
+
+	it('a corruption costs no Max Barrier (Michael, 17 December 2026; it cost 1 from 11 December)', () => {
+		const p = makePlayer({ barrier: 2, maxBarrier: 2, statusLevel: 2, statusToken: 'Corrupt', spirits: [] });
+		expect(takeDamage(p, 5).corrupted).toBe(true);
+		expect([p.barrier, p.maxBarrier, p.brokenBarrier]).toEqual([2, 2, 0]);
 	});
 
 	it('corrupts when the hit empties the barrier EXACTLY (0 health), not just on overkill', () => {
@@ -241,7 +245,7 @@ describe('takeDamage', () => {
 		expect(p.statusLevel).toBe(3); // can't drop past the last status
 		expect(p.statusToken).toBe('Fallen');
 		// Instant heal to full.
-		expect(p.barrier).toBe(4);
+		expect(p.barrier).toBe(4); // restored to the Max Barrier
 		expect(p.brokenBarrier).toBe(0);
 		// Spirits are NOT auto-trimmed — the player chooses which to shed via discardSpirit.
 		expect(r.discarded).toBe(0);
@@ -588,14 +592,14 @@ describe('fightMonster', () => {
 		for (let seed = 1; seed <= 80; seed++) {
 			const p = makePlayer({ barrier: 1, attackDice: dice('arcane', 5), spirits: [spirit(1, { 'Hero Ivern': 1 })] });
 			const result = fightMonster(makeState(p, makeMonster({ hp: 3, maxHp: 3, damage: 5 }), seed), 'Red')!;
-			expect(result.corrupted).toBe(true);
-			if (result.initiative === 0) {
+			expect(result.corrupted || result.attackedFirst).toBe(true);
+			if (result.initiative === 0 && result.monsterInitiative === 1) {
 				silenced += 1;
 				expect(result.playerDamage).toBe(0);
 				expect(result.killed).toBe(false);
 			}
 		}
-		expect(silenced).toBeGreaterThan(15);
+		expect(silenced).toBeGreaterThan(10);
 	});
 
 	it('Hero Ivern: 2 more damage in a fight with at least 1 initiative, none with 0', () => {
@@ -627,10 +631,10 @@ describe('fightMonster', () => {
 		expect(result!.playerDamage).toBeGreaterThan(0);
 	});
 
-	it('Mystic (2) always has the initiative against a monster: no die is rolled', () => {
-		// Michael, 2026-11-28: "i have 2 mystics, but it said i failed" / "mystic 2 should always
-		// grant initiative against monster". Same seed as the "cannot strike back" case above,
-		// where a die would miss.
+	it('Mystic (2) rolls the initiative die like everyone else, and again when it does not show the status', () => {
+		// Michael, 2026-12-14: "mystic 2 should be you may reroll the initiative dice(s) once in combat"
+		// (until then: always 1 initiative against a monster, no die). Same seed as the "cannot strike
+		// back" case above, where the first die does not show the status.
 		const p = makePlayer({
 			barrier: 1,
 			attackDice: dice('arcane', 5),
@@ -639,14 +643,16 @@ describe('fightMonster', () => {
 		const monster = makeMonster({ hp: 10, maxHp: 10, damage: 5 });
 		const result = fightMonster(makeState(p, monster, 2), 'Red');
 		const log = result!.log.join('\n');
-		expect(p.initiative).toBe(1);
-		expect(p.initiativeRoll).toBeUndefined();
-		expect(log).not.toContain('initiative die:');
-		expect(log).toContain('Mystic (2): you have 1 initiative against a monster. No initiative die is rolled.');
-		expect(log).toContain('have the same initiative (1 against 1) — you attack at the same time.');
-		expect(log).not.toContain('attacks first');
+		expect(log).toContain('You roll the initiative die:');
+		expect(log).toContain('Mystic (2): the initiative dice that do not show the status are rolled again, once.');
+		expect(log).toContain('You reroll the initiative die:');
+		expect(log).not.toContain('No initiative die is rolled');
+		// The second side decides, with no other help from Mystic.
+		const shows = /You reroll the initiative die: \d+ .* — shows /.test(log);
+		expect(p.initiative).toBe(shows ? 1 : 0);
 		expect(result!.corrupted).toBe(true);
-		expect(result!.playerDamage).toBeGreaterThan(0); // the attack lands with the corrupting hit
+		if (shows) expect(result!.playerDamage).toBeGreaterThan(0);
+		else expect(result!.playerDamage).toBe(0);
 	});
 
 	it('one Mystic rolls the die like everyone else', () => {
@@ -699,12 +705,12 @@ describe('Beast (inCombat)', () => {
 });
 
 describe('Fire Queen (inCombat)', () => {
-	it('deflects 4 damage so a 4-damage hit is fully absorbed', () => {
+	it('with 4 awakened Arcane spirits a 4-damage hit is fully absorbed', () => {
 		const p = makePlayer({
 			barrier: 4,
 			maxBarrier: 4,
 			attackDice: [],
-			spirits: [spirit(1, { 'Fire Queen': 1 })]
+			spirits: [{ ...spirit(1, { 'Fire Queen': 1 }), cost: 9 }, { ...spirit(2, {}), cost: 7 }, { ...spirit(3, {}), cost: 7 }, { ...spirit(4, {}), cost: 7 }]
 		});
 		const monster = makeMonster({ hp: 10, maxHp: 10, damage: 4 });
 		const result = fightMonster(makeState(p, monster, 1), 'Red');
@@ -831,14 +837,14 @@ describe('per-combat flags reset between combats', () => {
 			barrier: 6,
 			maxBarrier: 6,
 			attackDice: [],
-			spirits: [spirit(1, { 'Fire Queen': 1 })]
+			spirits: [{ ...spirit(1, { 'Fire Queen': 1 }), cost: 9 }, { ...spirit(2, {}), cost: 7 }, { ...spirit(3, {}), cost: 7 }, { ...spirit(4, {}), cost: 7 }]
 		});
 		const monster = makeMonster({ hp: 100, maxHp: 100, damage: 4 });
 		const state = makeState(p, monster, 1);
 
 		const first = fightMonster(state, 'Red');
-		expect(first!.barrierLost).toBe(0); // reduced by 6
-		expect(p.damageReduction).toBe(6);
+		expect(first!.barrierLost).toBe(0); // reduced by 4 (4 awakened Arcane spirits)
+		expect(p.damageReduction).toBe(4);
 
 		// Remove Golem; the next combat must NOT carry the stale deflect.
 		p.spirits = [];

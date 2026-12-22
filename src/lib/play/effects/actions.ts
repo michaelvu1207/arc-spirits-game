@@ -31,12 +31,14 @@ export const GENERIC_AUGMENT_RUNE_ID = 'generic-spirit-augment';
 
 /**
  * The ONE path for gaining Spirit Augments (class abilities, location and Falconer trades,
- * monster/claim rewards, relic tools, navigation Powers): the augments go to the to-place pouch.
+ * monster/claim rewards, navigation Powers): the augments go to the to-place pouch.
  *
- * Smith — "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment
- * does not cause this ability again." With an awakened Smith, each augment gained here adds 1
- * generic augment (the owner picks its type at placement, or discards it: "you may"). The extras
- * are pushed directly, so they never call this again. Returns the number of Smith extras.
+ * Smith — "When you gain a Spirit Augment, you may gain 1 more of the same type." (Michael,
+ * 15 December 2026: "rune smith should give you one more of the same type"; until then the extra
+ * one was of the owner's choice.) With an awakened Smith, each augment gained here adds a copy of
+ * itself (the owner may discard it: "you may"). A gained augment of the owner's choice gives one
+ * more of the owner's choice. The copy is not tied to a spirit slot. The extras are pushed
+ * directly, so they never call this again. Returns the number of Smith extras.
  */
 export function gainSpiritAugments(
 	player: PrivatePlayerState,
@@ -47,13 +49,14 @@ export function gainSpiritAugments(
 	player.unplacedAugments ??= [];
 	player.unplacedAugments.push(...augments);
 	if (!hasAwakenedClass(player, 'Rune Smith')) return 0;
-	for (let i = 0; i < augments.length; i += 1) {
-		player.unplacedAugments.push({ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' });
+	for (const augment of augments) {
+		const { boundSlotIndex: _slot, boundLabel: _label, ...sameType } = augment;
+		player.unplacedAugments.push({ ...sameType });
 	}
 	log?.push(
 		augments.length === 1
-			? 'Rune Smith: gained 1 more Spirit Augment of your choice (you may discard it).'
-			: `Rune Smith: gained ${augments.length} more Spirit Augments of your choice (you may discard them).`
+			? 'Rune Smith: gained 1 more Spirit Augment of the same type (you may discard it).'
+			: `Rune Smith: gained ${augments.length} more Spirit Augments of the same types (you may discard them).`
 	);
 	return augments.length;
 }
@@ -66,6 +69,7 @@ export function upgradeDice(
 	to?: DiceTier
 ): void {
 	let upgraded = 0;
+	let toExalted = 0;
 
 	// Tier-targeted conversion (e.g. Sorcerer: exalted → arcane). Convert up
 	// to `times` dice that sit at exactly the `from` tier into the `to` tier.
@@ -77,6 +81,7 @@ export function upgradeDice(
 			upgraded += 1;
 		}
 		if (upgraded > 0) log.push(`Upgraded ${upgraded} ${from} attack dice to ${to}.`);
+		if (to === 'exalted') druidAfterUpgrade(player, upgraded, log);
 		return;
 	}
 
@@ -98,8 +103,28 @@ export function upgradeDice(
 		const idx = DICE_TIER_ORDER.indexOf(target.tier);
 		target.tier = DICE_TIER_ORDER[idx + 1];
 		upgraded += 1;
+		if (target.tier === 'exalted') toExalted += 1;
 	}
 	if (upgraded > 0) log.push(`Upgraded ${upgraded} attack dice to a higher tier.`);
+	druidAfterUpgrade(player, toExalted, log);
+}
+
+/**
+ * Root Druid — "When you upgrade an attack dice to an Exalted Attack Dice, you may gain 1 Exalted
+ * Attack Dice from the supply." (Michael, 2026-12-15; until then: one more when an Exalted die was
+ * gained, which nothing in the game does.) One die for each die that became Exalted, within the
+ * dice cap, taken automatically. The new dice are pushed directly: they are gained, not upgraded,
+ * so they never cause this again.
+ */
+export function druidAfterUpgrade(player: PrivatePlayerState, becameExalted: number, log: string[]): void {
+	if (becameExalted <= 0 || !hasAwakenedClass(player, 'Root Druid')) return;
+	let extra = 0;
+	for (let i = 0; i < becameExalted && player.attackDice.length < diceCap(); i += 1) {
+		player.druidDiceMade = (player.druidDiceMade ?? 0) + 1;
+		player.attackDice.push({ instanceId: `druid:${player.druidDiceMade}`, tier: 'exalted' });
+		extra += 1;
+	}
+	if (extra > 0) log.push(`Root Druid: gained ${extra} Exalted Attack Dice from the supply.`);
 }
 
 /** Restore one player's barrier (capped at max barrier); keeps broken barrier consistent. */
@@ -178,20 +203,6 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 			}
 			if (added > 0) {
 				log.push(`Gained ${added} ${action.tier} attack dice.`);
-				// Exalted dice gained so far in this gain (Druid gives one more for each).
-				const exaltedGained = action.tier === 'exalted' ? added : 0;
-				// Druid: "When you gain an Exalted Attack Dice, you may gain 1 more. The extra dice does
-				// not cause this ability again." One more Exalted die for each Exalted die gained above
-				// within the cap, taken automatically. Druid dice are pushed directly, so they do not
-				// trigger Druid again.
-				if (exaltedGained > 0 && hasAwakenedClass(player, 'Root Druid')) {
-					let extra = 0;
-					for (let i = 0; i < exaltedGained && player.attackDice.length < cap; i += 1) {
-						player.attackDice.push({ instanceId: nextId(state.rng, 'die'), tier: 'exalted' });
-						extra += 1;
-					}
-					if (extra > 0) log.push(`Root Druid: gained ${extra} more exalted attack dice.`);
-				}
 			}
 			else log.push(`Attack-dice pool is already at the cap (${cap}).`);
 			break;
@@ -292,23 +303,6 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 				Array.from({ length: amount }, () => ({ runeId: GENERIC_AUGMENT_RUNE_ID, name: 'Spirit Augment' })),
 				log
 			);
-			break;
-		}
-		case 'gainRelic': {
-			const amount = scaled(action.amount);
-			// A relic is a usable, gold rune-slot item (wild type). Push it into the rune
-			// slots so it actually shows and can be spent on trades/awakens — the `relics`
-			// tally is kept for stats + awaken parity.
-			for (let i = 0; i < amount; i += 1) {
-				player.mats.push({
-					slotIndex: player.mats.length + 1,
-					hasRune: true,
-					name: 'Relic',
-					type: 'relic'
-				});
-			}
-			player.relics += amount;
-			log.push(`Gained ${amount} relic(s).`);
 			break;
 		}
 		case 'restoreBrokenBarrier': {

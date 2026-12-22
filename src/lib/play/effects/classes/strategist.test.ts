@@ -86,11 +86,11 @@ describe('Mountain Monk', () => {
 		expect(player.damageReduction).toBe(0);
 	});
 
-	it('stacks with Titan', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 }), spirit(2, { 'Fire Queen': 1 })] });
+	it('stacks with Fire Queen (1 awakened Arcane spirit: herself)', () => {
+		const player = makePlayer({ spirits: [spirit(1, { 'Mountain Monk': 1 }), { ...spirit(2, { 'Fire Queen': 1 }), cost: 9 }] });
 		startCombat(player);
-		expect(player.damageReduction).toBe(8);
-		expect(player.combatDamageBonus).toBe(6);
+		expect(player.damageReduction).toBe(3);
+		expect(player.combatDamageBonus).toBe(1);
 	});
 
 	it('the old rule is gone: placed augments do not reduce damage', () => {

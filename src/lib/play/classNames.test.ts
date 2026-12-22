@@ -23,20 +23,20 @@ describe('renamed class identities', () => {
   expect(currentClassName('Disruptor')).toBe('Mountain Monk');
   expect(currentClassName('Runic Bulwark')).toBe('Elk Guardian');
   expect(currentClassName('Tide Stalker')).toBe('Tide Huntress');
-  expect(currentClassName('Arcane Vanguard')).toBe('Storm King');
+  expect(currentClassName('Arcane Vanguard')).toBe('Ocean King');
   expect(currentClassName('Berserker')).toBe('Mountain Goat');
   expect(currentClassName('Wayfinder')).toBe('Traveling Trader');
   expect(currentClassName('Beast')).toBe('Beast');
  });
  it('merges old and current trait counts without losing duplicates', () => {
-  expect(currentClassCounts({'Fairy Droid': 2,'Runebound Vessel':1,Golem:1,Fighter:2})).toEqual({'Yak Herder':4,Fighter:2});
+  expect(currentClassCounts({'Fairy Droid': 2,'Runebound Vessel':1,Golem:1,Fighter:2})).toEqual({'Young Shepherd':4,Fighter:2});
  });
  it('migrates persisted spirits and augment restrictions when loading a game', () => {
   const player=makePlayer({spirits:[spirit(1,{'Dark Assassin':1,Infiltrator:2})],unplacedAugments:[{runeId:'test',hostClass:'Fairy Droid'} as never]});
   const state=makeState(player);
   ensureStateShape(state);
   expect(player.spirits[0].classes).toEqual({'Ash Paladin':1,'Mountain Goat':2});
-  expect(player.unplacedAugments?.[0].hostClass).toBe('Yak Herder');
+  expect(player.unplacedAugments?.[0].hostClass).toBe('Young Shepherd');
   ensureStateShape(state);
   expect(player.spirits[0].classes['Mountain Goat']).toBe(2);
  });
@@ -52,14 +52,14 @@ describe('renamed class identities', () => {
   expect(currentClassName('Vespera')).toBe('Overseer');
   expect(currentClassName('Queen')).toBe('Overseer');
   expect(currentClassName('Warden')).toBe('Shorekeeper');
-  expect(currentClassName('Storm King')).toBe('Storm King');
+  expect(currentClassName('Ocean King')).toBe('Ocean King');
   expect(currentClassName('Titan')).toBe('Fire Queen');
   expect(currentClassName('Fire Queen')).toBe('Fire Queen');
   expect(currentClassName('Hollowbloom')).toBe('Forest Queen');
   expect(currentClassName('Abyss Harbinger')).toBe('The Corruptor');
   expect(currentClassName('Corruptor')).toBe('The Corruptor');
   expect(currentClassName('Nhal')).toBe('The Corruptor');
-  expect(currentClassCounts({'Veiled Acolyte':1,Acolyte:1,Fighter:1})).toEqual({'Fallen Princess':2,Fighter:1});
+  expect(currentClassCounts({'Veiled Acolyte':1,Acolyte:1,Fighter:1})).toEqual({'Moon Traitor':2,Fighter:1});
  });
  it('the old shared class Fairy becomes the class of that fairy', () => {
   expect(fairyClassFor({name:'Water Fairy',origins:{'Water Region':1}})).toBe('Water Fairy');

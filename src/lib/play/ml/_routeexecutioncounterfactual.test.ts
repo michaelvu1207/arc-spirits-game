@@ -407,7 +407,6 @@ function costRequirementLabel(cost: CostRequirement): string {
 	switch (cost.match) {
 		case 'origin': return cost.originName;
 		case 'specialRune': return cost.runeName;
-		case 'anyRelic': return 'anyRelic';
 		case 'anyBasic': return 'anyBasic';
 	}
 }
@@ -486,8 +485,7 @@ function commandLabel(state: PublicGameState, seat: SeatColor, catalog: PlayCata
 	}
 	if (cmd.type === 'resolveAwakenReward') {
 		const tainted = cmd.taintedMaxBarrier === undefined ? '' : `:taintedBarrier${cmd.taintedMaxBarrier}`;
-		const relics = cmd.relicPicks?.length ? `:relics=${cmd.relicPicks.join('/')}` : '';
-		return `resolveAwakenReward${tainted}${relics}`;
+		return `resolveAwakenReward${tainted}`;
 	}
 	if (cmd.type !== 'resolveLocationInteraction') return cmd.type;
 	const destination = state.players[seat]?.navigationDestination ?? '<none>';

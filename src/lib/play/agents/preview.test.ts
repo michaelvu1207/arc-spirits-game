@@ -119,7 +119,7 @@ describe('destination preview (navigation)', () => {
 			state.players.Red!.powerInventory = held;
 			const lines = facts(state).facts!;
 			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest', '(2) pay ']);
-			expect(section(lines, 'Great Plains')[1].trim()).toBe('(2) pay 2 basic runes → fight one monster card from your hand (uses a battle action): NOT POSSIBLE now — you hold no monster card (draw one at the Arcane Abyss)');
+			expect(section(lines, 'Great Plains')[1].trim()).toMatch(/^\(2\) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand \(the fight uses a battle action\): (possible; you hold no monster card, so draw one here first|NOT POSSIBLE now — you hold no monster card and cannot pay for a draw here)/);
 			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
 			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
 		}
@@ -262,7 +262,7 @@ describe('pace and plan note', () => {
 });
 
 describe('rules brief statements checked against the engine', () => {
-	it('"Any basic rune" is paid by origin runes and the wild Any Rune, never by relics or augments', () => {
+	it('"Any basic rune" is paid by origin runes and the wild Any Rune, never by augments', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain('"Any basic rune" costs are paid with one basic rune');
 		const req = { match: 'anyBasic' } as never;
@@ -279,9 +279,6 @@ describe('rules brief statements checked against the engine', () => {
 				req
 			)
 		).toBe(true);
-		expect(slotSatisfies({ hasRune: true, type: 'relic', name: 'X relic' } as never, req)).toBe(
-			false
-		);
 		expect(slotSatisfies({ hasRune: true, type: 'augment', name: 'X' } as never, req)).toBe(false);
 	});
 
@@ -293,9 +290,9 @@ describe('rules brief statements checked against the engine', () => {
 		expect(brief).not.toMatch(/\bTrain\b/);
 		expect(brief).not.toMatch(/Mountain Region action/);
 		expect(brief).toContain('one of the three Spirit World locations (Great Plains, Spirit Sanctuary, Mystical Forest)');
-		// The game data (data/classes.json) prints Fighter, Hero Mintyheart and Wolf Rider on Rest.
+		// The game data (data/classes.json) prints Eagle Keeper, Fighter, Hero Mintyheart and Wolf Rider on Rest.
 		const local = loadCatalogSpec('local').catalog;
-		expect(restClasses(local).sort()).toEqual(['Fighter', 'Hero Mintyheart', 'Wolf Rider']);
+		expect(restClasses(local).sort()).toEqual(['Cultivator', 'Eagle Keeper', 'Fighter', 'Hero Mintyheart', 'Wolf Rider']);
 		expect(buildRulesBrief(local)).toMatch(/classes with one: [A-Za-z ,]+\)\./);
 		let state = newGame();
 		for (const seat of state.activeSeats)

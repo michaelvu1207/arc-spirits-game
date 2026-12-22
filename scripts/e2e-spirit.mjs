@@ -105,7 +105,7 @@ try {
 		if ((await page.locator(offerSel).count()) === 0) break; // offer gone ⇒ awakened
 		await dispatch(offerSel);
 		await sleep(600);
-		// Discard picker (relic Faeries with a choice of which relic, etc.).
+		// Discard picker (Faeries with a choice of which rune, etc.).
 		if (await page.locator('[data-testid="awaken-discard-pick"]').isVisible().catch(() => false)) {
 			const opts = page.locator('[data-testid^="discard-option-"]');
 			const confirm = page.locator('[data-testid="awaken-discard-confirm"]');

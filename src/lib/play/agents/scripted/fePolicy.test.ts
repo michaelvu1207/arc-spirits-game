@@ -18,8 +18,6 @@ import {
 	diceAfter,
 	elementalistUpgrades,
 	fightOutcome,
-	relicRestGain,
-	relicWorth,
 	trainDice,
 	situationOf,
 	upgradeRoom,
@@ -67,102 +65,19 @@ describe('scripted Fighter + Elementalist: dice model', () => {
 
 describe('scripted Fighter + Elementalist: rules read from the engine', () => {
 	const { catalog } = repoCatalog();
-	const relic = [{ hasRune: true, type: 'relic', slotIndex: 1 }];
-
-	it('Elementalist upgrades on Cultivate only: the engine helper decides; a relic changes nothing (since 2026-12-03)', () => {
+	it('Elementalist upgrades on Cultivate only: the engine helper decides', () => {
 		for (let e = 0; e <= 6; e++) {
-			expect(elementalistUpgrades(catalog, 'cultivate', e, true)).toBe(
-				elementalistRestUpgrades(catalog, e, { mats: relic } as never)
-			);
-			expect(elementalistUpgrades(catalog, 'cultivate', e, false)).toBe(
-				elementalistRestUpgrades(catalog, e, { mats: [] } as never)
-			);
+			expect(elementalistUpgrades(catalog, 'cultivate', e)).toBe(elementalistRestUpgrades(catalog, e));
 			for (const a of ['rest', 'summon', 'kill'] as const)
-				expect(elementalistUpgrades(catalog, a, e, true)).toBe(0);
+				expect(elementalistUpgrades(catalog, a, e)).toBe(0);
 		}
-		expect([0, 1, 2, 3, 4, 5, 6].map((e) => elementalistUpgrades(catalog, 'cultivate', e, true))).toEqual(
+		expect([0, 1, 2, 3, 4, 5, 6].map((e) => elementalistUpgrades(catalog, 'cultivate', e))).toEqual(
 			[0, 0, 1, 2, 3, 5, 5]
 		);
-		expect(
-			[0, 1, 2, 3, 4, 5, 6].map((e) => elementalistUpgrades(catalog, 'cultivate', e, false))
-		).toEqual([0, 0, 1, 2, 3, 5, 5]);
-		// A relic adds no upgrade at any count (it gave 1 more at 5 until 2026-12-03).
-		expect(relicRestGain(catalog, 5)).toBe(0);
-		expect(relicRestGain(catalog, 4)).toBe(0);
 	});
 
 	it('Cultivator Max Barrier comes from the class ladder: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 		expect([1, 2, 3, 4, 5].map((c) => cultivateMaxBarrier(c))).toEqual([0, 1, 2, 3, 5]);
-	});
-});
-
-describe('scripted Fighter + Elementalist: relics', () => {
-	const { catalog } = repoCatalog();
-	const flower = {
-		slotIndex: 1,
-		hasRune: true,
-		id: '690a7e3b-5737-4494-bb8a-b58bee13f473',
-		name: 'Flower',
-		type: 'relic',
-		special: true,
-		relicTool: true
-	};
-	const viewWith = (elementalist: number, mats: unknown[]) =>
-		({
-			round: 5,
-			activeSeats: ['Red'],
-			players: {
-				Red: {
-					spirits: new Array(elementalist).fill(0).map((_, i) => ({
-						slotIndex: i + 1,
-						name: `E${i}`,
-						cost: 3,
-						isFaceDown: false,
-						classes: { Elementalist: 1 },
-						origins: {}
-					})),
-					spiritAugmentAttachments: [],
-					attackDice: new Array(10).fill(0).map((_, i) => ({ instanceId: `d${i}`, tier: 'basic' })),
-					mats,
-					// Hurt: the Flower's effect is worth something.
-					barrier: 2,
-					maxBarrier: 5,
-					victoryPoints: 0,
-					pendingDecisions: [
-						{
-							id: 'dec1',
-							kind: 'relicTool',
-							prompt: 'Flower: You may restore your Barrier to full, then discard this.',
-							options: [
-								{ id: 'keep:1:x', label: 'Keep Flower for later' },
-								{ id: 'effect:1:x', label: 'Restore your Barrier to full, then discard Flower' }
-							]
-						}
-					]
-				}
-			}
-		}) as never;
-	const offers = [
-		{
-			id: 'a',
-			group: 'decision',
-			label: 'keep',
-			command: { type: 'resolveDecision', decisionId: 'dec1', optionId: 'keep:1:x' }
-		},
-		{
-			id: 'b',
-			group: 'decision',
-			label: 'use',
-			command: { type: 'resolveDecision', decisionId: 'dec1', optionId: 'effect:1:x' }
-		}
-	] as never;
-
-	it('a relic is worth nothing to the upgrades at Elementalist 5: the top step no longer needs it', () => {
-		expect(relicWorth(situationOf(viewWith(5, [flower]), 'Red', catalog))).toBe(0);
-	});
-
-	it('uses its only relic at Elementalist 5 as at any other count', () => {
-		expect(chooseFeAction(viewWith(5, [flower]), 'Red', offers, catalog).id).toBe('b');
 	});
 });
 

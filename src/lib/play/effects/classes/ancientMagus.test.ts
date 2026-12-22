@@ -1,83 +1,50 @@
 /**
- * Cleric — "For every unique Relic you hold, reduce incoming damage by 3."
- *
- * Most cases drive the handler directly via `ability[0].run(ctxFor(...))` to unit-
- * test the unique-relic counting; the final case drives `fire(...)` to confirm the
- * class is wired into the assembler (`abilities.ts` MODULES) and dispatched by
- * `applyTrigger` on `onTakeDamage`.
+ * Solar Guardian — "For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
+ * (Michael, 14 December 2026.)
  */
 
 import { describe, expect, it } from 'vitest';
-import type { MatSlotSnapshot } from '$lib/types';
-import { ability } from './ancientMagus';
+import { attackAverage } from '../../combat';
+import { ability, sunSpiritCount } from './ancientMagus';
 import { ctxFor, fire, makePlayer } from './testHelpers';
 
-/** A held relic slot (type='relic'); `name` drives the uniqueness dedupe. */
-function relic(slotIndex: number, name?: string): MatSlotSnapshot {
-	return { slotIndex, hasRune: true, name, type: 'relic' };
-}
+const spirit = (slotIndex: number, origin: string, classes: Record<string, number> = {}, isFaceDown = false) =>
+	({ id: `s-${slotIndex}`, name: `Spirit ${slotIndex}`, cost: 7, slotIndex, classes, origins: { [origin]: 1 }, isFaceDown }) as never;
 
-/** A held non-relic rune slot (must NOT count toward the reduction). */
-function rune(slotIndex: number, name: string): MatSlotSnapshot {
-	return { slotIndex, hasRune: true, name, type: 'rune' };
-}
-
-const handler = ability[0];
-
-function run(runes: MatSlotSnapshot[]) {
-	const player = makePlayer({ mats: runes, damageReduction: 0 });
-	const ctx = ctxFor(player, { trigger: 'onTakeDamage' });
-	handler.run!(ctx);
-	return { player, log: ctx.log };
-}
+/** Solar Guardian (a Sun spirit herself) with `sun` more awake Sun spirits and one Moon spirit. */
+const board = (sun: number) => [
+	spirit(1, 'Sun', { 'Solar Guardian': 1 }),
+	...Array.from({ length: sun }, (_, i) => spirit(i + 2, 'Sun')),
+	spirit(7, 'Moon')
+];
 
 describe('Solar Guardian', () => {
-	it('hangs an onTakeDamage handler (+ an awakening handler that acts only under sunRework)', () => {
-		expect(ability.map((a) => a.on)).toEqual(['onTakeDamage', 'awakening']);
-		expect(typeof ability[0].run).toBe('function');
+	it('acts when damage is taken and in every combat; nothing happens on awakening', () => {
+		expect(ability.map((a) => a.on)).toEqual(['onTakeDamage', 'inCombat']);
 	});
 
-	it('reduces incoming damage by 3 per unique relic held', () => {
-		const { player } = run([relic(1, 'Teapot'), relic(2, 'Keepsake'), relic(3, 'Flower Charm')]);
-		expect(player.damageReduction).toBe(9); // 3 unique relics × 3
+	it('counts awake Sun spirits, herself included; not face-down ones, not other origins', () => {
+		expect(sunSpiritCount({ spirits: board(2) })).toBe(3);
+		expect(sunSpiritCount({ spirits: [...board(0), spirit(3, 'Sun', {}, true)] })).toBe(1);
 	});
 
-	it('counts DUPLICATE relics by name only once', () => {
-		const { player } = run([relic(1, 'Teapot'), relic(2, 'Teapot'), relic(3, 'Keepsake')]);
-		expect(player.damageReduction).toBe(6); // 2 unique (Teapot, Keepsake) × 3
-	});
-
-	it('ignores non-relic runes', () => {
-		const { player } = run([rune(1, 'Fairy Rune'), rune(2, 'Water Rune'), relic(3, 'Teapot')]);
-		expect(player.damageReduction).toBe(3); // only the single relic
-	});
-
-	it('adds to existing damageReduction rather than overwriting it', () => {
-		const player = makePlayer({ mats: [relic(1, 'Teapot')], damageReduction: 3 });
+	it('takes 1 less damage for every Sun spirit, on top of other reduction', () => {
+		const player = makePlayer({ spirits: board(2), damageReduction: 2 });
 		const ctx = ctxFor(player, { trigger: 'onTakeDamage' });
-		handler.run!(ctx);
-		expect(player.damageReduction).toBe(6); // 3 prior + 3 from one relic
+		ability[0].run!(ctx);
+		expect(player.damageReduction).toBe(5);
+		expect(ctx.log.join('\n')).toMatch(/Solar Guardian: 3 Sun Spirit\(s\) reduce incoming damage by 3/);
 	});
 
-	// ── No silent no-op: a unique relic surfaces a passive combat number + log ──
-	it('surfaces a log line when it reduces damage (no silent no-op)', () => {
-		const { player, log } = run([relic(1, 'Teapot'), relic(2, 'Keepsake')]);
-		expect(player.damageReduction).toBe(6);
-		expect(log.join('\n')).toMatch(/Solar Guardian.*reduced incoming damage by 6.*2 unique relics/i);
+	it('deals 1 more damage for every Sun spirit in every combat (the handler has no monster-only condition)', () => {
+		const monster = fire({ 'Solar Guardian': 1 }, 'inCombat', { player: { spirits: board(2), combatDamageBonus: 0 } });
+		expect(monster.player.combatDamageBonus).toBe(3);
+		const fewer = fire({ 'Solar Guardian': 1 }, 'inCombat', { player: { spirits: board(1), combatDamageBonus: 0 } });
+		expect(fewer.player.combatDamageBonus).toBe(2);
 	});
 
-	it('does nothing (no reduction, no log) when no relics are held', () => {
-		const { player, log } = run([rune(1, 'Fairy Rune')]);
-		expect(player.damageReduction).toBe(0);
-		expect(log).toHaveLength(0);
-	});
-
-	// Integration: confirm the class is wired into the assembler and dispatched by
-	// applyTrigger on onTakeDamage (not just callable in isolation).
-	it('is dispatched through the assembler on onTakeDamage', () => {
-		const { player } = fire({ 'Solar Guardian': 1 }, 'onTakeDamage', {
-			player: { mats: [relic(1, 'Teapot'), relic(2, 'Keepsake')] }
-		});
-		expect(player.damageReduction).toBe(6); // 2 unique relics × 3, via the real dispatch
+	it('is in the average attack', () => {
+		const player = makePlayer({ spirits: board(2), attackDice: [] });
+		expect(attackAverage(player).parts).toContainEqual({ source: 'Solar Guardian', amount: 3 });
 	});
 });

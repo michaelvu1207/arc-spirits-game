@@ -3,7 +3,7 @@ import { showsAugmentPlacement, stageMoment, STAGE_MOMENTS } from './stagePriori
 
 describe('showsAugmentPlacement', () => {
 	const base = { phase: 'awakening', activeAction: null, unplacedAugments: 2, pendingDecisions: 0 };
-	it('Awakening: a pending decision card (a relic tool) comes before the augment screen', () => {
+	it('Awakening: a pending decision card comes before the augment screen', () => {
 		expect(showsAugmentPlacement({ ...base, pendingDecisions: 1 })).toBe(false);
 		expect(showsAugmentPlacement(base)).toBe(true); // the card is answered: place the augments
 	});

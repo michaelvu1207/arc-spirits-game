@@ -583,10 +583,6 @@ function pendingAugmentClassCounts(
 	return out;
 }
 
-function heldRelicCount(player: PublicGameState['players'][SeatColor] | undefined): number {
-	return (player?.mats ?? []).filter((slot) => slot.hasRune && slot.type === 'relic').length;
-}
-
 function locationInteractionForAction(
 	state: PublicGameState,
 	seat: SeatColor,
@@ -619,10 +615,6 @@ function interactionCanGrantClass(
 	return !!interaction?.gains.some((gain) => gainCanGrantClass(gain, catalog, className));
 }
 
-function interactionCostsRelic(interaction: LocationInteraction | undefined): boolean {
-	return !!interaction?.cost.some((cost) => cost.match === 'anyRelic' || cost.match === 'specialRune');
-}
-
 function hp4ConversionNeed(
 	state: PublicGameState,
 	seat: SeatColor,
@@ -632,12 +624,11 @@ function hp4ConversionNeed(
 	needCultivatorTicket: boolean;
 	needCultivate: boolean;
 	cultivatorProgress: number;
-	hasRelic: boolean;
 } {
 	const player = state.players[seat];
 	const monster = seatMonster(state, seat, catalog);
 	if (!player || !monster) {
-		return { active: false, needCultivatorTicket: false, needCultivate: false, cultivatorProgress: 0, hasRelic: false };
+		return { active: false, needCultivatorTicket: false, needCultivate: false, cultivatorProgress: 0 };
 	}
 	const monsterHp = monster.maxHp ?? monster.hp ?? 0;
 	const survivalTarget = (monster.damage ?? 0) + 1;
@@ -659,8 +650,7 @@ function hp4ConversionNeed(
 		active,
 		needCultivatorTicket: active && cultivatorProgress < 2,
 		needCultivate: active && (counts.Cultivator ?? 0) >= 2,
-		cultivatorProgress,
-		hasRelic: heldRelicCount(player) > 0
+		cultivatorProgress
 	};
 }
 
@@ -1288,7 +1278,6 @@ function chooseHp4ConversionOracleAction(
 	const survivalTarget = (monster.damage ?? 0) + 1;
 	const beforeBarrier = player.barrier ?? 0;
 	const beforeMaxBarrier = player.maxBarrier ?? 0;
-	const beforeRelics = heldRelicCount(player);
 	const beforeCultivatorProgress = cultivatorProgress(player, catalog);
 	const beforeClean = computeKillProbability(state, seat, catalog, { allowCorruptKill: false });
 	const beforeFirepower = firepowerKillProbability(state, seat, catalog);
@@ -1321,7 +1310,6 @@ function chooseHp4ConversionOracleAction(
 		});
 		const afterCultivatorProgress = cultivatorProgress(after, catalog);
 		const cultivatorDelta = afterCultivatorProgress - beforeCultivatorProgress;
-		const afterRelics = heldRelicCount(after);
 		const afterBarrier = after.barrier ?? 0;
 		const afterMaxBarrier = after.maxBarrier ?? 0;
 		const interaction = locationInteractionForAction(state, seat, catalog, action);
@@ -1341,7 +1329,6 @@ function chooseHp4ConversionOracleAction(
 		if (needsCultivatorTicket) {
 			if (cultivatorDelta > 0) score += 70_000 + cultivatorDelta * 20_000;
 			if (interactionCanGrantClass(interaction, catalog, 'Cultivator')) score += 25_000;
-			if (interactionCostsRelic(interaction) && afterRelics < beforeRelics && cultivatorDelta <= 0) score -= 80_000;
 			if (action.cmd.type === 'placeAugmentOnSpirit' && cultivatorDelta > 0) score += 50_000;
 			if (action.cmd.type === 'spawnHandSpirit' && cultivatorDelta > 0) score += 25_000;
 		}

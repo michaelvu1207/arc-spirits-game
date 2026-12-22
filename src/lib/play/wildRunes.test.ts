@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MatSlotSnapshot } from '$lib/types';
 import type { AwakenMatRequirement } from './types';
 import { WILDCARD_MAT_IDS } from './awakenConditions';
+import { REMOVED_ANY_RELIC_ID } from './baseRunes';
 import { matchMatCost, spendableMats } from './effects/matMatch';
 import {
 	autoPickCostSlots,
@@ -28,7 +29,7 @@ const forest: MatSlotSnapshot = {
 };
 const requirement = (
 	runeId: string,
-	kind: 'rune' | 'relic',
+	kind: 'rune' | 'augment',
 	wildcard = false
 ): AwakenMatRequirement => ({
 	runeId,
@@ -54,19 +55,15 @@ describe('held wild runes', () => {
 	// 2 December 2026 (Michael): "question mark means rune of your choice. there should not be a
 	// physical any rune piece". Nobody gains the wild Any Rune any more; one still held in a game
 	// started before that pays an "any rune" cost only, never a cost that names a rune.
-	it('pays an any-rune awakening cost, but never a named rune cost or a relic cost', () => {
+	it('pays an any-rune awakening cost, but never a named rune cost', () => {
 		const held = spendableMats([wild]);
 		expect(matchMatCost([requirement('tidal-rune', 'rune')], held).ok).toBe(false);
 		expect(matchMatCost([requirement(WILDCARD_MAT_IDS.anyRune, 'rune', true)], held)).toEqual({
 			ok: true,
 			consumedIndices: [0]
 		});
-		for (const cost of [
-			requirement('fairy', 'relic'),
-			requirement(WILDCARD_MAT_IDS.anyRelic, 'relic', true)
-		]) {
-			expect(matchMatCost([cost], held).ok).toBe(false);
-		}
+		// An old cost that names an item which is not a rune is never paid by it.
+		expect(matchMatCost([requirement('fairy', 'augment')], held).ok).toBe(false);
 	});
 
 	it('does not stand in for an unmatched named rune, and each copy is consumed only once', () => {
@@ -83,18 +80,17 @@ describe('held wild runes', () => {
 		expect(matchMatCost(twoAny, spendableMats([wild])).ok).toBe(false);
 	});
 
-	it('pays an any-basic location cost, never a named origin cost or a relic cost', () => {
+	it('pays an any-basic location cost, never a named origin cost', () => {
 		expect(slotSatisfies(wild, tidalCost)).toBe(false);
 		expect(slotSatisfies(wild, { match: 'anyBasic', label: 'Any Rune' })).toBe(true);
-		expect(slotSatisfies(wild, { match: 'anyRelic', label: 'Any Relic' })).toBe(false);
 		// Forest + Tidal: the wild rune may not stand in for the Tidal Rune.
 		expect(matchRewardCost([forestCost, tidalCost], [wild, forest]).ok).toBe(false);
 		expect(matchRewardCost([forestCost, tidalCost], [wild]).ok).toBe(false);
 	});
 
-	it('can be spent for rune powers, while empty slots and relics cannot', () => {
+	it('can be spent for rune powers, while empty slots and the removed Any Relic marker cannot', () => {
 		expect(isNavigationPowerRune(wild)).toBe(true);
 		expect(isNavigationPowerRune({ ...wild, hasRune: false })).toBe(false);
-		expect(isNavigationPowerRune({ ...wild, id: WILDCARD_MAT_IDS.anyRelic })).toBe(false);
+		expect(isNavigationPowerRune({ ...wild, id: REMOVED_ANY_RELIC_ID })).toBe(false);
 	});
 });

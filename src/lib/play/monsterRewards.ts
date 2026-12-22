@@ -1,4 +1,4 @@
-import { BASE_RUNES, RELIC_TO_RUNE } from './baseRunes';
+import { BASE_RUNES } from './baseRunes';
 /**
  * Monster-kill rewards — derived from a monster's `reward_track` (a flat list of
  * icon_pool tokens). Defeating the Arcane Abyss monster grants EVERY token on the
@@ -6,9 +6,9 @@ import { BASE_RUNES, RELIC_TO_RUNE } from './baseRunes';
  * the player which rune.
  *
  * Reward semantics reuse the single source of truth in `locationInteractions.ts`
- * (`REWARD_ICON_SEMANTICS`). The one contextual difference: the "Any relic" and
- * "Any basic rune" wildcard icons are COSTS in a location trade row, but as a
- * monster reward they are GAINS — "choose any one of these items". This module is
+ * (`REWARD_ICON_SEMANTICS`). The one contextual difference: the
+ * "Any basic rune" wildcard icon is a COST in a location trade row, but as a
+ * monster reward it is a GAIN — "choose any one of these runes". This module is
  * the single place that maps a monster reward token to its claimable effect, so
  * the engine (runtime.ts), the UI menu (MonsterRewardMenu) and the bot policy all
  * agree.
@@ -18,11 +18,9 @@ import {
 	meaningFor,
 	toResolvedRune,
 	originRuneOptions,
-	relicOptions,
 	ANY_AUGMENT_RUNE,
 	type GainEffect
 } from './locationInteractions';
-import { RELIC_TOOLS } from './effects/relicTools';
 
 /** One selectable reward in a monster's pool. */
 export interface MonsterRewardOption {
@@ -41,12 +39,6 @@ export interface MonsterRewardOption {
  * has no engine meaning. Unlike the location `gainEffectFor`, the wildcard tokens
  * resolve to rune CHOICES (they are gains here, not costs).
  */
-function downgradedRune(rune: ReturnType<typeof relicOptions>[number]) {
- const runeId=RELIC_TO_RUNE[rune.runeId];
- const base=runeId ? BASE_RUNES[runeId] : undefined;
- return base ? {...rune,runeId,name:base.name,originId:base.originId,classId:null,special:false,type:'rune' as const} : rune;
-}
-
 export function monsterGainFor(iconId: string): GainEffect | null {
 	const m = meaningFor(iconId);
 	if (!m) return null;
@@ -68,17 +60,11 @@ export function monsterGainFor(iconId: string): GainEffect | null {
 		case 'anyAugment':
 			// A Spirit Augment of the owner's choice: the type is picked when it is placed.
 			return { type: 'rune', rune: ANY_AUGMENT_RUNE };
-		case 'wildcardRelic':
-			// "Any relic" gain — choose one of the five relics. No rule yet says which relic
-			// tools it may give, so it keeps its earlier mapping to a basic rune.
-			return { type: 'chooseRune', options: relicOptions().map(downgradedRune) };
 		case 'originRune':
 		case 'specialRune': {
 			const rune = toResolvedRune(m);
 			if (!rune) return null;
-			// A named relic on the card (Firecracker, Flower, Diamond, Cleansing Teapot) gives that
-			// relic (owner rule, 2026-11-12); `addGainedRune` makes it a relic tool.
-			return { type: 'rune', rune: RELIC_TOOLS[rune.runeId] ? rune : downgradedRune(rune) };
+			return { type: 'rune', rune };
 		}
 	}
 }
@@ -95,13 +81,10 @@ export function buildMonsterRewards(
 	(rewardTrack ?? []).forEach((token, index) => {
 		const effect = monsterGainFor(token);
 		if (!effect) return;
-		const relic = effect.type === 'rune' ? RELIC_TOOLS[effect.rune.runeId] : undefined;
 		const label =
 			effect.type === 'rune' && BASE_RUNES[effect.rune.runeId]
 				? effect.rune.name
-				: relic
-					? `${relic.name} relic`
-					: (meaningFor(token)?.label ?? 'Reward');
+				: (meaningFor(token)?.label ?? 'Reward');
 		out.push({ index, token, effect, label });
 	});
 	return out;

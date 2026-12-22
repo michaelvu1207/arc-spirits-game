@@ -27,21 +27,21 @@ export type GameEvent =
 	| 'onSpiritSummon'
 	/** A spirit leaves the player's tableau (Healer, Captain, Sharpshooter). */
 	| 'onSpiritDiscard'
-	/** The Cultivate action (Cultivator, Arcane Alchemist, Captain). */
+	/** The Cultivate action (Hero Nyra, Forest Queen; Cultivator moved to Rest on 2026-12-17). */
 	| 'onCultivate'
 	/** The Rest action (Forest Region): Fighter, Hero Mintyheart, Wolf Rider. (Train, its own
 	 *  event `onTrain` from 2026-12-01, merged back into Rest on 2026-12-05.) */
 	| 'onRest'
 	/**
-	 * A location interaction — e.g. a rune/relic trade (Mage).
+	 * A location interaction — e.g. a rune trade (Mage).
 	 * PLANNED SPLIT: a dedicated trade event carrying `{ given: { kind }, gained }`.
 	 */
 	| 'onLocationInteraction'
 	// ── Combat (shared framework) ─────────────────────────────────────────────
 	/** Combat prep: fires for the attacker BEFORE rolling (combat-bonus / initiative classes). */
 	| 'inCombat'
-	/** In a combat, after the initiative is known and before the attack roll (Hero Ivern, Moon
-	 *  Mercenary: more damage with at least 1 initiative). `player.initiative` holds the number. */
+	/** In a combat, after the initiative is known and before the attack roll (Hero Ivern, Shadow
+	 *  Fighter: more damage with at least 1 initiative). `player.initiative` holds the number. */
 	| 'onInitiative'
 	/** Inside `takeDamage`, BEFORE damage applies (Guardian, Bastion, Aquamaiden, Firekeeper). */
 	| 'onTakeDamage'

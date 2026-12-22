@@ -47,9 +47,9 @@
 
 	// ── Numbers and sentences of the rules (rules.ts) ───────────────
 	const winPoints = VP_TO_WIN;
-	/** Sides of the 12-sided initiative die that hit at Pure / Tainted / Corrupt / Fallen. */
+	/** Sides of the 12-sided initiative die that show Pure / Tainted / Corrupt / Fallen. */
 	const dieHits = [0, 1, 2, 3].map((level) => initiativeHits(level));
-	const dieText = `one ${INITIATIVE_DIE_SIDES}-sided initiative die: ${dieHits.join(' / ')} of its sides hit at Pure / Tainted / Corrupt / Fallen`;
+	const dieText = `one ${INITIATIVE_DIE_SIDES}-sided initiative die: ${dieHits.join(' / ')} of its sides show Pure / Tainted / Corrupt / Fallen; a die that shows your status is 1 initiative`;
 	/** Barrier a Rest restores at Pure / Tainted / Corrupt / Fallen. */
 	const restByLevel = [0, 1, 2, 3].map((level) => restBarrier(level));
 	const restText = restByLevel.every((n) => n === restByLevel[0])
@@ -76,7 +76,7 @@
 			tips: [
 				`Victory Points decide the winner: the first player to ${winPoints} points wins.`,
 				'Max Barrier absorbs combat damage before corruption lowers your status.',
-				'Runes and relics awaken face-down spirits and are capped during Cleanup.'
+				'Runes awaken face-down spirits and are capped during Cleanup.'
 			]
 		},
 		traits: {
@@ -148,7 +148,7 @@
 			eyebrow: 'Round reveal',
 			summary: 'The reveal shows where each player committed before the round enters those realms.',
 			tips: [
-				'Good players sharing a location with an Evil player may become encounter targets, at the Arcane Abyss too.',
+				'Good players sharing a location with an Evil player may become encounter targets, at the Arcane Abyss too. While every player is Evil, Corrupt players sharing a location with a Fallen player may become targets.',
 				'Players at the Arcane Abyss then draw or fight monster cards.',
 				'The reveal is informational; the next screen hosts the active choices.'
 			]
@@ -180,8 +180,8 @@
 			tips: [
 				'Once per visit, pick a deck (I, II or III) and reveal its top card: keep it, put it back on top of the deck, or keep it and put one of your own cards back on its deck (the damage on that card is lost). You hold 1 monster card at a time.',
 				'The decks are shared: players at the Arcane Abyss draw one after the other, the one with the fewest points at the start of the round first.',
-				`Tap a card in your hand to fight it. You roll ${dieText}. A monster has 1 initiative: with more you attack first, with the same you attack at the same time, with none the monster attacks first. Damage stays on the card.`,
-				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other (with Hero Ironmane awake you may take one more in place of your monster draw).',
+				`Tap a card in your hand to fight it. You roll ${dieText}. The monster rolls its own initiative die (1 initiative on 9 of 12 sides, otherwise 0): with more initiative you attack first, with the same you attack at the same time, with less the monster attacks first. Damage stays on the card.`,
+				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other.',
 				'You may also fight a card you hold at the Great Plains: pay 2 basic runes for it. It uses your battle action the same way.',
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
 				...(d3Restore > 0
@@ -208,7 +208,7 @@
 				'Combat rolls your attack dice and compares damage against the monster or player fight.',
 			tips: [
 				'Attack dice tiers get stronger from Basic to Arcane.',
-				`Each player in a fight rolls ${dieText}. Every die that hits is 1 initiative. A monster always has 1 initiative.`,
+				`Each player in a fight rolls ${dieText}. Every die that hits is 1 initiative. A monster rolls its own initiative die: 1 initiative on 9 of 12 sides, otherwise 0.`,
 				'The side with more initiative attacks first; with the same number both attack at the same time. Against players a side adds up its players\' initiative. A player who is corrupted before attacking does not attack, and a monster that is defeated before it attacks deals no damage.',
 				'Max Barrier absorbs incoming damage before corruption applies.',
 				'Combat can produce pending rewards or forced spirit discards.'
@@ -220,7 +220,7 @@
 			summary:
 				'A monster kill gives every reward on its card at once; the fight screen shows what you gained.',
 			tips: [
-				'Some rewards grant direct VP, runes, relics, Max Barrier or dice.',
+				'Some rewards grant direct VP, runes, Max Barrier or dice.',
 				'Some rewards branch into another summon draw.',
 				'A rune reward asks which rune you take: tap it.',
 				'The permanent monster gives one reward of its card: tap the one you want.'
@@ -232,7 +232,7 @@
 			summary:
 				'The result view summarizes what the last action changed before returning to the action grid.',
 			tips: [
-				'Resource changes can include runes, relics, Max Barrier, dice and VP.',
+				'Resource changes can include runes, Max Barrier, dice and VP.',
 				'Class effects may add extra grants after the base action resolves.',
 				'Continue returns to the current phase once the result is reviewed.'
 			]
@@ -242,7 +242,7 @@
 			eyebrow: 'Shared realm',
 			summary: 'Encounter handles player conflicts after destinations are revealed.',
 			tips: [
-				'Fallen players are Evil-aligned and may attack co-located Good players.',
+				'Corrupt and Fallen players are Evil-aligned and may attack co-located Good players. While every player is Evil, Fallen players may attack co-located Corrupt players.',
 				'Group attacks require eligible Evil players at that location to agree.',
 				'Holding or passing skips the attack choice for your seat.'
 			]
@@ -260,11 +260,10 @@
 		awakening: {
 			title: 'Awakening Guide',
 			eyebrow: 'Flip spirits',
-			summary: 'Awakening spends runes and relics to turn face-down spirits face-up.',
+			summary: 'Awakening spends runes to turn face-down spirits face-up.',
 			tips: [
 				'Awakened spirits activate their class traits.',
-				'Each face-down spirit lists the rune cost it needs.',
-				'Relics satisfy special rune requirements when a cost calls for them.'
+				'Each face-down spirit lists the rune cost it needs.'
 			]
 		},
 		cleanup: {
@@ -272,7 +271,7 @@
 			eyebrow: 'Round end',
 			summary: 'Cleanup prepares your board and carried resources for the next navigation phase.',
 			tips: [
-				'Rune and relic carry is limited between rounds.',
+				'Rune carry is limited between rounds.',
 				'Pending corruption or augment placement can block cleanup until resolved.',
 				'Committing cleanup readies your seat for the next round.'
 			]
@@ -280,7 +279,7 @@
 		runeCleanup: {
 			title: 'Rune Cleanup',
 			eyebrow: 'Carry limit',
-			summary: 'You are holding more runes or relics than the carry limit allows.',
+			summary: 'You are holding more runes than the carry limit allows.',
 			tips: [
 				'Keep up to four rune-bearing materials between rounds.',
 				'Discard extras before committing Cleanup.',
@@ -373,7 +372,7 @@
 	}
 
 	// ── Resources & rewards (real art, sourced by icon_pool id) ──────────────────
-	// Entries may carry one icon, two (a shared category like Runes & Relics), or a
+	// Entries may carry one icon, two (a shared category like Runes), or a
 	// glyph fallback where no art exists (Spirit Augment is a counter, not an icon).
 	const resources = $derived(
 		[
@@ -394,8 +393,8 @@
 			},
 			{
 				ids: ['36aab6c9-b98c-4e84-b097-e743f45dde82', '6a85e06a-52cc-483c-aa59-38395a377307'],
-				label: 'Runes & Relics',
-				desc: `Tokens you spend to awaken your face-down spirits — each spirit lists a rune cost you pay from the runes you hold. Cultivating with 3 or more spirits of one origin gives 1 rune of that origin; with 5 or more you take that rune or the origin's relic instead (the relic one time). You keep up to 4 runes between rounds; relics are rarer special runes used by specific awaken costs.`
+				label: 'Runes',
+				desc: `Tokens you spend to awaken your face-down spirits — each spirit lists a rune cost you pay from the runes you hold. Cultivating with 3 or more spirits of one origin gives 1 rune of that origin. You keep up to 4 runes between rounds.`
 			},
 			{
 				ids: [] as string[],
@@ -412,14 +411,14 @@
 	// ── Player status / corruption ladder (grounded in the engine) ───────────────
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
 	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
-	// Only Fallen is Evil (isEvilAlignment).
-	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you gain ${pvpVpPerCorrupted(null)} more VP for each one you corrupt`;
+	// Corrupt and Fallen are Evil (isEvilAlignment).
+	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you steal ${pvpVpPerCorrupted(null)} VP from each one you corrupt`;
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',
-		Corrupt: 'Deeply corrupted. Still Good-aligned.',
+		Corrupt: `Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. If all players are Evil, you may be attacked by Fallen players.`,
 		Fallen:
-			`Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. ` +
+			`Evil-aligned. In the Encounter phase you may attack co-located Good players ${pvpText}. If all players are Evil, you may attack Corrupt players. ` +
 			'You can’t fall any further; further corruptions still cost their sacrifice, and each spirit you can’t pay costs 1 VP.'
 	});
 	const statusLevels = $derived(
@@ -447,17 +446,17 @@
 			{
 				id: '60e40dd5-c3cc-4f26-9aa3-2043b4106ade',
 				label: 'Cultivate',
-				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). With 5 or more, take that rune or the origin's relic instead (the relic one time; Sun and Moon have no relic). Then resolve Cultivate class abilities; Cultivator grants max barrier at 2/3/4/5 traits.`
+				desc: `For each origin with 3 or more of your spirits, gain 1 rune of that origin (Fire, Forest, Mountain, Water, Sun or Moon). Then resolve Cultivate class abilities.`
 			},
 			{
 				id: REST_ICON,
 				label: 'Rest',
-				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice at 2/3/4/5 traits).`
+				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice and Cultivator gains Max Barrier at 2/3/4/5 traits).`
 			},
 			{
 				id: MONSTER_FIGHT_ICON,
-				label: 'Monster Fight',
-				desc: 'Great Plains trade: pay 2 basic runes to fight one monster card from your hand right there. The same fight as at the Arcane Abyss; it uses your battle action. Monster cards are drawn only at the Arcane Abyss.'
+				label: 'Monster Draw and Monster Fight',
+				desc: 'Great Plains trade: pay 2 basic runes to draw one monster card (from any Difficulty deck, or the Abyss Lurker) and to fight one monster card from your hand right there. Each part is optional. The same fight as at the Arcane Abyss; it uses your battle action.'
 			}
 		]
 			.map((e) => ({ ...e, url: iconPoolUrl(assets.iconPool, e.id) }))
@@ -573,8 +572,8 @@
 					Barrier corrupts you — your status drops one level, your Barrier refills, and you discard
 					spirits of your choice: {sacrificeText}. Your spirit board stays at {MAX_SPIRITS} slots,
 					so you may refill it afterwards.
-						A lower status also makes your initiative die hit more often ({dieHits.join(' / ')} of
-						{INITIATIVE_DIE_SIDES} sides at Pure / Tainted / Corrupt / Fallen).
+						Your initiative die shows your status less often the further you fall ({dieHits.join(' / ')} of
+						{INITIATIVE_DIE_SIDES} sides show Pure / Tainted / Corrupt / Fallen).
 				</p>
 				<div class="status-list">
 					{#each statusLevels as s (s.name)}

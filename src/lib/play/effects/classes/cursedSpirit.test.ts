@@ -8,7 +8,7 @@ import type { AwakenGrant } from '../../types';
 /**
  * Cursed Spirit — DB-intended behavior:
  *   Tainted  -> 1 potential OR 1 Enchanted (a player choice)
- *   Corrupt  -> 1 Relic
+ *   Corrupt  -> Max Barrier or a basic Rune
  *   Fallen   -> 1 Augment
  * each x (awakened Cursed Spirit count), in the Awakening Phase.
  *
@@ -118,7 +118,6 @@ describe('Cursed Spirit — engine-handled Cleanup claim', () => {
 		});
 		applyTrigger(makeState(player), 'Red', 'awakeningPhase', []);
 		expect(player.attackDice).toHaveLength(0);
-		expect(player.relics).toBe(0);
 		expect(player.spiritAugments).toBe(0);
 		expect(player.maxBarrier).toBe(10);
 	});

@@ -21,7 +21,7 @@ export function iconPoolUrl(iconPool: Map<string, IconPoolEntry>, id: string): s
 /**
  * Resolve a rune slot to its OWN rune art. Slots store varying identity depending
  * on how they were gained — a rune id (reward gains), an origin/class link, or just
- * a name ("Mountain Region Rune", "Fairy Relic"). Resolve in that order, bridging an
+ * a name ("Mountain Region Rune"). Resolve in that order, bridging an
  * origin NAME → origin id → its rune (handles e.g. "Forest Region" → "Forest").
  */
 export function runeAssetFor(
@@ -35,10 +35,6 @@ export function runeAssetFor(
 	}
 	if (rune.originId) {
 		const a = all.find((r) => r.origin_id === rune.originId);
-		if (a?.icon_path) return a;
-	}
-	if (rune.type === 'relic') {
-		const a = all.find((r) => r.name.toLowerCase() === 'fairy rune');
 		if (a?.icon_path) return a;
 	}
 	if (rune.name) {

@@ -49,7 +49,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		combatDamageBonus: 0,
 		stunImmune: false,
 		spiritAugments: 0,
-		relics: 0,
 		extraActions: {},
 		combatDamageMultiplier: 1,
 		attackRollAdvantage: false,
@@ -57,7 +56,6 @@ function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerS
 		skipTakeDamage: false,
 		doubleRunes: false,
 		redrawAvailable: false,
-		freeNextRelicTrade: false,
 		becameTaintedThisRound: false,
 		becameCorruptThisRound: false,
 		becameFallenThisRound: false,
@@ -210,11 +208,11 @@ describe('Elementalist (onCultivate: 1/2/3/5 upgrades at 2/3/4/5)', () => {
 	});
 });
 
-describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune or the relic once)', () => {
+describe('Cultivate action (origin rewards: 3+ spirits of an origin → 1 rune of it)', () => {
 	// Origin keys are the engine origin names (e.g. "Forest Region", regions.ts); the rune
 	// slot carries the BASE_RUNES name ("Forest Rune"). Calling card (origins.json):
-	// 3 spirits → "On Cultivate: 1 <origin> Rune"; 5 → "On Cultivate: <relic> (one time)".
-	it('Sun and Moon give their rune and no relic: 3 or 5 spirits → 1 rune, no relic card', () => {
+	// 3 spirits → "On Cultivate: 1 <origin> Rune". Relics left the game on 2026-12-14.
+	it('Sun and Moon give their rune: 3 or 5 spirits → 1 rune, no card', () => {
 		for (const origin of ['Sun', 'Moon']) {
 			for (const n of [3, 5]) {
 				const p = makePlayer({
@@ -224,8 +222,6 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 				expect(() => applyCultivate(makeState(p), 'Red', log)).not.toThrow();
 				expect(p.mats.map((r) => r.name)).toEqual([`${origin} Rune`]);
 				expect(p.pendingDecisions).toHaveLength(0);
-				expect(p.relics ?? 0).toBe(0);
-				expect(p.originRelicsGained ?? []).toHaveLength(0);
 			}
 		}
 		// Two spirits are not enough; mixed with a region both pay (3 Forest + 5 Sun → one rune each).
@@ -289,6 +285,8 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 			spirits: [spirit(1, 'A', { Cultivator: 2 }, {})]
 		});
 		applyCultivate(makeState(pool), 'Red', []);
+		expect(pool.maxBarrier).toBe(0); // since 2026-12-17 Cultivator pays on Rest, not on Cultivate
+		applyRest(makeState(pool), 'Red', []);
 		expect(pool.maxBarrier).toBe(1); // count 2 → +1 potential
 	});
 
@@ -297,8 +295,6 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 			maxBarrier: 4,
 			barrier: 1,
 			brokenBarrier: 3,
-			// The Forest relic is already taken, so 5+ spirits give the rune with no choice card.
-			originRelicsGained: ['Forest Region'],
 			spirits: [
 				spirit(1, 'A', {}, { 'Forest Region': 1 }),
 				spirit(2, 'B', {}, { 'Forest Region': 1 }),
@@ -375,50 +371,22 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 		expect(p.maxBarrier).toBe(4);
 	});
 
-	it('five spirits of an origin offer its rune or its relic tool, the relic one time only', () => {
-		const p = makePlayer({
-			spirits: Array.from({ length: 5 }, (_, i) => spirit(i + 1, `W${i}`, {}, { 'Water Region': 1 }))
-		});
-		const state = makeState(p);
-		applyCultivate(state, 'Red', []);
-		const teapots = () => p.mats.filter((m) => m.name === 'Cleansing Teapot' && m.type === 'relic');
-		// One reward: a card "the relic or the rune", nothing given yet.
-		const card = p.pendingDecisions.find((d) => d.kind === 'originCultivate');
-		expect(card?.options.map((o) => o.id)).toEqual(['relic|Water Region|1', 'rune|Water Region|1']);
-		expect(p.mats).toHaveLength(0);
-		DECISION_RESOLVERS.originCultivate(ctxFor(p), 'relic|Water Region|1');
-		expect(teapots()).toHaveLength(1);
-		expect(teapots()[0].relicTool).toBe(true);
-		expect(p.mats.filter((m) => m.name === 'Water Rune')).toHaveLength(0);
-		expect(p.relics).toBe(1);
-		expect(p.originRelicsGained).toEqual(['Water Region']);
-		// The relic is taken: the next Cultivate gives the rune at once, no card.
-		p.pendingDecisions = [];
-		applyCultivate(state, 'Red', []);
-		expect(p.pendingDecisions.filter((d) => d.kind === 'originCultivate')).toHaveLength(0);
-		expect(teapots()).toHaveLength(1); // one time per player
-		expect(p.mats.filter((m) => m.name === 'Water Rune')).toHaveLength(1);
-	});
-
-	it('four spirits give the rune but not the relic; each land has its own relic', () => {
-		const four = makePlayer({
-			spirits: Array.from({ length: 4 }, (_, i) => spirit(i + 1, `F${i}`, {}, { 'Fire Region': 1 }))
-		});
-		applyCultivate(makeState(four), 'Red', []);
-		expect(four.mats.map((m) => m.name)).toEqual(['Fire Rune']);
-		expect(four.pendingDecisions).toHaveLength(0);
-		const relicFor = (origin: string) => {
-			const p = makePlayer({
-				spirits: Array.from({ length: 5 }, (_, i) => spirit(i + 1, `S${i}`, {}, { [origin]: 1 }))
-			});
-			applyCultivate(makeState(p), 'Red', []);
-			DECISION_RESOLVERS.originCultivate(ctxFor(p), `relic|${origin}|1`);
-			return p.mats.find((m) => m.type === 'relic')?.name;
-		};
-		expect(relicFor('Fire Region')).toBe('Firecracker');
-		expect(relicFor('Forest Region')).toBe('Flower');
-		expect(relicFor('Mountain Region')).toBe('Diamond');
-		expect(relicFor('Water Region')).toBe('Cleansing Teapot');
+	it('four, five and seven spirits of a land origin give its rune at once: no card, nothing else', () => {
+		for (const origin of ['Fire Region', 'Forest Region', 'Mountain Region', 'Water Region']) {
+			for (const n of [4, 5, 7]) {
+				const p = makePlayer({
+					spirits: Array.from({ length: n }, (_, i) => spirit(i + 1, `S${i}`, {}, { [origin]: 1 }))
+				});
+				applyCultivate(makeState(p), 'Red', []);
+				expect(p.mats).toHaveLength(1);
+				expect(p.mats[0]).toMatchObject({ type: 'rune', hasRune: true });
+				expect(p.pendingDecisions).toHaveLength(0);
+				// A second Cultivate gives the rune again, the same way.
+				applyCultivate(makeState(p), 'Red', []);
+				expect(p.mats.map((m) => m.name)).toEqual([p.mats[0].name, p.mats[0].name]);
+				expect(p.pendingDecisions).toHaveLength(0);
+			}
+		}
 	});
 
 	it('a spirit counts once even with a doubled origin trait', () => {
@@ -433,31 +401,31 @@ describe('Cultivate action (origin rewards: 3 spirits → 1 rune, 5 → the rune
 	});
 });
 
-describe('Cultivator (onCultivate → potential by awakened count)', () => {
+describe('Cultivator (onRest → potential by awakened count)', () => {
 	const cult = (slot: number, name: string, faceDown = false) =>
 		spirit(slot, name, { Cultivator: 1 }, { 'Forest Region': 1 }, faceDown);
 
 	it('two awakened Cultivators → +1 potential', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1'), cult(2, 'C2')] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(5);
 	});
 
 	it('three awakened Cultivators → +2 potential', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1'), cult(2, 'C2'), cult(3, 'C3')] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(6);
 	});
 
 	it('a lone Cultivator grants no potential (the ladder starts at 2)', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1')] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(4);
 	});
 
 	it('only AWAKENED Cultivators count (face-down are inactive)', () => {
 		const p = makePlayer({ maxBarrier: 4, spirits: [cult(1, 'C1'), cult(2, 'C2', true)] });
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(4); // one awakened → below the count-2 breakpoint
 	});
 
@@ -466,7 +434,7 @@ describe('Cultivator (onCultivate → potential by awakened count)', () => {
 			maxBarrier: 9,
 			spirits: [cult(1, 'C1'), cult(2, 'C2'), cult(3, 'C3'), cult(4, 'C4')] // count 4 → +3
 		});
-		applyCultivate(makeState(p), 'Red', []);
+		applyRest(makeState(p), 'Red', []);
 		expect(p.maxBarrier).toBe(10);
 	});
 });
@@ -524,54 +492,20 @@ describe('Mountain Monk (the old onTakeDamage rule is gone)', () => {
 // ── P4: combat-trigger class coverage (onMonsterKill / awakening) ─────────────
 
 describe('Hero Zarek (onMonsterKill)', () => {
-	it('gains 1 potential when overkilling by ≥2 on a kill', () => {
-		const p = makePlayer({
-			maxBarrier: 4,
-			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 7, overkill: 3, killed: true }
-		});
-		expect(p.maxBarrier).toBe(5); // +1 potential
-		expect(p.attackDice).toHaveLength(0); // no enchanted die (it killed)
-	});
-
-	it('does NOT gain potential when overkill is below 1', () => {
-		const p = makePlayer({
-			maxBarrier: 4,
-			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 5, overkill: 0, killed: true }
-		});
-		expect(p.maxBarrier).toBe(4);
-	});
-
-	it('gains nothing when it does NOT kill (no attack die)', () => {
-		const p = makePlayer({
-			maxBarrier: 10,
-			spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {})]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 2, overkill: 0, killed: false }
-		});
-		expect(p.attackDice).toHaveLength(0);
-		expect(p.maxBarrier).toBe(10); // no potential (no overkill)
-	});
-
-	it('activates per fighter — two Adaptive Fighters grant two potential on an overkill', () => {
-		const p = makePlayer({
-			maxBarrier: 4,
-			spirits: [
-				spirit(1, 'A', { 'Hero Zarek': 1 }, {}),
-				spirit(2, 'B', { 'Hero Zarek': 1 }, {})
-			]
-		});
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
-			combat: { dealt: 7, overkill: 3, killed: true }
-		});
-		expect(p.maxBarrier).toBe(6); // +1 potential × 2 fighters
-		expect(p.attackDice).toHaveLength(0); // killed → no enchanted die
+	// Since 15 December 2026 Hero Zarek is "If you are Good and have 10 Attack Dice, deal 3 more
+	// damage in [Combat]." (effects/classes/adaptiveFighter.test.ts). A kill gives it nothing.
+	it('gains nothing from a kill, with or without damage to spare, one copy or two', () => {
+		for (const overkill of [0, 3]) {
+			const p = makePlayer({
+				maxBarrier: 4,
+				spirits: [spirit(1, 'A', { 'Hero Zarek': 1 }, {}), spirit(2, 'B', { 'Hero Zarek': 1 }, {})]
+			});
+			applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], {
+				combat: { dealt: 7, overkill, killed: true }
+			});
+			expect(p.maxBarrier).toBe(4);
+			expect(p.attackDice).toHaveLength(0);
+		}
 	});
 });
 
@@ -635,17 +569,17 @@ describe('Forest Queen (runtime bag behavior)', () => {
 	});
 });
 
-describe('Yak Herder', () => {
+describe('Young Shepherd', () => {
 	it('is no longer listed in MANUAL_CLASSES', () => {
-		expect(MANUAL_CLASSES.has('Yak Herder')).toBe(false);
+		expect(MANUAL_CLASSES.has('Young Shepherd')).toBe(false);
 	});
 });
 
 // ── P5: onNavigate coverage ───────────────────────────────────────────────────
 
-describe('Storm King (onNavigate)', () => {
+describe('Ocean King (onNavigate)', () => {
 	it('offers a change-destination decision without the removed +4 initiative', () => {
-		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Storm King': 1 }, {})] });
+		const p = makePlayer({ spirits: [spirit(1, 'A', { 'Ocean King': 1 }, {})] });
 		applyTrigger(makeState(p), 'Red', 'onNavigate', []);
 		expect(p.initiative).toBe(0);
 		expect(p.manualPrompts.filter((m) => m.source === 'class')).toHaveLength(0);
@@ -656,7 +590,7 @@ describe('Storm King (onNavigate)', () => {
 	});
 
 	it('is no longer in MANUAL_CLASSES (built-in decision now)', () => {
-		expect(MANUAL_CLASSES.has('Storm King')).toBe(false);
+		expect(MANUAL_CLASSES.has('Ocean King')).toBe(false);
 	});
 });
 
@@ -702,7 +636,6 @@ describe('Cursed Spirit (cleanup claim — no longer an awakeningPhase auto-gran
 		});
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
 		expect(p.attackDice).toHaveLength(0);
-		expect(p.relics).toBe(0);
 		expect(p.unplacedAugments?.length ?? 0).toBe(0);
 	});
 });

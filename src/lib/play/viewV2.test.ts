@@ -293,7 +293,7 @@ describe('computeAffordances', () => {
 // ── §5.2 location-interaction affordances + §5.4 passBlockedReason ─────────────────────
 
 // Real reward-row icon ids (mirror locationInteractions.test.ts / the live DB).
-const ANY_RELIC_ICON = '6a85e06a-52cc-483c-aa59-38395a377307';
+const ANY_RUNE_ICON = '36aab6c9-b98c-4e84-b097-e743f45dde82';
 const CYBER_TOKEN = '87d1f1ad-9c0a-4a65-bb2b-16acebc2d019';
 const CYBER_ORIGIN = 'fa7db249-d99d-4c1d-a37d-9027c9f5a31e';
 const CYBER_RUNE = '356f3ad2-4cac-4b69-a3cc-7559f8891d8e';
@@ -314,8 +314,8 @@ const LOC_CATALOG: PlayCatalog = {
 			rewardRows: [
 				// row 0: SPECIFIC-rune cost (Cyber ×2) → Magnet + 2 barrier restore.
 				{ type: 'trade', cost_icon_ids: [CYBER_TOKEN, CYBER_TOKEN], gain_icon_ids: [MAGNET_TOKEN, BARRIER, BARRIER] },
-				// row 1: WILDCARD cost (any relic) → an "or" augment (a choice group, no default).
-				{ type: 'trade', cost_icon_ids: [ANY_RELIC_ICON], gain_icon_ids: [{ kind: 'or', icon_ids: [SORCERER, STRATEGIST] }] },
+				// row 1: WILDCARD cost (any basic rune) → an "or" augment (a choice group, no default).
+				{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON], gain_icon_ids: [{ kind: 'or', icon_ids: [SORCERER, STRATEGIST] }] },
 				// row 2: free gain of barrier restore (for the noEffectNow check).
 				{ type: 'gain', gain_icon_ids: [BARRIER] }
 			]
@@ -358,21 +358,21 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 		const state = locationState([
 			mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
-			mat(3, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' })
+			mat(3, { id: 'some-augment', name: 'Some Augment', type: 'augment', classId: 'some-class' })
 		]);
 		const rows = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!;
 		expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
 		expect(rows[0].costSlots).toEqual([]);
 		expect(rows[0].affordable).toBe(true);
-		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the relic); no card held, so not now.
+		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the augment); no card held, so not now.
 		expect(rows[1].costSlots.map((c) => c.eligibleMatSlotIndexes)).toEqual([[0, 1], [0, 1]]);
 		expect(rows[1].affordable).toBe(false);
 	});
 
-	test('a region augment trade accepts Origin Runes instead of relics; its gain remains a choice group', () => {
+	test('a region augment trade accepts Origin Runes only; its gain remains a choice group', () => {
 		const state = locationState([
-			mat(1, { id: MAGNET_RUNE, name: 'Magnet', type: 'relic' }),
-			mat(2, { id: 'fairy', name: 'Fairy', type: 'relic' }),
+			mat(1, { id: 'aug-1', name: 'Augment 1', type: 'augment', classId: 'some-class' }),
+			mat(2, { id: 'aug-2', name: 'Augment 2', type: 'augment', classId: 'some-class' }),
 			mat(3, { id: CYBER_RUNE, originId: CYBER_ORIGIN, type: 'rune' })
 		]);
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
@@ -380,7 +380,7 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 		)!;
 		expect(row1.costSlots).toHaveLength(1);
 		expect(row1.costSlots[0].wildcard).toBe(true);
-		// Only the Origin Rune is eligible; relics cannot pay for this map trade.
+		// Only the Origin Rune is eligible; augments cannot pay for this map trade.
 		expect(row1.costSlots[0].eligibleMatSlotIndexes).toEqual([2]);
 		// The "or" augment gain surfaces as a choice group with no pre-selected default (S6).
 		expect(row1.choiceGroups).toHaveLength(1);
@@ -472,18 +472,18 @@ describe('computePendingReward — resolved monster rewards (§5.3)', () => {
 		state.players.Red!.pendingReward = {
 			monsterId: 'm1',
 			monsterName: 'Gloomfang',
-			rewardTrack: [VP_THREE_ICON, ANY_RELIC_ICON],
+			rewardTrack: [VP_THREE_ICON, ANY_RUNE_ICON],
 			chooseAmount: 1
 		};
 		const resolved = computeAffordances(state, 'Red', CATALOG).pendingReward!;
 		expect(resolved.monsterName).toBe('Gloomfang');
 		expect(resolved.chooseAmount).toBe(1);
-		const [vp, relic] = resolved.options;
+		const [vp, rune] = resolved.options;
 		expect(vp).toEqual({ index: 0, label: '3 Victory Points', iconToken: VP_THREE_ICON, effect: 'vp' });
 		expect(vp.chooseOptions).toBeUndefined();
-		expect(relic.index).toBe(1);
-		expect(relic.effect).toBe('chooseRune');
-		expect(relic.chooseOptions?.length ?? 0).toBeGreaterThan(0);
+		expect(rune.index).toBe(1);
+		expect(rune.effect).toBe('chooseRune');
+		expect(rune.chooseOptions?.length ?? 0).toBeGreaterThan(0);
 		// `index` is exactly what resolveMonsterReward.picks selects by — must match the resolver.
 		expect(resolved.options.map((o) => o.index)).toEqual([0, 1]);
 	});

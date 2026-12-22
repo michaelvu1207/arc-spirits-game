@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { DICE_TIER_FACES, expectedAttack, fightMonster, resetCombatFlags, rollAttack, takeDamage, useSentinelDiscard } from './combat';
 import { applyGameCommand, monsterCardFromCatalog } from './runtime';
 import { applyCultivate, applyRest, applyTrigger } from './effects/apply';
-import { ALCHEMIST_AUGMENT_KIND, decisions as alchemistDecisions } from './effects/classes/arcMage';
 import { SENTINEL_DISCARD_KIND, ability as sentinelAbility, decisions as sentinelDecisions } from './effects/classes/firekeeper';
 import {
 	CURSED_SPIRIT_DICE_TIER,
@@ -42,7 +41,6 @@ const avg = (f: number[]) => f.reduce((a, b) => a + b, 0) / f.length;
 const monster = (hp: number, damage: number, initiative: number) =>
 	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage, initiative, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as never;
 const tenBasic = () => dice(...Array<DiceTier>(10).fill('basic'));
-const relic = { slotIndex: 1, hasRune: true, id: 'firecracker', name: 'Firecracker', type: 'relic' } as never;
 const rune = { slotIndex: 1, hasRune: true, id: 'forest', name: 'Forest Rune', type: 'rune' } as never;
 
 /** The printed text of class `name` at `count` in the game data. */
@@ -127,7 +125,10 @@ describe('Rest restores 4 / 4 / 3 / 2 Barrier at Pure / Tainted / Corrupt / Fall
 
 describe('Fairy: Enchanted dice when it awakens', () => {
 	it('gives 1 Enchanted dice per spirit of its origin, and no initiative', () => {
+		// Max Barrier 10: no choice of Max Barrier (rule of 2026-12-18), the dice come at once.
 		const p = makePlayer({
+			maxBarrier: 10,
+			barrier: 10,
 			spirits: [
 				spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } }),
 				spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } }),
@@ -168,17 +169,17 @@ describe('Cursed Spirit: the dice of the Tainted reward are Basic', () => {
 	});
 });
 
-describe('Hero Zarek: no attack dice for a fight that does not kill', () => {
+describe('Hero Zarek: a fight gives no attack dice and (since 15 December 2026) no Max Barrier', () => {
 	const fire = (combat: { dealt: number; overkill: number; killed: boolean }) => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Hero Zarek': 1 })] });
 		const before = p.maxBarrier;
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat });
 		return { dice: p.attackDice.map((d) => d.tier).join(','), maxBarrier: p.maxBarrier - before };
 	};
-	it('a failed kill gives nothing, an overkill by 1 or more gives 1 Max Barrier', () => {
+	it('a failed kill gives nothing, and so does a kill with damage to spare', () => {
 		expect(fire({ dealt: 1, overkill: 0, killed: false })).toEqual({ dice: '', maxBarrier: 0 });
-		expect(fire({ dealt: 9, overkill: 2, killed: true })).toEqual({ dice: '', maxBarrier: 1 });
-		expect(fire({ dealt: 8, overkill: 1, killed: true })).toEqual({ dice: '', maxBarrier: 1 });
+		expect(fire({ dealt: 9, overkill: 2, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
+		expect(fire({ dealt: 8, overkill: 1, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
 		expect(fire({ dealt: 7, overkill: 0, killed: true })).toEqual({ dice: '', maxBarrier: 0 });
 	});
 });
@@ -187,7 +188,7 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 	const fighters = (n: number) => makePlayer({ spirits: [spirit(1, { Fighter: n })] });
 	const cultivators = (n: number) => makePlayer({ maxBarrier: 0, barrier: 0, spirits: [spirit(1, { Cultivator: n })] });
 	const restDice = (n: number) => { const p = fighters(n); applyRest(makeState(p), 'Red', []); return p.attackDice.length; };
-	const maxBarrier = (n: number) => { const p = cultivators(n); applyCultivate(makeState(p), 'Red', []); return p.maxBarrier; };
+	const maxBarrier = (n: number) => { const p = cultivators(n); applyRest(makeState(p), 'Red', []); return p.maxBarrier; };
 	it('Fighter on Rest: 1, 2, 3, 5 Basic dice at 2, 3, 4, 5 (the Spirit Augment at 5 stays)', () => {
 		expect([1, 2, 3, 4, 5].map((n) => restDice(n))).toEqual([0, 1, 2, 3, 5]);
 		const p = fighters(5), log: string[] = [];
@@ -195,18 +196,18 @@ describe('Fighter and Cultivator: 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5', () => {
 		expect(p.attackDice.every((d) => d.tier === 'basic')).toBe(true);
 		expect(log.join(' ')).toMatch(/augment/i);
 	});
-	it('Cultivator on Cultivate: 1, 2, 3, 5 Max Barrier at 2, 3, 4, 5', () => {
+	it('Cultivator on Rest (since 2026-12-17): 1, 2, 3, 5 Max Barrier at 2, 3, 4, 5', () => {
 		expect([1, 2, 3, 4, 5].map((n) => maxBarrier(n))).toEqual([0, 1, 2, 3, 5]);
 	});
 	it('the class texts in the game data say so', () => {
 		expect(classText('Fighter', 4)).toBe('When you Rest, gain 3 Basic Attack Dice.');
-		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any Spirit Augment');
-		expect(classText('Cultivator', 4)).toBe('When you Cultivate, gain 3 Max Barrier.');
-		expect(classText('Cultivator', 5)).toContain('gain 5 Max Barrier');
+		expect(classText('Fighter', 5)).toContain('gain 5 Basic Attack Dice and 1 of any [Spirit Augment]');
+		expect(classText('Cultivator', 4)).toBe('When you Rest, gain 3 Max [Barrier].');
+		expect(classText('Cultivator', 5)).toBe('When you Rest, gain 5 Max [Barrier] and 1 [Rune] of your choice.');
 	});
 });
 
-describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5: with a relic, else 4)', () => {
+describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5', () => {
 	type Act = typeof applyCultivate;
 	/** Dice above Basic after one `act` (each upgrade lifts one Basic die to Enchanted while Basic dice remain). */
 	const after = (n: number, act: Act, mats: never[] = []) => {
@@ -215,19 +216,17 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		return p.attackDice.filter((d) => d.tier !== 'basic').length;
 	};
 	it('a Cultivate upgrades 1 / 2 / 3 / 5 at 2 / 3 / 4 / 5 Elementalists, none at 1; a Rest upgrades nothing', () => {
-		expect([1, 2, 3, 4, 5, 6].map((n) => after(n, applyCultivate, [relic]))).toEqual([0, 1, 2, 3, 5, 5]);
-		expect([2, 3, 4, 5].map((n) => after(n, applyRest, [relic]))).toEqual([0, 0, 0, 0]);
+		expect([1, 2, 3, 4, 5, 6].map((n) => after(n, applyCultivate))).toEqual([0, 1, 2, 3, 5, 5]);
+		expect([2, 3, 4, 5].map((n) => after(n, applyRest))).toEqual([0, 0, 0, 0]);
 		expect(ELEMENTALIST_UPGRADES).toEqual([1, 2, 3, 5]);
 	});
-	it('the step at 5 needs no relic (Michael, 2026-12-03): 5 upgrades with a relic, with a rune, with nothing', () => {
+	it('the step at 5 needs no held item (Michael, 2026-12-03): 5 upgrades with a rune, and with nothing', () => {
 		expect(after(5, applyCultivate)).toBe(5);
 		expect(after(5, applyCultivate, [rune])).toBe(5);
-		expect(after(5, applyCultivate, [relic])).toBe(5);
-		expect(after(4, applyCultivate, [relic])).toBe(3);
 		expect(after(4, applyCultivate)).toBe(3);
 	});
 	it('a monster kill upgrades nothing', () => {
-		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })], mats: [relic] });
+		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })] });
 		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat: { dealt: 5, overkill: 0, killed: true, monsterDifficulty: 3 } });
 		expect(p.attackDice.every((d) => d.tier === 'basic')).toBe(true);
 	});
@@ -237,7 +236,7 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		// Two upgrades: the Basic die first, then one of the Enchanted dice.
 		expect(p.attackDice.map((d) => d.tier).sort()).toEqual(['enchanted', 'enchanted', 'exalted', 'exalted']);
 	});
-	it('ten Basic dice are ten Exalted dice after 4 Cultivates at 5 Elementalists without a relic', () => {
+	it('ten Basic dice are ten Exalted dice after 4 Cultivates at 5 Elementalists', () => {
 		const p = makePlayer({ attackDice: tenBasic(), spirits: [spirit(1, { Elementalist: 5 })] });
 		for (let i = 0; i < 3; i++) applyCultivate(makeState(p), 'Red', []);
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(false);
@@ -245,13 +244,13 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5 (5
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(true);
 	});
 	it('the class texts in the game data say Cultivate', () => {
-		expect(classText('Elementalist', 2)).toBe('When you Cultivate, upgrade your weakest attack dice.');
-		expect(classText('Elementalist', 4)).toBe('When you Cultivate, upgrade your weakest attack dice 3 times.');
-		expect(classText('Elementalist', 5)).toBe('When you Cultivate, upgrade your weakest attack dice 5 times.');
+		expect(classText('Elementalist', 2)).toBe('When you [Cultivate], upgrade your weakest attack dice.');
+		expect(classText('Elementalist', 4)).toBe('When you [Cultivate], upgrade your weakest attack dice 3 times.');
+		expect(classText('Elementalist', 5)).toBe('When you [Cultivate], upgrade your weakest attack dice 5 times.');
 	});
 });
 
-describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (Michael, 2026-11-22)', () => {
+describe('a card with a restore ability restores Barrier after a fight it survives (Difficulty 3 from 22 Nov to 20 Dec 2026; no card has it now)', () => {
 	const d3 = (hp: number, restore?: number) => ({ ...(monster(hp, 5, 100) as object), difficulty: 3, ...(restore ? { restoreAfterCombat: restore } : {}) }) as never;
 	/** A player with `beast` Beast traits and no dice deals exactly `beast` damage; Barrier 20 so the hit of 5 never corrupts. */
 	const fighter = (beast: number, card: never) => makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { Beast: beast })], monsterHand: [card] });
@@ -276,54 +275,50 @@ describe('a Difficulty 3 monster restores 5 Barrier after a fight it survives (M
 		const p = fighter(9, d3(16));
 		expect(fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(7);
 	});
-	it('the ability is on Difficulty 3 cards only, not on the permanent monster; the players are told', () => {
+	it('no card has the ability since 20 December 2026 (Difficulty 3 has Barrier 30 in its place); the players read nothing about it', () => {
 		const m = (stage: number, permanent = false) => ({ id: `m${stage}`, name: 'M', damage: 5, barrier: 16, rewardTrack: [], dicePool: [], chooseAmount: 0, stage, order: 1, ...(permanent ? { permanent: true } : {}) }) as never;
-		expect(difficulty3Restore(3)).toBe(5);
+		expect(difficulty3Restore(3)).toBe(0);
 		expect(difficulty3Restore(2)).toBe(0);
-		expect(monsterCardFromCatalog(m(3), frozen).restoreAfterCombat).toBe(5);
+		expect(monsterCardFromCatalog(m(3), frozen).restoreAfterCombat).toBeUndefined();
 		expect(monsterCardFromCatalog(m(2), frozen).restoreAfterCombat).toBeUndefined();
 		expect(monsterCardFromCatalog(m(3, true), frozen).restoreAfterCombat).toBeUndefined();
-		expect(monsterLine(monsterCardFromCatalog(m(3), frozen))).toContain('ability: restores 5 Barrier after a fight it survives');
-		// A Difficulty 2 card has its own ability since 7 December 2026, not the restore.
+		expect(monsterLine(monsterCardFromCatalog(m(3), frozen))).not.toContain('restores');
 		expect(monsterLine(monsterCardFromCatalog(m(2), frozen))).not.toContain('restores');
-		expect(buildRulesBrief(frozen)).toContain('DIFFICULTY 3 ABILITY: every Difficulty 3 monster restores 5 Barrier');
+		expect(buildRulesBrief(frozen)).not.toContain('DIFFICULTY 3 ABILITY');
 	});
 });
 
-describe('Hero Nyra converts once a round, 2 augments each time (Michael, 2026-11-22 and 2026-12-06)', () => {
-	const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
-	const setup = () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1'), aug(1, 'r2'), aug(1, 'r3'), aug(1, 'r4')] });
+describe('Hero Nyra: on Rest, 1 Spirit Augment or 3 spirits for 1 Exalted die (Michael, 2026-12-21)', () => {
+	it('Cultivate offers nothing; Rest makes the card', () => {
+		const aug = (slot: number, runeId: string) => ({ spiritSlotIndex: slot, runeId, className: 'Beast', classId: 'beast' }) as never;
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Nyra': 1 })], spiritAugmentAttachments: [aug(1, 'r1')] });
 		const state = makeState(p);
-		state.round = 3;
-		const cultivate = () => { p.pendingDecisions = []; const log: string[] = []; applyCultivate(state, 'Red', log); return p.pendingDecisions.filter((d) => d.kind === ALCHEMIST_AUGMENT_KIND).length; };
-		const convert = (id: string) => alchemistDecisions[ALCHEMIST_AUGMENT_KIND]!({ state, player: p, log: [], seat: 'Red' } as never, id);
-		return { p, state, cultivate, convert };
+		applyCultivate(state, 'Red', []);
+		expect(p.pendingDecisions).toHaveLength(0);
+		applyRest(state, 'Red', []);
+		expect(p.pendingDecisions.filter((d) => d.kind === 'nyraRest')).toHaveLength(1);
+	});
+	it('the class text in the game data says it', () => {
+		expect(classText('Hero Nyra', 1)).toBe('If you are Good, when you [Rest], you may discard 1 [Spirit Augment] or 3 spirits to gain 1 Exalted Attack Dice.');
+	});
+});
+
+describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20)', () => {
+	const RUNES: Record<string, string> = {
+		'Fire Fairy': '480cd5f7-adea-481d-8ea9-aad776599d7b',
+		'Forest Fairy': '34b2a963-f8c6-4fc0-8272-ddc50b0036a8',
+		'Water Fairy': '5eba8681-16b8-4563-b017-22c80a84b35b'
 	};
-	const arcane = (p: { attackDice: { tier: DiceTier }[] }) => p.attackDice.filter((d) => d.tier === 'arcane').length;
-	it('after a conversion a second Cultivate in the same round offers nothing; the next round offers again', () => {
-		const { p, state, cultivate, convert } = setup();
-		expect(cultivate()).toBe(1);
-		convert('aug:1:r1|1:r2');
-		expect(arcane(p)).toBe(1);
-		expect(cultivate()).toBe(0);
-		convert('aug:1:r3|1:r4'); // a stale card answered late converts nothing
-		expect(arcane(p)).toBe(1);
-		expect(p.spiritAugmentAttachments).toHaveLength(2);
-		state.round += 1;
-		expect(cultivate()).toBe(1);
-		convert('aug:1:r3|1:r4');
-		expect(arcane(p)).toBe(2);
+	it('each Fairy in the game data costs exactly one rune of its type, not Cultivate', () => {
+		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; awaken_condition: unknown }[];
+		const fairies = spirits.filter((s) => s.name in RUNES);
+		expect(fairies).toHaveLength(3);
+		for (const f of fairies) expect(f.awaken_condition).toEqual({ type: 'rune_cost', rune_ids: [RUNES[f.name]] });
 	});
-	it('declining keeps the offer for a later Cultivate of the round', () => {
-		const { p, cultivate, convert } = setup();
-		expect(cultivate()).toBe(1);
-		convert('no');
-		expect(arcane(p)).toBe(0);
-		expect(cultivate()).toBe(1);
-	});
-	it('the class text in the game data says once a round', () => {
-		expect(classText('Hero Nyra', 1)).toBe('When you Cultivate, you may convert 2 of your Spirit Augments into 1 Arcane Attack Dice (once a round).');
+	it('no Arcane spirit but the Fairies awakens for fewer than 2 runes (Michael, 2026-12-21: "increase the min rune cost of all arcane spirits to 2", "except for fairies")', () => {
+		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; cost: number; awaken_condition: { type: string; rune_ids?: string[] } | null }[];
+		const cheap = spirits.filter((s) => !(s.name in RUNES) && s.cost >= 7 && s.awaken_condition?.type === 'rune_cost' && (s.awaken_condition.rune_ids ?? []).length < 2);
+		expect(cheap.map((s) => s.name)).toEqual([]);
 	});
 });
 
@@ -440,13 +435,13 @@ describe('a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5
 		expect(dealt[3].log).toContain('M: you are Fallen — you deal 5 less damage to it (9 becomes 4).');
 		expect(dealt[0].log.some((l) => l.includes('less damage'))).toBe(false);
 	});
-	it('through the real command, with the Difficulty 3 restore after: Corrupt 16 → 9 → 14, Fallen 16 → 12 → 16', () => {
+	it('through the real command (no restore since 20 December 2026): Corrupt 16 → 9, Fallen 16 → 12', () => {
 		const hpAfter = (level: number) => {
 			const result = fight(atAbyss(level, card(3)));
 			expect(result.ok).toBe(true);
 			return result.ok ? result.state.players.Red!.monsterHand![0].hp : -1;
 		};
-		expect([0, 1, 2, 3].map(hpAfter)).toEqual([12, 12, 14, 16]);
+		expect([0, 1, 2, 3].map(hpAfter)).toEqual([7, 7, 9, 12]);
 	});
 	it('never below 0: a Fallen player with 3 damage deals 0', () => {
 		const r = fightMonster(atAbyss(3, bare(3), { beast: 3 }), 'Red', frozen)!;
@@ -497,7 +492,7 @@ describe('a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5
 		expect(monsterLine(card(3, true))).not.toContain('less damage');
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain(
-			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. The permanent monster and Difficulty 1 cards take full damage from everyone.'
+			'DIFFICULTY 3 AND EVIL: a Difficulty 3 monster takes 2 less damage from a Corrupt player and 5 less from a Fallen player in each fight (your status at the start of the fight; never below 0). Pure and Tainted players deal their full damage. While EVERY player is Evil (Corrupt or Fallen) this reduction is off: everyone deals full damage. This status reduction is only on Difficulty 3 cards; the permanent monster takes full damage from everyone.'
 		);
 		expect(brief).not.toContain('Apocalypse');
 		expect(brief).not.toContain('APOCALYPSE');
