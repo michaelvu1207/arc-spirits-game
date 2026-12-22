@@ -222,7 +222,7 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 	});
 });
 
-describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no location interactions." (The Corruptor and, since 2026-12-15, Moon Traitor: any status)', () => {
+describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no location interactions." (The Corruptor: any status; Moon Traitor since 2026-12-22: while Good)', () => {
 	const SIX = [
 		[IDS.moonrend, KEYS.moonrend],
 		[IDS.argentLoom, KEYS.argentLoom],
@@ -247,17 +247,28 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		return { player, spirits };
 	}
 
-	it('Fallen at the Abyss without a fight: all six, and The Corruptor', () => {
+	it('Fallen at the Abyss without a fight: the five Fallen ones and The Corruptor; not Moon Traitor', () => {
 		const { player, spirits } = visit({});
-		for (const target of spirits) expect(awakenCheck(player, target)).toEqual({ ok: true });
+		for (const target of [...spirits.slice(0, 5), spirits[6]]) expect(awakenCheck(player, target)).toEqual({ ok: true });
+		expect(awakenCheck(player, spirits[5])).toEqual({ ok: false, reason: 'good_required' });
+		expect(player.awakenProgress[KEYS.veiledAcolyte]).toBeUndefined();
 	});
 
-	it('Corrupt (not Fallen): only The Corruptor and Moon Traitor', () => {
+	it('Corrupt (not Fallen): only The Corruptor', () => {
 		const { player, spirits } = visit({ statusLevel: 2 });
-		expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.shadowtaker, KEYS.veiledAcolyte].sort());
+		expect(Object.keys(player.awakenProgress)).toEqual([KEYS.shadowtaker]);
 		expect(awakenCheck(player, spirits[6])).toEqual({ ok: true });
-		expect(awakenCheck(player, spirits[5])).toEqual({ ok: true });
-		for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
+		for (const target of spirits.slice(0, 6)) expect(awakenCheck(player, target).ok).toBe(false);
+	});
+
+	it('Good (Pure or Tainted): only The Corruptor and Moon Traitor', () => {
+		for (const statusLevel of [0, 1]) {
+			const { player, spirits } = visit({ statusLevel });
+			expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.shadowtaker, KEYS.veiledAcolyte].sort());
+			expect(awakenCheck(player, spirits[6])).toEqual({ ok: true });
+			expect(awakenCheck(player, spirits[5])).toEqual({ ok: true });
+			for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
+		}
 	});
 
 	it('a fight, a monster draw or the Arcane Abyss Summon there, another location, or a spirit that is not held: no flag', () => {
@@ -284,12 +295,19 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		expect(fallen.awakenProgress).toEqual({});
 	});
 
-	it('Moon Traitor awakens at any status once the Abyss was visited', () => {
+	it('Moon Traitor: only a Good player awakens it, once the Abyss was visited while Good (2026-12-22)', () => {
 		const target = faceDown(IDS.veiledAcolyte);
 		const player = makePlayer({ statusLevel: 0, spirits: [target] });
-		expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_without_combat_required' });
+		expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_good_required' });
 		recordAwakenProgress(player, IDS.veiledAcolyte, KEYS.veiledAcolyte);
 		expect(awakenCheck(player, target)).toEqual({ ok: true });
+		player.statusLevel = 1; // Tainted is Good
+		expect(awakenCheck(player, target)).toEqual({ ok: true });
+		// The flag alone is not enough: the owner must be Good at the moment of awakening.
+		for (const statusLevel of [2, 3]) {
+			player.statusLevel = statusLevel;
+			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'good_required' });
+		}
 	});
 
 	it('the owner must be Fallen at the moment of awakening (the flag alone is not enough)', () => {

@@ -29,7 +29,7 @@ import { runesAreWild } from './matMatch';
  * DB description (translation columns are mojibake).
  */
 
-import { STATUS_LADDER } from '../types';
+import { STATUS_LADDER, isEvilAlignment } from '../types';
 import type {
 	AwakenDiscardOption,
 	AwakenDiscardRef,
@@ -157,8 +157,8 @@ export const AWAKEN_PROGRESS_KEYS = {
 	veiledAcolyte: 'awaken:veiledAcolyte'
 } as const;
 
-/** The engine's Fallen status (the top of the corruption ladder, statusLevel 3). In this engine
- *  Evil is the same status (`isEvilAlignment` = statusLevel ≥ 3). */
+/** The engine's Fallen status (the top of the corruption ladder, statusLevel 3). Evil is Corrupt
+ *  or Fallen (`isEvilAlignment` = statusLevel ≥ 2). */
 export function isFallen(player: Pick<PrivatePlayerState, 'statusLevel'>): boolean {
 	return (player.statusLevel ?? 0) >= STATUS_LADDER.length - 1;
 }
@@ -170,6 +170,19 @@ function fallenToAwaken(inner: AwakenHandler): AwakenHandler {
 		...inner,
 		check(ctx) {
 			if (!isFallen(ctx.player)) return { ok: false, reason: 'fallen_required' };
+			return inner.check(ctx);
+		}
+	};
+}
+
+/** Moon Traitor (Michael, 2026-12-22): "moon traitor can only be awakened by good players, put that
+ *  in the awakening requirements." Good is Pure or Tainted. The owner must be Good at the Abyss
+ *  visit and at the moment of awakening (the same model as {@link fallenToAwaken}). */
+function goodToAwaken(inner: AwakenHandler): AwakenHandler {
+	return {
+		...inner,
+		check(ctx) {
+			if (isEvilAlignment(ctx.player.statusLevel ?? 0)) return { ok: false, reason: 'good_required' };
 			return inner.check(ctx);
 		}
 	};
@@ -195,15 +208,17 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
  * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
  * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
-const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; fallen: boolean }[] = [
-	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, fallen: false },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, fallen: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, fallen: true },
-	// Moon Traitor (Michael, 2026-12-15): "navigate to Arcane Abyss and you don't have to be fallen".
-	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, fallen: false }
+const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'good' }[] = [
+	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, status: 'any' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen' },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, status: 'fallen' },
+	// Moon Traitor: "Go to the Arcane Abyss while Good. Do no location interactions." (Michael,
+	// 2026-12-22: only Good players awaken it. From 2026-12-15 it was any status: "navigate to
+	// Arcane Abyss and you don't have to be fallen".)
+	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, status: 'good' }
 ];
 
 /** Whether the player did a location interaction at the Arcane Abyss in round `round`: a monster
@@ -221,9 +236,10 @@ export function didAbyssInteraction(player: PrivatePlayerState, round?: number):
 export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState, round?: number): void {
 	if (player.navigationDestination !== 'Arcane Abyss') return;
 	if (didAbyssInteraction(player, round)) return;
-	for (const { spiritId, key, fallen } of ABYSS_VISIT_AWAKENS) {
-		// The Corruptor: any status. The others: Fallen.
-		if (fallen && !isFallen(player)) continue;
+	for (const { spiritId, key, status } of ABYSS_VISIT_AWAKENS) {
+		// The Corruptor: any status. Moon Traitor: Good (Pure or Tainted). The others: Fallen.
+		if (status === 'fallen' && !isFallen(player)) continue;
+		if (status === 'good' && isEvilAlignment(player.statusLevel ?? 0)) continue;
 		recordAwakenProgress(player, spiritId, key);
 	}
 }
@@ -759,7 +775,7 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
 	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
 	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'abyss_while_fallen_required')),
-	[IDS.veiledAcolyte]: progressFlagHandler(KEYS.veiledAcolyte, 'abyss_without_combat_required'),
+	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),
 	// "Cultivate." (the three Fairies)
 	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),
 	[IDS.lanternFairy]: progressFlagHandler(KEYS.lanternFairy, 'cultivate_required'),
