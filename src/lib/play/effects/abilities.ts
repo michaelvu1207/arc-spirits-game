@@ -90,7 +90,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Water Fairy': fairy.fairyModule('Water Fairy'),
 	'Mystic': soulWeaver,
 	'Forest Queen': abyssSummoner,
-	'Rune Smith': modInjector,
+	'Blacksmith': modInjector,
 	'Ocean King': deepSeaHunter,
 	'Cursed Spirit': cursedSpirit,
 	'The Corruptor': theCorruptor,

@@ -5,16 +5,18 @@ import { applyTrigger } from '../apply';
 import { gainSpiritAugments, runAction } from '../actions';
 import { augmentPlacementEligibility } from '../../augments';
 import { addGainedRune } from '../../runtime';
+import { loadLocalDesignCatalog } from '../../agents/catalog';
+import { buildRulesBrief } from '../../agents/rulesBrief';
 import type { PrivatePlayerState } from '../../types';
 
 /** Smith — "When you gain a Spirit Augment, you may gain 1 more of your choice. The extra augment
  *  does not cause this ability again." One rule, in the common gain path (gainSpiritAugments). */
 const smithPlayer = (extra: Partial<PrivatePlayerState> = {}) =>
-	makePlayer({ spirits: [spirit(1, { 'Rune Smith': 1 }), spirit(2, { Fighter: 1 })], ...extra });
+	makePlayer({ spirits: [spirit(1, { Blacksmith: 1 }), spirit(2, { Fighter: 1 })], ...extra });
 
 const FIGHTER_AUGMENT = { runeId: 'augment-fighter', name: 'Fighter', classId: 'cls-fighter', type: 'augment' as const };
 
-describe('Rune Smith', () => {
+describe('Blacksmith', () => {
 	it('has no trigger ability (it lives in the common augment-gain path)', () => {
 		expect(ability).toEqual([]);
 	});
@@ -27,7 +29,7 @@ describe('Rune Smith', () => {
 			['Fighter', 'cls-fighter'],
 			['Fighter', 'cls-fighter']
 		]);
-		expect(log.some((l) => l.startsWith('Rune Smith:'))).toBe(true);
+		expect(log.some((l) => l.startsWith('Blacksmith:'))).toBe(true);
 	});
 
 	it('a non-trade gain (Captain-style gainAugment ×2): 1 more for EACH augment', () => {
@@ -43,7 +45,7 @@ describe('Rune Smith', () => {
 	});
 
 	it('face-down Smith, or no Smith: no extra', () => {
-		const faceDown = makePlayer({ spirits: [spirit(1, { 'Rune Smith': 1 }, { faceDown: true })] });
+		const faceDown = makePlayer({ spirits: [spirit(1, { Blacksmith: 1 }, { faceDown: true })] });
 		runAction(ctxFor(faceDown), { kind: 'gainAugment', amount: 1 });
 		expect(faceDown.unplacedAugments).toHaveLength(1);
 		const { player } = fire({ 'Hero Captain': 1 }, 'onSpiritDiscard');
@@ -52,7 +54,7 @@ describe('Rune Smith', () => {
 
 	it('no room: the extra waits in the pouch with no legal spirit (discard it, or it is forfeited at round end)', () => {
 		const player = makePlayer({
-			spirits: [spirit(1, { 'Rune Smith': 1 })],
+			spirits: [spirit(1, { Blacksmith: 1 })],
 			spiritAugmentAttachments: [{ runeId: 'a', spiritId: 's1', spiritSlotIndex: 1, className: 'Beast' }]
 		});
 		runAction(ctxFor(player), { kind: 'gainAugment', amount: 1 });
@@ -60,5 +62,14 @@ describe('Rune Smith', () => {
 		for (const augment of player.unplacedAugments!) {
 			expect(augmentPlacementEligibility(player, augment).eligibleSpiritSlots).toEqual([]);
 		}
+	});
+
+	it('the game data: Blacksmith is the name, 2 Mountain runes to awaken; Mountain Goat 3 (Michael, 2026-12-23)', () => {
+		const brief = buildRulesBrief(loadLocalDesignCatalog('data'));
+		const line = (name: string) => brief.split('\n').find((l) => l.startsWith(`- ${name}; `));
+		expect(line('Blacksmith')).toBe('- Blacksmith; 7; Mountain Region; Blacksmith; 2× Mountain Rune');
+		expect(line('Mountain Goat')).toBe('- Mountain Goat; 7; Mountain Region; Mountain Goat; 3× Mountain Rune');
+		expect(brief).not.toContain('Rune Smith');
+		expect(brief).toContain('- Blacksmith: (1) When you gain a [Spirit Augment], you may gain 1 more of the same type.');
 	});
 });

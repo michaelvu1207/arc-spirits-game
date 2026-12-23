@@ -308,13 +308,13 @@ describe('updated trade class rules', () => {
 	test('Smith pays the trade cost and gains the selected augment plus 1 augment of the owner\'s choice', () => {
 		let s = atLocation('Fire Region');
 		s.players.Red!.spirits = [
-			{ slotIndex: 1, id: 'mod', name: 'Mole', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
+			{ slotIndex: 1, id: 'mod', name: 'Mole', cost: 2, classes: { 'Blacksmith': 1 }, origins: {}, isFaceDown: false }
 		];
 		s.players.Red!.mats = [waterRune(1)];
 
 		s = apply(s, RED, { type: 'resolveLocationInteraction', rowIndex: 1, choices: [2] }); // pick Mystic augment
 
-		expect(s.players.Red!.unplacedAugments?.map((a) => a.name)).toEqual(['Mystic', 'Mystic']); // Rune Smith: 1 more of the same type (2026-12-15)
+		expect(s.players.Red!.unplacedAugments?.map((a) => a.name)).toEqual(['Mystic', 'Mystic']); // Blacksmith: 1 more of the same type (2026-12-15)
 		expect(s.players.Red!.mats.filter((r) => r.hasRune).length).toBe(0);
 		expect(s.players.Red!.lastAction?.log.some((l) => /Smith/i.test(l))).toBe(true);
 	});

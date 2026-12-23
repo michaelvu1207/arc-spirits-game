@@ -243,6 +243,12 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5', 
 		applyCultivate(makeState(p), 'Red', []);
 		expect(p.attackDice.every((d) => d.tier === 'exalted')).toBe(true);
 	});
+	it('Stone Keeper has 2 Elementalist traits (Michael, 2026-12-23: "stone keeper should have 2 elementalist traits instead of one")', () => {
+		const spirits = JSON.parse(readFileSync('data/hex_spirits.json', 'utf8')) as { name: string; traits: { class_ids: string[] } }[];
+		const elementalist = (JSON.parse(readFileSync('data/classes.json', 'utf8')) as { id: string; name: string }[]).find((c) => c.name === 'Elementalist')!.id;
+		expect(spirits.find((s) => s.name === 'Stone Keeper')!.traits.class_ids).toEqual([elementalist, elementalist]);
+		expect(spirits.find((s) => s.name === 'Mushroom Druid')!.traits.class_ids).toEqual([elementalist]);
+	});
 	it('the class texts in the game data say Cultivate', () => {
 		expect(classText('Elementalist', 2)).toBe('When you [Cultivate], upgrade your weakest attack dice.');
 		expect(classText('Elementalist', 4)).toBe('When you [Cultivate], upgrade your weakest attack dice 3 times.');

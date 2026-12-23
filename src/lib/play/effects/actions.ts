@@ -48,15 +48,15 @@ export function gainSpiritAugments(
 	if (augments.length === 0) return 0;
 	player.unplacedAugments ??= [];
 	player.unplacedAugments.push(...augments);
-	if (!hasAwakenedClass(player, 'Rune Smith')) return 0;
+	if (!hasAwakenedClass(player, 'Blacksmith')) return 0;
 	for (const augment of augments) {
 		const { boundSlotIndex: _slot, boundLabel: _label, ...sameType } = augment;
 		player.unplacedAugments.push({ ...sameType });
 	}
 	log?.push(
 		augments.length === 1
-			? 'Rune Smith: gained 1 more Spirit Augment of the same type (you may discard it).'
-			: `Rune Smith: gained ${augments.length} more Spirit Augments of the same types (you may discard them).`
+			? 'Blacksmith: gained 1 more Spirit Augment of the same type (you may discard it).'
+			: `Blacksmith: gained ${augments.length} more Spirit Augments of the same types (you may discard them).`
 	);
 	return augments.length;
 }

@@ -76,7 +76,7 @@ const FULL_CLASS_FEATURES = [
 	'Hero Mintyheart',
 	'Mountain Goat',
 	'Hero Ironmane',
-	'Rune Smith',
+	'Blacksmith',
 	'Root Druid',
 	'Aureate Mage',
 	'Hero Ivern',

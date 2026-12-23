@@ -184,7 +184,7 @@
 		'Dark Loom',
 		'Mystic',
 		'Forest Queen',
-		'Rune Smith',
+		'Blacksmith',
 		'Hero Mintyheart',
 		'Raged Berserker',
 		'Aureate Mage',

@@ -1749,7 +1749,7 @@ describe('Phase 6 coverage closure', () => {
 			'Aurelion',
 			'Mystic',
 			// Smith: duplicates the selected augment after a paid trade.
-			'Rune Smith',
+			'Blacksmith',
 			// November 2026 classes encoded in shared engine code.
 			'Traveling Trader',
 			'Jungle Girl',

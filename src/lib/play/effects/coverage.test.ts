@@ -172,7 +172,7 @@ const ENGINE_HANDLED_CLASSES = new Set<string>([
 	'Forest Queen',
 	'Cursed Spirit',
 	'Aurelion',
-	'Rune Smith',
+	'Blacksmith',
 	'Mystic',
 	// November 2026 classes encoded in shared engine code (no trigger of their own):
 	'Traveling Trader', // matMatch.spendableMats — every rune pays as a wild rune

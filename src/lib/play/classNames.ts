@@ -154,7 +154,10 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	'Fallen Princess': 'Moon Traitor',
 
 	// 18 December 2026 (Michael: "rename moon mercenary to shadow fighter").
-	'Moon Mercenary': 'Shadow Fighter'
+	'Moon Mercenary': 'Shadow Fighter',
+
+	// 23 December 2026 (Michael: "rename rune smith to blacksmith").
+	'Rune Smith': 'Blacksmith'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that

@@ -44,6 +44,9 @@ describe('renamed class identities', () => {
   expect(currentClassName('Prince')).toBe('Fire Assassin');
   expect(currentClassName('Healer')).toBe('Hero Mintyheart');
   expect(currentClassName('Ironmane')).toBe('Hero Ironmane');
+  // 23 December 2026: Rune Smith is Blacksmith
+  expect(currentClassName('Rune Smith')).toBe('Blacksmith');
+  expect(currentClassName('Smith')).toBe('Blacksmith');
   // a new name is never read as an old one: The Corruptor was a class name before November too
   for(const name of new Set(Object.values(LEGACY_CLASS_NAMES))) if(!LEGACY_CLASS_NAMES[name]) expect(currentClassName(name)).toBe(name);
   expect(currentClassName('The Corruptor')).toBe('The Corruptor');

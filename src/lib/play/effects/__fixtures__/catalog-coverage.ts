@@ -49,7 +49,7 @@ export const CATALOG_CLASSES: CatalogClassRow[] = [
 	{ id: "8e156cb4-1461-411f-8b0c-79adacbc9d97", name: "Root Druid", class_type: "special", is_special: true },
 	{ id: "e6cb39c6-eee0-47d2-b032-c2a992ab7378", name: "Raged Berserker", class_type: "special", is_special: true },
 	{ id: "41180098-1490-4223-9a5a-415a6ec89ca0", name: "Young Shepherd", class_type: "special", is_special: true },
-	{ id: "72bf99e7-2cf1-497b-9a8e-1df58e37096d", name: "Rune Smith", class_type: "special", is_special: true },
+	{ id: "72bf99e7-2cf1-497b-9a8e-1df58e37096d", name: "Blacksmith", class_type: "special", is_special: true },
 	{ id: "136bd398-5144-46d6-a128-371b2d39596a", name: "Shadow Fighter", class_type: "special", is_special: true },
 	{ id: "1a894014-2829-480e-9c16-75c92aa05b47", name: "Tide Huntress", class_type: "special", is_special: true },
 	{ id: "41a377bb-c49a-4675-8ecc-44105135ed5b", name: "Hero Ironmane", class_type: "human", is_special: false },

@@ -1975,10 +1975,10 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 	});
 	const red = { ...HOST, seatColor: 'Red' as const };
 
-	test('Rune Smith: the owner keeps the bought augment and may decline the extra one', () => {
+	test('Blacksmith: the owner keeps the bought augment and may decline the extra one', () => {
 		const state = started();
 		const p = state.players.Red!;
-		p.spirits = [classSpirit(1, { 'Rune Smith': 1 }), classSpirit(2, { Fighter: 1 })];
+		p.spirits = [classSpirit(1, { 'Blacksmith': 1 }), classSpirit(2, { Fighter: 1 })];
 		p.spiritAugmentAttachments = [];
 		p.unplacedAugments = [];
 		addGainedRune(p, { runeId: 'augment-fighter', name: 'Fighter Augment', type: 'augment', classId: 'cls-x', originId: null, special: false });

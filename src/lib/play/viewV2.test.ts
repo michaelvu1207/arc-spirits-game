@@ -404,7 +404,7 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 	test('a Smith still pays the normal augment-trade cost', () => {
 		const state = locationState([], {
 			spirits: [
-				{ slotIndex: 1, id: 'mi', name: 'Rune Smith', cost: 2, classes: { 'Rune Smith': 1 }, origins: {}, isFaceDown: false }
+				{ slotIndex: 1, id: 'mi', name: 'Blacksmith', cost: 2, classes: { 'Blacksmith': 1 }, origins: {}, isFaceDown: false }
 			]
 		});
 		// The Forest has no trade row (2026-12-05); the Fire Region's row 1 is an augment trade.
