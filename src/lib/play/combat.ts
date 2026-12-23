@@ -47,6 +47,7 @@ import {
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
 	SACRIFICE_MAX,
+	earlyCorruptionFewer,
 	IVERN_INITIATIVE_DAMAGE,
 	SENTINEL_DAMAGE_PER_DIE
 } from './rules';
@@ -342,7 +343,8 @@ export function takeDamage(
 			wasFallen: oldStatus === STATUS_LADDER.length - 1,
 			vpBelowZero: true,
 			...(sacrificeCap != null ? { maxOwed: sacrificeCap } : {}),
-			maxCount: SACRIFICE_MAX
+			maxCount: SACRIFICE_MAX,
+			fewer: earlyCorruptionFewer(oldStatus)
 		});
 		if (sacrificeCap != null && (player.corruptionCount ?? 0) > sacrificeCap) {
 			log?.push(

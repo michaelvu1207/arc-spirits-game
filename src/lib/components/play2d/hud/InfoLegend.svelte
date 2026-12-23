@@ -56,7 +56,7 @@
 		? `Restore ${restByLevel[0]} barrier`
 		: `Restore Barrier by your status (Pure ${restByLevel[0]}, Tainted ${restByLevel[1]}, Corrupt ${restByLevel[2]}, Fallen ${restByLevel[3]})`;
 	/** "1 the first time, 2 the second, …": what a corruption costs; it stops growing at SACRIFICE_MAX (4). */
-	const sacrificeText = `${['1 the first time', '2 the second', '3 the third', '4 the fourth'].join(', ')}, and ${SACRIFICE_MAX} each time after that`;
+	const sacrificeText = `none from Pure to Tainted, 1 from Tainted to Corrupt, 3 from Corrupt to Fallen, and ${SACRIFICE_MAX} each time you are corrupted while Fallen`;
 	const d3Restore = difficulty3Restore(3);
 
 	interface ScreenInfo {

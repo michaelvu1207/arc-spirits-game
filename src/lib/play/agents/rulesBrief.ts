@@ -53,6 +53,7 @@ import {
 	initiativeHits,
 	restBarrier,
 	SACRIFICE_MAX,
+	EARLY_CORRUPTION_FEWER_SACRIFICES,
 	VP_TO_WIN
 } from '../rules';
 
@@ -117,7 +118,7 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Nox: starts the game Corrupt (Evil, so Nox may attack players from round 1) with Barrier ${NOX_START_BARRIER}/${NOX_START_BARRIER} (Max Barrier ${NOX_START_BARRIER}) instead of 4/4, and with ${NOX_START_BASIC_DICE} Basic attack dice instead of ${STARTING_BASIC_DICE}. In place of the usual VP for an attack, Nox gains ${NOX_ATTACK_VP} VP for making an attack and steals ${NOX_CORRUPT_VP} VP from each player corrupted in it. Everything else about status applies to Nox as to any player.`,
 		'',
 		'## Corruption and alignment (source: engine combat.ts, docs/rules-v1.2.md)',
-		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), your Barrier is restored to your Max Barrier, and you must sacrifice spirits of your choice — 1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and ${SACRIFICE_MAX} for every corruption after your ${SACRIFICE_MAX}th: it stops growing there). If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
+		`- When a hit (after damage reduction) is equal to or larger than your current Barrier, your Barrier drops to 0 and you are Corrupted: your status moves one step down (${STATUS_LADDER.join(' → ')}), your Barrier is restored to your Max Barrier, and you must sacrifice spirits of your choice. The cost follows your status before the hit: Pure to Tainted costs no spirit, Tainted to Corrupt costs 1 spirit, Corrupt to Fallen costs 3 spirits, and every corruption while you are already Fallen costs ${SACRIFICE_MAX} spirits. (Exactly: your 1st corruption counts 1, your 2nd 2, your 3rd 3, your 4th and later ${SACRIFICE_MAX}; a corruption from Pure or from Tainted costs ${EARLY_CORRUPTION_FEWER_SACRIFICES} fewer than that count. The two ways differ only for a player whose status was moved back toward Pure.) If you are already Fallen and cannot pay in spirits, each missing spirit costs 1 VP, even below 0 (VP can go negative). Before Fallen, a part you cannot pay is forgiven.`,
 		`- Spirit slots: ${MAX_SPIRITS} at every status; a status drop costs only that sacrifice, and you may refill to ${MAX_SPIRITS}.`,
 		`- Corrupt and Fallen are Evil; Pure and Tainted are Good. Only Evil players can attack players: Good players, or, while every player is Evil, a Fallen player may attack Corrupt players. An Evil attacker gets ${PVP_VP_ENGAGE} VP for the attack itself and steals ${pvpVpPerCorrupted(catalog)} VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals it). When both sides attack at the same time, both always deal their damage, also a player the other hit corrupts; only a side that attacks first stops the players it corrupts from striking back.`,
 		'',
