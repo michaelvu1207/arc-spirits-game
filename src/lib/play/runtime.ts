@@ -669,6 +669,7 @@ function applyRewardGain(
 				log.push(abyssSummonLogLine(catalog));
 			} else if (gain.action === 'cultivate') {
 				applyCultivate(state, seat, log, { catalog });
+				awakenQueuedSpirits(state, seat, log, catalog);
 			} else {
 				applyRest(state, seat, log, { catalog });
 			}
@@ -3411,6 +3412,7 @@ function reduceCommand(
 			// fires onRest (Fighter, Hero Mintyheart, Wolf Rider).
 			if (cultivateTokens > 0) {
 				applyCultivate(state, active.seatColor, log, { catalog });
+				awakenQueuedSpirits(state, active.seatColor, log, catalog);
 			}
 			if (restTokens > 0) {
 				applyRest(state, active.seatColor, log, { catalog });
@@ -3726,6 +3728,25 @@ function reduceCommand(
 		default:
 			return failure('unsupported_command', `${command.type} is not implemented yet.`);
 	}
+}
+
+/**
+ * Fairy Queen — "When you Cultivate, awaken all your spirits." The class effect names the slots
+ * (`queuedFreeAwakens`); here each of those spirits turns face-up at no cost and its awakening
+ * fires, as in the Awakening step. Called right after every Cultivate.
+ */
+function awakenQueuedSpirits(state: PublicGameState, seat: SeatColor, log: string[], catalog?: PlayCatalog): void {
+	const player = state.players[seat];
+	if (!player?.queuedFreeAwakens?.length) return;
+	const slots = player.queuedFreeAwakens;
+	player.queuedFreeAwakens = [];
+	for (const slot of slots) {
+		const woken = player.spirits.find((entry) => entry.slotIndex === slot && entry.isFaceDown);
+		if (!woken) continue;
+		woken.isFaceDown = false;
+		applyTrigger(state, seat, 'awakening', log, { catalog, command: { type: 'awakenSpirit', slotIndex: slot } });
+	}
+	recomputeAwakenEligibility(state, catalog);
 }
 
 /** Good (non-Evil) seats sharing `seat`'s non-Abyss destination — its PvP targets.
@@ -4086,7 +4107,9 @@ const navigationPowerHooks = {
 		applyRest(state, seat, [], { catalog });
 	},
 	cultivate(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
-		applyCultivate(state, seat, [], { catalog });
+		const log: string[] = [];
+		applyCultivate(state, seat, log, { catalog });
+		awakenQueuedSpirits(state, seat, log, catalog);
 	},
 	awaken(state: PublicGameState, seat: SeatColor, slot: number, catalog: PlayCatalog) {
 		const player = state.players[seat];

@@ -1901,5 +1901,34 @@
     "class_type": "special",
     "augment_token_path": null,
     "local": true
+  },
+  {
+    "id": "48644b95-eea7-40b8-bba8-b822b5044345",
+    "name": "Fairy Queen",
+    "position": 68,
+    "icon_emoji": "",
+    "color": "#8b5cf6",
+    "description": "Awakens all your spirits when you Cultivate, and un-corrupts each other player you encounter for 2 VP.",
+    "footer": "",
+    "tags": [],
+    "effect_schema": [
+      {
+        "count": 1,
+        "effects": [
+          {
+            "type": "benefit",
+            "description": "When you [Cultivate], awaken all your spirits. When you encounter another player, un-corrupt them and gain 2 VP."
+          }
+        ]
+      }
+    ],
+    "icon_png": null,
+    "name_translations": {},
+    "description_translations": {},
+    "footer_translations": {},
+    "is_special": true,
+    "class_type": "special",
+    "augment_token_path": null,
+    "local": true
   }
 ]

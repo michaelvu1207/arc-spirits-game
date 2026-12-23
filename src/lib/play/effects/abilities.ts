@@ -67,6 +67,7 @@ import * as prince from './classes/prince';
 import * as hunter from './classes/hunter';
 import * as rider from './classes/rider';
 import * as salamander from './classes/salamander';
+import * as fairyQueen from './classes/fairyQueen';
 import * as firetail from './classes/firetail';
 import * as chorus from './classes/chorus';
 // Moon rework (approved 2026-11-12).
@@ -128,6 +129,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Snow Hunter': hunter,
 	'Wolf Rider': rider,
 	'Fire Salamander': salamander,
+	'Fairy Queen': fairyQueen,
 	'Fire Fox': firetail,
 	'Sun Chorus': chorus,
 	'Night Witch': witch,

@@ -42,6 +42,8 @@ import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
 import { FAIRY_AWAKEN_KIND } from './effects/classes/fairy';
 import { TRADER_KIND } from './effects/classes/trader';
+import { fairyQueenEncounter } from './effects/classes/fairyQueen';
+import { applyStatusChange } from './effects/status';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
 import { advanceMonsterIfDefeated } from './combat';
 import { discardAurelionIfNotGood } from './effects/corruption';
@@ -310,6 +312,9 @@ export function tryAdvanceFromEncounter(state: PublicGameState, catalog?: PlayCa
 }
 
 export function enterLocation(state: PublicGameState, catalog?: PlayCatalog): void {
+	// The Encounter step is over (every attack of the round is resolved, or there was none):
+	// Fairy Queen un-corrupts the other players at her owner's location, 2 VP for each.
+	fairyQueenEncounter(state, (seat, oldStatus, newStatus) => applyStatusChange(state, seat, oldStatus, newStatus, catalog, []));
 	state.phase = 'location';
 	state.phaseDeadline = null; // re-stamped by the service for the new phase
 	state.phaseDeadlineExtensions = 0; // fresh grace budget for this phase
