@@ -1,6 +1,6 @@
 /**
  * Rest, the Forest Region's one action (2026-12-05: Train and Rest merged back into one Rest, and
- * the Mountain Region left the map). Rest restores Barrier by status (Pure 4, Tainted 4, Corrupt 3,
+ * the Mountain Region left the map). Rest restores Barrier by status (Pure 4, Tainted 3 since 2026-12-23, Corrupt 3,
  * Fallen 2), never above Max Barrier, then fires `onRest`: Fighter's Basic Attack Dice (and the
  * Spirit Augment at 5), Hero Mintyheart's restore at 10 Max Barrier, Wolf Rider's card.
  * Played through live game commands on the frozen catalog.
@@ -88,7 +88,7 @@ describe('Rest is the Forest Region action', () => {
 	});
 
 	test('Rest restores Barrier by status, never above Max Barrier', () => {
-		for (const [status, restored] of [[0, 4], [1, 4], [2, 3], [3, 2]] as const) {
+		for (const [status, restored] of [[0, 4], [1, 3], [2, 3], [3, 2]] as const) {
 			let state = at('Forest Region', { barrier: 2, statusLevel: status });
 			state = run(state, { type: 'resolveLocationInteraction', rowIndex: restRow() });
 			expect(state.players.Red!.barrier).toBe(2 + restored);
@@ -116,25 +116,25 @@ describe('Rest is the Forest Region action', () => {
 			classes: { Fighter: 5, 'Hero Mintyheart': 1, 'Wolf Rider': 1 },
 			barrier: 2,
 			maxBarrier: 10,
-			statusLevel: 1 // Tainted: restores 4 (Good, so Hero Mintyheart works)
+			statusLevel: 1 // Tainted: restores 3 since 2026-12-23 (Good, so Hero Mintyheart works)
 		});
 		state = run(state, { type: 'resolveLocationInteraction', rowIndex: restRow() });
 		const p = state.players.Red!;
-		expect(p.barrier).toBe(6);
+		expect(p.barrier).toBe(5);
 		expect(p.attackDice).toHaveLength(5);
 		expect((p.unplacedAugments ?? []).length).toBe(1);
 		expect(p.pendingDecisions.map((d) => d.kind).sort()).toEqual(['healerRestore', 'riderRest']);
 		expect(p.actionsUsedThisRound).toContain('row:0');
 		// Order: the Barrier first, then the class benefits in the class registry's order.
 		const log = p.lastAction?.log ?? [];
-		const restored = log.indexOf('Restored 4 barrier.');
+		const restored = log.indexOf('Restored 3 barrier.');
 		const fighter = log.findIndex((line) => line.startsWith('Fighter:'));
 		expect(restored).toBeGreaterThanOrEqual(0);
 		expect(fighter).toBeGreaterThan(restored);
 		// Hero Mintyheart's card restores 3 more.
 		const card = p.pendingDecisions.find((d) => d.kind === 'healerRestore')!;
 		state = run(state, { type: 'resolveDecision', decisionId: card.id, optionId: 'yes' } as GameCommand);
-		expect(state.players.Red!.barrier).toBe(9);
+		expect(state.players.Red!.barrier).toBe(8);
 		// The one gain action works once per round.
 		expect(
 			applyGameCommand(state, actor, { type: 'resolveLocationInteraction', rowIndex: restRow() }, catalog).ok

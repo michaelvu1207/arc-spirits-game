@@ -384,14 +384,15 @@ describe('information-safe ML action previews', () => {
 		for (const action of [low!, high!]) {
 			expect(action.hasHiddenOutcome).toBe(true);
 			expect(action.policyNext.phase).toBe('location');
-			// Engaging gives 2 VP (fixed and public); the 1 VP stolen from each corrupted Good player depends on the roll.
+			// Engaging gives 2 VP (fixed and public); the 2 VP a Fallen attacker steals from each corrupted Good player depend on the roll.
 			expect(action.policyNext.players.Red!.victoryPoints).toBe(2);
 			expect(action.policyNext.players.Blue!.barrier).toBe(2);
 			expect(action.policyNext.players.Blue!.statusLevel).toBe(0);
 			expect(action.policyNext.combats.some((combat) => combat.kind === 'pvp')).toBe(false);
 		}
 		expect(low!.next.players.Red!.victoryPoints).toBe(2);
-		expect(high!.next.players.Red!.victoryPoints).toBe(3);
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(high!.next.players.Red!.victoryPoints).toBe(4);
 	});
 
 	it('keeps public monster/reward facts and expected combat value in the action vector', () => {

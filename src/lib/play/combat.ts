@@ -1022,11 +1022,12 @@ export function fightMonster(
  * VP an Evil attacker earns from an attack on players (Michael, 2026-11-28: "if a player enters a
  * pvp battle, they gain 2 VP, plus 2 VP per players corrupted"; 2 December 2026: 1 VP stolen per player corrupted
  * instead; 5 December 2026: "remove points stolen, just gain 1 more instead"; 20 December 2026: stolen again): 2 for the
- * attack itself, plus 1 stolen from each opposing player corrupted in it (the caller takes it from that player).
- * Good players get nothing for an exchange.
+ * attack itself, plus the VP stolen from each opposing player corrupted in it (the caller takes it from that player):
+ * 1 for a Corrupt attacker, 2 for a Fallen attacker (23 December 2026, `pvpStealFor`). `statusLevel` is the
+ * attacker's status when the attack begins. Good players get nothing for an exchange.
  */
-export function pvpVpForAttack(corruptedOpponents: number): number {
-	return PVP_VP_ENGAGE + PVP_VP_PER_CORRUPTED * Math.max(0, corruptedOpponents);
+export function pvpVpForAttack(corruptedOpponents: number, statusLevel?: number): number {
+	return PVP_VP_ENGAGE + pvpStealFor(statusLevel) * Math.max(0, corruptedOpponents);
 }
 
 /** The Evil attacker's VP for the attack itself, whatever it does. */
@@ -1036,9 +1037,18 @@ export const PVP_VP_ENGAGE = 2;
  *  one from that player instead of gaining 1"; it was a plain gain from 5 to 20 December, stolen from 2 to
  *  5 December). With several Evil attackers each one steals it; the loss is not stopped at 0 VP. */
 export const PVP_VP_PER_CORRUPTED = 1;
-/** The VP an Evil attacker steals from each player corrupted (1). */
-export function pvpVpPerCorrupted(catalog: unknown): number {
-	return PVP_VP_PER_CORRUPTED;
+/** A FALLEN attacker steals this many VP from each player corrupted (Michael, 23 December 2026, after Test 82:
+ *  "lets keep the 2 vp stolen", then "2vp stolen should be for fallen, 1vp stolen for corrupt"). A Corrupt
+ *  attacker steals `PVP_VP_PER_CORRUPTED` (1), as before. */
+export const PVP_VP_PER_CORRUPTED_FALLEN = 2;
+/** The VP an attacker of status `statusLevel` (2 Corrupt, 3 Fallen) steals from each player it corrupts. The status
+ *  is the attacker's status when the attack begins (an attacker corrupted in its own attack keeps the earlier one). */
+export function pvpStealFor(statusLevel: number | undefined): number {
+	return (statusLevel ?? 0) >= 3 ? PVP_VP_PER_CORRUPTED_FALLEN : PVP_VP_PER_CORRUPTED;
+}
+/** The VP an Evil attacker of status `statusLevel` steals from each player corrupted (1 Corrupt, 2 Fallen). */
+export function pvpVpPerCorrupted(catalog: unknown, statusLevel?: number): number {
+	return pvpStealFor(statusLevel);
 }
 
 /** Kills needed to defeat a monster — every rung of the ladder, including the final one —

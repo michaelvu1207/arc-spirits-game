@@ -17,7 +17,8 @@ export const FAIRY_DICE_TIER: DiceTier = 'enchanted';
 export const CURSED_SPIRIT_DICE_TIER: DiceTier = 'basic';
 
 /** The Barrier a Rest restores at Pure, Tainted, Corrupt and Fallen (never above the Max Barrier). */
-export const REST_BARRIER_BY_STATUS: readonly [number, number, number, number] = [4, 4, 3, 2];
+// Tainted 3 since 23 December 2026 (Michael: "reduce tainted's rest barrier by 1"; it was 4, like Pure).
+export const REST_BARRIER_BY_STATUS: readonly [number, number, number, number] = [4, 3, 3, 2];
 /** The Barrier a Rest restores at status `statusLevel` (0 Pure, 1 Tainted, 2 Corrupt, 3 Fallen). */
 export function restBarrier(statusLevel: number): number {
 	return REST_BARRIER_BY_STATUS[Math.min(3, Math.max(0, statusLevel))];

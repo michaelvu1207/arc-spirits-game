@@ -3831,6 +3831,9 @@ function resolveEncounterLocationIfReady(
 	const defenders = evilSeats.length > 0 ? goodSeats : taronTarget ? [taronTarget] : [];
 	if (attackers.length === 0 || defenders.length === 0) return;
 
+	// The status of each Evil attacker when the attack begins: it sets the VP stolen for each player corrupted
+	// (Corrupt 1, Fallen 2), also when the attacker is corrupted in its own attack.
+	const attackStatus = new Map(evilSeats.map((s) => [s, state.players[s]?.statusLevel ?? 0] as const));
 	const combat = resolveEncounterCombat(state, catalog, attackers, defenders);
 	// Prince (Fire Assassin): discarded after a combat in which its owner attacked and a player of
 	// the other side was corrupted.
@@ -3854,7 +3857,7 @@ function resolveEncounterLocationIfReady(
 		if (isGuardian(p, NOX)) {
 			p.victoryPoints += NOX_ATTACK_VP + NOX_CORRUPT_VP * corruptedGood;
 			combat.log.push(`Nox (${s}): ${NOX_ATTACK_VP} VP for the attack and ${NOX_CORRUPT_VP * corruptedGood} VP for ${corruptedGood} player${corruptedGood === 1 ? '' : 's'} corrupted (in place of the usual VP for an attack).`);
-		} else p.victoryPoints += pvpVpForAttack(corruptedGood);
+		} else p.victoryPoints += pvpVpForAttack(corruptedGood, attackStatus.get(s));
 	}
 	// The VP for a corrupted player is STOLEN from that player (Michael, 20 December 2026: "the point gained by
 	// corrupting the player should be stealing one from that player instead of gaining 1"): each corrupted
@@ -3863,7 +3866,7 @@ function resolveEncounterLocationIfReady(
 		let stolenEach = 0;
 		for (const s of evilSeats) {
 			const p = state.players[s];
-			if (p) stolenEach += isGuardian(p, NOX) ? NOX_CORRUPT_VP : pvpVpPerCorrupted(catalog);
+			if (p) stolenEach += isGuardian(p, NOX) ? NOX_CORRUPT_VP : pvpVpPerCorrupted(catalog, attackStatus.get(s));
 		}
 		for (const side of combat.sides) {
 			if (side.side !== 'good' || !side.corrupted) continue;

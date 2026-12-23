@@ -33,7 +33,7 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { DiceTier } from '$lib/play/types';
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS } from '$lib/play/types';
-	import { DICE_TIER_FACES, PVP_VP_ENGAGE, pvpVpPerCorrupted } from '$lib/play/combat';
+	import { DICE_TIER_FACES, PVP_VP_ENGAGE, PVP_VP_PER_CORRUPTED, PVP_VP_PER_CORRUPTED_FALLEN } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
 	import { MONSTER_FIGHT_ICON, REST_ICON } from '$lib/play/regionRules';
@@ -412,7 +412,7 @@
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
 	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
 	// Corrupt and Fallen are Evil (isEvilAlignment).
-	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you steal ${pvpVpPerCorrupted(null)} VP from each one you corrupt`;
+	const pvpText = `for ${PVP_VP_ENGAGE} VP, and you steal ${PVP_VP_PER_CORRUPTED} VP from each one you corrupt (${PVP_VP_PER_CORRUPTED_FALLEN} VP if you are Fallen)`;
 	const STATUS_NOTE: Record<string, string> = $derived({
 		Pure: 'Uncorrupted and fully Good — your strongest standing.',
 		Tainted: 'Lightly corrupted. Still Good-aligned.',

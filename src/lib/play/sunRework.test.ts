@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyGameCommand, createLobbyState } from './runtime';
-import { fightMonster, pvpVpForAttack, takeDamage } from './combat';
+import { fightMonster, pvpStealFor, pvpVpForAttack, takeDamage } from './combat';
 import { applyTrigger } from './effects/apply';
 import { buildEffectContext } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
@@ -234,20 +234,30 @@ const oneCorrupted = (s: PublicGameState) => {
 
 // ── the Victory Points of a player attack ────────────────────────────────────
 
-describe('PvP Victory Points: 2 for the attack, 1 stolen from each player corrupted (20 December 2026)', () => {
+describe('PvP Victory Points: 2 for the attack, and from each player corrupted 1 stolen by a Corrupt attacker, 2 by a Fallen one (20 and 23 December 2026)', () => {
 	it('formula', () => {
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect([0, 1, 2].map((c) => pvpVpForAttack(c, 3))).toEqual([2, 4, 6]);
+		expect([2, 3].map((status) => pvpStealFor(status))).toEqual([1, 2]);
 	});
-	it('in a game: nobody corrupted 2 VP; one corrupted 3 VP and that player loses 1', () => {
+	it('in a game, Fallen attacker: nobody corrupted 2 VP; one corrupted 4 VP and that player loses 2', () => {
 		expect(vps(pvpExchange(() => {}))).toEqual([2, 0, 0]);
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([4, -2, 0]);
 	});
 	it('the rules text and the initiatePvp label say so', () => {
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
 		expect(buildRulesBrief(frozen)).toContain(
-			'An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals it).'
+			'An Evil attacker gets 2 VP for the attack itself and steals VP from each opposing player corrupted in it: 1 VP if the attacker is Corrupt, 2 VP if the attacker is Fallen (the attacker\'s status when the attack begins; that player loses it, also below 0 VP; with several Evil attackers each one steals its own amount).'
 		);
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen' });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
+		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 2 VP from each player corrupted)'
+		);
+		me.statusLevel = 2;
+		me.statusToken = 'Corrupt';
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
 			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each player corrupted)'
 		);

@@ -275,7 +275,7 @@ export function labelFor(
 				return `Taron: start a combat with ${others[0][0]}, the more corrupt player you are alone with (you gain ${TARON_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
 			const pay = isGuardian(state.players[seat], NOX)
 				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and steal ${NOX_CORRUPT_VP} VP from each player corrupted`
-				: `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each player corrupted`;
+				: `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog, state.players[seat]?.statusLevel)} VP from each player corrupted`;
 			// World Ender awake: 2 more VP stolen from each player corrupted.
 			const ender = worldEnderSteal(state.players[seat] as never) > 0 ? ` (${WORLD_ENDER_STEAL} more with your World Ender)` : '';
 			// The attack needs every player here who may attack (Michael, 2026-12-23: the rules the players

@@ -20,7 +20,7 @@ import {
 	restBarrier
 } from './rules';
 import { applyGameCommand, createLobbyState } from './runtime';
-import { fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resetCombatFlags, takeDamage } from './combat';
+import { fightMonster, pvpStealFor, pvpVpForAttack, pvpVpPerCorrupted, resetCombatFlags, takeDamage } from './combat';
 import { setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
 import { canApply } from './legality';
 import { computeAffordances } from './viewV2';
@@ -50,8 +50,8 @@ const classText = (name: string, count: number | string) =>
 	CLASSES.find((c) => c.name === name)!.effect_schema.find((t) => t.count === count)!.effects[0].description;
 
 describe('rules.ts', () => {
-	it('Rest restores 4 / 4 / 3 / 2 by status; a status outside the ladder counts as its end', () => {
-		expect([-1, 0, 1, 2, 3, 4].map(restBarrier)).toEqual([4, 4, 4, 3, 2, 2]);
+	it('Rest restores 4 / 3 / 3 / 2 by status; a status outside the ladder counts as its end', () => {
+		expect([-1, 0, 1, 2, 3, 4].map(restBarrier)).toEqual([4, 4, 3, 3, 2, 2]);
 	});
 
 	it('the initiative die has 12 sides and hits on 8 / 6 / 4 / 2 of them by status', () => {
@@ -350,14 +350,19 @@ const attackerCorrupted = (s: PublicGameState) => {
 	s.players.Red!.victoryPoints = 5;
 };
 
-describe('PvP pays the Evil attacker 2 VP for the attack and 1 VP stolen from each Good player corrupted', () => {
-	it('formula: 2 / 4 / 6 for 0 / 1 / 2 corrupted', () => {
+describe('PvP pays the Evil attacker 2 VP for the attack and the VP stolen from each Good player corrupted (1 if Corrupt, 2 if Fallen)', () => {
+	it('formula for 0 / 1 / 2 corrupted: 2 / 3 / 4 for a Corrupt attacker, 2 / 4 / 6 for a Fallen one', () => {
 		expect(pvpVpPerCorrupted(PVP_CATALOG)).toBe(1);
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect([2, 3].map((status) => pvpStealFor(status))).toEqual([1, 2]);
+		expect([2, 3].map((status) => pvpVpPerCorrupted(PVP_CATALOG, status))).toEqual([1, 2]);
+		expect([0, 1, 2].map((c) => pvpVpForAttack(c, 3))).toEqual([2, 4, 6]);
 	});
 
-	it('one Good player corrupted: 2 VP + 1 VP stolen from that player', () => {
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
+	it('one Good player corrupted by a Fallen attacker: 2 VP + 2 VP stolen from that player', () => {
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([4, -2, 0]);
 	});
 
 	it('nobody corrupted: 2 VP for the attack', () => {
@@ -388,8 +393,9 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 1 VP stolen from ea
 			oneCorrupted(s);
 			ender(s);
 		});
-		// 2 for the attack, 1 stolen, 2 more stolen through World Ender; Blue loses 3.
-		expect(vps(corrupting)).toEqual([5, -3, 0]);
+		// 2 for the attack, 2 stolen (Red is Fallen), 2 more stolen through World Ender; Blue loses 4.
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(vps(corrupting)).toEqual([6, -4, 0]);
 		expect(corrupting.combats.find((c) => c.kind === 'pvp')!.log).toContain('World Ender (Red): Blue was corrupted — 2 more VP stolen from Blue.');
 		expect(vps(pvpExchange(ender))).toEqual([2, 0, 0]);
 		// A face-down World Ender does nothing.
@@ -400,17 +406,18 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 1 VP stolen from ea
 					s.players.Red!.spirits = [spirit(1, { 'World Ender': 1 }, { faceDown: true })];
 				})
 			)
-		).toEqual([3, -1, 0]);
+		).toEqual([4, -2, 0]);
 	});
 	it('the brief and the labels say so', () => {
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals it).');
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and steals VP from each opposing player corrupted in it: 1 VP if the attacker is Corrupt, 2 VP if the attacker is Fallen (the attacker\'s status when the attack begins; that player loses it, also below 0 VP; with several Evil attackers each one steals its own amount).');
 		expect(brief).not.toContain('Each Good player in it gets');
 		expect(brief).toContain('each missing spirit costs 1 VP, even below 0 (VP can go negative).');
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'World Ender': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each player corrupted (2 more with your World Ender))'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 2 VP from each player corrupted (2 more with your World Ender))'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view, 'Red', frozen)).toBe('Do not attack this round (pass the encounter)');
 	});
@@ -553,7 +560,8 @@ describe('an Evil player may attack Good players at the Arcane Abyss', () => {
 	it('the attack resolves as a player fight, then the Abyss Location step follows', () => {
 		const state = pvpExchange(oneCorrupted, 'Arcane Abyss');
 		expect(state.combats.filter((c) => c.kind === 'pvp')).toHaveLength(1);
-		expect(vps(state)).toEqual([3, -1, 0]); // the same payout as in a region
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(vps(state)).toEqual([4, -2, 0]); // the same payout as in a region
 		expect(state.players.Blue!.statusLevel).toBe(1); // corrupted once
 		expect(state.phase).toBe('location');
 	});
@@ -569,6 +577,7 @@ describe('an Evil player may attack Good players at the Arcane Abyss', () => {
 	});
 
 	it('regions are unchanged', () => {
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([3, -1, 0]);
+		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([4, -2, 0]);
 	});
 });
