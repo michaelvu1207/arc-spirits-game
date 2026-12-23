@@ -89,12 +89,11 @@ export function publicDiff(before: SpectatorProjection, after: SpectatorProjecti
 			changes.push(`VP ${b.victoryPoints}→${a.victoryPoints}`);
 		if (a.statusLevel !== b.statusLevel) {
 			// Only Fairy Queen moves a status toward Pure: name her owner (the player at the same
-			// location with an awake Fairy Queen), who gains 2 VP for it.
+			// location with an awake Fairy Queen, who may be this player), who gains 2 VP for it.
 			const queen =
 				a.statusLevel < b.statusLevel
 					? after.activeSeats.find(
 							(s) =>
-								s !== seat &&
 								after.players[s]?.navigationDestination === a.navigationDestination &&
 								(after.players[s]?.spirits ?? []).some((sp) => !sp.isFaceDown && (sp.classes?.['Fairy Queen'] ?? 0) > 0)
 						)

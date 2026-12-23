@@ -1908,7 +1908,7 @@
     "position": 68,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Awakens all your spirits when you Cultivate, and un-corrupts each other player you encounter for 2 VP.",
+    "description": "Awakens all your spirits when you Cultivate, and un-corrupts every player at your location, yourself too, for 2 VP each.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1917,7 +1917,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you [Cultivate], awaken all your spirits. When you encounter another player, un-corrupt them and gain 2 VP."
+            "description": "When you [Cultivate], awaken all your spirits. In the [Location] phase, un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption."
           }
         ]
       }

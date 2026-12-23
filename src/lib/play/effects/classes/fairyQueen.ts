@@ -20,8 +20,13 @@ export const FAIRY_QUEEN_VP = 2;
 //    I awaken" text works as always). It is not a choice.
 //  - Encounter: `fairyQueenEncounter`, called when the Location step begins, that is after every
 //    attack of the round (he said yes to "after"), also in a round or at a location with no attack.
+// Later on 2026-12-23 he reworded the second part: "fairy queen should un-corrupt all players at their location,
+// gaining 2 vp for every uncorruption", then "including themselves". So the owner herself is un-corrupted too
+// and that pays 2 VP like any other, and no other player is needed. Card text since then: "In the [Location]
+// phase, un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption."
 // Readings, not his words (the Figma session showed them to him):
-//  - "encounter another player": each other player at the owner's location;
+//  - when: once a round, when the Location step begins (the words "In the [Location] phase" are the balance
+//    session's);
 //  - "un-corrupt": one status step toward Pure; the 2 VP are for each player who really moved, a
 //    Pure player gives nothing;
 //  - "all your spirits": also the ones with a written condition (the Queens, the Moon spirits).
@@ -42,9 +47,9 @@ export const ability: ClassAbility[] = [
 ];
 
 /**
- * "When you encounter another player, un-corrupt them and gain 2 VP." For each player with an awake
- * Fairy Queen: every other player at the same location who is not Pure moves one status step
- * toward Pure, and the owner gains 2 VP for each player who moved. Returns one line for each owner
+ * "Un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption." For each
+ * player with an awake Fairy Queen: every player at her location who is not Pure, the owner too, moves one status
+ * step toward Pure, and the owner gains 2 VP for each player who moved. Returns one line for each owner
  * who un-corrupted someone.
  */
 export function fairyQueenEncounter(
@@ -58,7 +63,7 @@ export function fairyQueenEncounter(
 		const moved: string[] = [];
 		for (const other of state.activeSeats) {
 			const p = state.players[other];
-			if (other === seat || !p || p.navigationDestination !== owner.navigationDestination) continue;
+			if (!p || p.navigationDestination !== owner.navigationDestination) continue; // the owner too
 			const old = p.statusLevel ?? 0;
 			if (old <= 0) continue;
 			p.statusLevel = old - 1;

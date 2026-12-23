@@ -1,7 +1,8 @@
 /**
  * Fairy Queen — a new Arcane spirit with no element, cost 9, one copy, awakened for 1 Fire, 1
- * Forest, 1 Water and 1 Mountain rune: "When you Cultivate, awaken all your spirits. When you
- * encounter another player, un-corrupt them and gain 2 VP." (Michael, 2026-12-23; see
+ * Forest, 1 Water and 1 Mountain rune: "When you Cultivate, awaken all your spirits. In the Location
+ * phase, un-corrupt all players at your location, including yourself, and gain 2 VP for every
+ * un-corruption." (Michael, 2026-12-23; see
  * fairyQueen.ts for his words and for the readings.)
  *
  *   npx vitest run src/lib/play/effects/classes/fairyQueen.test.ts
@@ -39,8 +40,9 @@ describe('Fairy Queen: the game data', () => {
 		);
 	});
 	it('the card text is his own words, and the rules text says how it is played', () => {
-		expect(brief).toContain('- Fairy Queen: (1) When you [Cultivate], awaken all your spirits. When you encounter another player, un-corrupt them and gain 2 VP.');
-		expect(brief).toContain('"Un-corrupt": that player moves one status step toward Pure (Fallen to Corrupt, Corrupt to Tainted, Tainted to Pure); nothing else of theirs changes. You gain 2 VP for each player who moved; a Pure player gives nothing. It works whatever your own status is.');
+		// (2026-12-23, later: "fairy queen should un-corrupt all players at their location, gaining 2 vp for every uncorruption", "including themselves".)
+		expect(brief).toContain('- Fairy Queen: (1) When you [Cultivate], awaken all your spirits. In the [Location] phase, un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption.');
+		expect(brief).toContain('for every player at your location, yourself too. "Un-corrupt": that player moves one status step toward Pure (Fallen to Corrupt, Corrupt to Tainted, Tainted to Pure); nothing else of theirs changes. You gain 2 VP for each player who moved, also for yourself; a Pure player gives nothing. It works whatever your own status is.');
 	});
 });
 
@@ -77,7 +79,7 @@ describe('Fairy Queen: when you Cultivate, awaken all your spirits', () => {
 	});
 });
 
-describe('Fairy Queen: when you encounter another player, un-corrupt them and gain 2 VP', () => {
+describe('Fairy Queen: un-corrupt all players at your location, including yourself, 2 VP for every un-corruption', () => {
 	const table = (red: PrivatePlayerState, others: Record<string, PrivatePlayerState>) => {
 		const state = makeState(red, others as never);
 		return { state, lines: fairyQueenEncounter(state) };
@@ -120,13 +122,26 @@ describe('Fairy Queen: when you encounter another player, un-corrupt them and ga
 		expect(alone.victoryPoints).toBe(0);
 	});
 
-	it('at any status of the owner; the owner herself is not un-corrupted', () => {
+	it('at any status of the owner; the owner herself is un-corrupted too, for 2 VP ("including themselves")', () => {
 		for (const statusLevel of [0, 1, 2, 3]) {
 			const red = owner({ statusLevel, statusToken: STATUS[statusLevel] });
 			const blue = at('Blue', 2);
-			table(red, { Blue: blue });
-			expect([red.statusLevel, blue.statusLevel, red.victoryPoints]).toEqual([statusLevel, 1, 2]);
+			const { lines } = table(red, { Blue: blue });
+			const moved = statusLevel > 0 ? 1 : 0;
+			expect([red.statusLevel, red.statusToken, blue.statusLevel, red.victoryPoints]).toEqual([statusLevel - moved, STATUS[statusLevel - moved], 1, 2 + 2 * moved]);
+			expect(lines).toHaveLength(1);
 		}
+	});
+
+	it('alone at her location: she un-corrupts herself, one step a round, 2 VP each time; nothing once she is Pure', () => {
+		const red = owner({ statusLevel: 2, statusToken: 'Corrupt', corruptionCount: 2 });
+		const state = makeState(red, { Blue: at('Blue', 3, { navigationDestination: 'Arcane Abyss' }) } as never);
+		expect(fairyQueenEncounter(state)).toEqual(['Fairy Queen (Red): un-corrupted Red (Corrupt to Tainted) — Red gains 2 VP.']);
+		fairyQueenEncounter(state);
+		expect([red.statusLevel, red.victoryPoints, red.corruptionCount]).toEqual([0, 4, 2]);
+		expect(fairyQueenEncounter(state)).toEqual([]);
+		expect(red.victoryPoints).toBe(4);
+		expect(state.players.Blue!.statusLevel).toBe(3); // another location
 	});
 
 	it('nothing for a face-down Fairy Queen or a player without her', () => {
