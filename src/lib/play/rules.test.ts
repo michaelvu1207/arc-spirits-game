@@ -50,8 +50,8 @@ const classText = (name: string, count: number | string) =>
 	CLASSES.find((c) => c.name === name)!.effect_schema.find((t) => t.count === count)!.effects[0].description;
 
 describe('rules.ts', () => {
-	it('Rest restores 4 / 4 / 3 / 2 by status; a status outside the ladder counts as its end', () => {
-		expect([-1, 0, 1, 2, 3, 4].map(restBarrier)).toEqual([4, 4, 4, 3, 2, 2]);
+	it('Rest restores 4 / 3 / 3 / 2 by status; a status outside the ladder counts as its end', () => {
+		expect([-1, 0, 1, 2, 3, 4].map(restBarrier)).toEqual([4, 4, 3, 3, 2, 2]);
 	});
 
 	it('the initiative die has 12 sides and hits on 8 / 6 / 4 / 2 of them by status', () => {

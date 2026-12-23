@@ -103,23 +103,24 @@ describe('no class gives initiative: Beast, Fighter, Monk and Paladin', () => {
 	});
 });
 
-describe('Rest restores 4 / 4 / 3 / 2 Barrier at Pure / Tainted / Corrupt / Fallen', () => {
+describe('Rest restores 4 / 3 / 3 / 2 Barrier at Pure / Tainted / Corrupt / Fallen', () => {
 	/** Barrier restored by one Rest at `statusLevel`, from 0 of Max Barrier 9. */
 	const restored = (statusLevel: number, maxBarrier = 9) => {
 		const p = makePlayer({ barrier: 0, maxBarrier, brokenBarrier: maxBarrier, statusLevel });
 		applyRest(makeState(p), 'Red', []);
 		return p.barrier;
 	};
-	it('restores 4, 4, 3, 2 by status', () => {
-		expect([0, 1, 2, 3].map((s) => restored(s))).toEqual([4, 4, 3, 2]);
-		expect(REST_BARRIER_BY_STATUS).toEqual([4, 4, 3, 2]);
-		expect([0, 1, 2, 3].map((s) => restBarrier(s))).toEqual([4, 4, 3, 2]);
+	// (2026-12-23: Tainted restores 3, it was 4. Michael: "reduce tainted's rest barrier by 1".)
+	it('restores 4, 3, 3, 2 by status', () => {
+		expect([0, 1, 2, 3].map((s) => restored(s))).toEqual([4, 3, 3, 2]);
+		expect(REST_BARRIER_BY_STATUS).toEqual([4, 3, 3, 2]);
+		expect([0, 1, 2, 3].map((s) => restBarrier(s))).toEqual([4, 3, 3, 2]);
 	});
 	it('never goes above Max Barrier', () => {
 		expect(restored(0, 3)).toBe(3);
 	});
 	it('the rules text names the numbers', () => {
-		expect(buildRulesBrief(frozen)).toContain('restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier)');
+		expect(buildRulesBrief(frozen)).toContain('restores Barrier by your status (Pure 4, Tainted 3, Corrupt 3, Fallen 2; never above your Max Barrier)');
 	});
 });
 
