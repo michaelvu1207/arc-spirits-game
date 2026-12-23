@@ -1,89 +1,31 @@
-import { nextId } from '../../rng';
-import type { PrivatePlayerState } from '../../types';
-import type { ClassAbility, ClassDecisions } from './types';
+import type { ClassAbility } from './types';
 
-// Monster Hunter (Hero Ironmane) — "If you are Good, when you Rest, you may discard 4 other spirits
-// to gain 1 Initiative Die permanently (once a game)." (Michael, 2026-12-23: "change ironmane's dice
-// discard to only need to discard 4 other spirits on a rest action".) From 2026-12-15 it was 5 or
-// more spirits discarded in one round, by any discard outside corruption, counted by the game.
-// Each Rest makes one card while the die is not yet gained: every set of four other spirits, and
-// "No". Readings, not his words:
-//  - "other" spirits are every spirit that is not a Hero Ironmane, awake or face-down;
-//  - the die is gained once for each awake Hero Ironmane (`ironmaneDiceGained`), as before, and it
-//    stays for the rest of the game, like Ash Paladin's.
-// The spirits are discarded by the runtime through the normal discard (their augments go with them,
-// their discard effects fire): the answer leaves their slots in `queuedSpiritDiscards`.
-// A Hero gives no class count while the player is Evil (apply.ts), so the card comes to Good
-// players only.
-// Until 2026-12-15: at the Arcane Abyss a monster draw could be used as a battle action
+/** Hero Ironmane's reduction of each hit in a combat in which the owner has 0 initiative. */
+export const IRONMANE_REDUCTION = 2;
+
+// Monster Hunter (Hero Ironmane) — "If you are Good, in Combat, if you have 0 initiative, reduce
+// incoming damage by 2." (Michael, 2026-12-23: "hero ironmane's ability should be that if you have
+// zero initiative this turn, reduce incoming damage by 2".) It replaces the Initiative Die: earlier
+// that day for 4 other spirits discarded on a Rest, from 2026-12-15 for 5 spirits discarded in one
+// round. Until 2026-12-15: at the Arcane Abyss a monster draw could be used as a battle action
 // (`DRAW_AS_BATTLE` in locationInteractions.ts; nothing sets that key any more).
-
-export const IRONMANE_REST_KIND = 'ironmaneRest';
-/** Other spirits one use costs. */
-export const IRONMANE_DISCARDS = 4;
-
-const isIronmane = (s: { classes?: Record<string, number> }) => (s.classes?.['Hero Ironmane'] ?? 0) > 0;
-
-/** Initiative Dice Hero Ironmane can still give: one for each awake copy, less the ones given. */
-function diceDue(player: PrivatePlayerState): number {
-	const awake = player.spirits.filter((s) => !s.isFaceDown && isIronmane(s)).length;
-	return awake - (player.ironmaneDiceGained ?? 0);
-}
-
-/** Every set of `size` items of `list`, in order. */
-function sets<T>(list: T[], size: number): T[][] {
-	if (size === 0) return [[]];
-	const out: T[][] = [];
-	for (let i = 0; i + size <= list.length; i += 1)
-		for (const rest of sets(list.slice(i + 1), size - 1)) out.push([list[i], ...rest]);
-	return out;
-}
-
+//  - The initiative is the one of this combat, like Elk Guardian's (its opposite: Elk Guardian needs
+//    at least 1): in a monster fight the player's own, in a fight between players the pooled
+//    initiative of the player's side (`player.initiative`).
+//  - Every hit of that combat is 2 less. A hit outside a combat carries no combat initiative and is
+//    not reduced.
+// Readings, not his words: "this turn" is the combat; against monsters and players alike.
+// A Hero gives no class count while the player is Evil (apply.ts), so it works for Good players only.
 export const ability: ClassAbility[] = [
 	{
-		on: 'onRest',
+		on: 'onTakeDamage',
 		run(ctx) {
-			if (diceDue(ctx.player) <= 0) return;
-			const others = ctx.player.spirits.filter((s) => !isIronmane(s)).sort((a, b) => a.slotIndex - b.slotIndex);
-			if (others.length < IRONMANE_DISCARDS) return;
-			const options = sets(others, IRONMANE_DISCARDS).map((four) => ({
-				id: `spirits:${four.map((s) => s.slotIndex).join(',')}`,
-				label: `Discard ${four.map((s) => `${s.name} (slot ${s.slotIndex})`).join(', ')} → 1 Initiative Die for the rest of the game`
-			}));
-			(ctx.player.pendingDecisions ??= []).push({
-				id: nextId(ctx.state.rng, 'dec'),
-				source: 'class',
-				kind: IRONMANE_REST_KIND,
-				sourceLabel: 'Hero Ironmane',
-				prompt: `Hero Ironmane: you Rested. You may discard ${IRONMANE_DISCARDS} other spirits to gain 1 Initiative Die permanently (once a game).`,
-				options: [...options, { id: 'no', label: 'No' }]
-			});
-			ctx.log.push(`Decision: Hero Ironmane — discard ${IRONMANE_DISCARDS} other spirits for 1 Initiative Die?`);
+			const inCombat =
+				ctx.combat?.vsMonster === true || ctx.combat?.opponentInitiative != null || (ctx.combat?.opponent ?? ctx.opponent) != null;
+			if (!inCombat) return;
+			if ((ctx.player.initiative ?? 0) !== 0) return;
+			ctx.player.damageReduction += IRONMANE_REDUCTION;
+			ctx.log.push(`Hero Ironmane: you have 0 initiative — take ${IRONMANE_REDUCTION} less damage.`);
 		}
 	}
 ];
-
-export const decisions: ClassDecisions = {
-	[IRONMANE_REST_KIND](ctx, optionId) {
-		if (!optionId.startsWith('spirits:')) return;
-		if (diceDue(ctx.player) <= 0) {
-			ctx.log.push('Hero Ironmane: there is no Initiative Die to gain any more.');
-			return;
-		}
-		const slots = optionId.slice(8).split(',').map(Number);
-		const all =
-			slots.length === IRONMANE_DISCARDS &&
-			new Set(slots).size === IRONMANE_DISCARDS &&
-			slots.every((slot) => ctx.player.spirits.some((s) => s.slotIndex === slot && !isIronmane(s)));
-		if (!all) {
-			ctx.log.push('Hero Ironmane: those spirits are no longer there.');
-			return;
-		}
-		ctx.player.queuedSpiritDiscards = [...(ctx.player.queuedSpiritDiscards ?? []), ...slots];
-		ctx.player.ironmaneDiceGained = (ctx.player.ironmaneDiceGained ?? 0) + 1;
-		ctx.player.extraInitiativeDice = (ctx.player.extraInitiativeDice ?? 0) + 1;
-		ctx.log.push(
-			`Hero Ironmane: discarded ${IRONMANE_DISCARDS} other spirits — gained 1 Initiative Die for the rest of the game (${1 + ctx.player.extraInitiativeDice} initiative dice now).`
-		);
-	}
-};

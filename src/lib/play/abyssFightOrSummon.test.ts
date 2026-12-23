@@ -164,8 +164,8 @@ describe('the working tables (lab/data)', () => {
 		// Powers are out of the game (2026-12-05): no Power (Abyssal Execution) uses a battle action.
 		expect(brief).not.toMatch(/Abyssal Execution|uses a Power/);
 		expect(brief).not.toContain('ONLY a monster reward');
-		// Hero Ironmane no longer gives a battle action (Michael, 2026-12-15; since 2026-12-23 an Initiative Die for 4 other spirits on a Rest).
-		expect(brief).toContain('If you are Good, when you [Rest], you may discard 4 other spirits to gain 1 Initiative Die permanently (once a game).');
+		// Hero Ironmane no longer gives a battle action (Michael, 2026-12-15; since 2026-12-23: 2 less incoming damage with 0 initiative).
+		expect(brief).toContain('If you are Good, in [Combat], if you have 0 initiative, reduce incoming damage by 2.');
 		expect(brief).not.toContain('in place of your monster draw');
 		expect(brief).not.toContain('initiate Monster Combat two times');
 	});

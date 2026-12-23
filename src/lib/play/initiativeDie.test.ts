@@ -119,9 +119,10 @@ describe('initiative: what the players read', () => {
 			for (const tier of c.effect_schema) {
 				const t = (tier.effects ?? []).map((e) => e.description).join(' ');
 				// Michael, 2026-11-29: "initiative boils down to who attacks first or do we attack at the same
-				// time. mechanics should be reworded to be as simple as possible". The only initiative number a
-				// card names is "at least 1 initiative".
-				expect(t, c.name).not.toMatch(/strikes? first|gains? the initiative|simultaneous|[02-9] (combat )?initiative(?! di)/i);
+				// time. mechanics should be reworded to be as simple as possible". The only initiative numbers a
+				// card names are "at least 1 initiative" and, since 2026-12-23, "0 initiative" (Hero Ironmane;
+				// Michael: "if you have zero initiative this turn, reduce incoming damage by 2").
+				expect(t, c.name).not.toMatch(/strikes? first|gains? the initiative|simultaneous|[2-9] (combat )?initiative(?! di)/i);
 				expect(t.trim(), c.name).not.toBe('');
 			}
 		}

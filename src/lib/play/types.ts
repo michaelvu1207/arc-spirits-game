@@ -1148,8 +1148,6 @@ export interface PrivatePlayerState {
 	 * every combat and each one that hits is 1 initiative.
 	 */
 	extraInitiativeDice?: number;
-	/** Initiative Dice already gained from Hero Ironmane (one for each awake copy, once). */
-	ironmaneDiceGained?: number;
 	/** Damage this player's attacks dealt in the combats of this round, to monsters and to players
 	 *  (Root Druid). Set to 0 when a round starts. */
 	damageDealtThisRound?: number;

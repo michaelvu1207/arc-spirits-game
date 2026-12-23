@@ -1,139 +1,116 @@
 /**
- * Hero Ironmane — "If you are Good, when you Rest, you may discard 4 other spirits to gain 1
- * Initiative Die permanently (once a game)." (Michael, 2026-12-23.) From 2026-12-15 it was 5 or more
- * spirits discarded in one round; until that day a monster draw at the Arcane Abyss could be used
- * as a battle action. Each Rest makes one card: every set of four other spirits, and "No". The four
- * spirits are left in `queuedSpiritDiscards` for the runtime, which discards them through the
- * normal discard.
+ * Hero Ironmane — "If you are Good, in Combat, if you have 0 initiative, reduce incoming damage by
+ * 2." (Michael, 2026-12-23.) Earlier that day: an Initiative Die for 4 other spirits discarded on a
+ * Rest; from 2026-12-15: for 5 spirits discarded in one round; until then a monster draw at the
+ * Arcane Abyss could be used as a battle action.
  */
 
 import { describe, it, expect } from 'vitest';
 import { applyTrigger } from '../apply';
-import { buildEffectContext } from '../context';
-import { DECISION_RESOLVERS } from '../decisions';
+import { fightMonster, resolveEncounterCombat, takeDamage } from '../../combat';
 import { DRAW_AS_BATTLE } from '../../locationInteractions';
-import { ability, IRONMANE_DISCARDS, IRONMANE_REST_KIND } from './ironmane';
+import { loadLocalDesignCatalog } from '../../agents/catalog';
+import { buildRulesBrief } from '../../agents/rulesBrief';
+import { ability, IRONMANE_REDUCTION } from './ironmane';
 import { makePlayer, makeState, spirit } from './testHelpers';
-import type { PrivatePlayerState } from '../../types';
+import type { MonsterState, PrivatePlayerState } from '../../types';
 
-/** Hero Ironmane in slot 1 and `others` plain spirits in the slots after it. */
-function ironmane(others: number, over: Partial<PrivatePlayerState> = {}): PrivatePlayerState {
-	const rest = Array.from({ length: others }, (_, i) => spirit(i + 2, { Beast: 1 }, { name: `Spirit ${i + 2}` }));
-	return makePlayer({ spirits: [spirit(1, { 'Hero Ironmane': 1 }), ...rest], ...over });
-}
+const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
+const monster = (hp: number, damage: number): MonsterState =>
+	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as unknown as MonsterState;
+const LINE = 'Hero Ironmane: you have 0 initiative — take 2 less damage.';
+const ironmane = (over: Partial<PrivatePlayerState> = {}, faceDown = false) =>
+	makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Hero Ironmane': 1 }, { faceDown })], monsterHand: [monster(99, 6)], ...over });
 
-const rest = (p: PrivatePlayerState) => {
-	const state = makeState(p);
-	applyTrigger(state, 'Red', 'onRest', []);
-	return state;
-};
-const cards = (p: PrivatePlayerState) => p.pendingDecisions.filter((d) => d.kind === IRONMANE_REST_KIND);
-const answer = (state: ReturnType<typeof makeState>, p: PrivatePlayerState, id: string) =>
-	DECISION_RESOLVERS[IRONMANE_REST_KIND](buildEffectContext({ state, seat: 'Red', player: p, trigger: 'onRest', log: [], traitCount: 1 }), id);
-
-describe('Hero Ironmane (on Rest: 4 other spirits for an Initiative Die)', () => {
-	it('on Rest with 4 other spirits: one card with that set and "No"; taking it gives 1 Initiative Die', () => {
-		expect(IRONMANE_DISCARDS).toBe(4);
-		expect(ability.map((x) => x.on)).toEqual(['onRest']);
-		const p = ironmane(4);
-		const state = rest(p);
-		expect(cards(p)).toHaveLength(1);
-		expect(cards(p)[0].options.map((o) => o.id)).toEqual(['spirits:2,3,4,5', 'no']);
-		answer(state, p, 'spirits:2,3,4,5');
-		expect(p.extraInitiativeDice).toBe(1);
-		expect(p.queuedSpiritDiscards).toEqual([2, 3, 4, 5]);
+describe('Hero Ironmane (0 initiative: each hit is 2 less)', () => {
+	it('the number and the event', () => {
+		expect(IRONMANE_REDUCTION).toBe(2);
+		expect(ability.map((x) => x.on)).toEqual(['onTakeDamage']);
 	});
 
-	it('Hero Ironmane is never one of the four: with 3 other spirits there is no card', () => {
-		const p = ironmane(3);
-		rest(p);
-		expect(cards(p)).toHaveLength(0);
+	it('a monster fight: with 0 initiative the hit of 6 is 4; with 1 initiative it stays 6', () => {
+		const seen = new Set<number>();
+		for (const seed of SEEDS) {
+			const p = ironmane();
+			const result = fightMonster(makeState(p, {}, seed), 'Red', undefined, 0)!;
+			seen.add(result.initiative);
+			expect(result.barrierLost).toBe(result.initiative === 0 ? 4 : 6);
+			expect(result.log.includes(LINE)).toBe(result.initiative === 0);
+		}
+		expect([...seen].sort()).toEqual([0, 1]);
 	});
 
-	it('with 6 other spirits the card has every set of four (15) and "No"; face-down spirits count', () => {
-		const p = ironmane(6);
-		p.spirits[2].isFaceDown = true;
-		rest(p);
-		const ids = cards(p)[0].options.map((o) => o.id);
-		expect(ids).toHaveLength(16);
-		expect(ids[0]).toBe('spirits:2,3,4,5');
-		expect(ids).toContain('spirits:4,5,6,7');
-		expect(ids.every((id) => id === 'no' || !id.slice(8).split(',').includes('1'))).toBe(true);
-	});
-
-	it('"No" changes nothing, and the card comes again on the next Rest', () => {
-		const p = ironmane(4);
-		const state = rest(p);
-		answer(state, p, 'no');
-		expect(p.extraInitiativeDice ?? 0).toBe(0);
-		expect(p.queuedSpiritDiscards ?? []).toEqual([]);
-		p.pendingDecisions = [];
-		rest(p);
-		expect(cards(p)).toHaveLength(1);
-	});
-
-	it('once a game: after the die is gained no later Rest makes a card', () => {
-		const p = ironmane(6);
-		const state = rest(p);
-		answer(state, p, 'spirits:2,3,4,5');
-		p.pendingDecisions = [];
-		rest(p);
-		expect(cards(p)).toHaveLength(0);
-		// A card answered twice gives no second die.
-		answer(state, p, 'spirits:2,3,6,7');
-		expect(p.extraInitiativeDice).toBe(1);
-	});
-
-	it('the die adds to Ash Paladin\'s', () => {
-		const p = ironmane(4, { extraInitiativeDice: 1 });
-		const state = rest(p);
-		answer(state, p, 'spirits:2,3,4,5');
-		expect(p.extraInitiativeDice).toBe(2);
+	it('a hit of 2 or less does nothing with 0 initiative', () => {
+		let zero = 0;
+		for (const seed of SEEDS.slice(0, 60)) {
+			const p = ironmane({ monsterHand: [monster(99, 2)] });
+			const result = fightMonster(makeState(p, {}, seed), 'Red', undefined, 0)!;
+			if (result.initiative !== 0) continue;
+			zero += 1;
+			expect(result.barrierLost).toBe(0);
+		}
+		expect(zero).toBeGreaterThan(5);
 	});
 
 	it('nothing while Corrupt or Fallen, or while the Hero is face-down or not on the board', () => {
-		for (const statusLevel of [2, 3]) {
-			const evil = ironmane(4, { statusLevel });
-			rest(evil);
-			expect(cards(evil)).toHaveLength(0);
+		const cases: PrivatePlayerState[] = [];
+		for (const seed of SEEDS.slice(0, 60)) {
+			for (const p of [ironmane({ statusLevel: 2, statusToken: 'Corrupt' }), ironmane({ statusLevel: 3, statusToken: 'Fallen' }), ironmane({}, true), ironmane({ spirits: [spirit(1, { Beast: 1 })] })]) {
+				const result = fightMonster(makeState(p, {}, seed), 'Red', undefined, 0)!;
+				// A monster card deals less to nobody here: the full 6 lands whatever the initiative.
+				expect(result.barrierLost).toBe(6);
+				cases.push(p);
+			}
 		}
-		const tainted = ironmane(4, { statusLevel: 1 });
-		rest(tainted);
-		expect(cards(tainted)).toHaveLength(1);
-		const faceDown = ironmane(4);
-		faceDown.spirits[0].isFaceDown = true;
-		rest(faceDown);
-		expect(cards(faceDown)).toHaveLength(0);
-		const none = makePlayer({ spirits: [2, 3, 4, 5, 6].map((n) => spirit(n, { Beast: 1 })) });
-		rest(none);
-		expect(cards(none)).toHaveLength(0);
+		expect(cases.length).toBe(240);
 	});
 
-	it('spirits that are gone, the Hero itself, or a wrong number of spirits give nothing', () => {
-		const p = ironmane(4);
-		const state = rest(p);
-		answer(state, p, 'spirits:2,3,4,7');
-		answer(state, p, 'spirits:1,2,3,4');
-		answer(state, p, 'spirits:2,3,4');
-		answer(state, p, 'spirits:2,2,3,4');
+	it('Tainted is Good: it works', () => {
+		let zero = 0;
+		for (const seed of SEEDS.slice(0, 60)) {
+			const p = ironmane({ statusLevel: 1, statusToken: 'Tainted' });
+			const result = fightMonster(makeState(p, {}, seed), 'Red', undefined, 0)!;
+			if (result.initiative === 0) zero += 1;
+			expect(result.barrierLost).toBe(result.initiative === 0 ? 4 : 6);
+		}
+		expect(zero).toBeGreaterThan(5);
+	});
+
+	it('between players: the attacked side with 0 initiative takes 2 less', () => {
+		const seen = new Set<number>();
+		for (const seed of SEEDS) {
+			const r = makePlayer({ statusLevel: 3, statusToken: 'Fallen', navigationDestination: 'Forest Region', barrier: 20, maxBarrier: 20, spirits: [spirit(1, { Beast: 5 })] });
+			const b = makePlayer({ playerColor: 'Blue', navigationDestination: 'Forest Region', barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Hero Ironmane': 1 })] });
+			const combat = resolveEncounterCombat(makeState(r, { Blue: b }, seed), undefined, ['Red'], ['Blue']);
+			const own = combat.sides.find((s) => s.seat === 'Blue')!.initiative;
+			seen.add(own);
+			expect(20 - b.barrier).toBe(own === 0 ? 3 : 5);
+		}
+		expect([...seen].sort()).toEqual([0, 1]);
+	});
+
+	it('a hit outside a combat is not reduced', () => {
+		const p = ironmane();
+		expect(takeDamage(p, 6, { state: makeState(p), seat: 'Red' }, []).barrierLost).toBe(6);
+	});
+
+	it('gives no Initiative Die and no Rest card any more', () => {
+		const p = makePlayer({ spirits: [spirit(1, { 'Hero Ironmane': 1 }), ...[2, 3, 4, 5, 6].map((n) => spirit(n, { Beast: 1 }))] });
+		applyTrigger(makeState(p), 'Red', 'onRest', []);
+		expect(p.pendingDecisions).toEqual([]);
 		expect(p.extraInitiativeDice ?? 0).toBe(0);
-		expect(p.queuedSpiritDiscards ?? []).toEqual([]);
-	});
-
-	it('two awake copies give one die each, on two Rests', () => {
-		const p = makePlayer({
-			spirits: [spirit(1, { 'Hero Ironmane': 1 }), spirit(2, { 'Hero Ironmane': 1 }), ...[3, 4, 5, 6].map((n) => spirit(n, { Beast: 1 }))]
-		});
-		const state = rest(p);
-		expect(cards(p)).toHaveLength(1);
-		answer(state, p, 'spirits:3,4,5,6');
-		expect(p.extraInitiativeDice).toBe(1);
-		expect(p.ironmaneDiceGained).toBe(1);
 	});
 
 	it('no longer turns a monster draw into a battle action', () => {
-		const p = ironmane(0);
+		const p = ironmane();
 		applyTrigger(makeState(p), 'Red', 'onNavigate', [], {});
 		expect(p.extraActions?.[DRAW_AS_BATTLE] ?? 0).toBe(0);
+	});
+
+	it('the game data and the rules text', () => {
+		const brief = buildRulesBrief(loadLocalDesignCatalog('data'));
+		expect(brief).toContain('- Hero Ironmane: (1) If you are Good, in [Combat], if you have 0 initiative, reduce incoming damage by 2.');
+		expect(brief).toContain('You roll your initiative dice (one, more with Ash Paladin awakened)');
+		expect(brief).not.toContain('from Hero Ironmane');
 	});
 });
