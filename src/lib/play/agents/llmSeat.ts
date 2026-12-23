@@ -11,6 +11,7 @@ import type {
 	ControllerAnswer,
 	DecideContext,
 	DecisionRequest,
+	GameReview,
 	OfferedAction,
 	SeatController,
 	StatementAnswer,
@@ -36,7 +37,13 @@ import {
 	type ChatProvider,
 	type ChatRequest
 } from './providers/types';
-import { parseStatement, STATEMENT_PLACEHOLDER, strategyMessage, type Strategy } from './strategy';
+import {
+	parseStatement,
+	STATEMENT_MAX_TOKENS,
+	STATEMENT_PLACEHOLDER,
+	strategyMessage,
+	type Strategy
+} from './strategy';
 
 export interface LlmSeatOptions {
 	provider: ChatProvider;
@@ -217,8 +224,8 @@ export class LlmSeatController implements SeatController {
 				...(notebookCall ? { notebook: mockNotebookUpdate(request.notebook!, request.gameId) } : {})
 			};
 		let notebook: string | null = null;
-		const result = await this.#send(
-			this.#chatRequest(
+		let review: GameReview | undefined;
+		const chatRequest = this.#chatRequest(
 				[
 					...systemMessages(ctx.rulesBrief, this.#strategyMessage),
 					{ role: 'user', content: request.prompt }
@@ -232,9 +239,13 @@ export class LlmSeatController implements SeatController {
 					...(this.memory === 'fresh' ? { stateless: true } : {})
 				},
 				ctx
-			),
+		);
+		const result = await this.#send(
+			// The statement is four short texts: it needs more output room than one decision.
+			{ ...chatRequest, maxTokens: Math.max(chatRequest.maxTokens, STATEMENT_MAX_TOKENS) },
 			(text) => {
 				const parsed = parseStatement(text);
+				review = parsed.review;
 				const book = notebookCall ? parseNotebook(text) : { notebook: null, error: null };
 				notebook = book.notebook;
 				const error = parsed.error ?? book.error;
@@ -247,7 +258,8 @@ export class LlmSeatController implements SeatController {
 			text: result.reason,
 			attempts: [result.attempt],
 			...(result.attempt.error ? { error: result.attempt.error } : {}),
-			...(notebook !== null ? { notebook } : {})
+			...(notebook !== null ? { notebook } : {}),
+			...(review ? { review } : {})
 		};
 	}
 

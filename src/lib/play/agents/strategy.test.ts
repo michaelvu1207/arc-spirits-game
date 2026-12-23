@@ -347,6 +347,36 @@ describe('end-of-game statement', () => {
 		expect(parseStatement('Plain words.').text).toBe('Plain words.');
 		expect(parseStatement('  ').error).toBe('the answer was empty');
 	});
+
+	it('asks for the reason, the story, what felt unfair and the wished mechanic (2026-12-23)', () => {
+		const text = statementPrompt('Red', {
+			finished: true,
+			winner: 'Red',
+			rounds: 20,
+			decisions: 400,
+			stopReason: 'finished',
+			seats: [
+				{ seat: 'Red', finalVp: 30 },
+				{ seat: 'Blue', finalVp: 12 }
+			]
+		});
+		for (const key of ['"reason"', '"story"', '"unfair"', '"wish"']) expect(text).toContain(key);
+		expect(text).toContain(
+			'Reply with ONE JSON object only: {"action": "statement", "reason": "...", "story": "...", "unfair": "...", "wish": "..."}'
+		);
+	});
+
+	it('reads the review beside the reason; an answer without one has no review', () => {
+		const full = parseStatement(
+			'{"action":"statement","reason":"R.","story":" S. ","unfair":"U.","wish":"W."}'
+		);
+		expect(full).toEqual({ text: 'R.', error: null, review: { story: 'S.', unfair: 'U.', wish: 'W.' } });
+		// One part is enough; the others stay empty.
+		expect(parseStatement('{"reason":"R.","wish":"W."}').review).toEqual({ story: '', unfair: '', wish: 'W.' });
+		expect(parseStatement('{"action":"statement","reason":"R."}').review).toBeUndefined();
+		expect(parseStatement('Plain words.').review).toBeUndefined();
+		expect(parseStatement('{"reason":"R.","story":5}').review).toBeUndefined();
+	});
 });
 
 /** Play a small run like run.ts: a catalog copy and one transcript per game, strategies rotated. */

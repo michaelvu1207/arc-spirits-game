@@ -6,14 +6,15 @@
  * prefix) and the per-decision user message does not change. `free` (empty text) adds nothing:
  * that seat's prompt is byte-identical to a seat without a strategy.
  *
- * After a game, each seat is asked once, in its own conversation, why it played as it did
- * (`statement` transcript record). Mock seats give a fixed placeholder without a call; a failed
+ * After a game, each seat is asked once, in its own conversation, why it played as it did, for
+ * the story of the game as it lived it, what felt unfair and which mechanic it wished it had
+ * (`statement` transcript record; Michael, 23 December 2026). Mock seats give a fixed placeholder without a call; a failed
  * call is recorded and never fails the game.
  */
 
 import { readFileSync } from 'node:fs';
 import type { SeatColor } from '../types';
-import type { AnswerAttempt, SeatController } from './contract';
+import type { AnswerAttempt, GameReview, SeatController } from './contract';
 import { firstJsonObject } from './prompt';
 import type { StatementRecord } from './transcript';
 
@@ -27,6 +28,8 @@ export interface Strategy {
 
 export const FREE_STRATEGY_ID = 'free';
 export const STATEMENT_PLACEHOLDER = '(mock seat: no statement)';
+/** Output room for the statement call: four short texts need more than one decision does. */
+export const STATEMENT_MAX_TOKENS = 1600;
 
 /** Read a strategy catalogue (`scripts/agent-harness/strategies.json`). */
 export function loadStrategies(path: string): Strategy[] {
@@ -114,17 +117,32 @@ export function statementPrompt(seat: SeatColor, outcome: GameOutcome): string {
 	return [
 		...resultLines(seat, outcome),
 		'',
-		'In 3-5 sentences, explain why you played as you did: the strategy you followed (or why you dropped it), your key choices, and what you would change next time.',
-		'Reply with ONE JSON object only: {"action": "statement", "reason": "<your 3-5 sentences>"}'
+		'Look back at this game as the player who played this seat. Answer four things:',
+		'1. "reason": in 3-5 sentences, explain why you played as you did: the strategy you followed (or why you dropped it), your key choices, and what you would change next time.',
+		'2. "story": in 4-8 sentences, tell the story of this game as you lived it: how your board grew, the turning points, what the other players did to you, and how it ended.',
+		'3. "unfair": say what felt unfair, too strong or too weak (a card, a monster, a location, a rule, another player\'s board), with the numbers you saw, and the change you would make. Write "Nothing" if nothing did.',
+		'4. "wish": name one mechanic, card or action you wish you had had that would have transformed your board and let you win. Say exactly what it does.',
+		'Reply with ONE JSON object only: {"action": "statement", "reason": "...", "story": "...", "unfair": "...", "wish": "..."}'
 	].join('\n');
 }
 
-/** The statement text: the JSON "reason" (or "statement"), else the plain answer. */
-export function parseStatement(text: string): { text: string; error: string | null } {
+/**
+ * The statement text: the JSON "reason" (or "statement"), else the plain answer. With it, the
+ * review (story, unfair, wish) when the JSON holds at least one of the three.
+ */
+export function parseStatement(text: string): { text: string; error: string | null; review?: GameReview } {
 	const json = firstJsonObject(text);
 	const fromJson = json && (json.reason ?? json.statement);
 	const value = (typeof fromJson === 'string' ? fromJson : text).trim().slice(0, 2000);
-	return value ? { text: value, error: null } : { text: '', error: 'the answer was empty' };
+	const part = (key: string) => {
+		const v = json?.[key];
+		return typeof v === 'string' ? v.trim().slice(0, 3000) : '';
+	};
+	const review: GameReview = { story: part('story'), unfair: part('unfair'), wish: part('wish') };
+	const hasReview = !!(review.story || review.unfair || review.wish);
+	return value
+		? { text: value, error: null, ...(hasReview ? { review } : {}) }
+		: { text: '', error: 'the answer was empty' };
 }
 
 /**
@@ -173,6 +191,7 @@ export async function collectStatements(opts: {
 					placeholder: !!answer.placeholder,
 					...(answer.error ? { error: answer.error } : {}),
 					...(answer.notebook !== undefined ? { notebook: answer.notebook } : {}),
+					...(answer.review ? { review: answer.review } : {}),
 					attempts: answer.attempts
 				};
 			} catch (err) {

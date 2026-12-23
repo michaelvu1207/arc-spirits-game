@@ -30,7 +30,7 @@ import { applyDeadlineAdvance, applyGameCommand, ensureStateShape } from '../run
 import { botActorFor } from '../server/botPolicy';
 import { hashGameState } from '../stateHash';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from '../types';
-import type { AnswerAttempt, DecisionKind } from './contract';
+import type { AnswerAttempt, DecisionKind, GameReview } from './contract';
 import { createAgentLobby } from './setup';
 
 export interface SeatSetup {
@@ -137,6 +137,8 @@ export interface StatementRecord {
 	error?: string;
 	/** A learning seat's complete new notebook (memory.ts), when the answer held one. */
 	notebook?: string;
+	/** The player's story of the game, its balance notes and the mechanic it wished for. */
+	review?: GameReview;
 	attempts: AnswerAttempt[];
 }
 

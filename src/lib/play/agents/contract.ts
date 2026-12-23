@@ -165,8 +165,20 @@ export interface StatementRequest {
 	notebook?: string;
 }
 
+/** A player's look back at a finished game, written by the seat that played it (strategy.ts). */
+export interface GameReview {
+	/** The game as the player lived it. */
+	story: string;
+	/** What felt unfair, too strong or too weak, and the change the player would make. */
+	unfair: string;
+	/** A mechanic the player wishes it had had to turn its board into a winning one. */
+	wish: string;
+}
+
 export interface StatementAnswer {
 	text: string;
+	/** The story, the balance notes and the wished mechanic (absent when the answer had none). */
+	review?: GameReview;
 	attempts: AnswerAttempt[];
 	/** True when no call was made (mock seats). */
 	placeholder?: boolean;
