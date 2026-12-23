@@ -1455,7 +1455,7 @@
     "position": 50,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains 1 initiative when a monster or an Evil player attacks you.",
+    "description": "Deals 3 more damage and takes 3 less damage in combat when both sides have the same initiative.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1464,7 +1464,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When a monster or an Evil player attacks you in [Combat], gain 1 initiative."
+            "description": "In [Combat], if you have the same initiative as the other side, deal 3 more damage and reduce incoming damage by 3."
           }
         ]
       }

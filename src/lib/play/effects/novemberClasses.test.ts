@@ -222,58 +222,6 @@ describe('Ocean Princess — "In the Awakening Phase, if you are not Evil and al
 	});
 });
 
-describe('Feral Beast — "When a monster or an Evil player attacks you, gain 1 initiative."', () => {
-	it('the Good Feral side gains 1 initiative against an Evil attacker and deals no extra damage', () => {
-		const { state } = pvp({ spirits: [spirit(1, { 'Feral Beast': 1 })] }, { spirits: [spirit(1, { 'Shadow Fighter': 1 })] });
-		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
-		const red = combat.sides.find((s) => s.seat === 'Red')!;
-		expect([1, 2]).toContain(red.initiative); // Feral's 1, and 1 more when the die hits
-		expect(red.damageDealt).toBe(0); // no dice and no bonus
-	});
-	it('a monster fight: 1 initiative more than the dice give, no extra damage', () => {
-		const { player } = fire({ 'Feral Beast': 1 }, 'inCombat');
-		expect(player.combatInitiativeBonus).toBe(1);
-		expect(player.alwaysAttackFirst).toBeFalsy();
-		expect(player.combatDamageBonus).toBe(0);
-		const fighter = makePlayer({ barrier: 10, maxBarrier: 10, spirits: [spirit(1, { 'Feral Beast': 1 })], monsterHand: [monster(2, 3)] });
-		const result = fightMonster(makeState(fighter, {}, 2), 'Red', undefined, 0)!;
-		expect(fighter.initiative).toBe(1); // seed 2: the Pure die misses (a 9)
-		expect(result.log).toContain('You and Test Monster have the same initiative (1 against 1) — you attack at the same time.');
-		expect(result.playerDamage).toBe(0);
-		expect(fighter.barrier).toBe(8); // the monster still hits
-	});
-	it('a face-down Feral: no initiative from it and no bonus against a monster', () => {
-		const fighter = makePlayer({
-			barrier: 10,
-			maxBarrier: 10,
-			spirits: [spirit(1, { 'Feral Beast': 1 }, { faceDown: true })],
-			monsterHand: [monster(2, 3)]
-		});
-		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
-		expect(fighter.combatInitiativeBonus ?? 0).toBe(0);
-		expect(result.playerDamage).toBe(0);
-		expect(fighter.barrier).toBe(8);
-	});
-	it('with Elk Guardian: Feral Beast gives the initiative, so a monster hit is 2 less', () => {
-		const fighter = makePlayer({
-			barrier: 10,
-			maxBarrier: 10,
-			spirits: [spirit(1, { 'Feral Beast': 1 }), spirit(2, { 'Elk Guardian': 1 })],
-			monsterHand: [monster(6, 30)]
-		});
-		const result = fightMonster(makeState(fighter), 'Red', undefined, 0)!;
-		expect(result.playerDamage).toBe(0);
-		expect(fighter.barrier).toBe(6); // 6 less 2
-	});
-	it('a Good opponent in PvP: nothing', () => {
-		const { state, red } = pvp({ spirits: [spirit(1, { 'Feral Beast': 1 })] }, { statusLevel: 0, statusToken: 'Pure' });
-		resetCombatFlags(red);
-		applyTrigger(state, 'Red', 'inCombat', [], { opponent: 'Blue' });
-		expect(red.combatInitiativeBonus ?? 0).toBe(0);
-		expect(red.combatDamageBonus).toBe(0);
-	});
-});
-
 describe('Traveling Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."', () => {
 	const catalog: PlayCatalog = {
 		guardians: [],

@@ -30,6 +30,7 @@ import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
 import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
 import { zarekDamage } from './effects/classes/adaptiveFighter';
+import { feralMonsterTieDamage } from './effects/classes/feral';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
 import { FIRE_QUEEN_PER_ARCANE, awakenedArcaneCount } from './effects/classes/golemOfWishes';
 import { HUNTER_MONSTER_DAMAGE } from './effects/classes/hunter';
@@ -588,7 +589,7 @@ export function resolveEncounterCombat(
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
-	// (Feral, Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
+	// (Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
 	// none have 1. The side with more attacks first.
 	const diceHit = new Map<SeatColor, number>();
 	const sideInitiative = (group: EncounterCombatant[], label: string): number => {
@@ -596,7 +597,7 @@ export function resolveEncounterCombat(
 		for (const { seat, player } of group) {
 			const own = rollInitiativeDice(state, player, catalog, log, `${seat} rolls`);
 			diceHit.set(seat, own);
-			// "Gain 1 initiative" (Feral) adds to what the dice gave.
+			// "Gain 1 initiative" (Moon Traitor) adds to what the dice gave.
 			const more = player.combatInitiativeBonus ?? 0;
 			if (more > 0) log.push(`${seat} gains ${more} initiative from an ability: ${own + more} in all.`);
 			hits += own + more;
@@ -858,7 +859,7 @@ export function fightMonster(
 	beforeNavigationPowerCombat(state, seat, false);
 	useSentinelDiscard(player, log, undefined, catalog);
 	let initiative: number;
-	/** "Gain 1 initiative" (Feral): added to what the dice give. */
+	/** "Gain 1 initiative" from an ability: added to what the dice give (no class gives it against a monster now). */
 	const moreInitiative = player.combatInitiativeBonus ?? 0;
 	initiative = rollInitiativeDice(state, player, catalog, log, 'You roll') + moreInitiative;
 	if (moreInitiative > 0) log.push(`You gain ${moreInitiative} initiative from an ability: ${initiative} in all.`);
@@ -871,8 +872,10 @@ export function fightMonster(
 	applyTrigger(state, seat, 'onInitiative', log, { catalog });
 	// Lock the combat value before damage (rolled before the monster's die, so the attack dice of a
 	// fight do not depend on it).
-	const rolledDamage = rollAttack(state, player, catalog);
+	const attackRoll = rollAttack(state, player, catalog);
 	const monsterInitiative = rollMonsterInitiative(state, monster.name, log);
+	// Feral Beast: 3 more damage when the player and the monster have the same initiative (known only now).
+	const rolledDamage = attackRoll + feralMonsterTieDamage(player, initiative, monsterInitiative, log);
 	/** At least as much initiative as the monster: the player's attack lands whatever the monster's hit does. */
 	const hasInitiative = initiative >= monsterInitiative;
 	/** More initiative than the monster: the player attacks before it. */

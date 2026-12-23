@@ -72,27 +72,6 @@ describe('rules.ts', () => {
 	});
 });
 
-describe('Feral Beast: "Attacked: if by a monster or an Evil player, gain 1 initiative."', () => {
-	const feralPlayer = () => makePlayer({ spirits: [spirit(1, { 'Feral Beast': 1 })] });
-
-	it('against a monster: 1 initiative, no extra damage', () => {
-		const player = feralPlayer();
-		resetCombatFlags(player);
-		applyTrigger(makeState(player), 'Red', 'inCombat', []);
-		expect(player.combatInitiativeBonus).toBe(1);
-		expect(player.combatDamageBonus).toBe(0);
-	});
-
-	it('when an Evil player attacks: 1 initiative, no extra damage', () => {
-		const player = feralPlayer();
-		const evil = makePlayer({ playerColor: 'Blue', statusLevel: 3, statusToken: 'Fallen' });
-		resetCombatFlags(player);
-		applyTrigger(makeState(player, { Blue: evil }), 'Red', 'inCombat', [], { opponent: 'Blue' });
-		expect(player.combatInitiativeBonus).toBe(1);
-		expect(player.combatDamageBonus).toBe(0);
-	});
-});
-
 // ── A summon on a full board replaces a spirit ───────────────────────────────
 
 function fullBoardWithAbyssDraw(catalog: PlayCatalog): PublicGameState {

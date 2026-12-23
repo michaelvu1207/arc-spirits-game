@@ -226,14 +226,4 @@ describe('monster initiative', () => {
 		expect([...seen].sort()).toEqual([0, 1, 2]);
 	});
 
-	it('Feral gains 1 initiative: 1 with a missed die (same time), 2 with a die that hits (attacks first)', () => {
-		const seen = new Set<number>();
-		for (const seed of SEEDS) {
-			const { result } = fight(seed, { 'Feral Beast': 1 }, {});
-			seen.add(result.initiative);
-			expect(result.attackedFirst).toBe(result.initiative > result.monsterInitiative);
-		}
-		expect([...seen].sort()).toEqual([1, 2]);
-	});
-
 });

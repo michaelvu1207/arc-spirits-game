@@ -29,8 +29,6 @@ export const PRINCE_DAMAGE = 5;
 export const PALADIN_INITIATIVE_DICE = 1;
 /** Sharpshooter: more damage in a round when its owner uses a Power (Michael, 2026-11-29). */
 export const IVERN_INITIATIVE_DAMAGE = 2;
-/** Feral: initiative gained when a monster or an Evil player attacks its owner. */
-export const FERAL_INITIATIVE = 1;
 /** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
 export const PALADIN_AWAKEN_ARCANE_DICE = 2;
 

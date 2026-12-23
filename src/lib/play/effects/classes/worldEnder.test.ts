@@ -123,14 +123,6 @@ describe('Captain discard clause', () => {
 	});
 });
 
-describe('Feral deals no extra damage', () => {
-	it('against a monster: 1 initiative, no extra damage', () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Feral Beast': 1 })] });
-		applyTrigger(makeState(p), 'Red', 'inCombat', []);
-		expect([p.combatDamageBonus, p.combatInitiativeBonus]).toEqual([0, 1]);
-	});
-});
-
 describe('Princess gives a rune, not a point', () => {
 	const phase = (extra: object = {}) => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Ocean Princess': 1 })], ...extra });
