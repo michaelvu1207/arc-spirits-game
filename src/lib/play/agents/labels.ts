@@ -15,6 +15,7 @@ import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
 import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
+import { WORLD_ENDER_STEAL, worldEnderSteal } from '../effects/classes/worldEnder';
 import { locationLabel } from '../locations';
 
 /** Anything with per-seat player records: the full state or a seat's projection. Labels are
@@ -275,6 +276,8 @@ export function labelFor(
 			const pay = isGuardian(state.players[seat], NOX)
 				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and steal ${NOX_CORRUPT_VP} VP from each player corrupted`
 				: `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each player corrupted`;
+			// World Ender awake: 2 more VP stolen from each player corrupted.
+			const ender = worldEnderSteal(state.players[seat] as never) > 0 ? ` (${WORLD_ENDER_STEAL} more with your World Ender)` : '';
 			// The attack needs every player here who may attack (Michael, 2026-12-23: the rules the players
 			// read must say so).
 			const partners = coAttackers(state, seat);
@@ -283,8 +286,8 @@ export function labelFor(
 				: '';
 			// While every player is Evil, a Fallen player attacks the Corrupt players at the location.
 			return others.length > 0 && others.every(([, p]) => (p?.statusLevel ?? 0) >= 2)
-				? `Attack the Corrupt players at your location (every player is Evil, so Fallen players may attack Corrupt players; PvP group attack${pay}${together})`
-				: `Attack the Good players at your location (PvP group attack${pay}${together})`;
+				? `Attack the Corrupt players at your location (every player is Evil, so Fallen players may attack Corrupt players; PvP group attack${pay}${ender}${together})`
+				: `Attack the Good players at your location (PvP group attack${pay}${ender}${together})`;
 		}
 		case 'passEncounter': {
 			const partners = coAttackers(state, seat);

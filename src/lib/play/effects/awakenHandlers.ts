@@ -129,7 +129,7 @@ export const AWAKEN_SPIRIT_IDS = {
  * the producer and consumer never drift.
  */
 export const AWAKEN_PROGRESS_KEYS = {
-	/** Overseer (Contessa id): visited the Arcane Abyss without fighting while Fallen. */
+	/** World Ender (Contessa id): visited the Arcane Abyss without fighting while Fallen. */
 	contessa: 'awaken:contessa',
 	/** Dark Loom: visited the Arcane Abyss without fighting while Fallen. */
 	argentLoom: 'awaken:argentLoom',
@@ -213,7 +213,6 @@ const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fal
 	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen' },
 	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen' },
 	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen' },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonCultist, key: AWAKEN_PROGRESS_KEYS.moonCultist, status: 'fallen' },
 	// Moon Traitor: "Go to the Arcane Abyss while Good. Do no location interactions." (Michael,
 	// 2026-12-22: only Good players awaken it. From 2026-12-15 it was any status: "navigate to
 	// Arcane Abyss and you don't have to be fallen".)
@@ -686,6 +685,47 @@ function discardAbyssSpirits(count: number): AwakenHandler {
 }
 
 /**
+ * Moon Cultist — "Discard another Moon spirit." (Michael, 2026-12-23: "Moon cultist should awaken
+ * by discarding another moon spirit". Until then: the Arcane Abyss visit while Fallen, like the
+ * other Moon spirits.) Candidates are the player's other spirits of the Moon element, awake or
+ * face-down. The owner picks which one; an absent or invalid selection takes the first. The spirit
+ * leaves through the normal discard: the handler puts its slot in `queuedSpiritDiscards`, and the
+ * runtime discards it right after the payment (its augments go with it, its discard effects fire,
+ * the card goes back to its bag). Readings, not his words: any status (the Fallen requirement went
+ * with the old condition); a face-down Moon spirit counts.
+ */
+function discardOtherMoonSpirit(): AwakenHandler {
+	const candidates = (ctx: AwakenHandlerContext) =>
+		ctx.player.spirits.filter((s) => (s.origins?.Moon ?? 0) > 0 && s.slotIndex !== ctx.spirit.slotIndex);
+	return {
+		check(ctx) {
+			return candidates(ctx).length >= 1 ? { ok: true } : { ok: false, reason: 'need_other_moon_spirit' };
+		},
+		discardChoice(ctx) {
+			const opts: AwakenDiscardOption[] = candidates(ctx).map((s) => ({
+				ref: { kind: 'spirit', slotIndex: s.slotIndex },
+				label: s.name
+			}));
+			return opts.length >= 1
+				? { count: 1, options: opts, ...(opts.length > 1 ? { requiresSelection: true as const } : {}) }
+				: null;
+		},
+		pay(ctx) {
+			const valid = candidates(ctx);
+			const sel = selectionFrom(ctx);
+			const picked =
+				sel && sel.length === 1 && sel[0].kind === 'spirit'
+					? valid.find((s) => s.slotIndex === (sel[0] as { slotIndex: number }).slotIndex)
+					: undefined;
+			const gone = picked ?? valid[0];
+			if (!gone) return;
+			ctx.player.queuedSpiritDiscards = [...(ctx.player.queuedSpiritDiscards ?? []), gone.slotIndex];
+			ctx.log.push(`Discarded ${gone.name} to awaken ${ctx.spirit.name}.`);
+		}
+	};
+}
+
+/**
  * The two numbers of a "Have N <Origin> Spirits, or discard M Arcane Abyss Spirits." text, or
  * null when the text does not have that shape.
  */
@@ -772,7 +812,8 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'abyss_while_fallen_required')),
 	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
 	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
-	[IDS.moonCultist]: fallenToAwaken(progressFlagHandler(KEYS.moonCultist, 'abyss_while_fallen_required')),
+	// Moon Cultist — "Discard another Moon spirit." (Michael, 2026-12-23; any status.)
+	[IDS.moonCultist]: discardOtherMoonSpirit(),
 	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),
 	// "Cultivate." (the three Fairies)
 	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),

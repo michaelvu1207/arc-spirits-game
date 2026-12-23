@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buildRulesBrief } from '../../agents/rulesBrief';
+import { loadLocalDesignCatalog } from '../../agents/catalog';
 import { makePlayer, makeState, spirit } from './testHelpers';
 import { fightMonster, resolveEncounterCombat, takeDamage } from '../../combat';
 import { applyTrigger } from '../apply';
@@ -223,12 +225,12 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 });
 
 describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no location interactions." (The Corruptor: any status; Moon Traitor since 2026-12-22: while Good)', () => {
+	// Moon Cultist left this set on 2026-12-23: it awakens by discarding another Moon spirit (below).
 	const SIX = [
 		[IDS.moonrend, KEYS.moonrend],
 		[IDS.argentLoom, KEYS.argentLoom],
 		[IDS.contessa, KEYS.contessa],
 		[IDS.nightWitch, KEYS.nightWitch],
-		[IDS.moonCultist, KEYS.moonCultist],
 		[IDS.veiledAcolyte, KEYS.veiledAcolyte]
 	] as const;
 
@@ -239,7 +241,7 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 			spirit: target
 		});
 	}
-	/** A player who holds all seven Moon spirits face-down and ends the Location step. */
+	/** A player who holds these Moon spirits and The Corruptor face-down and ends the Location step. */
 	function visit(patch: Partial<PrivatePlayerState>) {
 		const spirits = [...SIX.map(([id], i) => faceDown(id, i + 1)), faceDown(IDS.shadowtaker, 7)];
 		const player = makePlayer({ navigationDestination: 'Arcane Abyss', statusLevel: 3, spirits, ...patch });
@@ -247,27 +249,27 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		return { player, spirits };
 	}
 
-	it('Fallen at the Abyss without a fight: the five Fallen ones and The Corruptor; not Moon Traitor', () => {
+	it('Fallen at the Abyss without a fight: the four Fallen ones and The Corruptor; not Moon Traitor', () => {
 		const { player, spirits } = visit({});
-		for (const target of [...spirits.slice(0, 5), spirits[6]]) expect(awakenCheck(player, target)).toEqual({ ok: true });
-		expect(awakenCheck(player, spirits[5])).toEqual({ ok: false, reason: 'good_required' });
+		for (const target of [...spirits.slice(0, 4), spirits[5]]) expect(awakenCheck(player, target)).toEqual({ ok: true });
+		expect(awakenCheck(player, spirits[4])).toEqual({ ok: false, reason: 'good_required' });
 		expect(player.awakenProgress[KEYS.veiledAcolyte]).toBeUndefined();
 	});
 
 	it('Corrupt (not Fallen): only The Corruptor', () => {
 		const { player, spirits } = visit({ statusLevel: 2 });
 		expect(Object.keys(player.awakenProgress)).toEqual([KEYS.shadowtaker]);
-		expect(awakenCheck(player, spirits[6])).toEqual({ ok: true });
-		for (const target of spirits.slice(0, 6)) expect(awakenCheck(player, target).ok).toBe(false);
+		expect(awakenCheck(player, spirits[5])).toEqual({ ok: true });
+		for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
 	});
 
 	it('Good (Pure or Tainted): only The Corruptor and Moon Traitor', () => {
 		for (const statusLevel of [0, 1]) {
 			const { player, spirits } = visit({ statusLevel });
 			expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.shadowtaker, KEYS.veiledAcolyte].sort());
-			expect(awakenCheck(player, spirits[6])).toEqual({ ok: true });
 			expect(awakenCheck(player, spirits[5])).toEqual({ ok: true });
-			for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
+			expect(awakenCheck(player, spirits[4])).toEqual({ ok: true });
+			for (const target of spirits.slice(0, 4)) expect(awakenCheck(player, target).ok).toBe(false);
 		}
 	});
 
@@ -311,7 +313,7 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 	});
 
 	it('the owner must be Fallen at the moment of awakening (the flag alone is not enough)', () => {
-		for (const [id, key] of SIX.slice(0, 5)) {
+		for (const [id, key] of SIX.slice(0, 4)) {
 			const target = faceDown(id);
 			const player = makePlayer({ statusLevel: 3, spirits: [target] });
 			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_fallen_required' });
@@ -333,5 +335,72 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		};
 		AWAKEN_HANDLERS[IDS.nightWitch].pay(ctx);
 		expect(canAwaken(player, witch)).toBe(false);
+	});
+});
+
+describe('Moon Cultist awakens: "Discard another Moon spirit." (Michael, 2026-12-23)', () => {
+	const moon = (slot: number, name: string, down = false) => spirit(slot, {}, { name, faceDown: down, origins: { Moon: 1 } });
+	const cultist = () => spirit(1, {}, { id: IDS.moonCultist, name: 'Moon Cultist', faceDown: true, origins: { Moon: 1 } });
+	const ctxFor = (player: PrivatePlayerState, target: PlaySpirit, command?: unknown) => ({
+		...buildEffectContext({ state: makeState(player), seat: 'Red', player, trigger: 'awakening', log: [], traitCount: 0, command }),
+		spirit: target
+	});
+	const handler = AWAKEN_HANDLERS[IDS.moonCultist];
+
+	it('needs another Moon spirit, awake or face-down, at any status; the Abyss visit does nothing for it', () => {
+		for (const statusLevel of [0, 1, 2, 3]) {
+			const alone = makePlayer({ statusLevel, navigationDestination: 'Arcane Abyss', spirits: [cultist(), spirit(2, { Beast: 1 })] });
+			recordAbyssVisitAwakenProgress(alone);
+			expect(alone.awakenProgress ?? {}).toEqual({});
+			expect(handler.check(ctxFor(alone, alone.spirits[0]))).toEqual({ ok: false, reason: 'need_other_moon_spirit' });
+			const awake = makePlayer({ statusLevel, spirits: [cultist(), moon(2, 'Dark Loom')] });
+			expect(handler.check(ctxFor(awake, awake.spirits[0]))).toEqual({ ok: true });
+			const down = makePlayer({ statusLevel, spirits: [cultist(), moon(2, 'Night Witch', true)] });
+			expect(handler.check(ctxFor(down, down.spirits[0]))).toEqual({ ok: true });
+		}
+	});
+
+	it('one other Moon spirit: no choice to make; it is discarded', () => {
+		const p = makePlayer({ spirits: [cultist(), moon(2, 'Dark Loom'), spirit(3, { Beast: 1 })] });
+		const choice = handler.discardChoice!(ctxFor(p, p.spirits[0]))!;
+		expect([choice.count, choice.options.map((o) => o.label), choice.requiresSelection]).toEqual([1, ['Dark Loom'], undefined]);
+		handler.pay(ctxFor(p, p.spirits[0]));
+		expect(p.queuedSpiritDiscards).toEqual([2]);
+	});
+
+	it('two other Moon spirits: the owner chooses; without a valid choice the first is taken', () => {
+		const board = () => makePlayer({ spirits: [cultist(), moon(2, 'Dark Loom'), moon(4, 'Night Witch', true)] });
+		const p = board();
+		const choice = handler.discardChoice!(ctxFor(p, p.spirits[0]))!;
+		expect([choice.count, choice.options.map((o) => o.label), choice.requiresSelection]).toEqual([1, ['Dark Loom', 'Night Witch'], true]);
+		handler.pay(ctxFor(p, p.spirits[0], { type: 'awakenSpirit', slotIndex: 1, discardRefs: [{ kind: 'spirit', slotIndex: 4 }] }));
+		expect(p.queuedSpiritDiscards).toEqual([4]);
+		const auto = board();
+		handler.pay(ctxFor(auto, auto.spirits[0]));
+		expect(auto.queuedSpiritDiscards).toEqual([2]);
+		// A spirit that is not a Moon spirit, or the Cultist itself, is no valid choice.
+		for (const slotIndex of [1, 9]) {
+			const bad = board();
+			handler.pay(ctxFor(bad, bad.spirits[0], { type: 'awakenSpirit', slotIndex: 1, discardRefs: [{ kind: 'spirit', slotIndex }] }));
+			expect(bad.queuedSpiritDiscards).toEqual([2]);
+		}
+	});
+});
+
+describe('the game data of 23 December 2026: Moon Cultist, World Ender, Fire Salamander', () => {
+	const brief = buildRulesBrief(loadLocalDesignCatalog('data'));
+	const line = (name: string) => brief.split('\n').find((l) => l.startsWith(`- ${name}; `));
+	it('Moon Cultist: "Discard another Moon spirit." to awaken; its text is unchanged', () => {
+		expect(line('Moon Cultist')).toBe('- Moon Cultist; 7; Moon; Moon Cultist; "Discard another Moon spirit."');
+		expect(brief).toContain('- Moon Cultist: (1) When you become Corrupted, discard 2 fewer spirits.');
+	});
+	it('World Ender is the name of Overseer, with the new text and the same awakening', () => {
+		expect(line('World Ender')).toBe('- World Ender; 7; Moon; World Ender; "Go to the Arcane Abyss while Fallen. Do no location interactions."');
+		expect(brief).toContain('- World Ender: (1) When you corrupt another player, steal 2 more VP from them.');
+		expect(brief).not.toContain('Overseer');
+	});
+	it('Fire Salamander: the reroll only', () => {
+		expect(brief).toContain('- Fire Salamander: (1) In [Combat], you may reroll your initiative dice and your attack dice once.');
+		expect(brief).not.toContain('When you discard me, gain 2 Enchanted Attack Dice');
 	});
 });

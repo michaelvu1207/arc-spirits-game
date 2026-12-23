@@ -142,9 +142,9 @@ describe('neural value action scoring', () => {
 			spirits: [
 				{
 					id: 'world-ender-a',
-					name: 'Overseer',
+					name: 'World Ender',
 					cost: 9,
-					classes: { 'Overseer': 1 },
+					classes: { 'World Ender': 1 },
 					origins: {}
 				},
 				{
@@ -157,7 +157,7 @@ describe('neural value action scoring', () => {
 			]
 		};
 		state.players.Red!.handDraws = [
-			{ guid: 'draw-a', id: 'world-ender-a', name: 'Overseer', cost: 9 },
+			{ guid: 'draw-a', id: 'world-ender-a', name: 'World Ender', cost: 9 },
 			{ guid: 'draw-b', id: 'golden-ruler-b', name: 'Aurelion', cost: 9 }
 		];
 

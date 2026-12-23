@@ -148,7 +148,7 @@
    "Dark Loom": "abyss_void_astral",
    "Threefold Watcher": "abyss_void_astral",
    "The Corruptor": "abyss_void_astral",
-   "Overseer": "abyss_void_astral"
+   "World Ender": "abyss_void_astral"
   },
   "subfolders": {
    "Hero Captain": "standalone",
@@ -166,7 +166,7 @@
    "Dark Loom": "void",
    "Threefold Watcher": "void",
    "The Corruptor": "void",
-   "Overseer": "void"
+   "World Ender": "void"
   },
   "land_subfolder": {
    "Fire": "lantern",

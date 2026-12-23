@@ -1143,12 +1143,12 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 
 });
 
-describe('AWAKEN_HANDLERS alignment + cultivate (Overseer, Contessa id)', () => {
+describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () => {
 	const cultivateState = (actor: PrivatePlayerState) =>
 		({ rng: createRng(1), players: { Red: actor }, activeSeats: ['Red'] as SeatColor[] }) as unknown as PublicGameState;
 
-	it('Overseer: cultivating while Fallen sets no flag any more; the Abyss visit does', () => {
-		const contessa = spirit(1, IDS.contessa, 'Overseer');
+	it('World Ender: cultivating while Fallen sets no flag any more; the Abyss visit does', () => {
+		const contessa = spirit(1, IDS.contessa, 'World Ender');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa] });
 
 		applyCultivate(cultivateState(actor), 'Red', []);
@@ -1170,8 +1170,8 @@ describe('AWAKEN_HANDLERS alignment + cultivate (Overseer, Contessa id)', () => 
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
-	it('Overseer: the Abyss visit while not Fallen, or with a fight, does NOT set the flag', () => {
-		const contessa = spirit(1, IDS.contessa, 'Overseer');
+	it('World Ender: the Abyss visit while not Fallen, or with a fight, does NOT set the flag', () => {
+		const contessa = spirit(1, IDS.contessa, 'World Ender');
 		for (const statusLevel of [0, 2]) {
 			const actor = makePlayer({ playerColor: 'Red', statusLevel, spirits: [contessa], navigationDestination: 'Arcane Abyss' });
 			recordAbyssVisitAwakenProgress(actor);
@@ -1182,8 +1182,8 @@ describe('AWAKEN_HANDLERS alignment + cultivate (Overseer, Contessa id)', () => 
 		expect(fought.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
-	it('Overseer: the owner must be Fallen at the moment of awakening', () => {
-		const sp = spirit(1, IDS.contessa, 'Overseer');
+	it('World Ender: the owner must be Fallen at the moment of awakening', () => {
+		const sp = spirit(1, IDS.contessa, 'World Ender');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 2, spirits: [sp] });
 		actor.awakenProgress = { [AWAKEN_PROGRESS_KEYS.contessa]: true };
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(handlerCtx(actor, sp))).toEqual({ ok: false, reason: 'fallen_required' });
@@ -1755,6 +1755,7 @@ describe('Phase 6 coverage closure', () => {
 			'Jungle Girl',
 			'Fire Assassin',
 			'Moon Cultist',
+			'World Ender',
 			'Moon Traitor',
 			// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 			'Young Shepherd',

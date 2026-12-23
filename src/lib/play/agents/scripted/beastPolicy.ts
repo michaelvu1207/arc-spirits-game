@@ -1116,7 +1116,7 @@ function scoreAugmentPlacement(
 
 /** What a face-down spirit is worth awake (0 or less: leave it). */
 function awakenWorth(sp: SpiritLite): number {
-	const harmful = ['The Corruptor', 'Overseer'];
+	const harmful = ['The Corruptor', 'World Ender'];
 	if (Object.keys(sp.classes).some((k) => harmful.includes(k))) return -1;
 	return 2;
 }

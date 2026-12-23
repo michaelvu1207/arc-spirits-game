@@ -224,11 +224,11 @@
   },
   {
     "id": "acbc0f6d-1514-45aa-85a0-a5d635db6e51",
-    "name": "Overseer",
+    "name": "World Ender",
     "position": 31,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "When it awakens, each player turns 1 awakened spirit face-down.",
+    "description": "Steals 2 more VP from each player you corrupt.",
     "footer": "",
     "created_at": "2026-04-21T23:09:44.089251+00:00",
     "updated_at": "2026-10-16T04:45:16.311166+00:00",
@@ -241,7 +241,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, every player must turn one of their awakened spirits face-down (their choice)."
+            "description": "When you corrupt another player, steal 2 more VP from them."
           }
         ]
       }
@@ -1679,7 +1679,7 @@
     "position": 58,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Lets you reroll your initiative dice and your attack dice once in combat, and gives 2 Enchanted Attack Dice when you discard it.",
+    "description": "Lets you reroll your initiative dice and your attack dice once in combat.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1688,7 +1688,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], you may reroll your initiative dice and your attack dice once. When you discard me, gain 2 Enchanted Attack Dice."
+            "description": "In [Combat], you may reroll your initiative dice and your attack dice once."
           }
         ]
       }

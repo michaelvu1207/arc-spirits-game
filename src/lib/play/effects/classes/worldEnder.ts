@@ -1,63 +1,26 @@
-import { nextId } from '../../rng';
 import type { PrivatePlayerState } from '../../types';
-import type { ClassAbility, ClassDecisions } from './types';
+import { hasAwakenedClass } from '../actions';
+import type { ClassAbility } from './types';
 
-// Queen — "When I awaken, every player must turn one of their awakened spirits
-// face-down (their choice)." (Michael, 2026-11-18.) No VP. When the Queen spirit itself awakens,
-// every player (the owner too) gets a card that lists their awakened spirits; the Queen that just
-// awakened is not on her owner's card. A player with no awakened spirit to choose gets no card.
-// The card holds the Awakening Phase for that player; unanswered at a forced advance, it turns
-// the lowest-cost awakened spirit face-down (`expiryOptionId`). A spirit turned face-down keeps
-// its augment and can be awakened again later for its normal cost.
+/** VP World Ender steals from each player its owner corrupts, on top of the usual VP. */
+export const WORLD_ENDER_STEAL = 2;
 
-export const QUEEN_UNAWAKEN_KIND = 'queenUnawaken';
+// World Ender (the Moon spirit named Overseer until 2026-12-23) — "When you corrupt another player,
+// steal 2 more VP from them." (Michael, 2026-12-23: "rename overseer to World Ender, and change
+// their ability to such that when they corrupt another player, steal 2 more points from them".)
+// Until that day: when it awakened, every player turned one awakened spirit face-down.
+// Engine-handled where a combat between players is settled (runtime.ts
+// `resolveEncounterLocationIfReady`): for each player of the other side corrupted in that combat,
+// each owner who attacked in it takes 2 VP from that player. Nothing fires on a trigger here.
+// Readings, not his words:
+//  - "corrupt another player" is a combat between players in which the owner attacked and a player
+//    of the other side was corrupted (several attackers corrupt that player together);
+//  - the 2 VP are on top of the VP the attack gives anyway; the corrupted player loses them, also
+//    below 0 VP, like the usual stolen VP;
+//  - a corruption by a monster is not the owner's doing and gives nothing.
+export const ability: ClassAbility[] = [];
 
-/** The spirits a player may turn face-down for the Queen (`exceptSlot`: the Queen herself). */
-function unawakenChoices(player: PrivatePlayerState, exceptSlot?: number) {
-	return (player.spirits ?? []).filter((s) => !s.isFaceDown && s.slotIndex !== exceptSlot);
+/** VP `player` steals from each player it corrupts through World Ender (0 without an awake one). */
+export function worldEnderSteal(player: PrivatePlayerState): number {
+	return hasAwakenedClass(player, 'World Ender') ? WORLD_ENDER_STEAL : 0;
 }
-
-export const ability: ClassAbility[] = [
-	{
-		on: 'awakening',
-		run(ctx) {
-			const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
-			if (slot == null) return;
-			const queen = ctx.player.spirits.find((s) => s.slotIndex === slot);
-			if (!queen || (queen.classes?.['Overseer'] ?? 0) <= 0) return;
-			ctx.log.push(`Overseer: ${queen.name} awakened — every player must turn one awakened spirit face-down.`);
-			for (const seat of ctx.state.activeSeats) {
-				const target = ctx.state.players[seat];
-				if (!target) continue;
-				const choices = unawakenChoices(target, seat === ctx.seat ? slot : undefined);
-				if (choices.length === 0) continue;
-				// Unanswered: the lowest-cost awakened spirit (the highest slot among equals).
-				const fallback = [...choices].sort((a, b) => (a.cost ?? 0) - (b.cost ?? 0) || b.slotIndex - a.slotIndex)[0];
-				target.pendingDecisions = [...(target.pendingDecisions ?? [])];
-				target.pendingDecisions.push({
-					id: nextId(ctx.state.rng, 'dec'),
-					source: 'class',
-					kind: QUEEN_UNAWAKEN_KIND,
-					prompt: `Overseer (${queen.name} awakened): you must turn one of your awakened spirits face-down. It stops counting for its classes until you awaken it again.`,
-					options: choices.map((s) => ({ id: `slot:${s.slotIndex}`, label: `Turn ${s.name} (slot ${s.slotIndex}) face-down` })),
-					expiryOptionId: `slot:${fallback.slotIndex}`
-				});
-				// The card is work in the Awakening Phase even for a seat that had finished.
-				target.phaseReady = false;
-			}
-		}
-	}
-];
-
-export const decisions: ClassDecisions = {
-	[QUEEN_UNAWAKEN_KIND](ctx, optionId) {
-		const slot = Number(optionId.replace(/^slot:/, ''));
-		const spirit = ctx.player.spirits.find((s) => s.slotIndex === slot && !s.isFaceDown);
-		if (!spirit) {
-			ctx.log.push('Overseer: that spirit is not awake.');
-			return;
-		}
-		spirit.isFaceDown = true;
-		ctx.log.push(`Overseer: ${spirit.name} was turned face-down.`);
-	}
-};

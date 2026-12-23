@@ -692,7 +692,7 @@ describe('Awakening-Phase win-cons no longer auto-apply on the trigger', () => {
 		const red = makePlayer({
 			playerColor: 'Red',
 			statusLevel: 0,
-			spirits: [spirit(1, 'A', { 'Overseer': 1 }, {})]
+			spirits: [spirit(1, 'A', { 'World Ender': 1 }, {})]
 		});
 		applyTrigger(makeState(red), 'Red', 'awakeningPhase', []);
 		expect(red.victoryPoints).toBe(0);

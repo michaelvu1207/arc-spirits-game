@@ -17,7 +17,6 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	'Arc Mage': 'Arcane Alchemist',
 	Undercover: 'Relic Envoy',
 	'Adaptive Fighter': 'Battle Adept',
-	'World Ender': 'Void Sovereign',
 	'World Guardian': 'Relic Sentinel',
 	'Tree of Growth': 'Growth Warden',
 	Firekeeper: 'Emberguard',
@@ -157,7 +156,11 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	'Moon Mercenary': 'Shadow Fighter',
 
 	// 23 December 2026 (Michael: "rename rune smith to blacksmith").
-	'Rune Smith': 'Blacksmith'
+	'Rune Smith': 'Blacksmith',
+
+	// 23 December 2026 (Michael: "rename overseer to World Ender"). The same class row was named
+	// World Ender before October 2026, so that old name has no entry any more: it is today's name.
+	Overseer: 'World Ender'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that

@@ -38,6 +38,7 @@ import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
+import { worldEnderSteal } from './effects/classes/worldEnder';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
@@ -3031,6 +3032,16 @@ function reduceCommand(
 			if (payment.discarded.length > 0) {
 				log.push(`Discarded ${payment.discarded.join(', ')} to awaken ${spirit.name}.`);
 			}
+			// A spirit an awakening is paid with (Moon Cultist: another Moon spirit) leaves through the
+			// normal discard: its augments go with it, its discard effects fire, the card goes to its bag.
+			if (active.player.queuedSpiritDiscards?.length) {
+				const slots = active.player.queuedSpiritDiscards;
+				active.player.queuedSpiritDiscards = [];
+				for (const slot of slots) {
+					const gone = active.player.spirits.find((entry) => entry.slotIndex === slot);
+					if (gone) log.push(...discardBoardSpirit(state, active.seatColor, gone, catalog));
+				}
+			}
 
 			spirit.isFaceDown = false;
 			// onAwaken class effects resolve now that the spirit's classes are active.
@@ -3839,6 +3850,21 @@ function resolveEncounterLocationIfReady(
 			if (!victim) continue;
 			victim.victoryPoints -= stolenEach;
 			combat.log.push(`${side.seat} was corrupted: ${stolenEach} VP stolen by the attacking side.`);
+		}
+	}
+	// World Ender: "When you corrupt another player, steal 2 more VP from them." Each owner who attacked
+	// in this combat takes 2 VP from each player of the other side corrupted in it (not stopped at 0 VP).
+	for (const side of combat.sides) {
+		const owner = state.players[side.seat];
+		const more = owner && side.rolled ? worldEnderSteal(owner) : 0;
+		if (!owner || more <= 0) continue;
+		for (const other of combat.sides) {
+			if (other.side === side.side || !other.corrupted) continue;
+			const victim = state.players[other.seat];
+			if (!victim) continue;
+			victim.victoryPoints -= more;
+			owner.victoryPoints += more;
+			combat.log.push(`World Ender (${side.seat}): ${other.seat} was corrupted — ${more} more VP stolen from ${other.seat}.`);
 		}
 	}
 	for (const side of combat.sides) {

@@ -116,7 +116,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Solar Guardian': ancientMagus,
 	'Mountain Goat': infiltrator,
 	'Aurelion': goldenRuler,
-	'Overseer': worldEnder,
+	'World Ender': worldEnder,
 	'Eagle Keeper': falconer,
 	'Ocean Princess': princess,
 	'Feral Beast': feral,

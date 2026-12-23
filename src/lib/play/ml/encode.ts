@@ -85,7 +85,7 @@ const FULL_CLASS_FEATURES = [
 	'Mountain Monk',
 	'The Corruptor',
 	'Relic Envoy',
-	'Overseer',
+	'World Ender',
 	'Relic Sentinel'
 ] as const;
 const FULL_ORIGIN_FEATURES = [
@@ -248,7 +248,7 @@ function spiritRouteFeatures(classes: Record<string, number> | undefined): numbe
 		clamp01(sumClasses(classes, ['Fighter', 'Hero Zarek']) / 5),
 		clamp01(sumClasses(classes, ['Tide Huntress', ...FAIRY_CLASS_NAMES, 'Shadow Fighter']) / 3),
 		classFeature(classes, 'Cultivator', 5),
-		clamp01(sumClasses(classes, ['Overseer', 'Aurelion', 'Relic Sentinel', 'Hero Mintyheart']) / 3),
+		clamp01(sumClasses(classes, ['World Ender', 'Aurelion', 'Relic Sentinel', 'Hero Mintyheart']) / 3),
 		clamp01(sumClasses(classes, ['Cursed Spirit', 'The Corruptor', 'Ash Paladin']) / 3),
 		clamp01(sumClasses(classes, ['Mystic', 'Hero Ivern', 'Hero Ironmane']) / 3),
 		clamp01(sumClasses(classes, ['Florality, the Forest Queen', 'Root Druid', 'Mountain Monk', 'Aureate Mage']) / 3)
@@ -379,7 +379,7 @@ export function encodeObs(state: PublicGameState, seat: SeatColor, catalog: Play
 	// the non-corrupt economy/class-win lines. Append-only.
 	const cc = me ? awakenedClassCounts(me) : {};
 	f.push(clamp01((cc['Cultivator'] ?? 0) / 5)); // 2/3/4/5 = maxBarrier breakpoints
-	f.push(clamp01((cc['Overseer'] ?? 0) / 3)); // +1 VP / round
+	f.push(clamp01((cc['World Ender'] ?? 0) / 3)); // +1 VP / round
 	f.push(clamp01((cc['Aurelion'] ?? 0) / 3)); // +1 VP / round
 	f.push(clamp01((cc['Relic Sentinel'] ?? 0) / 3)); // +6 VP capstone
 	f.push(clamp01((cc['Hero Mintyheart'] ?? 0) / 3)); // +1 VP on rest

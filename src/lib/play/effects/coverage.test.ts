@@ -179,6 +179,7 @@ const ENGINE_HANDLED_CLASSES = new Set<string>([
 	'Jungle Girl', // actions.gainAttackDice — +1 Exalted die per gain
 	'Fire Assassin', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
 	'Moon Cultist', // types.setCorruptionDiscardObligation — 2 fewer sacrifices
+	'World Ender', // runtime.resolveEncounterLocationIfReady — 2 more VP stolen from each player corrupted
 	'Moon Traitor', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost
 	// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 	'Young Shepherd',

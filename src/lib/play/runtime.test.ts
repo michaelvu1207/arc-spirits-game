@@ -1873,13 +1873,13 @@ describe('Cursed Spirit cleanup claim flow', () => {
 
 	test('Queen gives no VP and no Benefits claim', () => {
 		const state = started();
-		state.players.Red!.spirits = [classSpirit('Overseer')];
+		state.players.Red!.spirits = [classSpirit('World Ender')];
 		enterBenefits(state, CATALOG);
 		// Queen is "When I awaken, every player must turn one of their awakened
 		// spirits face-down": nothing in the Awakening Phase.
 		expect(state.players.Red!.victoryPoints).toBe(0);
 		const grants = state.players.Red!.pendingAwakenReward?.grants ?? [];
-		expect(grants.some((g) => g.source === 'Overseer')).toBe(false);
+		expect(grants.some((g) => g.source === 'World Ender')).toBe(false);
 	});
 
 	test('Cursed Spirit Corrupt choice grants the picked basic runes', () => {
@@ -2015,13 +2015,12 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(busy.players.Red!.awakenProgress['awaken:travelingTrader']).toBeUndefined();
 	});
 
-	test('five other Moon spirits awaken: "Go to the Arcane Abyss while Fallen. Do no location interactions."; Moon Traitor: while Good (2026-12-22)', () => {
+	test('four other Moon spirits awaken: "Go to the Arcane Abyss while Fallen. Do no location interactions."; Moon Traitor: while Good (2026-12-22); Moon Cultist is not one of them (2026-12-23)', () => {
 		const MOON: Record<string, string> = {
 			'awaken:moonrend': 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 			'awaken:argentLoom': 'e75cb10c-fee4-488b-a213-e663c0fecae7',
 			'awaken:contessa': 'e4822f18-98f0-44fd-8711-756f946f6cd5',
 			'awaken:nightWitch': 'f5b691f1-f0e7-411c-adda-8c724d7c1a36',
-			'awaken:moonCultist': '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2',
 			'awaken:veiledAcolyte': '1dbf151e-6c27-470c-b3fe-e32a6f735b93'
 		};
 		const endAt = (destination: NavigationDestination, statusLevel: number, actions: string[]) => {
@@ -2037,9 +2036,9 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 			if (!res.ok) throw new Error(res.error.message);
 			return Object.keys(res.state.players.Red!.awakenProgress).sort();
 		};
-		// Fallen, at the Abyss, no fight: the five Fallen ones; Moon Traitor needs a Good owner.
+		// Fallen, at the Abyss, no fight: the four Fallen ones; Moon Traitor needs a Good owner.
 		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).filter((k) => k !== 'awaken:veiledAcolyte').sort());
-		// Corrupt is not enough for any of the six (it is for The Corruptor).
+		// Corrupt is not enough for any of the five (it is for The Corruptor).
 		expect(endAt('Arcane Abyss', 2, [])).toEqual([]);
 		// Good (Pure or Tainted): Moon Traitor only.
 		expect(endAt('Arcane Abyss', 1, [])).toEqual(['awaken:veiledAcolyte']);

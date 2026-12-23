@@ -32,7 +32,7 @@ import { buildEffectContext } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { agentLegalCommands } from './agents/actionSurface';
-import { loadFrozenCatalog } from './agents/catalog';
+import { loadFrozenCatalog, loadLocalDesignCatalog } from './agents/catalog';
 import { labelFor, publicLabelFor } from './agents/labels';
 import { buildRulesBrief } from './agents/rulesBrief';
 import { renderSeatView, seatProjection } from './agents/view';
@@ -142,6 +142,48 @@ describe('a summon on a full board replaces a spirit of the player\'s choice', (
 		const perId = new Map<string, number>();
 		for (const s of gone) perId.set(s.id, (perId.get(s.id) ?? 0) + 1);
 		gone.forEach((s, i) => expect(abyssBagCount(result.state, s.id)).toBe(bagBefore[i] + perId.get(s.id)!));
+	});
+
+	it('Moon Cultist awakens by discarding another Moon spirit, which leaves through the normal discard (Michael, 2026-12-23)', () => {
+		const now = loadLocalDesignCatalog('data'); // today's game data
+		const setup = () => {
+			const state = fullBoardWithAbyssDraw(now);
+			const red = state.players.Red!;
+			// By id: Moon Cultist, Dark Loom, Night Witch.
+			const card = (id: string) => now.spirits.find((s) => s.id === id)!;
+			const put = (slot: number, id: string, isFaceDown: boolean) => {
+				const c = card(id);
+				red.spirits[slot - 1] = { slotIndex: slot, id: c.id, name: c.name, cost: c.cost, classes: c.classes, origins: c.origins, isFaceDown };
+			};
+			put(1, '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2', true);
+			put(3, 'e75cb10c-fee4-488b-a213-e663c0fecae7', false);
+			put(4, 'f5b691f1-f0e7-411c-adda-8c724d7c1a36', true);
+			red.statusLevel = 0; // any status: a Pure player may awaken it
+			red.pendingDraw = null;
+			red.handDraws = [];
+			red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: red.spirits[3].id, spiritSlotIndex: 4, className: 'Beast', classId: 'c-beast' } as never];
+			state.phase = 'awakening';
+			return state;
+		};
+		const state = setup();
+		const witch = state.players.Red!.spirits[3];
+		const loom = state.players.Red!.spirits[2];
+		expect([witch.origins, loom.origins]).toEqual([{ Moon: 1 }, { Moon: 1 }]);
+		const bagBefore = abyssBagCount(state, witch.id);
+		const result = applyGameCommand(state, botActorFor(state, 'Red'), { type: 'awakenSpirit', slotIndex: 1, discardRefs: [{ kind: 'spirit', slotIndex: 4 }] }, now);
+		if (!result.ok) throw new Error(result.error.message);
+		const after = result.state.players.Red!;
+		expect(after.spirits.find((s) => s.slotIndex === 1)).toMatchObject({ id: '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2', isFaceDown: false });
+		expect(after.spirits.some((s) => s.slotIndex === 4)).toBe(false); // the chosen Night Witch is gone
+		expect(after.spirits.find((s) => s.slotIndex === 3)?.id).toBe(loom.id); // the other Moon spirit stays
+		expect(after.spiritAugmentAttachments).toEqual([]); // its augment left with it
+		expect(after.queuedSpiritDiscards ?? []).toEqual([]);
+		expect(abyssBagCount(result.state, witch.id)).toBe(bagBefore + 1); // back in the Arcane Abyss bag
+		// Without another Moon spirit the awakening is not possible.
+		const alone = setup();
+		alone.players.Red!.spirits = alone.players.Red!.spirits.filter((s) => s.slotIndex === 1 || !(s.origins?.Moon ?? 0));
+		expect(alone.players.Red!.spirits.length).toBeGreaterThan(1); // other spirits, none of them Moon
+		expect(applyGameCommand(alone, botActorFor(alone, 'Red'), { type: 'awakenSpirit', slotIndex: 1 }, now).ok).toBe(false);
 	});
 
 	it('not allowed while a slot is open, nor for an empty slot', () => {
@@ -338,15 +380,37 @@ describe('PvP pays the Evil attacker 2 VP for the attack and 1 VP stolen from ea
 		expect(vps(pvpExchange(at0))).toEqual([-2, 0, 0]);
 	});
 
+	it('World Ender: 2 more VP stolen from each player corrupted, and nothing when nobody is corrupted (Michael, 2026-12-23)', () => {
+		const ender = (s: PublicGameState) => {
+			s.players.Red!.spirits = [spirit(1, { 'World Ender': 1 })];
+		};
+		const corrupting = pvpExchange((s) => {
+			oneCorrupted(s);
+			ender(s);
+		});
+		// 2 for the attack, 1 stolen, 2 more stolen through World Ender; Blue loses 3.
+		expect(vps(corrupting)).toEqual([5, -3, 0]);
+		expect(corrupting.combats.find((c) => c.kind === 'pvp')!.log).toContain('World Ender (Red): Blue was corrupted — 2 more VP stolen from Blue.');
+		expect(vps(pvpExchange(ender))).toEqual([2, 0, 0]);
+		// A face-down World Ender does nothing.
+		expect(
+			vps(
+				pvpExchange((s) => {
+					oneCorrupted(s);
+					s.players.Red!.spirits = [spirit(1, { 'World Ender': 1 }, { faceDown: true })];
+				})
+			)
+		).toEqual([3, -1, 0]);
+	});
 	it('the brief and the labels say so', () => {
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('An Evil attacker gets 2 VP for the attack itself and steals 1 VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals it).');
 		expect(brief).not.toContain('Each Good player in it gets');
 		expect(brief).toContain('each missing spirit costs 1 VP, even below 0 (VP can go negative).');
-		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'Overseer': 1 })] });
+		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'World Ender': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 1 VP from each player corrupted (2 more with your World Ender))'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view, 'Red', frozen)).toBe('Do not attack this round (pass the encounter)');
 	});

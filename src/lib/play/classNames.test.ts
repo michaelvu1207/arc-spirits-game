@@ -52,8 +52,8 @@ describe('renamed class identities', () => {
   expect(currentClassName('The Corruptor')).toBe('The Corruptor');
  });
  it('the 14 spirits renamed on 2 December 2026 keep their class: old saves read as the new names', () => {
-  expect(currentClassName('Vespera')).toBe('Overseer');
-  expect(currentClassName('Queen')).toBe('Overseer');
+  expect(currentClassName('Vespera')).toBe('World Ender');
+  expect(currentClassName('Queen')).toBe('World Ender');
   expect(currentClassName('Warden')).toBe('Shorekeeper');
   expect(currentClassName('Ocean King')).toBe('Ocean King');
   expect(currentClassName('Titan')).toBe('Fire Queen');

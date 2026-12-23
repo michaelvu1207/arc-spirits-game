@@ -45,7 +45,7 @@ export const CATALOG_CLASSES: CatalogClassRow[] = [
 	{ id: "f0aebe91-6217-4f9c-a85e-94ac2232f5b4", name: "Aurelion", class_type: "special", is_special: true },
 	{ id: "85021637-3ad8-4476-a675-8187938dd7ee", name: "Hero Captain", class_type: "human", is_special: false },
 	{ id: "89a2cec9-bdcd-4b48-9574-033098e74438", name: "Hero Zarek", class_type: "human", is_special: false },
-	{ id: "acbc0f6d-1514-45aa-85a0-a5d635db6e51", name: "Overseer", class_type: "special", is_special: true },
+	{ id: "acbc0f6d-1514-45aa-85a0-a5d635db6e51", name: "World Ender", class_type: "special", is_special: true },
 	{ id: "8e156cb4-1461-411f-8b0c-79adacbc9d97", name: "Root Druid", class_type: "special", is_special: true },
 	{ id: "e6cb39c6-eee0-47d2-b032-c2a992ab7378", name: "Raged Berserker", class_type: "special", is_special: true },
 	{ id: "41180098-1490-4223-9a5a-415a6ec89ca0", name: "Young Shepherd", class_type: "special", is_special: true },

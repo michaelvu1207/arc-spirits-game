@@ -1,49 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import { makePlayer, makeState, spirit } from './testHelpers';
-import { QUEEN_UNAWAKEN_KIND } from './worldEnder';
+import { WORLD_ENDER_STEAL, ability, worldEnderSteal } from './worldEnder';
 import { applyTrigger } from '../apply';
 import { buildEffectContext } from '../context';
 import { DECISION_RESOLVERS } from '../decisions';
 
-// Queen — "When I awaken, every player must turn one of their awakened spirits
-// face-down (their choice)." No VP (Michael, 2026-11-18).
-describe('Overseer: every player turns one awakened spirit face-down', () => {
-	const setup = () => {
-		const red = makePlayer({
-			spirits: [spirit(1, { 'Overseer': 1 }, { name: 'Overseer' }), spirit(2, {}, { name: 'Red Two' }), spirit(3, {}, { name: 'Red Three', faceDown: true })]
-		});
-		const blue = makePlayer({ playerColor: 'Blue', phaseReady: true, spirits: [spirit(1, {}, { name: 'Blue One' }), spirit(2, {}, { name: 'Blue Two' })] });
-		const green = makePlayer({ playerColor: 'Green', spirits: [spirit(1, {}, { name: 'Sleeper', faceDown: true })] });
-		const state = makeState(red, { Blue: blue, Green: green });
-		return { red, blue, green, state };
-	};
-	const card = (p: { pendingDecisions: { kind: string }[] }) => p.pendingDecisions.find((d) => d.kind === QUEEN_UNAWAKEN_KIND) as
-		| { id: string; options: { id: string; label: string }[]; expiryOptionId?: string }
-		| undefined;
-
-	it('her own awakening gives every player with an awakened spirit a card; the Queen is not on her owner\'s card', () => {
-		const { red, blue, green, state } = setup();
-		applyTrigger(state, 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } });
-		expect(card(red)!.options.map((o) => o.id)).toEqual(['slot:2']);
-		expect(card(blue)!.options.map((o) => o.id)).toEqual(['slot:1', 'slot:2']);
-		expect(card(blue)!.expiryOptionId).toBe('slot:2');
-		expect(blue.phaseReady).toBe(false);
-		expect(card(green)).toBeUndefined(); // no awakened spirit
+// World Ender (named Overseer until 2026-12-23) — "When you corrupt another player, steal 2 more VP
+// from them." (Michael, 2026-12-23.) Until that day: when it awakened, every player turned one
+// awakened spirit face-down. The combat between players that uses it is played in rules.test.ts.
+describe('World Ender: 2 more VP stolen from each player you corrupt', () => {
+	it('an awake World Ender steals 2; a face-down one, or none, steals nothing', () => {
+		expect(WORLD_ENDER_STEAL).toBe(2);
+		expect(ability).toEqual([]);
+		expect(worldEnderSteal(makePlayer({ spirits: [spirit(1, { 'World Ender': 1 })] }))).toBe(2);
+		expect(worldEnderSteal(makePlayer({ spirits: [spirit(1, { 'World Ender': 1 }, { faceDown: true })] }))).toBe(0);
+		expect(worldEnderSteal(makePlayer({ spirits: [spirit(1, { Beast: 1 })] }))).toBe(0);
 	});
 
-	it('the answer turns that spirit face-down', () => {
-		const { blue, state } = setup();
+	it('its awakening makes no card any more: no player turns a spirit face-down', () => {
+		const red = makePlayer({ spirits: [spirit(1, { 'World Ender': 1 }), spirit(2, {}, { name: 'Red Two' })] });
+		const blue = makePlayer({ playerColor: 'Blue', spirits: [spirit(1, {}, { name: 'Blue One' })] });
+		const state = makeState(red, { Blue: blue });
 		applyTrigger(state, 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } });
-		const ctx = buildEffectContext({ state, seat: 'Blue', player: blue, trigger: 'awakening', log: [], traitCount: 0 });
-		DECISION_RESOLVERS[QUEEN_UNAWAKEN_KIND](ctx, 'slot:1');
-		expect(blue.spirits.map((s) => s.isFaceDown)).toEqual([true, false]);
-	});
-
-	it('another spirit awakening while the Queen is awake makes no card, and the Queen gives no VP', () => {
-		const { red, blue, state } = setup();
-		applyTrigger(state, 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 2 } });
-		expect(card(red)).toBeUndefined();
-		expect(card(blue)).toBeUndefined();
+		expect(red.pendingDecisions).toEqual([]);
+		expect(blue.pendingDecisions).toEqual([]);
 		applyTrigger(state, 'Red', 'awakeningPhase', []);
 		expect(red.victoryPoints).toBe(0);
 	});

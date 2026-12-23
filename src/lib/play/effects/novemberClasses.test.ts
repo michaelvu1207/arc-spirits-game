@@ -435,11 +435,11 @@ describe('Fire Assassin (Fire Assassin) — "Deal 5 more damage. After a combat 
 	// see runtime.test.ts ("Fire Assassin").
 });
 
-describe('Fire Salamander — "In Combat, you may reroll your initiative dice and your attack dice once. When you discard me, gain 2 Enchanted Attack Dice." (2026-12-21)', () => {
-	it('discarded while awake: 2 Enchanted Attack Dice', () => {
+describe('Fire Salamander — "In Combat, you may reroll your initiative dice and your attack dice once." (2026-12-21; no dice on discard since 2026-12-23)', () => {
+	it('discarded while awake: no dice any more (Michael, 2026-12-23: "remove the discard part and gain 2 enchnated dice part")', () => {
 		const player = makePlayer({ spirits: [] });
 		applyTrigger(makeState(player), 'Red', 'onSpiritDiscard', [], { counts: { 'Fire Salamander': 1 } });
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['enchanted', 'enchanted']);
+		expect(player.attackDice).toHaveLength(0);
 	});
 	it('another spirit discarded while the Salamander stays: nothing', () => {
 		const player = makePlayer({ spirits: [spirit(1, { 'Fire Salamander': 1 })] });
