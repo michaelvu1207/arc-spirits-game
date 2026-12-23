@@ -165,6 +165,33 @@ describe('a summon on a full board replaces a spirit of the player\'s choice', (
 		gone.forEach((s, i) => expect(abyssBagCount(result.state, s.id)).toBe(bagBefore[i] + perId.get(s.id)!));
 	});
 
+	it('Hero Ironmane: answering his Rest card discards 4 other spirits through the normal discard and gives 1 Initiative Die (Michael, 2026-12-23)', () => {
+		const state = fullBoardWithAbyssDraw(frozen);
+		const red = state.players.Red!;
+		const hero = frozen.spirits.find((s) => s.name === 'Hero Ironmane')!;
+		red.spirits[0] = { slotIndex: 1, id: hero.id, name: hero.name, cost: hero.cost, classes: hero.classes, origins: hero.origins, isFaceDown: false };
+		red.statusLevel = 0;
+		red.pendingDraw = null;
+		red.handDraws = [];
+		red.spiritAugmentAttachments = [{ runeId: 'aug-1', spiritId: red.spirits[2].id, spiritSlotIndex: 3, className: 'Beast', classId: 'c-beast' } as never];
+		const gone = [red.spirits[2], red.spirits[3], red.spirits[4], red.spirits[5]];
+		const bagBefore = gone.map((s) => abyssBagCount(state, s.id));
+		red.pendingDecisions = [{ id: 'dec-iron', source: 'class', kind: 'ironmaneRest', prompt: 'Hero Ironmane', options: [{ id: 'spirits:3,4,5,6', label: 'four' }, { id: 'no', label: 'No' }] } as never];
+		const result = applyGameCommand(state, botActorFor(state, 'Red'), { type: 'resolveDecision', decisionId: 'dec-iron', optionId: 'spirits:3,4,5,6' }, frozen);
+		if (!result.ok) throw new Error(result.error.message);
+		const after = result.state.players.Red!;
+		expect(after.spirits.map((s) => s.slotIndex).sort()).toEqual([1, 2, 7]);
+		expect(after.spirits.find((s) => s.slotIndex === 1)?.name).toBe('Hero Ironmane');
+		expect(after.spiritAugmentAttachments).toEqual([]); // the augment left with its spirit
+		expect(after.extraInitiativeDice).toBe(1);
+		expect(after.ironmaneDiceGained).toBe(1);
+		expect(after.queuedSpiritDiscards ?? []).toEqual([]);
+		expect(after.pendingDecisions).toEqual([]);
+		const perId = new Map<string, number>();
+		for (const s of gone) perId.set(s.id, (perId.get(s.id) ?? 0) + 1);
+		gone.forEach((s, i) => expect(abyssBagCount(result.state, s.id)).toBe(bagBefore[i] + perId.get(s.id)!));
+	});
+
 	it('not allowed while a slot is open, nor for an empty slot', () => {
 		const state = fullBoardWithAbyssDraw(frozen);
 		const red = state.players.Red!;

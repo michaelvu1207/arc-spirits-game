@@ -21,7 +21,7 @@ function placedAugments(player: PrivatePlayerState) {
 // Each Rest makes one card: every placed Spirit Augment, every set of three spirits, and "No".
 // Readings, not his words: the augment is a placed one; any three spirits count, Hero Nyra too and
 // face-down ones too; one use for each Rest. The spirits are discarded by the runtime through the
-// normal discard (their discard effects fire, Hero Ironmane counts them): the answer leaves their
+// normal discard (their discard effects fire): the answer leaves their
 // slots in `queuedSpiritDiscards`.
 export const ability: ClassAbility[] = [
 	{

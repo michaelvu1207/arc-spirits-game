@@ -38,7 +38,6 @@ import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
-import { noteSpiritDiscarded } from './effects/classes/ironmane';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
@@ -1033,8 +1032,6 @@ function discardBoardSpirit(
 			counts: spirit.classes ?? {}
 		});
 	}
-	// Hero Ironmane counts every spirit discarded outside corruption.
-	noteSpiritDiscarded(player, discardLog);
 
 	// Return the card to the bag it came from (face-down ⇒ Arcane Abyss,
 	// otherwise by cost) and reshuffle so it isn't predictably drawn next.
@@ -2919,8 +2916,8 @@ function reduceCommand(
 				});
 				resolver(ctx, command.optionId, command.selectedInstanceIds);
 			}
-			// Spirits an answer pays with (Hero Nyra: 3 spirits) leave through the normal discard:
-			// their augments go with them, their discard effects fire, Hero Ironmane counts them.
+			// Spirits an answer pays with (Hero Nyra: 3 spirits, Hero Ironmane: 4 other spirits) leave
+			// through the normal discard: their augments go with them, their discard effects fire.
 			if (active.player.queuedSpiritDiscards?.length) {
 				const slots = active.player.queuedSpiritDiscards;
 				active.player.queuedSpiritDiscards = [];
