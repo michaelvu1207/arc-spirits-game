@@ -720,6 +720,11 @@ export function resolveEncounterCombat(
 		}
 	}
 
+	// Root Druid: each player who attacked dealt the damage of its own roll in this round.
+	for (const { seat, player } of [...evil, ...good]) {
+		if (rolledSeats.has(seat)) player.damageDealtThisRound = (player.damageDealtThisRound ?? 0) + (dealt.get(seat) ?? 0);
+	}
+
 	// Witch: give back the dice taken for this combat.
 	for (const { player } of [...evil, ...good]) {
 		for (const { fromSeat, die } of player.witchBorrowedDice ?? []) {
@@ -938,6 +943,8 @@ export function fightMonster(
 	//    cannot strike back). The `onMonsterKill` trigger fires on EVERY combat resolution
 	//    (carrying `killed`), so Battle Adept's no-kill branch runs; Fairy's rune is gated
 	//    behind `killed`.
+	// Root Druid: the damage of the player's attack in this round (not the deflected damage).
+	player.damageDealtThisRound = (player.damageDealtThisRound ?? 0) + playerDamage;
 	const incomingMonsterDamage = playerDamage + deflected;
 	const barrierLostByMonster = Math.min(monsterBarrierLeft(monster), incomingMonsterDamage);
 	monster.hp = Math.max(0, monster.hp - barrierLostByMonster);

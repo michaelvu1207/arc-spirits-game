@@ -69,7 +69,6 @@ export function upgradeDice(
 	to?: DiceTier
 ): void {
 	let upgraded = 0;
-	let toExalted = 0;
 
 	// Tier-targeted conversion (e.g. Sorcerer: exalted → arcane). Convert up
 	// to `times` dice that sit at exactly the `from` tier into the `to` tier.
@@ -81,7 +80,6 @@ export function upgradeDice(
 			upgraded += 1;
 		}
 		if (upgraded > 0) log.push(`Upgraded ${upgraded} ${from} attack dice to ${to}.`);
-		if (to === 'exalted') druidAfterUpgrade(player, upgraded, log);
 		return;
 	}
 
@@ -103,28 +101,8 @@ export function upgradeDice(
 		const idx = DICE_TIER_ORDER.indexOf(target.tier);
 		target.tier = DICE_TIER_ORDER[idx + 1];
 		upgraded += 1;
-		if (target.tier === 'exalted') toExalted += 1;
 	}
 	if (upgraded > 0) log.push(`Upgraded ${upgraded} attack dice to a higher tier.`);
-	druidAfterUpgrade(player, toExalted, log);
-}
-
-/**
- * Root Druid — "When you upgrade an attack dice to an Exalted Attack Dice, you may gain 1 Exalted
- * Attack Dice from the supply." (Michael, 2026-12-15; until then: one more when an Exalted die was
- * gained, which nothing in the game does.) One die for each die that became Exalted, within the
- * dice cap, taken automatically. The new dice are pushed directly: they are gained, not upgraded,
- * so they never cause this again.
- */
-export function druidAfterUpgrade(player: PrivatePlayerState, becameExalted: number, log: string[]): void {
-	if (becameExalted <= 0 || !hasAwakenedClass(player, 'Root Druid')) return;
-	let extra = 0;
-	for (let i = 0; i < becameExalted && player.attackDice.length < diceCap(); i += 1) {
-		player.druidDiceMade = (player.druidDiceMade ?? 0) + 1;
-		player.attackDice.push({ instanceId: `druid:${player.druidDiceMade}`, tier: 'exalted' });
-		extra += 1;
-	}
-	if (extra > 0) log.push(`Root Druid: gained ${extra} Exalted Attack Dice from the supply.`);
 }
 
 /** Restore one player's barrier (capped at max barrier); keeps broken barrier consistent. */

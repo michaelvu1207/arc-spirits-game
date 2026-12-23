@@ -177,7 +177,6 @@ const ENGINE_HANDLED_CLASSES = new Set<string>([
 	// November 2026 classes encoded in shared engine code (no trigger of their own):
 	'Traveling Trader', // matMatch.spendableMats — every rune pays as a wild rune
 	'Jungle Girl', // actions.gainAttackDice — +1 Exalted die per gain
-	'Root Druid', // actions.druidAfterUpgrade — +1 Exalted die per die upgraded to Exalted (Dec 15)
 	'Fire Assassin', // combat.strikeFirstDamageBonus — +2 damage when its side has more initiative
 	'Moon Cultist', // types.setCorruptionDiscardObligation — 2 fewer sacrifices
 	'Moon Traitor', // combat.resolveEncounterCombat afterStrike — restore the Barrier the hit player lost

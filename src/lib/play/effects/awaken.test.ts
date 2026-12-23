@@ -1753,7 +1753,6 @@ describe('Phase 6 coverage closure', () => {
 			// November 2026 classes encoded in shared engine code.
 			'Traveling Trader',
 			'Jungle Girl',
-			'Root Druid',
 			'Fire Assassin',
 			'Moon Cultist',
 			'Moon Traitor',

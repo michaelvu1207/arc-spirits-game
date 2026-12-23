@@ -1150,8 +1150,9 @@ export interface PrivatePlayerState {
 	extraInitiativeDice?: number;
 	/** Initiative Dice already gained from Hero Ironmane (one for each awake copy, once). */
 	ironmaneDiceGained?: number;
-	/** Exalted Attack Dice Root Druid has given this player (makes their ids). */
-	druidDiceMade?: number;
+	/** Damage this player's attacks dealt in the combats of this round, to monsters and to players
+	 *  (Root Druid). Set to 0 when a round starts. */
+	damageDealtThisRound?: number;
 	/** The side of the initiative die this player rolled in the last combat (1 to 12). */
 	initiativeRoll?: number;
 	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */

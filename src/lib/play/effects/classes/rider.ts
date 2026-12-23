@@ -1,7 +1,7 @@
 import { nextId } from '../../rng';
 import { DICE_TIER_ORDER } from '../../types';
 import type { PrivatePlayerState } from '../../types';
-import { druidAfterUpgrade, runAction } from '../actions';
+import { runAction } from '../actions';
 import type { ClassAbility, ClassDecisions } from './types';
 
 // Wolf Rider — "When you Rest, gain 1 [Spirit Augment] or upgrade the weakest 3 attack dice."
@@ -69,7 +69,6 @@ export const decisions: ClassDecisions = {
 		}
 		const targets = riderUpgradeTargets(ctx.player);
 		for (const die of targets) die.tier = DICE_TIER_ORDER[DICE_TIER_ORDER.indexOf(die.tier) + 1];
-		druidAfterUpgrade(ctx.player, targets.filter((die) => die.tier === 'exalted').length, ctx.log);
 		ctx.log.push(
 			targets.length > 0
 				? `Wolf Rider: upgraded ${targets.length} attack ${targets.length === 1 ? 'die' : 'dice'} by one step.`

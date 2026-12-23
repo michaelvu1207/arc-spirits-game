@@ -643,7 +643,7 @@
     "position": 33,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains an Exalted Attack Dice when you upgrade a dice to Exalted.",
+    "description": "Restores Barrier equal to half the damage you dealt this round in each Awakening phase.",
     "footer": "",
     "created_at": "2026-04-21T23:48:13.670298+00:00",
     "updated_at": "2026-10-16T04:45:16.43405+00:00",
@@ -656,7 +656,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you upgrade an attack dice to an Exalted Attack Dice, you may gain 1 Exalted Attack Dice from the supply."
+            "description": "Each [Awakening] phase, restore [Barrier] equal to half the damage you dealt in [Combat] this round (rounded down)."
           }
         ]
       }
