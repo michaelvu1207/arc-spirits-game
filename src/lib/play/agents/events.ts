@@ -142,6 +142,29 @@ export function publicDiff(before: SpectatorProjection, after: SpectatorProjecti
 			lines.push(`PvP combat (${who}): ${fresh.join(' ')}`);
 		}
 	}
+	// An attack that was declared and did not happen: the Encounter phase is over, a player chose to
+	// attack and is in no combat between players of this round. The attack of several players needs
+	// every one of them (Michael, 2026-12-23: the players must be told).
+	if (before.phase === 'encounter' && (after.phase !== 'encounter' || after.round !== before.round)) {
+		const fought = new Set(after.combats.filter((c) => c.kind === 'pvp').flatMap((c) => c.sides.map((s) => s.seat)));
+		const places = new Map<string, { attack: SeatColor[]; pass: SeatColor[] }>();
+		for (const seat of after.activeSeats) {
+			const p = after.players[seat];
+			const vote = p?.encounterVote ?? null;
+			if (!p?.navigationDestination || vote === null) continue;
+			const at = places.get(p.navigationDestination) ?? { attack: [], pass: [] };
+			if (vote === 'attack' && !fought.has(seat)) at.attack.push(seat);
+			if (vote === 'decline') at.pass.push(seat);
+			places.set(p.navigationDestination, at);
+		}
+		for (const [dest, { attack, pass }] of places) {
+			if (attack.length === 0) continue;
+			const why = pass.length > 0 ? `${pass.join(' and ')} chose not to attack` : 'not every player who may attack there chose to attack';
+			lines.push(
+				`No attack at ${locationLabel(dest)}: ${attack.join(' and ')} declared an attack, but ${why}. Players at one location attack together or not at all, so nobody attacks and nobody gets VP for it.`
+			);
+		}
+	}
 	if (before.status === 'active' && after.status === 'finished')
 		lines.push(`Game over. Winner: ${after.winnerSeat ?? 'none'}.`);
 	return lines;

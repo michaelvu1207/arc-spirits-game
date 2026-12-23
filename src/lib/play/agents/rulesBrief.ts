@@ -91,7 +91,7 @@ function coreRules(catalog: PlayCatalog): string {
 		'',
 		'## A round (6 phases; you act in each, then you finish/yield it)',
 		`1. Navigation: every player SECRETLY locks one destination — one of the three Spirit World locations (${SPIRIT_WORLD_ONLY.map((d) => LOCATION_LABEL[d]).join(', ')}) or the Arcane Abyss. All destinations are revealed together.`,
-		`2. Encounter: an Evil (Corrupt or Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. While EVERY player is Evil, Fallen players may attack the Corrupt players at their location in the same way. Everyone else passes.`,
+		`2. Encounter: an Evil (Corrupt or Fallen) player at the same location as Good players may attack them all (group PvP), at the Arcane Abyss too. While EVERY player is Evil, Fallen players may attack the Corrupt players at their location in the same way. Everyone else passes. When two or more players at one location may attack, they attack together or not at all: the attack happens only if every one of them chooses to attack. If one of them passes, there is no attack at that location this round and nobody gets VP for it.`,
 		'3. Location: use the actions of your location (list below). A "gain" action works once per round; a "trade" action (pay → gain) can be repeated while you can pay. At the Arcane Abyss you draw and fight monster cards instead (below).' + (plainsFightText(catalog) ? ` At the ${LOCATION_LABEL['Forest Region']} you may also pay basic runes to fight a monster card from your hand (see Fighting).` : ''),
 		'4. Benefits: claim Awakening-phase grants (e.g. Cursed Spirit).',
 		'5. Awakening: awaken face-down spirits by paying their cost; answer decision cards; place Spirit Augments.',

@@ -8,7 +8,7 @@ import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
 import { navigationPowerById } from '../navigationPowers';
 import { MONSTER_DECK_NAMES } from '../runtime';
-import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
+import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, isEncounterAttacker, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/originRewards';
 import { PVP_VP_ENGAGE, pvpVpPerCorrupted } from '../combat';
@@ -275,13 +275,23 @@ export function labelFor(
 			const pay = isGuardian(state.players[seat], NOX)
 				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and steal ${NOX_CORRUPT_VP} VP from each player corrupted`
 				: `: you get ${PVP_VP_ENGAGE} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each player corrupted`;
+			// The attack needs every player here who may attack (Michael, 2026-12-23: the rules the players
+			// read must say so).
+			const partners = coAttackers(state, seat);
+			const together = partners.length > 0
+				? `; ${partners.join(' and ')} may attack here too: the attack happens only if every one of you chooses to attack`
+				: '';
 			// While every player is Evil, a Fallen player attacks the Corrupt players at the location.
 			return others.length > 0 && others.every(([, p]) => (p?.statusLevel ?? 0) >= 2)
-				? `Attack the Corrupt players at your location (every player is Evil, so Fallen players may attack Corrupt players; PvP group attack${pay})`
-				: `Attack the Good players at your location (PvP group attack${pay})`;
+				? `Attack the Corrupt players at your location (every player is Evil, so Fallen players may attack Corrupt players; PvP group attack${pay}${together})`
+				: `Attack the Good players at your location (PvP group attack${pay}${together})`;
 		}
-		case 'passEncounter':
-			return 'Do not attack this round (pass the encounter)';
+		case 'passEncounter': {
+			const partners = coAttackers(state, seat);
+			return partners.length > 0
+				? `Do not attack this round (pass the encounter; then ${partners.join(' and ')} cannot attack here either: there is no attack at this location)`
+				: 'Do not attack this round (pass the encounter)';
+		}
 		case 'resolveLocationInteraction': {
 			const dest = me?.navigationDestination ?? '';
 			const interaction = interactionsAt(catalog, dest).find((i) => i.rowIndex === cmd.rowIndex);
@@ -558,6 +568,18 @@ export function groupFor(cmd: GameCommand): string {
  * parameters (destination before the reveal, which monster card was kept, which drawn spirit
  * is summoned before it is placed) are left out.
  */
+/** The other players at `seat`'s location who may attack there too (the same rule as the game:
+ *  Evil players, or Fallen players while every player is Evil). */
+export function coAttackers(state: ViewLike, seat: SeatColor): SeatColor[] {
+	const me = state.players[seat];
+	if (!me?.navigationDestination) return [];
+	const table = { activeSeats: Object.keys(state.players), players: state.players as Record<string, { statusLevel?: number } | undefined> };
+	if (!isEncounterAttacker(table, seat)) return [];
+	return (Object.keys(state.players) as SeatColor[]).filter(
+		(other) => other !== seat && state.players[other]?.navigationDestination === me.navigationDestination && isEncounterAttacker(table, other)
+	);
+}
+
 export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLike): string | null {
 	const actor = before.players[seat];
 	switch (cmd.type) {
@@ -571,8 +593,9 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 			return null;
 		case 'initiatePvp':
 			return `${seat} declared a PvP attack.`;
+		// A pass is seen at the table, like an attack (it is why an attack of several players does not happen).
 		case 'passEncounter':
-			return null;
+			return `${seat} chose not to attack.`;
 		case 'resolveLocationInteraction':
 			return `${seat} took a location action at ${locationLabel(actor?.navigationDestination ?? '?')}.`;
 		case 'spawnHandSpirit': {
