@@ -159,7 +159,7 @@ describe('takeDamage', () => {
 		expect(p.statusLevel).toBe(1); // status dropped one step
 		expect(p.barrier).toBe(4); // corruption instantly heals to full
 		expect(p.corruptionCount).toBe(1);
-		expect(p.pendingCorruptionDiscard).toBeNull(); // Pure to Tainted owes nothing (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer)
+		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
 
 	it('does NOT corrupt when the hit leaves any barrier (one short of zero)', () => {
@@ -170,7 +170,7 @@ describe('takeDamage', () => {
 		expect(p.brokenBarrier).toBe(3);
 	});
 
-	it('corrupts when damage exceeds barrier: status drops, barrier INSTANTLY heals to full, Pure to Tainted owes no discard', () => {
+	it('corrupts when damage exceeds barrier: status drops, barrier INSTANTLY heals to full, owes 1 discard', () => {
 		const p = makePlayer({
 			barrier: 3,
 			maxBarrier: 4,
@@ -183,46 +183,42 @@ describe('takeDamage', () => {
 		expect(p.statusLevel).toBe(1);
 		expect(p.statusToken).toBe('Tainted');
 		// Corruption now INSTANTLY restores all health (broken barrier flips back to barrier),
-		// then bills the sacrifice in forced spirit discards, if this corruption costs any.
+		// then bills the escalating sacrifice in forced spirit discards.
 		expect(p.barrier).toBe(4); // healed to maxTokens
 		expect(p.brokenBarrier).toBe(0);
 		expect(p.corruptionCount).toBe(1); // first corruption
-		// Pure to Tainted owes nothing (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer; it owed 1).
-		// No slot-limit/overflow logic any more.
-		expect(p.pendingCorruptionDiscard).toBeNull();
+		// 1st corruption owes 1 forced discard. No slot-limit/overflow logic any more.
+		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
 
 	it('corrupting with NO spirits skips the discard obligation (nothing to sacrifice)', () => {
-		// (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer, so the case starts Corrupt, where 3 are owed.)
 		const p = makePlayer({
 			barrier: 3,
 			maxBarrier: 4,
-			statusLevel: 2,
-			statusToken: 'Corrupt',
-			spirits: [],
-			corruptionCount: 2
+			statusLevel: 0,
+			statusToken: 'Pure',
+			spirits: []
 		});
 		const r = takeDamage(p, 5);
 		expect(r.corrupted).toBe(true);
-		expect(p.corruptionCount).toBe(3);
+		expect(p.corruptionCount).toBe(1);
 		// No spirits to shed → the obligation is never set, so Cleanup is never blocked.
 		expect(p.pendingCorruptionDiscard).toBeNull();
 	});
 
 	it('corrupting with fewer spirits than owed caps the obligation at the spirit count', () => {
-		// The 3rd corruption, from Corrupt, owes 3, but the player holds only 1 spirit → owe just that 1.
-		// (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer, so the case starts Corrupt.)
+		// 2nd corruption owes 2, but the player holds only 1 spirit → owe just that 1.
 		const p = makePlayer({
 			barrier: 3,
 			maxBarrier: 4,
-			statusLevel: 2,
-			statusToken: 'Corrupt',
+			statusLevel: 1,
+			statusToken: 'Tainted',
 			spirits: [spirit(1, {})],
-			corruptionCount: 2
+			corruptionCount: 1
 		});
 		const r = takeDamage(p, 5);
 		expect(r.corrupted).toBe(true);
-		expect(p.corruptionCount).toBe(3);
+		expect(p.corruptionCount).toBe(2);
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
 
@@ -258,9 +254,8 @@ describe('takeDamage', () => {
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
 
-	it('the owed discard scales with corruptionCount — the 3rd corruption, from Corrupt, owes 3 spirits', () => {
-		// Start as if this is the player's THIRD corruption (corruptionCount already 2), from Corrupt:
-		// the full count is owed there (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer).
+	it('the owed discard scales with corruptionCount — the Nth corruption owes N spirits', () => {
+		// Start as if this is the player's SECOND corruption (corruptionCount already 1).
 		const spirits = Array.from({ length: 5 }, (_, i) => ({
 			slotIndex: i + 1,
 			id: `s${i}`,
@@ -273,18 +268,18 @@ describe('takeDamage', () => {
 		const p = makePlayer({
 			barrier: 0,
 			maxBarrier: 4,
-			statusLevel: 2,
-			statusToken: 'Corrupt',
+			statusLevel: 1,
+			statusToken: 'Tainted',
 			spirits,
-			corruptionCount: 2
+			corruptionCount: 1
 		});
 		const r = takeDamage(p, 1);
 		expect(r.corrupted).toBe(true);
 		expect(r.discarded).toBe(0); // no auto-trim
 		expect(p.spirits).toHaveLength(5); // tableau untouched — player chooses what to drop
 		expect(p.barrier).toBe(4); // instant heal to full
-		expect(p.corruptionCount).toBe(3); // third corruption
-		expect(p.pendingCorruptionDiscard).toEqual({ count: 3, reason: undefined }); // owes 3
+		expect(p.corruptionCount).toBe(2); // second corruption
+		expect(p.pendingCorruptionDiscard).toEqual({ count: 2, reason: undefined }); // owes 2
 	});
 
 	it('takeDamage never mutates the tableau — the discard is owed, not auto-applied', () => {
@@ -302,8 +297,7 @@ describe('takeDamage', () => {
 			maxBarrier: 4,
 			statusLevel: 1,
 			statusToken: 'Tainted',
-			spirits,
-			corruptionCount: 1
+			spirits
 		});
 		const r = takeDamage(p, 1);
 		expect(r.corrupted).toBe(true);
@@ -311,8 +305,7 @@ describe('takeDamage', () => {
 		expect(r.discarded).toBe(0); // takeDamage no longer mutates spirits
 		expect(p.spirits).toHaveLength(6); // tableau untouched until the player discards
 		expect(p.barrier).toBe(4); // instant heal to full
-		expect(p.corruptionCount).toBe(2);
-		// Tainted to Corrupt, the 2nd corruption, owes 1 (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer).
+		expect(p.corruptionCount).toBe(1);
 		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
 	});
 
@@ -329,25 +322,23 @@ describe('takeDamage', () => {
 		const p = makePlayer({
 			barrier: 0,
 			maxBarrier: 4,
-			statusLevel: 1,
-			statusToken: 'Tainted',
-			spirits,
-			corruptionCount: 1
+			statusLevel: 0,
+			statusToken: 'Pure',
+			spirits
 		});
-		// 2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer,
-		// so this starts at Tainted: the 2nd corruption heals to full, corruptionCount 2, owes 1.
+		// 1st corruption: heals to full, corruptionCount 1, owes 1.
 		takeDamage(p, 1);
-		expect(p.statusLevel).toBe(2);
-		expect(p.corruptionCount).toBe(2);
+		expect(p.statusLevel).toBe(1);
+		expect(p.corruptionCount).toBe(1);
 		expect(p.pendingCorruptionDiscard?.count).toBe(1);
 		// Now barrier is healed to maxTokens (4), so a 5-damage hit corrupts again in the same
-		// exchange: corruptionCount → 3, owes 3 MORE, accumulated onto the existing 1 → 4 total.
+		// exchange: corruptionCount → 2, owes 2 MORE, accumulated onto the existing 1 → 3 total.
 		takeDamage(p, 5);
-		expect(p.statusLevel).toBe(3);
-		expect(p.corruptionCount).toBe(3);
+		expect(p.statusLevel).toBe(2);
+		expect(p.corruptionCount).toBe(2);
 		expect(p.spirits).toHaveLength(7); // still nothing auto-trimmed
 		expect(p.barrier).toBe(4); // healed to full again
-		expect(p.pendingCorruptionDiscard).toEqual({ count: 4, reason: undefined });
+		expect(p.pendingCorruptionDiscard).toEqual({ count: 3, reason: undefined });
 	});
 });
 

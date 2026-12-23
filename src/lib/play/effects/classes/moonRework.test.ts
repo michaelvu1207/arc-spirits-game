@@ -164,8 +164,7 @@ describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits."
 		expect(player.pendingCorruptionDiscard?.count).toBe(2);
 	});
 	it('face-down Cultist: no VP and the full sacrifice', () => {
-		// From Tainted, so that a sacrifice is owed (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer).
-		const player = makePlayer({ statusLevel: 1, statusToken: 'Tainted', corruptionCount: 1, barrier: 1, maxBarrier: 4, spirits: [spirit(1, { 'Moon Cultist': 1 }, { faceDown: true }), spirit(2, {})] });
+		const player = makePlayer({ barrier: 1, maxBarrier: 4, spirits: [spirit(1, { 'Moon Cultist': 1 }, { faceDown: true }), spirit(2, {})] });
 		takeDamage(player, 2, { state: makeState(player), seat: 'Red' }, []);
 		expect(player.victoryPoints).toBe(0);
 		expect(player.pendingCorruptionDiscard?.count).toBe(1);

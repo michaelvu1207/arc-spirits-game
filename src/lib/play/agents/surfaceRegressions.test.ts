@@ -141,9 +141,8 @@ describe('action surface regressions', () => {
 		// "Tainted 6 of 12" is the initiative die (7 of 12 for part of 2026-12-05); no slot count depends on the status.
 		expect(brief).not.toMatch(/Tainted 6(?! of 12)|slots by status/);
 		expect(brief).toContain('Spirit slots: 7 at every status');
-		// 2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer.
 		expect(brief).toContain(
-			'Pure to Tainted costs no spirit, Tainted to Corrupt costs 1 spirit, Corrupt to Fallen costs 3 spirits, and every corruption while you are already Fallen costs 4 spirits.'
+			'1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and 4 for every corruption after your 4th: it stops growing there).'
 		);
 		expect(brief).toMatch(/it never adds spirits/);
 		expect(brief).toMatch(/3 spirits \+ 1 reward hex/);
@@ -201,15 +200,13 @@ describe('action surface regressions', () => {
 
 // Michael 2026-11-13: "When you drop in status you just discard spirits": 1 on the first drop, 2 on
 // the second, 3 on the third, 4 on the fourth; the board stays at 7 slots (no cap by status).
-// Since 2026-12-23 a drop from Pure or Tainted costs 1 spirit fewer: 0, 1, 3, 4.
 describe('corruption sacrifice rule', () => {
-	it('the usual descent owes 0, 1, 3, then 4 spirits, the player picks them, and the cap stays 7', () => {
+	it('the Nth corruption owes N spirits (1/2/3/4), the player picks them, and the cap stays 7', () => {
 		const state = newGame(2, 5);
 		const red = state.players.Red!;
 		const template = red.spirits[0];
 		const statuses: (string | null)[] = [];
-		// 2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer (it was 1, 2, 3, 4).
-		for (const [count, owed] of [[1, 0], [2, 1], [3, 3], [4, 4]]) {
+		for (const owed of [1, 2, 3, 4]) {
 			red.pendingCorruptionDiscard = null as typeof red.pendingCorruptionDiscard;
 			red.spirits = Array.from({ length: MAX_SPIRITS }, (_, i) => ({
 				...template,
@@ -220,9 +217,9 @@ describe('corruption sacrifice rule', () => {
 			const hit = takeDamage(red, red.barrier + 1);
 			expect(hit.corrupted).toBe(true);
 			statuses.push(red.statusToken);
-			expect(red.corruptionCount).toBe(count);
+			expect(red.corruptionCount).toBe(owed);
 			expect(red.pendingCorruptionDiscard as { count: number } | null).toEqual(
-				owed === 0 ? null : expect.objectContaining({ count: owed })
+				expect.objectContaining({ count: owed })
 			);
 			expect(red.spirits).toHaveLength(MAX_SPIRITS); // nothing auto-removed: the player chooses
 		}

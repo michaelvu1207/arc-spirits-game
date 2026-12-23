@@ -290,7 +290,6 @@ export function spiritLimitFor(_statusLevel?: number): number {
  * `opts.maxOwed`: caps what THIS corruption owes.
  * `opts.maxCount` (`SACRIFICE_MAX`, 4): the cost stops growing there, so the 5th and later
  * corruptions cost 4 like the 4th (an awakened Moon Cultist owes 2 fewer each time).
- * `opts.fewer`: spirits fewer for this corruption (`earlyCorruptionFewer` in rules.ts: 1 fewer from Pure or Tainted).
  */
 /** Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." */
 export const MOON_CULTIST_FEWER_SACRIFICES = 2;
@@ -298,7 +297,7 @@ export const MOON_CULTIST_FEWER_SACRIFICES = 2;
 export function setCorruptionDiscardObligation(
 	player: PrivatePlayerState,
 	reason?: string,
-	opts?: { wasFallen?: boolean; vpBelowZero?: boolean; maxOwed?: number; maxCount?: number; fewer?: number }
+	opts?: { wasFallen?: boolean; vpBelowZero?: boolean; maxOwed?: number; maxCount?: number }
 ): number {
 	// Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." (awakened Cultist only;
 	// Michael, 2026-12-22: "it should be discard 2 less spirits when corrupted". It was no
@@ -318,7 +317,7 @@ export function setCorruptionDiscardObligation(
 		}
 	}
 	const counted = Math.min(player.corruptionCount ?? 0, opts?.maxCount ?? Infinity);
-	let owed = Math.max(0, counted - (cultist ? MOON_CULTIST_FEWER_SACRIFICES : 0) - (opts?.fewer ?? 0));
+	let owed = Math.max(0, counted - (cultist ? MOON_CULTIST_FEWER_SACRIFICES : 0));
 	// This corruption owes at most `maxOwed`.
 	if (opts?.maxOwed != null) owed = Math.min(owed, opts.maxOwed);
 	if (owed <= 0) return 0;

@@ -17,8 +17,7 @@ export const FAIRY_DICE_TIER: DiceTier = 'enchanted';
 export const CURSED_SPIRIT_DICE_TIER: DiceTier = 'basic';
 
 /** The Barrier a Rest restores at Pure, Tainted, Corrupt and Fallen (never above the Max Barrier). */
-// Tainted 3 since 23 December 2026 (Michael: "reduce tainted's rest barrier by 1"; it was 4, like Pure).
-export const REST_BARRIER_BY_STATUS: readonly [number, number, number, number] = [4, 3, 3, 2];
+export const REST_BARRIER_BY_STATUS: readonly [number, number, number, number] = [4, 4, 3, 2];
 /** The Barrier a Rest restores at status `statusLevel` (0 Pure, 1 Tainted, 2 Corrupt, 3 Fallen). */
 export function restBarrier(statusLevel: number): number {
 	return REST_BARRIER_BY_STATUS[Math.min(3, Math.max(0, statusLevel))];
@@ -58,14 +57,6 @@ export function initiativeHits(statusLevel: number): number {
 
 /** The most spirits one corruption costs: the 1st costs 1, the 2nd 2, the 3rd 3, and from the 4th on every corruption costs 4. */
 export const SACRIFICE_MAX = 4;
-/** A corruption that takes a player from Pure to Tainted or from Tainted to Corrupt costs this many spirits fewer
- *  (Michael, 2026-12-23: "reduce the spirits sacrificed by 1 for pure -> tainted and tainted -> corrupt"). So the
- *  usual descent costs 0, then 1, then 3 (Corrupt to Fallen), then 4 for each corruption while Fallen. */
-export const EARLY_CORRUPTION_FEWER_SACRIFICES = 1;
-/** Spirits fewer that a corruption from status level `oldStatus` (0 Pure, 1 Tainted, 2 Corrupt, 3 Fallen) costs. */
-export function earlyCorruptionFewer(oldStatus: number): number {
-	return oldStatus <= 1 ? EARLY_CORRUPTION_FEWER_SACRIFICES : 0;
-}
 
 /** Barrier a Difficulty 3 monster restores after a fight it survives. 0 since 20 December 2026: no restore
  *  (Michael: "i just want less reading, i could just increase the hp of the monster"); the Difficulty 3 cards have

@@ -21,8 +21,7 @@ import {
 	DIFFICULTY_2_ENRAGED_KILLS,
 	permanentMonsterHolders,
 	pvpAllowedAt,
-	SACRIFICE_MAX,
-	earlyCorruptionFewer
+	SACRIFICE_MAX
 } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
@@ -2365,8 +2364,7 @@ function reduceCommand(
 					// with the combat site.
 					setCorruptionDiscardObligation(activePlayer.player, undefined, {
 						wasFallen: oldStatus === STATUS_LADDER.length - 1,
-						maxCount: SACRIFICE_MAX,
-						fewer: earlyCorruptionFewer(oldStatus)
+						maxCount: SACRIFICE_MAX
 					});
 				}
 				applyStatusChange(

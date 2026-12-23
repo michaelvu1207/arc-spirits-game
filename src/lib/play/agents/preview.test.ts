@@ -285,7 +285,7 @@ describe('rules brief statements checked against the engine', () => {
 	it('Rest: Barrier by status (Pure 4) capped at Max Barrier, then the Rest classes (listed from the catalog)', () => {
 		const brief = buildRulesBrief(catalog);
 		expect(brief).toContain(
-			'Rest (a Great Plains action) restores Barrier by your status (Pure 4, Tainted 3, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
+			'Rest (a Great Plains action) restores Barrier by your status (Pure 4, Tainted 4, Corrupt 3, Fallen 2; never above your Max Barrier), then fires your active "When you Rest" class effects'
 		);
 		expect(brief).not.toMatch(/\bTrain\b/);
 		expect(brief).not.toMatch(/Mountain Region action/);
