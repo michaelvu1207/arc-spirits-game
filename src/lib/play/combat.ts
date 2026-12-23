@@ -474,7 +474,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	// Solar Guardian: 1 more damage for every awake Sun spirit, in every combat.
 	if (has('Solar Guardian')) add('Solar Guardian', sunSpiritCount(player) * SOLAR_GUARDIAN_PER_SUN_SPIRIT);
 	add('Battle Fury', furyDice * arcaneMean);
-	// Hero Zarek: 3 more damage while the player has all 10 attack dice.
+	// Hero Zarek: 2 more damage while the player has all 10 attack dice.
 	if (has('Hero Zarek')) add('Hero Zarek', zarekDamage(player, counts['Hero Zarek'] ?? 0));
 	// The guardian's own damage: Illumina's Sun and Moon spirits, Embers' runes discarded this round.
 	add('Illumina', illuminaDamage(player));

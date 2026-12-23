@@ -492,7 +492,7 @@ describe('Mountain Monk (the old onTakeDamage rule is gone)', () => {
 // ── P4: combat-trigger class coverage (onMonsterKill / awakening) ─────────────
 
 describe('Hero Zarek (onMonsterKill)', () => {
-	// Since 15 December 2026 Hero Zarek is "If you are Good and have 10 Attack Dice, deal 3 more
+	// Since 15 December 2026 Hero Zarek is "If you are Good and have 10 Attack Dice, deal 2 more
 	// damage in [Combat]." (effects/classes/adaptiveFighter.test.ts). A kill gives it nothing.
 	it('gains nothing from a kill, with or without damage to spare, one copy or two', () => {
 		for (const overkill of [0, 3]) {

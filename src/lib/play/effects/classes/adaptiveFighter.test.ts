@@ -1,6 +1,6 @@
 /**
- * Hero Zarek — "If you are Good and have 10 Attack Dice, deal 3 more damage in [Combat]."
- * (Michael, 15 December 2026.) Also the rule of every Hero: the ability works only while the
+ * Hero Zarek — "If you are Good and have 10 Attack Dice, deal 2 more damage in [Combat]."
+ * (Michael, 22 December 2026; 3 since 15 December.) Also the rule of every Hero: the ability works only while the
  * player is Good (Pure or Tainted).
  */
 
@@ -23,10 +23,10 @@ function fireCombat(overrides: Partial<PrivatePlayerState>): { player: PrivatePl
 }
 
 describe('Hero Zarek', () => {
-	it('Good with 10 attack dice: 3 more damage', () => {
+	it('Good with 10 attack dice: 2 more damage', () => {
 		const { player, log } = fireCombat({ attackDice: dice(10), statusLevel: 1 });
-		expect(player.combatDamageBonus).toBe(3);
-		expect(log).toContain('Hero Zarek: you have 10 attack dice — 3 more damage.');
+		expect(player.combatDamageBonus).toBe(2);
+		expect(log).toContain('Hero Zarek: you have 10 attack dice — 2 more damage.');
 	});
 
 	it('Good with 9 attack dice: nothing', () => {
@@ -41,12 +41,12 @@ describe('Hero Zarek', () => {
 		}
 	});
 
-	it('two awake copies give 6; a face-down copy gives nothing', () => {
+	it('two awake copies give 4; a face-down copy gives nothing', () => {
 		const two = fireCombat({
 			attackDice: dice(10),
 			spirits: [spirit(1, { 'Hero Zarek': 1 }), spirit(2, { 'Hero Zarek': 1 })]
 		});
-		expect(two.player.combatDamageBonus).toBe(6);
+		expect(two.player.combatDamageBonus).toBe(4);
 		const down = fireCombat({
 			attackDice: dice(10),
 			spirits: [{ ...spirit(1, { 'Hero Zarek': 1 }), isFaceDown: true }]

@@ -196,7 +196,7 @@
     "position": 30,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "While you are Good, deals 3 more damage in combat if you have 10 Attack Dice.",
+    "description": "While you are Good, deals 2 more damage in combat if you have 10 Attack Dice.",
     "footer": "",
     "created_at": "2026-04-18T21:59:24.659702+00:00",
     "updated_at": "2026-10-16T04:45:16.243531+00:00",
@@ -209,7 +209,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If you are Good and have 10 Attack Dice, deal 3 more damage in [Combat]."
+            "description": "If you are Good and have 10 Attack Dice, deal 2 more damage in [Combat]."
           }
         ]
       }
