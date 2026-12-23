@@ -278,7 +278,7 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 	it('while Fallen with no spirits: 4 VP lost (and 2 VP gained for the attack itself)', () => {
 		expect(vps(pvpExchange(attackerCorrupted(0)))).toEqual([5 - 4 + 2, 0, 0]);
 	});
-	it('a Good player corrupted in the same kind of exchange pays the same way', () => {
+	it('a Good player corrupted in the same kind of exchange pays 1 spirit fewer', () => {
 		const goodCorrupted = (s: PublicGameState) => {
 			oneCorrupted(s);
 			s.players.Blue!.corruptionCount = 2;
@@ -286,7 +286,8 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 		};
 		const blue = pvpExchange(goodCorrupted).players.Blue!;
 		expect(blue.corruptionCount).toBe(3);
-		expect(blue.pendingCorruptionDiscard?.count).toBe(3);
+		// 3rd corruption, from a Good status: 3 - 1 (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer).
+		expect(blue.pendingCorruptionDiscard?.count).toBe(2);
 	});
 });
 

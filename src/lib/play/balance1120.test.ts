@@ -381,11 +381,14 @@ describe('the sacrifice of a corruption stops growing at 4 (Michael, 2026-11-26:
 		expect(corruptAgain(5, 0)).toEqual({ corrupted: true, lost: 4, owed: 0, count: 6 });
 		// Spirits are paid first: 3 spirits and 4 owed leave 1 point to lose.
 		expect(corruptAgain(5, 3)).toEqual({ corrupted: true, lost: 1, owed: 3, count: 6 });
-		// The first corruptions cost 1, 2, 3.
+		// Below the cap the count decides: a 2nd corruption, taken while Fallen, costs 2.
 		expect(corruptAgain(1, 7)).toEqual({ corrupted: true, lost: 0, owed: 2, count: 2 });
 	});
 	it('the rules text says where it stops', () => {
-		expect(buildRulesBrief(frozen)).toContain('4 for the 4th (and 4 for every corruption after your 4th: it stops growing there)');
+		// 2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer; the sentence was reworded with it.
+		const brief = buildRulesBrief(frozen);
+		expect(brief).toContain('every corruption while you are already Fallen costs 4 spirits.');
+		expect(brief).toContain('your 4th and later 4;');
 	});
 });
 

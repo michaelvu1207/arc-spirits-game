@@ -135,6 +135,10 @@ describe('powerRework through the reducer', () => {
 	const corruptAtAbyss = (power: NavigationPowerId) => {
 		let s = start();
 		const red = s.players.Red!;
+		// From Tainted, so that a sacrifice is owed (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer).
+		red.statusLevel = 1;
+		red.statusToken = 'Tainted';
+		red.corruptionCount = 1;
 		red.barrier = 1;
 		red.brokenBarrier = red.maxBarrier - 1;
 		red.attackDice = [];
@@ -147,20 +151,20 @@ describe('powerRework through the reducer', () => {
 	};
 	it('Dark Bargain: a corruption this round pays 3 VP and still costs the sacrifice', () => {
 		const { red } = corruptAtAbyss('dark-bargain');
-		expect(red.statusLevel).toBe(1);
+		expect(red.statusLevel).toBe(2);
 		expect(red.victoryPoints).toBe(3);
 		expect(red.pendingCorruptionDiscard?.count).toBe(1);
 	});
 	it('Soul Ward: a corruption this round costs no spirit', () => {
 		const { red } = corruptAtAbyss('soul-ward');
-		expect(red.statusLevel).toBe(1);
+		expect(red.statusLevel).toBe(2);
 		expect(red.barrier).toBe(red.maxBarrier); // corruption still heals
 		expect(red.pendingCorruptionDiscard ?? null).toBeNull();
 		expect(red.victoryPoints).toBe(0);
 	});
 	it('without either Power the same corruption costs 1 spirit and pays nothing', () => {
 		const { red } = corruptAtAbyss('tidal-calling'); // does nothing at the Abyss
-		expect(red.statusLevel).toBe(1);
+		expect(red.statusLevel).toBe(2);
 		expect(red.victoryPoints).toBe(0);
 		expect(red.pendingCorruptionDiscard?.count).toBe(1);
 	});

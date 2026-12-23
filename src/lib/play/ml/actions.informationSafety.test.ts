@@ -256,8 +256,10 @@ describe('information-safe ML action previews', () => {
 		base.players.Red!.maxBarrier = 1;
 		base.players.Red!.barrier = 1;
 		base.players.Red!.brokenBarrier = 0;
-		base.players.Red!.statusLevel = 0;
-		base.players.Red!.statusToken = 'Pure';
+		// From Tainted, so that a sacrifice is owed (2026-12-23: a corruption from Pure or Tainted costs 1 spirit fewer).
+		base.players.Red!.statusLevel = 1;
+		base.players.Red!.statusToken = 'Tainted';
+		base.players.Red!.corruptionCount = 1;
 		base.players.Red!.spirits = [
 			{
 				slotIndex: 1,
@@ -271,8 +273,8 @@ describe('information-safe ML action previews', () => {
 		];
 		const { state, action } = startCombatForSeed(base, 31);
 
-		expect(action.policyNext.players.Red!.statusLevel).toBe(1);
-		expect(action.policyNext.players.Red!.statusToken).toBe('Tainted');
+		expect(action.policyNext.players.Red!.statusLevel).toBe(2);
+		expect(action.policyNext.players.Red!.statusToken).toBe('Corrupt');
 		expect(action.policyNext.players.Red!.barrier).toBe(1); // corruption restores the barrier
 		expect(action.policyNext.players.Red!.pendingCorruptionDiscard?.count).toBe(1);
 		expect(action.policyNext.players.Red!.actionsUsedThisRound).toContain('combat');
