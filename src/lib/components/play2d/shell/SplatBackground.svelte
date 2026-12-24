@@ -14,6 +14,8 @@
 	interface Props {
 		/** URL of the .spz/.ply splat to show, or null to show nothing (gradient shows through). */
 		src: string | null;
+		/** Opaque cover: keep the current renderer but do no drawing, sorting or scene switches. */
+		paused?: boolean;
 		/** CSS blur radius in px. */
 		blur?: number;
 		/** Camera dolly, 0 = resting at the capture point, 1 = pushed into the world. */
@@ -26,7 +28,7 @@
 		onZoomSettled?: () => void;
 	}
 
-	let { src, blur = 0, push = 0, controls = false, onZoomSettled }: Props = $props();
+	let { src, paused = false, blur = 0, push = 0, controls = false, onZoomSettled }: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement>();
 	let poseEl = $state<HTMLDivElement>(); // live pose readout in fly mode
@@ -61,7 +63,7 @@
 	// (the parent normally unmounts us entirely when Off; this is the safe fallback).
 	const q = { fps: 30 };
 	$effect(() => {
-		q.fps = getGraphicsSettings().splatFps;
+		q.fps = paused ? 0 : getGraphicsSettings().splatFps;
 	});
 
 	onMount(() => {
@@ -386,7 +388,7 @@
 					})
 					.finally(() => clearTimeout(timeout));
 			};
-			applySrc(src);
+			if (!paused) applySrc(src);
 
 			// DEV-ONLY pose-baking hook for scripts/compute-splat-poses.mjs: computes a
 			// world's auto viewpoint with the EXACT runtime algorithm (same ORIENT, same
@@ -695,10 +697,10 @@
 		return () => stop();
 	});
 
-	// Push URL changes into the running renderer.
+	// Resume on the latest URL without starting each intermediate hidden scene.
 	$effect(() => {
 		const url = src;
-		applySrc?.(url);
+		if (!paused) applySrc?.(url);
 	});
 </script>
 

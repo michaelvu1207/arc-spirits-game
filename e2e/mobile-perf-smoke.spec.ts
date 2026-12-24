@@ -1,18 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-/**
- * Smoke coverage for the mobile-perf pass: confirms the play surface still loads
- * and runs cleanly after dropping unused deps (pixi/mathjs/tiptap/svelte-chartjs),
- * switching to the in-place room reconcile, and the global touch CSS. All matches
- * are ranked now: the primary CTA opens the ranked matchmaking view (queue timer +
- * player list) rather than instant-joining a room.
- *
- * The full multiplayer P0/full specs are currently red due to PRE-EXISTING UI
- * drift (the landing page was reworked to Play Ranked + Custom Lobby, so the
- * create-open/join-open helpers no longer match) — unrelated to this change.
- */
+// Ranked search was retired. Exercise the current primary action at a real
+// landscape-phone size, without bypassing pointer hit testing or asset startup.
+test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
 test.describe('mobile-perf smoke', () => {
-	test('play landing loads clean, touch CSS applied, primary CTA opens ranked search', async ({
+	test('play landing loads clean, touch CSS applied, one tap starts Solo Play', async ({
 		page
 	}) => {
 		await page.addInitScript(() => {
@@ -22,38 +15,60 @@ test.describe('mobile-perf smoke', () => {
 		const errors: string[] = [];
 		page.on('pageerror', (e) => errors.push(`pageerror: ${e}`));
 		page.on('console', (m) => {
-			if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+			if (m.type() === 'error' && !/favicon|manifest/i.test(m.text()))
+				errors.push(`console: ${m.text()}`);
 		});
 
 		await page.goto('/play');
 		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 
-		// Reworked landing renders.
-		const quick = page.getByTestId('quick-play');
-		await expect(quick).toBeVisible();
+		const solo = page.getByTestId('solo-play');
+		await expect(solo).toBeVisible();
 
 		// touch-action: manipulation reaches interactive controls (kills the ~300ms
 		// double-tap delay) — proves the global layout.css rule shipped.
-		const touchAction = await quick.evaluate((el) => getComputedStyle(el).touchAction);
+		const touchAction = await solo.evaluate((el) => getComputedStyle(el).touchAction);
 		expect(touchAction).toBe('manipulation');
 
-		// Primary CTA swaps the menu for the dedicated ranked matchmaking view. Force
-		// the click after visibility so the mobile smoke is not fooled by decorative
-		// menu layers or browser-specific pointer hit testing.
-		await quick.click({ force: true });
-		await expect(page.getByTestId('ranked-view')).toBeVisible({ timeout: 30_000 });
-		await expect(page).toHaveURL(/\/play\/?$/);
+		let attempts = 0;
+		page.on('request', (request) => {
+			if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/play/solo') {
+				attempts++;
+			}
+		});
+		await solo.tap();
+		await expect(page).toHaveURL(/\/play\/[a-z0-9]{6}\/?$/i, { timeout: 65_000 });
+		await expect(page.getByTestId('main-stage')).toBeVisible();
 
-		// No uncaught runtime errors from the dep removal or store change. Filter
-		// environment noise (audio autoplay policy, missing PWA extras in headless).
-		const real = errors.filter(
-			(e) => !/autoplay|AudioContext|favicon|manifest|the user agent/i.test(e)
-		);
-		expect(real, `unexpected runtime errors:\n${real.join('\n')}`).toHaveLength(0);
+		// Keep the same room across rotation, without exposing the covered board
+		// to a physical keyboard or assistive switch.
+		const room = page.url();
+		const rotate = page.getByRole('alertdialog', { name: 'Rotate your device to play' });
+		const settings = page.getByTestId('toggle-settings');
+		await page.getByTestId('game-start-cutscene').waitFor({ state: 'hidden' });
+		await settings.focus();
+		await expect(settings).toBeFocused();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(rotate).toBeVisible();
+		await page.keyboard.press('Enter');
+		await page.setViewportSize({ width: 844, height: 390 });
+		await expect(rotate).toBeHidden();
+		await expect(page.getByTestId('settings-panel')).toBeHidden();
+		await expect(page).toHaveURL(room);
+		await settings.tap();
+		await expect(page.getByTestId('settings-panel')).toBeVisible();
+		expect(attempts).toBe(1);
+		expect(errors, `unexpected runtime errors:\n${errors.join('\n')}`).toHaveLength(0);
 	});
 
 	test('splat quality setting toggles the background and persists', async ({ page }) => {
-		await page.addInitScript(() => localStorage.setItem('asp:splat-quality', '"off"::v1'));
+		// Do not overwrite the preference on reload: that would mask failed writes.
+		await page.addInitScript(() => {
+			if (!sessionStorage.getItem('seeded-splat-quality')) {
+				localStorage.setItem('asp:splat-quality', '"off"::v1');
+				sessionStorage.setItem('seeded-splat-quality', 'true');
+			}
+		});
 		await page.goto('/play');
 		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 
@@ -63,13 +78,13 @@ test.describe('mobile-perf smoke', () => {
 
 		// Mount the renderer explicitly, proving the setting is live without paying
 		// its multi-megabyte world decode during every unrelated platform test.
-		await page.getByTestId('menu-settings').click({ force: true });
-		await page.getByTestId('splat-quality-30').click();
+		await page.getByTestId('menu-settings').tap();
+		await page.getByTestId('splat-quality-30').tap();
 		await expect(splatCanvas).toHaveCount(1);
 
 		// Open the graphics settings popover and switch the background Off.
 		await expect(page.getByTestId('menu-settings-panel')).toBeVisible();
-		await page.getByTestId('splat-quality-off').click();
+		await page.getByTestId('splat-quality-off').tap();
 		await expect(page.getByTestId('splat-quality-off')).toHaveAttribute('aria-checked', 'true');
 
 		// Off unmounts the WebGL background entirely (the gradient shell remains).
@@ -79,11 +94,11 @@ test.describe('mobile-perf smoke', () => {
 		await page.reload();
 		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 		await expect(page.locator('.play-bg .splat-canvas')).toHaveCount(0);
-		await page.getByTestId('menu-settings').click({ force: true });
+		await page.getByTestId('menu-settings').tap();
 		await expect(page.getByTestId('splat-quality-off')).toHaveAttribute('aria-checked', 'true');
 
 		// Restore to 60 so the setting is demonstrably live (background comes back).
-		await page.getByTestId('splat-quality-60').click();
+		await page.getByTestId('splat-quality-60').tap();
 		await expect(page.locator('.play-bg .splat-canvas')).toHaveCount(1);
 	});
 });

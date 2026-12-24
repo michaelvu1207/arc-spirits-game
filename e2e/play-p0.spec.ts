@@ -41,7 +41,7 @@ test.describe('2D play — P0 round loop', () => {
 		// animated transparent board hit targets.
 		const hostLocked = await runRoomCommand(host, {
 			type: 'lockNavigation',
-			destination: 'Mountain Region'
+			destination: 'Forest Region'
 		});
 		expect(hostLocked.projection.phase).toBe('navigation');
 		expect(hostLocked.projection.revealedDestinations).toBe(false);
@@ -73,5 +73,15 @@ test.describe('2D play — P0 round loop', () => {
 		await expectPhase(host, 'navigation', 15_000);
 		await expectRound(guest, 2, 15_000);
 		await expectPhase(guest, 'navigation', 15_000);
+		// The helpers can satisfy the checks above from HTTP. Also prove both
+		// reloaded pages actually rendered the authoritative navigation state.
+		for (const page of [host, guest]) {
+			await expect(page.getByTestId('main-stage')).toHaveAttribute('data-phase', 'navigation');
+			const banner = page.locator(
+				'[data-testid="phase-bar"]:visible, [data-testid="round-banner"]:visible'
+			);
+			await expect(banner).toHaveAttribute('data-round', '2');
+			await expect(banner).toHaveAttribute('data-phase', 'navigation');
+		}
 	});
 });

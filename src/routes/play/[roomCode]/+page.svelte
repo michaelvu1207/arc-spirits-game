@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import GameBoard2D from '$lib/components/play2d/board/GameBoard2D.svelte';
 	import AssetLoadingScreen from '$lib/components/play2d/shell/AssetLoadingScreen.svelte';
 	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
@@ -54,6 +55,9 @@
 
 	const playState = getPlayState();
 	const assetState = getAssetState();
+	// Match RotateGate's CSS. The opaque prompt blocks taps on its own, but
+	// without inert a previously focused button can still activate underneath.
+	const rotateRequired = new MediaQuery('(max-width: 600px) and (orientation: portrait)');
 
 	let pendingAction = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -1190,11 +1194,17 @@
 			/>
 		</MenuShell>
 	{:else}
-		<div class="game-viewport">
+		<div class="game-viewport" inert={rotateRequired.current}>
 			{#if !assetState.imagesReady}
 				<AssetLoadingScreen progress={assetState.imageProgress} dataReady={assetState.isLoaded} />
 			{:else}
-				<GameBoard2D {room} {member} assets={assetState} onCopyGameLink={canInvite ? copyRejoinLink : null} />
+				<GameBoard2D
+					{room}
+					{member}
+					assets={assetState}
+					behindRotateGate={rotateRequired.current}
+					onCopyGameLink={canInvite ? copyRejoinLink : null}
+				/>
 				<SeatTakeback
 					{room}
 					{mySeat}

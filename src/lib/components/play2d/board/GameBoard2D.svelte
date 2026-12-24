@@ -80,12 +80,13 @@
 		room: SpectatorProjection;
 		member: Member;
 		assets: ReturnType<typeof getAssetState>;
+		behindRotateGate?: boolean;
 		/** Copy the link that opens this game (the page knows it: a private room's link is an
 		 *  invitation); true when copied. Absent where the room has no link to give. */
 		onCopyGameLink?: (() => Promise<boolean>) | null;
 	}
 
-	let { room, member, assets, onCopyGameLink = null }: Props = $props();
+	let { room, member, assets, behindRotateGate = false, onCopyGameLink = null }: Props = $props();
 	const e2eMode = browser && new URLSearchParams(window.location.search).has('e2e');
 	const forceStartCutscene =
 		(dev || e2eMode) && browser && new URLSearchParams(window.location.search).has('showStartCutscene');
@@ -1210,6 +1211,7 @@
 		>
 			<SplatBackground
 				src={splatSrc}
+				paused={behindRotateGate}
 				blur={splatBlur}
 				push={splatPush}
 				controls={flyMode}
