@@ -770,8 +770,19 @@
 		background: color-mix(in srgb, var(--c) 22%, transparent);
 	}
 
-	/* Raise clamp() minimums so text is readable at 360px. */
-	@media (max-width: 600px) {
+	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+		.name {
+			white-space: normal;
+			line-height: 1.1;
+			overflow-wrap: anywhere;
+		}
+		.pips {
+			gap: 2px;
+			flex-wrap: wrap;
+		}
+	}
+	/* Only the full-width portrait list can afford larger labels. */
+	@media (max-width: 600px) and (orientation: portrait) {
 		.state-label {
 			font-size: clamp(0.9rem, 3.5vw, 1.18rem);
 		}

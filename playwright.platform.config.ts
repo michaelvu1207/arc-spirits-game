@@ -12,6 +12,8 @@ export default defineConfig({
 		'account-platform.spec.ts',
 		'accessibility-platform.spec.ts',
 		'mobile-perf-smoke.spec.ts',
+		'menu-lobby-platform.spec.ts',
+		'menu-tools.spec.ts',
 		'low-poly-platform.spec.ts',
 		'monster-summon-platform.spec.ts'
 	],

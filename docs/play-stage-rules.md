@@ -146,7 +146,7 @@ Everything a player sees during a game is under `src/lib/components/play2d/`:
 | `stage/` | Each thing that can own the centre: a fight, the Abyss, a Power choice, the destination reveal, rewards, the awakening offers (`AwakeningStage`), a forced discard (`CorruptionDiscard`, `RuneDiscard`), augment placement. `stagePriority.ts` decides which one shows. `scene.css` holds the few layout classes these pieces share (`scene-flow`, `scene-panel`, `scene-prompt`, `board-decision`). |
 | `stage/frame/` | The shared parts every stage moment is built from: `StageFrame`, `CommitBar`, `CandidateRack`, `SourcePanel`. |
 | `seat/` | One player's own things: their board and History tab, runes, traits, held Powers, bags; `SeatColumn` puts the last three in the board's left column. |
-| `pieces/` | Printed game pieces drawn the same everywhere: a monster card, a location card, a die. |
+| `pieces/` | Printed game pieces drawn the same everywhere: a monster card, a die. |
 | `hud/` | What sits around the edges: the leaderboard, chat, the guide, the legend, the end-of-game view. |
 | `shell/` | Outside a game: menus, the lobby, loading, the background. |
 | `screens/` | The menu screens (server browser, records, champions). |
@@ -156,8 +156,8 @@ furniture for the edges goes in `hud/`.
 
 Logic that draws nothing sits in a `.ts` file beside the component that uses it, as plain
 functions of what the seat sees, so it can be read and tested without the screen:
-`board/locationContent.ts` (is anything left to do at the location), `board/sceneInput.ts`
-(the full-screen pointer surface), `stage/encounterSurface.ts`, `stage/abyssSurface.ts`,
+`board/locationContent.ts` (is anything left to do at the location), `board/astrolabe.ts`
+(the four destinations and how they fit the stage), `stage/encounterSurface.ts`, `stage/abyssSurface.ts`,
 `hud/infoContext.ts` (which page of the guide fits). A watcher that needs Svelte's runes is a
 `.svelte.ts` file (`board/boardSounds.svelte.ts`: scene music and sound effects). `GameBoard2D`
 and `MainStage` stay the two places that decide; keep new markup and its styles out of them.

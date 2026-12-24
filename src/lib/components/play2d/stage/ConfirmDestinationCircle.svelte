@@ -28,13 +28,9 @@
 		onExit
 	}: Props = $props();
 
-	// Measure the REAL board cell exactly like SpiritWorldBoard so the circle is sized
-	// by the SAME purely space-based rule (viewMode.ts) — keyed off the smaller dimension
-	// only, so aspect ratio never matters. When a usable circle doesn't fit we fall back
-	// to the plain confirmed panel (the small-screen layout).
 	let boardW = $state(0);
 	let boardH = $state(0);
-	// decideNavMode needs the previous mode for hysteresis; track it like the board does.
+	// decideNavMode needs the previous mode for hysteresis.
 	let mode = $state<'compass' | 'cards'>('cards');
 	$effect(() => {
 		const next = decideNavMode(boardW, boardH, mode);
@@ -49,9 +45,6 @@
 <div class="board" bind:clientWidth={boardW} bind:clientHeight={boardH} data-testid="confirm-circle">
 	{#if useCircle}
 		<div class="frame" style="width: {size}px; height: {size}px;">
-			<!-- A compass-rhyming ring, drawn at RING_OVERHANG× of the box so it floats
-			     outside the disc just like SpiritWorldBoard's ring — and stays uncropped
-			     because the box was sized down by the same factor. -->
 			<div
 				class="ring"
 				style="--accent: {accent}; --overhang: {RING_OVERHANG};"
@@ -88,8 +81,6 @@
 </div>
 
 <style>
-	/* Fill the available stage cell so the measured size matches the compass exactly —
-	   identical flow to SpiritWorldBoard's .board (so the space-based decision is stable). */
 	.board {
 		display: flex;
 		align-items: center;
@@ -113,7 +104,6 @@
 		position: absolute;
 		left: 50%;
 		top: 50%;
-		/* RING_OVERHANG (1.22) — kept in sync with SpiritWorldBoard's .ring via viewMode.ts. */
 		width: calc(100% * var(--overhang, 1.22));
 		aspect-ratio: 1;
 		transform: translate(-50%, -50%);

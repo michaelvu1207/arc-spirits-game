@@ -75,6 +75,9 @@
 		touch-action: pan-y;
 	}
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+		.trait-center {
+			max-width: 100%;
+		}
 		.trait-host :global(.traits) {
 			padding: 0.375rem 0.5rem 0.5rem 0;
 		}

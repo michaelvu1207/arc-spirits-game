@@ -41,7 +41,7 @@
 	<h2 class="name">{locationLabel(destination)}</h2>
 
 	{#if isAbyss}
-		<span class="abyss-note">Draw a monster card · fight from your hand</span>
+		<span class="abyss-note">Draw a monster card · fight or summon</span>
 	{:else if orderedRows.length > 0}
 		<ul class="rows">
 			{#each orderedRows as row, i (i)}

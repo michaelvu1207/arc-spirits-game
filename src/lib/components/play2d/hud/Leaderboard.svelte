@@ -753,7 +753,20 @@
 		box-shadow: 0 0 12px color-mix(in srgb, var(--ring) 60%, transparent);
 	}
 
-	@media (max-width: 600px) {
+	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+		.lb-row,
+		.meta,
+		.meta-row {
+			max-width: 100%;
+			min-width: 0;
+		}
+		.meta-row {
+			gap: 3px 5px;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+		}
+	}
+	@media (max-width: 600px) and (orientation: portrait) {
 		.leaderboard {
 			--lb-gap: 24px;
 			--lb-lane: 25px;

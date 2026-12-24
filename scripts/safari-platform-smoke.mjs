@@ -92,20 +92,54 @@ try {
 	const persisted = await execute(`return {scale:document.documentElement.dataset.textScale,contrast:document.documentElement.dataset.highContrast,lang:document.documentElement.lang};`);
 	check('accessibility preferences survive reload', JSON.stringify(persisted) === JSON.stringify(accessibility));
 
-	await waitFor('native low-poly WebGL stage', () => execute(`const c=document.querySelector('[data-testid="low-poly-spirit-stage"] canvas.ready'); return !!c;`), null, 45_000);
-	const webgl = await execute(`const c=document.querySelector('[data-testid="low-poly-spirit-stage"] canvas'); return !!c&&(!!c.getContext('webgl2')||!!c.getContext('webgl'));`);
-	check('low-poly showcase has a real Safari WebGL context', webgl === true);
-
-	const quick = await webdriver(`/session/${sessionId}/element`, 'POST', {
-		using: 'css selector', value: '[data-testid="quick-play"]'
+	check('the title does not mount a renderer', await execute(`
+		return !document.querySelector('.splat-canvas, [data-testid="low-poly-spirit-stage"]');
+	`));
+	const solo = await webdriver(`/session/${sessionId}/element`, 'POST', {
+		using: 'css selector', value: '[data-testid="solo-play"]'
 	});
-	const elementId = quick['element-6066-11e4-a52e-4f735466cecf'];
-	await execute(`document.querySelector('[data-testid="quick-play"]')?.focus(); return true;`);
+	const elementId = solo['element-6066-11e4-a52e-4f735466cecf'];
+	await execute(`document.querySelector('[data-testid="solo-play"]').focus(); return true;`);
 	await webdriver(`/session/${sessionId}/element/${elementId}/value`, 'POST', {
 		text: '\uE007', value: ['\uE007']
 	});
-	await waitFor('keyboard Quick Play', () => visible('[data-testid="ranked-view"]'), null, 30_000);
+	// The first showcase belongs to the opening, not the main menu. A machine
+	// without WebGL must still get the illustrated fallback and a playable board.
+	let renderer;
+	await waitFor('Solo Play opening', async () => {
+		renderer = await execute(`
+			const stage = document.querySelector('[data-testid="game-start-cutscene"] [data-testid="low-poly-spirit-stage"]');
+			if (!stage) return null;
+			const canvas = stage.querySelector('canvas.ready');
+			if (canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'))) return 'WebGL';
+			if (stage.classList.contains('static-only') && stage.querySelector('.fallback')?.getClientRects().length) return 'still';
+			return null;
+		`);
+		return !!renderer;
+	}, null, 65_000);
+	check('opening has a ready renderer or a visible fallback', !!renderer, renderer);
+	await waitFor('keyboard Solo Play', async () =>
+		!(await visible('[data-testid="game-start-cutscene"]')) && await visible('[data-testid="main-stage"]'), null);
 	check('primary journey accepts keyboard Enter', true);
+	// Some Guardians start with a choice of rune, others already hold one.
+	await execute(`
+		document.querySelector('[data-testid="guided-coach"] .coach-head button')?.click();
+		document.querySelector('[data-testid="decision-cards"] .opt-row:enabled')?.click();
+	`);
+	await waitFor('realm navigator', () => visible('[data-testid="realm-navigator"]'), null);
+	const realms = await execute(`
+		return [...document.querySelectorAll('[data-testid="realm-navigator"] button:enabled')]
+			.filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'));
+	`);
+	check('all four destinations are selectable', realms.join('|') === 'Arcane Abyss|Great Plains|Spirit Sanctuary|Mystical Forest', realms.join(', '));
+	check('navigator prompt fits at 130% text', await execute(`
+		const heading = document.querySelector('[data-testid="main-scene-instruction"]');
+		const range = document.createRange();
+		range.selectNodeContents(heading);
+		const text = range.getBoundingClientRect(), box = heading.getBoundingClientRect();
+		return text.width > 0 && text.left >= box.left - 1 && text.right <= box.right + 1 &&
+			text.height <= box.height + 2;
+	`));
 
 	const screenshot = await webdriver(`/session/${sessionId}/screenshot`, 'GET');
 	mkdirSync(join(root, 'bench/results'), { recursive: true });

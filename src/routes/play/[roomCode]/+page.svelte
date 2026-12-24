@@ -3,12 +3,13 @@
 	import { isBotSeat, startHostBotTicks, type BotTickReply } from '$lib/play/hostBotTicks';
 	import { BOT_NAME_PREFIX } from '$lib/play/roomLifecycle';
 	import { browser } from '$app/environment';
-	import { goto, invalidate } from '$app/navigation';
+	import { goto, invalidate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import GameBoard2D from '$lib/components/play2d/board/GameBoard2D.svelte';
 	import AssetLoadingScreen from '$lib/components/play2d/shell/AssetLoadingScreen.svelte';
+	import GameIcon from '$lib/components/GameIcon.svelte';
 	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
 	import GuardianPicker from '$lib/components/play2d/shell/GuardianPicker.svelte';
 	import GameChat from '$lib/components/play2d/hud/GameChat.svelte';
@@ -24,7 +25,7 @@
 		loadAssetDataSkipImages,
 		getGuardianAsset
 	} from '$lib/stores/assetStore.svelte';
-	import { stopMenu, playMenuSfx, primeMenuSfx } from '$lib/stores/menuAudio.svelte';
+	import { stopMenu, playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import {
 		applyTickRoomView,
 		claimSeat,
@@ -90,6 +91,7 @@
 		pendingAction = null;
 		pickerSeat = null;
 		inviteOpen = false;
+		copied = false;
 		if (chatOpen) setChat(false);
 		void openRoom(target, true);
 	});
@@ -265,41 +267,60 @@
 	let invitations = $state(false);
 	/** This room can be handed to a friend: a private room needs an invitation link. */
 	const canInvite = $derived(!isPrivateRoom || invitations);
-	let privateInvite = $state<string | null>(null);
-	let privateInviteBusy = false;
-	async function makePrivateInvite(): Promise<string | null> {
-		if (!room || privateInviteBusy) return privateInvite;
-		privateInviteBusy = true;
-		try {
-			const invite = await postPlayJson<{ url: string }>('/api/play/social/invites', {
-				kind: 'room',
-				roomCode: room.roomCode
-			});
-			privateInvite = new URL(invite.url, location.origin).toString();
-		} catch (err) {
-			privateInvite = null;
-			actionError = err instanceof Error ? err.message : 'Could not make an invite link.';
-		} finally {
-			privateInviteBusy = false;
-		}
-		return privateInvite;
-	}
-	// Keep one invitation ready, so "Copy link" copies at once (a browser refuses to copy
-	// after a wait).
-	let privateInviteWanted = $state(0);
-	/** A running game in which some player's seat can be asked for (they dropped). */
+	// A private invitation belongs to one room and member. SvelteKit can reuse
+	// this page for a new room while the old request is still in flight.
 	const someoneDropped = $derived(
 		room?.status === 'active' && room.activeSeats.some((seat) => room?.seats[seat]?.canTakeBack)
 	);
+	const inviteScope = $derived(
+		room && member?.id && isPrivateRoom && invitations && (isLobby || someoneDropped)
+			? room.roomCode + ':' + member.id
+			: null
+	);
+	let privateInvite = $state<string | null>(null);
+	let inviteError = $state<string | null>(null);
+	let inviteRequest: AbortController | null = null;
+
+	async function makePrivateInvite(): Promise<string | null> {
+		const scope = inviteScope;
+		if (!scope || !room || inviteRequest) return null;
+		const request = new AbortController();
+		inviteRequest = request;
+		inviteError = null;
+		try {
+			const invite = await postPlayJson<{ url: string }>(
+				'/api/play/social/invites',
+				{
+					kind: 'room',
+					roomCode: room.roomCode
+				},
+				{ signal: request.signal }
+			);
+			if (request.signal.aborted || inviteScope !== scope) return null;
+			privateInvite = new URL(invite.url, location.origin).toString();
+			return privateInvite;
+		} catch (err) {
+			if (!request.signal.aborted && inviteScope === scope) {
+				inviteError = err instanceof Error ? err.message : 'Could not make an invitation.';
+			}
+			return null;
+		} finally {
+			if (inviteRequest === request) inviteRequest = null;
+		}
+	}
+
 	$effect(() => {
-		void privateInviteWanted;
-		// In a running game the link is for a player who dropped (SeatTakeback): have one ready
-		// as soon as somebody's seat can be asked for.
-		if (!browser || !(isLobby || someoneDropped) || !isPrivateRoom || !invitations || !isMember) return;
-		if (privateInvite !== null) return;
-		// Untracked: the room changes on every update, and that must not make a new invitation.
-		untrack(() => void makePrivateInvite());
+		// Pre-fetch once per scope, not on every poll: some browsers won't
+		// accept a clipboard write after waiting for a network request.
+		const scope = inviteScope;
+		privateInvite = inviteError = null;
+		if (scope) untrack(() => void makePrivateInvite());
+		return () => {
+			inviteRequest?.abort();
+			inviteRequest = null;
+		};
 	});
+
 	const inviteUrl = $derived(
 		!room
 			? ''
@@ -309,44 +330,52 @@
 					? `${location.origin}/play/${room.roomCode}`
 					: `/play/${room.roomCode}`
 	);
-	/** A private invitation is spent once it is handed out: have the next one ready. */
-	function inviteHandedOut() {
-		if (!isPrivateRoom) return;
-		setTimeout(() => {
+	// Only retire the exact link just handed out. A second tap must not give
+	// the next player the same single-use invitation.
+	function inviteHandedOut(url: string) {
+		if (isPrivateRoom && privateInvite === url) {
 			privateInvite = null;
-			privateInviteWanted += 1;
-		}, 1600);
+			void makePrivateInvite();
+		}
 	}
+	$effect(() => {
+		if (!copied) return;
+		const timer = setTimeout(() => (copied = false), 1600);
+		return () => clearTimeout(timer);
+	});
 	const canShare = $derived(browser && typeof navigator.share === 'function');
-	async function copyInvite() {
+	let sharing = $state(false);
+	const preparingLink = $derived(sharing || (isPrivateRoom && !inviteUrl && !inviteError));
+
+	async function sendInvite(share: boolean) {
+		if (preparingLink) return;
+		const code = routeCode;
+		sharing = true;
 		try {
-			const url = inviteUrl || (isPrivateRoom ? await makePrivateInvite() : '');
-			if (!url) return;
-			await navigator.clipboard.writeText(url);
-			copied = true;
-			setTimeout(() => (copied = false), 1600);
-			inviteHandedOut();
-		} catch {
-			/* clipboard blocked — the field is selectable as a fallback */
+			const url = inviteUrl || (await makePrivateInvite());
+			if (!url || code !== routeCode) return;
+			if (share) await navigator.share({ title: 'Arc Spirits', text: 'Join my room!', url });
+			else await navigator.clipboard.writeText(url);
+			if (code !== routeCode) return;
+			copied = !share;
+			inviteHandedOut(url);
+		} catch (err) {
+			if (share && err instanceof DOMException && err.name === 'AbortError') return;
+			// Clipboard or Web Share blocked: offer a selectable link instead.
+			if (code === routeCode) inviteOpen = true;
+		} finally {
+			sharing = false;
 		}
 	}
-	async function shareInvite() {
-		try {
-			const url = inviteUrl || (isPrivateRoom ? await makePrivateInvite() : '');
-			if (!url) return;
-			await navigator.share({ title: 'Arc Spirits', text: 'Join my room!', url });
-			inviteHandedOut();
-		} catch {
-			/* user dismissed the share sheet */
-		}
-	}
+	const copyInvite = () => sendInvite(false);
+	const shareInvite = () => sendInvite(true);
 
 	// ── Joining from the invite link ─────────────────────────────────────────
 	// A friend who opens the link is only looking at the room. Tapping a seat asks for a
 	// name, makes the guest identity, joins the room and takes that seat.
 	const NAME_KEY = 'arc-player-name';
 	// A full account plays under its own name; a guest types one.
-	const accountName = $derived(auth.isPermanent ? (auth.displayName || 'Nameless Spirit') : null);
+	const accountName = $derived(auth.isPermanent ? auth.displayName || 'Nameless Spirit' : null);
 	let joinSeat = $state<SeatColor | null>(null);
 	let joinName = $state('');
 	let joinError = $state<string | null>(null);
@@ -428,19 +457,22 @@
 			takebackError = null;
 		}
 		try {
-			const entry = name === undefined ? undefined : {
-				resolve: async () => {
-					const player = await auth.resolvePlayIdentity(name);
-					// Let the root layout start its guest re-entry first. Our join
-					// supersedes that read, not the other way round.
-					await tick();
-					return player;
-				},
-				join: (player: string, signal: AbortSignal) => {
-					if (lobby && !auth.isPermanent) writePreference(NAME_KEY, name);
-					return joinPlayRoom(code, player, { signal });
-				}
-			};
+			const entry =
+				name === undefined
+					? undefined
+					: {
+							resolve: async () => {
+								const player = await auth.resolvePlayIdentity(name);
+								// Let the root layout start its guest re-entry first. Our join
+								// supersedes that read, not the other way round.
+								await tick();
+								return player;
+							},
+							join: (player: string, signal: AbortSignal) => {
+								if (lobby && !auth.isPermanent) writePreference(NAME_KEY, name);
+								return joinPlayRoom(code, player, { signal });
+							}
+						};
 			const done = await intent.run(async (signal) => {
 				if (room?.roomCode !== code || !isMember) throw new Error('Please rejoin the room.');
 				if (lobby) {
@@ -455,7 +487,8 @@
 					if (
 						kind === 'ask' &&
 						(mySeat || Object.values(room.seatRequests ?? {}).some((r) => r?.mine))
-					) return;
+					)
+						return;
 					if (
 						room.status !== 'active' ||
 						!room.seats[seat]?.canTakeBack ||
@@ -500,7 +533,7 @@
 		if (!browser) return;
 		document.body.classList.toggle(
 			'pregame-overlay-open',
-			chatOpen || inviteOpen || joinSeat !== null
+			chatOpen || (inviteOpen && canInvite && isLobby) || joinSeat !== null
 		);
 		return () => document.body.classList.remove('pregame-overlay-open');
 	});
@@ -508,8 +541,20 @@
 	onMount(() => {
 		const params = new URLSearchParams(location.search);
 		const isE2E = params.has('e2e');
-		// The create sheet's "open invite panel" toggle rides in on ?invite=1.
-		if (params.has('invite')) inviteOpen = true;
+		// A host can opt into sharing straight from room setup.
+		if (params.get('invite') === '1') {
+			inviteOpen = true;
+			params.delete('invite');
+			const query = params.toString();
+			const url = location.pathname + (query ? '?' + query : '') + location.hash;
+			// It is a one-time request, not part of the room link.
+			try {
+				replaceState(url, page.state);
+			} catch {
+				// The initial document mount can precede SvelteKit's router.
+				window.history.replaceState(window.history.state, '', url);
+			}
+		}
 
 		const initialView = data.initialView;
 		if (initialView) {
@@ -755,7 +800,7 @@
 			const url = inviteUrl || (isPrivateRoom ? await makePrivateInvite() : '');
 			if (!url) return false;
 			await navigator.clipboard.writeText(url);
-			inviteHandedOut();
+			inviteHandedOut(url);
 			return true;
 		} catch {
 			return false;
@@ -765,9 +810,14 @@
 		return runSeatIntent(seat, allow ? 'allow' : 'refuse');
 	}
 
+	function openDialog(node: HTMLDialogElement) {
+		node.showModal();
+		return { destroy: () => node.close() };
+	}
+
 	async function leaveRoom() {
 		resetSeatIntent();
-		// Give up my seat (if I hold one) so it frees up, then exit to the play home.
+		// Give up my seat (if I hold one) so it frees up, then return to the room list.
 		if (member?.seatColor) {
 			try {
 				await sendPlayCommand({ type: 'releaseSeat' });
@@ -775,7 +825,7 @@
 				/* leave regardless */
 			}
 		}
-		await goto('/play');
+		await goto('/play/browse');
 	}
 </script>
 
@@ -787,20 +837,20 @@
 	{#if openingError}
 		<MenuShell>
 			<div class="closed">
-				<span class="kicker"><span class="kn">RM</span><span class="kl"></span> Error</span>
-				<h1 class="closed-title brand-flame-text">Room unavailable</h1>
+				<h1 class="closed-title">Room unavailable</h1>
 				<p class="closed-sub" data-testid="room-error">{openingError}</p>
-				<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}>Try again</button>
-				<button type="button" class="closed-btn" onclick={() => goto('/play')}>
-					<span class="arrow" aria-hidden="true">←</span> Back to Servers
+				<button type="button" class="game-btn ghost" data-testid="room-retry" onclick={retryOpen}
+					>Try again</button
+				>
+				<button type="button" class="game-btn ghost" onclick={() => goto('/play/browse')}>
+					← Back to rooms
 				</button>
 			</div>
 		</MenuShell>
 	{:else if !room || !member}
 		<MenuShell>
 			<div class="closed">
-				<span class="kicker"><span class="kn">RM</span><span class="kl"></span> Loading</span>
-				<h1 class="closed-title brand-flame-text">Opening room</h1>
+				<h1 class="closed-title">Opening room</h1>
 				<p class="closed-sub">
 					{#if auth.pending || auth.isQuarantined}
 						Checking your account before reopening this room…
@@ -811,14 +861,14 @@
 					{/if}
 				</p>
 				{#if auth.pending || auth.isQuarantined}
-					<button type="button" class="closed-btn" onclick={() => invalidate('supabase:auth')}
+					<button type="button" class="game-btn ghost" onclick={() => invalidate('supabase:auth')}
 						>Check again</button
 					>
-					<button type="button" class="closed-btn" onclick={() => goto('/play')}
+					<button type="button" class="game-btn ghost" onclick={() => goto('/play')}
 						>Back to menu</button
 					>
 				{:else if openSlow}
-					<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}
+					<button type="button" class="game-btn ghost" data-testid="room-retry" onclick={retryOpen}
 						>Try again</button
 					>
 				{/if}
@@ -827,175 +877,38 @@
 	{:else if isClosed}
 		<MenuShell>
 			<div class="closed">
-				<span class="kicker"
-					><span class="kn">RM</span><span class="kl"></span> {room.roomCode}</span
-				>
-				<h1 class="closed-title brand-flame-text">Room closed</h1>
+				<span class="game-eyebrow amber">Room {room.roomCode}</span>
+				<h1 class="closed-title">Room closed</h1>
 				<p class="closed-sub">
 					This room was closed because everyone left, or it stayed open too long without a game
 					finishing.
 				</p>
-				<button type="button" class="closed-btn" onclick={() => goto('/play')}>
-					<span class="arrow" aria-hidden="true">←</span> Back to Servers
+				<button type="button" class="game-btn ghost" onclick={() => goto('/play/browse')}>
+					← Back to rooms
 				</button>
-				<span class="closed-hint">Returning you to the server browser…</span>
+				<span class="closed-hint">Returning to the room list…</span>
 			</div>
 		</MenuShell>
 	{:else if isLobby}
 		<MenuShell>
-			<div class="lobby" data-testid="lobby" use:lobbySfx>
-				<header class="ltop reveal" style="--d: 0.04s">
+			<div
+				class="lobby"
+				data-testid="lobby"
+				use:lobbySfx
+				inert={!!pickerSeat || chatOpen || (inviteOpen && canInvite) || !!joinSeat}
+			>
+				<div class="tools">
 					<button
+						class="game-btn ghost leave-btn"
 						type="button"
-						class="leave-btn"
 						data-testid="leave-room"
-						title="Leave this room"
 						onclick={leaveRoom}
 					>
-						<span class="arrow" aria-hidden="true">←</span> Leave
+						<GameIcon name="back" size={17} /> Leave
 					</button>
-
-					<div class="lcode">
-						<span class="kicker">
-							<span class="kn">RM</span><span class="kl"></span>
-							Party · {occupiedSeats.length}/{SEAT_COLORS.length}
-							<span class="pill" class:off={!playState.isConnected}>
-								{playState.isConnected
-									? '● Live'
-									: playState.isReconnecting
-										? '○ Reconnecting'
-										: '○ Offline'}
-							</span>
-						</span>
-						<div class="code-row">
-							<h1 class="code brand-flame-text" data-testid="room-code">{room.roomCode}</h1>
-							{#if canInvite}
-								<button
-									type="button"
-									class="chip copy-chip"
-									class:done={copied}
-									onclick={copyInvite}
-									title="Copy the invite link"
-								>
-									{copied ? '✓ Copied' : 'Copy link'}
-								</button>
-							{:else}
-								<span class="chip" data-testid="room-closed-to-links">Private · no invite link</span>
-							{/if}
-							{#if canShare && canInvite}
-								<button
-									type="button"
-									class="chip"
-									onclick={shareInvite}
-									title="Share the invite link">Share</button
-								>
-							{/if}
-						</div>
-					</div>
-				</header>
-
-				{#if actionError}
-					<div class="error reveal" role="alert">{actionError}</div>
-				{/if}
-
-				<!-- The party is the hero: one large portrait frame per seat, always on
-				     screen (the grid sizes to the viewport — no below-the-fold seats). -->
-				<ul class="seats reveal" style="--d: 0.1s">
-					{#each SEAT_COLORS as seat (seat)}
-						{@const s = room.seats[seat]}
-						{@const filled = !!s?.memberId}
-						{@const bot = filled && isBotSeat(s)}
-						{@const mine = filled && s.memberId === member.id}
-						{@const gname = filled ? s.selectedGuardian : null}
-						{@const art = gname ? guardianArt(gname) : null}
-						{@const actable = mine || (isHost && bot)}
-						<li class="seat" class:mine style="--seat: {PLAYER_ACCENT}">
-							{#if filled}
-								<div class="frame filled" class:actable>
-									<button
-										type="button"
-										class="frame-hit"
-										disabled={!actable || pendingAction !== null}
-										onclick={() => (mine ? openMyPicker() : openBotPicker(seat))}
-										aria-label={actable
-											? `${gname ? 'Change' : 'Choose'} ${mine ? 'your' : `${s.displayName ?? 'the bot'}'s`} guardian`
-											: `${s.displayName ?? 'Player'} — ${gname ?? 'no guardian yet'}`}
-									>
-										{#if art}
-											<img class="art" src={art} alt={gname} loading="lazy" />
-										{:else}
-											<span class="sigil" aria-hidden="true">
-												<span class="sigil-gem"></span>
-												<span class="sigil-ch">{(s.displayName ?? '?').slice(0, 1)}</span>
-											</span>
-										{/if}
-										<span class="shade" aria-hidden="true"></span>
-										<span class="badges">
-											{#if mine}<b class="badge you">You</b>{/if}
-											{#if bot}<b class="badge bot">{s.isAi ? 'AI' : 'ML Bot'}</b>{/if}
-										</span>
-										<span class="plate">
-											<span class="pname"
-												>{bot ? botLabel(s.displayName ?? '') : (s.displayName ?? 'Player')}</span
-											>
-											<span class="pguardian" class:none={!gname}>{gname ?? 'No guardian yet'}</span
-											>
-											{#if actable}
-												<span class="change-hint">{gname ? 'Change' : 'Choose guardian'}</span>
-											{/if}
-										</span>
-									</button>
-									{#if mine}
-										<button
-											type="button"
-											class="seat-x"
-											title="Leave your seat"
-											aria-label="Leave your seat"
-											onclick={releaseMySeat}
-											disabled={pendingAction !== null}>✕</button
-										>
-									{:else if isHost && bot}
-										<button
-											type="button"
-											class="seat-x danger"
-											data-testid="remove-bot-{seat}"
-											title="Remove bot"
-											aria-label="Remove {s.displayName ?? 'the bot'}"
-											onclick={() => removeBotAction(seat)}
-											disabled={pendingAction !== null}>✕</button
-										>
-									{/if}
-								</div>
-							{:else}
-								<button
-									type="button"
-									class="frame vacant"
-									data-testid={!mySeat && seat === openSeats[0] ? 'take-seat' : undefined}
-									onclick={() => (!mySeat ? takeSeat(seat) : (inviteOpen = canInvite))}
-									disabled={pendingAction !== null || (mySeat !== null && !canInvite)}
-									aria-label={!mySeat ? `Sit at seat ${SEAT_COLORS.indexOf(seat) + 1}` : 'Invite a player'}
-								>
-									<span class="vac-plus" aria-hidden="true">＋</span>
-									<span class="vac-label">
-										{!mySeat
-											? pendingAction === 'claim'
-												? 'Seating…'
-												: 'Tap to sit'
-											: canInvite
-												? 'Invite'
-												: 'Empty'}
-									</span>
-									<span class="vac-seat">Seat {SEAT_COLORS.indexOf(seat) + 1}</span>
-								</button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-
-				<div class="lbar reveal" style="--d: 0.16s">
 					<button
 						type="button"
-						class="chat-tab"
+						class="game-btn ghost chat-tab"
 						data-testid="lobby-chat-tab"
 						onclick={() => setChat(true)}
 						aria-label="Open room chat"
@@ -1016,7 +929,133 @@
 							>
 						{/if}
 					</button>
+				</div>
 
+				<header class="room-title">
+					<div class="status" class:off={!playState.isConnected} role="status">
+						{isPrivateRoom ? 'Private room' : 'Public room'}
+						<span
+							>{playState.isConnected
+								? 'Live'
+								: playState.isReconnecting
+									? 'Reconnecting'
+									: 'Offline'}</span
+						>
+					</div>
+					<h1 data-testid="room-code" data-selectable>{room.roomCode}</h1>
+					{#if canInvite}
+						<div class="sharing">
+							<button
+								type="button"
+								class="game-btn ghost copy-chip"
+								disabled={preparingLink}
+								onclick={copyInvite}
+								title="Copy the invite link"
+							>
+								{copied ? '✓ Copied' : 'Copy link'}
+							</button>
+							{#if canShare}<button
+									type="button"
+									class="game-btn ghost"
+									disabled={preparingLink}
+									onclick={shareInvite}>Share</button
+								>{/if}
+						</div>
+					{:else}
+						<span data-testid="room-closed-to-links">Private · no invite link</span>
+					{/if}
+				</header>
+				{#if actionError || inviteError}
+					<p class="error" role="alert">{actionError ?? inviteError}</p>
+				{/if}
+
+				<section class="party">
+					<h2>
+						{!mySeat && openSeats.length
+							? 'Choose a seat'
+							: mySeat && !room.seats[mySeat]?.selectedGuardian
+								? 'Choose a Guardian'
+								: 'Your party'}
+						<span>{occupiedSeats.length} / {SEAT_COLORS.length}</span>
+					</h2>
+					<ul class="seats">
+						{#each SEAT_COLORS as seat, index (seat)}
+							{@const s = room.seats[seat]}
+							{@const filled = !!s?.memberId}
+							{@const bot = filled && isBotSeat(s)}
+							{@const mine = filled && s.memberId === member.id}
+							{@const gname = filled ? s.selectedGuardian : null}
+							{@const art = gname ? guardianArt(gname) : null}
+							{@const actable = mine || (isHost && bot)}
+							{@const player = bot ? botLabel(s.displayName ?? '') : (s.displayName ?? 'Player')}
+							<li class="seat" class:mine>
+								{#if filled}
+									<button
+										type="button"
+										class="seat-hit"
+										disabled={!actable || pendingAction !== null}
+										onclick={() => (mine ? openMyPicker() : openBotPicker(seat))}
+										aria-label={actable
+											? `${gname ? 'Change' : 'Choose'} ${mine ? 'your' : `${s.displayName ?? 'the bot'}'s`} guardian`
+											: `${player} — ${gname ?? 'no guardian yet'}`}
+									>
+										<span class="portrait">
+											{#if art}
+												<img src={art} alt="" />
+											{:else}
+												{player.slice(0, 1)}
+											{/if}
+										</span>
+										<span class="pname" title={player}>{player}</span>
+										<span class="guardian">{gname ?? 'No Guardian'}</span>
+										{#if mine || bot}
+											<span class="badge"
+												>{mine ? 'You' : s.isAi ? 'AI' : 'Bot'}{actable
+													? gname
+														? ' · Change'
+														: ' · Choose'
+													: ''}</span
+											>
+										{/if}
+									</button>
+									{#if mine || (isHost && bot)}
+										<button
+											type="button"
+											class="game-close seat-x"
+											data-testid={bot ? 'remove-bot-' + seat : undefined}
+											title={mine ? 'Leave your seat' : 'Remove bot'}
+											aria-label={mine ? 'Leave your seat' : 'Remove ' + player}
+											onclick={() => (mine ? releaseMySeat() : removeBotAction(seat))}
+											disabled={pendingAction !== null}><GameIcon name="close" size={17} /></button
+										>
+									{/if}
+								{:else}
+									<button
+										type="button"
+										class="seat-hit vacant"
+										data-testid={!mySeat && seat === openSeats[0] ? 'take-seat' : undefined}
+										onclick={() => (!mySeat ? takeSeat(seat) : (inviteOpen = canInvite))}
+										disabled={pendingAction !== null || (mySeat !== null && !canInvite)}
+										aria-label={!mySeat
+											? `Sit at seat ${index + 1}`
+											: canInvite
+												? 'Invite a player'
+												: 'Empty seat'}
+									>
+										<span class="portrait" aria-hidden="true"
+											>{!mySeat || canInvite ? '+' : '–'}</span
+										>
+										<span class="pname">Seat {index + 1}</span>
+										<span class="guardian">
+											{!mySeat ? 'Take seat' : canInvite ? 'Invite player' : 'Open'}
+										</span>
+									</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</section>
+				<div class="lbar">
 					<div class="settings">
 						{#if isHost}
 							<label class="setting" data-testid="nav-timer-field">
@@ -1036,7 +1075,7 @@
 							</label>
 							{#if BOTS_ENABLED}
 								<button
-									class="ctl btn"
+									class="game-btn ghost"
 									data-testid="add-bot"
 									onclick={addBotAction}
 									disabled={pendingAction !== null || openSeats.length === 0}
@@ -1061,7 +1100,7 @@
 									</select>
 								</label>
 								<button
-									class="ctl btn"
+									class="game-btn ghost"
 									data-testid="add-ai"
 									onclick={addAiAction}
 									disabled={pendingAction !== null || openSeats.length === 0}
@@ -1085,69 +1124,70 @@
 								>
 							{/if}
 							<button
-								class="start"
+								class="game-btn amber start"
 								data-testid="start-game"
 								onclick={startGame}
 								disabled={pendingAction !== null || !canStart}
 							>
-								<span>{pendingAction === 'start' ? 'Opening gate…' : 'Start Game'}</span>
-								<svg viewBox="0 0 24 24" aria-hidden="true"
-									><path
-										d="M5 12h14M13 6l6 6-6 6"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									/></svg
-								>
+								<span>{pendingAction === 'start' ? 'Starting…' : 'Start Game'}</span>
 							</button>
 						</div>
 					{:else}
 						<span class="wait-chip" data-testid="lobby-wait"
-							>{mySeat ? 'Waiting for the host…' : openSeats.length ? 'Tap a seat to join' : 'The room is full'}</span
+							>{mySeat
+								? 'Waiting for the host…'
+								: openSeats.length
+									? 'Choose a seat to join'
+									: 'The room is full'}</span
 						>
 					{/if}
 				</div>
 			</div>
 
 			{#if inviteOpen && canInvite}
-				<div class="invite-layer">
-					<button
-						type="button"
-						class="invite-backdrop"
-						aria-label="Close invite"
-						onclick={() => (inviteOpen = false)}
-					></button>
-					<div class="invite-sheet reveal" role="dialog" aria-label="Invite players">
-						<span class="ieyebrow">Invite players</span>
-						<p class="ihint" data-testid="invite-hint">
-							{isPrivateRoom
-								? 'This room is private. Each link lets one player in: copy a new link for each friend.'
-								: 'Anyone with this link lands straight in this room.'}
-						</p>
-						<div class="irow">
-							<input
-								readonly
-								value={inviteUrl}
-								onclick={(e) => (e.currentTarget as HTMLInputElement).select()}
-							/>
-							<button class="chip" onclick={copyInvite}>{copied ? '✓ Copied' : 'Copy'}</button>
-							{#if canShare}
-								<button class="chip" onclick={shareInvite}>Share</button>
-							{/if}
-						</div>
-						<button class="chip idone" onclick={() => (inviteOpen = false)}>Done</button>
+				<dialog
+					class="invite-sheet"
+					aria-label="Invite players"
+					use:openDialog
+					data-scrolls
+					oncancel={() => (inviteOpen = false)}
+				>
+					<span class="dialog-title">Invite players</span>
+					<p class="ihint" data-testid="invite-hint">
+						{isPrivateRoom
+							? 'This room is private. Each link lets one player in: copy a new link for each friend.'
+							: 'Anyone with this link lands straight in this room.'}
+					</p>
+					{#if inviteError}<p class="error" role="alert">{inviteError}</p>{/if}
+					<div class="irow">
+						<input
+							readonly
+							placeholder={preparingLink ? 'Preparing link…' : 'Select Copy to retry'}
+							aria-label="Invite link"
+							value={inviteUrl}
+							onclick={(e) => (e.currentTarget as HTMLInputElement).select()}
+						/>
+						<button class="game-btn amber" disabled={preparingLink} onclick={copyInvite}
+							>{copied ? '✓ Copied' : 'Copy'}</button
+						>
+						{#if canShare}
+							<button class="game-btn amber" disabled={preparingLink} onclick={shareInvite}
+								>Share</button
+							>
+						{/if}
 					</div>
-				</div>
+					<button class="game-btn ghost idone" onclick={() => (inviteOpen = false)}>Done</button>
+				</dialog>
 			{/if}
-
 			{#if joinSeat}
-				<div class="invite-layer">
-					<button type="button" class="invite-backdrop" aria-label="Close" onclick={closeJoin}
-					></button>
+				<dialog
+					class="invite-sheet"
+					use:openDialog
+					aria-label="Join this room"
+					data-scrolls
+					oncancel={closeJoin}
+				>
 					<form
-						class="invite-sheet reveal"
 						data-testid="join-sheet"
 						aria-label="Join this room"
 						onsubmit={(e) => {
@@ -1155,7 +1195,7 @@
 							void confirmJoin();
 						}}
 					>
-						<span class="ieyebrow">Join this room</span>
+						<span class="dialog-title">Join this room</span>
 						<p class="ihint">
 							{accountName
 								? `You will play as ${accountName}.`
@@ -1166,6 +1206,7 @@
 								<!-- svelte-ignore a11y_autofocus -->
 								<input
 									class="join-name"
+									aria-label="Your name"
 									data-testid="join-name"
 									disabled={pendingAction !== null}
 									bind:value={joinName}
@@ -1176,22 +1217,23 @@
 								/>
 							{/if}
 							<button
-								class="chip"
+								class="game-btn amber"
 								type="submit"
 								data-testid="join-confirm"
 								disabled={pendingAction !== null}
 							>
-								{pendingAction === 'claim' ? 'Joining…' : `Sit at ${joinSeat}`}
+								{pendingAction === 'claim'
+									? 'Joining…'
+									: `Take seat ${SEAT_COLORS.indexOf(joinSeat) + 1}`}
 							</button>
 						</div>
 						{#if joinError}
 							<p class="ihint join-error" role="alert" data-testid="join-error">{joinError}</p>
 						{/if}
-						<button type="button" class="chip idone" onclick={closeJoin}>Cancel</button>
+						<button type="button" class="game-btn ghost idone" onclick={closeJoin}>Cancel</button>
 					</form>
-				</div>
+				</dialog>
 			{/if}
-
 			<GameChat variant="drawer" open={chatOpen} onClose={() => setChat(false)} />
 
 			<GuardianPicker
@@ -1283,12 +1325,11 @@
 		padding: 32px 24px 80px;
 	}
 	.play-room.immersive-route {
+		/* The fixed insets already fill the visible viewport. Explicit vw/dvh
+		   sizes can lag a resize by one frame in Firefox, clipping the board. */
 		position: fixed;
 		inset: 0;
 		max-width: none;
-		width: 100vw;
-		height: 100vh; /* fallback */
-		height: 100dvh;
 		margin: 0;
 		padding: 0;
 		overflow: hidden;
@@ -1305,1166 +1346,477 @@
 		background: var(--color-void);
 	}
 
-	/* ── Lobby = party screen. The seat frames are the hero; the layout is a
-	   fixed-height grid (header / seats / action bar) so every seat is ALWAYS
-	   in the viewport — at 1280×720 included. ─────────────────── */
+	/* Keep all seats on the same table, with room tools above and host actions below. */
 	.lobby {
-		position: relative;
-		box-sizing: border-box;
-		width: 100%;
-		height: 100%;
-		max-width: 1320px;
-		margin: 0 auto;
-		display: grid;
-		grid-template-rows: auto auto minmax(0, 1fr) auto;
-		gap: clamp(10px, 2vh, 22px);
-		padding: calc(18px + env(safe-area-inset-top)) clamp(18px, 4vw, 44px)
-			calc(16px + env(safe-area-inset-bottom));
-	}
-	/* Row 2 (the error strip) collapses when empty. */
-	.lobby > .error {
-		grid-row: 2;
-	}
-	.ltop {
-		grid-row: 1;
-	}
-	.seats {
-		grid-row: 3;
-	}
-	.lbar {
-		grid-row: 4;
-	}
-
-	/* ── Header: leave · room code + copy · live pill ─────────── */
-	.ltop {
-		display: flex;
-		align-items: flex-start;
-		gap: 16px;
-		/* Clear MenuShell's top-right sound/settings cluster. */
-		padding-right: 132px;
-	}
-	.leave-btn {
-		flex: 0 0 auto;
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		margin-top: 6px;
-		padding: 10px 16px;
-		font-family: var(--font-display);
-		font-size: 0.72rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--color-parchment, #e7e0cf);
-		background: rgba(255, 255, 255, 0.05);
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		border-radius: 999px;
-		cursor: pointer;
-		-webkit-backdrop-filter: blur(8px);
-		backdrop-filter: blur(8px);
-		transition:
-			background 140ms ease,
-			border-color 140ms ease,
-			color 140ms ease;
-	}
-	.leave-btn:hover {
-		background: rgba(255, 255, 255, 0.1);
-		border-color: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-	}
-	.leave-btn .arrow {
-		font-size: 0.95rem;
-		line-height: 1;
-	}
-	.lcode {
-		flex: 1;
-		min-width: 0;
+		width: min(100%, 1340px);
+		margin: auto;
+		padding: var(--menu-clearance) max(4vw, env(safe-area-inset-right))
+			max(24px, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: clamp(24px, 6dvh, 80px);
+		min-width: 0;
 	}
-	.kicker {
-		display: inline-flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 10px;
-		font-family: var(--font-display);
-		font-size: 0.64rem;
-		letter-spacing: 0.3em;
-		text-transform: uppercase;
-		color: var(--color-fog, #9a8fb8);
-	}
-	.kicker .kn {
-		font-family: var(--font-mono);
-		color: var(--brand-cyan, #24d4ff);
-	}
-	.kicker .kl {
-		width: 20px;
-		height: 1px;
-		background: currentColor;
-		opacity: 0.5;
-	}
-	.code-row {
+	.tools,
+	.sharing,
+	.status,
+	.lbar,
+	.settings,
+	.setting,
+	.start-wrap,
+	.irow {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
-		gap: 14px;
+		gap: 10px;
 	}
-	.code {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: clamp(2.2rem, 6vh, 3.4rem);
-		line-height: 1;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		font-variant-numeric: tabular-nums;
-		filter: drop-shadow(0 6px 22px rgba(123, 29, 255, 0.45));
+	.tools {
+		position: absolute;
+		left: calc(var(--menu-edge) + env(safe-area-inset-left));
+		top: var(--menu-top);
 	}
-	.chip {
-		display: inline-flex;
+	.tools button {
+		padding-inline: 14px;
+	}
+	.chat-tab :global(svg) {
+		width: 19px;
+		height: 19px;
+	}
+	.chat-badge {
+		background: var(--menu-gold);
+		color: #090610;
+		padding: 3px 6px;
+		border-radius: 99px;
+	}
+	.room-title {
+		display: grid;
+		justify-items: center;
+		gap: 12px;
+		color: var(--color-parchment);
+	}
+	.status {
+		font-size: 0.9rem;
+	}
+	.status span {
+		display: flex;
 		align-items: center;
 		gap: 6px;
-		min-height: 36px;
-		padding: 7px 14px;
-		border-radius: 999px;
-		border: 1px solid var(--color-aether, #3a2670);
-		background: rgba(10, 7, 24, 0.55);
-		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-display);
-		font-size: 0.68rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		cursor: pointer;
-		-webkit-backdrop-filter: blur(8px);
-		backdrop-filter: blur(8px);
-		transition:
-			border-color 150ms ease,
-			color 150ms ease,
-			background 150ms ease;
 	}
-	.chip:hover:not(:disabled) {
-		border-color: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		background: rgba(255, 43, 199, 0.08);
+	.status span::before {
+		content: '';
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #82e6b2;
 	}
-	.chip.done {
-		border-color: var(--brand-teal, #20e0c1);
-		color: var(--brand-teal, #20e0c1);
+	.status.off span::before {
+		background: #ffbc70;
 	}
-	.pill {
-		flex: 0 0 auto;
-		padding: 4px 10px;
-		border-radius: 999px;
-		border: 1px solid var(--brand-teal, #20e0c1);
-		color: var(--brand-teal, #20e0c1);
-		font-size: 0.6rem;
-		letter-spacing: 0.16em;
-		background: rgba(5, 3, 16, 0.4);
-		backdrop-filter: blur(6px);
-	}
-	.pill.off {
-		border-color: var(--color-blood, #ff4d6d);
-		color: var(--color-blood, #ff4d6d);
-	}
-
-	.error {
-		padding: 10px 16px;
-		border-left: 3px solid var(--color-blood, #ff4d6d);
-		background: rgba(196, 26, 61, 0.3);
-		color: var(--color-bone, #f5f0ff);
-		border-radius: 2px;
-		backdrop-filter: blur(6px);
-	}
-
-	/* ── Seat frames (the hero) ───────────────────────────────── */
-	.seats {
-		list-style: none;
+	.room-title h1,
+	.closed-title,
+	.dialog-title,
+	.party h2 {
 		margin: 0;
-		padding: 0;
-		align-self: center;
-		width: 100%;
-		min-height: 0;
-		display: grid;
-		grid-template-columns: repeat(6, minmax(0, 1fr));
-		gap: clamp(8px, 1.4vw, 16px);
+		font: normal clamp(2.3rem, 4.1vw, 4rem)/1.08 var(--font-display);
+		letter-spacing: 0.065em;
+		color: var(--menu-cream);
 	}
-	.seat {
-		min-width: 0;
-		min-height: 0;
+	.room-title h1 {
+		letter-spacing: 0.12em;
+		padding-left: 0.12em;
+	}
+	.error,
+	.join-error {
+		color: #ffb4ac;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+	.party h2 {
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		gap: 14px;
+		font-size: clamp(1.25rem, 2vw, 1.65rem);
 	}
-	.frame {
-		position: relative;
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 240px;
-		aspect-ratio: 10 / 13.5;
-		max-height: 100%;
-		border-radius: 18px;
-		overflow: hidden;
-		border: 1px solid color-mix(in srgb, var(--seat) 45%, var(--color-mist, #2e1d52));
-		background:
-			radial-gradient(
-				ellipse at 50% 28%,
-				color-mix(in srgb, var(--seat) 22%, transparent),
-				transparent 72%
-			),
-			linear-gradient(180deg, rgba(20, 12, 38, 0.6), rgba(8, 5, 18, 0.78));
-		box-shadow:
-			inset 0 0 0 1.5px color-mix(in srgb, var(--seat) 28%, transparent),
-			0 18px 44px -22px color-mix(in srgb, var(--seat) 55%, transparent);
-		backdrop-filter: blur(10px);
+	.party h2::before,
+	.party h2::after {
+		content: '';
+		height: 1px;
+		background: var(--menu-border);
+		flex: 1;
 	}
-	.seat.mine .frame.filled {
-		box-shadow:
-			inset 0 0 0 2px var(--seat),
-			0 0 26px -6px color-mix(in srgb, var(--seat) 75%, transparent),
-			0 18px 44px -20px color-mix(in srgb, var(--seat) 70%, transparent);
+	.party h2 span {
+		color: var(--menu-gold);
+		font-size: 0.85em;
+		letter-spacing: 0.04em;
+		white-space: nowrap;
 	}
-	.frame-hit {
-		position: absolute;
-		inset: 0;
-		display: block;
-		width: 100%;
-		height: 100%;
+	.seats {
+		--portrait: clamp(76px, min(10vw, 15dvh), 138px);
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		align-items: start;
+		gap: clamp(8px, 1vw, 18px);
 		padding: 0;
-		border: none;
-		background: none;
-		color: inherit;
-		text-align: left;
-		cursor: default;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
+		margin: clamp(18px, 4dvh, 44px) 0 0;
+		list-style: none;
 	}
-	.frame.actable .frame-hit {
+	.seat {
+		position: relative;
+		min-width: 0;
+	}
+	.seat-hit {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		align-items: center;
+		width: 100%;
+		color: var(--menu-cream);
+		min-width: 0;
 		cursor: pointer;
 	}
-	@media (hover: hover) and (pointer: fine) {
-		.frame.actable:has(.frame-hit:hover:not(:disabled)) {
-			border-color: var(--seat);
-		}
-		.frame.actable .frame-hit:hover:not(:disabled) .art {
-			transform: scale(1.045);
-		}
-		.frame.actable .frame-hit:hover:not(:disabled) .change-hint {
-			color: #fff;
-			border-color: var(--seat);
-			background: color-mix(in srgb, var(--seat) 30%, transparent);
-		}
+	.seat-hit:disabled {
+		cursor: default;
 	}
-	.frame-hit:focus-visible {
-		outline: 2px solid var(--seat);
-		outline-offset: -2px;
-		border-radius: 18px;
+	.seat-hit:focus-visible {
+		outline: 2px solid white;
+		outline-offset: 4px;
+		border-radius: 10px;
 	}
-	.art {
-		position: absolute;
-		inset: 0;
+	.portrait {
+		display: grid;
+		place-items: center;
+		overflow: hidden;
+		width: var(--portrait);
+		aspect-ratio: 1;
+		border-radius: 50%;
+		border: 2px solid #998ba3;
+		margin-bottom: 10px;
+		color: var(--menu-cream);
+		background: rgb(21 16 35 / 74%);
+		font: normal calc(var(--portrait) * 0.42)/1 var(--font-display);
+		box-shadow:
+			0 0 0 3px #0d0a17,
+			0 0 0 4px var(--menu-border);
+		transition: transform var(--m-quick) var(--ease-out);
+	}
+	.portrait img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: 50% 18%;
-		transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
-	/* No guardian yet → a designed sigil, not a bare letter. */
-	.sigil {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		place-items: center;
+	.mine .portrait {
+		border-color: var(--menu-gold);
 	}
-	.sigil-gem {
-		position: absolute;
-		width: 34%;
-		aspect-ratio: 1;
-		transform: rotate(45deg);
-		border: 1.5px solid color-mix(in srgb, var(--seat) 70%, transparent);
-		background: color-mix(in srgb, var(--seat) 14%, transparent);
-		box-shadow: 0 0 24px -4px color-mix(in srgb, var(--seat) 60%, transparent);
+	.vacant .portrait {
+		box-shadow: none;
+		color: #e4d6b5;
+		font: 200 calc(var(--portrait) * 0.42)/1 var(--font-body);
+		border: 1px dashed rgb(241 223 187 / 50%);
+		background: rgb(12 9 26 / 26%);
 	}
-	.sigil-ch {
-		position: relative;
-		font-family: var(--font-display);
-		font-size: clamp(1.4rem, 4vh, 2.2rem);
-		color: var(--color-bone, #f5f0ff);
-		text-transform: uppercase;
+	.seat-hit:hover:not(:disabled) .portrait,
+	.seat-hit:focus-visible .portrait {
+		transform: translateY(-3px);
+		border-color: var(--menu-gold);
+		background: #27202f;
 	}
-	.shade {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(
-			180deg,
-			rgba(5, 3, 16, 0.16) 0%,
-			transparent 30% 52%,
-			rgba(5, 3, 16, 0.94) 100%
-		);
-		pointer-events: none;
-	}
-	.badges {
-		position: absolute;
-		top: 8px;
-		left: 8px;
-		right: 8px;
-		display: flex;
-		gap: 6px;
-		pointer-events: none;
-	}
+	.pname,
+	.guardian,
 	.badge {
-		padding: 3px 8px;
-		border-radius: 999px;
-		font-family: var(--font-display);
-		font-weight: normal;
-		font-size: 0.56rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		backdrop-filter: blur(6px);
-	}
-	.badge.you {
-		color: #04121a;
-		background: var(--brand-cyan, #24d4ff);
-		box-shadow: 0 0 12px rgba(36, 212, 255, 0.55);
-	}
-	.badge.bot {
-		color: var(--brand-amber, #ffba3d);
-		border: 1px solid rgba(255, 186, 61, 0.5);
-		background: rgba(5, 3, 16, 0.55);
-	}
-	.plate {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: 10px 12px 11px;
-		pointer-events: none;
+		display: block;
+		white-space: nowrap;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.pname {
-		font-family: var(--font-display);
-		font-size: clamp(0.82rem, 1.8vh, 1.05rem);
-		letter-spacing: 0.05em;
-		color: var(--color-bone, #f5f0ff);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.pguardian {
-		font-family: var(--font-body);
-		font-size: clamp(0.66rem, 1.5vh, 0.78rem);
-		color: color-mix(in srgb, var(--seat) 75%, #fff);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.pguardian.none {
-		color: var(--color-fog, #9a8fb8);
-		font-style: italic;
-	}
-	.change-hint {
-		align-self: flex-start;
-		margin-top: 5px;
-		padding: 4px 10px;
-		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.22);
-		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-display);
-		font-size: 0.56rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		transition:
-			color 150ms ease,
-			border-color 150ms ease,
-			background 150ms ease;
-	}
-	/* Corner remove/leave — a real hit target floating over the frame. */
-	.seat-x {
-		position: absolute;
-		top: 6px;
-		right: 6px;
-		z-index: 2;
-		width: 30px;
-		height: 30px;
-		display: grid;
-		place-items: center;
-		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.2);
-		background: rgba(5, 3, 16, 0.6);
-		color: var(--color-parchment, #d8cfee);
-		font-size: 0.72rem;
-		cursor: pointer;
-		backdrop-filter: blur(6px);
-		transition:
-			border-color 150ms ease,
-			color 150ms ease;
-	}
-	.seat-x:hover:not(:disabled) {
-		border-color: var(--color-blood, #ff4d6d);
-		color: var(--color-blood, #ff4d6d);
-	}
-	.seat-x:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
-	/* Open seat → invite / sit tile. */
-	.frame.vacant {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		border-style: dashed;
-		border-color: color-mix(in srgb, var(--seat) 40%, transparent);
-		background: color-mix(in srgb, var(--seat) 5%, rgba(8, 5, 18, 0.5));
-		cursor: pointer;
-		color: inherit;
-		padding: 0;
-		touch-action: manipulation;
-		-webkit-tap-highlight-color: transparent;
-		transition:
-			border-color 160ms ease,
-			background 160ms ease;
-	}
-	.frame.vacant:hover:not(:disabled),
-	.frame.vacant:focus-visible {
-		border-color: var(--seat);
-		background: color-mix(in srgb, var(--seat) 11%, rgba(8, 5, 18, 0.5));
-		outline: none;
-	}
-	.frame.vacant:disabled {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
-	.vac-plus {
-		width: 44px;
-		height: 44px;
-		display: grid;
-		place-items: center;
-		border-radius: 14px;
-		border: 1.5px solid color-mix(in srgb, var(--seat) 65%, transparent);
-		color: var(--seat);
-		font-size: 1.3rem;
-		line-height: 1;
-	}
-	.vac-label {
-		font-family: var(--font-display);
-		font-size: clamp(0.68rem, 1.6vh, 0.82rem);
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		color: var(--color-parchment, #d8cfee);
-	}
-	.vac-seat {
-		font-family: var(--font-mono);
-		font-size: 0.62rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: color-mix(in srgb, var(--seat) 80%, #fff);
-		opacity: 0.85;
-	}
-
-	/* ── Action bar: chat tab · settings · Start ──────────────── */
-	.lbar {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-height: 56px;
-	}
-	.chat-tab {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 48px;
-		padding: 10px 18px;
-		border-radius: 12px;
-		border: 1px solid var(--color-aether, #3a2670);
-		background: rgba(10, 7, 24, 0.55);
-		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-display);
-		font-size: 0.72rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		cursor: pointer;
-		backdrop-filter: blur(8px);
-		transition:
-			border-color 150ms ease,
-			color 150ms ease;
-	}
-	.chat-tab svg {
-		width: 18px;
-		height: 18px;
-	}
-	.chat-tab:hover {
-		border-color: var(--brand-cyan, #24d4ff);
-		color: #fff;
-	}
-	.chat-badge {
-		position: absolute;
-		top: -6px;
-		right: -6px;
-		min-width: 19px;
-		height: 19px;
-		display: grid;
-		place-items: center;
-		padding: 0 5px;
-		border-radius: 999px;
-		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
-		font-family: var(--font-mono);
-		font-size: 0.62rem;
-		box-shadow: 0 0 10px rgba(255, 43, 199, 0.6);
-	}
-	.settings {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 10px;
-		min-width: 0;
-	}
-	.setting {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.setting-label {
-		font-family: var(--font-display);
-		font-size: 0.62rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--color-fog, #9a93b0);
-	}
-	.setting-chip,
-	.wait-chip {
-		padding: 10px 14px;
-		border-radius: 10px;
-		border: 1px solid color-mix(in srgb, var(--brand-violet, #7b1dff) 45%, transparent);
-		background: rgba(123, 29, 255, 0.06);
-		color: var(--color-parchment, #d8d2e8);
-		font-family: var(--font-display);
-		font-size: 0.68rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		white-space: nowrap;
-	}
-	.wait-chip {
-		margin-left: auto;
-	}
-	.ctl {
-		min-height: 48px;
-		box-sizing: border-box;
-		padding: 10px 14px;
-		border-radius: 12px;
-		border: 1px solid var(--brand-violet, #7b1dff);
-		background: rgba(123, 29, 255, 0.05);
-		color: var(--brand-violet-soft, #9d4dff);
-		font-family: var(--font-display);
-		font-size: 0.7rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		cursor: pointer;
-		transition:
-			color 150ms ease,
-			border-color 150ms ease,
-			background 150ms ease;
-	}
-	.ctl:hover:not(:disabled) {
-		color: var(--brand-magenta-soft, #ff5dd1);
-		border-color: var(--brand-magenta, #ff2bc7);
-		background: rgba(255, 43, 199, 0.07);
-	}
-	.ctl:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-	}
-	select.ctl option {
-		background: #1a0b2e;
-		color: var(--brand-violet-soft, #9d4dff);
-	}
-
-	/* Start = the dominant CTA, bottom-right. */
-	.start-wrap {
-		margin-left: auto;
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		min-width: 0;
-	}
-	.start-reason {
-		font-family: var(--font-body);
-		font-size: 0.78rem;
-		color: var(--color-fog, #9a8fb8);
-		font-style: italic;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.start {
-		flex: 0 0 auto;
-		display: inline-flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 56px;
-		padding: 14px 30px;
-		border: none;
-		border-radius: 14px;
-		background: var(--gradient-flame, linear-gradient(135deg, #ff2bc7, #7b1dff, #5a2bff));
-		background-size: 180% 180%;
-		color: #fff;
-		font-family: var(--font-display);
-		font-size: 1rem;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		cursor: pointer;
-		box-shadow: 0 14px 36px -14px rgba(255, 43, 199, 0.75);
-		transition:
-			background-position 500ms ease,
-			box-shadow 160ms ease,
-			filter 160ms ease;
-	}
-	.start svg {
-		width: 20px;
-		height: 20px;
-		transition: transform 160ms ease;
-	}
-	.start:hover:not(:disabled) {
-		background-position: 100% 0;
-		filter: brightness(1.08);
-	}
-	.start:hover:not(:disabled) svg {
-		transform: translateX(4px);
-	}
-	.start:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	/* ── Invite sheet ─────────────────────────────────────────── */
-	.invite-layer {
-		position: fixed;
-		inset: 0;
-		z-index: 70;
-		display: grid;
-		place-items: center;
-		padding: 20px;
-	}
-	.invite-backdrop {
-		position: absolute;
-		inset: 0;
-		border: 0;
-		padding: 0;
-		background: rgba(4, 2, 12, 0.66);
-		backdrop-filter: blur(6px);
-		cursor: pointer;
-	}
-	.invite-sheet {
-		position: relative;
-		width: min(520px, 100%);
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		padding: 22px 24px;
-		border-radius: 18px;
-		border: 1px solid var(--color-mist, #2e1d52);
-		background: linear-gradient(180deg, rgba(26, 15, 46, 0.97), rgba(8, 5, 18, 0.98));
-		box-shadow: 0 40px 120px -30px rgba(0, 0, 0, 0.85);
-	}
-	.ieyebrow {
-		font-family: var(--font-display);
-		font-size: 0.62rem;
-		letter-spacing: 0.24em;
-		text-transform: uppercase;
-		color: var(--brand-cyan, #24d4ff);
-	}
-	.ihint {
-		margin: 0;
-		font-family: var(--font-body);
-		font-size: 0.84rem;
-		color: var(--color-fog, #9a8fb8);
-	}
-	.irow {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-	.irow input {
-		flex: 1;
-		min-width: 160px;
-		padding: 10px 12px;
-		border-radius: 10px;
-		border: 1px solid var(--color-aether, #3a2670);
-		background: rgba(5, 3, 16, 0.7);
-		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-mono);
-		font-size: 0.84rem;
-	}
-	.irow input:focus {
-		outline: none;
-		border-color: var(--brand-magenta, #ff2bc7);
-	}
-	.idone {
-		align-self: flex-end;
-		margin-top: 4px;
-	}
-	.irow input.join-name {
-		font-family: var(--font-body);
-		font-size: 1rem;
-	}
-	.join-error {
-		color: var(--brand-magenta, #ff2bc7);
-	}
-
-	/* ── Reveal ───────────────────────────────────────────────── */
-	.reveal {
-		opacity: 0;
-		transform: translateY(14px);
-		animation: reveal-up 560ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
-		animation-delay: var(--d, 0s);
-	}
-	@keyframes reveal-up {
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-
-	/* ── Closed room ──────────────────────────────────────────── */
-	.closed {
-		position: relative;
-		width: 100%;
-		min-height: 100%;
-		max-width: 560px;
-		margin: 0 auto;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		text-align: center;
-		gap: 14px;
-		padding: 120px 24px 64px;
-	}
-	.closed-title {
-		margin: 4px 0 0;
-		font-family: var(--font-display);
-		font-size: clamp(2rem, 5vw, 3rem);
-		line-height: 0.95;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		filter: drop-shadow(0 6px 22px rgba(123, 29, 255, 0.45));
-	}
-	.closed-sub {
-		margin: 0;
-		max-width: 42ch;
-		color: var(--color-parchment, #d8cfee);
-		font-family: var(--font-body);
-		font-size: 0.95rem;
-		line-height: 1.5;
-	}
-	.closed-btn {
-		margin-top: 10px;
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		padding: 12px 22px;
-		border-radius: 10px;
-		border: 1px solid var(--brand-magenta, #ff2bc7);
-		background: rgba(255, 43, 199, 0.08);
-		color: var(--color-bone, #f5f0ff);
-		font-family: var(--font-display);
-		font-size: 0.78rem;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		cursor: pointer;
-		transition:
-			background 150ms ease,
-			transform 150ms ease;
-	}
-	.closed-btn:hover {
-		background: rgba(255, 43, 199, 0.16);
-		transform: translateY(-1px);
-	}
-	.closed-btn .arrow {
-		font-size: 0.95rem;
-		line-height: 1;
-	}
-	.closed-hint {
-		margin-top: 4px;
-		font-family: var(--font-mono);
-		font-size: 0.72rem;
-		letter-spacing: 0.04em;
-		color: var(--color-fog, #9a8fb8);
-	}
-
-	/* ── Tablet-ish portrait / narrow windows: 3×2 party grid ─── */
-	@media (max-width: 980px) and (orientation: portrait) {
-		.seats {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-	}
-
-	/* ── Phone portrait: 2×3 grid, stacked header, sticky bottom bar. The page
-	   may scroll on very short phones; the Start bar stays pinned. ── */
-	@media (max-width: 640px) and (orientation: portrait) {
-		.lobby {
-			height: auto;
-			min-height: 100%;
-			grid-template-rows: auto auto 1fr auto;
-			gap: 12px;
-			padding: calc(12px + env(safe-area-inset-top)) 14px 0;
-		}
-		.ltop {
-			flex-direction: column;
-			align-items: stretch;
-			gap: 10px;
-			padding-right: 0;
-		}
-		.leave-btn {
-			align-self: flex-start;
-			margin-top: 0;
-			min-height: 40px;
-		}
-		/* In the stacked header the code block must NOT flex (flex-basis 0 in a
-		   column collapses it and the seats grid paints over the code). */
-		.lcode {
-			flex: none;
-		}
-		.code {
-			font-size: clamp(2rem, 9vw, 2.6rem);
-		}
-		.seats {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 10px;
-		}
-		.frame {
-			aspect-ratio: 1 / 1;
-			max-width: none;
-		}
-		.lbar {
-			position: sticky;
-			bottom: 0;
-			z-index: 5;
-			flex-wrap: wrap;
-			gap: 10px;
-			margin: 0 -14px;
-			padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-			background: linear-gradient(180deg, transparent, rgba(5, 3, 16, 0.9) 26%);
-			-webkit-backdrop-filter: blur(10px);
-			backdrop-filter: blur(10px);
-		}
-		.settings {
-			order: 1;
-			flex: 1;
-			justify-content: flex-end;
-		}
-		.chat-tab {
-			order: 0;
-		}
-		.start-wrap {
-			order: 2;
-			margin-left: 0;
-			width: 100%;
-			flex-direction: column-reverse;
-			align-items: stretch;
-			gap: 6px;
-		}
-		.start-reason {
-			text-align: center;
-			white-space: normal;
-		}
-		.start {
-			justify-content: center;
-			width: 100%;
-		}
-		.wait-chip {
-			order: 2;
-			margin-left: 0;
-			width: 100%;
-			box-sizing: border-box;
-			text-align: center;
-			white-space: normal;
-		}
-	}
-
-	/* ── Phone landscape (short height): everything compacts, still one screen. ── */
-	@media (orientation: landscape) and (max-height: 520px) {
-		.lobby {
-			gap: 8px;
-			padding: calc(10px + env(safe-area-inset-top))
-				max(16px, calc(12px + env(safe-area-inset-right))) calc(10px + env(safe-area-inset-bottom))
-				max(16px, calc(12px + env(safe-area-inset-left)));
-		}
-		.ltop {
-			align-items: center;
-			padding-right: 120px;
-		}
-		.leave-btn {
-			margin-top: 0;
-			min-height: 38px;
-			padding: 7px 13px;
-			font-size: 0.64rem;
-		}
-		.lcode {
-			flex-direction: row;
-			align-items: center;
-			gap: 14px;
-		}
-		.kicker {
-			font-size: 0.54rem;
-			letter-spacing: 0.2em;
-		}
-		.kicker .kl {
-			width: 12px;
-		}
-		.code-row {
-			gap: 10px;
-		}
-		.code {
-			font-size: clamp(1.5rem, 9vh, 2.1rem);
-			letter-spacing: 0.08em;
-		}
-		.chip {
-			min-height: 32px;
-			padding: 5px 11px;
-			font-size: 0.6rem;
-		}
-		.error {
-			padding: 7px 12px;
-			font-size: 0.76rem;
-		}
-		.seats {
-			gap: 8px;
-		}
-		.frame {
-			border-radius: 13px;
-			aspect-ratio: 10 / 13;
-		}
-		.badges {
-			top: 5px;
-			left: 5px;
-			right: 5px;
-		}
-		.badge {
-			padding: 2px 6px;
-			font-size: 0.5rem;
-		}
-		.plate {
-			padding: 6px 8px 7px;
-		}
-		.change-hint {
-			margin-top: 3px;
-			padding: 3px 8px;
-			font-size: 0.5rem;
-		}
-		.seat-x {
-			width: 26px;
-			height: 26px;
-			font-size: 0.62rem;
-		}
-		.vac-plus {
-			width: 32px;
-			height: 32px;
-			border-radius: 10px;
-			font-size: 1rem;
-		}
-		.lbar {
-			gap: 8px;
-			min-height: 44px;
-		}
-		.chat-tab,
-		.ctl {
-			min-height: 44px;
-			padding: 8px 12px;
-			font-size: 0.62rem;
-			border-radius: 10px;
-		}
-		.setting-chip,
-		.wait-chip {
-			padding: 8px 11px;
-			font-size: 0.6rem;
-		}
-		.start-reason {
-			font-size: 0.7rem;
-		}
-		.start {
-			min-height: 44px;
-			padding: 9px 18px;
-			font-size: 0.78rem;
-			border-radius: 11px;
-		}
-		.start svg {
-			width: 16px;
-			height: 16px;
-		}
-		.closed {
-			max-width: none;
-			min-height: 100%;
-			padding: calc(62px + env(safe-area-inset-top))
-				max(78px, calc(24px + env(safe-area-inset-right))) calc(28px + env(safe-area-inset-bottom))
-				max(48px, calc(24px + env(safe-area-inset-left)));
-		}
-		.closed-title {
-			font-size: clamp(1.8rem, 12vh, 2.7rem);
-		}
-		.closed-sub {
-			font-size: 0.86rem;
-			line-height: 1.35;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.reveal {
-			animation: none;
-			opacity: 1;
-			transform: none;
-		}
-	}
-
-	/* Party lobby as a monumental lineup of banners and sigils. */
-	.lobby::before,
-	.lobby::after {
-		content: '';
-		position: absolute;
-		pointer-events: none;
-		z-index: -1;
-	}
-	.lobby::before {
-		left: -10vw;
-		top: 17%;
-		width: 60vw;
-		height: 24%;
-		background: #43178f;
-		opacity: 0.25;
-		clip-path: polygon(0 0, 100% 22%, 76% 100%, 0 72%);
-	}
-	.lobby::after {
-		right: -12vw;
-		bottom: 10%;
-		width: 54vw;
-		height: 28%;
-		background: #087b91;
-		opacity: 0.2;
-		clip-path: polygon(22% 0, 100% 26%, 100% 100%, 0 78%);
-	}
-	.leave-btn,
-	.chip,
-	.pill {
-		border: 0;
-		border-radius: 0;
-		background: #20104a;
-		backdrop-filter: none;
-		clip-path: polygon(0 0, 90% 0, 100% 50%, 90% 100%, 0 100%);
-	}
-	.leave-btn:hover,
-	.chip:hover:not(:disabled) {
-		background: #24d4ff;
-		color: #080311;
-	}
-	.code {
-		color: #fff;
-		background: none;
-		-webkit-text-fill-color: currentColor;
-		filter: none;
-		text-shadow: 7px 6px 0 #50139f;
-	}
-	.seats {
-		gap: 3px;
-	}
-	.frame,
-	.seat.mine .frame.filled,
-	.frame.vacant,
-	.frame.vacant:hover:not(:disabled),
-	.frame.vacant:focus-visible {
-		max-width: 260px;
-		border: 0;
-		border-radius: 0;
-		background: color-mix(in srgb, var(--seat) 42%, #100725);
-		box-shadow: none;
-		backdrop-filter: none;
-		clip-path: polygon(12% 0, 100% 6%, 90% 100%, 0 92%);
-	}
-	.seat:nth-child(even) .frame {
-		clip-path: polygon(0 7%, 90% 0, 100% 93%, 10% 100%);
-	}
-	.frame-hit:focus-visible {
-		border-radius: 0;
-	}
-	.shade {
-		inset: auto 0 0;
-		height: 38%;
-		background: rgba(5, 3, 16, 0.82);
-		clip-path: polygon(0 24%, 100% 0, 100% 100%, 0 100%);
-	}
-	.badge,
-	.change-hint,
-	.seat-x,
-	.vac-plus,
-	.chat-badge {
-		border-radius: 0;
+		font: normal clamp(1rem, 1.45vw, 1.3rem)/1.25 var(--font-display);
+		letter-spacing: 0.045em;
+	}
+	.guardian {
+		font-size: 0.9rem;
+		color: var(--color-parchment);
 	}
 	.badge {
-		backdrop-filter: none;
+		color: var(--menu-gold);
+		font-size: 0.82rem;
 	}
 	.seat-x {
-		border: 0;
-		background: #d515aa;
-		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+		position: absolute;
+		top: -6px;
+		right: max(-3px, calc(50% - var(--portrait) * 0.6));
+		border-radius: 50%;
+		background: #17152a;
 	}
-	.vac-plus {
-		border: 0;
-		background: #24d4ff;
-		color: #080311;
-		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+	.seat-x:hover {
+		background: #502e3f;
 	}
-	.sigil-gem {
-		background: var(--seat);
-		box-shadow: none;
-		opacity: 0.62;
+	.lbar {
+		border-top: 1px solid var(--menu-border);
+		padding-top: clamp(15px, 3dvh, 30px);
+		justify-content: space-between;
+		gap: 16px;
+		flex-wrap: wrap;
+		color: var(--color-parchment);
+		font-size: 0.92rem;
 	}
-	.chat-tab,
-	.setting-chip,
-	.wait-chip,
-	.ctl,
+	.settings,
+	.start-wrap {
+		max-width: 100%;
+		flex-wrap: wrap;
+	}
+	.start-wrap {
+		margin-left: auto;
+	}
 	.start {
-		border: 0;
-		border-radius: 0;
-		background: #28115b;
-		backdrop-filter: none;
-		clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%);
+		min-width: 180px;
+		min-height: 50px;
 	}
-	.chat-tab:hover,
-	.ctl:hover:not(:disabled) {
-		background: #24d4ff;
-		color: #080311;
+	.start-reason {
+		max-width: 240px;
+		line-height: 1.35;
+		font-size: 0.88rem;
+		text-align: right;
 	}
-	.start,
-	.start:hover:not(:disabled) {
-		min-width: 230px;
-		justify-content: center;
-		background: #d515aa;
-		box-shadow: none;
-		filter: none;
+	.ctl,
+	.irow input {
+		min-width: 0;
+		min-height: 44px;
+		padding: 0 12px;
+		background: #100c1c;
+		color: white;
+		border: 1px solid var(--menu-border);
+		border-radius: 9px;
+		font-size: 1rem;
 	}
-	.invite-backdrop {
-		backdrop-filter: none;
-		background: rgba(5, 3, 16, 0.82);
+	.ctl {
+		cursor: pointer;
+	}
+	.invite-sheet input:focus-visible,
+	.ctl:focus-visible {
+		outline: 2px solid var(--menu-gold);
+		outline-offset: 2px;
+	}
+	.ctl:disabled {
+		opacity: 0.55;
 	}
 	.invite-sheet {
-		border: 0;
-		border-radius: 0;
-		background: #100725;
-		box-shadow: none;
-		clip-path: polygon(7% 0, 100% 0, 100% 90%, 92% 100%, 0 100%, 0 10%);
+		margin: auto;
+		width: min(530px, 100vw - 28px);
+		max-height: calc(100dvh - 32px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		touch-action: pan-y;
+		background: #12101f;
+		color: var(--menu-cream);
+		padding: clamp(16px, 4vw, 32px);
+		border-radius: 16px;
+		border: 1px solid var(--menu-border);
+	}
+	.invite-sheet::backdrop {
+		background: rgb(5 3 12 / 78%);
+	}
+	.dialog-title {
+		font-size: 1.6rem;
+	}
+	.ihint {
+		margin: 12px 0 20px;
+		line-height: 1.48;
+		overflow-wrap: anywhere;
+	}
+	.irow {
+		flex-wrap: wrap;
 	}
 	.irow input {
-		border: 0;
-		border-bottom: 3px solid #24d4ff;
-		border-radius: 0;
-		background: #080413;
+		flex: 1 1 165px;
 	}
-	.closed-btn {
-		border: 0;
-		border-radius: 0;
-		background: #d515aa;
-		clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%);
+	.idone {
+		margin-top: 16px;
+	}
+	.closed {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 18px;
+		width: min(100%, 570px);
+		margin: auto;
+		text-align: center;
+		padding: var(--menu-clearance) 20px 28px;
+		overflow-wrap: anywhere;
+	}
+	.closed-title {
+		font-size: clamp(2rem, 5vw, 3rem);
+	}
+	.closed-sub,
+	.closed-hint {
+		color: var(--color-parchment);
+		line-height: 1.55;
+	}
+	@media (max-width: 830px) and (min-height: 541px) {
+		.seats {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			row-gap: 26px;
+			--portrait: clamp(68px, min(20vw, 12dvh), 120px);
+		}
+		.lobby {
+			gap: clamp(22px, 4dvh, 40px);
+		}
+		.lbar,
+		.settings,
+		.start-wrap {
+			justify-content: center;
+		}
+		.start-wrap {
+			margin-inline: auto;
+		}
+		.start-reason {
+			text-align: center;
+		}
+	}
+	@media (max-width: 560px) {
+		.tools {
+			gap: 6px;
+		}
+		.tools button {
+			padding-inline: 9px;
+		}
+		.chat-tab {
+			width: 44px;
+			position: relative;
+		}
+		.chat-tab span:not(.chat-badge) {
+			display: none;
+		}
+		.chat-badge {
+			position: absolute;
+			top: -3px;
+			right: -3px;
+		}
+		.room-title {
+			gap: 9px;
+		}
+		.guardian,
+		.badge {
+			font-size: 0.8rem;
+		}
+		.lbar {
+			gap: 12px;
+		}
+		.start-wrap,
+		.start {
+			width: 100%;
+		}
+		.start-reason {
+			max-width: 100%;
+		}
+		.settings .game-btn {
+			padding-inline: 0.8rem;
+		}
+	}
+	@media (max-height: 540px) and (orientation: landscape) {
+		.lobby {
+			padding: var(--menu-top) max(14px, env(safe-area-inset-right))
+				max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+			gap: clamp(12px, 3.5dvh, 22px);
+		}
+		.room-title {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			gap: 12px;
+			flex-wrap: wrap;
+			min-height: 44px;
+			padding-inline: 150px 105px;
+		}
+		.room-title h1 {
+			font-size: 1.65rem;
+		}
+		.status {
+			font-size: 0.78rem;
+			gap: 6px;
+		}
+		.status {
+			flex-direction: column;
+			gap: 2px;
+		}
+		.seats {
+			--portrait: clamp(50px, min(10vw, 18dvh), 88px);
+			margin-top: 14px;
+			gap: 6px;
+		}
+		.portrait {
+			margin-bottom: 2px;
+		}
+		.party h2 {
+			font-size: 1rem;
+		}
+		.seat-hit {
+			gap: 2px;
+		}
+		.seat-x {
+			top: -12px;
+			right: -2px;
+		}
+		.guardian,
+		.badge,
+		.start-reason,
+		.setting {
+			font-size: 0.78rem;
+		}
+		.start {
+			min-width: 118px;
+			min-height: 44px;
+		}
+		.start-reason {
+			max-width: 165px;
+		}
+		.tools button,
+		.sharing button,
+		.settings button {
+			padding-inline: 10px;
+		}
+		.chat-tab {
+			width: 44px;
+		}
+		.chat-tab span:not(.chat-badge) {
+			display: none;
+		}
+		.lbar {
+			padding-top: 10px;
+			gap: 8px;
+		}
+		.settings {
+			gap: 6px;
+		}
+		.ctl {
+			padding-inline: 7px;
+		}
+	}
+	@media (max-height: 540px) and (max-width: 700px) {
+		.status:not(.off) {
+			display: none;
+		}
+		.setting {
+			gap: 5px;
+		}
+		.setting-label {
+			font-size: 0.74rem;
+		}
+		.room-title {
+			padding-inline: 134px 100px;
+			gap: 7px;
+		}
+	}
+	@media (max-width: 550px) and (orientation: landscape) {
+		.lobby {
+			padding-top: var(--menu-clearance);
+		}
+		.room-title {
+			padding-inline: 0;
+		}
+		.seats {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			row-gap: 20px;
+		}
 	}
 </style>

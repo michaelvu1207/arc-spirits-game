@@ -9,7 +9,7 @@
 	 * the SeatColumn, MainStage (or a player's CompositionStage) with PassTurn under it, and
 	 * the Leaderboard; then the overlays of a moment
 	 * (RealmEnter, DestinationReveal, GameStartCutscene). Listening-only logic sits beside it:
-	 * boardSounds.svelte.ts, sceneInput.ts, locationContent.ts, ../hud/infoContext.ts.
+	 * boardSounds.svelte.ts, locationContent.ts, ../hud/infoContext.ts.
 	 */
 	import { onDestroy } from 'svelte';
 	import { stageMoment } from '../stage/stagePriority';
@@ -45,12 +45,10 @@
 	import BoardFrame from './BoardFrame.svelte';
 	import RealmEnter, { measurePortal, type PortalGeometry } from './RealmEnter.svelte';
 	import { watchBoardSounds, watchSceneMusic } from './boardSounds.svelte';
-	import { sceneInputSurface } from './sceneInput';
 	import { locationHasContent } from './locationContent';
 	import InfoLegend from '../hud/InfoLegend.svelte';
 	import { infoContextFor } from '../hud/infoContext';
 	import Leaderboard from '../hud/Leaderboard.svelte';
-	import type { NavigationSceneControls } from './navigationSceneControls';
 	import MainStage, { type ActiveAction } from './MainStage.svelte';
 	import CompositionStage from '../seat/CompositionStage.svelte';
 	import DestinationReveal from '../stage/DestinationReveal.svelte';
@@ -249,8 +247,7 @@
 	// overlay here. The auto-pass / scout-view gates below still key off the raw
 	// pendingCorruptionDiscard / unplacedAugments state.
 
-	// Navigation is interactive whenever it's open — clicking a card locks it in,
-	// clicking the locked card unlocks, clicking another switches the choice.
+	// Picking a realm locks it immediately. Change selection reopens the dial.
 	const hasPowerWork = $derived((myPlayer?.pendingPowerDrafts?.length ?? 0) > 0 || (myPlayer?.navigationPowerOffers?.length ?? 0) > 0 || !!myPlayer?.pendingNavigationTrade);
 	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !hasPowerWork && !busy);
 	// Re-read time at input, including the gap before the next timer tick or
@@ -265,7 +262,7 @@
 		pendingAction === 'unlock' ? null : (myPlayer?.pendingDestination ?? null)
 	);
 	// The local player has locked a destination (navigation still open) → show the
-	// full-screen "confirmed" zoom panel instead of the carousel, with a back-out.
+	// full-screen "confirmed" zoom panel instead of the navigator, with a back-out.
 	const myConfirmedDestination = $derived(
 		navOpen && mySeat && lockedDestination && room.navigation[mySeat]?.locked
 			? lockedDestination
@@ -291,13 +288,8 @@
 			myPlayer?.navigationDestination ??
 			null) as NavigationDestination | null
 	);
-	// Browsing the carousel, the world under the cursor previews as a live "portal";
-	// null clears the preview back to the locked / committed pick.
 	let hoveredDestination = $state<NavigationDestination | null>(null);
 	let pendingPowerDestination = $state<NavigationDestination | null>(null);
-	// The carousel unmounts on commit, and a disabled card never fires mouseleave, so
-	// clear the hover whenever the pick UI closes — otherwise a stale hover bleeds a
-	// phantom "Live" portal into the next navigation round.
 	$effect(() => {
 		if (!canPickDestination) hoveredDestination = null;
 	});
@@ -312,8 +304,7 @@
 				room.phase === 'awakening' ||
 				room.phase === 'cleanup')
 	);
-	// Spectators can't hover or lock a pick, so frame the busiest realm for them — one
-	// card always reads as the live window and the splat shows a real world.
+	// Spectators can't lock a pick, so frame the busiest realm for them.
 	const spectatorFocus = $derived.by<NavigationDestination | null>(() => {
 		if (mySeat) return null;
 		let best: NavigationDestination | null = null;
@@ -327,21 +318,19 @@
 		}
 		return best;
 	});
-	// One shared "browse focus" so the open portal card and the splat always agree on
-	// which world is live: hover → locked pick → committed → (spectator) busiest realm.
 	const browseFocus = $derived(
 		hoveredDestination ?? lockedDestination ?? activeDestination ?? spectatorFocus
 	);
 	// Browse → the shared focus; inside the realm → lock onto the committed destination.
 	// Drives per-scene music (navigation music ignores the destination, so hovering the
-	// carousel never changes the soundtrack — only the realm phases do).
+	// navigator never changes the soundtrack — only the realm phases do).
 	const focusDestination = $derived(inRealm ? activeDestination : browseFocus);
 	// ── Navigation → realm presentation choreography (client-only) ─────────────
 	// The engine reveals destinations and steps into the location phase in a single
 	// atomic transition. We replay it as an ordered beat for the local view so the
 	// player reads it as: confirmation panel → "who went where" reveal → realm-enter
 	// flourish (the splat finally dollies in) → location interaction.
-	//   'idle'   — normal play (carousel / confirmed panel / location UI)
+	//   'idle'   — normal play (navigator / confirmed panel / location UI)
 	//   'reveal' — the "Destinations Revealed" overlay (rendered from a frozen snapshot)
 	//   'enter'  — the iris + "Entering {Realm}" flourish while the splat zooms in
 	let revealSeq = $state<'idle' | 'reveal' | 'enter'>('idle');
@@ -363,7 +352,7 @@
 	// it shows the world the local player is engaged with and only CHANGES when they lock a
 	// NEW destination. So it never snaps back to the neutral wallpaper when the navigation
 	// phase re-opens between rounds, and backing out of a pick ("Change selection") leaves
-	// the backdrop untouched. Swiping the carousel never swaps it — only a deliberate lock
+	// the backdrop untouched. Browsing the dial never swaps it — only a deliberate lock
 	// does (which fires the splat's own world-switch warp). Before anyone has committed
 	// (round 1) it's the default wallpaper. Through browse/confirm it stays a blurred
 	// wallpaper; it sharpens and dollies in only on the realm-enter dive. The confirm
@@ -402,7 +391,7 @@
 	//   'enter'  — iris + dolly flourish (main splat push→1)
 	//   'realm'  — committed, inside location/encounter/cleanup (splat sharp + dollied)
 	//   'confirm'— locked a pick, navigation still open (the confirm circle)
-	//   'browse' — carousel / compass (or spectator wallpaper)
+	//   'browse' — compass (or spectator wallpaper)
 	const navView = $derived<'browse' | 'confirm' | 'reveal' | 'enter' | 'realm'>(
 		revealSeq === 'reveal'
 			? 'reveal'
@@ -580,26 +569,6 @@
 		if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
 		flyMode = !flyMode;
 	}
-
-	// ── Full-screen scene input ──────────────────────────────────────────────
-	// Empty gameplay space now manipulates the navigation carousel. HUD controls sit
-	// above this surface and keep normal pointer behavior, while transparent HUD gaps
-	// fall through to this shared input layer.
-	let navSceneControls = $state<NavigationSceneControls | null>(null);
-	const sceneInputActive = $derived(
-		navView === 'browse' &&
-			navOpen &&
-			!navExpired &&
-			!!navSceneControls &&
-			!flyMode &&
-			moment === null &&
-			!settingsOpen &&
-			!infoOpen &&
-			!bagOpen &&
-			!showStartCutscene
-	);
-	/** What the full-screen pointer surface reads on each event (sceneInput.ts). */
-	const readSceneInput = () => ({ active: sceneInputActive, controls: navSceneControls });
 
 	// ── The three columns (BoardFrame) ─────────────────────────────────────────
 	// The frame lays out the trait list, the stage and the players, and owns the paging of a
@@ -1239,7 +1208,7 @@
 
 <svelte:window onkeydown={dev ? onSplatFlyKey : undefined} />
 
-<div class="tft" class:scene-capture={sceneInputActive}>
+<div class="tft">
 	<!-- ── Splat world: blurred, vignetted live background behind everything ── -->
 	<!-- Skipped on metered/slow/Data-Saver connections; board remains fully playable
 	     with the radial-gradient base background defined on .tft in this file. -->
@@ -1266,19 +1235,7 @@
 		</div>
 	{/if}
 
-	<div
-		class="scene-input"
-		class:active={sceneInputActive}
-		aria-hidden="true"
-		data-testid="scene-input"
-		use:sceneInputSurface={readSceneInput}
-	></div>
-
-	<!-- ── Floating HUD stack: the splat owns the full viewport, while traits, stage,
-	     leaderboard, controls and the phase rail float above it. Transparent HUD gaps
-	     fall through to the full-screen scene input during navigation. ── -->
 	<div class="shell" inert={boardCovered}>
-		<!-- ── Nav bar: round/phase/timer (centered) + game controls (right) ── -->
 		<!-- ── Top bar: round/phase/timer (centred) + game controls and menu (right) ── -->
 		<BoardTopBar
 			{room}
@@ -1309,6 +1266,19 @@
 		<!-- ── The three columns: trait list · stage · players (BoardFrame lays them out). ── -->
 		<BoardFrame bind:this={frame} bind:stageCell={stageCellEl} bind:sidePage>
 			{#snippet left()}
+				{#if !e2eMode && room.status === 'active' && mySeat}
+					<!-- The guide stays mounted (it remembers the steps it has shown) but steps aside
+					     while a moment owns the centre: on a small screen it would sit on top of it. -->
+					<div class="coach-host" class:held={moment !== null} inert={moment !== null}>
+						<GuidedCoach
+							phase={room.phase}
+							mode={room.mode ?? 'casual'}
+							pendingKind={guidePendingKind}
+							{lockedDestination}
+							destination={myPlayer?.navigationDestination ?? null}
+						/>
+					</div>
+				{/if}
 				<!-- The trait list reflects the scouted player while scouting; the rune
 				     carry slots sit as a row directly above it. -->
 				<SeatColumn
@@ -1381,7 +1351,6 @@
 						onPlaceAugment={placeAugment}
 						onDiscardAugments={discardAugments}
 						onDiscardSpirits={discardSpirits}
-						onSceneControls={(controls) => (navSceneControls = controls)}
 						{busy}
 						seatAffordances={myAffordances}
 						onTakeoverOpenChange={(open) => (stageTakeoverOpen = open)}
@@ -1468,19 +1437,6 @@
 	{#if bagOpen}
 		<BagViewer {room} {spiritImages} onClose={() => (bagOpen = false)} />
 	{/if}
-	{#if !e2eMode && room.status === 'active' && mySeat}
-		<!-- The guide stays mounted (it remembers the steps it has shown) but steps aside
-		     while a moment owns the centre: on a small screen it would sit on top of it. -->
-		<div class="coach-host" class:held={moment !== null} inert={moment !== null}>
-			<GuidedCoach
-				phase={room.phase}
-				mode={room.mode ?? 'casual'}
-				pendingKind={guidePendingKind}
-				{lockedDestination}
-				destination={myPlayer?.navigationDestination ?? null}
-			/>
-		</div>
-	{/if}
 
 	<!-- A Power choice shows its own error, in the stage. -->
 	{#if actionError && moment !== 'powerChoice'}<div class="error">{actionError}</div>{/if}
@@ -1543,20 +1499,6 @@
 		z-index: 0;
 		pointer-events: none;
 	}
-	.scene-input {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		pointer-events: none;
-		touch-action: none;
-	}
-	.scene-input.active {
-		pointer-events: auto;
-		cursor: grab;
-	}
-	.scene-input.active:active {
-		cursor: grabbing;
-	}
 	/* Fly mode (authoring): bring the splat above the frame and make it
 	   interactive so it can capture the pointer for mouse-look. */
 	.splat-layer.fly {
@@ -1613,8 +1555,10 @@
 			--hud-pad-x: 7.5px;
 			--hud-pad-y: 4.5px;
 			--hud-gap: 4.5px;
-			--hud-left-w: clamp(142px, 20vw, 180px);
-			--hud-right-w: clamp(112px, 16vw, 148px);
+			/* Share the grid's available width, excluding the rail and safe
+			   insets, so all three columns resize in the same layout pass. */
+			--hud-left-w: clamp(142px, 23.5%, 180px);
+			--hud-right-w: clamp(122px, 17%, 148px);
 			--hud-rail-content-w: 42px;
 			--rune-row-slot-size: 1.75rem;
 			--rune-gap: 0.22rem;
@@ -1629,13 +1573,14 @@
 			--trait-pip-font: 0.68rem;
 			--trait-section-gap: 0.5rem;
 			--lb-gap: 18px;
-			--lb-row-min-h: 34px;
+			--lb-row-min-h: 44px;
+			--lb-edge: 8px;
 			--lb-lane: 21px;
 			--lb-avatar: 32px;
 			--lb-me-avatar: 42px;
 			--lb-boss-avatar: 38px;
 			--lb-name-size: 0.68rem;
-			--lb-name-w: 4.9rem;
+			--lb-name-w: min(4.9rem, 100%);
 			--lb-pts-size: 0.82rem;
 			--lb-me-pts-size: 1.15rem;
 			--lb-chip-size: 0.68rem;
@@ -1645,7 +1590,7 @@
 			--lb-potential-w: 5rem;
 			--lb-bounty-size: 15px;
 			--stage-view-gap: 0.55rem;
-			--stage-title-size: clamp(1.35rem, 4.4vh, 1.85rem);
+			--stage-title-size: clamp(1rem, 3vw, 1.35rem);
 			--stage-instruction-height: calc(var(--rune-row-slot-size) + 2px);
 			--stage-instruction-top: calc(
 				(var(--hud-pad-y) * 0.5) + (var(--rune-row-slot-size) * 0.75) +
@@ -1663,6 +1608,15 @@
 			--int-grid-gap: 0.55rem;
 			--int-card-max: 12.25rem;
 			--int-card-radius: 12px;
+		}
+		@media (max-width: 740px) {
+			.tft {
+				--trait-row-pad: 6px 2px;
+				--trait-gap: 6px;
+				--trait-icon: 30px;
+				--trait-pip-size: 14px;
+				--trait-name-size: 0.8rem;
+			}
 		}
 		.shell {
 			box-sizing: border-box;

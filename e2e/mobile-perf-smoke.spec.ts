@@ -60,11 +60,21 @@ test.describe('mobile-perf smoke', () => {
 		await expect(page).toHaveURL(room);
 		await settings.tap();
 		await expect(page.getByTestId('settings-panel')).toBeVisible();
+		// The game, not the menu, owns the renderer. Use a real Solo board
+		// (no e2e flag) so mounting and disposal are both exercised.
+		const canvas = page.locator('.splat-layer .splat-canvas');
+		await expect(canvas).toHaveCount(0);
+		await page.getByTestId('splat-quality-30').tap();
+		await expect(canvas).toHaveCount(1);
+		await page.getByTestId('splat-quality-off').tap();
+		await expect(canvas).toHaveCount(0);
 		expect(attempts).toBe(1);
 		expect(errors, `unexpected runtime errors:\n${errors.join('\n')}`).toHaveLength(0);
 	});
 
-	test('a visible rotate prompt wins even when WebKit still reports landscape', async ({ page }) => {
+	test('a visible rotate prompt wins even when WebKit still reports landscape', async ({
+		page
+	}) => {
 		await page.addInitScript(() => {
 			localStorage.setItem('asp:splat-quality', '"off"::v1');
 			// Hold back just the JS orientation signal. CSS and the browser's
@@ -95,44 +105,37 @@ test.describe('mobile-perf smoke', () => {
 		await expect(page.getByTestId('settings-panel')).toBeVisible();
 	});
 
-	test('splat quality setting toggles the background and persists', async ({ page }) => {
-		// Do not overwrite the preference on reload: that would mask failed writes.
-		await page.addInitScript(() => {
-			if (!sessionStorage.getItem('seeded-splat-quality')) {
-				localStorage.setItem('asp:splat-quality', '"off"::v1');
-				sessionStorage.setItem('seeded-splat-quality', 'true');
-			}
+	test('the two title routes and room finder never load a 3D world, even with graphics enabled', async ({
+		page
+	}) => {
+		const worlds: string[] = [];
+		page.on('request', (req) => {
+			if (new URL(req.url()).pathname.endsWith('.spz')) worlds.push(req.url());
 		});
+
+		await page.goto('/game');
+		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
+		await page.getByTestId('menu-settings').tap();
+		await page.getByTestId('splat-quality-60').tap();
+		await expect(page.getByTestId('splat-quality-60')).toHaveAttribute('aria-checked', 'true');
+		await expect(page.locator('.splat-canvas')).toHaveCount(0);
+
 		await page.goto('/play');
 		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
-
-		// The persistent /play layout owns the splat now; MenuShell is transparent.
-		const splatCanvas = page.locator('.play-bg .splat-canvas');
-		await expect(splatCanvas).toHaveCount(0);
-
-		// Mount the renderer explicitly, proving the setting is live without paying
-		// its multi-megabyte world decode during every unrelated platform test.
 		await page.getByTestId('menu-settings').tap();
+		await expect(page.getByTestId('splat-quality-60')).toHaveAttribute('aria-checked', 'true');
 		await page.getByTestId('splat-quality-30').tap();
-		await expect(splatCanvas).toHaveCount(1);
-
-		// Open the graphics settings popover and switch the background Off.
-		await expect(page.getByTestId('menu-settings-panel')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await page.getByTestId('play-open').tap();
+		await expect(page.getByTestId('create-room')).toBeVisible();
+		await page.getByTestId('menu-settings').tap();
+		await expect(page.getByTestId('splat-quality-30')).toHaveAttribute('aria-checked', 'true');
 		await page.getByTestId('splat-quality-off').tap();
-		await expect(page.getByTestId('splat-quality-off')).toHaveAttribute('aria-checked', 'true');
-
-		// Off unmounts the WebGL background entirely (the gradient shell remains).
-		await expect(splatCanvas).toHaveCount(0);
-
-		// Choice persists across a reload (localStorage-backed store).
 		await page.reload();
-		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
-		await expect(page.locator('.play-bg .splat-canvas')).toHaveCount(0);
+		await expect(page.getByTestId('create-room')).toBeVisible();
 		await page.getByTestId('menu-settings').tap();
 		await expect(page.getByTestId('splat-quality-off')).toHaveAttribute('aria-checked', 'true');
-
-		// Restore to 60 so the setting is demonstrably live (background comes back).
-		await page.getByTestId('splat-quality-60').tap();
-		await expect(page.locator('.play-bg .splat-canvas')).toHaveCount(1);
+		await expect(page.locator('.splat-canvas')).toHaveCount(0);
+		expect(worlds).toEqual([]);
 	});
 });

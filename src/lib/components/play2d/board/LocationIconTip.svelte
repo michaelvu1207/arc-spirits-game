@@ -4,7 +4,7 @@
 
 	let { tip, accent = '#5cdfff' }: { tip: IconTip | null; accent?: string } = $props();
 
-	// Rendered on <body> so no transformed ancestor (stage scaling, carousel 3D) can move
+	// Rendered on <body> so no transformed ancestor (stage scaling) can move
 	// `position: fixed` away from the corner of the screen.
 	function portal(node: HTMLElement) {
 		document.body.appendChild(node);

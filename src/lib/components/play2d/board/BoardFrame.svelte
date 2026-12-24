@@ -38,7 +38,7 @@
 		sidePage = $bindable(null)
 	}: Props = $props();
 
-	// The pattern mirrors the proven nav carousel in SpiritWorldBoard: definite sizing,
+	// Use definite sizing,
 	// min-width:0, scroll-snap, and a rAF-throttled scroll handler tracking the active page.
 	let isMobile = $state(false);
 	let pagerEl = $state<HTMLDivElement | null>(null);
@@ -229,8 +229,7 @@
 	/* ──────────────────────────────────────────────────────────────────────────
 	   PHONE LAYOUT (≤600px). The desktop 3-track grid becomes a horizontal swipe
 	   pager of three full-width pages — Traits · Stage · Leaderboard — under the
-	   pinned nav bar. Page dots track / drive the active page. Mirrors the proven
-	   nav carousel in SpiritWorldBoard (definite sizing, min-width:0, scroll-snap).
+	   pinned nav bar. Page dots track / drive the active page.
 	   ────────────────────────────────────────────────────────────────────────── */
 	@media (max-width: 600px) {
 		/* The pager turns into a snap-scrolling row of three full-width pages. */
@@ -325,11 +324,15 @@
 		}
 		.trait-col {
 			min-width: 0;
+			padding: 0;
 			overflow-clip-margin: 0 22px 22px 0;
 		}
 		.players-col {
 			min-width: 0;
-			padding-right: 2px;
+			/* Keep even a scrolled six-seat list below the top-bar buttons.
+			   Don't inherit the old single-page phone gutters on either side. */
+			margin-top: calc(44px + 2 * var(--hud-gap));
+			padding: 0 2px 0 0;
 		}
 		.stage-foot {
 			padding-top: 2px;

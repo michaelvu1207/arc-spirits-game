@@ -1,29 +1,10 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import PlayPage from '../play/+page.svelte';
-	import SplatBackground from '$lib/components/play2d/shell/SplatBackground.svelte';
-	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
+	import { installTouchSurface } from '$lib/play/touchSurface';
 
-	const graphics = getGraphicsSettings();
-	const SPLAT_SRC = '/splats/abyssal-portal.spz';
+	// /game bypasses the /play layout but is the very same title screen.
+	onMount(() => installTouchSurface());
 </script>
 
-<svelte:head>
-	<title>Arc Spirits</title>
-</svelte:head>
-
-<div class="play-bg" aria-hidden="true">
-	{#if graphics.splatEnabled}
-		<SplatBackground src={SPLAT_SRC} blur={0} push={0} />
-	{/if}
-</div>
-
 <PlayPage />
-
-<style>
-	.play-bg {
-		position: fixed;
-		inset: 0;
-		z-index: 0;
-		background: var(--color-void, #050310);
-	}
-</style>

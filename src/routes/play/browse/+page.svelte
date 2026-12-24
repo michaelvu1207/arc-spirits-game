@@ -15,7 +15,7 @@
 </script>
 
 <svelte:head>
-	<title>Servers | Arc Spirits</title>
+	<title>Custom Lobby | Arc Spirits</title>
 </svelte:head>
 
 <MenuShell>

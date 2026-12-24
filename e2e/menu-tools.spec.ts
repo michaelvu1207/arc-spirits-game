@@ -7,16 +7,23 @@ test.describe('menu tools remain useful without live season data', () => {
 	});
 
 	test('menu destinations use distinct icons and render recoverable states', async ({ page }) => {
-		// The shared E2E project disables WebGL; keep the persistent splat unmounted
-		// so this menu test exercises application hydration and controls.
 		await page.goto('/play');
 
-		for (const testId of ['hall-of-guardians', 'composition-builder', 'ranked-season']) {
+		for (const testId of ['solo-play', 'play-open', 'play-versions']) {
 			const destination = page.getByTestId(testId);
 			await expect(destination).toBeVisible();
 			await expect(destination.locator('svg')).toHaveCount(1);
 		}
 
+		// Only the local explorer still serves these separate tools. The
+		// main game must never strand the player on one of its retired pages.
+		if (process.env.PUBLIC_ARC_LOCAL_EXPLORER !== '1') {
+			for (const path of ['/play/ranked', '/play/builder', '/play/champions']) {
+				await expect(page.locator('a[href="' + path + '"]')).toHaveCount(0);
+				expect((await page.request.get(path)).status()).toBe(404);
+			}
+			return;
+		}
 		const rankedResponse = await page.goto('/play/ranked');
 		expect(rankedResponse?.status()).toBe(200);
 		await expect(page.getByRole('heading', { name: /Ranked/ }).first()).toBeVisible();
@@ -38,7 +45,7 @@ test.describe('menu tools remain useful without live season data', () => {
 		await expect(hallState.first()).toBeVisible();
 	});
 
-	test('outside-game surfaces use flat clipped shapes instead of cards', async ({
+	test('the menu shares gameplay controls and the profile opens the account route', async ({
 		page
 	}, testInfo) => {
 		const expectFlatShape = async (selector: string) => {
@@ -60,55 +67,27 @@ test.describe('menu tools remain useful without live season data', () => {
 
 		await page.goto('/play');
 		await expect(page.getByRole('link', { name: /Solo Play/ })).toBeVisible();
-		const identityBox = await page.getByTestId('profile-dock').boundingBox();
-		expect(identityBox).not.toBeNull();
-		expect(identityBox!.x).toBeGreaterThan(1000);
+		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
+		await expect(page.getByTestId('solo-play')).toHaveClass(/game-btn amber/);
+		await expect(page.getByTestId('play-open')).toHaveClass(/game-btn ghost/);
+		await page.screenshot({ path: testInfo.outputPath('main-menu.png'), fullPage: true });
 
-		const modeStyle = await page.getByRole('link', { name: /Solo Play/ }).evaluate((element) => {
-			const style = getComputedStyle(element);
-			return {
-				borderRadius: style.borderRadius,
-				backgroundImage: style.backgroundImage,
-				clipPath: style.clipPath
-			};
-		});
-		expect(modeStyle.borderRadius).toBe('0px');
-		expect(modeStyle.backgroundImage).toBe('none');
-		expect(modeStyle.clipPath).not.toBe('none');
+		const settings = page.getByTestId('menu-settings');
+		await settings.press('Enter');
+		await expect(page.getByTestId('menu-settings-panel')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeFocused();
 
-		const iconTreatment = await page
-			.locator('.m-gem')
-			.first()
-			.evaluate((element) => {
-				const wrapper = getComputedStyle(element);
-				const icon = element.querySelector('svg');
-				return {
-					borderWidth: wrapper.borderWidth,
-					backgroundImage: wrapper.backgroundImage,
-					backgroundColor: wrapper.backgroundColor,
-					clipPath: wrapper.clipPath,
-					iconWidth: icon?.getBoundingClientRect().width ?? 0
-				};
-			});
-		expect(iconTreatment.borderWidth).toBe('0px');
-		expect(iconTreatment.backgroundImage).toBe('none');
-		expect(iconTreatment.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-		expect(iconTreatment.clipPath).toBe('none');
-		expect(iconTreatment.iconWidth).toBeGreaterThanOrEqual(34);
-
-		await expect
-			.poll(() => page.locator('.modes').evaluate((element) => getComputedStyle(element).opacity))
-			.toBe('1');
-		await page.screenshot({ path: testInfo.outputPath('bold-graphic-menu.png'), fullPage: true });
-
-		await page.getByTestId('profile-dock').click();
+		const trigger = page.getByTestId('profile-dock');
+		await trigger.press('Enter');
 		const profile = page.getByRole('dialog', { name: 'Your profile' });
 		await expect(profile).toBeVisible();
-		await expect
-			.poll(() => profile.evaluate((element) => getComputedStyle(element).borderRadius))
-			.toBe('0px');
-
-		await page.goto('/account');
+		await page.keyboard.press('Escape');
+		await expect(profile).toHaveCount(0);
+		await expect(trigger).toBeFocused();
+		await trigger.click();
+		await profile.getByRole('button', { name: /sign in \/ create account/i }).click();
+		await expect(page).toHaveURL(/\/account$/);
 		const accountSurface = page.locator('.card').first();
 		await expect(accountSurface).toBeVisible();
 		const accountTitle = page.getByRole('heading', { name: 'Account' });
@@ -138,47 +117,61 @@ test.describe('menu tools remain useful without live season data', () => {
 
 		await page.goto('/play/browse');
 		await expect(page.locator('.create-btn')).toBeVisible();
-		await expectFlatShape('.create-btn');
+		await expect(page.getByTestId('create-room')).toHaveClass(/game-btn amber/);
+		if (process.env.PUBLIC_ARC_LOCAL_EXPLORER === '1') {
+			await page.goto('/play/builder');
+			await expect(page.getByTestId('builder-root')).toHaveAttribute('data-restored', 'true');
+			await expectFlatShape('.panel');
 
-		await page.goto('/play/builder');
-		await expect(page.getByTestId('builder-root')).toHaveAttribute('data-restored', 'true');
-		await expectFlatShape('.panel');
-
-		await page.goto('/play/ranked');
-		await expect(page.locator('.card').first()).toBeVisible();
-		await expectFlatShape('.card');
+			await page.goto('/play/ranked');
+			await expect(page.locator('.card').first()).toBeVisible();
+			await expectFlatShape('.card');
+		}
 
 		const manifest = await (await page.request.get('/manifest.json')).json();
 		expect(manifest.orientation).toBe('landscape');
 	});
 
-	test('organized home composition fits a landscape phone', async ({ page }, testInfo) => {
-		await page.setViewportSize({ width: 852, height: 393 });
-		await page.goto('/play');
-		await expect(page.getByRole('link', { name: /Solo Play/ })).toBeVisible();
-		await expect(page.getByTestId('profile-dock')).toBeVisible();
-
-		const identityBox = await page.getByTestId('profile-dock').boundingBox();
-		const soloBox = await page.getByRole('link', { name: /Solo Play/ }).boundingBox();
-		const quickBox = await page.getByRole('link', { name: /Quick Play/ }).boundingBox();
-		const lobbyBox = await page.getByRole('link', { name: /Custom Lobby/ }).boundingBox();
-		const logoBox = await page.locator('.logo').boundingBox();
-		expect(identityBox).not.toBeNull();
-		expect(soloBox).not.toBeNull();
-		expect(quickBox).not.toBeNull();
-		expect(lobbyBox).not.toBeNull();
-		expect(logoBox).not.toBeNull();
-		expect(identityBox!.x).toBeGreaterThan(560);
-		expect(identityBox!.x).toBeGreaterThan(soloBox!.x + soloBox!.width);
-		expect(logoBox!.y + logoBox!.height).toBeLessThanOrEqual(soloBox!.y);
-		expect(quickBox!.x).toBeCloseTo(soloBox!.x, 0);
-		expect(lobbyBox!.x).toBeCloseTo(soloBox!.x, 0);
-		expect(quickBox!.width).toBeCloseTo(soloBox!.width, 0);
-		expect(lobbyBox!.width).toBeCloseTo(soloBox!.width, 0);
-
-		await expect
-			.poll(() => page.locator('.modes').evaluate((element) => getComputedStyle(element).opacity))
-			.toBe('1');
-		await page.screenshot({ path: testInfo.outputPath('organized-phone-landscape.png') });
-	});
+	for (const viewport of [
+		{ width: 852, height: 393 },
+		{ width: 390, height: 844 },
+		{ width: 568, height: 320 }
+	]) {
+		test(
+			'primary actions fit ' + viewport.width + ' × ' + viewport.height,
+			async ({ page }, testInfo) => {
+				await page.setViewportSize(viewport);
+				await page.goto('/game');
+				await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
+				await expect(page.locator('.title-block')).toHaveCSS('opacity', '1');
+				const logo = page.getByRole('heading', { name: /Arc Spirits/ });
+				const solo = page.getByTestId('solo-play');
+				const custom = page.getByTestId('play-open');
+				for (const item of [
+					logo,
+					solo,
+					custom,
+					page.getByTestId('profile-dock'),
+					page.getByTestId('menu-settings'),
+					page.getByTestId('play-versions')
+				]) {
+					await expect(item).toBeInViewport({ ratio: 0.99 });
+				}
+				const title = await logo.boundingBox();
+				const play = await solo.boundingBox();
+				const join = await custom.boundingBox();
+				expect(title!.y + title!.height).toBeLessThanOrEqual(play!.y + 0.5);
+				expect(play!.y + play!.height).toBeLessThanOrEqual(join!.y);
+				expect(join!.x).toBeCloseTo(play!.x, 0);
+				expect(join!.width).toBeCloseTo(play!.width, 0);
+				expect(play!.height).toBeGreaterThanOrEqual(44);
+				expect(join!.height).toBeGreaterThanOrEqual(44);
+				await page.screenshot({ path: testInfo.outputPath('phone-menu.png') });
+				await custom.click();
+				await expect(page.getByTestId('create-room')).toBeInViewport({ ratio: 0.99 });
+				await expect(page.getByTestId('join-room-code')).toBeInViewport({ ratio: 0.99 });
+				await expect(page.getByTestId('create-private-room')).toHaveCount(0);
+			}
+		);
+	}
 });

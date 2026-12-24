@@ -119,10 +119,8 @@ async function checkCompactNavigation(page) {
 	const guide = page.getByRole('button', { name: 'End guide', exact: true }).first();
 	if (await guide.isVisible()) await guide.click();
 	await page.setViewportSize({ width: 844, height: 390 });
-	const carousel = page.getByTestId('nav-carousel');
-	// Use actual hit testing: dispatchEvent would miss the transparent slide
-	// intercepting taps over cards that recede into the 3D carousel.
-	await carousel.getByTestId('location-Water Region').click();
+	// Exercise native hit testing on the bottom sector, not a synthetic event.
+	await page.getByTestId('realm-compass').getByTestId('location-Water Region').click();
 	const change = page.getByTestId('exit-confirmed');
 	await change.waitFor();
 	const inside = await change.evaluate((button) => {

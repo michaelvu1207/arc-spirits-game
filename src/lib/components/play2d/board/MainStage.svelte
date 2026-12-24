@@ -18,7 +18,6 @@
 	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
 	import '../stage/scene.css';
 	import SpiritWorldBoard from './SpiritWorldBoard.svelte';
-	import type { NavigationSceneControls } from './navigationSceneControls';
 	import ConfirmDestinationCircle from '../stage/ConfirmDestinationCircle.svelte';
 	import DrawTray from '../stage/DrawTray.svelte';
 	import CombatOverlay from '../stage/CombatOverlay.svelte';
@@ -64,11 +63,10 @@
 		/** Another moment owns the centre (stagePriority.ts `stageMoment`): this stage stays
 		 *  mounted, so staged picks survive, but is not drawn or clickable. */
 		covered?: boolean;
-		/** The carousel card to render as the live "portal" (hover preview / locked pick). */
+		/** Highlighted sector (hover, keyboard focus or locked pick). */
 		focusedDestination?: NavigationDestination | null;
 		onHoverDestination?: (destination: NavigationDestination | null) => void;
 		onSelectDestination: (destination: NavigationDestination) => void;
-		onSceneControls?: (controls: NavigationSceneControls | null) => void;
 		onResolveInteraction: (rowIndex: number, choices: number[], costChoices: number[]) => void;
 		/** Fight the monster card at this index of the player's hand (Arcane Abyss; at the Great
 		 *  Plains with the payment of its Monster Fight trade). */
@@ -163,7 +161,6 @@
 		focusedDestination = null,
 		onHoverDestination,
 		onSelectDestination,
-		onSceneControls,
 		onResolveInteraction,
 		onStartCombat,
 		onKeepMonsterCard,
@@ -547,7 +544,6 @@
 						{focusedDestination}
 						onHover={onHoverDestination}
 						onSelect={onSelectDestination}
-						{onSceneControls}
 						gameLocations={assets.gameLocations}
 						iconPool={assets.iconPool}
 						guardianAssets={assets.guardianAssets}
@@ -865,22 +861,11 @@
 		width: 100%;
 		height: 100%;
 		display: grid;
-		/* minmax(0,1fr) caps the column at the container width. Without it the
-		   implicit `auto` column sizes to its content's max-content — which a wide
-		   child (e.g. the mobile nav carousel's 5 slides) blows past the viewport,
-		   overflowing/clipping instead of letting overflow-x scroll. */
 		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
 		min-height: 0;
 		overflow: hidden;
 	}
-	/* A self-contained stage shell. The instruction owns a stable top row while the
-	   active interaction gets the full remaining area, so child components never
-	   push their own "what to do" labels around. It takes
-	   the FULL stage height (not shrink-to-content) so children that need a definite
-	   container — the location interaction menu's scroll region, and the navigator
-	   board whose compass-vs-cards decision measures the available area — get a
-	   stable size. */
 	/* Hidden under a moment: its looping animations rest too. */
 	.stage.covered :global(*) {
 		animation-play-state: paused !important;
@@ -888,6 +873,7 @@
 	.stage.covered {
 		visibility: hidden;
 	}
+	/* A stable top row and the full remaining stage for the dial or interaction. */
 	.view {
 		position: relative;
 		z-index: 1;
@@ -901,6 +887,18 @@
 		height: 100%;
 		max-height: 100%;
 		min-height: 0;
+	}
+	/* At larger text sizes the side columns can take most of a tablet.
+	   Fit the heading to the same cell as the dial, not the whole window. */
+	.view:not(.centered) {
+		container-type: inline-size;
+	}
+	.view:not(.centered) > .main-instruction:not(.notice) {
+		font-size: clamp(1rem, 8cqw, var(--stage-title-size, clamp(1.8rem, 3.2vw, 2.8rem)));
+		padding-inline: 0;
+		line-height: 1;
+		white-space: normal;
+		text-wrap: balance;
 	}
 	.main-instruction {
 		position: absolute;
@@ -1233,8 +1231,7 @@
 			gap: 0.55rem;
 			width: min(460px, 100%);
 		}
-
-		}
+	}
 	@media (orientation: landscape) and (max-height: 520px) {
 		.decision-flow {
 			gap: 0.45rem;

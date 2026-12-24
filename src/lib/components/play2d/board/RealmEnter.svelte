@@ -75,7 +75,7 @@
 	   navigator's centre; the window grows from the "Going to" circle's size out
 	   past the screen, revealing the splat world (which sharpens + dollies in
 	   beneath). Above it the title rises, holds and lifts away — together they
-	   cover the carousel→HUD swap. pointer-events:none so nothing eats clicks. */
+	   cover the navigator→HUD swap. pointer-events:none so nothing eats clicks. */
 
 	/* Registered so the gradient's hole radius can be ANIMATED (a plain custom
 	   property can't tween). Modern-browser feature; matches the WebGL splat baseline. */

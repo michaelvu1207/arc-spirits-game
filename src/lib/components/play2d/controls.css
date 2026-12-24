@@ -7,6 +7,7 @@
  *   game-btn          the main action of a moment: Confirm, Continue, Pass turn
  *   game-btn ghost    the other way out: Cancel, Back, Skip
  *   game-btn amber    a main action that is urgent or a reward
+ *   game-check        a small checkbox with a full 44px touch target
  *   game-close        the square "x" that closes a panel
  *   game-pill         one of several options side by side; `on` (or aria-pressed) marks the
  *                     chosen one. Its colour is --pill (cyan unless the component sets it)
@@ -171,5 +172,50 @@
 	.game-btn {
 		padding: 0 1rem;
 		font-size: 0.74rem;
+	}
+}
+
+/* The whole box (and its label) is tappable. Draw the check at a readable
+   size within it, independent of the browser's native checkbox styling. */
+input.game-check[type='checkbox'] {
+	appearance: none;
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin-inline: -12px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+}
+.game-check::before {
+	content: '';
+	width: 20px;
+	height: 20px;
+	border-radius: 5px;
+	border: 1px solid rgb(255 255 255 / 42%);
+	background: #080611;
+}
+.game-check:checked::before {
+	content: '✓';
+	text-align: center;
+	line-height: 18px;
+	color: var(--color-void);
+	font-weight: bold;
+	background: var(--menu-gold, var(--brand-amber));
+}
+.game-check:focus-visible::before {
+	outline: 2px solid white;
+	outline-offset: 2px;
+}
+@media (forced-colors: active) {
+	input.game-check[type='checkbox'] {
+		appearance: auto;
+	}
+	.game-check::before {
+		display: none;
 	}
 }

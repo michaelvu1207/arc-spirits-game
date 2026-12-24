@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { getGuardianAsset } from '$lib/stores/assetStore.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import { guardianAbilityText, guardianStart } from '$lib/play/guardians';
@@ -36,7 +37,15 @@
 	// Confirm commits (mobile-game character select, not click-to-commit).
 	let selected = $state<string | null>(null);
 	$effect(() => {
-		if (open) selected = current ?? guardians.find((g) => !takenBy.has(g)) ?? null;
+		// A room poll rebuilds the taken-by map. Keep a valid preview instead
+		// of snapping back to the first Guardian every time somebody joins.
+		if (!open) selected = null;
+		else if (!selected || !guardians.includes(selected) || takenBy.has(selected)) {
+			selected =
+				current && !takenBy.has(current)
+					? current
+					: (guardians.find((g) => !takenBy.has(g)) ?? null);
+		}
 	});
 
 	const detail = $derived(selected ? getGuardianAsset(selected) : null);
@@ -66,10 +75,34 @@
 		return rune ? `${rune} Rune` : 'Rune of your choice';
 	});
 
-	function onKey(e: KeyboardEvent) {
-		if (open && e.key === 'Escape') {
-			playMenuSfx('ui-back');
-			onClose();
+	function openPicker(node: HTMLDialogElement) {
+		node.showModal();
+		void tick().then(() => {
+			if (node.open) node.querySelector<HTMLButtonElement>('.tile.selected')?.focus();
+		});
+		return { destroy: () => node.close() };
+	}
+
+	function moveFocus(event: KeyboardEvent) {
+		const current = event.target as HTMLButtonElement;
+		if (!current.matches('.tile') || event.altKey || event.ctrlKey || event.metaKey) return;
+		const list = event.currentTarget as HTMLElement;
+		const tiles = Array.from(list.querySelectorAll<HTMLButtonElement>('.tile'));
+		const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length;
+		const steps: Record<string, number> = {
+			ArrowLeft: -1,
+			ArrowRight: 1,
+			ArrowUp: -columns,
+			ArrowDown: columns
+		};
+		const step = steps[event.key];
+		if (step == null) return;
+		event.preventDefault();
+		for (let i = tiles.indexOf(current) + step; tiles[i]; i += step) {
+			if (tiles[i].disabled) continue;
+			tiles[i].focus();
+			choose(tiles[i].value);
+			break;
 		}
 	}
 
@@ -89,14 +122,12 @@
 	}
 </script>
 
-<svelte:window onkeydown={onKey} />
-
 {#if open}
-	<div
+	<dialog
+		use:openPicker
+		oncancel={close}
 		class="select"
 		style="--accent: {selected ? originColor(selected) : accent}"
-		role="dialog"
-		aria-modal="true"
 		aria-label={title}
 		data-testid="guardian-picker"
 	>
@@ -110,12 +141,12 @@
 
 		<header class="shead">
 			<div class="shead-text">
-				<div class="game-eyebrow small seyebrow">Character Select</div>
+				<div class="game-eyebrow small amber seyebrow">Game lobby</div>
 				<h2>{title}</h2>
 				{#if subtitle}<p>{subtitle}</p>{/if}
 			</div>
 			<button
-				class="close"
+				class="game-close"
 				type="button"
 				onpointerenter={() => playMenuSfx('ui-hover', { volume: 0.4 })}
 				onclick={close}
@@ -123,9 +154,9 @@
 			>
 		</header>
 
-		<div class="body">
+		<div class="body" data-scrolls>
 			<!-- The roster: one round icon for each guardian. -->
-			<div class="roster" role="listbox" aria-label="Guardians">
+			<div class="roster" role="listbox" tabindex="-1" aria-label="Guardians" onkeydown={moveFocus}>
 				{#each guardians as name (name)}
 					{@const src = art(name)}
 					{@const takenSeat = takenBy.get(name)}
@@ -134,7 +165,9 @@
 					<button
 						type="button"
 						role="option"
+						value={name}
 						aria-selected={isSelected}
+						tabindex={isSelected ? 0 : -1}
 						class="tile"
 						class:taken={isTaken}
 						class:selected={isSelected}
@@ -146,7 +179,7 @@
 					>
 						<span class="face">
 							{#if src}
-								<img src={src} alt="" loading="lazy" />
+								<img {src} alt="" loading="lazy" />
 							{:else}
 								<span class="sigil-ch" aria-hidden="true">{name.slice(0, 1)}</span>
 							{/if}
@@ -176,7 +209,9 @@
 						</div>
 					{/key}
 					<h3 class="dname">{selected}</h3>
-					<span class="dtitle">{GUARDIAN_IDENTITY[selected]?.title ?? detail?.origin?.name ?? 'Guardian'}</span>
+					<span class="dtitle"
+						>{GUARDIAN_IDENTITY[selected]?.title ?? detail?.origin?.name ?? 'Guardian'}</span
+					>
 					{#if selected === current}<span class="dstate">Bound to your seat</span>{/if}
 					{#if selectedTaken}<span class="dstate taken">Taken by {takenBy.get(selected)}</span>{/if}
 				</div>
@@ -203,7 +238,11 @@
 								<span>Basic Attack Dice</span>
 							</div>
 							<div class="stat">
-								<b class="rune">{startRune.includes('choice') ? 'Your choice' : startRune.replace(' Rune', '')}</b>
+								<b class="rune"
+									>{startRune.includes('choice')
+										? 'Your choice'
+										: startRune.replace(' Rune', '')}</b
+								>
 								<span>Rune</span>
 							</div>
 						</div>
@@ -215,9 +254,9 @@
 		</div>
 
 		<footer class="sfoot">
-			<button class="cancel" type="button" onclick={close}>Cancel</button>
+			<button class="game-btn ghost" type="button" onclick={close}>Cancel</button>
 			<button
-				class="confirm"
+				class="game-btn amber"
 				type="button"
 				data-testid="guardian-confirm"
 				disabled={!selected || selectedTaken}
@@ -226,11 +265,18 @@
 				{selected ? `Confirm ${selected}` : 'Confirm'}
 			</button>
 		</footer>
-	</div>
+	</dialog>
 {/if}
 
 <style>
 	.select {
+		margin: 0;
+		padding: 0;
+		border: none;
+		width: 100%;
+		height: 100%;
+		max-width: none;
+		max-height: none;
 		position: fixed;
 		inset: 0;
 		z-index: 60;
@@ -253,7 +299,12 @@
 		position: absolute;
 		inset: 0;
 		background:
-			linear-gradient(90deg, rgb(12 7 23 / 0.94) 0%, rgb(12 7 23 / 0.55) 42%, rgb(12 7 23 / 0.9) 100%),
+			linear-gradient(
+				90deg,
+				rgb(12 7 23 / 0.94) 0%,
+				rgb(12 7 23 / 0.55) 42%,
+				rgb(12 7 23 / 0.9) 100%
+			),
 			linear-gradient(180deg, rgb(12 7 23 / 0.7) 0%, transparent 30%, rgb(12 7 23 / 0.92) 100%);
 	}
 	.shead,
@@ -280,23 +331,13 @@
 		font-size: 0.88rem;
 		color: var(--color-fog, #9a8fb8);
 	}
-	.close {
-		width: 2.4rem;
-		height: 2.4rem;
-		border-radius: 999px;
-		border: 1px solid var(--color-mist, #2e1d52);
-		background: rgb(12 7 23 / 0.6);
-		color: var(--color-parchment, #d8cfee);
-		cursor: pointer;
-	}
-	.close:hover {
-		border-color: var(--accent);
-		color: var(--color-bone, #f5f0ff);
-	}
-
 	.body {
 		display: grid;
-		grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr) minmax(17rem, 24rem);
+		grid-template-columns: minmax(0, 28%) minmax(0, 1fr) minmax(0, 31%);
+		grid-auto-rows: minmax(min-content, 1fr);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		touch-action: pan-y;
 		gap: clamp(1rem, 2.5vw, 2.4rem);
 		align-items: center;
 		padding: clamp(0.8rem, 2vw, 1.6rem) clamp(1rem, 3vw, 2.2rem);
@@ -312,7 +353,9 @@
 	}
 	.tile {
 		position: relative;
+		min-width: 0;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		justify-items: center;
 		gap: 0.3rem;
 		padding: 0.3rem 0.1rem;
@@ -324,12 +367,16 @@
 	.face {
 		display: grid;
 		place-items: center;
-		width: clamp(3.4rem, 5.6vw, 4.8rem);
+		width: min(100%, clamp(44px, 5.6vw, 4.8rem));
 		aspect-ratio: 1;
 		border-radius: 999px;
 		overflow: hidden;
 		border: 2px solid color-mix(in srgb, var(--oc) 45%, transparent);
-		background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--oc) 55%, #1a1230), #150d28 78%);
+		background: radial-gradient(
+			circle at 50% 35%,
+			color-mix(in srgb, var(--oc) 55%, #1a1230),
+			#150d28 78%
+		);
 		transition:
 			transform 0.16s ease,
 			border-color 0.16s ease,
@@ -352,6 +399,10 @@
 		transform: scale(1.06);
 	}
 	.tname {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		font-family: var(--font-display);
 		font-size: 0.72rem;
 		letter-spacing: 0.08em;
@@ -371,6 +422,10 @@
 		position: absolute;
 		top: 0;
 		right: 0.2rem;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		padding: 0.05rem 0.4rem;
 		border-radius: 999px;
 		font-size: 0.62rem;
@@ -403,7 +458,7 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		height: min(50vh, 28rem);
+		height: min(46dvh, 30vw, 28rem);
 		aspect-ratio: 1;
 		max-width: 100%;
 		overflow: hidden;
@@ -421,8 +476,11 @@
 		position: absolute;
 		inset: 8%;
 		border-radius: 999px;
-		background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 68%);
-		filter: blur(18px);
+		background: radial-gradient(
+			circle,
+			color-mix(in srgb, var(--accent) 45%, transparent),
+			transparent 68%
+		);
 	}
 	.dname {
 		margin: 0;
@@ -474,7 +532,6 @@
 		border-left-width: 3px;
 		border-radius: 0.6rem;
 		background: rgb(12 7 23 / 0.72);
-		backdrop-filter: blur(6px);
 	}
 	.ability p {
 		margin: 0;
@@ -516,7 +573,7 @@
 		color: var(--color-fog, #9a8fb8);
 	}
 	.stat span {
-		font-size: 0.64rem;
+		font-size: 0.72rem;
 		letter-spacing: 0.04em;
 		color: var(--color-fog, #9a8fb8);
 	}
@@ -533,33 +590,6 @@
 		gap: 0.7rem;
 		padding: 0 clamp(1rem, 3vw, 2.2rem) clamp(0.9rem, 2.4vw, 1.6rem);
 	}
-	.cancel,
-	.confirm {
-		padding: 0.7rem 1.3rem;
-		border-radius: 0.55rem;
-		font-family: var(--font-display);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		font-size: 0.82rem;
-		cursor: pointer;
-	}
-	.cancel {
-		border: 1px solid var(--color-aether, #3a2670);
-		background: rgb(12 7 23 / 0.6);
-		color: var(--color-parchment, #d8cfee);
-	}
-	.confirm {
-		min-width: 12rem;
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: #120a22;
-		font-weight: 700;
-	}
-	.confirm:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
 	@keyframes fade {
 		from {
 			opacity: 0;
@@ -572,34 +602,115 @@
 		}
 	}
 
-	/* Phone and narrow windows: the roster becomes a strip, then the guardian, then its text. */
-	@media (max-width: 900px) {
+	/* Do not let auto tracks shrink the roster underneath the ability panel. */
+	.sfoot .game-btn {
+		white-space: normal;
+	}
+	@media (max-width: 950px), (max-height: 560px) {
+		.shead {
+			padding: 10px 14px 0;
+			align-items: center;
+		}
+		.shead p,
+		.seyebrow {
+			display: none;
+		}
 		.body {
-			grid-template-columns: minmax(0, 1fr);
-			align-items: start;
-			overflow-y: auto;
-			gap: 0.8rem;
+			padding: 10px 14px;
+			gap: 12px;
+			grid-template-columns: minmax(0, 32%) minmax(0, 1fr) minmax(0, 33%);
 		}
 		.roster {
-			display: flex;
-			gap: 0.5rem;
-			overflow-x: auto;
-			padding-bottom: 0.3rem;
+			gap: 3px;
 		}
 		.tile {
-			flex: 0 0 auto;
+			gap: 3px;
+			padding: 3px 0;
+			min-height: 44px;
+		}
+		.tname {
+			font-size: 0.63rem;
+		}
+		.face {
+			width: min(100%, clamp(40px, 12dvh, 60px));
 		}
 		.hero-art {
-			height: min(30vh, 15rem);
+			height: min(39dvh, 28vw);
+		}
+		.dname {
+			font-size: clamp(1.35rem, 3.5vw, 2rem);
+		}
+		.dtitle {
+			font-size: 0.68rem;
+			letter-spacing: 0.09em;
+		}
+		.ability {
+			padding: 0.62rem;
+		}
+		.ability p {
+			font-size: 0.87rem;
+			line-height: 1.35;
+		}
+		.info {
+			gap: 10px;
+		}
+		.stat {
+			padding: 0.35rem 0.15rem;
+		}
+		.stat b {
+			font-size: 0.97rem;
+		}
+		.stat b.rune,
+		.stat span {
+			font-size: 0.66rem;
+		}
+		.sfoot {
+			padding: 0 14px max(10px, env(safe-area-inset-bottom));
+		}
+	}
+	@media (max-width: 670px) and (orientation: landscape) {
+		.body {
+			grid-template-columns: minmax(0, 34%) minmax(0, 1fr) minmax(0, 37%);
+		}
+		.stats {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.sigil-ch.big {
+			font-size: 3rem;
+		}
+	}
+	@media (orientation: portrait), (max-width: 530px) {
+		.body {
+			display: flex;
+			flex-direction: column;
+			gap: 16px;
+		}
+		.body > * {
+			flex: none;
+			width: 100%;
+			max-width: 510px;
+		}
+		.roster {
+			grid-template-columns: repeat(auto-fit, minmax(min(18%, 80px), 1fr));
+			gap: 8px 4px;
+		}
+		.face {
+			width: min(90%, 56px);
+		}
+		.hero-art {
+			height: min(24dvh, 15rem);
+		}
+		.hero {
+			min-height: max-content;
+		}
+		.sfoot {
+			justify-content: center;
+		}
+		.sfoot .game-btn {
+			padding-inline: 10px;
 		}
 		.veil {
-			background: linear-gradient(180deg, rgb(12 7 23 / 0.8) 0%, rgb(12 7 23 / 0.6) 40%, rgb(12 7 23 / 0.94) 100%);
-		}
-		.dempty {
-			grid-column: auto;
-		}
-		.confirm {
-			flex: 1;
+			background: rgb(12 7 23 / 74%);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

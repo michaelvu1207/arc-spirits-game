@@ -250,13 +250,6 @@ export function playerRing(
 	return statusAccent(seat ? (room.players[seat]?.statusToken ?? 'Pure') : 'Pure');
 }
 
-/** What a small player marker shows: name, guardian portrait and the status ring. */
-export interface SeatMark {
-	name: string;
-	icon: string | null;
-	ring: string;
-}
-
 const STATUS_ACCENT: Record<string, string> = {
 	pure: '#4cba6a',
 	purified: '#4cba6a',

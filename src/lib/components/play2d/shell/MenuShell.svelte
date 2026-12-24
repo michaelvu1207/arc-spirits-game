@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { MENU_MUSIC } from '$lib/play/locations';
-	import { onMount } from 'svelte';
 	import GameIcon from '$lib/components/GameIcon.svelte';
+	import MenuPopover from './MenuPopover.svelte';
 	import SplatQualityControl from './SplatQualityControl.svelte';
 	import {
 		armMenuAudio,
@@ -13,35 +13,39 @@
 	} from '$lib/stores/menuAudio.svelte';
 
 	interface Props {
-		/** The menu music. Defaults to the title theme. */
 		audioSrc?: string;
-		/** @deprecated Shell brand chrome has been removed; kept only for old callers. */
 		showBrand?: boolean;
-		/** The screen's content, laid out over the abyss. */
+		titleScene?: boolean;
 		children?: Snippet;
 	}
 
-	let { audioSrc = MENU_MUSIC, children }: Props = $props();
-
+	let { audioSrc = MENU_MUSIC, titleScene = false, children }: Props = $props();
 	const audio = getMenuAudio();
-
-	/** Graphics-settings popover (splat quality) open state. */
+	let controlsReady = $state(false);
 	let settingsOpen = $state(false);
+	let settingsButton: HTMLButtonElement;
+
+	function dismissSettings() {
+		settingsOpen = false;
+		settingsButton.focus();
+	}
 
 	onMount(() => {
+		controlsReady = true;
 		armMenuAudio(audioSrc);
 		primeMenuSfx(['ui-hover', 'ui-click', 'ui-back', 'game-start']);
 	});
 </script>
 
-<div class="menu-shell">
-	<!-- Menu screens share the layout's world through this transparent shell.
-	     An active board replaces it with the scene for that game. -->
-
+<div class="menu-shell" class:title-scene={titleScene}>
+	<div class="stage" data-scrolls>
+		{@render children?.()}
+	</div>
 	<div class="menu-controls">
 		<button
-			class="ctrl mute"
+			class="game-btn ghost ctrl"
 			type="button"
+			disabled={!controlsReady}
 			onpointerenter={() => playMenuSfx('ui-hover', { volume: 0.45 })}
 			onclick={() => {
 				playMenuSfx('ui-click');
@@ -50,17 +54,15 @@
 			aria-label={audio.muted ? 'Unmute audio' : 'Mute audio'}
 			title={audio.muted ? 'Unmute' : 'Mute'}
 		>
-			{#if audio.muted}
-				<GameIcon name="mute" size={22} />
-			{:else}
-				<GameIcon name="volume" size={22} />
-			{/if}
+			<GameIcon name={audio.muted ? 'mute' : 'volume'} size={21} />
 		</button>
 		<button
-			class="ctrl"
+			bind:this={settingsButton}
+			class="game-btn ghost ctrl"
 			type="button"
 			data-testid="menu-settings"
-			aria-haspopup="menu"
+			disabled={!controlsReady}
+			aria-haspopup="dialog"
 			aria-expanded={settingsOpen}
 			aria-label="Settings"
 			title="Settings"
@@ -70,286 +72,112 @@
 				settingsOpen = !settingsOpen;
 			}}
 		>
-			<GameIcon name="settings" size={22} />
+			<GameIcon name="settings" size={21} />
 		</button>
-
 		{#if settingsOpen}
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<button
-				type="button"
-				class="settings-backdrop"
-				aria-label="Close settings"
-				onclick={() => (settingsOpen = false)}
-			></button>
-			<div class="settings-popover" role="menu" data-testid="menu-settings-panel">
-				<SplatQualityControl />
-			</div>
+			<MenuPopover label="Settings" end testId="menu-settings-panel" dismiss={dismissSettings}>
+				<div class="settings-popover">
+					<SplatQualityControl label="In-game background" />
+				</div>
+			</MenuPopover>
 		{/if}
-	</div>
-
-	<!-- Screen content -->
-	<div class="stage">
-		{@render children?.()}
 	</div>
 </div>
 
 <style>
 	.menu-shell {
+		--menu-gold: #f1cf8a;
+		--menu-cream: #f7eedc;
+		--menu-border: rgb(245 228 188 / 20%);
+		--menu-edge: clamp(12px, 2vw, 30px);
+		--menu-top: calc(clamp(10px, 2.2dvh, 24px) + env(safe-area-inset-top));
+		--menu-clearance: calc(var(--menu-top) + 56px);
 		position: fixed;
 		inset: 0;
 		z-index: 60;
 		overflow: hidden;
-		/* Transparent so the persistent splat in /play/+layout.svelte shows through
-		   (its void color is the fallback when the player turns the Background Off). */
-		background: transparent;
-		color: var(--color-bone, #f5f0ff);
+		background: var(--color-void);
 	}
-
-	/* Darken the left + bottom so titles/menu read; keep the right airy. */
-	.scrim {
+	.menu-shell:not(.title-scene)::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(rgb(7 6 19 / 24%), rgb(7 6 19 / 55%)),
+			url('$lib/assets/table/sky.webp') center / 100% 100% no-repeat,
+			var(--color-void);
+		color: var(--color-bone);
+	}
+	/* The box painting and title occupy different parts of the same scene. Don't
+	   boot a WebGL renderer (or download a world) to sit behind the menu. */
+	.title-scene {
+		background: #0c0b16;
+	}
+	.title-scene::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 0 32%;
+		background: url('$lib/assets/table/bell-tower.webp') center 64% / cover no-repeat;
+	}
+	.title-scene::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(90deg, #0c0b16 0%, #0c0b16 32%, rgb(12 11 22 / 83%) 39%, transparent 61%),
+			linear-gradient(0deg, rgb(6 5 15 / 55%), transparent 23%, transparent 70%, rgb(6 5 15 / 40%));
+	}
+	@media (orientation: portrait) {
+		.menu-shell:not(.title-scene)::before {
+			width: 100dvh;
+			height: 100vw;
+			inset: 50% auto auto 50%;
+			transform: translate(-50%, -50%) rotate(90deg);
+		}
+		.title-scene::before {
+			inset: 0 0 41%;
+			background-position: 50% 65%;
+		}
+		.title-scene::after {
+			background: linear-gradient(
+				180deg,
+				rgb(6 5 15 / 38%),
+				transparent 14%,
+				transparent 40%,
+				#0c0b16 59%
+			);
+		}
+	}
+	.stage {
 		position: absolute;
 		inset: 0;
 		z-index: 1;
-		pointer-events: none;
-		background:
-			linear-gradient(100deg, rgba(5, 3, 16, 0.88) 0%, rgba(5, 3, 16, 0.4) 42%, transparent 70%),
-			linear-gradient(0deg, rgba(5, 3, 16, 0.9) 0%, transparent 40%),
-			radial-gradient(ellipse 60% 50% at 50% -10%, rgba(123, 29, 255, 0.22), transparent 70%);
+		display: flex;
+		overflow: hidden auto;
+		touch-action: pan-y;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
 	}
-
-	.aurora {
-		position: absolute;
-		inset: -10%;
-		z-index: 1;
-		pointer-events: none;
-		mix-blend-mode: screen;
-		opacity: 0.5;
-		background:
-			radial-gradient(ellipse 40% 30% at 20% 25%, rgba(255, 43, 199, 0.22), transparent 60%),
-			radial-gradient(ellipse 45% 35% at 80% 35%, rgba(36, 212, 255, 0.18), transparent 60%),
-			radial-gradient(ellipse 50% 40% at 60% 80%, rgba(90, 43, 255, 0.2), transparent 65%);
-		animation: aurora-pan 22s ease-in-out infinite;
-	}
-
-	.grain {
-		position: absolute;
-		inset: 0;
-		z-index: 2;
-		pointer-events: none;
-		opacity: 0.5;
-		mix-blend-mode: overlay;
-		background-image:
-			radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.05) 1px, transparent 1.5px),
-			radial-gradient(circle at 75% 65%, rgba(255, 43, 199, 0.05) 1px, transparent 2px),
-			radial-gradient(circle at 50% 85%, rgba(36, 212, 255, 0.05) 1px, transparent 1.5px);
-		background-size:
-			220px 220px,
-			300px 300px,
-			260px 260px;
-	}
-
-	@keyframes aurora-pan {
-		0%,
-		100% {
-			transform: translate3d(0, 0, 0) scale(1);
-		}
-		50% {
-			transform: translate3d(2%, -2%, 0) scale(1.05);
-		}
-	}
-
-	/* Control cluster — pinned top-right as the only persistent shell chrome. */
 	.menu-controls {
 		position: absolute;
-		top: 0;
-		right: 0;
-		z-index: 5;
-		display: inline-flex;
-		align-items: center;
+		top: var(--menu-top);
+		right: calc(var(--menu-edge) + env(safe-area-inset-right));
+		z-index: 2;
+		display: flex;
 		gap: 10px;
-		padding: 22px 30px;
-		padding-top: calc(22px + env(safe-area-inset-top));
-		padding-right: calc(30px + env(safe-area-inset-right));
 	}
-	/* Full-screen/pre-game overlays (character select, chat drawer, invite +
-	   create sheets) own the corner while open. */
 	:global(body.guardian-picker-open) .menu-controls,
 	:global(body.pregame-overlay-open) .menu-controls {
 		display: none;
 	}
-
-	@media (max-width: 600px) {
-		.menu-controls {
-			padding: 14px 16px;
-			padding-top: calc(14px + env(safe-area-inset-top));
-			padding-right: calc(16px + env(safe-area-inset-right));
-		}
-	}
-
-	/* Invisible full-screen catch so an outside tap closes the popover. */
-	.settings-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 6;
-		border: 0;
+	.ctrl {
 		padding: 0;
-		background: transparent;
-		cursor: default;
-	}
-
-	.settings-popover {
-		position: absolute;
-		top: calc(100% + 10px);
-		right: 0;
-		z-index: 7;
-		min-width: 220px;
-		max-width: min(420px, calc(100vw - 24px));
-		max-height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		padding: 16px;
-		border-radius: 14px;
-		border: 1px solid var(--color-mist, #2e1d52);
-		background: rgba(10, 7, 24, 0.92);
-		box-shadow: 0 18px 48px -18px rgba(0, 0, 0, 0.8);
-		backdrop-filter: blur(10px);
-	}
-	@media (hover: none) and (pointer: coarse) {
-		.settings-popover {
-			background: rgba(10, 7, 24, 0.97);
-		}
-	}
-
-	.ctrl {
-		display: grid;
-		place-items: center;
 		width: 44px;
-		height: 44px;
-		border-radius: 999px;
-		border: 1px solid var(--color-mist, #2e1d52);
-		background: rgba(10, 7, 24, 0.5);
-		color: var(--color-parchment, #d8cfee);
-		cursor: pointer;
-		backdrop-filter: blur(8px);
-		transition:
-			border-color 160ms ease,
-			color 160ms ease,
-			transform 160ms ease;
-	}
-	.ctrl :global(.game-icon) {
-		width: 20px;
-		height: 20px;
-	}
-	@media (hover: hover) and (pointer: fine) {
-		.ctrl:hover {
-			border-color: var(--brand-magenta, #ff2bc7);
-			color: var(--brand-magenta-soft, #ff5dd1);
-			transform: scale(1.06);
-		}
-	}
-	.ctrl:focus-visible {
-		border-color: var(--brand-magenta, #ff2bc7);
-		color: var(--brand-magenta-soft, #ff5dd1);
-		outline: 2px solid var(--brand-magenta, #ff2bc7);
-		outline-offset: 2px;
-	}
-
-	/* ── Stage ──────────────────────────────────────────────── */
-	.stage {
-		position: absolute;
-		inset: 0;
-		z-index: 4;
-		display: flex;
-		overflow: auto;
-		scrollbar-width: none;
-	}
-	.stage::-webkit-scrollbar {
-		width: 0;
-		height: 0;
-	}
-
-	/* ── Mobile (≤600px): the controls are small, but keep their blur capped at a
-	   cheap radius and lean on a more opaque base so they stay legible. ── */
-	@media (max-width: 600px) {
-		.ctrl {
-			background: rgba(10, 7, 24, 0.72);
-			backdrop-filter: blur(8px);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.aurora {
-			animation: none;
-		}
-		/* Drop the backdrop-filter; the opaque base keeps the icon readable. */
-		.ctrl {
-			backdrop-filter: none;
-			background: rgba(10, 7, 24, 0.85);
-		}
-	}
-
-	/* Bold graphic menu language: flat fields and cut shapes, never floating cards. */
-	.scrim {
-		background: rgba(3, 2, 10, 0.76);
-	}
-	.scrim::before,
-	.scrim::after {
-		content: '';
-		position: absolute;
-		pointer-events: none;
-	}
-	.scrim::before {
-		inset: 0 52% 0 0;
-		background: rgba(9, 4, 27, 0.88);
-		clip-path: polygon(0 0, 78% 0, 100% 22%, 72% 55%, 94% 100%, 0 100%);
-	}
-	.scrim::after {
-		right: -8vw;
-		bottom: -18vh;
-		width: 58vw;
-		height: 45vh;
-		background: #2f0b88;
-		opacity: 0.18;
-		clip-path: polygon(16% 0, 100% 28%, 100% 100%, 0 100%);
-	}
-	.aurora {
-		inset: auto 30vw -26vh auto;
-		width: 48vw;
-		height: 64vh;
-		background: #ff2bc7;
-		opacity: 0.045;
-		mix-blend-mode: normal;
-		clip-path: polygon(58% 0, 100% 8%, 76% 100%, 0 86%);
-		animation: none;
-	}
-	.grain {
-		background: none;
-		opacity: 0;
-	}
-	.ctrl {
-		width: 50px;
-		height: 50px;
-		border: 0;
-		border-radius: 0;
-		background: transparent;
-		clip-path: none;
-		backdrop-filter: none;
-	}
-	.ctrl :global(.game-icon) {
-		width: 28px;
-		height: 28px;
-	}
-	.ctrl:hover,
-	.ctrl:focus-visible {
-		background: transparent;
-		color: #24d4ff;
 	}
 	.settings-popover {
-		border: 0;
-		border-radius: 0;
-		background: #0d071f;
-		box-shadow: none;
-		backdrop-filter: none;
-		clip-path: polygon(9% 0, 100% 0, 100% 92%, 88% 100%, 0 100%, 0 12%);
+		--brand-magenta: var(--menu-gold);
+		--settings-active-ink: var(--color-void);
+		display: grid;
+		gap: 14px;
 	}
 </style>

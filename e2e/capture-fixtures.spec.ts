@@ -374,10 +374,8 @@ test.describe('capture parity fixtures + web goldens', () => {
 			const guest = await guestCtx.newPage();
 			await setupTwoPlayerGame(host, guest);
 			await refreshRoomPage(host);
-			// At 1280×720 the navigator renders as the COMPASS (realm-compass); the cards-reel
-			// (nav-carousel) only appears in a small board cell. Accept whichever is present.
 			await expect(
-				host.locator('[data-testid="realm-compass"], [data-testid="nav-carousel"]').first()
+				host.getByTestId('realm-compass')
 			).toBeVisible({ timeout: 30_000 });
 			await capture(host, '02', 'navigation-open', 'Red', [
 				'setupTwoPlayerGame (start → navigation)',

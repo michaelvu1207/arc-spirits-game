@@ -72,11 +72,11 @@
 <div class="field accessibility" data-testid="accessibility-settings">
 	<span class="lbl">Accessibility</span>
 	<label class="toggle">
-		<input type="checkbox" checked={accessibility.haptics} onchange={(event) => setHaptics(event.currentTarget.checked)} />
+		<input class="game-check" type="checkbox" checked={accessibility.haptics} onchange={(event) => setHaptics(event.currentTarget.checked)} />
 		<span>Haptic feedback</span>
 	</label>
 	<label class="toggle">
-		<input type="checkbox" checked={accessibility.highContrast} onchange={(event) => { setHighContrast(event.currentTarget.checked); pulseHaptic(); }} />
+		<input class="game-check" type="checkbox" checked={accessibility.highContrast} onchange={(event) => { setHighContrast(event.currentTarget.checked); pulseHaptic(); }} />
 		<span>High contrast</span>
 	</label>
 	<div class="seg visual" role="radiogroup" aria-label="Text size">
@@ -121,7 +121,6 @@
 	.field small { color:var(--color-fog,#9a8fb8); font-size:.62rem; line-height:1.35; }
 	.accessibility { border-top:1px solid var(--color-mist,#2e1d52); padding-top:10px; }
 	.toggle { min-height:44px; display:flex; align-items:center; gap:10px; color:var(--color-parchment,#d8cfee); font-size:.75rem; cursor:pointer; }
-	.toggle input { width:20px; height:20px; accent-color:var(--brand-magenta,#ff2bc7); }
 	.opt {
 		flex: 1;
 		min-width: 52px;
@@ -142,12 +141,12 @@
 	}
 	.opt.active {
 		background: var(--brand-magenta, #ff2bc7);
-		color: #fff;
+		color: var(--settings-active-ink, #fff);
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.opt:not(.active):hover {
 			color: var(--color-bone, #f5f0ff);
-			background: rgba(255, 43, 199, 0.12);
+			background: color-mix(in srgb, var(--brand-magenta, #ff2bc7) 12%, transparent);
 		}
 	}
 	.opt:focus-visible {

@@ -297,7 +297,7 @@ async function drainResolutionPhases(pages: Page[]): Promise<void> {
 }
 
 async function finishGameWithHostVp(host: Page, guest: Page): Promise<void> {
-	await enterLocationPhase(host, guest, 'Forest Region', 'Mountain Region');
+	await enterLocationPhase(host, guest, 'Forest Region', 'Water Region');
 	// Grant the winning VP BEFORE the round wraps: seats with no resolution work are
 	// auto-readied by the engine, so the benefits→awakening→cleanup sequence may
 	// collapse the moment both seats end their location actions.
@@ -319,7 +319,7 @@ async function finishGameWithHostVp(host: Page, guest: Page): Promise<void> {
 }
 
 async function enterCleanupPhase(host: Page, guest: Page): Promise<void> {
-	await enterLocationPhase(host, guest, 'Forest Region', 'Mountain Region');
+	await enterLocationPhase(host, guest, 'Forest Region', 'Water Region');
 	// Overflow the host's runes BEFORE the round wraps — cleanup only stops for seats
 	// with housekeeping to do, and a no-work cleanup is now skipped entirely.
 	for (let i = 0; i < 6; i += 1) {
@@ -390,8 +390,8 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 
 		await expectMobileLayoutClear(
 			host,
-			'navigation carousel',
-			['nav-carousel', 'leaderboard', 'rune-slots'],
+			'navigation dial',
+			['realm-navigator', 'leaderboard', 'rune-slots'],
 			{ allowInstructionOverlap: ['leaderboard', 'rune-slots'] }
 		);
 
@@ -399,7 +399,7 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 		await refreshRoomPage(host);
 		await expectMobileLayoutClear(host, 'confirmed destination', ['confirm-circle']);
 
-		await runRoomCommand(guest, { type: 'lockNavigation', destination: 'Mountain Region' });
+		await runRoomCommand(guest, { type: 'lockNavigation', destination: 'Water Region' });
 		await refreshRoomPage(host);
 		await forceUntilPhase(host, 'location');
 		await expectMobileLayoutClear(
@@ -532,7 +532,7 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 	test('destination reveal and postgame overlays stay inside the viewport', async () => {
 		const { code } = await setupTwoPlayerGame(host, guest);
 		await runRoomCommand(host, { type: 'lockNavigation', destination: 'Forest Region' });
-		await runRoomCommand(guest, { type: 'lockNavigation', destination: 'Mountain Region' });
+		await runRoomCommand(guest, { type: 'lockNavigation', destination: 'Water Region' });
 		await runRoomCommand(host, { type: 'forceAdvancePhase' });
 		await host.goto(`/play/${code}?e2e=1&showDestinationReveal=1`, {
 			waitUntil: 'domcontentloaded'
@@ -567,7 +567,7 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 			type: 'debugGrant',
 			grant: { kind: 'spirit', spiritId: ABYSS_SUMMONER_SPIRIT_ID, faceDown: false }
 		});
-		await enterLocationPhase(host, guest, 'Forest Region', 'Mountain Region');
+		await enterLocationPhase(host, guest, 'Forest Region', 'Water Region');
 
 		await expectMobileLayoutClear(host, 'ability decision cards', ['decision-cards']);
 	});
