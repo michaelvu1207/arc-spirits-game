@@ -17,13 +17,20 @@
  * LOAD-BEARING: were the exclusion a no-op (the old emulator behavior), room B
  * would happily reuse room A's seated bots and the assertions would catch it.
  */
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { PgrestEmu } from '../../../../server/pgrestEmu';
 
 const PLAY_SCHEMA = 'arc_spirits_2d';
 const PORT = 18700 + Math.floor(Math.random() * 200);
 const URL_BASE = `http://127.0.0.1:${PORT}`;
+
+// This suite exercises actual backfill; with the default paused policy the
+// failure case can pass without ever looking for seated bots. The paused
+// queue and admission cases live in matchmakingCancel and botsDisabled.
+vi.hoisted(() => {
+	vi.stubEnv('VITE_ARC_LOCAL_BOTS', '1');
+});
 
 const holder = vi.hoisted(() => ({
 	admin: null as unknown,
@@ -134,7 +141,15 @@ beforeAll(async () => {
 	}
 });
 
+beforeEach(() => {
+	// In particular, don't leave all six seeds reserved by the first test.
+	for (const table of ['match_queue', 'play_game_sessions', 'play_session_members']) {
+		emu.table(PLAY_SCHEMA, table).length = 0;
+	}
+});
+
 afterAll(() => {
+	vi.unstubAllEnvs();
 	emu.close();
 });
 
@@ -194,49 +209,39 @@ describe('active-session bot reservation (real PostgREST wire dialect)', () => {
 	});
 
 	test('FAIL-CLOSED: when the seated-bot lookup fails, NOTHING is enqueued that tick (a bot is never double-seated on unverifiable freedom)', async () => {
-		// Sever the store mid-flight for the members lookup only: point the admin at
-		// a dead port, enqueue, then restore. The backfill must abort (swallowed),
-		// leaving the queue with just the human — no bots of unknown status.
-		const deadAdmin = createClient(`http://127.0.0.1:1`, 'local-emu', {
-			db: { schema: PLAY_SCHEMA },
-			auth: { persistSession: false, autoRefreshToken: false }
-		});
-		const liveAdmin = admin;
-		// Queue the human against the live store first so the enqueue itself works.
-		await admin.from('match_queue').insert({
-			user_id: 'human-failclosed',
-			display_name: 'Fail Closed',
-			mu: 25,
-			sigma: 8.333,
-			ordinal: 0,
-			party_size: 1,
-			status: 'queued',
-			is_bot: false,
-			search_token: 'mqs_seeded-directly',
-			queued_at: new Date().toISOString(),
-			updated_at: new Date().toISOString()
+		// One live session forces a membership query even when run in isolation.
+		await fakeCreateRankedSession([]);
+		let failedLookups = 0;
+		holder.admin = createClient(URL_BASE, 'local-emu', {
+			// Inject the final wire failure, not the SDK's seven-second backoff.
+			db: { schema: PLAY_SCHEMA, retry: false },
+			auth: { persistSession: false, autoRefreshToken: false },
+			global: {
+				fetch: async (input, init) => {
+					const url = new URL(input instanceof Request ? input.url : String(input));
+					if (url.pathname === '/rest/v1/play_session_members') {
+						failedLookups++;
+						throw new TypeError('Member lookup disconnected');
+					}
+					return fetch(input, init);
+				}
+			}
 		});
 		try {
-			holder.admin = new Proxy(liveAdmin, {
-				get(target, prop, receiver) {
-					if (prop === 'from') {
-						return (table: string) =>
-							table === 'play_session_members' ? deadAdmin.from(table) : liveAdmin.from(table);
-					}
-					return Reflect.get(target, prop, receiver);
-				}
-			});
 			const poll = await enqueueAndPoll('human-failclosed', 'Fail Closed', false);
+			expect(failedLookups).toBe(1);
 			expect(poll.status).toBe('searching');
-			const queuedBots = await liveAdmin
+			const queuedBots = await admin
 				.from('match_queue')
 				.select('user_id')
 				.eq('status', 'queued')
 				.eq('is_bot', true);
 			expect(queuedBots.data).toEqual([]); // nothing enqueued on an unverifiable pool
 		} finally {
-			holder.admin = liveAdmin;
-			await liveAdmin.from('match_queue').delete().eq('user_id', 'human-failclosed');
+			holder.admin = admin;
 		}
+		// Positive control: the same search recovers once the lookup works.
+		const code = await pollUntilMatched('human-failclosed', 'Fail Closed');
+		expect(await seatedBots(await sessionIdOf(code))).toHaveLength(3);
 	});
 });
