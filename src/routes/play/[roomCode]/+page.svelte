@@ -3,7 +3,7 @@
 	import { isBotSeat, startHostBotTicks, type BotTickReply } from '$lib/play/hostBotTicks';
 	import { BOT_NAME_PREFIX } from '$lib/play/roomLifecycle';
 	import { browser } from '$app/environment';
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -802,10 +802,25 @@
 				<span class="kicker"><span class="kn">RM</span><span class="kl"></span> Loading</span>
 				<h1 class="closed-title brand-flame-text">Opening room</h1>
 				<p class="closed-sub">
-					{openSlow ? 'This is taking longer than it should. Still trying…' : 'Loading the live room state.'}
+					{#if auth.pending || auth.isQuarantined}
+						Checking your account before reopening this room…
+					{:else}
+						{openSlow
+							? 'This is taking longer than it should. Still trying…'
+							: 'Loading the live room state.'}
+					{/if}
 				</p>
-				{#if openSlow}
-					<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}>Try again</button>
+				{#if auth.pending || auth.isQuarantined}
+					<button type="button" class="closed-btn" onclick={() => invalidate('supabase:auth')}
+						>Check again</button
+					>
+					<button type="button" class="closed-btn" onclick={() => goto('/play')}
+						>Back to menu</button
+					>
+				{:else if openSlow}
+					<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}
+						>Try again</button
+					>
 				{/if}
 			</div>
 		</MenuShell>

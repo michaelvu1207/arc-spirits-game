@@ -57,6 +57,7 @@ import {
 	loadPlayRoom,
 	loadRoomChat,
 	resetPlayIdentityState,
+	resumePlayAfterAuth,
 	retargetPlayRoom,
 	seatTakeback,
 	sendPlayCommand
@@ -610,6 +611,37 @@ describe('room recovery under stalled or interrupted requests', () => {
 		blocked.resolve(Response.json(game(99)));
 		await advance();
 		expect(state.room?.revision).toBe(6);
+	});
+
+	test('cross-tab logout detaches immediately without reading the old cookie back into the room', async () => {
+		resetPlayIdentityState({ waitForAuth: true });
+		expect(state.room).toBeNull();
+		expect(state.member).toBeNull();
+		expect(state.isConnected).toBe(false);
+		expect(state.isLoading).toBe(true);
+		fire('online');
+		await advance(30_000);
+		expect(fetchRoom).not.toHaveBeenCalled();
+		fetchRoom.mockResolvedValueOnce(
+			Response.json(makeView('SYNC01', 6, 'active', 'spectator', null))
+		);
+		resumePlayAfterAuth();
+		resumePlayAfterAuth();
+		await advance();
+		expect(views()).toHaveLength(1);
+		expect(state.room?.revision).toBe(6);
+		expect(state.member?.seatColor).toBeNull();
+		expect(state.isLoading).toBe(false);
+	});
+
+	test('late account confirmation after leaving never reopens the previous room', async () => {
+		resetPlayIdentityState({ waitForAuth: true });
+		state.disconnect();
+		resumePlayAfterAuth();
+		await advance(30_000);
+		expect(fetchRoom).not.toHaveBeenCalled();
+		expect(state.isLoading).toBe(false);
+		expect(state.room).toBeNull();
 	});
 
 	test('a second identity change during reentry supersedes the read but keeps the route', async () => {

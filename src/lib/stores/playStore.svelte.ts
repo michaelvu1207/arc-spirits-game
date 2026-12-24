@@ -223,8 +223,10 @@ function staleRoomOp(token: RoomOpToken): boolean {
 // installs its (older) room nor clobbers the newer operation's state.
 let navigationSeq = 0;
 let navigationRequest: AbortController | null = null;
+let waitingForRoomIdentity = false;
 
 function beginNavigation(controller: AbortController | null = null): number {
+	waitingForRoomIdentity = false;
 	const previous = navigationRequest;
 	navigationRequest = controller;
 	const seq = ++navigationSeq;
@@ -1128,10 +1130,10 @@ function disconnect() {
  * account. Only then, if the player is still on a room page, the room is
  * re-entered as whoever they are NOW (under the NEW generation): a public room
  * downgrades to its public projection; a private room refuses the new identity
- * entirely. Callers must have synchronized the auth store BEFORE invoking this,
- * so the re-entry carries the new account's credentials (see +layout.svelte).
+ * entirely. A cross-tab auth event can precede the cookie change. In that case
+ * detach now, but do not fetch even a single view until verification settles.
  */
-export function resetPlayIdentityState() {
+export function resetPlayIdentityState({ waitForAuth = false } = {}) {
 	identityGeneration += 1;
 	const staleRoomCode = attachedRoomCode;
 	disconnect();
@@ -1148,10 +1150,18 @@ export function resetPlayIdentityState() {
 		// Keep the target separate from the old account's cleared projection: a
 		// second account change during recovery still knows which room to re-enter.
 		attachedRoomCode = staleRoomCode;
-		// The bounded load owns its error/loading state. The room page renders its
-		// retry action on failure; never clear a newer navigation from this catch.
-		void loadPlayRoom(staleRoomCode).catch(() => {});
+		waitingForRoomIdentity = true;
+		isLoading = true;
+		if (!waitForAuth) resumePlayAfterAuth();
 	}
+}
+
+/** One-shot: leaving, retargeting or starting any other navigation cancels it. */
+export function resumePlayAfterAuth() {
+	if (!waitingForRoomIdentity || !attachedRoomCode) return;
+	// loadPlayRoom synchronously takes navigation ownership, including the
+	// timeout and retry UI. Never clear a later navigation from the catch.
+	void loadPlayRoom(attachedRoomCode).catch(() => {});
 }
 
 function connect(opts: { skipInitialRefresh?: boolean } = {}) {

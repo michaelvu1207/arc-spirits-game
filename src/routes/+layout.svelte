@@ -10,7 +10,7 @@
 	import { auth } from '$lib/auth/auth.svelte';
 	import { invalidateSessionSnapshot } from '$lib/auth/sessionSnapshot';
 	import { capacitorOAuthDeps, isNativeShell, resumeColdStartOAuth } from '$lib/auth/nativeOAuth';
-	import { resetPlayIdentityState } from '$lib/stores/playStore.svelte';
+	import { resetPlayIdentityState, resumePlayAfterAuth } from '$lib/stores/playStore.svelte';
 	import { isE2eHarness } from '$lib/play/e2eHarness';
 	import { getAccessibilitySettings } from '$lib/stores/accessibilitySettings.svelte';
 	import { installImageFallback } from '$lib/storageImages';
@@ -81,8 +81,11 @@
 		const identityChanged = browser && lastUserId !== undefined && lastUserId !== nextUserId;
 		lastUserId = nextUserId;
 		auth.sync(data.supabase, data.session, data.user, data.profile, data.authPending);
+		const waitForAuth = data.authPending || auth.isQuarantined;
 		if (identityChanged) {
-			resetPlayIdentityState();
+			resetPlayIdentityState({ waitForAuth });
+		} else if (browser && !waitForAuth) {
+			resumePlayAfterAuth();
 		}
 	});
 
@@ -124,7 +127,7 @@
 					// Clear the old player immediately, but keep play/guest creation
 					// pending until this tab also sees the cookie change.
 					auth.sync(client, null, null, null, true);
-					if (hadIdentity) resetPlayIdentityState();
+					if (hadIdentity) resetPlayIdentityState({ waitForAuth: true });
 				}
 			}
 			// Keep SDK callbacks synchronous: awaiting further auth calls here
