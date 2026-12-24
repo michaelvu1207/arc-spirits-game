@@ -9,6 +9,7 @@
 import { loadLocalDesignCatalog } from '../../src/lib/play/agents/catalog';
 import { rulesHash } from '../../src/lib/packages/rulesHash';
 import { createAgentLobby } from '../../src/lib/play/agents/setup';
+import { playableGuardians } from '../../src/lib/play/guardians';
 import { agentLegalCommands } from '../../src/lib/play/agents/actionSurface';
 import { applyDeadlineAdvance, applyGameCommand } from '../../src/lib/play/runtime';
 import { botActorFor, botSeatNeedsToAct } from '../../src/lib/play/server/botPolicy';
@@ -27,7 +28,8 @@ let errors = 0;
 let stalls = 0;
 
 for (let g = 0; g < games; g++) {
-	const guardians = catalog.guardians.map((x) => x.name);
+	// Only the guardians a player may choose (Pixia and Eclipse are disabled since 7 December 2026).
+	const guardians = playableGuardians(catalog.guardians.map((x) => x.name));
 	let state: PublicGameState = createAgentLobby(
 		catalog,
 		7000 + g,
