@@ -45,6 +45,21 @@ test('two tabs starting play together share one verified guest and one local log
 	await page.bringToFront();
 	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByTestId('signout').click();
-	for (const tab of tabs) await expect(tab.getByTestId('auth-submit')).toBeVisible();
+	await Promise.all(
+		tabs.map((tab, i) =>
+			expect(tab.getByTestId('auth-submit'), i ? 'receiving tab' : 'signing-out tab').toBeVisible()
+		)
+	);
+	// A transient form isn't enough. The receiving tab must have finished
+	// revalidation, and a full load must not bring the old guest back either.
+	const signedOut = (tab: typeof page) =>
+		tab.evaluate(() => {
+			const store = (window as TestWindow).__arcAuth;
+			return !!store?.isInitialized && !store.isSignedIn && !store.pending && !store.session;
+		});
+	expect(await Promise.all(tabs.map(signedOut))).toEqual([true, true]);
+	await tabs[1].reload();
+	await expect(tabs[1].getByTestId('auth-submit')).toBeVisible();
+	await expect.poll(() => signedOut(tabs[1])).toBe(true);
 	expect({ signups, signouts, errors }).toEqual({ signups: 1, signouts: 1, errors: [] });
 });

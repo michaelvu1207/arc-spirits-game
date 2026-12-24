@@ -42,7 +42,7 @@ type Check = {
 	wait: Promise<void | undefined>;
 };
 
-type ClientState = { last: Snapshot; check?: Check };
+type ClientState = { last: Snapshot; check?: Check; confirmSignOut?: boolean };
 const clients = new WeakMap<SupabaseClient, ClientState>();
 const refreshAfter = new WeakMap<SupabaseClient, number>();
 
@@ -50,7 +50,8 @@ const refreshAfter = new WeakMap<SupabaseClient, number>();
 export function invalidateSessionSnapshot(client: SupabaseClient, session: Session | null) {
 	const last = clients.get(client)?.last;
 	clients.set(client, {
-		last: last?.user && last.user.id === session?.user?.id ? last : signedOut
+		last: last?.user && last.user.id === session?.user?.id ? last : signedOut,
+		confirmSignOut: session === null
 	});
 }
 
@@ -58,8 +59,31 @@ async function verify(client: SupabaseClient, check: Check, provided: Profile | 
 	// auth-js normally RESOLVES {data, error} on offline/5xx. Only an error-free
 	// empty local session means "signed out"; a failed lookup never means "new guest".
 	const stored = await client.auth.getSession();
-	if (stored.error || authCookiesBlocked || clients.get(client)?.check !== check) return;
+	const state = clients.get(client);
+	if (stored.error || authCookiesBlocked || state?.check !== check) return;
 	const session = stored.data.session;
+	if (state.confirmSignOut) {
+		state.confirmSignOut = false;
+		if (session) {
+			// A Firefox tab can receive SIGNED_OUT before it sees the shared
+			// cookie disappear. Don't send the stale token to /user: it can
+			// still validate and resurrect the profile after the cookie is gone.
+			// Recheck only on this conflict, within the existing single-flight
+			// read. A newer auth event supersedes us; persistent ambiguity stays
+			// pending until the layout's next independent verification.
+			for (const delay of [25, 100, 300]) {
+				await new Promise((resolve) => setTimeout(resolve, delay));
+				if (clients.get(client)?.check !== check) return;
+				const next = await client.auth.getSession();
+				if (next.error || authCookiesBlocked || clients.get(client)?.check !== check) return;
+				if (!next.data.session) {
+					check.current = signedOut;
+					return;
+				}
+			}
+			return;
+		}
+	}
 	if (!session) {
 		check.current = signedOut;
 		return;

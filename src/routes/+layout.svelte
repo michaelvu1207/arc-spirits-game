@@ -118,10 +118,12 @@
 			// confirmation of a sign-out. Always resolve identity through the loader.
 			if (event !== 'INITIAL_SESSION' || session) {
 				invalidateSessionSnapshot(client, session);
-				if (lastUserId !== (session?.user?.id ?? null)) {
+				if (event === 'SIGNED_OUT' || lastUserId !== (session?.user?.id ?? null)) {
 					const hadIdentity = !!lastUserId;
 					lastUserId = null;
-					auth.sync(client, null, null, null, event !== 'SIGNED_OUT');
+					// Clear the old player immediately, but keep play/guest creation
+					// pending until this tab also sees the cookie change.
+					auth.sync(client, null, null, null, true);
 					if (hadIdentity) resetPlayIdentityState();
 				}
 			}

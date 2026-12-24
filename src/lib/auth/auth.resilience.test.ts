@@ -193,6 +193,61 @@ describe('session recovery', () => {
 		release();
 		expect(await stale).toMatchObject({ user: null, session: null, profile: null });
 	});
+
+	test('a sign-out broadcast can beat cookie removal without restoring the previous user', async () => {
+		vi.useFakeTimers();
+		const { client, getSession, getUser } = fixture();
+		await readSessionSnapshot(client);
+		getUser.mockClear();
+		invalidateSessionSnapshot(client, null);
+		// Firefox can still see the old cookie on the receiving tab even though
+		// the sending tab already removed it. A valid /user reply would be stale.
+		const reads = [readSessionSnapshot(client), readSessionSnapshot(client)];
+		await vi.advanceTimersByTimeAsync(60);
+		getSession.mockResolvedValue({ data: { session: null }, error: null });
+		await vi.advanceTimersByTimeAsync(1_000);
+		for (const result of await Promise.all(reads)) {
+			expect(result).toMatchObject({ authPending: false, user: null, session: null });
+		}
+		expect(getUser).not.toHaveBeenCalled();
+	});
+
+	test('a new login supersedes a sign-out check still waiting for cookie removal', async () => {
+		vi.useFakeTimers();
+		const { client, getSession, getUser } = fixture();
+		await readSessionSnapshot(client);
+		invalidateSessionSnapshot(client, null);
+		const old = readSessionSnapshot(client);
+		await vi.advanceTimersByTimeAsync(5);
+		invalidateSessionSnapshot(client, session('B'));
+		getSession.mockResolvedValue({ data: { session: session('B') }, error: null });
+		getUser.mockResolvedValue({ data: { user: user('B') }, error: null });
+		expect(await readSessionSnapshot(client, profile('B'))).toMatchObject({
+			authPending: false,
+			user: { id: 'B' }
+		});
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(await old).toMatchObject({ user: null, session: null });
+		expect(await readSessionSnapshot(client, profile('B'))).toMatchObject({ user: { id: 'B' } });
+	});
+
+	test('a conflicting cookie only gets bounded local checks, then a fresh verification', async () => {
+		vi.useFakeTimers();
+		const { client, getSession, getUser } = fixture();
+		invalidateSessionSnapshot(client, null);
+		const unresolved = readSessionSnapshot(client);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(await unresolved).toMatchObject({ authPending: true, user: null });
+		expect(getSession.mock.calls.length).toBeLessThanOrEqual(4);
+		expect(getUser).not.toHaveBeenCalled();
+		// A missed subsequent login notification must not block this tab forever.
+		getSession.mockResolvedValue({ data: { session: session('B') }, error: null });
+		getUser.mockResolvedValue({ data: { user: user('B') }, error: null });
+		expect(await readSessionSnapshot(client, profile('B'))).toMatchObject({
+			authPending: false,
+			user: { id: 'B' }
+		});
+	});
 });
 
 describe('account operations', () => {
