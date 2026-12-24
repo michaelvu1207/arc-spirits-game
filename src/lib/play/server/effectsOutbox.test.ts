@@ -16,7 +16,8 @@
  * wins. Legacy outbox rows (written before `terminal` existed) keep the old
  * drain-time-state behavior, asserted last.
  */
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { createLobbyState } from '../runtime';
 import {
 	computeRequiredEffects,
 	drainEffectsOutbox,
@@ -85,6 +86,155 @@ function commitFinishedTransition(db: FakePlayDb, sessionId: string, next: Publi
 	});
 	return effects;
 }
+
+test('a slower writer never consumes a newer revision’s queued effects', async () => {
+	const db = new FakePlayDb({ rpc: true });
+	seedRankedRoom(db);
+	const finished = stateAt({ status: 'finished', winnerSeat: 'Red', revision: 31 });
+	commitFinishedTransition(db, 's-rank-1', finished);
+	await drainEffectsOutbox(db, null, 's-rank-1', stateAt({ revision: 30 }));
+	expect(db.rowsFor('match_results')).toHaveLength(0);
+	expect(db.rowsFor(COMMIT_TABLES.EVENTS)).toHaveLength(1);
+	await drainEffectsOutbox(db, null, 's-rank-1', finished);
+	expect(db.rowsFor('match_results')).toHaveLength(1);
+	expect(db.rowsFor(COMMIT_TABLES.EVENTS)).toHaveLength(0);
+});
+
+describe('member mirror recovery', () => {
+	const sessionId = 's-mirror';
+	const members = 'play_session_members';
+	const lastSeen = '2026-07-10T10:00:00.000Z';
+
+	function fixture() {
+		const db = new FakePlayDb({ rpc: true });
+		const state = createLobbyState({ roomCode: 'LOBBY1', guardianNames: ['Myrtle', 'Nyra'] });
+		state.revision = 30;
+		Object.assign(state.seats.Red, { memberId: 'host', selectedGuardian: 'Myrtle' });
+		const session = db.seedSession({
+			id: sessionId, room_code: state.roomCode, revision: state.revision, public_state: state
+		});
+		const host = db.seedMember({
+			id: 'host', session_id: sessionId, role: 'host', seat_color: 'Red',
+			selected_guardian: 'Myrtle', last_seen_at: lastSeen
+		});
+		db.seedMember({ id: 'watcher', session_id: sessionId, role: 'spectator' });
+		const writes: string[] = [];
+		db.onRowUpdated = (table, row) => {
+			if (table === members) writes.push(row.id);
+		};
+		const events = db.rowsFor(COMMIT_TABLES.EVENTS);
+		const enqueue = (next: PublicGameState) => {
+			session.revision = next.revision;
+			session.public_state = structuredClone(next);
+			events.push({
+				id: 'mirror-' + next.revision, session_id: sessionId, revision: next.revision,
+				command_type: EFFECTS_COMMAND_TYPE, command_payload: { effects: [{ kind: 'memberMirrors' }] }
+			});
+		};
+		enqueue(state);
+		const drain = (snapshot = state) => drainEffectsOutbox(db, null, sessionId, snapshot);
+		return { db, state, host, events, writes, enqueue, drain };
+	}
+
+	// Pause the first writer immediately before the specified member statement.
+	// The second writer can finish a whole newer commit and drain while it waits.
+	function beforeMemberQuery(db: FakePlayDb, nth: number, other: () => Promise<void>) {
+		const from = db.from.bind(db);
+		const spy = vi.spyOn(db, 'from').mockImplementation((table) => {
+			if (table === members && --nth === 0) {
+				spy.mockRestore();
+				vi.spyOn(db, 'delay').mockImplementationOnce(other);
+			}
+			return from(table);
+		});
+	}
+
+	test('matching rows do not write; a stale row heals without changing liveness or demoting the host', async () => {
+		const { state, host, events, writes, enqueue, drain } = fixture();
+		await drain();
+		expect(events).toHaveLength(0);
+		expect(writes).toEqual([]);
+		host.selected_guardian = null;
+		host.seat_color = null;
+		enqueue(state);
+		await drain();
+		expect(writes).toEqual(['host']);
+		expect(host).toMatchObject({
+			role: 'host', seat_color: 'Red', selected_guardian: 'Myrtle', last_seen_at: lastSeen
+		});
+		expect(events).toHaveLength(0);
+	});
+
+	test('a failed patch stays owed and the next drain repairs only the stale row', async () => {
+		const { db, host, events, writes, drain } = fixture();
+		host.selected_guardian = null;
+		db.failNextOp(members, 'update', 'error');
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			await drain();
+			expect(log).toHaveBeenCalledOnce();
+			expect(events).toHaveLength(1);
+			expect(host.selected_guardian).toBeNull();
+			await drain();
+			expect(events).toHaveLength(0);
+			expect(host.selected_guardian).toBe('Myrtle');
+			expect(writes).toEqual(['host']);
+		} finally {
+			log.mockRestore();
+		}
+	});
+
+	test('an in-flight spectator-to-player patch never demotes a newly promoted host', async () => {
+		const { db, host, events, writes, drain } = fixture();
+		host.role = 'spectator';
+		host.seat_color = host.selected_guardian = null;
+		beforeMemberQuery(db, 2, async () => {
+			host.role = 'host';
+		});
+		await drain();
+		expect(events).toHaveLength(0);
+		expect(writes).toEqual(['host']);
+		expect(host).toMatchObject({ role: 'host', seat_color: 'Red', selected_guardian: 'Myrtle' });
+	});
+
+	test.each([1, 2])('a stale drain delayed before member statement %i cannot leave a previous guardian behind', async (nth) => {
+		const { db, state, host, events, writes, enqueue, drain } = fixture();
+		host.selected_guardian = null;
+		const next = structuredClone(state);
+		next.revision++;
+		next.seats.Red.selectedGuardian = 'Nyra';
+		beforeMemberQuery(db, nth, async () => {
+			enqueue(next);
+			await drain(next);
+			expect(events).toHaveLength(0);
+			expect(host.selected_guardian).toBe('Nyra');
+		});
+		await drain();
+		expect(events).toHaveLength(0);
+		expect(host.selected_guardian).toBe('Nyra');
+		// A PATCH already in flight must check the original values, not clobber
+		// the competing writer's selection and then try to repair it.
+		if (nth === 2) expect(writes).toEqual(['host']);
+	});
+
+	test('a rapid release that already matches the mirror survives an older in-flight claim', async () => {
+		const { db, state, host, events, enqueue, drain } = fixture();
+		host.seat_color = host.selected_guardian = null;
+		const next = structuredClone(state);
+		next.revision++;
+		next.seats.Red.memberId = next.seats.Red.selectedGuardian = null;
+		beforeMemberQuery(db, 2, async () => {
+			enqueue(next);
+			await drain(next);
+			expect(events).toHaveLength(0);
+		});
+		await drain();
+		expect(events).toHaveLength(0);
+		expect(host).toMatchObject({
+			role: 'host', seat_color: null, selected_guardian: null, last_seen_at: lastSeen
+		});
+	});
+});
 
 describe('matchFinalize outbox payload freezing (P1)', () => {
 	test('the transition freezes the exact terminal inputs and the committed finish timestamp', () => {

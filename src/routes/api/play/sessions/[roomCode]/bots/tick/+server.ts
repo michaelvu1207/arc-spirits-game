@@ -20,6 +20,6 @@ export const POST: RequestHandler = async ({ params, locals }) => {
 		throw error(403, 'Only the host can drive the bots.');
 	}
 
-	const { view: nextView, commandsIssued } = await tickBots(roomCode, caller.memberId);
-	return json({ ...nextView, commandsIssued });
+	const { view: nextView, commandsIssued, idle } = await tickBots(roomCode, caller.memberId);
+	return json({ ...nextView, commandsIssued, idle });
 };

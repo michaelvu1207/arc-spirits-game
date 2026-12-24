@@ -43,18 +43,15 @@ function difficultyFromBotName(displayName: string | null | undefined): string {
 	return normalizeBotProfileKey(parts[0]);
 }
 
-/** Is the seat's member a bot? Authoritative source is the `botMembers` map (the `is_bot`
- *  column); the legacy 🤖 name is a fallback for rows predating the column. Ported from
- *  botSim.seatIsBot. */
+/** The room server always has a membership map. Names may label legacy bot
+ *  difficulty, but a human's chosen name must never authorize a bot turn. */
 export function seatIsBot(
 	state: PublicGameState,
 	seat: SeatColor,
 	botMembers: Map<string, string | null>
 ): boolean {
 	const memberId = state.seats[seat]?.memberId;
-	if (memberId == null) return false;
-	if (botMembers.has(memberId)) return true;
-	return isBotDisplayName(state.seats[seat]?.displayName);
+	return memberId != null && botMembers.has(memberId);
 }
 
 /** Seats currently occupied by a bot member, in seat order. */

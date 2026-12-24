@@ -2,13 +2,8 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { clearLegacyRoomCredentialCookies, setLastRoomCookie } from '$lib/play/server/cookies';
 import { BOTS_ENABLED } from '$lib/play/botAvailability';
-import { fillBots } from '$lib/play/server/botSim';
-import {
-	createRoom,
-	loadRawRoomState,
-	loadRoomView,
-	runRoomCommand
-} from '$lib/play/server/service';
+import { fillBotSeats } from '$lib/play/server/botSim';
+import { createRoom, loadRoomView, runRoomCommand } from '$lib/play/server/service';
 import { SEAT_COLORS } from '$lib/play/types';
 import { enforceRateLimit } from '$lib/server/rateLimit';
 
@@ -42,19 +37,35 @@ export const POST: RequestHandler = async (event) => {
 	// even with no response delivered — resolves and unwinds exactly this room.
 	const originOp = typeof body?.opId === 'string' ? body.opId : null;
 	const created = await createRoom(displayName, user.id, 'casual', { originOp });
+	// A lost reply can be retried. Never race an in-progress setup by claiming,
+	// re-rolling guardians or minting more bots in an existing lobby.
+	if (created.replayStatus === 'lobby') {
+		throw error(409, 'Solo setup has not completed. Please retry.');
+	}
+	const replay = created.replayStatus
+		? await loadRoomView(created.roomCode, { userId: user.id }, { includeAffordances: true })
+		: null;
+	if (
+		replay &&
+		(replay.member.id !== created.memberId ||
+			replay.member.role !== 'host' ||
+			(replay.projection.status !== 'active' && replay.projection.status !== 'finished'))
+	) {
+		throw error(410, 'This solo game is no longer available.');
+	}
 	clearLegacyRoomCredentialCookies(cookies);
 	setLastRoomCookie(cookies, created.roomCode, event.url);
+	if (replay) return json(replay);
 
 	const seat = SEAT_COLORS[0];
-	await runRoomCommand({
+	const claim = await runRoomCommand({
 		roomCode: created.roomCode,
 		trustedMemberId: created.memberId,
 		expectedRevision: null,
 		command: { type: 'claimSeat', seatColor: seat }
 	});
 
-	const state = await loadRawRoomState(created.roomCode);
-	const guardian = pickRandom(state.guardianPool);
+	const guardian = pickRandom(claim.projection.guardianPool);
 	if (guardian) {
 		await runRoomCommand({
 			roomCode: created.roomCode,
@@ -65,16 +76,16 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	if (BOTS_ENABLED) {
-		await fillBots(created.roomCode, created.memberId, { targetSeats, shuffleGuardians: true });
+		await fillBotSeats(created.roomCode, created.memberId, { targetSeats, shuffleGuardians: true });
 	}
 
-	await runRoomCommand({
+	// startGame already returns this host's committed board; don't fetch it again.
+	const view = await runRoomCommand({
 		roomCode: created.roomCode,
 		trustedMemberId: created.memberId,
 		expectedRevision: null,
+		includeAffordances: true,
 		command: { type: 'startGame' }
 	});
-
-	const view = await loadRoomView(created.roomCode, { trustedMemberId: created.memberId });
 	return json(view);
 };

@@ -7,8 +7,8 @@ import { BOTS_ENABLED, requireBotsEnabled } from '../botAvailability';
  *
  * EPHEMERAL by design: this module never calls `commitRound` and never writes
  * history snapshots — it only drives the in-memory phase machine via the normal
- * `runRoomCommand` path. Bots are identified WITHOUT a DB migration by a
- * recognizable display-name prefix (see {@link BOT_NAME_PREFIX}).
+ * `runRoomCommand` path. Bot authority comes from the server's is_bot roster,
+ * not a player-controlled display name.
  *
  * All mutation goes through the server-authoritative `runRoomCommand`, which
  * loads fresh state, applies one command, and CAS-persists. We issue bot
@@ -107,9 +107,8 @@ export function difficultyFromBotName(displayName: string | null | undefined): s
 
 /**
  * Is the member seated at `seat` a bot? Authoritative source is the `botMembers` map
- * (member ids loaded from the `is_bot` column — the ONLY way to detect a human-named
- * matchmaking bot), with the legacy 🤖-display-name as a fallback so a seat whose member
- * predates the column is still recognized. `botMembers` omitted ⇒ name-only (legacy).
+ * (member ids loaded from the `is_bot` column). Only legacy callers that do not
+ * supply a roster may fall back to the 🤖 prefix. A human can pick that name.
  */
 function seatIsBot(
 	state: PublicGameState,
@@ -118,7 +117,7 @@ function seatIsBot(
 ): boolean {
 	const memberId = state.seats[seat]?.memberId;
 	if (memberId == null) return false;
-	if (botMembers?.has(memberId)) return true;
+	if (botMembers) return botMembers.has(memberId);
 	return isBotDisplayName(state.seats[seat]?.displayName);
 }
 
@@ -142,7 +141,7 @@ function botMemberIdAt(
 }
 
 /** Guardian names already taken by any seat, lobby-wide. */
-function takenGuardians(state: PublicGameState): Set<string> {
+function takenGuardians(state: Pick<PublicGameState, 'seats'>): Set<string> {
 	const taken = new Set<string>();
 	for (const seat of SEAT_COLORS) {
 		const guardian = state.seats[seat]?.selectedGuardian;
@@ -183,6 +182,19 @@ export async function fillBots(
 	hostMemberId: string,
 	opts: FillBotsOptions = {}
 ): Promise<RoomView> {
+	await fillBotSeats(roomCode, hostMemberId, opts);
+	return loadRoomView(roomCode, { trustedMemberId: hostMemberId });
+}
+
+/** As above, without the final host read when the very next step is startGame.
+ *  The lobby seat list and guardian pool are public in every command projection.
+ *  Consume those committed snapshots instead of reading all history again after
+ *  every write. Never return a bot's private projection to the host. */
+export async function fillBotSeats(
+	roomCode: string,
+	hostMemberId: string,
+	opts: FillBotsOptions
+): Promise<void> {
 	requireBotsEnabled();
 	const hostView = await loadRoomView(roomCode, { trustedMemberId: hostMemberId });
 	if (hostView.member.role !== 'host') {
@@ -195,7 +207,7 @@ export async function fillBots(
 	const target = Math.max(1, Math.min(SEAT_COLORS.length, opts.targetSeats ?? TARGET_SEAT_COUNT));
 	const difficulty = opts.difficulty ?? DEFAULT_BOT_PROFILE_KEY;
 
-	let state = await loadRawRoomState(roomCode);
+	let state = hostView.projection;
 	if (state.status !== 'lobby') {
 		throw new Error('Bots can only be added while the room is in the lobby.');
 	}
@@ -225,7 +237,7 @@ export async function fillBots(
 		);
 
 		// 2) Claim the seat as the bot.
-		await runRoomCommand({
+		const claim = await runRoomCommand({
 			roomCode,
 			trustedMemberId: botMemberId,
 			expectedRevision: null,
@@ -233,22 +245,19 @@ export async function fillBots(
 		});
 
 		// 3) Select a distinct, unused guardian from the pool.
-		state = await loadRawRoomState(roomCode);
+		state = claim.projection;
 		const used = takenGuardians(state);
 		const guardian = guardianPool.find((name) => !used.has(name));
 		if (guardian) {
-			await runRoomCommand({
+			const selection = await runRoomCommand({
 				roomCode,
 				trustedMemberId: botMemberId,
 				expectedRevision: null,
 				command: { type: 'selectGuardian', guardianName: guardian }
 			});
+			state = selection.projection;
 		}
-
-		state = await loadRawRoomState(roomCode);
 	}
-
-	return loadRoomView(roomCode, { trustedMemberId: hostMemberId });
 }
 
 /**
@@ -417,6 +426,8 @@ export interface TickBotsResult {
 	view: RoomView;
 	/** Total commands issued across all bot seats this tick. */
 	commandsIssued: number;
+	/** Explicitly idle, not a failed plan, rejected command or pending AI timeout. */
+	idle?: boolean;
 }
 
 /**
@@ -507,16 +518,20 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 		process.env.ARC_V2_TEMP_SCOPE === 'navigation' ? 'navigation' : 'all';
 
 	let commandsIssued = 0;
+	let attemptedCommand = false;
+	let idle = true;
 	// Stable bot ordinal (seat iteration order is fixed), used to deal fleet champions
 	// across seats. Counted for every seated bot — not just ones acting this tick — so a
 	// seat keeps the same champion for the whole game.
 	let botOrdinal = -1;
 
-	for (const seat of seatedBotSeats(state, botMembers)) {
+	const botSeats = seatedBotSeats(state, botMembers);
+	for (const [index, seat] of botSeats.entries()) {
 		const botMemberId = botMemberIdAt(state, seat, botMembers);
 		if (!botMemberId) continue;
 		botOrdinal += 1;
 		if (!botSeatNeedsToAct(state, seat)) continue;
+		idle = false;
 
 		// AI seat (Claude via the laptop worker): skipped while the room has waited on it for
 		// less than ARC_AI_SEAT_TIMEOUT_MS since its last committed change; past that, the
@@ -647,17 +662,19 @@ export async function tickBots(roomCode: string, hostMemberId?: string): Promise
 			}
 		}
 
-		// Re-load only if this seat actually issued commands (so the next bot sees the freshest state).
+		// A rejected command can itself advance a deadline. Refresh for the
+		// next planner, but never read the full game twice for the final seat.
 		if (commands.length > 0) {
+			attemptedCommand = true;
+			if (index === botSeats.length - 1) break;
 			lastCommitCache = undefined;
 			state = await loadRawRoomState(roomCode);
 			if (state.status !== 'active') break;
 		}
 	}
 
-	const view =
-		commandsIssued > 0
-			? await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null }, { includeAffordances: true })
-			: await buildNoOpView();
-	return { view, commandsIssued };
+	const view = attemptedCommand
+		? await loadRoomView(roomCode, { trustedMemberId: hostMemberId ?? null }, { includeAffordances: true })
+		: await buildNoOpView();
+	return { view, commandsIssued, idle };
 }

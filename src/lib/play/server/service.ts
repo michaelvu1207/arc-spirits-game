@@ -1116,7 +1116,7 @@ export async function createRoom(
 	userId: string | null | undefined,
 	mode: PlayMode = 'casual',
 	opts?: { visibility?: RoomVisibility; originOp?: string | null; rankedSeasonId?: string | null }
-): Promise<{ roomCode: string; memberId: string }> {
+): Promise<{ roomCode: string; memberId: string; replayStatus?: GameSessionStatus }> {
 	if (!userId) {
 		// Validated identity is the sole human principal — the client creates an
 		// anonymous account first (auth.resolvePlayIdentity), so this only fires for
@@ -1133,8 +1133,14 @@ export async function createRoom(
 		const prior = await findSessionByOriginOp(originOp);
 		if (prior) {
 			const mine = await getMemberBySessionAndUser(prior.id, userId);
-			if (!mine) throw kitError(409, 'This operation id belongs to a different account.');
-			return { roomCode: prior.room_code, memberId: mine.id };
+			if (!mine || mine.role !== 'host') {
+				throw kitError(409, 'This operation id belongs to a different account.');
+			}
+			if (prior.status === 'closed' || (await entryOpTombstoned(originOp))) {
+				throw kitError(410, 'This room entry was cancelled or closed.');
+			}
+			// A multi-step caller must not run its setup twice after a lost reply.
+			return { roomCode: prior.room_code, memberId: mine.id, replayStatus: prior.status };
 		}
 	}
 	const catalog = await loadPlayCatalog();

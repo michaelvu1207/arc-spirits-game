@@ -5,6 +5,10 @@ const NOW = 1_800_000_000_000;
 const AI_MEMBER = 'ai-member';
 const COMMAND = { type: 'lockNavigation', destination: 'Somewhere' } as unknown as GameCommand;
 
+// This suite covers production with built-in bots paused and the AI seat
+// worker toggled independently. Keep the local dev switch out of it.
+vi.mock('../botAvailability', () => ({ BOTS_ENABLED: false }));
+
 const mocks = vi.hoisted(() => ({
 	runRoomCommand: vi.fn(),
 	lastCommitAt: vi.fn(),
@@ -94,10 +98,25 @@ afterEach(() => {
 });
 
 describe('tickBots and AI seats', () => {
+	test('a genuinely idle bot can sleep until the next revision', async () => {
+		const state = activeState();
+		state.navigation.Blue!.locked = true;
+		mocks.loadBotTickContext.mockResolvedValueOnce({
+			sessionId: 'session-1',
+			state,
+			botMembers: new Map([[AI_MEMBER, 'ai']]),
+			closed: false,
+			buildHostView: async () => ({ roomCode: 'ROOM01' })
+		});
+		expect(await tickBots('ROOM01', 'human')).toMatchObject({ idle: true, commandsIssued: 0 });
+		expect(mocks.lastCommitAt).not.toHaveBeenCalled();
+	});
+
 	test('skips an AI seat the room has waited on for less than the timeout (no catalog, policy, or extra view loaded)', async () => {
 		mocks.lastCommitAt.mockResolvedValue(NOW - 30_000);
 		const result = await tickBots('ROOM01', 'human');
 		expect(result.commandsIssued).toBe(0);
+		expect(result.idle).toBe(false);
 		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
 		expect(mocks.getNeuralPolicy).not.toHaveBeenCalled();
 		expect(mocks.loadPlayCatalog).not.toHaveBeenCalled();
@@ -118,6 +137,31 @@ describe('tickBots and AI seats', () => {
 			expect.objectContaining({ trustedMemberId: AI_MEMBER, command: COMMAND })
 		);
 		expect(result.commandsIssued).toBe(1);
+		expect(result.idle).toBe(false);
+		expect(mocks.loadRawRoomState).not.toHaveBeenCalled();
+	});
+
+	test('a rejected plan stops the stale batch, returns the latest host view and stays retryable', async () => {
+		mocks.lastCommitAt.mockResolvedValue(NOW - 90_001);
+		mocks.planNeuralPhaseActions.mockReturnValueOnce([COMMAND, COMMAND]);
+		mocks.runRoomCommand.mockRejectedValueOnce(new Error('phase changed'));
+		const fresh = { member: { id: 'human' }, projection: { revision: 15 } };
+		mocks.loadRoomView.mockResolvedValueOnce(fresh);
+		expect(await tickBots('ROOM01', 'human')).toEqual({ view: fresh, commandsIssued: 0, idle: false });
+		expect(mocks.runRoomCommand).toHaveBeenCalledOnce();
+		expect(mocks.loadRoomView).toHaveBeenCalledWith(
+			'ROOM01', { trustedMemberId: 'human' }, { includeAffordances: true }
+		);
+		expect(mocks.loadRawRoomState).not.toHaveBeenCalled();
+	});
+
+	test('an empty plan is not evidence of idleness', async () => {
+		mocks.lastCommitAt.mockResolvedValue(NOW - 90_001);
+		mocks.planNeuralPhaseActions.mockReturnValueOnce([]);
+		expect(await tickBots('ROOM01', 'human')).toMatchObject({ commandsIssued: 0, idle: false });
+		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
+		expect(mocks.loadRawRoomState).not.toHaveBeenCalled();
+		expect(mocks.loadRoomView).not.toHaveBeenCalled();
 	});
 
 	test('ARC_AI_SEAT_TIMEOUT_MS changes the wait', async () => {

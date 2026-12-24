@@ -187,16 +187,19 @@ export async function drainEffectsOutbox(
 ): Promise<void> {
 	const { data, error } = await db
 		.from(COMMIT_TABLES.EVENTS)
-		.select('id, command_payload')
+		.select('id, revision, command_payload')
 		.eq('session_id', sessionId)
 		.eq('command_type', EFFECTS_COMMAND_TYPE);
 	if (error) {
 		throw new Error(`effects outbox read failed: ${error.message}`);
 	}
 	const rows =
-		(data as { id: string; command_payload: { effects?: RequiredEffect[] } }[] | null) ?? [];
+		(data as { id: string; revision: number; command_payload: { effects?: RequiredEffect[] } }[] | null) ?? [];
 
 	for (const row of rows) {
+		// Another writer can commit between this request's CAS and its outbox read.
+		// Never discharge a newer writer's effects against an older seat layout.
+		if (row.revision > state.revision) continue;
 		const effects = row.command_payload?.effects ?? [];
 		let allDone = true;
 		for (const effect of effects) {
