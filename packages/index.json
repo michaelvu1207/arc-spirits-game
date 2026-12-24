@@ -1,5 +1,5 @@
 {
-	"live": "0.3.14",
+	"live": "0.3.15",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -774,6 +774,35 @@
 				"relics": 5,
 				"rules": 0,
 				"mat_items": 14,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.15",
+			"createdAt": "2026-12-24T04:41:26.284Z",
+			"parent": "0.3.14",
+			"notes": "Game data of 23 December 2026: every rule, spirit, class, monster and location change since 3 December (four locations, no Power cards, the current class texts and awakening costs, Fairy Queen and Moon Traitor, Blacksmith and World Ender under their new names). All card pictures are the current designs from Figma: 65 spirit fronts, 43 Arcane backs, 31 monster cards. 18 monsters carry the simpler names printed on their cards.",
+			"sha256": "e2e2506822639383581fdac5d3a157562dc5e3b127e813445988ba94715e901a",
+			"rulesHash": "c20db6653783ebaeee50b35fb7082e52a89f28d4425f6d215cd63abaf1cbe133",
+			"art": {
+				"id": "b2582dc7a0113f45",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
 				"reward_row_assignments": 1
 			}
 		}

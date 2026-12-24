@@ -6,10 +6,10 @@
 	"storageFolder": "card_images/monsters_v2/niji-2026-11-11",
 	"cards": {
 		"8cde1195-4834-59f9-83df-4ae2dedce108": {
-			"v": "d3fea279fe",
-			"name": "Ash Puff",
-			"dbName": "Ash Puff",
-			"barrier": 2,
+			"v": "39bf9f9fea",
+			"name": "Ash Sprite",
+			"dbName": "Ash Sprite",
+			"barrier": 3,
 			"damage": 3,
 			"stage": 1,
 			"rewards": [
@@ -18,10 +18,10 @@
 			]
 		},
 		"48d957cd-97a7-5caa-b8e2-485181f63a23": {
-			"v": "4f8048fb35",
+			"v": "f2d43e7086",
 			"name": "Lantern Ghost",
 			"dbName": "Lantern Ghost",
-			"barrier": 2,
+			"barrier": 3,
 			"damage": 3,
 			"stage": 1,
 			"rewards": [
@@ -29,10 +29,10 @@
 			]
 		},
 		"3da4f41c-8239-5bf8-b09d-8c138ddbc272": {
-			"v": "b7c2c7ab0f",
-			"name": "Fog Child",
-			"dbName": "Fog Child",
-			"barrier": 2,
+			"v": "1291e155b6",
+			"name": "Baby Yeti",
+			"dbName": "Baby Yeti",
+			"barrier": 3,
 			"damage": 3,
 			"stage": 1,
 			"rewards": [
@@ -40,10 +40,10 @@
 			]
 		},
 		"7d8f53ad-6d28-5b4c-b7e6-d31b8d22753a": {
-			"v": "f3820c140c",
+			"v": "21626b1a86",
 			"name": "Swamp Imp",
 			"dbName": "Swamp Imp",
-			"barrier": 2,
+			"barrier": 3,
 			"damage": 3,
 			"stage": 1,
 			"rewards": [
@@ -52,10 +52,10 @@
 			]
 		},
 		"1a01bab1-5cf8-53a3-bdeb-d04b792f4652": {
-			"v": "9f79979dbb",
-			"name": "Thorn Sprout",
-			"dbName": "Thorn Sprout",
-			"barrier": 2,
+			"v": "368f2b394a",
+			"name": "Thorn Bud",
+			"dbName": "Thorn Bud",
+			"barrier": 3,
 			"damage": 3,
 			"stage": 1,
 			"rewards": [
@@ -63,10 +63,10 @@
 			]
 		},
 		"b56af765-d6d1-5edf-a534-6c984baa9f01": {
-			"v": "b50cbc2d5c",
+			"v": "21e703b409",
 			"name": "Mud Slime",
 			"dbName": "Mud Slime",
-			"barrier": 2,
+			"barrier": 3,
 			"damage": 3,
 			"stage": 1,
 			"rewards": [
@@ -74,10 +74,10 @@
 			]
 		},
 		"cba5261d-692e-5cc2-b0c1-15dc83e3ba23": {
-			"v": "c5f3db7ecb",
-			"name": "Twig Imp",
-			"dbName": "Twig Imp",
-			"barrier": 3,
+			"v": "4da67ba788",
+			"name": "Wood Imp",
+			"dbName": "Wood Imp",
+			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
 			"rewards": [
@@ -86,10 +86,10 @@
 			]
 		},
 		"b2d1216e-93fd-50a2-918e-8f46acd0d9cd": {
-			"v": "bb84abdc94",
-			"name": "Lost Ghost",
-			"dbName": "Lost Ghost",
-			"barrier": 3,
+			"v": "461bd107d2",
+			"name": "Snow Ghost",
+			"dbName": "Snow Ghost",
+			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
 			"rewards": [
@@ -97,10 +97,10 @@
 			]
 		},
 		"bec2f461-4b42-5f49-b1b7-22bb9853cab5": {
-			"v": "fb4f6297e1",
+			"v": "baf5e34b6a",
 			"name": "Kelp Wisp",
 			"dbName": "Kelp Wisp",
-			"barrier": 3,
+			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
 			"rewards": [
@@ -108,10 +108,10 @@
 			]
 		},
 		"98be3d78-6765-5556-b4dc-1d32216339d2": {
-			"v": "54384527b5",
+			"v": "8f48afee07",
 			"name": "Moss Mite",
 			"dbName": "Moss Mite",
-			"barrier": 3,
+			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
 			"rewards": [
@@ -119,10 +119,10 @@
 			]
 		},
 		"f2b20a8d-cfa5-59d3-a822-7a8446ab2795": {
-			"v": "8f9ef5fcc3",
-			"name": "Rust Bat",
-			"dbName": "Rust Bat",
-			"barrier": 3,
+			"v": "18d3dbf91b",
+			"name": "Cave Bat",
+			"dbName": "Cave Bat",
+			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
 			"rewards": [
@@ -131,10 +131,10 @@
 			]
 		},
 		"cba43974-7092-53f5-9ecd-dabfd5c3e106": {
-			"v": "b08aab6934",
-			"name": "Charcoal Snail",
-			"dbName": "Charcoal Snail",
-			"barrier": 3,
+			"v": "f6be7c7f80",
+			"name": "Lava Snail",
+			"dbName": "Lava Snail",
+			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
 			"rewards": [
@@ -142,7 +142,7 @@
 			]
 		},
 		"8e51a0ab-5694-5ae9-b49c-18df94ba0e07": {
-			"v": "60e857c51e",
+			"v": "026601ec81",
 			"name": "Abyss Lurker",
 			"dbName": "Abyss Lurker",
 			"barrier": 1,
@@ -154,10 +154,10 @@
 			]
 		},
 		"264a3f63-32dd-5c13-bd9b-bf7f41b354f0": {
-			"v": "b24356d474",
+			"v": "b7513330a8",
 			"name": "Iron Hound",
 			"dbName": "Iron Hound",
-			"barrier": 5,
+			"barrier": 7,
 			"damage": 5,
 			"stage": 2,
 			"rewards": [
@@ -165,10 +165,10 @@
 			]
 		},
 		"1167f217-40ad-5032-9ac6-f37c4319e039": {
-			"v": "d67fe6821a",
+			"v": "8085cc132a",
 			"name": "Thorn Wyrm",
 			"dbName": "Thorn Wyrm",
-			"barrier": 6,
+			"barrier": 7,
 			"damage": 5,
 			"stage": 2,
 			"rewards": [
@@ -176,10 +176,10 @@
 			]
 		},
 		"005418cd-9cda-54a1-a7e9-13a493dbb03d": {
-			"v": "917aa6913b",
+			"v": "2e7538eaa6",
 			"name": "Vulture King",
 			"dbName": "Vulture King",
-			"barrier": 5,
+			"barrier": 7,
 			"damage": 5,
 			"stage": 2,
 			"rewards": [
@@ -187,10 +187,10 @@
 			]
 		},
 		"e03ddf1a-7f2f-5fff-8d95-a657eae884c5": {
-			"v": "c667cec999",
+			"v": "7e14450b91",
 			"name": "Eel Queen",
 			"dbName": "Eel Queen",
-			"barrier": 7,
+			"barrier": 6,
 			"damage": 6,
 			"stage": 2,
 			"rewards": [
@@ -200,10 +200,10 @@
 			]
 		},
 		"3d285c0a-684c-597b-bde7-eaeb4bb98c75": {
-			"v": "224ac18d52",
-			"name": "Screaming Shroud",
-			"dbName": "Screaming Shroud",
-			"barrier": 7,
+			"v": "115cfa13b4",
+			"name": "Banshee",
+			"dbName": "Banshee",
+			"barrier": 6,
 			"damage": 6,
 			"stage": 2,
 			"rewards": [
@@ -211,10 +211,10 @@
 			]
 		},
 		"c90c8861-59ae-57af-88fb-258743308b9a": {
-			"v": "13d08bf84d",
-			"name": "Lava Maw",
-			"dbName": "Lava Maw",
-			"barrier": 8,
+			"v": "007cab9c3f",
+			"name": "Lava Ogre",
+			"dbName": "Lava Ogre",
+			"barrier": 6,
 			"damage": 6,
 			"stage": 2,
 			"rewards": [
@@ -224,10 +224,10 @@
 			]
 		},
 		"74b736da-ed46-5651-911e-52ac62a443b9": {
-			"v": "1efa610c18",
-			"name": "Sewer Hydra",
-			"dbName": "Sewer Hydra",
-			"barrier": 8,
+			"v": "2bcfda1a93",
+			"name": "Swamp Hydra",
+			"dbName": "Swamp Hydra",
+			"barrier": 6,
 			"damage": 6,
 			"stage": 2,
 			"rewards": [
@@ -235,10 +235,10 @@
 			]
 		},
 		"33a1fded-4197-594c-9ca2-d50fb610ad1b": {
-			"v": "24ba24b679",
-			"name": "Iron Ram",
-			"dbName": "Iron Ram",
-			"barrier": 5,
+			"v": "c825a0ec3d",
+			"name": "Stone Ram",
+			"dbName": "Stone Ram",
+			"barrier": 7,
 			"damage": 5,
 			"stage": 2,
 			"rewards": [
@@ -248,10 +248,10 @@
 			]
 		},
 		"af728cee-f437-5896-b286-23d6f635f669": {
-			"v": "458d6076aa",
+			"v": "189f243e24",
 			"name": "Reef Shark",
 			"dbName": "Reef Shark",
-			"barrier": 6,
+			"barrier": 7,
 			"damage": 5,
 			"stage": 2,
 			"rewards": [
@@ -259,10 +259,10 @@
 			]
 		},
 		"6bde0d70-b698-5f1a-a943-83191fef8912": {
-			"v": "b67d51eeeb",
-			"name": "Bark Bear",
-			"dbName": "Bark Bear",
-			"barrier": 6,
+			"v": "f29ae34a9b",
+			"name": "Moss Bear",
+			"dbName": "Moss Bear",
+			"barrier": 7,
 			"damage": 5,
 			"stage": 2,
 			"rewards": [
@@ -272,10 +272,10 @@
 			]
 		},
 		"2deb0fae-a4db-526e-94ad-4007003e7649": {
-			"v": "b5efb8cac6",
+			"v": "158596392e",
 			"name": "Ember Serpent",
 			"dbName": "Ember Serpent",
-			"barrier": 7,
+			"barrier": 6,
 			"damage": 6,
 			"stage": 2,
 			"rewards": [
@@ -283,10 +283,10 @@
 			]
 		},
 		"4f9682b4-a6a0-58cb-9c54-80fb0ca671f0": {
-			"v": "dc8478055a",
+			"v": "4a256a3480",
 			"name": "Wasp Queen",
 			"dbName": "Wasp Queen",
-			"barrier": 8,
+			"barrier": 6,
 			"damage": 6,
 			"stage": 2,
 			"rewards": [
@@ -294,10 +294,10 @@
 			]
 		},
 		"5edc8362-223c-5947-9c87-0d4f347e1580": {
-			"v": "0e3445e860",
-			"name": "Pyrrhos the Black Sun Phoenix",
-			"dbName": "Pyrrhos the Black Sun Phoenix",
-			"barrier": 24,
+			"v": "c8e94ee439",
+			"name": "Black Phoenix",
+			"dbName": "Black Phoenix",
+			"barrier": 30,
 			"damage": 7,
 			"stage": 3,
 			"rewards": [
@@ -306,10 +306,10 @@
 			]
 		},
 		"c6b63cec-879e-5653-87b1-8dd472940c96": {
-			"v": "c414f90220",
-			"name": "Nyxara the Nine Moons",
-			"dbName": "Nyxara the Nine Moons",
-			"barrier": 24,
+			"v": "1b1ecaf08c",
+			"name": "Dark Moon",
+			"dbName": "Dark Moon",
+			"barrier": 30,
 			"damage": 7,
 			"stage": 3,
 			"rewards": [
@@ -319,10 +319,10 @@
 			]
 		},
 		"d403f942-c55b-5ea1-9ae8-540955596813": {
-			"v": "99bbb6aa4f",
-			"name": "Argoth the All-Seeing",
-			"dbName": "Argoth the All-Seeing",
-			"barrier": 24,
+			"v": "9ca54c7a39",
+			"name": "Abyss Raven",
+			"dbName": "Abyss Raven",
+			"barrier": 30,
 			"damage": 7,
 			"stage": 3,
 			"rewards": [
@@ -331,10 +331,10 @@
 			]
 		},
 		"486af189-731a-5e3d-bbc6-a1b5803f3b36": {
-			"v": "9c8850e672",
-			"name": "Vyrax the Bleeding Star",
-			"dbName": "Vyrax the Bleeding Star",
-			"barrier": 24,
+			"v": "12f8b758c5",
+			"name": "Star Demon",
+			"dbName": "Star Demon",
+			"barrier": 30,
 			"damage": 8,
 			"stage": 3,
 			"rewards": [
@@ -343,10 +343,10 @@
 			]
 		},
 		"ba8901d2-a0fa-5beb-8637-9cf51ff35225": {
-			"v": "94a70d91f6",
-			"name": "Solnyx the Eclipse Dragon",
-			"dbName": "Solnyx the Eclipse Dragon",
-			"barrier": 24,
+			"v": "74080dd95e",
+			"name": "Eclipse Dragon",
+			"dbName": "Eclipse Dragon",
+			"barrier": 30,
 			"damage": 8,
 			"stage": 3,
 			"rewards": [
@@ -355,10 +355,10 @@
 			]
 		},
 		"9582adb2-56ae-5be3-9868-5e471ebb1088": {
-			"v": "2614ab3563",
-			"name": "Gorm the Moon Eater",
-			"dbName": "Gorm the Moon Eater",
-			"barrier": 24,
+			"v": "1091c2fb8a",
+			"name": "Moon Eater",
+			"dbName": "Moon Eater",
+			"barrier": 30,
 			"damage": 8,
 			"stage": 3,
 			"rewards": [
