@@ -1,4 +1,7 @@
 import { test, expect, devices } from '@playwright/test';
+import type { auth } from '../src/lib/auth/auth.svelte';
+
+type TestWindow = Window & { __arcAuth?: typeof auth };
 
 test.describe('platform accessibility contract', () => {
 	test('mobile controls stay 44px, zoom remains enabled, and preferences survive reload', async ({ browser, browserName }) => {
@@ -58,7 +61,7 @@ test.describe('platform accessibility contract', () => {
 		await context.close();
 	});
 
-	test('primary journey is keyboard operable', async ({ page }) => {
+	test('primary journey is keyboard operable', async ({ page, context }) => {
 		await page.addInitScript(() => {
 			localStorage.setItem('asp:splat-quality', '"off"::v1');
 			localStorage.setItem('asp:visual-quality', '"off"::v1');
@@ -78,5 +81,31 @@ test.describe('platform accessibility contract', () => {
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('settings-panel')).toBeHidden();
 		await expect(settings).toBeFocused();
+
+		// Use this real board for the logout check: five new Solo games per
+		// browser can exhaust the shared loopback server's eight/minute budget.
+		await test.step('Sign out in a second tab and drop the Solo board to spectator', async () => {
+			await expect(page.locator('.lb-row.me')).toBeVisible();
+			const account = await context.newPage();
+			await account.goto('/account?e2e=1');
+			await expect(account.getByTestId('account-signed-in')).toBeVisible();
+			await account.waitForFunction(() => (window as TestWindow).__arcAuth?.isInitialized);
+
+			account.once('dialog', (dialog) => dialog.accept());
+			await account.getByTestId('signout').focus();
+			await Promise.all([
+				page.waitForResponse(async (reply) => {
+					if (!reply.ok() || !reply.url().endsWith('/view')) return false;
+					const view = await reply.json().catch(() => null);
+					return view?.member?.role === 'spectator' && view.member.seatColor === null;
+				}),
+				account.keyboard.press('Enter')
+			]);
+			await expect(account.getByTestId('auth-submit')).toBeVisible();
+			await expect(page.locator('.lb-row').first()).toBeVisible();
+			await expect(page.locator('.lb-row.me')).toHaveCount(0);
+			await expect(page.getByTestId('pass-turn')).toHaveCount(0);
+			expect(await page.evaluate(() => (window as TestWindow).__arcAuth?.isSignedIn)).toBe(false);
+		});
 	});
 });

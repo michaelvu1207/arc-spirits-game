@@ -63,35 +63,3 @@ test('two tabs starting play together share one verified guest and one local log
 	await expect.poll(() => signedOut(tabs[1])).toBe(true);
 	expect({ signups, signouts, errors }).toEqual({ signups: 1, signouts: 1, errors: [] });
 });
-
-test('signing out in a second tab drops an active Solo board to a spectator', async ({
-	page,
-	context
-}) => {
-	await page.addInitScript(() => {
-		localStorage.setItem('asp:splat-quality', '"off"::v1');
-		localStorage.setItem('asp:visual-quality', '"off"::v1');
-	});
-	await page.goto('/play?e2e=1');
-	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
-	await page.getByTestId('solo-play').click();
-	await expect(page.locator('.lb-row.me')).toBeVisible({ timeout: 65_000 });
-	const account = await context.newPage();
-	await account.goto('/account?e2e=1');
-	await expect(account.getByTestId('account-signed-in')).toBeVisible();
-	await account.waitForFunction(() => (window as TestWindow).__arcAuth?.isInitialized);
-
-	const spectator = page.waitForResponse(async (reply) => {
-		if (!reply.ok() || !reply.url().endsWith('/view')) return false;
-		const view = await reply.json().catch(() => null);
-		return view?.member?.role === 'spectator' && view.member.seatColor === null;
-	});
-	account.once('dialog', (dialog) => dialog.accept());
-	await account.getByTestId('signout').click();
-	await expect(account.getByTestId('auth-submit')).toBeVisible();
-	await spectator;
-	await expect(page.locator('.lb-row').first()).toBeVisible();
-	await expect(page.locator('.lb-row.me')).toHaveCount(0);
-	await expect(page.getByTestId('pass-turn')).toHaveCount(0);
-	expect(await page.evaluate(() => (window as TestWindow).__arcAuth?.isSignedIn)).toBe(false);
-});
