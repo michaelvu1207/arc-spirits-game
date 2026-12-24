@@ -8,7 +8,12 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
 	testDir: 'e2e',
-	testMatch: ['accessibility-platform.spec.ts', 'mobile-perf-smoke.spec.ts', 'low-poly-platform.spec.ts'],
+	testMatch: [
+		'accessibility-platform.spec.ts',
+		'mobile-perf-smoke.spec.ts',
+		'low-poly-platform.spec.ts',
+		'monster-summon-platform.spec.ts'
+	],
 	timeout: 120_000,
 	expect: { timeout: 20_000 },
 	fullyParallel: false,

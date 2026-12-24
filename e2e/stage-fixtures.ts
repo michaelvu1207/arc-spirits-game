@@ -1,0 +1,58 @@
+/** Vite-only Playwright fixtures. No test route, live room or changes to the play store. */
+import { mount, unmount } from 'svelte';
+import CombatOverlay from '../src/lib/components/play2d/stage/CombatOverlay.svelte';
+import DrawTray from '../src/lib/components/play2d/stage/DrawTray.svelte';
+import SummonFxLayer from '../src/lib/components/play2d/board/SummonFxLayer.svelte';
+import { spiritImageMap } from '../src/lib/components/play2d/helpers';
+import { getAssetState, loadAssets } from '../src/lib/stores/assetStore.svelte';
+import { makePlayer } from '../src/lib/play/effects/classes/testHelpers';
+import type { CombatState } from '../src/lib/play/types';
+
+let dispose = () => {};
+
+async function stage(width: number) {
+	dispose();
+	await loadAssets();
+	const target = document.createElement('div');
+	target.style.cssText = `position:fixed;inset:0;z-index:9990;display:grid;place-items:center;background:#10091c;grid-template-columns:min(${width}px,100%);grid-template-rows:minmax(0,1fr)`;
+	document.body.append(target);
+	return target;
+}
+
+export async function showFight(combats: CombatState[]) {
+	const target = await stage(560);
+	const view = mount(CombatOverlay, { target, props: { combats, mySeat: 'Red' } });
+	dispose = () => {
+		void unmount(view);
+		target.remove();
+	};
+}
+
+export async function showHeroes(abyss: boolean) {
+	const target = await stage(1100);
+	const assets = getAssetState().spiritAssets;
+	const heroes = [...assets.values()].filter((spirit) => spirit.name.startsWith('Hero '));
+	const sourceBag = abyss ? 'Arcane Abyss Bag' : 'Spirit World Bag';
+	const player = makePlayer({
+		handDraws: heroes.map(({ id, name }) => ({ id, guid: id, name, sourceBag })),
+		pendingDraw: { sourceBag, drawCount: heroes.length, summonLimit: 2, summonedCount: 0 }
+	});
+	const fx = mount(SummonFxLayer, { target });
+	const tray = mount(DrawTray, {
+		target,
+		props: {
+			player,
+			spiritImages: spiritImageMap(assets),
+			fit: { width: 1080, height: 670 },
+			onSummon: async () => {}
+		}
+	});
+	dispose = () => {
+		void unmount(tray);
+		void unmount(fx);
+		target.remove();
+	};
+	return heroes.map(({ game_print_image_path, back_side_export }) =>
+		abyss ? back_side_export : game_print_image_path
+	);
+}
