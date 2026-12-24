@@ -1,0 +1,35 @@
+{
+	"version": "0.3.16",
+	"createdAt": "2026-12-24T05:14:54.599Z",
+	"parent": "0.3.15",
+	"notes": "New rune pictures for all seven runes (the current design from Figma), also where runes show as rewards and costs. Status tokens with the current texts in the game viewer. Game data and rules unchanged from 0.3.15.",
+	"sha256": "e2e2506822639383581fdac5d3a157562dc5e3b127e813445988ba94715e901a",
+	"rulesHash": "c20db6653783ebaeee50b35fb7082e52a89f28d4425f6d215cd63abaf1cbe133",
+	"art": {
+		"id": "11957f454c1cfe23",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
