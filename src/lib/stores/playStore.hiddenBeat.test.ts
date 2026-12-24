@@ -29,7 +29,7 @@ const fakeDocument = {
 	visibilityState: 'visible' as 'visible' | 'hidden',
 	addEventListener: (type: string, fn: () => void) => ((listeners[type] ??= []).push(fn))
 };
-(globalThis as Record<string, unknown>).window = { addEventListener: () => {}, location: { search: '' } };
+(globalThis as Record<string, unknown>).window = { addEventListener: fakeDocument.addEventListener, location: { search: '' } };
 (globalThis as Record<string, unknown>).document = fakeDocument;
 (globalThis as Record<string, unknown>).localStorage = {
 	length: 0,
@@ -43,6 +43,8 @@ class FakeWorker {
 	static instances: FakeWorker[] = [];
 	posted: unknown[] = [];
 	onmessage: ((event: { data: unknown }) => void) | null = null;
+	onerror: ((event: Event) => void) | null = null;
+	terminate = vi.fn();
 	constructor() {
 		FakeWorker.instances.push(this);
 	}
@@ -69,9 +71,9 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
 	viewCalls = 0;
+	FakeWorker.instances = [];
 	fakeDocument.visibilityState = 'visible';
 	vi.stubGlobal('Worker', FakeWorker);
-	vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:beat' }));
 	vi.stubGlobal('fetch', (input: string | URL) => {
 		const url = String(input);
 		if (url.includes('/view')) viewCalls += 1;
@@ -93,13 +95,48 @@ describe('a hidden tab keeps telling the server the player is here', () => {
 		expect(FakeWorker.instances).toHaveLength(0);
 
 		setVisibility('hidden');
-		// One worker for the life of the page; later tests find the same one.
 		expect(FakeWorker.instances).toHaveLength(1);
 		const worker = FakeWorker.instances[0];
 		expect(worker.posted.at(-1)).toBeGreaterThan(0);
 
 		setVisibility('visible');
 		expect(worker.posted.at(-1)).toBe(0);
+		setVisibility('hidden');
+		expect(FakeWorker.instances).toHaveLength(1);
+		getPlayState().disconnect();
+		expect(worker.terminate).toHaveBeenCalledOnce();
+	});
+
+	test('pagehide followed by visibilitychange never starts a worker for a departing document', async () => {
+		hydratePlayRoom(view(1));
+		await flush();
+		const before = viewCalls;
+		for (const fn of listeners.pagehide) fn();
+		setVisibility('hidden');
+		expect(FakeWorker.instances).toHaveLength(0);
+		setVisibility('visible');
+		expect(viewCalls).toBe(before);
+		for (const fn of listeners.pageshow) fn();
+		await flush();
+		expect(viewCalls).toBe(before + 1);
+		setVisibility('hidden');
+		expect(FakeWorker.instances).toHaveLength(1);
+	});
+
+	test('a failed worker retires once and a later hide can retry', async () => {
+		hydratePlayRoom(view(1));
+		await flush();
+		setVisibility('hidden');
+		const worker = FakeWorker.instances[0];
+		const fail = worker.onerror!;
+		fail(new Event('error'));
+		expect(worker.terminate).toHaveBeenCalledOnce();
+		expect(worker.onmessage).toBeNull();
+		setVisibility('visible');
+		setVisibility('hidden');
+		expect(FakeWorker.instances).toHaveLength(2);
+		fail(new Event('error'));
+		expect(FakeWorker.instances[1].terminate).not.toHaveBeenCalled();
 	});
 
 	test('a tick asks the server for the room once the page’s own poll has fallen behind', async () => {

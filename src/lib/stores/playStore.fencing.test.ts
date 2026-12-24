@@ -49,7 +49,11 @@ vi.mock('$lib/auth/auth.svelte', () => ({
 
 import {
 	applyOptimistic,
+	claimSeat,
+	concedePlaySeat,
+	createDebugPlayRoom,
 	createPlayRoom,
+	createSoloPlayRoom,
 	getPlayState,
 	hydratePlayRoom,
 	joinPlayRoom,
@@ -58,6 +62,7 @@ import {
 	resetPlayIdentityState,
 	retargetPlayRoom,
 	RoomNavigationCancelled,
+	seatTakeback,
 	sendPlayCommand,
 	sendRoomChat
 } from './playStore.svelte';
@@ -180,8 +185,9 @@ function hold(match: (url: string) => boolean): Held {
  *  delayed-body window the header-only fence misses. */
 function holdBody(match: (url: string) => boolean, ok = true, status = 200): Held {
 	const held: Partial<Held> = {};
-	const gate = new Promise<unknown>((resolve) => {
+	const gate = new Promise<unknown>((resolve, reject) => {
 		held.release = (body) => resolve(body);
+		held.fail = reject;
 	});
 	routeFirst(match, (url, init) => {
 		held.url = url;
@@ -723,6 +729,169 @@ describe('A → B route re-target gap', () => {
 });
 
 describe('abort compensation (server effect landed anyway)', () => {
+	function recordAbandons() {
+		const abandoned: unknown[] = [];
+		route(
+			(url) => url.endsWith('/abandon-entry'),
+			(_, init) => {
+				abandoned.push(JSON.parse(String(init?.body)));
+				return jsonResponse({ ok: true });
+			}
+		);
+		return abandoned;
+	}
+
+	test.each([hold, holdBody])(
+		'a broken connection without a caller abort still unwinds the exact entry once (%s)',
+		async (delay) => {
+			const abandoned = recordAbandons();
+			const lost = delay((url) => url.endsWith('/api/play/sessions'));
+			const result = createPlayRoom('Host').catch((err) => err);
+			await flush();
+			lost.fail(new TypeError('Connection reset'));
+			const failure = await result;
+			expect(failure.message).toMatch(/Connection reset|valid room/);
+			expect(getPlayState().error).toBe(failure.message);
+			expect(getPlayState().isLoading).toBe(false);
+			expect(abandoned).toEqual([{ opId: JSON.parse(String(lost.init?.body)).opId }]);
+			expect(unmatched).toEqual([]); // no replay
+		}
+	);
+
+	test.each([
+		{ status: 504, solo: false, abandon: true },
+		{ status: 408, solo: false, abandon: true },
+		{ status: 409, solo: true, abandon: true }, // seat setup rejected AFTER create
+		{ status: 404, solo: false, abandon: false },
+		{ status: 429, solo: true, abandon: false }
+	])(
+		'entry HTTP $status (solo=$solo): preserve the server error; abandon=$abandon',
+		async ({ status, solo, abandon }) => {
+			const abandoned = recordAbandons();
+			const held = holdBody((url) => url.endsWith(solo ? '/solo' : '/join'), false, status);
+			const outcome = solo ? createSoloPlayRoom('Host') : joinPlayRoom('TARGET', 'Guest');
+			held.release({ message: 'Unavailable' });
+			await expect(outcome).rejects.toThrow('Unavailable');
+			expect(abandoned).toEqual(
+				abandon ? [{ opId: JSON.parse(String(held.init?.body)).opId }] : []
+			);
+			expect(unmatched).toEqual([]);
+		}
+	);
+
+	test('a mismatched join response cannot install another room or send the caller there', async () => {
+		const abandoned = recordAbandons();
+		const held = hold((url) => url.endsWith('/join'));
+		const result = joinPlayRoom('TARGET', 'Player');
+		held.release(memberView('WRONG1', 4));
+		await expect(result).rejects.toThrow(/valid room/);
+		expect(getPlayState().room?.roomCode).not.toBe('WRONG1');
+		expect(abandoned).toEqual([{ opId: JSON.parse(String(held.init?.body)).opId }]);
+	});
+
+	test('superseding a stalled join settles it immediately without abandoning a membership the winner may reuse', async () => {
+		const abandoned = recordAbandons();
+		const old = holdBody((url) => url.endsWith('/join'));
+		const first = joinPlayRoom('SAME01', 'Player').catch((err) => err);
+		await flush();
+		const latest = hold((url) => url.endsWith('/join'));
+		const second = joinPlayRoom('SAME01', 'Player');
+		expect(old.init?.signal?.aborted).toBe(true);
+		expect((await first).message).toMatch(/superseded/i);
+		expect(getPlayState().isLoading).toBe(true);
+		expect(getPlayState().error).toBeNull();
+		roomDefaults('SAME01', 2);
+		latest.release(memberView('SAME01', 2));
+		await second;
+		old.release(memberView('SAME01', 3, 'stale'));
+		await flush();
+		expect(getPlayState().room?.revision).toBe(2);
+		expect(getPlayState().isLoading).toBe(false);
+		expect(abandoned).toEqual([]);
+	});
+
+	test('an identity reset cancels a stalled entry immediately, without sending the old op as the new account', async () => {
+		const abandoned = recordAbandons();
+		const old = hold((url) => url.endsWith('/debug'));
+		const first = createDebugPlayRoom('Root Druid').catch((err) => err);
+		resetPlayIdentityState();
+		expect(old.init?.signal?.aborted).toBe(true);
+		expect((await first).message).toMatch(/account changed/i);
+		old.release(memberView('OLDUID', 3));
+		await flush();
+		expect(getPlayState().room).toBeNull();
+		expect(getPlayState().isLoading).toBe(false);
+		expect(getPlayState().error).toBeNull();
+		expect(abandoned).toEqual([]);
+	});
+
+	test('unmount settles even if both the entry and the independent cleanup ignore cancellation', async () => {
+		vi.useFakeTimers();
+		try {
+			const cleanup = holdBody((url) => url.endsWith('/abandon-entry'));
+			const entry = hold((url) => url.endsWith('/solo'));
+			const owner = new AbortController();
+			const result = createSoloPlayRoom('Host', { signal: owner.signal }).catch((err) => err);
+			owner.abort();
+			expect(await result).toBeInstanceOf(RoomNavigationCancelled);
+			expect(getPlayState().isLoading).toBe(false);
+			expect(entry.init?.signal?.aborted).toBe(true);
+			expect(cleanup.init?.signal?.aborted).toBe(false);
+			expect(cleanup.init?.keepalive).toBe(true);
+			await vi.advanceTimersByTimeAsync(12_000);
+			expect(cleanup.init?.signal?.aborted).toBe(true);
+			expect(unmatched).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test.each([hold, holdBody])(
+		'entry timeout aborts the request, unwinds once and ignores a late response (%s)',
+		async (delay) => {
+			vi.useFakeTimers();
+			try {
+				const prior = getPlayState().room?.roomCode;
+				const abandoned = recordAbandons();
+				const stalled = delay((url) => url.endsWith('/api/play/solo'));
+				const result = createSoloPlayRoom('Tester').catch((e) => e);
+				await vi.advanceTimersByTimeAsync(59_999);
+				expect(getPlayState().isLoading).toBe(true);
+				expect(stalled.init?.signal?.aborted).toBe(false);
+				await vi.advanceTimersByTimeAsync(1);
+				expect((await result).message).toContain('did not answer');
+				expect(stalled.init?.signal?.aborted).toBe(true);
+				expect(getPlayState().isLoading).toBe(false);
+				const { opId } = JSON.parse(String(stalled.init?.body));
+				expect(abandoned).toEqual([{ opId }]);
+				stalled.release(memberView('LATE01', 1));
+				await vi.advanceTimersByTimeAsync(0);
+				expect(getPlayState().room?.roomCode).toBe(prior);
+				expect(abandoned).toHaveLength(1);
+			} finally {
+				vi.useRealTimers();
+			}
+		}
+	);
+
+	test('a pre-cancelled entry never sends a request or steals the current navigation', async () => {
+		const held = hold((url) => url.endsWith('/solo'));
+		const active = createSoloPlayRoom('Player');
+		const controller = new AbortController();
+		controller.abort();
+		await expect(createPlayRoom('Nobody', { signal: controller.signal })).rejects.toBeInstanceOf(
+			RoomNavigationCancelled
+		);
+		expect(held.init?.signal?.aborted).toBe(false);
+		expect(getPlayState().isLoading).toBe(true);
+		roomDefaults('STILL1', 1);
+		held.release(memberView('STILL1', 1));
+		await active;
+		expect(getPlayState().room?.roomCode).toBe('STILL1');
+		expect(getPlayState().isLoading).toBe(false);
+		expect(unmatched).toEqual([]);
+	});
+
 	test('the AbortSignal is passed INTO the network request itself', async () => {
 		roomDefaults('BASE03', 1);
 		hydratePlayRoom(memberView('BASE03', 1));
@@ -735,10 +904,11 @@ describe('abort compensation (server effect landed anyway)', () => {
 			(err: Error) => err
 		);
 		await flush();
-		// The fetch carries the component's own signal — an unmount aborts the
-		// REQUEST, not just the local fence.
-		expect((heldCreate.init as RequestInit | undefined)?.signal).toBe(controller.signal);
+		// The fetch signal is linked to BOTH the component and the deadline.
+		// An unmount must abort the REQUEST, not just the local fence.
+		expect(heldCreate.init?.signal?.aborted).toBe(false);
 		controller.abort();
+		expect(heldCreate.init?.signal?.aborted).toBe(true);
 		heldCreate.release(memberView('SIGROOM', 1, 'm-sig'));
 		expect(await outcome).toBeInstanceOf(RoomNavigationCancelled);
 	});
@@ -857,6 +1027,115 @@ describe('abort compensation (server effect landed anyway)', () => {
 		expect(JSON.parse(abandonBodies[0])).toEqual({ opId: sentOp });
 		expect(leaveCalls).toEqual([]);
 	});
+});
+
+describe('seat changes', () => {
+	test.each([true, false])(
+		'concede never installs an acknowledgment as a view; full read at the same revision (conceded=%s)',
+		async (conceded) => {
+			roomDefaults('CONCD1', 7);
+			hydratePlayRoom(memberView('CONCD1', 7));
+			await flush();
+			const read = hold((url) => url.includes('/sessions/CONCD1/view'));
+			const ack = hold((url) => url.endsWith('/sessions/CONCD1/concede'));
+			const result = concedePlaySeat();
+			expect(ack.init?.method).toBe('POST');
+			expect(JSON.parse(String(ack.init?.body))).toEqual({});
+			ack.release({ conceded });
+			if (conceded) await expect(result).resolves.toBeUndefined();
+			else await expect(result).rejects.toThrow(/invalid concession/i);
+			expect(read.url).toMatch(/CONCD1\/view$/);
+			expect(getPlayState().member?.seatColor).toBe('Red');
+			read.release({
+				...memberView('CONCD1', 7),
+				member: { id: 'm-self', role: 'spectator', seatColor: null, displayName: 'Self' }
+			});
+			await flush();
+			expect(getPlayState().member?.seatColor).toBeNull();
+			expect(getPlayState().room?.revision).toBe(7);
+			expect(unmatched).toEqual([]);
+		}
+	);
+
+	test.each(['claim-seat', 'seat-takeback', 'concede'])(
+		'%s timeout reconciles with one full view, not a repeated action',
+		async (action) => {
+			vi.useFakeTimers();
+			try {
+				const code = 'SEAT01';
+				const reads: string[] = [];
+				route(
+					(url) => url.includes('/sessions/SEAT01/view'),
+					(url) => {
+						reads.push(url);
+						return jsonResponse(memberView(code, url.includes('sinceRevision') ? 1 : 2));
+					}
+				);
+				roomDefaults(code, 1);
+				hydratePlayRoom(memberView(code, 1));
+				await vi.advanceTimersByTimeAsync(0);
+				const stalled = holdBody((url) => url.endsWith('/' + action));
+				const result = (
+					action === 'claim-seat'
+						? claimSeat('Red')
+						: action === 'concede'
+							? concedePlaySeat()
+							: seatTakeback('Red')
+				).catch((err) => err);
+				await vi.advanceTimersByTimeAsync(20_000);
+				expect((await result).message).toMatch(/not confirmed/i);
+				expect(stalled.init?.signal?.aborted).toBe(true);
+				expect(reads.filter((url) => !url.includes('sinceRevision'))).toHaveLength(1);
+				expect(getPlayState().room?.revision).toBe(2);
+				expect(unmatched).toEqual([]);
+				const late = memberView(code, 9, 'stale');
+				stalled.release(
+					action === 'claim-seat'
+						? late
+						: action === 'concede'
+							? { conceded: true }
+							: { status: 'taken', view: late }
+				);
+				await vi.advanceTimersByTimeAsync(0);
+				expect(getPlayState().member?.id).not.toBe('stale');
+			} finally {
+				getPlayState().disconnect();
+				vi.useRealTimers();
+			}
+		}
+	);
+
+	test.each(['claim-seat', 'seat-takeback'])(
+		'%s cancelled on navigation never applies or reconciles a different room',
+		async (action) => {
+			roomDefaults('SEAT02', 1);
+			hydratePlayRoom(memberView('SEAT02', 1));
+			await flush();
+			const owner = new AbortController();
+			const held = holdBody((url) => url.endsWith('/' + action));
+			const options = { signal: owner.signal };
+			const result = (
+				action === 'claim-seat'
+					? claimSeat('Red', options)
+					: seatTakeback('Red', undefined, options)
+			).catch((err) => err);
+			await flush();
+			owner.abort();
+			const reentry = vi.fn(() => jsonResponse(memberView('SEAT03', 4)));
+			route((url) => url.includes('/sessions/SEAT03/view'), reentry);
+			roomDefaults('SEAT03', 4);
+			await retargetPlayRoom('SEAT03');
+			expect(await result).toBeInstanceOf(RoomNavigationCancelled);
+			expect(held.init?.signal?.aborted).toBe(true);
+			const late = memberView('SEAT02', 9, 'stale');
+			held.release(action === 'claim-seat' ? late : { status: 'taken', view: late });
+			await flush();
+			expect(getPlayState().room?.roomCode).toBe('SEAT03');
+			expect(getPlayState().room?.revision).toBe(4);
+			expect(reentry).toHaveBeenCalledTimes(1);
+			expect(unmatched).toEqual([]);
+		}
+	);
 });
 
 describe('chat SEND participates in operation ordering', () => {

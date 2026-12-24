@@ -83,6 +83,7 @@ const fakeDocument = {
 
 class FakeWorker {
 	static instances: FakeWorker[] = [];
+	terminate = vi.fn();
 	posted: unknown[] = [];
 	onmessage: ((event: { data: unknown }) => void) | null = null;
 	constructor() {

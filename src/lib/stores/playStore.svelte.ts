@@ -150,6 +150,8 @@ const MAX_ERROR_BACKOFF_MS = 60_000;
 const REFRESH_DEBOUNCE_MS = 80;
 const VIEW_TIMEOUT_MS = 12_000;
 const COMMAND_TIMEOUT_MS = 20_000;
+// Creating a table can mean claiming several bot seats before play starts.
+const ENTRY_TIMEOUT_MS = 60_000;
 // The server enforces strictly AFTER the deadline, including a five-second all-locked grace.
 const DEADLINE_MARGIN_MS = 150;
 
@@ -220,12 +222,14 @@ function staleRoomOp(token: RoomOpToken): boolean {
 // room-A-response-after-entering-room-B race — a superseded navigation neither
 // installs its (older) room nor clobbers the newer operation's state.
 let navigationSeq = 0;
-let navigationRead: AbortController | null = null;
+let navigationRequest: AbortController | null = null;
 
-function beginNavigation(): number {
-	navigationRead?.abort();
-	navigationRead = null;
-	return ++navigationSeq;
+function beginNavigation(controller: AbortController | null = null): number {
+	const previous = navigationRequest;
+	navigationRequest = controller;
+	const seq = ++navigationSeq;
+	previous?.abort();
+	return seq;
 }
 
 /** The rejection a superseded operation surfaces — the newer navigation owns the
@@ -265,13 +269,24 @@ export interface RoomNavigationOptions {
 async function withDeadline<T>(
 	work: (signal: AbortSignal) => Promise<T>,
 	controller: AbortController,
-	kind: 'read' | 'move' = 'read'
+	kind: 'read' | 'move' | 'entry' = 'read',
+	owner?: AbortSignal
 ): Promise<T> {
+	if (owner?.aborted) throw new RoomNavigationCancelled();
 	const { signal } = controller;
 	if (signal.aborted) throw supersededError();
+	// Some WebViews implement abort but not AbortSignal.reason. A timeout
+	// must not masquerade as "superseded / nothing was applied" there.
+	let reason: Error | undefined;
+	const abort = (cause: Error) => {
+		reason = cause;
+		controller.abort(cause);
+	};
+	const cancel = () => abort(new RoomNavigationCancelled());
+	owner?.addEventListener('abort', cancel, { once: true });
 	let onAbort: () => void;
 	const cancelled = new Promise<never>((_, reject) => {
-		onAbort = () => reject(signal.reason ?? supersededError());
+		onAbort = () => reject(reason ?? signal.reason ?? supersededError());
 		signal.addEventListener('abort', onAbort, { once: true });
 	});
 	const timer = setTimeout(
@@ -280,15 +295,16 @@ async function withDeadline<T>(
 				kind === 'move'
 					? 'Your move was not confirmed. Checking the board for updates.'
 					: 'The server did not answer in time.';
-			controller.abort(new Error(message));
+			abort(new Error(message));
 		},
-		kind === 'move' ? COMMAND_TIMEOUT_MS : VIEW_TIMEOUT_MS
+		kind === 'move' ? COMMAND_TIMEOUT_MS : kind === 'entry' ? ENTRY_TIMEOUT_MS : VIEW_TIMEOUT_MS
 	);
 	try {
 		return await Promise.race([work(signal), cancelled]);
 	} finally {
 		clearTimeout(timer);
 		signal.removeEventListener('abort', onAbort!);
+		owner?.removeEventListener('abort', cancel);
 	}
 }
 
@@ -443,7 +459,7 @@ function setRoomView(
 	if (room.status === 'finished' || room.status === 'closed') {
 		clearTimers();
 		cancelRefresh();
-		setHiddenBeat(false);
+		retireHiddenBeat();
 		if (room.status === 'closed') {
 			closeChannel();
 			stopTransport();
@@ -552,7 +568,7 @@ export function applyOptimistic(mutate: (room: SpectatorProjection) => void) {
 export async function postPlayJson<T>(
 	path: string,
 	body: Record<string, unknown>,
-	opts: { signal?: AbortSignal } = {}
+	opts: { signal?: AbortSignal; keepalive?: boolean } = {}
 ): Promise<T> {
 	const generation = identityGeneration;
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -571,7 +587,8 @@ export async function postPlayJson<T>(
 		// An aborted navigation kills the REQUEST itself (not just the local fence):
 		// in the common race the server never acts at all, so there is nothing to
 		// compensate afterwards.
-		signal: opts.signal
+		signal: opts.signal,
+		keepalive: opts.keepalive
 	});
 
 	// EVERY play mutation flows through here (commands, seats, chat, create/join,
@@ -748,6 +765,13 @@ class PlayHttpError extends Error {
 	) {
 		super(message);
 	}
+}
+
+/** A broken transport, timeout, unreadable body or 5xx can all follow a commit. */
+function isDefiniteRejection(err: unknown): err is PlayHttpError {
+	return (
+		err instanceof PlayHttpError && err.status >= 400 && err.status < 500 && err.status !== 408
+	);
 }
 
 /** Null means a conditional read was explicitly acknowledged as unchanged. */
@@ -981,22 +1005,33 @@ function startWatchdog() {
 // and finished/closed rooms never run the hidden worker.
 const HIDDEN_BEAT_MS = 25_000;
 let hiddenBeat: Worker | null = null;
+let pageDeparted = false;
+function retireHiddenBeat() {
+	const worker = hiddenBeat;
+	if (!worker) return;
+	hiddenBeat = null;
+	worker.onmessage = worker.onerror = null;
+	worker.terminate();
+}
+
 function setHiddenBeat(on: boolean) {
 	if (!browser || typeof Worker === 'undefined') return;
-	const active = on && needsHiddenPresence();
+	const active = on && !pageDeparted && needsHiddenPresence();
 	try {
 		if (!hiddenBeat) {
 			if (!active) return;
-			const source =
-				'let t=0;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}';
-			const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-			try {
-				hiddenBeat = new Worker(url);
-			} finally {
-				URL.revokeObjectURL(url);
-			}
-			hiddenBeat.onmessage = () => {
-				if (document.visibilityState !== 'hidden') return;
+			// WebKit can fetch a blob worker after its URL was revoked. Let
+			// the bundler produce an ordinary same-origin, versioned script.
+			const worker = new Worker(new URL('./hiddenBeat.worker.ts', import.meta.url));
+			hiddenBeat = worker;
+			worker.onerror = (event) => {
+				// A policy or a failed download may reject the worker asynchronously.
+				// The regular poll is already running. Retry on the next hide.
+				event.preventDefault();
+				if (worker === hiddenBeat) retireHiddenBeat();
+			};
+			worker.onmessage = () => {
+				if (worker !== hiddenBeat || pageDeparted || document.visibilityState !== 'hidden') return;
 				if (!needsHiddenPresence()) {
 					setHiddenBeat(false);
 					return;
@@ -1007,7 +1042,7 @@ function setHiddenBeat(on: boolean) {
 		hiddenBeat.postMessage(active ? HIDDEN_BEAT_MS : 0);
 	} catch {
 		// No workers here (an old browser, a strict policy): the page's own poll is all there is.
-		hiddenBeat = null;
+		retireHiddenBeat();
 	}
 }
 
@@ -1037,7 +1072,20 @@ function bindLifecycle() {
 		scheduleNextPoll();
 	});
 	window.addEventListener('online', wake);
+	// On a reload WebKit fires pagehide, then visibilitychange. Do not
+	// create a heartbeat for a document being discarded or put in bfcache.
+	window.addEventListener('pagehide', () => {
+		pageDeparted = true;
+		retireHiddenBeat();
+	});
+	window.addEventListener('pageshow', () => {
+		if (!pageDeparted) return;
+		pageDeparted = false;
+		if (document.visibilityState === 'hidden') setHiddenBeat(true);
+		else wake();
+	});
 	document.addEventListener('visibilitychange', () => {
+		if (pageDeparted) return;
 		const visible = document.visibilityState === 'visible';
 		setHiddenBeat(!visible && needsHiddenPresence());
 		if (visible) wake();
@@ -1062,7 +1110,7 @@ function disconnect() {
 	consecutiveErrors = 0;
 	nextAllowedRefreshAt = 0;
 	clearTimers();
-	setHiddenBeat(false);
+	retireHiddenBeat();
 	closeChannel();
 	stopTransport();
 	isConnected = false;
@@ -1161,11 +1209,10 @@ export function hydratePlayRoom(view: RoomView) {
  */
 export async function loadPlayRoom(roomCode: string, options: RoomNavigationOptions = {}) {
 	const generation = identityGeneration;
-	const nav = beginNavigation();
+	const controller = new AbortController();
+	const nav = beginNavigation(controller);
 	const current = () => generation === identityGeneration && nav === navigationSeq;
 	const cancelled = () => options.signal?.aborted === true;
-	const controller = new AbortController();
-	navigationRead = controller;
 	const cancel = () => controller.abort();
 	options.signal?.addEventListener('abort', cancel, { once: true });
 	isLoading = true;
@@ -1189,7 +1236,7 @@ export async function loadPlayRoom(roomCode: string, options: RoomNavigationOpti
 		throw err;
 	} finally {
 		options.signal?.removeEventListener('abort', cancel);
-		if (navigationRead === controller) navigationRead = null;
+		if (navigationRequest === controller) navigationRequest = null;
 		if (current()) isLoading = false;
 	}
 }
@@ -1277,50 +1324,76 @@ export function mintEntryOpId(): string {
  *  is untouchable through the op. A superseded (not cancelled) request's server
  *  effect is untouched; only this client refuses to act on the stale response. */
 async function runRoomNavigation(
+	target: 'create' | 'solo' | 'debug' | { join: string },
 	fallbackMessage: string,
-	request: (signal: AbortSignal | undefined, opId: string) => Promise<RoomView>,
+	request: (signal: AbortSignal, opId: string) => Promise<RoomView>,
 	options: RoomNavigationOptions = {}
 ): Promise<RoomView> {
-	const generation = identityGeneration;
-	const nav = beginNavigation();
-	const current = () => generation === identityGeneration && nav === navigationSeq;
-	const cancelled = () => options.signal?.aborted === true;
-	// The compensation contract exists BEFORE anything is sent.
+	if (options.signal?.aborted) throw new RoomNavigationCancelled();
+	// Prepare before taking ownership: if secure randomness is unavailable, we
+	// must not supersede another request and strand its loading flag.
 	const opId = mintEntryOpId();
-	const abandon = () => {
-		void postPlayJson('/api/play/abandon-entry', { opId }).catch(() => {});
-	};
+	const generation = identityGeneration;
+	const entry = new AbortController();
+	const nav = beginNavigation(entry);
+	const current = () => generation === identityGeneration && nav === navigationSeq;
+	let confirmed = false;
 	isLoading = true;
+	error = null;
 	try {
-		const view = await request(options.signal, opId);
+		const view = await withDeadline(
+			(signal) => request(signal, opId),
+			entry,
+			'entry',
+			options.signal
+		);
 		if (staleIdentity(generation)) throw identityChangedError();
-		// Unmount/cancel fired while the request was in flight AND the server-side
-		// effect landed anyway: this client neither installs the room nor connects
-		// to it (the caller's `.then(goto)` never runs) — and the entry the server
-		// just recorded is compensated (best-effort, same authenticated account)
-		// through the op contract: exactly what THIS op created is left/closed.
-		if (cancelled()) {
-			abandon();
-			throw new RoomNavigationCancelled();
-		}
 		if (!current()) throw supersededError();
+		if (options.signal?.aborted) throw new RoomNavigationCancelled();
+		// A 2xx whose body was lost, truncated or for another room is NOT a
+		// confirmed entry. Never install it or hand it to the caller's goto.
+		const code = view?.projection?.roomCode;
+		if (
+			typeof code !== 'string' ||
+			!code.trim() ||
+			!Number.isSafeInteger(view.projection.revision) ||
+			!view.member?.id ||
+			(typeof target === 'object' && code !== normalizeRoomCode(target.join))
+		) {
+			throw new Error('The server did not return a valid room. Please try again.');
+		}
+		confirmed = true;
 		setRoomView(view);
 		if (browser) connect({ skipInitialRefresh: true });
 		return view;
 	} catch (err) {
-		// An aborted fetch surfaces as the cancellation it is — never as an error
-		// on a page nobody is on. The commit is AMBIGUOUS here (the server may
-		// have acted with no response delivered): the op-bound abandon resolves
-		// and unwinds the exact effect either way, in every arrival order.
-		if (cancelled()) {
-			if (!(err instanceof RoomNavigationCancelled)) abandon();
-			throw err instanceof RoomNavigationCancelled ? err : new RoomNavigationCancelled();
+		// A later join can have reused this membership. Mere supersession must
+		// NOT abandon it; only a caller cancellation that won first may do so.
+		// Never send compensation under a different account. Solo setup can
+		// reject a seat/guardian/start command AFTER its room was created.
+		const cancelled = !!options.signal?.aborted;
+		const ambiguous =
+			!isDefiniteRejection(err) || (target === 'solo' && [400, 403, 409].includes(err.status));
+		if (
+			!confirmed &&
+			!staleIdentity(generation) &&
+			(current() || err instanceof RoomNavigationCancelled) &&
+			(cancelled || ambiguous)
+		) {
+			// Independent, bounded and best-effort: neither replay the entry nor
+			// make a dead connection hold the UI while we abandon its op.
+			void withDeadline(
+				(signal) => postPlayJson('/api/play/abandon-entry', { opId }, { signal, keepalive: true }),
+				new AbortController()
+			).catch(() => {});
 		}
-		if (current()) {
-			error = err instanceof Error ? err.message : fallbackMessage;
-		}
+		if (cancelled) throw new RoomNavigationCancelled();
+		if (staleIdentity(generation)) throw identityChangedError();
+		if (!current()) throw supersededError();
+		error = err instanceof Error ? err.message : fallbackMessage;
 		throw err;
 	} finally {
+		if (navigationRequest === entry) navigationRequest = null;
 		if (current()) isLoading = false;
 	}
 }
@@ -1330,6 +1403,7 @@ export async function createPlayRoom(
 	options: RoomNavigationOptions & { visibility?: 'public' | 'private' } = {}
 ) {
 	return runRoomNavigation(
+		'create',
 		'Failed to create room.',
 		(signal, opId) =>
 			postPlayJson<RoomView>(
@@ -1351,6 +1425,7 @@ export async function createSoloPlayRoom(
 ) {
 	const mode = options.mode ?? 'solo';
 	return runRoomNavigation(
+		'solo',
 		mode === 'heads-up'
 			? 'Failed to start heads-up game.'
 			: mode === 'solo-only'
@@ -1370,6 +1445,7 @@ export async function createDebugPlayRoom(
 	options: RoomNavigationOptions = {}
 ) {
 	return runRoomNavigation(
+		'debug',
 		'Failed to create debug room.',
 		(signal, opId) =>
 			postPlayJson<RoomView>('/api/play/debug', { className, displayName, opId }, { signal }),
@@ -1383,6 +1459,7 @@ export async function joinPlayRoom(
 	options: RoomNavigationOptions = {}
 ) {
 	return runRoomNavigation(
+		{ join: roomCode },
 		'Failed to join room.',
 		(signal, opId) =>
 			postPlayJson<RoomView>(
@@ -1592,19 +1669,52 @@ export async function sendRoomChat(body: string) {
 	return payload.message;
 }
 
-export async function claimSeat(seatColor: SeatColor) {
+// A seat request can commit before its response is lost. Never repeat it:
+// reconcile from an authoritative view, and only for the original room/account.
+async function submitSeatAction<T>(
+	action: 'claim-seat' | 'seat-takeback' | 'concede',
+	body: Record<string, unknown>,
+	apply: (result: T, roomCode: string) => void,
+	owner?: AbortSignal
+): Promise<T> {
 	if (!room) throw new Error('No room is loaded.');
-	// Capture the exact room + revision + cmdId this action was taken against.
-	const token = roomOpToken();
+	if (owner?.aborted) throw new RoomNavigationCancelled();
 	const roomCode = room.roomCode;
-	const expectedRevision = room.revision;
-	const view = await postPlayJson<RoomView>(
-		`/api/play/sessions/${encodeURIComponent(roomCode)}/claim-seat`,
-		{ seatColor, expectedRevision, cmdId: nextCommandId() }
-	);
-	if (staleRoomOp(token)) throw supersededError();
+	const token = roomOpToken();
+	try {
+		const result = await withDeadline(
+			(signal) =>
+				postPlayJson<T>(`/api/play/sessions/${encodeURIComponent(roomCode)}/${action}`, body, {
+					signal
+				}),
+			new AbortController(),
+			'move',
+			owner
+		);
+		if (owner?.aborted) throw new RoomNavigationCancelled();
+		if (staleRoomOp(token)) throw supersededError();
+		apply(result, roomCode);
+		return result;
+	} catch (err) {
+		if (!staleRoomOp(token) && !isDefiniteRejection(err)) void refresh({ forceFull: true });
+		throw err;
+	}
+}
+
+function applySeatView(view: RoomView, roomCode: string) {
+	if (view?.projection?.roomCode !== roomCode || !Number.isSafeInteger(view.projection.revision)) {
+		throw new Error('Invalid seat response.');
+	}
 	setRoomView(view);
-	return view;
+}
+
+export async function claimSeat(seatColor: SeatColor, options: RoomNavigationOptions = {}) {
+	return submitSeatAction<RoomView>(
+		'claim-seat',
+		{ seatColor, expectedRevision: room?.revision, cmdId: nextCommandId() },
+		applySeatView,
+		options.signal
+	);
 }
 
 /**
@@ -1614,19 +1724,32 @@ export async function claimSeat(seatColor: SeatColor) {
  */
 export async function seatTakeback(
 	seatColor: SeatColor,
-	allow?: boolean
+	allow?: boolean,
+	options: RoomNavigationOptions = {}
 ): Promise<'taken' | 'asked' | 'refused'> {
-	if (!room) throw new Error('No room is loaded.');
-	const token = roomOpToken();
-	const result = await postPlayJson<{ status: 'taken' | 'asked' | 'refused'; view: RoomView }>(
-		`/api/play/sessions/${encodeURIComponent(room.roomCode)}/seat-takeback`,
+	const result = await submitSeatAction<{ status: 'taken' | 'asked' | 'refused'; view: RoomView }>(
+		'seat-takeback',
 		allow === undefined
 			? { seat: seatColor }
-			: { seat: seatColor, allow, requestId: room.seatRequests?.[seatColor]?.requestId }
+			: { seat: seatColor, allow, requestId: room?.seatRequests?.[seatColor]?.requestId },
+		(payload, code) => {
+			if (!['taken', 'asked', 'refused'].includes(payload?.status)) {
+				throw new Error('Invalid seat response.');
+			}
+			applySeatView(payload.view, code);
+		},
+		options.signal
 	);
-	if (staleRoomOp(token)) throw supersededError();
-	setRoomView(result.view);
 	return result.status;
+}
+
+export async function concedePlaySeat(): Promise<void> {
+	await submitSeatAction<{ conceded: true }>('concede', {}, (result) => {
+		if (result?.conceded !== true) throw new Error('Invalid concession response.');
+		// This endpoint acknowledges the change but supplies NO view. The
+		// viewer may now be a spectator without a board revision change.
+		void refresh({ forceFull: true });
+	});
 }
 
 export async function startPlayGame() {
@@ -1705,12 +1828,7 @@ export async function sendPlayCommand(command: GameCommand): Promise<RoomView> {
 		// A transport failure, timeout, invalid body or 5xx can arrive AFTER commit.
 		// A definite client rejection is not an unacknowledged move.
 		if (!staleRoomOp(token)) {
-			if (
-				err instanceof PlayHttpError &&
-				err.status >= 400 &&
-				err.status < 500 &&
-				err.status !== 408
-			) {
+			if (isDefiniteRejection(err)) {
 				if (unconfirmedMove?.cmdId === cmdId) unconfirmedMove = null;
 			} else {
 				unconfirmedMove = { signature, cmdId };

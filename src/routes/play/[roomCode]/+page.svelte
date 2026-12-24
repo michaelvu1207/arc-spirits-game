@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { BOTS_ENABLED } from '$lib/play/botAvailability';
+	import { isBotSeat, startHostBotTicks, type BotTickReply } from '$lib/play/hostBotTicks';
+	import { BOT_NAME_PREFIX } from '$lib/play/roomLifecycle';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -38,6 +40,8 @@
 	} from '$lib/stores/playStore.svelte';
 	import { apiUrl } from '$lib/play/apiBase';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { readPreference, writePreference } from '$lib/preferences';
+	import { beginSeatIntent } from '$lib/play/seatIntent';
 	import type { RoomView } from '$lib/play/server/service';
 	import type { SeatColor } from '$lib/play/types';
 	import { AI_MODELS, DEFAULT_AI_MODEL_KEY, aiModelKey } from '$lib/play/bots/contract';
@@ -75,6 +79,7 @@
 		const target = routeCode;
 		if (!browser || !target || targetedCode === null || target === targetedCode) return;
 		targetedCode = target;
+		untrack(resetSeatIntent);
 		// Reset this page's per-room UI state alongside the store re-target.
 		routeError = null;
 		actionError = null;
@@ -119,14 +124,8 @@
 		}
 	});
 
-	// Legacy bots carried this display-name prefix. New live bots are identified by
-	// the server-projected seat.isBot flag so human-looking bot names still get host controls.
-	const BOT_PREFIX = '🤖 ';
-	const isLegacyBotName = (name?: string | null) => !!name && name.startsWith(BOT_PREFIX);
-	const isBotSeat = (seat: { displayName: string | null; isBot?: boolean }) =>
-		seat.isBot === true || isLegacyBotName(seat.displayName);
 	const botLabel = (name: string) =>
-		name.startsWith(BOT_PREFIX) ? name.replace(BOT_PREFIX, '').trim() : name;
+		name.startsWith(BOT_NAME_PREFIX) ? name.slice(BOT_NAME_PREFIX.length).trim() : name;
 
 	// AI players (Claude, played from the owner's laptop worker): offered only when the server
 	// has the worker key (`aiPlayers` in /api/play/config). A room with an AI seat needs the
@@ -139,16 +138,47 @@
 			? SEAT_COLORS.some((s) => isBotSeat(room.seats[s]) && room.seats[s]?.isAi !== true)
 			: false
 	);
-	// Track when the room's revision last moved so AI-only rooms only call `/bots/tick` as
-	// a timeout fallback (near the 90s server AI timeout) instead of hammering Vercel every 1.3s.
-	let lastRevisionSeen = -1;
-	let lastRevisionAt = Date.now();
+	// SvelteKit can reuse this page when the room changes. An old host's late
+	// tick must neither update nor block the new room, even with the same URL.
+	// Derive primitive IDs: a fresh member object on every poll isn't a new host.
+	const botHostId = $derived(isHost ? member?.id : null);
+	const botRoomCode = $derived(
+		room?.status === 'active' &&
+			room.roomCode === routeCode &&
+			routeCode === targetedCode &&
+			(hasBuiltInBots || hasAiSeats)
+			? routeCode
+			: null
+	);
 	$effect(() => {
-		const rev = room?.revision ?? -1;
-		if (rev !== lastRevisionSeen) {
-			lastRevisionSeen = rev;
-			lastRevisionAt = Date.now();
-		}
+		const code = botRoomCode;
+		const hostId = botHostId;
+		if (!code || !hostId) return;
+		// The scheduler samples the initial revision synchronously. Don't restart
+		// it (and abort a potentially productive search) on every bot move.
+		return untrack(() =>
+			startHostBotTicks(
+				code,
+				hostId,
+				() => {
+					if (!room || code !== botRoomCode || hostId !== botHostId) return null;
+					return {
+						revision: room.revision,
+						deadline:
+							room.phaseDeadline ?? (room.phase === 'navigation' ? room.navigationDeadline : null),
+						builtIn: hasBuiltInBots,
+						ai: hasAiSeats
+					};
+				},
+				(signal) =>
+					postPlayJson<BotTickReply>(
+						`/api/play/sessions/${encodeURIComponent(code)}/bots/tick`,
+						{},
+						{ signal }
+					),
+				applyTickRoomView
+			)
+		);
 	});
 
 	// ── Party derivations ────────────────────────────────────────────────────
@@ -312,79 +342,144 @@
 	// name, makes the guest identity, joins the room and takes that seat.
 	const NAME_KEY = 'arc-player-name';
 	// A full account plays under its own name; a guest types one.
-	const accountName = $derived(auth.isPermanent ? (auth.displayName ?? '') : null);
+	const accountName = $derived(auth.isPermanent ? (auth.displayName || 'Nameless Spirit') : null);
 	let joinSeat = $state<SeatColor | null>(null);
 	let joinName = $state('');
 	let joinError = $state<string | null>(null);
-	function openJoin(seat: SeatColor) {
-		let saved = '';
-		try {
-			saved = localStorage.getItem(NAME_KEY) ?? '';
-		} catch {
-			/* storage blocked */
+	let takebackBusy = $state(false);
+	let takebackError = $state<string | null>(null);
+	let seatIntent: ReturnType<typeof beginSeatIntent> | null = null;
+
+	function resetSeatIntent() {
+		seatIntent?.cancel();
+		seatIntent = null;
+		if (pendingAction === 'claim') pendingAction = null;
+		joinSeat = null;
+		joinName = '';
+		joinError = null;
+		takebackBusy = false;
+		takebackError = null;
+	}
+
+	// A first guest's sign-in momentarily clears the room. Keep that intent,
+	// but retire any sheet/request belonging to a previous player or phase.
+	let seatViewer: string | null | undefined;
+	$effect(() => {
+		const user = auth.user?.id ?? null;
+		const status = room?.status;
+		const claiming = joinSeat || pendingAction === 'claim';
+		if (
+			(seatViewer !== undefined && user !== seatViewer && !seatIntent?.current()) ||
+			(status && ((claiming && status !== 'lobby') || (takebackBusy && status !== 'active')))
+		) {
+			untrack(resetSeatIntent);
 		}
-		joinName = accountName ?? auth.displayName ?? saved;
+		seatViewer = user;
+	});
+
+	function openJoin(seat: SeatColor) {
+		if (seatIntent || pendingAction !== null) return;
+		joinName = accountName ?? auth.displayName ?? readPreference(NAME_KEY) ?? '';
 		joinError = null;
 		joinSeat = seat;
 	}
 	function closeJoin() {
-		if (pendingAction === 'claim') return;
-		joinSeat = null;
-		joinError = null;
+		resetSeatIntent();
 	}
-	const NOT_APPLIED = /nothing was applied/i;
-	const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-	async function confirmJoin() {
-		const seat = joinSeat;
-		const code = room?.roomCode;
-		if (!seat || !code || pendingAction !== null) return;
+
+	function confirmJoin() {
+		if (!joinSeat || pendingAction !== null) return;
 		const typed = (accountName ?? joinName).trim();
 		if (!typed) {
 			joinError = 'Enter a name first.';
 			return;
 		}
-		pendingAction = 'claim';
-		joinError = null;
+		return runSeatIntent(joinSeat, 'claim', typed);
+	}
+
+	async function runSeatIntent(
+		seat: SeatColor,
+		kind: 'claim' | 'ask' | 'allow' | 'refuse',
+		name?: string
+	) {
+		const code = room?.roomCode;
+		if (!room || !code || code !== routeCode || code !== targetedCode || seatIntent) return;
+		const lobby = kind === 'claim';
+		if (lobby && pendingAction !== null) return;
+		const holder = room.seats[seat]?.memberId;
+		const requestId = room.seatRequests?.[seat]?.requestId;
+		const intent = beginSeatIntent(() => ({
+			roomCode:
+				targetedCode === routeCode && (!room || room.roomCode === routeCode) ? routeCode : null,
+			userId: auth.user?.id ?? null,
+			anonymous: auth.isAnonymous,
+			pending: auth.pending || auth.isQuarantined
+		}));
+		seatIntent = intent;
+		if (lobby) {
+			pendingAction = 'claim';
+			actionError = joinError = null;
+		} else {
+			takebackBusy = true;
+			takebackError = null;
+		}
 		try {
-			const player = await auth.resolvePlayIdentity(typed);
-			if (!auth.isPermanent) {
-				try {
-					localStorage.setItem(NAME_KEY, typed);
-				} catch {
-					/* storage blocked */
+			const entry = name === undefined ? undefined : {
+				resolve: async () => {
+					const player = await auth.resolvePlayIdentity(name);
+					// Let the root layout start its guest re-entry first. Our join
+					// supersedes that read, not the other way round.
+					await tick();
+					return player;
+				},
+				join: (player: string, signal: AbortSignal) => {
+					if (lobby && !auth.isPermanent) writePreference(NAME_KEY, name);
+					return joinPlayRoom(code, player, { signal });
 				}
-			}
-			// A first visit has just made a guest account, and the page loads the room again
-			// under it. A request that crosses that reload is dropped on this side ("nothing was
-			// applied"), so let the reload start first, and repeat a dropped request: joining and
-			// taking a seat are both safe to repeat.
-			await tick();
-			await pause(0);
-			for (let attempt = 0; ; attempt++) {
-				try {
-					await joinPlayRoom(code, player);
-					break;
-				} catch (err) {
-					if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
-					await pause(400);
+			};
+			const done = await intent.run(async (signal) => {
+				if (room?.roomCode !== code || !isMember) throw new Error('Please rejoin the room.');
+				if (lobby) {
+					if (mySeat === seat) return;
+					if (!isLobby || mySeat || room.seats[seat]?.memberId) {
+						throw new Error('That seat is no longer available.');
+					}
+					await claimSeat(seat, { signal });
+				} else {
+					// A fresh join may have restored a seat or an earlier request.
+					// Never replace it, or act on a newly occupied or returned seat.
+					if (
+						kind === 'ask' &&
+						(mySeat || Object.values(room.seatRequests ?? {}).some((r) => r?.mine))
+					) return;
+					if (
+						room.status !== 'active' ||
+						!room.seats[seat]?.canTakeBack ||
+						room.seats[seat]?.memberId !== holder ||
+						room.seatRequests?.[seat]?.requestId !== requestId
+					) {
+						throw new Error('That seat has changed. Please check the board.');
+					}
+					await seatTakeback(seat, kind === 'ask' ? undefined : kind === 'allow', { signal });
 				}
+			}, entry);
+			if (done && intent.current() && lobby && isLobby && mySeat === seat) {
+				joinSeat = null;
+				pickerSeat = seat;
+				pickerIsBot = false;
 			}
-			for (let attempt = 0; mySeat !== seat; attempt++) {
-				try {
-					await claimSeat(seat);
-					break;
-				} catch (err) {
-					if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
-					await pause(400);
-				}
-			}
-			joinSeat = null;
-			pickerSeat = seat;
-			pickerIsBot = false;
 		} catch (err) {
-			joinError = err instanceof Error ? err.message : 'Could not join the room.';
+			if (!intent.current()) return;
+			const message = err instanceof Error ? err.message : 'Could not update this seat.';
+			if (!lobby) takebackError = message;
+			else if (joinSeat) joinError = message;
+			else actionError = message;
 		} finally {
-			pendingAction = null;
+			if (seatIntent === intent) {
+				seatIntent = null;
+				if (lobby && pendingAction === 'claim') pendingAction = null;
+				if (!lobby) takebackBusy = false;
+			}
 		}
 	}
 
@@ -445,65 +540,20 @@
 			})
 			.catch(() => {});
 
-		let botTimer: ReturnType<typeof setInterval> | null = null;
 		let removeImmersiveInputGuard: (() => void) | null = null;
 		if (browser) {
 			document.documentElement.classList.add('immersive-play');
 			document.body.classList.add('immersive-play');
 			window.scrollTo(0, 0);
 			removeImmersiveInputGuard = installScrollLock();
-			let tickInFlight = false;
-			let lastAiFallbackTickAt = 0;
-			const AI_FALLBACK_WAIT_MS = 85_000;
-			const AI_FALLBACK_RETRY_MS = 15_000;
-			const tickBots = () => {
-				const roomCode = room?.roomCode;
-				if (!roomCode || tickInFlight) return;
-				tickInFlight = true;
-				void postPlayJson<RoomView & { commandsIssued?: number }>(
-					`/api/play/sessions/${encodeURIComponent(roomCode)}/bots/tick`,
-					{}
-				)
-					.then((res) => {
-						if (res?.projection && (res.commandsIssued ?? 0) > 0) {
-							applyTickRoomView(res);
-						}
-					})
-					.catch(() => {})
-					.finally(() => {
-						tickInFlight = false;
-					});
-			};
-			botTimer = setInterval(() => {
-				// Only the host is authorized by POST /bots/tick (non-host calls 403).
-				if (!isHost || room?.status !== 'active') return;
-				// Built-in neural bots (local game / BOTS_ENABLED): drive promptly when present.
-				if (hasBuiltInBots) {
-					tickBots();
-					return;
-				}
-				// Production AI-only rooms: the laptop worker drives AI seats via /api/ai/*.
-				// Only call /bots/tick as a safety fallback once the room has stalled near the
-				// 90s server AI timeout (cuts ~2,770 req/hr of no-op host ticks to ~0).
-				if (hasAiSeats) {
-					const now = Date.now();
-					if (
-						now - lastRevisionAt >= AI_FALLBACK_WAIT_MS &&
-						now - lastAiFallbackTickAt >= AI_FALLBACK_RETRY_MS
-					) {
-						lastAiFallbackTickAt = now;
-						tickBots();
-					}
-				}
-			}, 1500);
 		}
 
 		return () => {
 			++openRun;
+			resetSeatIntent();
 			openAbort?.abort();
 			preloadAbort.abort();
 			playState.disconnect();
-			if (botTimer) clearInterval(botTimer);
 			if (browser) {
 				removeImmersiveInputGuard?.();
 				document.documentElement.classList.remove('immersive-play');
@@ -538,7 +588,7 @@
 	}
 
 	/** Claim a specific seat slot (tapping an open frame), then pick a guardian. */
-	async function takeSeat(seat?: SeatColor) {
+	function takeSeat(seat?: SeatColor) {
 		const target = seat ?? openSeats[0];
 		if (!target) return;
 		// Not in the room yet (came by the invite link): name, join, then sit.
@@ -546,11 +596,7 @@
 			openJoin(target);
 			return;
 		}
-		const seated = await runAction('claim', () => claimSeat(target));
-		if (!seated) return;
-		// Seated — open the character picker straight away.
-		pickerSeat = target;
-		pickerIsBot = false;
+		return runSeatIntent(target, 'claim');
 	}
 	// Live bots use the shared arc-bot-v1 contract. The only public policy key is the
 	// trained ML policy (badged "ML Bot" on the seat frame); old heuristic difficulty
@@ -638,6 +684,7 @@
 	// error card with no way forward (Michael, 2026-11-29: "the game wouldn't open from his
 	// browser again"). A load that does not answer in time is tried again, and both the wait and
 	// the error offer "Try again".
+	const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 	const OPEN_TIMEOUT_MS = 12_000;
 	const OPEN_ATTEMPTS = 3;
 	let opening = $state(false);
@@ -690,51 +737,13 @@
 	}
 
 	// ── Taking back a seat in a running game (SeatTakeback.svelte, seatPresence.ts) ──
-	let takebackBusy = $state(false);
-	let takebackError = $state<string | null>(null);
-	async function askForSeat(seat: SeatColor) {
-		const code = room?.roomCode;
-		if (!code || takebackBusy) return;
-		takebackBusy = true;
-		takebackError = null;
-		try {
-			// A new browser is nobody yet: make it a guest and a member of this room first. The
-			// name is the one it used before, or the seat's own name (it is the same person).
-			if (!isMember) {
-				let saved = '';
-				try {
-					saved = localStorage.getItem(NAME_KEY) ?? '';
-				} catch {
-					/* storage blocked */
-				}
-				const name = (accountName ?? auth.displayName ?? saved) || room?.seats[seat]?.displayName || 'Player';
-				const player = await auth.resolvePlayIdentity(name);
-				await tick();
-				await pause(0);
-				for (let attempt = 0; ; attempt++) {
-					try {
-						await joinPlayRoom(code, player);
-						break;
-					} catch (err) {
-						if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
-						await pause(400);
-					}
-				}
-			}
-			for (let attempt = 0; ; attempt++) {
-				try {
-					await seatTakeback(seat);
-					break;
-				} catch (err) {
-					if (attempt >= 3 || !(err instanceof Error) || !NOT_APPLIED.test(err.message)) throw err;
-					await pause(400);
-				}
-			}
-		} catch (err) {
-			takebackError = err instanceof Error ? err.message : 'Could not take the seat.';
-		} finally {
-			takebackBusy = false;
-		}
+	function askForSeat(seat: SeatColor) {
+		const name = isMember
+			? undefined
+			: (accountName ?? auth.displayName ?? readPreference(NAME_KEY)) ||
+				room?.seats[seat]?.displayName ||
+				'Player';
+		return runSeatIntent(seat, 'ask', name);
 	}
 	/** Copy the link that lets a dropped player open this game again (SeatTakeback). */
 	async function copyRejoinLink(): Promise<boolean> {
@@ -748,20 +757,12 @@
 			return false;
 		}
 	}
-	async function answerSeat(seat: SeatColor, allow: boolean) {
-		if (takebackBusy) return;
-		takebackBusy = true;
-		takebackError = null;
-		try {
-			await seatTakeback(seat, allow);
-		} catch (err) {
-			takebackError = err instanceof Error ? err.message : 'Could not answer the request.';
-		} finally {
-			takebackBusy = false;
-		}
+	function answerSeat(seat: SeatColor, allow: boolean) {
+		return runSeatIntent(seat, allow ? 'allow' : 'refuse');
 	}
 
 	async function leaveRoom() {
+		resetSeatIntent();
 		// Give up my seat (if I hold one) so it frees up, then exit to the play home.
 		if (member?.seatColor) {
 			try {
@@ -1147,6 +1148,7 @@
 								<input
 									class="join-name"
 									data-testid="join-name"
+									disabled={pendingAction !== null}
 									bind:value={joinName}
 									maxlength="40"
 									placeholder="Your name"
