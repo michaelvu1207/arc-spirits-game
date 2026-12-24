@@ -1,6 +1,6 @@
 /**
  * Fairy Queen — an Arcane spirit with no element, cost 9, one copy. To awaken: "Rest while you have
- * Arcane spirits of 4 different elements." Card text: "When you [Cultivate], awaken all your
+ * Arcane spirits of 6 different elements." Card text: "When you [Cultivate], awaken all your
  * spirits. When you awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
  * (Michael, 2026-12-23, evening; see fairyQueen.ts and awakenHandlers.ts for his words and for the
  * readings. The un-corrupting of the first two versions is gone.)
@@ -32,7 +32,7 @@ const STATUS = ['Pure', 'Tainted', 'Corrupt', 'Fallen'];
 
 describe('Fairy Queen: the game data', () => {
 	const brief = buildRulesBrief(now);
-	it('cost 9, no element, one copy; awakened by a Rest with Arcane spirits of 4 different elements', () => {
+	it('cost 9, no element, one copy; awakened by a Rest with Arcane spirits of 6 different elements', () => {
 		const card = now.spirits.find((s) => s.name === 'Fairy Queen')!;
 		expect(card.id).toBe(AWAKEN_SPIRIT_IDS.fairyQueen);
 		expect(card.cost).toBe(9);
@@ -40,14 +40,14 @@ describe('Fairy Queen: the game data', () => {
 		expect(card.classes).toEqual({ 'Fairy Queen': 1 });
 		expect(deckCopiesForCost(card.cost)).toBe(1);
 		expect(card.awaken).toEqual({ kind: 'text', text: `Rest while you have Arcane spirits of ${FAIRY_QUEEN_ELEMENTS} different elements.` });
-		expect(FAIRY_QUEEN_ELEMENTS).toBe(4);
+		expect(FAIRY_QUEEN_ELEMENTS).toBe(6);
 		expect(brief.split('\n').find((l) => l.startsWith('- Fairy Queen; '))).toBe(
-			'- Fairy Queen; 9; none; Fairy Queen; "Rest while you have Arcane spirits of 4 different elements."'
+			'- Fairy Queen; 9; none; Fairy Queen; "Rest while you have Arcane spirits of 6 different elements."'
 		);
 	});
 	it('the card text, and the rules text says how it is played', () => {
 		expect(brief).toContain('- Fairy Queen: (1) When you [Cultivate], awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice.');
-		expect(brief).toContain('To awaken her: Rest while you hold her face-down and your Arcane spirits have at least 4 different elements between them');
+		expect(brief).toContain('To awaken her: Rest while you hold her face-down and your Arcane spirits have at least 6 different elements between them');
 		expect(brief).toContain('each time another Arcane spirit of yours awakens, in any way (runes, a written condition, or her own Cultivate), you choose 1 VP, 1 Max Barrier or 1 Arcane Attack Dice, once for each spirit. Her own awakening gives nothing.');
 		expect(brief).not.toMatch(/un-corrupt/i);
 	});
@@ -86,8 +86,9 @@ describe('Fairy Queen: when you Cultivate, awaken all your spirits', () => {
 	});
 });
 
-describe('Fairy Queen: to awaken, Rest while you have Arcane spirits of 4 different elements', () => {
-	const four = [arcane(2, 'Fire Region'), arcane(3, 'Forest Region', true), arcane(4, 'Sun'), arcane(5, 'Moon', true)];
+describe('Fairy Queen: to awaken, Rest while you have Arcane spirits of 6 different elements', () => {
+	const six = [arcane(2, 'Fire Region'), arcane(3, 'Forest Region', true), arcane(4, 'Sun'), arcane(5, 'Moon', true), arcane(6, 'Water Region'), arcane(7, 'Mountain Region', true)];
+	const five = six.slice(0, 5);
 	const rest = (p: PrivatePlayerState) => {
 		applyRest(makeState(p), 'Red', []);
 		return p.awakenProgress?.[AWAKEN_PROGRESS_KEYS.fairyQueen] === true;
@@ -96,31 +97,32 @@ describe('Fairy Queen: to awaken, Rest while you have Arcane spirits of 4 differ
 	const check = (p: PrivatePlayerState) => handler.check({ ...ctxFor(p), spirit: p.spirits.find((x) => x.name === 'Fairy Queen')! } as never);
 
 	it('counts the different elements of the Arcane spirits: awake or face-down, Sun and Moon too, not Spirit World spirits, not Fairy Queen', () => {
-		expect(arcaneElementCount({ spirits: [queen(1, true), ...four] })).toBe(4);
+		expect(arcaneElementCount({ spirits: [queen(1, true), ...six] })).toBe(6);
 		expect(arcaneElementCount({ spirits: [queen(1, true), arcane(2, 'Fire Region'), arcane(3, 'Fire Region'), arcane(4, 'Water Region')] })).toBe(2);
-		// a Spirit World spirit (cost 2) of a fifth element adds nothing
-		expect(arcaneElementCount({ spirits: [...four, spirit(6, {}, { origins: { 'Mountain Region': 1 } })] })).toBe(4);
+		// a Spirit World spirit (cost 2) of a sixth element adds nothing
+		expect(arcaneElementCount({ spirits: [...five, spirit(7, {}, { origins: { 'Mountain Region': 1 } })] })).toBe(5);
 		expect(arcaneElementCount({ spirits: [queen(1, true)] })).toBe(0);
 	});
 
-	it('a Rest with 4 different elements while she is face-down: she can be awakened, with no runes', () => {
-		const p = makePlayer({ spirits: [queen(1, true), ...four] });
+	it('a Rest with 6 different elements while she is face-down: she can be awakened, with no runes', () => {
+		const p = makePlayer({ spirits: [queen(1, true), ...six] });
 		expect(check(p)).toEqual({ ok: false, reason: 'rest_with_arcane_elements_required' });
 		expect(rest(p)).toBe(true);
 		expect(check(p)).toEqual({ ok: true });
 		handler.pay({ ...ctxFor(p), spirit: p.spirits[0] } as never);
 		expect(p.awakenProgress?.[AWAKEN_PROGRESS_KEYS.fairyQueen]).toBeUndefined();
-		expect(p.spirits).toHaveLength(5); // nothing is discarded
+		expect(p.spirits).toHaveLength(7); // nothing is discarded
 	});
 
-	it('3 different elements are not enough, at any number of spirits', () => {
-		const p = makePlayer({ spirits: [queen(1, true), arcane(2, 'Fire Region'), arcane(3, 'Forest Region'), arcane(4, 'Sun'), arcane(5, 'Sun'), arcane(6, 'Fire Region')] });
+	it('5 different elements are not enough, on a full board', () => {
+		const p = makePlayer({ spirits: [queen(1, true), ...five, arcane(7, 'Fire Region')] });
+		expect(arcaneElementCount(p)).toBe(5);
 		expect(rest(p)).toBe(false);
 		expect(check(p).ok).toBe(false);
 	});
 
 	it('having the spirits without a Rest is not enough; the Rest counts later too, also when a spirit has gone since', () => {
-		const p = makePlayer({ spirits: [queen(1, true), ...four] });
+		const p = makePlayer({ spirits: [queen(1, true), ...six] });
 		expect(check(p).ok).toBe(false);
 		rest(p);
 		p.spirits = p.spirits.filter((x) => x.slotIndex !== 5);
@@ -128,8 +130,8 @@ describe('Fairy Queen: to awaken, Rest while you have Arcane spirits of 4 differ
 	});
 
 	it('no progress without her face-down on the board', () => {
-		expect(rest(makePlayer({ spirits: four }))).toBe(false);
-		expect(rest(makePlayer({ spirits: [queen(1, false), ...four] }))).toBe(false);
+		expect(rest(makePlayer({ spirits: six }))).toBe(false);
+		expect(rest(makePlayer({ spirits: [queen(1, false), ...six] }))).toBe(false);
 	});
 });
 
@@ -312,16 +314,16 @@ describe('Fairy Queen through the game', () => {
 		expect(p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]);
 	});
 
-	it('a Rest with Arcane spirits of 4 elements, then the Awakening phase: she awakens with no runes', () => {
+	it('a Rest with Arcane spirits of 6 elements, then the Awakening phase: she awakens with no runes', () => {
 		const places = ['Forest Region', 'Water Region', 'Fire Region'] as const;
 		const isRest = (i: ReturnType<typeof interactionsAt>[number]) => i.gains.some((g) => g.type === 'action' && g.action === 'rest');
 		const place = places.find((d) => interactionsAt(now, d).some(isRest))!;
 		const row = interactionsAt(now, place).find((i) => i.cost.length === 0 && isRest(i))!;
 		const { after } = round(() => {}, place, now);
 		const red = after.players.Red!;
-		red.spirits = [put('Fairy Queen', 1, true), put('Ash Paladin', 2, false), put('Tide Huntress', 3, false), put('Solar Guardian', 4, true), put('Dark Loom', 5, true)] as never;
+		red.spirits = [put('Fairy Queen', 1, true), put('Ash Paladin', 2, false), put('Tide Huntress', 3, false), put('Solar Guardian', 4, true), put('Dark Loom', 5, true), put('Jungle Girl', 6, false), put('Mountain Monk', 7, true)] as never;
 		red.mats.forEach((m) => (m.hasRune = false));
-		expect(arcaneElementCount(red)).toBe(4);
+		expect(arcaneElementCount(red)).toBe(6);
 		let state = ok(after, ACTORS.Red, { type: 'resolveLocationInteraction', rowIndex: row.rowIndex, choices: [] }, now);
 		expect(state.players.Red!.awakenProgress?.[AWAKEN_PROGRESS_KEYS.fairyQueen]).toBe(true);
 		for (let i = 0; i < 6 && state.phase !== 'awakening'; i += 1) state = ok(state, ACTORS.Red, { type: 'forceAdvancePhase' }, now);
@@ -330,7 +332,7 @@ describe('Fairy Queen through the game', () => {
 		const p = state.players.Red!;
 		expect(p.spirits.find((x) => x.name === 'Fairy Queen')!.isFaceDown).toBe(false);
 		expect(p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]); // her own awakening
-		expect(p.spirits).toHaveLength(5);
+		expect(p.spirits).toHaveLength(7);
 	});
 
 	it('a face-down The Corruptor awakens too: the owner becomes Fallen', () => {

@@ -13,7 +13,7 @@ const isArcane = (s: { cost?: number }) => (s.cost ?? 0) >= 7 && (s.cost ?? 0) <
 //
 // Card text since 2026-12-23 (evening): "When you [Cultivate], awaken all your spirits. When you
 // awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
-// To awaken: "Rest while you have Arcane spirits of 4 different elements." (awakenHandlers.ts,
+// To awaken: "Rest while you have Arcane spirits of 6 different elements." (awakenHandlers.ts,
 // `FAIRY_QUEEN_ELEMENTS`.)
 //
 // Michael's words, 2026-12-23, in the Figma thread:

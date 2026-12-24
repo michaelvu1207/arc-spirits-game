@@ -121,7 +121,7 @@ export const AWAKEN_SPIRIT_IDS = {
 	nightWitch: 'f5b691f1-f0e7-411c-adda-8c724d7c1a36', // "Become Corrupted."
 	moonCultist: '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2', // "Sacrifice a spirit."
 	veiledAcolyte: '1dbf151e-6c27-470c-b3fe-e32a6f735b93', // "Deal damage to another player."
-	// "Rest while you have Arcane spirits of 4 different elements." (2026-12-23)
+	// "Rest while you have Arcane spirits of 6 different elements." (2026-12-23)
 	fairyQueen: '624e294e-ec84-496c-9d9b-f9db6d0b393d'
 } as const;
 
@@ -261,17 +261,20 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
 }
 
 /**
- * Fairy Queen — "Rest while you have Arcane spirits of 4 different elements."
+ * Fairy Queen — "Rest while you have Arcane spirits of 6 different elements."
  * Michael, 2026-12-23, in the Figma thread: "What do you think of changing the Fairy Queen's
  * awakening requirements to instead be to discard 1 arcane spirit of every element type in one
  * turn." then "Maybe change it to: "You don't have to discard but just rest with."" (Until then:
  * 1 Fire, 1 Forest, 1 Water and 1 Mountain rune.)
- * READING, NOT HIS WORDS: he said "every element type"; the number 4 is the Figma session's
- * proposal to him (in Test 83 no player ever held Arcane spirits of all six elements at once, and
- * 15 of 256 held four different ones). This constant is that number; change it here and in the
- * awaken text of data/hex_spirits.json.
+ * The number: Michael, 24 December 2026 (BALANCE thread): "fairy queen should require 6 unique
+ * element spirits". 6 is every element (Fire, Forest, Water, Mountain, Sun, Moon), as in his first
+ * words. From 23 to 24 December it was 4, a proposal of the Figma session (in Test 83 no player
+ * ever held Arcane spirits of all six elements at once, and 15 of 256 held four different ones).
+ * With 7 places on the board, her board is then Fairy Queen and one Arcane spirit of each element.
+ * READING, NOT HIS WORDS: the six spirits are Arcane spirits, as in his words of 23 December.
+ * Change the number here and in the awaken text of data/hex_spirits.json.
  */
-export const FAIRY_QUEEN_ELEMENTS = 4;
+export const FAIRY_QUEEN_ELEMENTS = 6;
 
 /** How many different elements the player's Arcane spirits (cost 7 to 9, awake or face-down)
  *  have. Sun and Moon are elements. Fairy Queen has no element and adds none. Readings of the
@@ -874,7 +877,7 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.travelingTrader]: progressFlagHandler(KEYS.travelingTrader, 'water_region_without_interactions_required'),
 
 	// ── Category 7: Rest with a board state ───────────────────────────────────
-	// Fairy Queen — "Rest while you have Arcane spirits of 4 different elements."
+	// Fairy Queen — "Rest while you have Arcane spirits of 6 different elements."
 	[IDS.fairyQueen]: progressFlagHandler(KEYS.fairyQueen, 'rest_with_arcane_elements_required')
 };
 
