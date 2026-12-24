@@ -64,6 +64,37 @@ test.describe('mobile-perf smoke', () => {
 		expect(errors, `unexpected runtime errors:\n${errors.join('\n')}`).toHaveLength(0);
 	});
 
+	test('a visible rotate prompt wins even when WebKit still reports landscape', async ({ page }) => {
+		await page.addInitScript(() => {
+			localStorage.setItem('asp:splat-quality', '"off"::v1');
+			// Hold back just the JS orientation signal. CSS and the browser's
+			// actual focus and keyboard behavior must still drive this check.
+			const query = window.matchMedia.bind(window);
+			window.matchMedia = (q) =>
+				query(q.includes('(orientation: portrait)') && q.includes('600px') ? '(width: 1px)' : q);
+		});
+		await page.goto('/play');
+		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
+		await page.getByTestId('solo-play').tap();
+		await expect(page.getByTestId('main-stage')).toBeVisible({ timeout: 65_000 });
+		await page.getByTestId('game-start-cutscene').waitFor({ state: 'hidden' });
+		const settings = page.getByTestId('toggle-settings');
+		await settings.focus();
+		await expect(settings).toBeFocused();
+		await page.setViewportSize({ width: 390, height: 844 });
+		const rotate = page.getByRole('alertdialog', { name: 'Rotate your device to play' });
+		await expect(rotate).toBeVisible();
+		await page.keyboard.press('Enter');
+		await expect(rotate).toBeFocused();
+		await settings.evaluate((button) => (button as HTMLButtonElement).click());
+		await expect(page.getByTestId('settings-panel')).toHaveCount(0);
+		await page.setViewportSize({ width: 844, height: 390 });
+		await expect(rotate).toBeHidden();
+		await settings.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByTestId('settings-panel')).toBeVisible();
+	});
+
 	test('splat quality setting toggles the background and persists', async ({ page }) => {
 		// Do not overwrite the preference on reload: that would mask failed writes.
 		await page.addInitScript(() => {

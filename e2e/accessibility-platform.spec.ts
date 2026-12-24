@@ -30,7 +30,7 @@ test.describe('platform accessibility contract', () => {
 		expect(viewport).not.toContain('user-scalable=no');
 		expect(viewport).not.toContain('maximum-scale=1');
 
-		await page.getByTestId('menu-settings').click({ force: true });
+		await page.getByTestId('menu-settings').tap();
 		const panel = page.getByTestId('menu-settings-panel');
 		await expect(panel).toBeVisible();
 		const undersized = await panel.locator('button:visible, input:visible, [role="radio"]:visible').evaluateAll((nodes) =>

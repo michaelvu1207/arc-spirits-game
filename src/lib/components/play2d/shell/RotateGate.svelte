@@ -17,27 +17,37 @@
 
 	let prompt: HTMLDivElement;
 	onMount(() => {
-		// WebKit can dispatch Enter to the old focus after the CSS prompt is
-		// visible but before the reactive inert attribute has caught up.
+		// In WebKit the CSS prompt can already be visible while BOTH the
+		// MediaQueryList and inert still describe the previous orientation.
 		const media = window.matchMedia(ROTATE_QUERY);
+		const covered = () => media.matches || prompt.getClientRects().length > 0;
 		function focusPrompt() {
-			if (media.matches) prompt.focus({ preventScroll: true });
+			if (covered()) prompt.focus({ preventScroll: true });
 		}
-		function guardKey(event: KeyboardEvent) {
-			if (!media.matches || event.ctrlKey || event.metaKey || event.altKey) return;
-			if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return;
+		function guardActivation(event: KeyboardEvent | MouseEvent) {
+			if (event instanceof KeyboardEvent) {
+				if (event.ctrlKey || event.metaKey || event.altKey) return;
+				if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return;
+			} else if (event.detail !== 0) {
+				// Physical taps already hit the overlay. Catch synthetic keyboard
+				// or switch clicks that can still target the covered control.
+				return;
+			}
+			if (!covered()) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
-			focusPrompt();
+			prompt.focus({ preventScroll: true });
 		}
 		focusPrompt();
 		media.addEventListener('change', focusPrompt);
-		window.addEventListener('keydown', guardKey, true);
-		window.addEventListener('keyup', guardKey, true);
+		window.addEventListener('keydown', guardActivation, true);
+		window.addEventListener('keyup', guardActivation, true);
+		window.addEventListener('click', guardActivation, true);
 		return () => {
 			media.removeEventListener('change', focusPrompt);
-			window.removeEventListener('keydown', guardKey, true);
-			window.removeEventListener('keyup', guardKey, true);
+			window.removeEventListener('keydown', guardActivation, true);
+			window.removeEventListener('keyup', guardActivation, true);
+			window.removeEventListener('click', guardActivation, true);
 		};
 	});
 </script>
