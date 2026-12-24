@@ -293,7 +293,7 @@
 
 	function fightWarning(card: MonsterState): string | null {
 		if (card.damage < barrier) return null;
-		return `Warning: it deals ${card.damage} and you have ${barrier} Barrier, so it will likely corrupt you. If your initiative die shows your status (${initiative.hits} of ${initiative.sides} sides) you attack at the same time and your damage still lands; if it does not, the monster attacks first and you do not attack.`;
+		return `It deals ${card.damage} and you have ${barrier} Barrier. Each of your initiative dice hits on ${initiative.hits} of ${initiative.sides} sides. On a tie (even 0–0), both attack. Only a monster that attacks first and corrupts you stops your attack.`;
 	}
 
 	/** One card is revealed and it may be kept, put back, or swapped for a held card. */

@@ -88,9 +88,9 @@
 			};
 			case 'location': return destination === 'Arcane Abyss' ? {
 				title: 'Draw or fight', recommendation: 'Draw a monster card into your hand, or tap a monster in your hand to fight it.',
-				why: 'Your monster cards are yours alone. A kill gives you every reward on the card.',
-				certain: 'Certain: the monster hits first, and damage stays on the card between fights.',
-				uncertain: 'Uncertain: your attack roll and which two cards the deck reveals.'
+				why: 'Defeat a monster to claim its rewards. Damage stays on the card between fights.',
+				certain: 'Certain: on a tie, both attack, even if the hit corrupts you.',
+				uncertain: 'Uncertain: initiative decides the order. Your attack dice can roll zero.'
 			} : {
 				title: 'Use the location', recommendation: 'Inspect an affordable visible action; staged trades can be cancelled before confirmation.',
 				why: 'Location actions are the main way to build spirits, resources, and scoring opportunities.',

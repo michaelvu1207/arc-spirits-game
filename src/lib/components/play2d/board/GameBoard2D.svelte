@@ -13,6 +13,7 @@
 	 */
 	import { onDestroy } from 'svelte';
 	import { stageMoment } from '../stage/stagePriority';
+	import { latestSeatCombat } from '../stage/combatReport';
 	import { browser, dev } from '$app/environment';
 	import { sendPlayCommand, applyOptimistic, getPlayState, concedePlaySeat } from '$lib/stores/playStore.svelte';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -166,12 +167,8 @@
 	// the same way monster fights do: flag activeAction='combat' the first time a fresh
 	// pvp combat involving my seat appears. continueAction() marks it seen so the
 	// lingering combat doesn't re-open for the rest of the round.
-	const myPvpCombat = $derived(
-		mySeat
-			? (room.combats.find((c) => c.kind === 'pvp' && c.sides.some((s) => s.seat === mySeat)) ??
-					null)
-			: null
-	);
+	const lastCombat = $derived(latestSeatCombat(room.combats, mySeat));
+	const myPvpCombat = $derived(lastCombat?.kind === 'pvp' ? lastCombat : null);
 	$effect(() => {
 		if (
 			myPvpCombat &&

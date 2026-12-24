@@ -16,6 +16,7 @@ import type {
 	SeatColor
 } from './types';
 import { canApply } from './legality';
+import { createRng } from './rng';
 import { dealTestMonster, drawMonsterViaCommands, testMonsterCard } from './testing/monsterCards';
 
 // Arcane Abyss monster CARDS through the real reducer. A player at the Abyss reveals the top card of
@@ -311,6 +312,38 @@ describe('keepMonsterCard', () => {
 });
 
 describe('startCombat: fight a monster card from your hand', () => {
+	test('keeps the group encounter for both seats and projects whether a monster stopped the attack', () => {
+		let s = toLocation(started());
+		s.combats.push({
+			id: 'group', kind: 'pvp', step: 'resolved', killed: false, log: [], monster: null,
+			sides: [RED, BLUE].map(({ seatColor }) => ({
+				seat: seatColor!, initiative: 1, rolled: true, damageDealt: 0
+			}))
+		});
+		for (const actor of [RED, BLUE]) {
+			const player = seat(s, actor.seatColor!);
+			dealTestMonster(s, actor.seatColor!, CATALOG, { catalogId: 'd2-a', damage: 2 });
+			player.barrier = 1;
+			player.statusLevel = 0;
+			player.statusToken = 'Pure';
+			player.attackDice = exaltedDice(1);
+			// Red misses the initiative die against 1. Blue ties at 1 and strikes through corruption.
+			s.rng = createRng(actor === RED ? 2 : 9);
+			s = run(s, actor, { type: 'startCombat', handIndex: 0 });
+		}
+		const combats = buildSessionProjection(s, RED_VIEW).combats;
+		expect(combats.map((c) => c.kind)).toEqual(['pvp', 'monster', 'monster']);
+		expect(combats[0].sides.map((side) => side.seat)).toEqual(['Red', 'Blue']);
+		expect(combats[1]).toMatchObject({
+			sides: [{ seat: 'Red', rolled: false, damageDealt: 0, corrupted: true }],
+			monsterOutcome: { barrierBefore: 4, barrierLost: 0 }, monster: { hp: 4 }
+		});
+		expect(combats[2]).toMatchObject({
+			sides: [{ seat: 'Blue', rolled: true, damageDealt: 2, corrupted: true }],
+			monsterOutcome: { barrierBefore: 4, barrierLost: 2 }, monster: { hp: 2 }
+		});
+	});
+
 	test('fights the card at handIndex; a non-kill leaves the damage on that card, and it stays in the hand', () => {
 		let s = toLocation(started());
 		// Red draws a Difficulty 2 card this visit and also holds d3-b (two cards: a hand from a game

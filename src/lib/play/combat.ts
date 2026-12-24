@@ -12,6 +12,7 @@ import { beforeNavigationPowerCombat, afterNavigationPowerCombat } from './navig
 import type {
 	CombatSide,
 	CombatState,
+	MonsterOutcome,
 	MonsterState,
 	PlayCatalog,
 	PrivatePlayerState,
@@ -220,6 +221,8 @@ export const DICE_TIER_FACES: Record<DiceTier, number[]> = {
 
 export interface FightResult {
 	playerDamage: number;
+	attacked: boolean;
+	monsterOutcome: MonsterOutcome;
 	monsterDamage: number;
 	barrierLost: number;
 	corrupted: boolean;
@@ -793,7 +796,7 @@ export function monsterBarrierLeft(monster: Pick<MonsterState, 'hp'>): number {
 	return Math.max(0, monster.hp);
 }
 
-/** The fight log line of a player whom the monster corrupted before the player's attack (read by agents/preview.ts). */
+/** Older combat records identify a suppressed attack only by this line. */
 export const LOG_CORRUPTED_BEFORE_ATTACK = 'You were corrupted before attacking, so you do not attack.';
 
 /** The most initiative a monster can have: its one die gives 1 or 0 (rules.ts MONSTER_INITIATIVE_HITS; until
@@ -872,6 +875,7 @@ export function fightMonster(
 	applyTrigger(state, seat, 'onInitiative', log, { catalog });
 	// Lock the combat value before damage (rolled before the monster's die, so the attack dice of a
 	// fight do not depend on it).
+	const attackDice = player.attackDice.length;
 	const attackRoll = rollAttack(state, player, catalog);
 	const monsterInitiative = rollMonsterInitiative(state, monster.name, log);
 	// Feral Beast: 3 more damage when the player and the monster have the same initiative (known only now).
@@ -913,10 +917,11 @@ export function fightMonster(
 	};
 
 	let playerDamage = 0;
+	let attacked = attacksFirst;
 	if (attacksFirst) {
 		// 1. More initiative than the monster: the player's attack lands before the monster's. A
 		//    monster that this attack defeats does not attack at all.
-		log.push(`You attack first. You roll ${player.attackDice.length} attack dice for ${rolledDamage} damage.`);
+		log.push(`You attack first. You roll ${attackDice} attack dice for ${rolledDamage} damage.`);
 		playerDamage = reducedAttack(rolledDamage);
 		if (playerDamage >= hpBeforeStrike) log.push(`${monster.name} is defeated before it attacks.`);
 		else monsterAttacks();
@@ -927,12 +932,12 @@ export function fightMonster(
 		//    corrupted by a monster that attacked first cannot strike back; with the same initiative
 		//    the attacks are at the same time, so even a corrupting hit still lands
 		//    the player's damage (and can kill).
-		const simultaneous = hasInitiative;
-		if (!corrupted || simultaneous) {
+		attacked = !corrupted || hasInitiative;
+		if (attacked) {
 			log.push(
 				corrupted
 					? `You attack at the same time as the monster for ${rolledDamage} damage (despite corruption).`
-					: `You roll ${player.attackDice.length} attack dice for ${rolledDamage} damage.`
+					: `You roll ${attackDice} attack dice for ${rolledDamage} damage.`
 			);
 			playerDamage = reducedAttack(rolledDamage);
 		} else {
@@ -1005,6 +1010,15 @@ export function fightMonster(
 	afterNavigationPowerCombat(state, seat, killed, false);
 	return {
 		playerDamage,
+		attacked,
+		monsterOutcome: {
+			barrierBefore: hpBeforeStrike,
+			barrierLost: barrierLostByMonster,
+			attackDice,
+			reduction: attacked ? rolledDamage - playerDamage : 0,
+			statusBefore: STATUS_LADDER[startStatus],
+			deflected
+		},
 		monsterDamage: monsterHit,
 		barrierLost,
 		corrupted,

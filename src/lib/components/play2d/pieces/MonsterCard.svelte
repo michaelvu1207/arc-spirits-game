@@ -85,8 +85,7 @@
 	);
 	/** A kill of this card gives ONE of its rewards (the Lurker): show "A or B", not both. */
 	const chooseOne = $derived(!!card && rewardChoiceOf(card));
-	/** The card's ability (Difficulty 3): Barrier it restores after a fight it survives. Every monster
-	 *  has 1 initiative, so the card shows no initiative number. */
+	/** Older cards may restore Barrier after a fight they survive. */
 	const restores = $derived(card?.restoreAfterCombat ?? 0);
 	/** The card's second rule (Difficulty 3): Corrupt players deal 2 less damage to it, Fallen players 5 less. */
 	const corruptReduction = $derived(difficulty3DamageReduction(2, card));
@@ -145,10 +144,10 @@
 								Restores <b>{restores}</b>
 							</span>
 						{/if}
-						{#if damaged && !defeated}
+						{#if damaged}
 							<!-- Damage stays on the card: the Barrier left covers the printed Health. -->
-							<span class="barrier-left" data-testid="monster-card-barrier-left">
-								<b>{card.hp}</b><s>{card.maxHp}</s>
+							<span class="barrier-left" class:exported={!!face.printed} data-testid="monster-card-barrier-left">
+								<b>{card.hp}</b>{#if !face.printed}<s>{card.maxHp}</s>{/if}
 							</span>
 						{/if}
 					</span>
@@ -402,7 +401,7 @@
 		filter: drop-shadow(0 3cqi 6cqi rgba(0, 0, 0, 0.55))
 			drop-shadow(0 0 2.5cqi color-mix(in srgb, var(--c) 45%, transparent));
 	}
-	/* Barrier left, over the printed Health number (plate: x 6–20 %, y 6.7–12.6 %; label above it). */
+	/* Restore ability on older cards. */
 	.init-chip {
 		position: absolute;
 		left: 50%;
@@ -446,6 +445,14 @@
 		box-shadow:
 			0 0 0 0.5cqi #ff8a8a,
 			0 0 3cqi rgba(255, 90, 90, 0.75);
+	}
+	/* The bundled exports moved the Barrier hex. Cover its number, not the
+	   label; leaving the printed maximum visible looks like a second total. */
+	.barrier-left.exported {
+		left: 14.6%;
+		top: 12.2%;
+		width: 15.8%;
+		height: 6%;
 	}
 	.barrier-left b {
 		font-family: var(--font-display);

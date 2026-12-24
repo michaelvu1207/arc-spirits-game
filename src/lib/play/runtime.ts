@@ -3591,8 +3591,11 @@ function reduceCommand(
 			// Prince (Fire Assassin): discarded after a combat in which its owner defeats the enemy.
 			if (result.killed) result.log.push(...discardSpentPrinces(state, active.seatColor, catalog));
 			active.player.actionsUsedThisRound.push('combat');
-			// Replace any prior combat entry for this seat with the fresh result.
-			state.combats = state.combats.filter((entry) => entry.sides[0]?.seat !== active.seatColor);
+			// A group encounter still belongs to its other participants, even when
+			// the first attacker goes on to fight a monster at this location.
+			state.combats = state.combats.filter(
+				(entry) => entry.kind !== 'monster' || entry.sides[0]?.seat !== active.seatColor
+			);
 			state.combats.push({
 				id: nextId(state.rng, 'combat'),
 				kind: 'monster',
@@ -3604,7 +3607,7 @@ function reduceCommand(
 						initiative: result.initiative,
 						opponentInitiative: result.monsterInitiative,
 						...(result.attackedFirst ? { attackedFirst: true } : {}),
-						rolled: true,
+						rolled: result.attacked,
 						damageDealt: result.playerDamage,
 						// The fight screen reads this, not the log text (the status name "Corrupt" is in the
 						// initiative line of every fight by a Corrupt player).
@@ -3613,6 +3616,7 @@ function reduceCommand(
 				],
 				// The card as fought (a kill has already removed it from the hand).
 				monster: result.fought ?? null,
+				monsterOutcome: result.monsterOutcome,
 				log: result.log
 			});
 			// Defeating the monster opens the reward claim: the player gets EVERY reward on

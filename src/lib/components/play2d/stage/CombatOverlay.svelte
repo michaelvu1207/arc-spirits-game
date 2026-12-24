@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { playSfx } from '$lib/stores/gameAudio.svelte';
 	import { mergeCombatLog } from '$lib/play/combatLog';
+	import { latestSeatCombat, monsterReport } from './combatReport';
 	import type { CombatState, SeatColor } from '$lib/play/types';
 	import { displayName } from '../helpers';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
@@ -15,11 +16,8 @@
 
 	let { combats, mySeat }: Props = $props();
 
-	// Match a combat I'm part of. Monster fights have a single side (me); group
-	// Encounter (PvP) fights list every participant, so check all sides — not just [0].
-	const myCombat = $derived(
-		mySeat ? (combats.find((c) => c.sides.some((s) => s.seat === mySeat)) ?? null) : null
-	);
+	const myCombat = $derived(latestSeatCombat(combats, mySeat));
+	const report = $derived(monsterReport(myCombat));
 	const combatId = $derived(myCombat?.id ?? null);
 	// Collapse consecutive same-source buff lines into one summed sentence (cosmetic).
 	const lines = $derived(mergeCombatLog(myCombat?.log ?? []));
@@ -41,7 +39,6 @@
 	// A player fight carries each roll on its side (`initiativeRoll`; the side's `initiative` is the
 	// number of its dice that hit). A monster fight records the roll in its log only ("You roll the
 	// initiative die: 4 (Tainted needs 6 or less of 12) — gains the initiative."), so it is read there.
-	const mySide = $derived(myCombat?.sides.find((s) => s.seat === mySeat) ?? null);
 	const dieRolls = $derived.by(() => {
 		if (!myCombat) return [];
 		// The log has one line for each die ("Red rolls the initiative die: 4 … — gains the initiative.",
@@ -69,51 +66,12 @@
 		if (fromLog.length > 0) return fromLog;
 		return myCombat.sides
 			.filter((s) => typeof s.initiativeRoll === 'number')
-			.map((s) => ({ key: s.seat as string, seat: s.seat as string, roll: s.initiativeRoll as number, mine: s.seat === mySeat, hit: (s.initiative ?? 0) > 0 }));
+			.map((s) => ({ key: s.seat as string, seat: s.seat as string, roll: s.initiativeRoll as number, mine: s.seat === mySeat, again: false, hit: (s.initiative ?? 0) > 0 }));
 	});
-	const dieRule = $derived(dieRolls.length > 0);
-	/** In a monster fight: what an ability did about the initiative, in the words of the note under
-	 *  the title. Mystic (2) rolls again a die that did not show the status; Hero Ivern and "gain the
-	 *  initiative" abilities cover a die that did not. Null when only the die decided. */
-	const abilityNote = $derived.by(() => {
-		if (myCombat?.kind !== 'monster') return null;
-		const log = myCombat.log ?? [];
-		if (log.some((line) => /^Mystic \(2\): the initiative dice that do not show the status are rolled again/.test(line)))
-			return dieRolls.some((d) => d.mine && d.hit)
-				? 'Mystic (2): your initiative die was rolled again and now shows your status'
-				: 'Mystic (2): your initiative die was rolled again and still does not show your status';
-		if (dieRolls.some((d) => d.mine && d.hit)) return null;
-		if (log.some((line) => /^(Sharpshooter|Hero Ivern): you attack at the same time|(Sharpshooter|Hero Ivern) lets you attack at the same time/.test(line)))
-			return 'The die does not show your status, but Hero Ivern lets you attack at the same time';
-		if (log.some((line) => /(gain the initiative|have 1 initiative) through an ability/.test(line)))
-			return 'The die does not show your status, but an ability gives you 1 initiative: you attack at the same time';
-		return null;
-	});
-	/** What the monster's initiative die gave (records before 2026-12-17 lack it: every monster had 1). */
-	const monsterInit = $derived(mySide?.opponentInitiative ?? 1);
-	const hadInitiative = $derived(
-		myCombat?.kind === 'monster'
-			? // The record holds the real initiative (dice and "gain 1 initiative"); older records hold 0.
-				(mySide?.initiative ?? 0) >= monsterInit || dieRolls.some((d) => d.mine && d.hit) || abilityNote !== null
-			: dieRule && (mySide?.initiative ?? 0) > 0
-	);
-	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
-	const attackedFirst = $derived(myCombat?.kind === 'monster' && mySide?.attackedFirst === true);
-	/** The monster fell to that first attack, so it never attacked. */
-	const noMonsterAttack = $derived(
-		attackedFirst && (myCombat?.log ?? []).some((line) => / is defeated before it attacks\.$/.test(line))
-	);
-	/** What the monster fight came to, in one line. */
-	const monsterVerdict = $derived.by(() => {
-		if (!myCombat?.monster) return '';
-		if (myCombat.killed) return noMonsterAttack ? 'Defeated before it could attack!' : 'Defeated!';
-		if (!corruptionMoment) return 'Not defeated yet';
-		if (attackedFirst) return 'You attacked first, then it corrupted you';
-		// With the initiative the player attacks at the same time, so the damage landed anyway.
-		return hadInitiative
-			? 'It corrupted you, but you attacked at the same time'
-			: 'It attacked first and corrupted you, so you did not attack';
-	});
+	// A reroll is context, not proof of initiative. Several dice may have different outcomes.
+	const rerollSource = $derived(myCombat?.log.find((line) =>
+		/^(Mystic \(2\)|Fire Salamander): the initiative dice that do not show the status are rolled again/.test(line)
+	)?.split(':')[0]);
 
 	type LineKind = 'upgrade' | 'ward' | 'gain' | 'strike' | 'harm' | 'cost' | 'neutral';
 
@@ -136,7 +94,7 @@
 			return 'upgrade';
 		if (/(attacks for|were corrupted|cannot strike back|does not attack|do not attack|flipped [^.]*broken barrier|barrier lost|^corrupted)/.test(l))
 			return 'harm';
-		if (/(you roll [^.]*damage|defeated|horde is exhausted)/.test(l)) return 'strike';
+		if (/(you roll [^.]*damage|you attack at the same time as the monster for [1-9]|defeated|horde is exhausted)/.test(l)) return 'strike';
 		if (/(gained|restored|purified|cultivated|\brested\b|victory point|\bvp\b|claim)/.test(l)) return 'gain';
 		if (/(discarded|\bpaid\b|you are evil)/.test(l)) return 'cost';
 		return 'neutral';
@@ -220,37 +178,37 @@
 		{#if corruptionMoment}<div class="corruption-spirit"><LowPolySpiritStage moment="corruption" guardianName="Corrupted Spirit" accent="#ff5b6e" compact /></div>{/if}
 		<header class="head">
 			<span class="game-eyebrow magenta eyebrow">{myCombat.kind === 'pvp' ? 'Encounter' : 'Combat'}</span>
+			{#if lineIdx < lines.length}
+				<button type="button" class="show-all" data-testid="combat-show-all" onclick={() => (lineIdx = lines.length)}>
+					Show all
+				</button>
+			{/if}
 			{#if myCombat.killed}<span class="badge">Monster slain</span>{/if}
 		</header>
-		{#if myCombat.monster}
+		{#if myCombat.monster && report}
 			<div class="verdict">
-				{displayName(myCombat.monster.name)} — {monsterVerdict}
-				{#if !myCombat.killed && myCombat.kind === 'monster'}
-					<span class="verdict-note">The damage stays on the card in your hand.</span>
-				{/if}
+				{displayName(myCombat.monster.name)} — {report.verdict}
+				{#if corruptionMoment}<span class="corrupted">You were corrupted</span>{/if}
+			</div>
+			<div class="outcome" data-testid="combat-damage" role="status">
+				<strong>{report.damage}</strong>
+				<span>Monster Barrier <b>{report.barrier}</b></span>
+				{#if report.detail}<span class="detail">{report.detail}</span>{/if}
 			</div>
 		{/if}
-		{#if dieRule || abilityNote}
-			<!-- The initiative die of each player in the fight. -->
+		{#if dieRolls.length || report?.initiative}
 			<div class="dice-row" data-testid="combat-initiative-dice">
+				{#if report?.initiative}
+					<strong class="order">{report.initiative}</strong>
+				{/if}
 				{#each dieRolls as die (die.key)}
 					<span class="init-die" class:hit={die.hit} title="Initiative die (12 sides)">
 						<span class="die-face" aria-hidden="true">{die.roll}</span>
 						<span class="die-text">
-							{die.mine ? 'Your' : `${die.seat}'s`} initiative die: {die.roll}
+							{die.mine ? 'Your' : `${die.seat}'s`} {die.again ? `${rerollSource ?? 'initiative'} reroll` : 'initiative die'}: {die.roll} · {die.hit ? 'hit' : 'miss'}
 						</span>
 					</span>
 				{/each}
-				{#if myCombat.monster}
-					<span class="die-note">
-						{attackedFirst
-							? `You have ${mySide?.initiative ?? 2} initiative, the monster has ${monsterInit}: you attack first`
-							: (abilityNote ??
-								(hadInitiative
-									? `You have ${mySide?.initiative ?? 0} initiative, the same as the monster: you attack at the same time`
-									: `No initiative, the monster has ${monsterInit}: the monster attacks first`))}
-					</span>
-				{/if}
 			</div>
 		{/if}
 		<div class="body" class:with-card={!!myCombat.monster}>
@@ -266,18 +224,13 @@
 						{#if i < lineIdx}
 							{line}
 						{:else if i === lineIdx}
-							{line.slice(0, charIdx)}<span class="cursor" aria-hidden="true"></span>
+							{line.slice(0, charIdx)}<span class="cursor" aria-hidden="true"></span><span class="ghost" aria-hidden="true">{line.slice(charIdx)}</span>
 						{:else}
 							<span class="ghost">{line}</span>
 						{/if}
 					</li>
 				{/each}
 			</ol>
-			{#if lineIdx < lines.length}
-				<button type="button" class="show-all" data-testid="combat-show-all" onclick={() => (lineIdx = lines.length)}>
-					Show all
-				</button>
-			{/if}
 		</div>
 	</section>
 {/if}
@@ -285,9 +238,9 @@
 <style>
 	/* The fight is told a line at a time; this shows the rest at once. */
 	.show-all {
-		/* Under the log, in the log's column (the card, when there is one, has the first). */
-		grid-column: -2 / -1;
-		justify-self: start;
+		/* Reachable without scrolling past the unrevealed lines. */
+		margin-block: -11px;
+		margin-left: auto;
 		min-height: 44px;
 		padding: 0 4px;
 		border: 0;
@@ -340,7 +293,7 @@
 		mix-blend-mode: overlay;
 	}
 	.corruption-spirit { position:absolute; right:-28px; top:-44px; width:240px; height:220px; opacity:.32; pointer-events:none; }
-	.head,.verdict,.body,.dice-row{position:relative;z-index:1}
+	.head,.verdict,.outcome,.body,.dice-row{position:relative;z-index:1}
 	.dice-row {
 		display: flex;
 		flex-wrap: wrap;
@@ -372,8 +325,11 @@
 		background: var(--brand-cyan, #5cdfff);
 		color: #06121a;
 	}
-	.die-note {
-		color: rgba(235, 230, 247, 0.75);
+	.order {
+		color: var(--color-parchment, #ebe6f7);
+	}
+	.die-text {
+		color: var(--color-fog, #c2b9ce);
 	}
 	.body {
 		display: grid;
@@ -402,8 +358,10 @@
 	}
 	.head {
 		display: flex;
+		min-height: 22px;
+		gap: 0.5rem;
 		justify-content: space-between;
-		align-items: baseline;
+		align-items: center;
 	}
 	.eyebrow {
 		text-shadow: 0 0 12px rgba(255, 43, 199, 0.6);
@@ -419,14 +377,34 @@
 		border-radius: 999px;
 		box-shadow: 0 0 16px rgba(255, 186, 61, 0.6);
 	}
-	.verdict-note {
-		display: block;
-		margin-top: 0.15rem;
+	.outcome {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.2rem 0.75rem;
+		font-size: 0.95rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--color-parchment, #ebe6f7);
+	}
+	.outcome strong {
+		color: var(--brand-amber-soft, #ffd56a);
+	}
+	.outcome b {
+		color: var(--brand-cyan, #5cdfff);
+	}
+	.detail, .corrupted {
 		font-family: var(--font-body, inherit);
-		font-size: 0.8rem;
-		letter-spacing: 0.02em;
+		font-size: 0.85rem;
+		letter-spacing: normal;
 		color: var(--color-fog, #c2b9ce);
-		text-shadow: none;
+	}
+	.detail {
+		flex-basis: 100%;
+	}
+	.corrupted {
+		display: inline-block;
+		color: #ff8799;
 	}
 	.verdict {
 		font-family: var(--font-display);
@@ -456,7 +434,8 @@
 		min-height: 1.45em; /* reserve height so revealing lines don't shift layout */
 		transition: color 200ms ease;
 	}
-	.log li.pending .ghost {
+	/* Keep all line breaks reserved while the cursor moves, not just before the line starts. */
+	.log .ghost {
 		visibility: hidden;
 	}
 	/* Each kind carries a glyph marker hanging in the left gutter. */
@@ -565,6 +544,7 @@
 		color: var(--color-whisper, #6a5d8a);
 	}
 	.cursor {
+		position: absolute;
 		display: inline-block;
 		width: 0.5em;
 		height: 1.05em;
@@ -686,6 +666,9 @@
 		.badge {
 			font-size: 0.62rem;
 			padding: 2px 8px;
+		}
+		.outcome, .detail, .corrupted, .dice-row {
+			font-size: 0.78rem;
 		}
 		.verdict {
 			font-size: 0.95rem;

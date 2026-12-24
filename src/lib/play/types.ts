@@ -696,6 +696,19 @@ export interface MonsterDeckSummary {
 export type CombatKind = 'monster' | 'pvp';
 export type CombatStep = 'prep' | 'roll' | 'damage' | 'aftermath' | 'resolved';
 
+/** Attack accounting, not a second roll. The final Barrier is on CombatState.monster. */
+export interface MonsterOutcome {
+	/** Before damage and any post-combat restoration. */
+	barrierBefore: number;
+	/** Includes reflection; excludes overkill. */
+	barrierLost: number;
+	attackDice: number;
+	/** Damage actually stopped by the card, at the player's pre-fight status. */
+	reduction: number;
+	statusBefore: (typeof STATUS_LADDER)[number];
+	deflected: number;
+}
+
 export interface CombatSide {
 	seat: SeatColor;
 	initiative: number;
@@ -705,6 +718,7 @@ export interface CombatSide {
 	/** All its initiative dice (a Paladin's owner has more than one), and how many of them hit. */
 	initiativeRolls?: number[];
 	initiativeDiceHit?: number;
+	/** The player attacked (even if the attack dealt zero). Older monster records always set true. */
 	rolled: boolean;
 	damageDealt: number;
 	/** Monster fight: the player had more initiative than the monster (1) and attacked before it. */
@@ -726,6 +740,8 @@ export interface CombatState {
 	step: CombatStep;
 	sides: CombatSide[];
 	monster: MonsterState | null;
+	/** Absent on earlier records, group encounters and instant defeats without battle. */
+	monsterOutcome?: MonsterOutcome;
 	/** Human-readable resolution log shown in the combat overlay. */
 	log: string[];
 	killed: boolean;

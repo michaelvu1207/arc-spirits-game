@@ -19,7 +19,7 @@
 
 import { applyTrigger } from '../effects/apply';
 import { resolveNavigationPowerReveal } from '../navigationPowerEffects';
-import { fightMonster, LOG_CORRUPTED_BEFORE_ATTACK } from '../combat';
+import { fightMonster } from '../combat';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
@@ -314,8 +314,7 @@ function fightStats(
 		const res = fightMonster(copy, seat, catalog, index);
 		if (!res) return null;
 		if (res.corrupted) corrupted += 1;
-		// The engine's own line for a seat that was corrupted before its attack.
-		if (res.log.includes(LOG_CORRUPTED_BEFORE_ATTACK)) silenced += 1;
+		if (!res.attacked) silenced += 1;
 		if (res.killed) kills += 1;
 		lost += res.barrierLost;
 		dealt += res.playerDamage;

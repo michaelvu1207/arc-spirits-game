@@ -106,7 +106,7 @@
 				<span class="boss-name">{underAttack ? displayName(underAttack.name) : 'Monsters'}</span>
 				{#if underAttack}
 					<span class="meta-row">
-						<span class="chip dmg" title="It hits first for this much">
+						<span class="chip dmg" title="Monster damage before reductions">
 							<span class="chip-g" aria-hidden="true">⚔️</span>{underAttack.damage}
 						</span>
 						<span class="chip hp" title="Barrier left: the damage still needed to defeat it (damage stays on the card)">
