@@ -111,7 +111,7 @@ describe('every player Evil: Fallen players may attack Corrupt players', () => {
 		expect(pvp.sides.filter((x) => x.side === 'good').map((x) => x.seat).sort()).toEqual(['Blue', 'Orange']);
 		expect(after.players.Blue!.barrier).toBeLessThan(12);
 		expect(after.players.Orange!.barrier).toBeLessThan(12);
-		expect(after.players.Red!.victoryPoints).toBe(2);
+		expect(after.players.Red!.victoryPoints).toBe(3); // a Fallen attacker gets 3 VP for the attack
 	});
 
 	test('two Fallen players and one Corrupt: both Fallen must agree', () => {
@@ -180,15 +180,15 @@ describe('group Encounter (PvP) combat', () => {
 		// Same full damage applied to BOTH goods — identical resulting barrier, both hit.
 		expect(blue.barrier).toBe(orange.barrier);
 		expect(blue.barrier).toBeLessThan(12);
-		// 2 VP for the attack itself; the goods' barrier is above the max roll here, so no
+		// 3 VP for the attack itself (Red is Fallen); the goods' barrier is above the max roll here, so no
 		// Good player is corrupted and the attacker scores nothing more.
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
 		const redSide = pvp.sides.find((s) => s.seat === 'Red')!;
 		expect(redSide.damageDealt).toBeGreaterThan(0);
-		expect(after.players.Red!.victoryPoints).toBe(2);
+		expect(after.players.Red!.victoryPoints).toBe(3); // a Fallen attacker gets 3 VP for the attack
 	});
 
-	test('two Evil attackers: unanimous → both fire, +2 VP each and +2 per corrupted Good, pooled damage', () => {
+	test('two Evil attackers: unanimous → both fire, +3 VP each (both Fallen) and +1 per corrupted Good, pooled damage', () => {
 		const state = intoEncounter(7, (s) => {
 			for (const seat of ['Red', 'Orange'] as const) {
 				const e = s.players[seat]!;
@@ -210,7 +210,7 @@ describe('group Encounter (PvP) combat', () => {
 		expect(after.players.Blue!.barrier).toBe(blueBefore);
 
 		// Second Evil votes → unanimous → group strike resolves. Each attacker scores
-		// 2 VP for the attack and 2 VP more per corrupted Good player.
+		// 3 VP for the attack (both are Fallen) and 1 VP more per corrupted Good player.
 		after = apply(after, ORANGE, { type: 'initiatePvp' });
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
 		expect(pvp).toBeTruthy();
@@ -218,7 +218,7 @@ describe('group Encounter (PvP) combat', () => {
 		for (const seat of ['Red', 'Orange'] as const) {
 			const side = pvp.sides.find((s) => s.seat === seat)!;
 			expect(side.damageDealt).toBeGreaterThan(0);
-			expect(after.players[seat]!.victoryPoints).toBe(2 + 2 * corruptedGood);
+			expect(after.players[seat]!.victoryPoints).toBe(3 + 1 * corruptedGood);
 		}
 		// Blue either took the pooled hit or was corrupted (barrier reset to full).
 		const bluePvp = pvp.sides.find((s) => s.seat === 'Blue')!;
@@ -226,7 +226,7 @@ describe('group Encounter (PvP) combat', () => {
 		else expect(after.players.Blue!.barrier).toBeLessThan(blueBefore);
 	});
 
-	test('corrupting Good players steals 2 VP from each for a Fallen attacker', () => {
+	test('corrupting Good players steals 1 VP from each, also for a Fallen attacker', () => {
 		const state = intoEncounter(99, (s) => {
 			const red = s.players.Red!;
 			red.statusLevel = 3;
@@ -244,14 +244,14 @@ describe('group Encounter (PvP) combat', () => {
 
 		const after = apply(state, RED, { type: 'initiatePvp' });
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
-		// Both Good players corrupt (roll ≥ 3 vs barrier 2) → 2 VP for the attack + 2 VP stolen from each.
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		// Both Good players corrupt (roll ≥ 3 vs barrier 2) → 3 VP for the attack (Red is Fallen) + 1 VP stolen from each.
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
 		expect(pvp.sides.filter((s) => s.side === 'good' && s.corrupted)).toHaveLength(2);
-		expect(after.players.Red!.victoryPoints).toBe(6);
-		expect(after.players.Blue!.victoryPoints).toBe(-2);
-		expect(after.players.Orange!.victoryPoints).toBe(-2);
-		expect(pvp.log).toContain('Blue was corrupted: 2 VP stolen by the attacking side.');
-		expect(pvp.log).toContain('Orange was corrupted: 2 VP stolen by the attacking side.');
+		expect(after.players.Red!.victoryPoints).toBe(5);
+		expect(after.players.Blue!.victoryPoints).toBe(-1);
+		expect(after.players.Orange!.victoryPoints).toBe(-1);
+		expect(pvp.log).toContain('Blue was corrupted: 1 VP stolen by the attacking side.');
+		expect(pvp.log).toContain('Orange was corrupted: 1 VP stolen by the attacking side.');
 	});
 
 	test('several Evil attackers: each one steals the VP from the corrupted player', () => {
@@ -274,10 +274,10 @@ describe('group Encounter (PvP) combat', () => {
 		after = apply(after, ORANGE, { type: 'initiatePvp' });
 		const pvp = after.combats.find((c) => c.kind === 'pvp')!;
 		expect(pvp.sides.filter((s) => s.side === 'good' && s.corrupted)).toHaveLength(1);
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
 		expect(after.players.Red!.victoryPoints).toBe(4);
 		expect(after.players.Orange!.victoryPoints).toBe(4);
-		expect(after.players.Blue!.victoryPoints).toBe(-4);
+		expect(after.players.Blue!.victoryPoints).toBe(-2); // 1 to each of the two attackers
 	});
 
 	test('non-unanimous: one Evil holds → no combat, no VP, no damage', () => {
@@ -395,7 +395,8 @@ describe('group Encounter (PvP) combat', () => {
 	});
 });
 
-describe("VP stolen by the attacker's status (2026-12-23)", () => {
+// Michael, 2026-12-23, evening: "for fallen, the base vp gained for pvp is 3 and steal should be back to 1".
+describe("VP for the attack by the attacker's status: 2 if Corrupt, 3 if Fallen; every attacker steals 1 (2026-12-23, evening)", () => {
 	/** 3 Exalted dice deal 3 to 6: they always corrupt a player with Barrier 2, never one with 14. */
 	const evil = (s: PublicGameState, seat: SeatColor, status: 'Corrupt' | 'Fallen') => {
 		const p = s.players[seat]!;
@@ -424,7 +425,7 @@ describe("VP stolen by the attacker's status (2026-12-23)", () => {
 
 	test.each([
 		{ status: 'Corrupt', expected: [3, -1, 0] },
-		{ status: 'Fallen', expected: [4, -2, 0] }
+		{ status: 'Fallen', expected: [4, -1, 0] }
 	] as const)('a $status attacker corrupts one Good player: VP $expected', ({ status, expected }) => {
 		const state = intoEncounter(99, (s) => {
 			evil(s, 'Red', status);
@@ -436,7 +437,7 @@ describe("VP stolen by the attacker's status (2026-12-23)", () => {
 		expect(vps(after)).toEqual(expected);
 	});
 
-	test('a Corrupt and a Fallen attacker together: each steals its own amount, the Good player loses the sum', () => {
+	test('a Corrupt and a Fallen attacker together: each gets its own VP for the attack and steals 1, the Good player loses 2', () => {
 		const state = intoEncounter(99, (s) => {
 			evil(s, 'Red', 'Corrupt');
 			evil(s, 'Orange', 'Fallen');
@@ -445,10 +446,10 @@ describe("VP stolen by the attacker's status (2026-12-23)", () => {
 		let after = apply(state, RED, { type: 'initiatePvp' });
 		after = apply(after, ORANGE, { type: 'initiatePvp' });
 		expect(corruptedSeats(after)).toEqual(['Blue']);
-		expect(vps(after)).toEqual([3, -3, 4]);
+		expect(vps(after)).toEqual([3, -2, 4]);
 	});
 
-	test('nobody corrupted: each attacker gets 2 VP and nobody loses VP', () => {
+	test('nobody corrupted: the Corrupt attacker gets 2 VP, the Fallen one 3 VP, and nobody loses VP', () => {
 		const state = intoEncounter(99, (s) => {
 			evil(s, 'Red', 'Corrupt');
 			evil(s, 'Orange', 'Fallen');
@@ -457,10 +458,10 @@ describe("VP stolen by the attacker's status (2026-12-23)", () => {
 		let after = apply(state, RED, { type: 'initiatePvp' });
 		after = apply(after, ORANGE, { type: 'initiatePvp' });
 		expect(corruptedSeats(after)).toEqual([]);
-		expect(vps(after)).toEqual([2, 0, 2]);
+		expect(vps(after)).toEqual([2, 0, 3]);
 	});
 
-	test('a Corrupt attacker that becomes Fallen in its own attack still steals 1', () => {
+	test('a Corrupt attacker that becomes Fallen in its own attack still gets the Corrupt amount (2 VP for the attack, 1 stolen)', () => {
 		let same = 0;
 		// Both are corrupted only when both sides attack at the same time, which depends on the roll.
 		for (let seed = 1; seed <= 100; seed += 1) {

@@ -82,9 +82,9 @@ describe('an attack of several players: what the players read', () => {
 		expect(coAttackers(view(s), 'Red')).toEqual(['Blue']);
 		expect(coAttackers(view(s), 'Blue')).toEqual(['Red']);
 		expect(coAttackers(view(s), 'Orange')).toEqual([]);
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
 		expect(labelFor({ type: 'initiatePvp' }, view(s), 'Red', CATALOG)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 2 VP from each player corrupted; Blue may attack here too: the attack happens only if every one of you chooses to attack)'
+			'Attack the Good players at your location (PvP group attack: you get 3 VP for the attack and steal 1 VP from each player corrupted; Blue may attack here too: the attack happens only if every one of you chooses to attack)'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view(s), 'Red', CATALOG)).toBe(
 			'Do not attack this round (pass the encounter; then Blue cannot attack here either: there is no attack at this location)'
@@ -94,9 +94,9 @@ describe('an attack of several players: what the players read', () => {
 	it('one player who may attack: the choices are as before', () => {
 		const s = encounter(['Red']);
 		expect(coAttackers(view(s), 'Red')).toEqual([]);
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
 		expect(labelFor({ type: 'initiatePvp' }, view(s), 'Red', CATALOG)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 2 VP from each player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 3 VP for the attack and steal 1 VP from each player corrupted)'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view(s), 'Red', CATALOG)).toBe('Do not attack this round (pass the encounter)');
 	});
@@ -133,7 +133,7 @@ describe('an attack of several players: what the players read', () => {
 		const before = spectatorProjection(s);
 		s = ok(s, ACTORS.Blue, { type: 'initiatePvp' });
 		expect(s.combats.filter((c) => c.kind === 'pvp')).toHaveLength(1);
-		expect(vps(s).slice(0, 2)).toEqual([2, 2]);
+		expect(vps(s).slice(0, 2)).toEqual([3, 3]); // both are Fallen: 3 VP each for the attack
 		expect(publicDiff(before, spectatorProjection(s)).join(' ')).not.toContain('No attack');
 	});
 

@@ -393,7 +393,7 @@ function buildPvpPolicyPreview(before: PublicGameState, after: PublicGameState):
 		if (side.side !== 'evil') continue;
 		const player = preview.players[side.seat];
 		const priorVp = before.players[side.seat]?.victoryPoints ?? 0;
-		if (player) player.victoryPoints = priorVp + pvpVpForAttack(0);
+		if (player) player.victoryPoints = priorVp + pvpVpForAttack(0, before.players[side.seat]?.statusLevel);
 	}
 	preview.combats = structuredClone(before.combats);
 	preview.bags = structuredClone(before.bags);

@@ -340,8 +340,8 @@ describe('Taron', () => {
 		state = apply(state, BLUE, { type: 'initiatePvp' });
 		state = apply(state, RED, { type: 'passEncounter' });
 		expect(state.combats).toHaveLength(1);
-		// 2 VP for the attack, less the 1 VP Blue pays for a corruption with no spirit to sacrifice.
-		expect(state.players.Blue!.victoryPoints).toBe(1);
+		// 3 VP for the attack (Blue is Fallen; 2026-12-23, evening), less the 1 VP Blue pays for a corruption with no spirit to sacrifice.
+		expect(state.players.Blue!.victoryPoints).toBe(2);
 		expect(state.players.Red!.victoryPoints).toBe(0);
 	});
 	test('both choose combat: one combat, each gets its own VP', () => {
@@ -349,7 +349,7 @@ describe('Taron', () => {
 		state = apply(state, BLUE, { type: 'initiatePvp' });
 		state = apply(state, RED, { type: 'initiatePvp' });
 		expect(state.combats).toHaveLength(1);
-		expect(state.players.Blue!.victoryPoints).toBe(1); // 2 for the attack, less 1 as above
+		expect(state.players.Blue!.victoryPoints).toBe(2); // 3 for the attack (Fallen), less 1 as above
 		expect(state.players.Red!.victoryPoints).toBe(1);
 	});
 	test('the web game offers Taron the Evil player as the target, and only Taron chooses', () => {

@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyGameCommand, createLobbyState } from './runtime';
-import { fightMonster, pvpStealFor, pvpVpForAttack, takeDamage } from './combat';
+import { fightMonster, pvpEngageFor, pvpVpForAttack, pvpVpPerCorrupted, takeDamage } from './combat';
 import { applyTrigger } from './effects/apply';
 import { buildEffectContext } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
@@ -234,27 +234,28 @@ const oneCorrupted = (s: PublicGameState) => {
 
 // ── the Victory Points of a player attack ────────────────────────────────────
 
-describe('PvP Victory Points: 2 for the attack, and from each player corrupted 1 stolen by a Corrupt attacker, 2 by a Fallen one (20 and 23 December 2026)', () => {
+describe('PvP Victory Points: 2 for the attack of a Corrupt attacker, 3 of a Fallen one, and 1 stolen from each player corrupted (20 and 23 December 2026)', () => {
 	it('formula', () => {
 		expect([0, 1, 2].map((c) => pvpVpForAttack(c))).toEqual([2, 3, 4]);
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
-		expect([0, 1, 2].map((c) => pvpVpForAttack(c, 3))).toEqual([2, 4, 6]);
-		expect([2, 3].map((status) => pvpStealFor(status))).toEqual([1, 2]);
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
+		expect([0, 1, 2].map((c) => pvpVpForAttack(c, 3))).toEqual([3, 4, 5]);
+		expect([2, 3].map((status) => pvpEngageFor(status))).toEqual([2, 3]);
+		expect(pvpVpPerCorrupted()).toBe(1);
 	});
-	it('in a game, Fallen attacker: nobody corrupted 2 VP; one corrupted 4 VP and that player loses 2', () => {
-		expect(vps(pvpExchange(() => {}))).toEqual([2, 0, 0]);
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
-		expect(vps(pvpExchange(oneCorrupted))).toEqual([4, -2, 0]);
+	it('in a game, Fallen attacker: nobody corrupted 3 VP; one corrupted 4 VP and that player loses 1', () => {
+		expect(vps(pvpExchange(() => {}))).toEqual([3, 0, 0]);
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
+		expect(vps(pvpExchange(oneCorrupted))).toEqual([4, -1, 0]);
 	});
 	it('the rules text and the initiatePvp label say so', () => {
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
 		expect(buildRulesBrief(frozen)).toContain(
-			'An Evil attacker gets 2 VP for the attack itself and steals VP from each opposing player corrupted in it: 1 VP if the attacker is Corrupt, 2 VP if the attacker is Fallen (the attacker\'s status when the attack begins; that player loses it, also below 0 VP; with several Evil attackers each one steals its own amount).'
+			'An Evil attacker gets VP for the attack itself: 2 VP if the attacker is Corrupt, 3 VP if the attacker is Fallen (the attacker\'s status when the attack begins). The attacker also steals 1 VP from each opposing player corrupted in it (that player loses it, also below 0 VP; with several Evil attackers each one steals 1).'
 		);
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen' });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 2 VP for the attack and steal 2 VP from each player corrupted)'
+			'Attack the Good players at your location (PvP group attack: you get 3 VP for the attack and steal 1 VP from each player corrupted)'
 		);
 		me.statusLevel = 2;
 		me.statusToken = 'Corrupt';
@@ -285,8 +286,8 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 		expect(red.corruptionCount).toBe(4);
 		expect(red.pendingCorruptionDiscard?.count).toBe(4);
 	});
-	it('while Fallen with no spirits: 4 VP lost (and 2 VP gained for the attack itself)', () => {
-		expect(vps(pvpExchange(attackerCorrupted(0)))).toEqual([5 - 4 + 2, 0, 0]);
+	it('while Fallen with no spirits: 4 VP lost (and 3 VP gained for the attack itself)', () => {
+		expect(vps(pvpExchange(attackerCorrupted(0)))).toEqual([5 - 4 + 3, 0, 0]);
 	});
 	it('a Good player corrupted in the same kind of exchange pays the same way', () => {
 		const goodCorrupted = (s: PublicGameState) => {

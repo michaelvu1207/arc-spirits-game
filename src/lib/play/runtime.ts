@@ -3866,7 +3866,7 @@ function resolveEncounterLocationIfReady(
 		let stolenEach = 0;
 		for (const s of evilSeats) {
 			const p = state.players[s];
-			if (p) stolenEach += isGuardian(p, NOX) ? NOX_CORRUPT_VP : pvpVpPerCorrupted(catalog, attackStatus.get(s));
+			if (p) stolenEach += isGuardian(p, NOX) ? NOX_CORRUPT_VP : pvpVpPerCorrupted(catalog);
 		}
 		for (const side of combat.sides) {
 			if (side.side !== 'good' || !side.corrupted) continue;

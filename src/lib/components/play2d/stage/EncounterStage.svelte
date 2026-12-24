@@ -5,7 +5,7 @@
 	 * the "every Evil player here must agree" state shown as per-seat vote chips.
 	 */
 	import type { SeatColor } from '$lib/play/types';
-	import { PVP_VP_ENGAGE, PVP_VP_PER_CORRUPTED, PVP_VP_PER_CORRUPTED_FALLEN } from '$lib/play/combat';
+	import { PVP_VP_ENGAGE, PVP_VP_ENGAGE_FALLEN, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
 	import { NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON_CORRUPT_VP } from '$lib/play/guardians';
 	import StageFrame from './frame/StageFrame.svelte';
 	import CommitBar from './frame/CommitBar.svelte';
@@ -51,7 +51,7 @@
 			Attack the players shown here: +{NOX_ATTACK_VP} VP for the attack, and steal {NOX_CORRUPT_VP} VP from each player you corrupt.
 			{#if needsAllies}Every player here who may attack must agree.{/if}
 		{:else}
-			Attack the players shown here for +{PVP_VP_ENGAGE} VP, and steal {PVP_VP_PER_CORRUPTED} VP from each player you corrupt ({PVP_VP_PER_CORRUPTED_FALLEN} VP if you are Fallen).
+			Attack the players shown here for +{PVP_VP_ENGAGE} VP (+{PVP_VP_ENGAGE_FALLEN} VP if you are Fallen), and steal {PVP_VP_PER_CORRUPTED} VP from each player you corrupt.
 			{#if needsAllies}Every player here who may attack must agree.{/if}
 		{/if}
 	</p>

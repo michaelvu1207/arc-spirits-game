@@ -8,9 +8,11 @@ import {
 	monsterBarrierLeft,
 	monsterLivesForPlayerCount,
 	pvpVpForAttack,
-	pvpStealFor,
+	pvpEngageFor,
+	pvpVpPerCorrupted,
+	PVP_VP_ENGAGE,
+	PVP_VP_ENGAGE_FALLEN,
 	PVP_VP_PER_CORRUPTED,
-	PVP_VP_PER_CORRUPTED_FALLEN,
 	DICE_TIER_FACES
 } from './combat';
 import { initiativeHits } from './rules';
@@ -511,18 +513,20 @@ describe('fightMonster', () => {
 		return state;
 	}
 
-	it('pvpVpForAttack: 2 VP for the attack, 1 more VP for each corrupted Good player (2 more for a Fallen attacker)', () => {
+	it('pvpVpForAttack: 2 VP for the attack (3 for a Fallen attacker), 1 more VP for each corrupted Good player', () => {
 		expect(PVP_VP_PER_CORRUPTED).toBe(1);
 		expect(pvpVpForAttack(0)).toBe(2);
 		expect(pvpVpForAttack(1)).toBe(3);
 		expect(pvpVpForAttack(2)).toBe(4);
 		expect(pvpVpForAttack(-1)).toBe(2); // defensive clamp
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
-		expect(PVP_VP_PER_CORRUPTED_FALLEN).toBe(2);
-		expect(pvpStealFor(2)).toBe(1);
-		expect(pvpStealFor(3)).toBe(2);
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
+		expect(PVP_VP_ENGAGE).toBe(2);
+		expect(PVP_VP_ENGAGE_FALLEN).toBe(3);
+		expect(pvpVpPerCorrupted()).toBe(1);
+		expect(pvpEngageFor(2)).toBe(2);
+		expect(pvpEngageFor(3)).toBe(3);
 		expect([0, 1, 2].map((n) => pvpVpForAttack(n, 2))).toEqual([2, 3, 4]);
-		expect([0, 1, 2].map((n) => pvpVpForAttack(n, 3))).toEqual([2, 4, 6]);
+		expect([0, 1, 2].map((n) => pvpVpForAttack(n, 3))).toEqual([3, 4, 5]);
 	});
 
 	it('monsterLivesForPlayerCount: 1 player → 1 life, 2-3 → 2, 4+ → 3', () => {

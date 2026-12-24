@@ -217,10 +217,10 @@ describe('encounter / PvP', () => {
 
 		const blueBarrierBefore = state.players.Blue!.barrier;
 		state = apply(state, RED, { type: 'initiatePvp' });
-		// 2 VP for the attack, 1 more VP for each corrupted Good player.
+		// 3 VP for the attack (Red is Fallen; 2026-12-23, evening), 1 more VP for each corrupted Good player.
 		const pvp = state.combats.find((c) => c.kind === 'pvp')!;
 		const corruptedGood = pvp.sides.filter((s) => s.side === 'good' && s.corrupted).length;
-		expect(state.players.Red!.victoryPoints).toBe(2 + 1 * corruptedGood);
+		expect(state.players.Red!.victoryPoints).toBe(3 + 1 * corruptedGood);
 		expect(state.players.Blue!.barrier).toBeLessThan(blueBarrierBefore);
 		expect(state.phase).toBe('location');
 	});

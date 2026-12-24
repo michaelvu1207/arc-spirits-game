@@ -366,7 +366,7 @@ describe('information-safe ML action previews', () => {
 		);
 	});
 
-	it('gives the fixed 2 VP for engaging and hides roll-dependent damage and corruption bounty', () => {
+	it('gives a Fallen attacker the fixed 3 VP for engaging and hides roll-dependent damage and corruption bounty', () => {
 		let low: LegalAction | undefined;
 		let high: LegalAction | undefined;
 		for (let seed = 1; seed <= 128 && (!low || !high); seed += 1) {
@@ -384,14 +384,14 @@ describe('information-safe ML action previews', () => {
 		for (const action of [low!, high!]) {
 			expect(action.hasHiddenOutcome).toBe(true);
 			expect(action.policyNext.phase).toBe('location');
-			// Engaging gives 2 VP (fixed and public); the 2 VP a Fallen attacker steals from each corrupted Good player depend on the roll.
-			expect(action.policyNext.players.Red!.victoryPoints).toBe(2);
+			// Engaging gives a Fallen attacker 3 VP (fixed and public); the 1 VP stolen from each corrupted Good player depends on the roll.
+			expect(action.policyNext.players.Red!.victoryPoints).toBe(3);
 			expect(action.policyNext.players.Blue!.barrier).toBe(2);
 			expect(action.policyNext.players.Blue!.statusLevel).toBe(0);
 			expect(action.policyNext.combats.some((combat) => combat.kind === 'pvp')).toBe(false);
 		}
-		expect(low!.next.players.Red!.victoryPoints).toBe(2);
-		// (2026-12-23: a Fallen attacker steals 2 VP for each player corrupted, a Corrupt attacker 1)
+		expect(low!.next.players.Red!.victoryPoints).toBe(3);
+		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
 		expect(high!.next.players.Red!.victoryPoints).toBe(4);
 	});
 
