@@ -72,14 +72,11 @@
 	import { DIFFICULTY_2_ENRAGED_KILLS, MONSTER_HAND_LIMIT, difficulty3DamageReduction } from '$lib/play/rules';
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
-	import { getAssetState } from '$lib/stores/assetStore.svelte';
 	import StageFrame from './frame/StageFrame.svelte';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import {
-		iconPoolUrl,
 		MONSTER_DIFFICULTY_COLOR,
 		MONSTER_NUMERAL,
-		RESOURCE_ICON_IDS,
 		rangeText,
 		vpText,
 		type MonsterDifficulty
@@ -137,8 +134,6 @@
 
 	const HAND_LIMIT = MONSTER_HAND_LIMIT;
 	const DIFFICULTIES = [1, 2, 3] as const;
-	const assets = getAssetState();
-	const vpIcon = $derived(iconPoolUrl(assets.iconPool, RESOURCE_ICON_IDS.vp));
 
 	function reducedMotion(): boolean {
 		return (
@@ -248,7 +243,7 @@
 		return `Difficulty ${MONSTER_NUMERAL[deck.difficulty]} deck, ${MONSTER_DECK_NAMES[deck.difficulty]}: ${vpText(deck.vpValues, ' or ')} Victory Points, Barrier ${rangeText(deck.barrierMin, deck.barrierMax)}${rewards ? `, ${rewards}` : ''}. ${deckAbility(deck.difficulty)}. ${cardsLeft(deck.difficulty)} cards left`;
 	}
 
-	/** The ability every card of a deck has, in the words of the card fronts (shown on the deck back too:
+	/** Speak the printed ability in the deck button’s accessible name (shown on the deck back:
 	 *  Michael, 20 December 2026: "put the ability descriptions of the monsters on the back side as well"). */
 	function deckAbility(difficulty: MonsterDifficulty): string {
 		if (difficulty === 3) {
@@ -302,12 +297,11 @@
 
 	const subtitle = $derived.by(() => {
 		if (view === 'decks') {
-			const how =
-				drawRules.reveals === 1
-					? 'Reveal the top card of a deck: keep it or put it back'
-					: 'Reveal 2 from a deck and keep 1';
-			const wait = waitsOn ? `${waitsOn} draws from the decks first` : how;
-			return permanent && !permanentHeldBy ? `${wait} · or take ${permanent.name}` : wait;
+			// The backs already carry their difficulty, stats and rules. Only live
+			// restrictions need a message, once for the table rather than per card.
+			if (waitsOn) return `${waitsOn} draws first`;
+			if (handFull && !drawRules.canReturn) return 'Hand full';
+			return null;
 		}
 		if (view === 'reveal' && revealDeck) {
 			const deck = `Deck ${MONSTER_NUMERAL[revealDeck]}`;
@@ -500,7 +494,7 @@
 	onEscape={view === 'decks' ? back : null}
 >
 	<div class="abyss" data-view={view}>
-		<p class="sub" aria-live="polite">{subtitle}</p>
+		{#if subtitle}<p class="sub" aria-live="polite">{subtitle}</p>{/if}
 		<div class="scene">
 			{#if view === 'home'}
 				<div class="row home">
@@ -623,23 +617,8 @@
 									<MonsterCard difficulty={d} faceUp={false} />
 								</span>
 							</span>
-							<span class="info" in:label|global={{ intro: true }} out:label|global>
-								<b>{MONSTER_NUMERAL[d]} · {MONSTER_DECK_NAMES[d]}</b>
-								<span class="vp">
-									{#if vpIcon}<img src={vpIcon} alt="" />{/if}{vpText(deck.vpValues)} VP
-								</span>
-								<span>
-									Barrier {rangeText(deck.barrierMin, deck.barrierMax)}{rewardsLine(deck)
-										? ` · ${rewardsLine(deck)}`
-										: ''}
-								</span>
-								<span class="ability" data-testid="monster-deck-ability-{d}">{deckAbility(d)}</span>
-								<span class="left">{left === 0 ? 'Empty' : `${left} left`}</span>
-								{#if left > 0 && waitsOn}
-									<span class="left wait">{waitsOn} draws first</span>
-								{:else if left > 0 && handFull && !drawRules.canReturn}
-									<span class="left wait">Hand full</span>
-								{/if}
+							<span class="deck-state" in:label|global={{ intro: true }} out:label|global>
+								{left === 0 ? 'Empty' : `${left} left`}
 							</span>
 						</button>
 					{/each}
@@ -661,17 +640,13 @@
 							<span class="floater" style="--i: 3">
 								<span class="deck-card"><MonsterCard card={permanent} /></span>
 							</span>
-							<span class="info" in:label|global={{ intro: true }} out:label|global>
-								<b>{permanent.name}</b>
-								<span>{permanentRewards(permanent)}</span>
-								<span class="left" data-testid="monster-permanent-state"
-									>{permanentHeldBy
+							{#if permanentHeldBy || handFull}
+								<span class="deck-state" data-testid="monster-permanent-state">
+									{permanentHeldBy
 										? `In ${permanentHeldBy === 'your' ? 'your' : `${permanentHeldBy}'s`} hand`
-										: handFull
-											? 'You hold a card'
-											: 'One card · Tap to take'}</span
-								>
-							</span>
+										: 'Hand full'}
+								</span>
+							{/if}
 						</button>
 					{/if}
 				</div>
@@ -691,9 +666,8 @@
 						>
 							<MonsterCard difficulty={d} faceUp={false} />
 						</span>
-						<span class="info small" in:label|global={{ intro: true }} out:label|global>
-							<b>{MONSTER_NUMERAL[d]} · {MONSTER_DECK_NAMES[d]}</b>
-							<span class="left">{cardsLeft(d)} left</span>
+						<span class="deck-state" in:label|global={{ intro: true }} out:label|global>
+							{cardsLeft(d)} left
 						</span>
 					</div>
 					<span
@@ -1017,58 +991,34 @@
 		color: rgba(255, 255, 255, 0.22);
 	}
 
-	/* ── Decks: three backs with what each deck holds ── */
+	/* Give the printed backs the room previously taken by duplicate captions. */
 	.row.decks {
-		--w: min(calc((100cqw - 2 * var(--gap)) / 3.25), calc((100cqh - 8.4rem) * 0.6), 10rem);
-		gap: calc(var(--gap) * 1.6);
+		--columns: 3;
+		--deck-gap: clamp(0.4rem, 3cqw, 2rem);
+		--w: min(
+			calc((98cqw - (var(--columns) - 1) * var(--deck-gap)) / var(--columns)),
+			calc((100cqh - var(--deck-reserve, 2.75rem)) * 0.6),
+			15rem
+		);
+		gap: var(--deck-gap);
 	}
-	/* With the permanent monster there are four columns. */
 	.row.decks.four {
-		--w: min(calc((100cqw - 3 * var(--gap) * 1.6) / 4.3), calc((100cqh - 8.4rem) * 0.6), 10rem);
+		--columns: 4;
+	}
+	.abyss:has(.sub) .row.decks {
+		--deck-reserve: 4.5rem;
 	}
 	.deck-card {
 		display: block;
 		width: 100%;
 	}
-	.info {
-		display: grid;
-		gap: 0.12rem;
-		width: max-content;
-		/* Wrap before the text reaches the next deck's column. */
-		max-width: calc(var(--w) + var(--gap));
-		font-size: 0.72rem;
+	.deck-state {
+		font-size: clamp(0.7rem, 1.65cqw, 0.875rem);
 		line-height: 1.25;
-		color: var(--color-parchment, #ebe6f7);
-		text-shadow: 0 1px 6px #000;
-	}
-	.info b {
-		font-family: var(--font-display);
-		font-weight: 400;
-		font-size: 1rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--c);
-	}
-	.info .vp {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.25rem;
-		font-weight: 800;
-		color: var(--brand-amber, #ffba3d);
-	}
-	.info .vp img {
-		width: 1.1em;
-		height: 1.1em;
-		object-fit: contain;
-	}
-	.info .ability {
-		opacity: 0.85;
-		white-space: normal;
+		color: rgba(245, 240, 255, 0.82);
+		text-shadow: 0 1px 5px #000;
 		text-wrap: balance;
-	}
-	.info .left {
-		color: rgba(235, 230, 247, 0.7);
+		overflow-wrap: anywhere;
 	}
 	.deck:disabled .floater {
 		filter: grayscale(0.8) brightness(0.55);
@@ -1090,13 +1040,6 @@
 	}
 	.deck-slot .deck-card {
 		transform: rotate(-4deg);
-	}
-	.info.small {
-		max-width: calc(var(--w) * 1.1);
-		font-size: 0.66rem;
-	}
-	.info.small b {
-		font-size: 0.85rem;
 	}
 	.trail {
 		align-self: center;
@@ -1151,8 +1094,7 @@
 		text-shadow: 0 1px 6px #000;
 		text-wrap: balance;
 	}
-	.cta.wait,
-	.info .left.wait {
+	.cta.wait {
 		color: var(--brand-amber-soft, #ffd56a);
 	}
 	.ghost-note {
@@ -1217,8 +1159,8 @@
 		}
 	}
 
-	/* ── Phone landscape (~844×390): compact type so four cards fit across ── */
-	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+	/* ── Short landscape: compact controls leave room for the cards. ── */
+	@media (orientation: landscape) and (max-height: 520px) {
 		.abyss {
 			gap: 0.3rem;
 		}
@@ -1231,12 +1173,6 @@
 		}
 		.row.home {
 			--w: min(calc((100cqw - 4 * var(--gap) - 1rem) / 4.4), calc((100cqh - 4.6rem) * 0.6), 9rem);
-		}
-		.row.decks {
-			--w: min(calc((100cqw - 2 * var(--gap)) / 3.4), calc((100cqh - 6.1rem) * 0.6), 8rem);
-		}
-		.row.decks.four {
-			--w: min(calc((100cqw - 3 * var(--gap) * 1.6) / 4.4), calc((100cqh - 6.1rem) * 0.6), 8rem);
 		}
 		.row.reveal {
 			--w: min(calc((100cqw - 3 * var(--gap) - 1.5rem) / 2.95), calc((100cqh - 4.2rem) * 0.6), 9.5rem);
@@ -1262,20 +1198,6 @@
 		}
 		.warn {
 			font-size: 0.52rem;
-		}
-		.info {
-			gap: 0;
-			font-size: 0.56rem;
-			line-height: 1.2;
-		}
-		.info b {
-			font-size: 0.72rem;
-		}
-		.info.small {
-			font-size: 0.54rem;
-		}
-		.info.small b {
-			font-size: 0.66rem;
 		}
 
 	}

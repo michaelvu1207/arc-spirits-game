@@ -49,7 +49,7 @@
 	import InfoLegend from '../hud/InfoLegend.svelte';
 	import { infoContextFor } from '../hud/infoContext';
 	import Leaderboard from '../hud/Leaderboard.svelte';
-	import MainStage, { type ActiveAction } from './MainStage.svelte';
+	import MainStage, { type ActiveAction, type StageTakeover } from './MainStage.svelte';
 	import CompositionStage from '../seat/CompositionStage.svelte';
 	import DestinationReveal from '../stage/DestinationReveal.svelte';
 	import GameStartCutscene from '../stage/GameStartCutscene.svelte';
@@ -128,7 +128,7 @@
 	const guidePendingKind = $derived(myAffordances?.pendingWork?.[0]?.kind ?? null);
 	// A stage takeover (awaken payment / armed trade) is staging a decision — park
 	// the pass control so "I'm done" can't race a half-built selection.
-	let stageTakeoverOpen = $state(false);
+	let stageTakeover = $state<StageTakeover>(null);
 
 	const spiritImages = $derived(spiritImageMap(assets.spiritAssets));
 
@@ -1083,7 +1083,7 @@
 	);
 	// A decision is being staged in the centre (a payment takeover, a Power choice): the pass
 	// control parks until it is finished or cancelled.
-	const stageDeciding = $derived(stageTakeoverOpen || moment === 'powerChoice');
+	const stageDeciding = $derived(stageTakeover !== null || moment === 'powerChoice');
 	// The RULES verdict comes from the engine when available (F3: the client no
 	// longer re-derives phase legality and misses cases like a location-phase
 	// corruption discard). Without affordances, keep the legacy client guess.
@@ -1093,7 +1093,9 @@
 	// Why the pass control is parked (spec §5.4 passBlockedReason once the engine
 	// ships it; the takeover reason is client view-state).
 	const passBlockedReason = $derived.by(() => {
-		if (!passViewGates) return null;
+		// Monster choices already provide Back / Put it back. Passing stays
+		// blocked, but a second, disabled control would only repeat that decision.
+		if (!passViewGates || stageTakeover === 'monster') return null;
 		if (stageDeciding) return 'Finish or cancel the current action';
 		if (myAffordances && !myAffordances.canPass) {
 			return myAffordances.passBlockedReason ?? myAffordances.pendingWork[0]?.label ?? null;
@@ -1264,7 +1266,18 @@
 		{/if}
 
 		<!-- ── The three columns: trait list · stage · players (BoardFrame lays them out). ── -->
-		<BoardFrame bind:this={frame} bind:stageCell={stageCellEl} bind:sidePage>
+		<BoardFrame
+			bind:this={frame}
+			bind:stageCell={stageCellEl}
+			bind:sidePage
+			focus={viewingProfile
+				? 'profile'
+				: stageTakeover === 'monster'
+					? 'monsters'
+					: room.phase === 'location' && myPlayer?.navigationDestination === 'Arcane Abyss'
+						? 'abyss'
+						: null}
+		>
 			{#snippet left()}
 				{#if !e2eMode && room.status === 'active' && mySeat}
 					<!-- The guide stays mounted (it remembers the steps it has shown) but steps aside
@@ -1353,7 +1366,7 @@
 						onDiscardSpirits={discardSpirits}
 						{busy}
 						seatAffordances={myAffordances}
-						onTakeoverOpenChange={(open) => (stageTakeoverOpen = open)}
+						onTakeoverChange={(view) => (stageTakeover = view)}
 					/>
 				{/if}
 				{#if moment === 'powerChoice' && powerChoice}

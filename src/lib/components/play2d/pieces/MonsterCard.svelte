@@ -32,17 +32,15 @@
 		difficulty?: MonsterDifficulty;
 		/** Show the front. Changing it flips the card. */
 		faceUp?: boolean;
-		/** Show the deck numeral on the back. */
-		backNumeral?: boolean;
 		/** Grey the card out and stamp it "Defeated". */
 		defeated?: boolean;
 	}
 
-	let { card = null, difficulty, faceUp = true, backNumeral = true, defeated = false }: Props =
-		$props();
+	let { card = null, difficulty, faceUp = true, defeated = false }: Props = $props();
 
 	const assets = getAssetState();
 	const deck = $derived<MonsterDifficulty>(difficulty ?? card?.difficulty ?? 1);
+	let failedBack = $state<MonsterDifficulty | null>(null);
 	const color = $derived(MONSTER_DIFFICULTY_COLOR[deck]);
 	const showFront = $derived(faceUp && !!card);
 	const damaged = $derived(!!card && card.hp < card.maxHp);
@@ -118,8 +116,11 @@
 >
 	<div class="flip">
 		<div class="face back" aria-hidden="true">
-			<img src={monsterBackUrl(deck)} alt="" draggable="false" />
-			{#if backNumeral}<span class="back-numeral">{MONSTER_NUMERAL[deck]}</span>{/if}
+			{#if failedBack === deck}
+				<span class="back-numeral">{MONSTER_NUMERAL[deck]}</span>
+			{:else}
+				<img src={monsterBackUrl(deck)} alt="" draggable="false" onerror={() => (failedBack = deck)} />
+			{/if}
 		</div>
 		<div class="face front" class:printed aria-hidden="true">
 			{#if card}
@@ -237,9 +238,8 @@
 		display: block;
 		width: 100%;
 		height: 100%;
-		/* The art is 2:3; the card is 3:5. A slight vertical stretch keeps the whole
-		   gold frame (cover would crop its sides). */
-		object-fit: fill;
+		/* Same 11:19 trim as the printed front; never stretch or clip the frame. */
+		object-fit: contain;
 		pointer-events: none;
 	}
 	.back-numeral {
@@ -385,7 +385,7 @@
 		top: 0;
 		left: 50%;
 		height: 100%;
-		/* A little narrower than the 3:5 card; centred, the back still frames it. */
+		/* Both printed sides are slightly narrower than the 3:5 motion slot. */
 		aspect-ratio: 825 / 1425;
 		transform: translateX(-50%);
 		opacity: 0;

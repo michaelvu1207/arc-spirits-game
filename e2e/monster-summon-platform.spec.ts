@@ -10,6 +10,90 @@ test.beforeEach(async ({ page }) => {
 	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 });
 
+test('printed monster backs replace duplicate captions; only live counts stay', async ({
+	page
+}) => {
+	await page.evaluate(async (path) => (await import(path)).showAbyssTable(), fixtures);
+	await page.getByTestId('abyss-draw-stack').click();
+	const picker = page.getByRole('group', { name: 'Monster decks' });
+	await expect(picker).toBeVisible();
+	await expect(page.getByTestId('pass-blocked')).toHaveCount(0);
+	await expect(page.getByTestId('pass-turn')).toHaveCount(0);
+	for (const [i, numeral] of ['I', 'II', 'III'].entries()) {
+		const deck = page.getByTestId('monster-difficulty-' + (i + 1));
+		await expect(deck).toHaveAccessibleName(
+			new RegExp('Difficulty ' + numeral + ' deck,.*Barrier')
+		);
+		await expect(deck).toHaveText([3, 7, 8][i] + ' left');
+		const back = deck.locator('.face.back img');
+		await expect(back).toHaveAttribute(
+			'src',
+			'/monster-cards/difficulty-' + (i + 1) + '-back.webp?v=2'
+		);
+		await expect
+			.poll(() => back.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
+			.toEqual([660, 1140]);
+	}
+	await expect(picker.locator('.back-numeral')).toHaveCount(0);
+	await expect(page.getByTestId('monster-permanent').locator('.deck-state')).toHaveCount(0);
+	await page.setViewportSize({ width: 568, height: 320 });
+	for (const card of await picker.getByRole('button').all()) {
+		await expect(card).toBeInViewport({ ratio: 0.99 });
+		await card.click({ trial: true });
+	}
+	await page.getByTestId('abyss-back').click();
+	await expect(page.getByTestId('abyss-draw-stack')).toBeVisible();
+	await expect(page.getByTestId('pass-turn')).toBeEnabled();
+});
+
+test('the viewed Guardian ability stays beside status, including on a short phone', async ({
+	page
+}) => {
+	await page.evaluate(async (path) => (await import(path)).showAbyssTable(), fixtures);
+	for (const [seat, name, rule, status] of [
+		['Red', 'Petra', 'Great Plains', 'Pure'],
+		['Blue', 'Nox', 'steal 1 VP', 'Corrupt'],
+		['Orange', 'Pip', 'No special ability', 'Pure']
+	]) {
+		await page.getByTestId('lb-row-' + seat).click();
+		const ability = page.getByTestId('profile-ability');
+		await expect(ability).toContainText(name);
+		await expect(ability).toContainText(rule);
+		await expect(page.getByTestId('profile-status')).toHaveText(status);
+		for (const [width, height] of [
+			[1440, 900],
+			[844, 390],
+			[568, 320]
+		]) {
+			await page.setViewportSize({ width, height });
+			await expect
+				.poll(() =>
+					ability.evaluate((el) => {
+						const a = el.getBoundingClientRect();
+						const s = document
+							.querySelector('[data-testid="profile-status"]')!
+							.getBoundingClientRect();
+						const frame = el.closest('[data-testid="composition-stage"]')!.getBoundingClientRect();
+						const stats = el.closest('[data-testid="scout-combat-stats"]')!;
+						return (
+							a.left >= s.right &&
+							a.top < s.bottom &&
+							a.bottom > s.top &&
+							a.right <= frame.right + 1 &&
+							a.bottom <= frame.bottom + 1 &&
+							s.left >= frame.left &&
+							stats.scrollWidth <= stats.clientWidth + 1 &&
+							el.scrollHeight <= el.clientHeight + 1
+						);
+					})
+				)
+				.toBe(true);
+		}
+	}
+	await page.getByTestId('history-tab').click();
+	await expect(page.getByTestId('profile-ability')).toHaveCount(0);
+});
+
 test('only a dismissed encounter stays closed on reload, scoped to its game and seat', async ({
 	page
 }) => {

@@ -9,7 +9,9 @@
 		SeatColor,
 		SpectatorProjection
 	} from '$lib/play/types';
-	import { DICE_TIER_ORDER, MAX_ATTACK_DICE, STATUS_LADDER } from '$lib/play/types';
+	import { DICE_TIER_ORDER, STATUS_LADDER } from '$lib/play/types';
+	import { guardianAbilityText } from '$lib/play/guardians';
+	import { GUARDIAN_IDENTITY } from '$lib/play/guardianArt';
 	import { statusAccent, storageUrl, spiritBackImageUrl, augmentIconForClass, iconPoolUrl } from '../helpers';
 	import { REWARD_ICON_SEMANTICS } from '$lib/play/locationInteractions';
 	import { restPreview } from '$lib/play/restPreview';
@@ -54,6 +56,8 @@
 	// falling back to the ladder label) and the initiative die at this status.
 	const statusLabel = $derived(player?.statusToken ?? STATUS_LADDER[player?.statusLevel ?? 0] ?? 'Pure');
 	const statusColor = $derived(statusAccent(statusLabel));
+	const guardian = $derived(player?.selectedGuardian || room.seats[viewedSeat]?.selectedGuardian);
+	const ability = $derived(guardianAbilityText(guardian));
 	// The board's accent is the player's status colour; players have no colour of their own.
 	const accent = $derived(statusColor);
 	// A player has no initiative number: the readout is the chance of the one 12-sided die at
@@ -115,9 +119,7 @@
 			}))
 			.sort((a, b) => rank(a.tier) - rank(b.tier));
 	});
-	const diceSlots = $derived(
-		Array.from({ length: MAX_ATTACK_DICE }, (_, i) => diceList[i] ?? null)
-	);
+	const columns = $derived(Math.min(5, Math.max(1, diceList.length)));
 
 	// Die-face popover: hovering (or focusing, or tapping) a die shows the faces its tier
 	// can roll. Faces come from DICE_TIER_FACES, the table the engine rolls from.
@@ -371,49 +373,44 @@
 	<!-- The profile does not open spirit detail panels. On your own profile, a deliberate
 	     press-and-hold on a spirit sends it back to the bag. -->
 	<div class="info-slot">
-			<section
-				class="dice-pool"
-				data-testid="scout-dice-pool"
-				title="Attack dice and the average total damage of a roll"
-			>
-				<div class="dp-row" data-testid="scout-combat-stats">
-					<div class="dp-dice-grid" aria-label="Attack dice">
-						{#each diceSlots as d, i (d?.instanceId ?? `empty-${i}`)}
-							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-							<span
+		<section
+			class="dice-pool"
+			data-testid="scout-dice-pool"
+			aria-label="Combat stats and Guardian ability"
+		>
+			<div class="dp-row" data-testid="scout-combat-stats">
+				<div class="dp-combat">
+					<div class="dp-dice-grid" style:--dice-cols={columns} aria-label="Attack dice">
+						{#each diceList as d (d.instanceId)}
+							<button
+								type="button"
 								class="dp-die"
-								class:empty={!d}
-								class:tip-open={!!d && faceTip?.key === d.instanceId}
-								class:can-discard={!!d && canDiscardDice}
-								class:holding={!!d && dieHold?.key === d.instanceId}
-								style={d && dieHold?.key === d.instanceId ? `--hold: ${dieHold.progress}` : undefined}
-								data-testid={d ? `scout-die-${d.tier}` : undefined}
-								title={d ? undefined : 'Empty attack die slot'}
-								aria-label={d ? `${d.label} Attack die: faces ${DICE_TIER_FACES[d.tier].join(', ')}${canDiscardDice ? '. Press and hold to discard it' : ''}` : undefined}
-								aria-hidden={!d}
-								tabindex={d ? 0 : undefined}
-								onpointerenter={d ? (e) => e.pointerType === 'mouse' && showFaces(e, d.instanceId, d.tier) : undefined}
-								onpointerleave={d
-									? (e) => {
-											cancelDieHold();
-											if (e.pointerType === 'mouse') hideFaces(d.instanceId);
-										}
-									: undefined}
-								onpointerdown={d ? (e) => startDieHold(e, d.instanceId) : undefined}
-								onpointerup={d ? (e) => endDiePress(e, d.instanceId, d.tier) : undefined}
-								onpointercancel={d ? cancelDieHold : undefined}
-								oncontextmenu={d && canDiscardDice ? (e) => e.preventDefault() : undefined}
-								onfocus={d ? (e) => showFaces(e, d.instanceId, d.tier) : undefined}
-								onblur={d ? () => hideFaces(d.instanceId) : undefined}
+								class:tip-open={faceTip?.key === d.instanceId}
+								class:can-discard={canDiscardDice}
+								class:holding={dieHold?.key === d.instanceId}
+								style={dieHold?.key === d.instanceId ? `--hold: ${dieHold.progress}` : undefined}
+								data-testid={`scout-die-${d.tier}`}
+								aria-label={`${d.label} Attack die: faces ${DICE_TIER_FACES[d.tier].join(', ')}${canDiscardDice ? '. Press and hold to discard it' : ''}`}
+								onpointerenter={(e) => e.pointerType === 'mouse' && showFaces(e, d.instanceId, d.tier)}
+								onpointerleave={(e) => {
+									cancelDieHold();
+									if (e.pointerType === 'mouse') hideFaces(d.instanceId);
+								}}
+								onpointerdown={(e) => startDieHold(e, d.instanceId)}
+								onpointerup={(e) => endDiePress(e, d.instanceId, d.tier)}
+								onpointercancel={cancelDieHold}
+								oncontextmenu={canDiscardDice ? (e) => e.preventDefault() : undefined}
+								onfocus={(e) => showFaces(e, d.instanceId, d.tier)}
+								onblur={() => hideFaces(d.instanceId)}
 							>
-								{#if d}
-									{#if d.imageUrl}
-										<img src={d.imageUrl} alt={`${d.label} die`} loading="lazy" decoding="async" />
-									{:else}
-										<span class="dp-die-fb">{d.label.slice(0, 1)}</span>
-									{/if}
+								{#if d.imageUrl}
+									<img src={d.imageUrl} alt={`${d.label} die`} loading="lazy" decoding="async" />
+								{:else}
+									<span class="dp-die-fb">{d.label.slice(0, 1)}</span>
 								{/if}
-							</span>
+							</button>
+						{:else}
+							<span class="dp-stat-label">No dice</span>
 						{/each}
 					</div>
 					<span class="dp-avg" title={avgAttackTitle} aria-label={avgAttackTitle}>
@@ -435,12 +432,25 @@
 							<span class="dp-stat-label">{rest.capped ? (rest.restored === 0 ? 'rest (full)' : 'rest (capped)') : 'rest'}</span>
 						</span>
 					{/if}
+				</div>
+				<div class="dp-character">
 					<span class="dp-stat status" style="--s: {statusColor}">
 						<span class="dp-stat-val" data-testid="profile-status">{statusLabel}</span>
 						<span class="dp-stat-label">status</span>
 					</span>
+					{#if guardian}
+						<div
+							class="dp-ability"
+							data-testid="profile-ability"
+							style:--guardian={GUARDIAN_IDENTITY[guardian]?.color ?? '#ffcf78'}
+						>
+							<strong>{guardian}</strong>
+							<span>{ability ?? 'No special ability.'}</span>
+						</div>
+					{/if}
 				</div>
-			</section>
+			</div>
+		</section>
 	</div>
 	{/if}
 	{#if faceTip && !historyOpen}
@@ -598,36 +608,64 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.dp-row {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 31rem);
+		justify-content: center;
+		align-items: center;
+		width: 100%;
+	}
+	.dp-combat,
+	.dp-character {
 		display: flex;
-		flex-wrap: nowrap;
 		align-items: center;
 		justify-content: center;
-		max-width: 100%;
-		overflow: hidden;
+		min-width: 0;
 	}
-	/* Thin white divider between every die and before the average readout. */
-	.dp-row > * + * {
+	.dp-combat > * + *,
+	.dp-character .status,
+	.dp-ability {
 		border-left: 1px solid rgba(255, 255, 255, 0.28);
+	}
+	.dp-ability {
+		flex: 1;
+		padding-left: clamp(0.45rem, 1.6cqw, 1rem);
+		color: var(--color-bone, #f5f0ff);
+		font-size: clamp(0.8rem, 1.55vh, 0.95rem);
+		line-height: 1.35;
+		text-align: left;
+		text-wrap: pretty;
+	}
+	.dp-ability strong {
+		display: block;
+		margin-bottom: 0.15em;
+		font: 600 0.94em/1.15 var(--font-display);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: color-mix(in srgb, var(--guardian) 65%, white);
 	}
 	.dp-dice-grid {
 		--dp-die-size: clamp(1.35rem, 5.4vh, 2rem);
 		display: grid;
-		grid-template-rows: repeat(2, var(--dp-die-size));
-		grid-template-columns: repeat(5, var(--dp-die-size));
+		grid-auto-rows: var(--dp-die-size);
+		grid-template-columns: repeat(var(--dice-cols), var(--dp-die-size));
 		gap: 0.08rem 0.16rem;
 		align-items: center;
 		justify-content: center;
 		padding: 0.08rem 0.5rem 0.08rem 0;
-		min-width: calc((var(--dp-die-size) * 5) + (0.16rem * 4));
+		min-width: min-content;
 	}
 	.dp-die {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		width: 100%;
+		height: 100%;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		min-width: 0;
 		min-height: 0;
-	}
-	.dp-die:not(.empty) {
 		/* The stage cell turns pointer events off for all but controls; dice take hover. */
 		pointer-events: auto;
 		cursor: help;
@@ -663,7 +701,7 @@
 		color: #ff9aa6;
 	}
 	.dp-die.tip-open,
-	.dp-die:not(.empty):focus-visible {
+	.dp-die:focus-visible {
 		box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
 	}
 
@@ -724,10 +762,8 @@
 		background: rgba(8, 5, 16, 0.85);
 		color: rgba(244, 241, 255, 0.5);
 	}
-	.dp-die.empty {
-		border-radius: 6px;
-		background: rgba(8, 5, 16, 0.42);
-		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+	.dp-dice-grid:has(.dp-stat-label) {
+		grid-template-columns: auto;
 	}
 	.dp-die img {
 		width: 100%;
@@ -970,13 +1006,12 @@
 		}
 	}
 
-	/* ── Bottom info slot: holds either the Dice Pool or a selected spirit's
-	   details, directly under the board. Bounded height so a long detail scrolls
-	   rather than shoving the board off-screen. ─────────────────────────────── */
+	/* Size to the actual stage between the trait list and the leaderboard.
+	   On a narrow stage, status and ability move together, never one below the other. */
 	.info-slot {
 		flex: 0 0 auto;
-		width: min(640px, 98%);
-		max-height: 40%;
+		width: min(100%, 64rem);
+		container: profile-stats / inline-size;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
@@ -985,6 +1020,70 @@
 	}
 	.info-slot > .dice-pool {
 		width: 100%;
+	}
+	@container profile-stats (max-width: 880px) {
+		.dp-stat, .dp-avg {
+			padding-inline: 0.46rem;
+		}
+		.dp-stat-label, .dp-avg-label {
+			font-size: 0.66rem;
+			letter-spacing: 0.05em;
+		}
+		.dp-stat-val, .dp-avg-val {
+			font-size: 1.2rem;
+		}
+		.dp-dice-grid {
+			--dp-die-size: 1.55rem;
+		}
+	}
+	@container profile-stats (max-width: 735px) {
+		.dp-row {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.55rem;
+		}
+		.dp-character {
+			max-width: 34rem;
+			justify-self: center;
+		}
+		.dp-stat.status {
+			border-left: 0;
+			padding-inline: 0 0.75rem;
+		}
+	}
+	@container profile-stats (max-width: 465px) {
+		.dp-row {
+			gap: 0.32rem;
+		}
+		.dp-combat {
+			display: grid;
+			grid-template-columns: auto repeat(3, minmax(0, 1fr));
+		}
+		.dp-stat, .dp-avg {
+			padding-inline: 0.15rem;
+		}
+		.dp-stat-val, .dp-avg-val {
+			font-size: clamp(0.88rem, 4cqw, 1.12rem);
+		}
+		.dp-avg-extra, .dp-stat-label, .dp-avg-label {
+			white-space: normal;
+			text-align: center;
+			font-size: clamp(0.56rem, 2.5cqw, 0.65rem);
+			line-height: 1.15;
+			letter-spacing: 0.02em;
+		}
+		.dp-stat.status {
+			padding-right: 0.45rem;
+		}
+		.dp-ability {
+			font-size: clamp(0.7rem, 3.3cqw, 0.8rem);
+			line-height: 1.25;
+		}
+		.dp-dice-grid {
+			--dp-die-size: clamp(0.82rem, 5.65cqw, 1.36rem);
+			gap: 1px;
+			padding-right: 0.25rem;
+			min-width: 0;
+		}
 	}
 
 	/* ── Spirit detail card (in-flow inside the info slot). The BODY is the scroll
@@ -1291,9 +1390,6 @@
 	   so give the card more of the column and slim its chrome — the hex board
 	   shrinks to make room (it's the flexible row). ── */
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-		.info-slot {
-			max-height: 60%;
-		}
 		.detail-card {
 			padding: 0.6rem 0.8rem;
 			gap: 0.5rem;

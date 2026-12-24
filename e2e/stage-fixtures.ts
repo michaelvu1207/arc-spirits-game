@@ -28,6 +28,64 @@ export async function showFight(combats: CombatState[]) {
 	};
 }
 
+/** A real player board at the Abyss, including both extremes of the status strip. */
+export async function showAbyssTable() {
+	const { createLobbyState, buildSessionProjection } = await import('../src/lib/play/runtime');
+	const { testMonsterCard } = await import('../src/lib/play/testing/monsterCards');
+	const { default: GameBoard2D } =
+		await import('../src/lib/components/play2d/board/GameBoard2D.svelte');
+	const target = await stage(1440);
+	const state = createLobbyState({ roomCode: 'DECKS', guardianNames: ['Petra', 'Nox', 'Pip'] });
+	state.status = 'active';
+	state.gameId = 'deck-print-check';
+	state.round = 3;
+	state.phase = 'location';
+	state.revealedDestinations = true;
+	state.activeSeats = ['Red', 'Blue', 'Orange'];
+	state.players.Red = makePlayer({
+		selectedGuardian: 'Petra',
+		navigationDestination: 'Arcane Abyss',
+		attackDice: Array.from({ length: 10 }, (_, i) => ({ instanceId: 'die-' + i, tier: 'basic' })),
+		phaseReady: false
+	});
+	state.players.Blue = makePlayer({
+		playerColor: 'Blue',
+		selectedGuardian: 'Nox',
+		statusLevel: 2,
+		statusToken: 'Corrupt',
+		navigationDestination: 'Water Region'
+	});
+	state.players.Orange = makePlayer({ playerColor: 'Orange', selectedGuardian: 'Pip' });
+	const member = {
+		id: 'Red',
+		role: 'player' as const,
+		seatColor: 'Red' as const,
+		displayName: 'Red'
+	};
+	const room = buildSessionProjection(state, member);
+	room.monsterDecks = ([1, 2, 3] as const).map((difficulty, i) => ({
+		difficulty,
+		total: 8,
+		count: [3, 7, 8][i],
+		barrierMin: [2, 6, 30][i],
+		barrierMax: [3, 7, 30][i],
+		vpValues: [
+			[2, 3],
+			[4, 5],
+			[8, 9]
+		][i],
+		summonMin: 0,
+		summonMax: 1,
+		extraRewards: []
+	}));
+	room.permanentMonster = testMonsterCard(null, { name: 'Abyss Lurker', hp: 1, maxHp: 1 });
+	const view = mount(GameBoard2D, { target, props: { room, member, assets: getAssetState() } });
+	dispose = () => {
+		void unmount(view);
+		target.remove();
+	};
+}
+
 /** Rebuild the real board with the same resolved encounter a reconnect would deliver. */
 export async function showEncounter(gameId: string, seatColor: SeatColor, id: string) {
 	const { createLobbyState, buildSessionProjection } = await import('../src/lib/play/runtime');

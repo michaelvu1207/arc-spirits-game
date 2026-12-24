@@ -24,6 +24,8 @@
 		/** Under the stage: the pass control. */
 		foot: Snippet;
 		right: Snippet;
+		/** On small screens, give printed card choices room to be read. */
+		focus?: 'monsters' | 'abyss' | 'profile' | null;
 		/** The stage cell's element (the board measures the realm dive from it). */
 		stageCell?: HTMLDivElement | null;
 		/** On a paged phone: the side page shown instead of the stage, if any. */
@@ -34,6 +36,7 @@
 		stage,
 		foot,
 		right,
+		focus = null,
 		stageCell = $bindable(null),
 		sidePage = $bindable(null)
 	}: Props = $props();
@@ -95,7 +98,7 @@
 </script>
 
 <!-- Trait list · stage · players. A grid; on a paged phone, a row of swipe pages. -->
-<div class="pager" bind:this={pagerEl} onscroll={onPagerScroll}>
+<div class="pager" data-focus={focus} bind:this={pagerEl} onscroll={onPagerScroll}>
 	<div class="trait-col">
 		{@render left()}
 	</div>
@@ -336,6 +339,49 @@
 		}
 		.stage-foot {
 			padding-top: 2px;
+		}
+	}
+	/* Deck choices have their own Back / return controls. On small screens
+	   don’t squeeze four printed cards between the two side columns. */
+	@media (orientation: landscape) and (max-width: 960px) {
+		.pager[data-focus='monsters'] {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.pager[data-focus='monsters'] .trait-col,
+		.pager[data-focus='monsters'] .players-col {
+			display: none;
+		}
+	}
+	/* Keep the player list: it is how you switch or close a profile. */
+	@media (orientation: landscape) and (max-width: 760px) {
+		.pager[data-focus='profile'] {
+			grid-template-columns: minmax(0, 1fr) var(--right-w);
+		}
+		.pager[data-focus='profile'] .trait-col {
+			display: none;
+		}
+	}
+	@media (orientation: landscape) and (max-height: 520px) and (pointer: fine) {
+		/* A short desktop window still has a horizontal phase bar. Use the
+		   space below it for the cards instead of a full-size heading. */
+		.pager:is([data-focus='monsters'], [data-focus='abyss']) {
+			--stage-instruction-top: 0.1rem;
+			--stage-instruction-height: 1.6rem;
+			--stage-title-size: 1.15rem;
+			--stage-view-gap: 0.25rem;
+			padding-block: 3.1rem 0.25rem;
+		}
+		.pager:is([data-focus='monsters'], [data-focus='abyss']) .stage-cell {
+			padding-block: 0;
+		}
+	}
+	@media (max-width: 820px) and (orientation: landscape) and (pointer: fine) {
+		.pager[data-focus='abyss'] {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.pager[data-focus='abyss'] .trait-col,
+		.pager[data-focus='abyss'] .players-col {
+			display: none;
 		}
 	}
 </style>

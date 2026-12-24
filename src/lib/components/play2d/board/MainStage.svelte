@@ -37,6 +37,7 @@
 	import { encounterTargetCards, encounterTargetSeats, encounterVoters } from '../stage/encounterSurface';
 	import type { SeatAffordances } from '$lib/play/viewV2';
 
+	export type StageTakeover = 'monster' | 'choice' | null;
 	export type ActiveAction = 'rest' | 'cultivate' | 'combat' | 'reward' | null;
 
 	interface Props {
@@ -139,7 +140,7 @@
 		seatAffordances?: SeatAffordances | null;
 		/** Fires when a stage takeover (payment picker / armed trade) opens or
 		 *  closes, so the board can park the pass-turn control meanwhile. */
-		onTakeoverOpenChange?: (open: boolean) => void;
+		onTakeoverChange?: (view: StageTakeover) => void;
 	}
 
 	let {
@@ -187,7 +188,7 @@
 		onDiscardSpirits,
 		busy = false,
 		seatAffordances = null,
-		onTakeoverOpenChange
+		onTakeoverChange
 	}: Props = $props();
 
 	const myLocationConfig = $derived(
@@ -220,13 +221,12 @@
 	let showInfiltrator = $state(false);
 	// The Abyss deck picker and reveal are one decision: pass-turn waits until it closes.
 	let abyssView = $state<AbyssView>('home');
-	const takeoverOpen = $derived(
-		awakenPicking || interactionArmed || showInfiltrator || abyssView !== 'home'
+	const takeover = $derived<StageTakeover>(
+		abyssView !== 'home' ? 'monster' : awakenPicking || interactionArmed || showInfiltrator ? 'choice' : null
 	);
 	$effect(() => {
-		onTakeoverOpenChange?.(takeoverOpen);
+		onTakeoverChange?.(takeover);
 	});
-
 
 	// A full board lets a summon replace a spirit: the summon tray asks which spirit leaves. From the affordances; before they arrive, from
 	// the board this seat sees.

@@ -218,10 +218,6 @@
 
 				<!-- What it does and what it starts with, side by side with the art. -->
 				<aside class="info">
-					<section class="ability" class:none={!ability} data-testid="guardian-ability">
-						<span class="label">Ability</span>
-						<p>{ability ?? 'No ability yet.'}</p>
-					</section>
 					<section class="start">
 						<span class="label">Starts with</span>
 						<div class="stats">
@@ -246,6 +242,10 @@
 								<span>Rune</span>
 							</div>
 						</div>
+					</section>
+					<section class="ability" class:none={!ability} data-testid="guardian-ability">
+						<span class="label">Ability</span>
+						<p>{ability ?? 'No ability yet.'}</p>
 					</section>
 				</aside>
 			{:else}
@@ -333,7 +333,7 @@
 	}
 	.body {
 		display: grid;
-		grid-template-columns: minmax(0, 28%) minmax(0, 1fr) minmax(0, 31%);
+		grid-template-columns: minmax(0, 23%) minmax(0, 1fr) minmax(0, 40%);
 		grid-auto-rows: minmax(min-content, 1fr);
 		overflow-y: auto;
 		overscroll-behavior: contain;
@@ -511,11 +511,15 @@
 		text-align: center;
 	}
 
-	/* Ability and start */
+	/* The status and ability read left to right, as on the player board. */
 	.info {
 		display: grid;
-		gap: 1rem;
-		align-content: center;
+		grid-template-columns: minmax(0, 37%) minmax(0, 1fr);
+		column-gap: clamp(0.6rem, 1.3vw, 1.25rem);
+		align-items: start;
+	}
+	.start {
+		container: starting-stats / inline-size;
 	}
 	.label {
 		display: block;
@@ -527,15 +531,13 @@
 		color: var(--accent);
 	}
 	.ability {
-		padding: 1rem 1.1rem;
-		border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-		border-left-width: 3px;
-		border-radius: 0.6rem;
-		background: rgb(12 7 23 / 0.72);
+		padding-left: clamp(0.55rem, 1.35vw, 1.25rem);
+		border-left: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+		text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
 	}
 	.ability p {
 		margin: 0;
-		font-size: clamp(0.95rem, 1.35vw, 1.1rem);
+		font-size: clamp(0.9rem, 1.18vw, 1.05rem);
 		line-height: 1.5;
 	}
 	.ability.none {
@@ -546,17 +548,14 @@
 	}
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.45rem;
 	}
 	.stat {
 		display: grid;
 		gap: 0.15rem;
 		align-content: start;
-		padding: 0.55rem 0.4rem;
-		border-radius: 0.5rem;
-		border: 1px solid var(--color-mist, #2e1d52);
-		background: rgb(12 7 23 / 0.72);
+		padding: 0.55rem 0.1rem;
 		text-align: center;
 	}
 	.stat b {
@@ -576,9 +575,6 @@
 		font-size: 0.72rem;
 		letter-spacing: 0.04em;
 		color: var(--color-fog, #9a8fb8);
-	}
-	.stat.special {
-		border-color: var(--accent);
 	}
 	.stat.special b {
 		color: var(--accent);
@@ -618,7 +614,7 @@
 		.body {
 			padding: 10px 14px;
 			gap: 12px;
-			grid-template-columns: minmax(0, 32%) minmax(0, 1fr) minmax(0, 33%);
+			grid-template-columns: minmax(0, 25%) minmax(0, 1fr) minmax(0, 47%);
 		}
 		.roster {
 			gap: 3px;
@@ -635,7 +631,7 @@
 			width: min(100%, clamp(40px, 12dvh, 60px));
 		}
 		.hero-art {
-			height: min(39dvh, 28vw);
+			height: min(39dvh, 23vw);
 		}
 		.dname {
 			font-size: clamp(1.35rem, 3.5vw, 2rem);
@@ -643,9 +639,6 @@
 		.dtitle {
 			font-size: 0.68rem;
 			letter-spacing: 0.09em;
-		}
-		.ability {
-			padding: 0.62rem;
 		}
 		.ability p {
 			font-size: 0.87rem;
@@ -670,10 +663,15 @@
 	}
 	@media (max-width: 670px) and (orientation: landscape) {
 		.body {
-			grid-template-columns: minmax(0, 34%) minmax(0, 1fr) minmax(0, 37%);
+			grid-template-columns: minmax(0, 28%) minmax(0, 1fr) minmax(0, 46%);
 		}
-		.stats {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		.ability p {
+			font-size: 0.78rem;
+			line-height: 1.27;
+		}
+		.label {
+			font-size: 0.62rem;
+			letter-spacing: 0.12em;
 		}
 		.sigil-ch.big {
 			font-size: 3rem;
@@ -711,6 +709,29 @@
 		}
 		.veil {
 			background: rgb(12 7 23 / 74%);
+		}
+	}
+	@container starting-stats (max-width: 157px) {
+		.stats {
+			gap: 0.5rem 0.2rem;
+		}
+		.stat {
+			padding: 0.12rem 0;
+		}
+		.stat b {
+			font-size: 0.9rem;
+		}
+	}
+	@container starting-stats (max-width: 134px) {
+		.stats {
+			grid-template-columns: 1fr;
+			gap: 0.35rem;
+		}
+		.label, .stat {
+			text-align: left;
+		}
+		.stat {
+			gap: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

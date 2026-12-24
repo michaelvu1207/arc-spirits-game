@@ -201,9 +201,9 @@ export function monsterDifficulty(card: { difficulty?: MonsterDifficulty } | nul
 	return card?.difficulty ?? 1;
 }
 
-/** The card back of a difficulty deck (static art). */
+/** Printed backs, including the numeral. Keep older cached, blank-backed art out of the flip. */
 export function monsterBackUrl(difficulty: MonsterDifficulty): string {
-	return `/monster-cards/difficulty-${difficulty}-back.webp`;
+	return `/monster-cards/difficulty-${difficulty}-back.webp?v=2`;
 }
 
 /**
