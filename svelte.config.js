@@ -9,6 +9,10 @@ import { readFileSync } from 'node:fs';
 // NOTE: the static build requires the play route's server load to be moved
 // client-side first — see CAPACITOR.md ("Static SPA build" section).
 const capacitor = process.env.BUILD_TARGET === 'capacitor';
+// The local resilience check consumes the production Vite preview directly.
+// Don't overwrite Vercel output with an emulator build or require the Windows
+// symlink privilege just to run that check.
+const previewOnly = process.env.ARC_RESILIENCE_PREVIEW === '1';
 
 // ── connect-src derivation ──────────────────────────────────────────────────────
 // This config file loads BEFORE Vite reads the dotenv files, so the PUBLIC_* vars
@@ -179,11 +183,11 @@ const config = {
 		// The local game (scripts/local-game/start.mjs) gives its dev server its own folder, so it
 		// does not fight other dev servers or tools over .svelte-kit. Unset: the default.
 		outDir: process.env.ARC_SVELTEKIT_OUT_DIR || '.svelte-kit',
-		adapter: capacitor
-			? adapterStatic({ fallback: 'index.html', precompress: false, strict: false })
-			: adapterVercel({
-					runtime: 'nodejs22.x'
-				}),
+		adapter: previewOnly
+			? undefined
+			: capacitor
+				? adapterStatic({ fallback: 'index.html', precompress: false, strict: false })
+				: adapterVercel({ runtime: 'nodejs22.x' }),
 		// Content-Security-Policy. The auth session cookie is JS-readable (the required
 		// @supabase/ssr browser-client tradeoff), so the primary mitigation is locking
 		// down script execution: `script-src 'self'` (SvelteKit auto-adds nonces/hashes

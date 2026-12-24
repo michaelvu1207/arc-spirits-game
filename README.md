@@ -62,15 +62,24 @@ privacy/revocation, and animated-highlight export. The sibling Godot repository'
 ### Windows graphics and reconnect check
 
 After `npm ci` and `npm run art:fetch`, run
-`npm run test:web-resilience -- --browser=msedge --headed --cycles=18` on Windows.
+`npm run test:web-resilience -- --browser=msedge --headed --cycles=18 --report` on Windows.
 Repeat with `--browser=chrome` or the bundled `chromium` (install with
 `npx playwright install chromium`). The test builds a local production preview with
 two temporary emulator guests, counts background contexts and workers, injects a
 lost command reply, disconnects, and reloads. It does not use a live account.
 Compare the default GPU path with `--graphics=software` and `--graphics=off`.
 Use `--graphics=hardware` to require an animated background rather than a safe
-still. Record the browser version, GPU/driver, crash symptom and last completed
-step alongside the log. The JS heap column excludes native and GPU memory.
+still throughout the test. The preview skips Vercel packaging so Windows does
+not need symlink privileges. A missing-adapter notice on this test is expected.
+
+`--report` writes a local `output/web-resilience-*.jsonl` file as each step runs,
+so the last action survives a crashed tab. It includes the OS and browser build,
+worker/context counts and, on Chromium browsers where available, the graphics
+backend, driver versions and process memory. It does not upload data or log
+room codes, URLs, user names or cookies. Note what visibly happened alongside
+the report. Renderer and GPU-process figures are working set (Windows) or RSS,
+not VRAM; the JS heap excludes native graphics memory. Missing samples are
+unknown, not zero. The forced loss *after* the lock loop is intentional.
 
 ## Ranked season operation
 

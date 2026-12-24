@@ -13,12 +13,14 @@ import { resolve } from 'node:path';
 import { chromium, firefox, webkit } from '@playwright/test';
 import { PgrestEmu } from '../server/pgrestEmu.ts';
 import { blobFile, currentArtSet } from './local-game/webArt.mjs';
+import { chromiumProbe, createReport } from './web-resilience-probe.mjs';
 
 const { values } = parseArgs({
 	options: {
 		browser: { type: 'string', default: 'chromium' },
 		cycles: { type: 'string', default: '18' },
 		graphics: { type: 'string', default: 'auto' },
+		report: { type: 'boolean', default: false },
 		headed: { type: 'boolean', default: false }
 	}
 });
@@ -32,6 +34,7 @@ if (values.graphics === 'software') assert.equal(engine, chromium, 'SwiftShader 
 const cache = resolve('.art-cache');
 const art = currentArtSet(cache);
 assert(art, 'Run npm run art:fetch first to get the current published web art');
+const record = createReport(values.report);
 const prefix = '/storage/v1/object/public/game_assets/art/' + art.id + '/';
 const files = new Map(
 	art.files.map(([path, hash, type]) => [path, [blobFile(cache, hash, type), type]])
@@ -64,7 +67,7 @@ async function signIn(page, name) {
 	await page.waitForFunction(() => window.__arcAuth?.isSignedIn);
 }
 
-async function game(browser, baseURL) {
+async function game(browser, baseURL, memory) {
 	const options = { baseURL, viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' };
 	// Start contexts sequentially: some WebKit builds can stall in CFNetwork
 	// before a page exists. Report startup separately from a game timeout.
@@ -85,14 +88,22 @@ async function game(browser, baseURL) {
 			clearTimeout(timer);
 		}
 	}
+	record('opening-players');
 	const page = await openPlayer();
+	const errors = [];
+	page.on('crash', () => {
+		record('page-crash', { player: 'host' });
+		errors.push('page crash');
+	});
 	const guest = await openPlayer();
+	guest.on('crash', () => {
+		record('page-crash', { player: 'guest' });
+		errors.push('guest page crash');
+	});
 	const first = page.context();
 	const second = guest.context();
 	page.setDefaultTimeout(20_000);
-	const errors = [];
 	page.on('pageerror', (err) => errors.push(err.name + ': ' + err.message.slice(0, 120)));
-	page.on('crash', () => errors.push('page crash'));
 	const post = async (user, path, data = {}) => {
 		const response = await user.request.post('/api/play/sessions' + path, {
 			headers: { origin: baseURL },
@@ -101,7 +112,9 @@ async function game(browser, baseURL) {
 		assert(response.ok(), 'Emulator ' + path + ' returned ' + response.status());
 		return response.json();
 	};
+	record('sign-in');
 	await Promise.all([signIn(page, 'Host'), signIn(guest, 'Guest')]);
+	record('setting-up-room');
 	const { projection } = await post(page, '', { displayName: 'Host' });
 	const room = '/' + projection.roomCode;
 	const guardians = projection.guardianPool.filter((g) => !['Pixia', 'Eclipse'].includes(g));
@@ -148,6 +161,7 @@ async function game(browser, baseURL) {
 			return ctx;
 		};
 	}, values.graphics === 'off');
+	record('opening-board');
 	await page.goto('/play' + room, { waitUntil: 'domcontentloaded' });
 	const choose = page.getByTestId('location-Water Region').first();
 	const change = page.getByTestId('exit-confirmed').first();
@@ -165,6 +179,7 @@ async function game(browser, baseURL) {
 	const world = page.locator('canvas.splat-canvas.visible');
 	const poster = page.locator('img.splat-canvas.visible');
 	if (values.graphics !== 'off') await world.or(poster).first().waitFor();
+	record('board-ready', { animated: await world.count(), stills: await poster.count() });
 	if (values.graphics === 'hardware')
 		assert(await world.count(), 'Expected an animated hardware world');
 	if (values.graphics === 'software')
@@ -175,40 +190,50 @@ async function game(browser, baseURL) {
 	await page.keyboard.press('Escape');
 	await page.getByTestId('settings-panel').waitFor({ state: 'hidden' });
 	assert(await settings.evaluate((button) => document.activeElement === button));
-	const initial = await page.evaluate(() => window.backgroundProbe.created);
-	const samples = [];
-	const sample = async (label) => {
+	const initial = await page.evaluate(() => window.backgroundProbe);
+	assert(initial.created <= (values.graphics === 'off' ? 0 : 1), 'Duplicate initial world');
+	const sample = async (label, measure = false) => {
 		const result = await page.evaluate(() => ({
 			...window.backgroundProbe,
 			liveWorlds: document.querySelectorAll('canvas.splat-canvas').length,
+			stills: document.querySelectorAll('img.splat-canvas.visible').length,
 			surfacePixels: [...document.querySelectorAll('canvas.splat-canvas')].reduce(
 				(s, c) => s + c.width * c.height,
 				0
 			),
 			heapMiB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null
 		}));
-		samples.push({ label, ...result, workers });
-		assert.equal(result.created, initial, 'A new world context was created mid-game');
+		const sample = { label, ...result, workers };
+		record('sample', sample);
+		console.log(JSON.stringify(sample));
+		if (memory && measure) record('resident-memory', { label, ...(await memory()) });
+		assert.equal(result.created, initial.created, 'A new world context was created mid-game');
+		if (values.graphics === 'hardware') {
+			assert.equal(result.lost, 0, 'Unexpected context loss before the forced reset');
+			assert.equal(result.liveWorlds, 1, 'Animated background fell back during the soak');
+		}
 		assert(result.liveWorlds <= (values.graphics === 'off' ? 0 : 1), 'An extra world was mounted');
 		assert(result.surfacePixels <= 1152 * 648, 'Exceeded the background pixel budget');
 		assert(workers <= 4, 'Unbounded worker growth');
 		assert.deepEqual(errors, []);
 	};
-	await sample('ready');
+	await sample('ready', true);
 	for (let i = 1; i <= count; i++) {
+		record('locking', { cycle: i });
 		await choose.dispatchEvent('click');
 		await change.waitFor();
 		// Long enough for a real decode/worker startup, not a mount/unmount in the same task.
 		await page.waitForTimeout(1200);
-		await sample('lock ' + i);
+		await sample('lock ' + i, i === 1 || i % 5 === 0 || i === count);
+		record('unlocking', { cycle: i });
 		await change.dispatchEvent('click');
 		await choose.waitFor();
 		await page.waitForTimeout(220);
 	}
-	await sample('after unlock');
-	console.table(samples);
+	await sample('after unlock', true);
 	let forcedLoss = false;
 	if (await world.count()) {
+		record('forcing-context-loss');
 		const forced = await world.first().evaluate((canvas) => {
 			const loss = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
 			loss?.loseContext();
@@ -240,17 +265,21 @@ async function game(browser, baseURL) {
 	const full = () =>
 		page.waitForResponse((r) => r.url() === baseURL + path + '/view' && r.status() === 200);
 	const catchup = full();
+	record('dropping-committed-reply');
 	await choose.dispatchEvent('click');
 	await catchup;
 	await change.waitFor();
 	assert.equal((await view()).projection.revision, before.projection.revision + 1);
 	const banner = page.locator('.connection-banner');
+	record('disconnecting');
 	await first.setOffline(true);
 	await banner.waitFor();
 	const online = full();
+	record('reconnecting');
 	await first.setOffline(false);
 	await online;
 	await banner.waitFor({ state: 'hidden' });
+	record('reloading');
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	await change.waitFor();
 	if (forcedLoss) {
@@ -267,20 +296,26 @@ async function game(browser, baseURL) {
 	assert.equal(restored.projection.revision, before.projection.revision + 1);
 	assert.equal(sends, 1, 'An ambiguous command was automatically replayed');
 	assert.deepEqual(errors, []);
+	record('passed', { forcedLoss, sends });
 	console.log(
 		'PASS: one commit after lost reply, offline recovery, same seat and move after reload'
 	);
 }
 
 let app, browser;
+let closing = false;
 try {
+	record('build', { channel, graphics: values.graphics, cycles: count, headed: values.headed });
 	const storagePort = await listen(server);
 	const reservation = createServer();
 	const port = await listen(reservation);
 	const baseURL = 'http://' + host + ':' + port;
 	Object.assign(process.env, {
 		NODE_ENV: 'production',
+		ARC_RESILIENCE_PREVIEW: '1',
+		ARC_SVELTEKIT_OUT_DIR: '.svelte-kit-local-resilience',
 		PUBLIC_SUPABASE_URL: baseURL,
+		PUBLIC_ART_SUPABASE_URL: baseURL,
 		PUBLIC_SUPABASE_ANON_KEY: 'local-emu',
 		SUPABASE_SERVICE_ROLE_KEY: 'local-emu',
 		PUBLIC_API_BASE_URL: '',
@@ -297,6 +332,7 @@ try {
 	}
 	const { preview } = await import('vite');
 	app = await preview({ preview: { port, host, strictPort: true, open: false } });
+	record('launching');
 	browser = await engine.launch({
 		headless: !values.headed,
 		channel: engine === chromium ? channel : undefined,
@@ -306,8 +342,18 @@ try {
 				: []
 	});
 	console.log(channel, browser.version(), values.graphics);
-	await game(browser, baseURL);
+	browser.on('disconnected', () => {
+		if (!closing) record('browser-disconnected');
+	});
+	record('browser', { version: browser.version() });
+	const memory = values.report && engine === chromium ? await chromiumProbe(browser, record) : null;
+	await game(browser, baseURL, memory);
+} catch (error) {
+	// Keep paths, request bodies, credentials and page text out of the report.
+	record('failed', { timeout: error?.name === 'TimeoutError' });
+	throw error;
 } finally {
+	closing = true;
 	await browser?.close();
 	await app?.close();
 	server.closeAllConnections();
