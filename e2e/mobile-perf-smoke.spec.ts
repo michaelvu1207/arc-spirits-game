@@ -36,7 +36,13 @@ test.describe('mobile-perf smoke', () => {
 				attempts++;
 			}
 		});
+		const created = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/play/solo' && r.request().method() === 'POST');
 		await solo.tap();
+		const { projection } = await (await created).json();
+		expect(projection.activeSeats).toHaveLength(4);
+		for (const seat of projection.activeSeats.slice(1)) {
+			expect(projection.seats[seat]).toMatchObject({ isBot: true, isAi: true, displayName: 'Opus 5.6' });
+		}
 		await expect(page).toHaveURL(/\/play\/[a-z0-9]{6}\/?$/i, { timeout: 65_000 });
 		await expect(page.getByTestId('main-stage')).toBeVisible();
 

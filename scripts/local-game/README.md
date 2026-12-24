@@ -24,8 +24,8 @@ Stop with Ctrl+C.
   folder for a clean database.
 - **Admin pages**: `<state-dir>/secrets.json` (mode 600) holds an `ADMIN_SECRET_KEY` and
   `HOST_SECRET_KEY` made on the first start. The admin login asks for `ADMIN_SECRET_KEY`.
-- **Bots** are on (`VITE_ARC_LOCAL_BOTS=1`, see `src/lib/play/botAvailability.ts`) and play with
-  the bundled policy weights.
+- **Opponents** use a separate [Opus 5.6 worker](../ai-worker/README.md). If none is configured,
+  create a human lobby instead. There is no built-in fallback.
 - **Other devices** (Tailscale): `tailscale serve --bg --https=5317 http://127.0.0.1:5317`, then
   open `https://<machine>.<tailnet>.ts.net:5317/play`. The browser uses its own page origin for
   the Supabase paths (`PUBLIC_SUPABASE_SAME_ORIGIN=1`, `src/lib/supabaseOrigin.ts`), Vite allows

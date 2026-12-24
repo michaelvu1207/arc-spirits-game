@@ -90,7 +90,7 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(isMonsterFightRow(row)).toBe(true);
 		for (const place of ['Water Region', 'Fire Region', 'Arcane Abyss']) expect(monsterFightTradeAt(catalog.locations, place)).toBeNull();
 		// The picture is the bundled Arcane Abyss fight icon; there is no icon_pool row for it.
-		expect(powerIconUrl(MONSTER_FIGHT_ICON)).toBe('/icons/fight-monster.svg');
+		expect(powerIconUrl(MONSTER_FIGHT_ICON)).toBe('/icons/fight-monster.svg?v=2');
 	});
 
 	test('legal with 2 basic runes, a battle action and a fightable card; it pays the runes and uses the battle action', () => {

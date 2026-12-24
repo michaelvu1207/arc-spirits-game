@@ -4,9 +4,10 @@
  * (agents/decision.ts buildDecision → prompt.ts renderDecisionMessage, rulesBrief.ts for the
  * system text, answer format {"action": "<id>", "reason": "..."}): one prompt format for harness
  * seats and live AI seats. The answer is applied through runRoomCommand as the seat's bot
- * member — the same commit path tickBots uses — fenced to the exact revision it was asked at.
+ * member, fenced to the current revision after revalidating the decision.
  */
 import { createHash } from 'node:crypto';
+import { LIVE_AI_MODEL } from '../bots/liveModel.mjs';
 import { buildDecision, type BuiltDecision } from '../agents/decision';
 import { renderDecisionMessage } from '../agents/prompt';
 import { buildRulesBrief } from '../agents/rulesBrief';
@@ -23,7 +24,7 @@ import {
 } from './service';
 
 /** Seats that must act now (the harness rule: a pending Navigation Power prompt blocks the
- *  others — the same botSeatNeedsToAct predicate tickBots uses), restricted to `aiSeats`. */
+ *  others), restricted to the server-owned AI memberships. */
 export function aiSeatsThatMustAct(state: PublicGameState, aiSeats: SeatColor[]): SeatColor[] {
 	if (state.status !== 'active') return [];
 	return seatsToAct(state).filter((seat) => aiSeats.includes(seat));
@@ -82,9 +83,22 @@ export function aiCmdId(sessionId: string, revision: number, seat: SeatColor): s
  * changing this seat's choice; an answer is still valid while this key is unchanged, so a model
  * call is not thrown away because someone else moved first.
  */
-export function aiDecisionKey(actions: readonly { id: string; label: string }[]): string {
+export function aiDecisionKey(
+	state: PublicGameState,
+	seat: SeatColor,
+	actions: BuiltDecision['request']['actions']
+): string {
 	return createHash('sha256')
-		.update(JSON.stringify(actions.map(({ id, label }) => [id, label])))
+		.update(
+			JSON.stringify([
+				state.gameId,
+				state.round,
+				state.phase,
+				seat,
+				state.seats[seat]?.memberId,
+				actions.map(({ id, actionId, label }) => [id, actionId, label])
+			])
+		)
 		.digest('hex')
 		.slice(0, 24);
 }
@@ -98,9 +112,7 @@ export interface AiPendingItem {
 	system: string;
 	prompt: string;
 	actions: { id: string; label: string }[];
-	/** The model the host chose for this seat (a proxy model id, for example
-	 *  "claude-fable-5-2"); absent when the seat has no choice: the worker uses its default. */
-	model?: string;
+	model: typeof LIVE_AI_MODEL;
 	/** Milliseconds since the room's last committed change. */
 	waitingMs: number;
 }
@@ -112,7 +124,7 @@ export function aiPendingSkipKey(roomCode: string, seat: SeatColor, revision: nu
 
 /**
  * Every AI seat that must act NOW in an ACTIVE room, at most {@link MAX_AI_ROOMS_PER_POLL}
- * rooms per call (the newest active rooms with AI seats). Read-only.
+ * rooms per call, rotated under load.
  *
  * Pass `opts.skipKeys` (`ROOM:Seat:Revision` entries already in-flight on the worker) to avoid
  * loading the catalog or rebuilding multi-KB prompts for decisions Claude is already answering.
@@ -148,16 +160,18 @@ export async function listPendingAiDecisions(
 				roomCode: room.roomCode,
 				seat,
 				revision: room.revision,
-				decisionKey: aiDecisionKey(built.request.actions),
+				decisionKey: aiDecisionKey(room.state, seat, built.request.actions),
 				system,
 				prompt,
 				actions: built.request.actions.map(({ id, label }) => ({ id, label })),
-				...(room.aiModels.get(seat) ? { model: room.aiModels.get(seat) } : {}),
+				model: LIVE_AI_MODEL,
 				waitingMs
 			});
 		}
 	}
-	return items;
+	// Bound the serverless response even when every room is busy. The
+	// worker skips in-flight decisions on its next poll.
+	return items.sort((a, b) => b.waitingMs - a.waitingMs).slice(0, 16);
 }
 
 export type AiActResult =
@@ -191,9 +205,12 @@ export async function actForAiSeat(input: unknown): Promise<AiActResult> {
 	const actionId = typeof body.actionId === 'string' ? body.actionId.trim() : '';
 	if (!/^[A-Z0-9]{4,12}$/.test(roomCode))
 		return { status: 400, body: { message: 'roomCode is required.' } };
-	if (!SEAT_COLORS.includes(seat)) return { status: 400, body: { message: 'seat is not a seat color.' } };
+	if (!SEAT_COLORS.includes(seat))
+		return { status: 400, body: { message: 'seat is not a seat color.' } };
 	if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 0)
 		return { status: 400, body: { message: 'revision must be a whole number.' } };
+	if (body.model !== LIVE_AI_MODEL)
+		return { status: 400, body: { message: 'This seat requires Opus 5.6.' } };
 	if (!actionId) return { status: 400, body: { message: 'actionId is required.' } };
 
 	for (let attempt = 1; ; attempt++) {
@@ -214,8 +231,9 @@ export async function actForAiSeat(input: unknown): Promise<AiActResult> {
 		// The answer is for the room as it is now when the revision is the same, or when the room
 		// moved on but this seat is still being asked exactly the same thing (aiDecisionKey).
 		const decisionKey = typeof body.decisionKey === 'string' ? body.decisionKey : '';
-		const sameDecision = decisionKey !== '' && decisionKey === aiDecisionKey(built.request.actions);
-		if (revision !== room.revision && !sameDecision)
+		const sameDecision =
+			decisionKey !== '' && decisionKey === aiDecisionKey(room.state, seat, built.request.actions);
+		if (revision > room.revision || (decisionKey ? !sameDecision : revision !== room.revision))
 			return {
 				status: 409,
 				body: { message: `Stale revision (current ${room.revision}).`, revision: room.revision }
@@ -234,7 +252,9 @@ export async function actForAiSeat(input: unknown): Promise<AiActResult> {
 				trustedMemberId: memberId,
 				expectedRevision: applyAt,
 				command: chosen.command,
-				cmdId: aiCmdId(room.sessionId, applyAt, seat),
+				// Retransmitting an answer must not re-apply a repeatable action
+				// even if another player advanced the revision in the meantime.
+				cmdId: aiCmdId(room.sessionId, revision, seat),
 				requireRevision: applyAt,
 				// The seat's reason goes into its history entry, in this same commit.
 				reasoning: { reason: body.reason }

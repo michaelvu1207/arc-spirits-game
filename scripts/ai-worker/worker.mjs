@@ -1,54 +1,27 @@
 #!/usr/bin/env node
 /**
- * Arc Spirits AI worker: plays the "AI player" seats of the live site with Claude, through the
- * model proxy on this laptop (CLIProxyAPI, port 8317), which owns the Claude subscription logins.
- *
- *   ARC_AI_WORKER_KEY=... node scripts/ai-worker/worker.mjs
- *
- * Settings (all optional):
- *   ARC_AI_MODEL    anthropic/claude-opus-5-5 (default) or anthropic/claude-fable-5-2. A proxy
- *                   account group is named by its prefix: anthropic/<prefix>/claude-opus-5-5.
- *                   A seat whose host chose a model in the lobby (the item's `model`) is
- *                   answered by that model; ARC_AI_MODEL is for the seats without a choice.
- *   ARC_AI_EFFORT   reasoning effort (default medium).
- *   ARC_AI_GATEWAY_URL        default http://127.0.0.1:8317/v1.
- *   ARC_AI_PROXY_KEY_COMMAND  the command that prints the proxy key (default `~/.local/bin/ccc proxy key`;
- *                   JSON with a `key` field, or the bare key). The key is never stored here or logged.
- *   ARC_AI_PROXY=0  the old way: an OpenAI-compatible gateway with a token file
- *                   (ARC_AI_GATEWAY_TOKEN_FILE, ARC_AI_GATEWAY_URL; the claude-cli gateway on 4620).
- *
- * At the proxy every call of one room carries the same `X-Session-ID`, so the room's AI seats stay
- * on one real account and the long rules brief is read from that account's prompt cache. A call
- * the proxy answers with 429 / 502 / 503 is sent again after a short pause.
- *
- * Loop: GET <site>/api/ai/pending (every 2 s; every 10 s after a minute with nothing due), ask
- * the model for each new (room, seat, revision), POST <site>/api/ai/act. A bad answer is asked
- * again once (the harness's repair turn); then the revision is given up and the site's own
- * timeout lets the built-in bot play the seat. A seat with one legal action is answered without
- * a model call. Never logs keys, tokens or prompts. Plain Node ESM, no dependencies.
+ * Live Arc Spirits seats. One Opus 5.6 session per seat, and no substitute policy.
+ * A forced move has only one legal command, so the worker submits it directly.
+ * See README.md for the live host, credentials, retries and deployment.
  */
+import { LIVE_AI_MODEL } from '../../src/lib/play/bots/liveModel.mjs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const MAX_IN_FLIGHT = 4;
-export const FAST_POLL_MS = 3_000;
-export const IN_FLIGHT_POLL_MS = 5_000;
-export const SLOW_POLL_MS = 30_000;
-export const DEEP_IDLE_POLL_MS = 60_000;
-const IDLE_BEFORE_SLOW_MS = 60_000;
-const IDLE_BEFORE_DEEP_MS = 10 * 60_000;
-export const ERROR_BACKOFF_BASE_MS = 30_000;
+export const MAX_IN_FLIGHT = 8;
+export const FAST_POLL_MS = 1_500;
+export const IN_FLIGHT_POLL_MS = 2_500;
+export const SLOW_POLL_MS = 5_000;
+const IDLE_BEFORE_SLOW_MS = 45_000;
+export const ERROR_BACKOFF_BASE_MS = 3_000;
 export const ERROR_BACKOFF_402_BASE_MS = 60_000;
-export const ERROR_BACKOFF_MAX_MS = 300_000;
-const GATEWAY_TIMEOUT_MS = 240_000;
-/** The proxy: one call may take this long. The site hands a seat to its built-in bot after 90 s. */
-const PROXY_TIMEOUT_MS = 80_000;
-/** The proxy: a call answered 429 / 502 / 503 is sent again this many times, after this pause. */
-const PROXY_RETRIES = 2;
-const PROXY_RETRY_MS = 15_000;
+export const ERROR_BACKOFF_MAX_MS = 60_000;
+const GATEWAY_TIMEOUT_MS = 80_000;
+const DECISION_TTL_MS = 180_000;
 export const PROXY_URL = 'http://127.0.0.1:8317/v1';
 const SITE_TIMEOUT_MS = 30_000;
 /** Answer attempts per revision: the first answer plus one repair. */
@@ -56,7 +29,11 @@ const MAX_ATTEMPTS = 2;
 
 /** Run the key command and return what it prints. Its output is never logged. */
 function runKeyCommand(command) {
-	return execFileSync(command[0], command.slice(1), { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] });
+	return execFileSync(command[0], command.slice(1), {
+		encoding: 'utf8',
+		timeout: 20_000,
+		stdio: ['ignore', 'pipe', 'ignore']
+	});
 }
 
 /** The key in a key command's output: JSON `{ "key": … }`, or the bare text. */
@@ -74,15 +51,19 @@ function keyFromOutput(out) {
 export function loadConfig(env = process.env, readFile = readFileSync, runCommand = runKeyCommand) {
 	const key = env.ARC_AI_WORKER_KEY?.trim();
 	if (!key) throw new Error('ARC_AI_WORKER_KEY is required.');
-	const model = env.ARC_AI_MODEL?.trim() || 'anthropic/claude-opus-5-5';
+	const model = 'anthropic/' + LIVE_AI_MODEL;
 	const proxy = env.ARC_AI_PROXY?.trim() !== '0';
 	let token;
 	if (proxy) {
-		const command = (env.ARC_AI_PROXY_KEY_COMMAND?.trim() || `${join(homedir(), '.local/bin/ccc')} proxy key`).split(/\s+/);
+		const command = (
+			env.ARC_AI_PROXY_KEY_COMMAND?.trim() || `${join(homedir(), '.local/bin/ccc')} proxy key`
+		).split(/\s+/);
 		try {
 			token = keyFromOutput(runCommand(command));
 		} catch {
-			throw new Error(`The proxy key command failed (${command[0].split('/').pop()} …): is the model proxy set up on this machine?`);
+			throw new Error(
+				`The proxy key command failed (${command[0].split('/').pop()} …): is the model proxy set up on this machine?`
+			);
 		}
 		if (!token) throw new Error('The proxy key command printed no key.');
 	} else {
@@ -92,14 +73,21 @@ export function loadConfig(env = process.env, readFile = readFileSync, runComman
 		try {
 			token = String(readFile(tokenFile, 'utf8')).trim();
 		} catch {
-			throw new Error(`Cannot read the gateway token file ${tokenFile} (is the claude-cli gateway set up?).`);
+			throw new Error(
+				`Cannot read the gateway token file ${tokenFile} (is the claude-cli gateway set up?).`
+			);
 		}
 		if (!token) throw new Error(`The gateway token file ${tokenFile} is empty.`);
 	}
 	return {
-		site: (env.ARC_SITE_URL?.trim() || 'https://arcspirits.com').replace(/\/+$/, ''),
+		site: (env.ARC_SITE_URL?.trim() || 'https://arc-spirits-spectate.vercel.app').replace(
+			/\/+$/,
+			''
+		),
 		key,
-		gatewayUrl: (env.ARC_AI_GATEWAY_URL?.trim() || (proxy ? PROXY_URL : 'http://127.0.0.1:4620/v1')).replace(/\/+$/, ''),
+		gatewayUrl: (
+			env.ARC_AI_GATEWAY_URL?.trim() || (proxy ? PROXY_URL : 'http://127.0.0.1:4620/v1')
+		).replace(/\/+$/, ''),
 		token,
 		model,
 		effort: env.ARC_AI_EFFORT?.trim() || 'medium',
@@ -111,7 +99,11 @@ export function loadConfig(env = process.env, readFile = readFileSync, runComman
 export function firstJsonObject(text) {
 	const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text)?.[1];
 	for (const candidate of [fenced, text].filter(Boolean)) {
-		for (let start = candidate.indexOf('{'); start >= 0; start = candidate.indexOf('{', start + 1)) {
+		for (
+			let start = candidate.indexOf('{');
+			start >= 0;
+			start = candidate.indexOf('{', start + 1)
+		) {
 			let depth = 0;
 			let inString = false;
 			for (let i = start; i < candidate.length; i++) {
@@ -153,7 +145,9 @@ export function pickAction(text, actions) {
 	const json = firstJsonObject(String(text ?? ''));
 	if (json) {
 		const id = resolve(json.action ?? json.actionId ?? json.action_id ?? json.id ?? json.choice);
-		return id ? { id, reason: typeof json.reason === 'string' ? json.reason.slice(0, 600) : '' } : null;
+		return id
+			? { id, reason: typeof json.reason === 'string' ? json.reason.slice(0, 600) : '' }
+			: null;
 	}
 	const bare = resolve(String(text ?? ''));
 	return bare ? { id: bare, reason: '' } : null;
@@ -166,74 +160,50 @@ function repairMessage(error, actions) {
 	return `Your answer could not be used: ${error}. Answer again with ONE JSON object only, for example {"action": "${ids[0]}", "reason": "…"}. The action must be one of: ${range}.`;
 }
 
-/** The model id the proxy knows: without the provider ("anthropic/claude-opus-5-5" → "claude-opus-5-5"). */
-export const proxyModel = (model) => model.replace(/^anthropic\//, '');
-/**
- * The `X-Session-ID` of a room at the proxy: one id = one real account, so the room's seats share
- * its prompt cache. Seats with a model of their own get an id of their own (`…-fable`): a cache
- * belongs to one model, and an account without that model must not move the other seats.
- */
-export const proxySession = (roomCode, model = null) =>
-	`arc-ai-${String(roomCode ?? 'room').replace(/[^A-Za-z0-9_-]/g, '')}${model ? `-${modelName(model)}` : ''}`;
-/** The short name of a model id for logs and session ids: "anthropic/claude-fable-5-2" → "fable". */
-export const modelName = (model) =>
-	String(model).replace(/^.*\//, '').replace(/^claude-/, '').replace(/-[\d-]+$/, '').replace(/[^A-Za-z0-9]/g, '') || 'model';
-/**
- * The model of one decision: the model the host chose for the seat (the item's `model`, a bare
- * id such as "claude-fable-5-2"), else ARC_AI_MODEL. The provider and an account-group prefix
- * of ARC_AI_MODEL are kept. Null ⇒ the seat has no choice of its own.
- */
-export function seatModel(cfg, item) {
-	const chosen = typeof item?.model === 'string' && /^claude-[a-z0-9-]{3,40}$/.test(item.model) ? item.model : null;
-	return chosen ? cfg.model.replace(/[^/]+$/, chosen) : null;
+// The suffix is a seat, never a provider, key or user-supplied display name.
+function roomTag(code) {
+	return createHash('sha256').update(String(code)).digest('hex').slice(0, 12);
 }
+export const proxySession = (code, seat) => 'arc-ai-' + roomTag(code) + '-' + seat;
 
-/**
- * One chat-completions call, in the harness `gw` provider's request shape. `session` (the proxy
- * only): the room's session id. A proxy answer of 429 / 502 / 503 (limit reached, provider
- * overloaded, the last live account cooling down) is sent again after a pause.
- */
-export async function callGateway(cfg, messages, fetchImpl = fetch, session = null, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
-	const proxy = cfg.proxy === true;
-	const headers = { 'content-type': 'application/json', authorization: `Bearer ${cfg.token}` };
-	if (proxy && session) headers['X-Session-ID'] = session;
+export async function callGateway(cfg, messages, fetchImpl = fetch, session) {
+	const headers = { 'content-type': 'application/json', authorization: 'Bearer ' + cfg.token };
+	if (session) headers['X-Session-ID'] = session;
 	const payload = {
-		model: proxy ? proxyModel(cfg.model) : cfg.model,
+		model: cfg.proxy ? LIVE_AI_MODEL : 'anthropic/' + LIVE_AI_MODEL,
 		messages,
 		reasoning_effort: cfg.effort,
-		...(proxy && session ? { prompt_cache_key: session } : {})
+		...(cfg.proxy && session ? { prompt_cache_key: session } : {})
 	};
-	for (let attempt = 0; ; attempt++) {
-		const res = await fetchImpl(`${cfg.gatewayUrl}/chat/completions`, {
-			method: 'POST',
-			headers,
-			body: JSON.stringify(payload),
-			signal: AbortSignal.timeout(proxy ? PROXY_TIMEOUT_MS : GATEWAY_TIMEOUT_MS)
-		});
-		const body = await res.json().catch(() => ({}));
-		if (!res.ok || body?.error) {
-			if (proxy && [429, 502, 503].includes(res.status) && attempt < PROXY_RETRIES) {
-				await sleep(PROXY_RETRY_MS);
-				continue;
-			}
-			throw new Error(`gateway ${res.status}: ${String(body?.error?.message ?? 'error').slice(0, 160)}`);
-		}
-		const text = body?.choices?.[0]?.message?.content;
-		if (typeof text !== 'string') throw new Error('gateway answer has no message content');
-		return text;
+	const res = await fetchImpl(cfg.gatewayUrl + '/chat/completions', {
+		method: 'POST',
+		headers,
+		body: JSON.stringify(payload),
+		redirect: 'error',
+		signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS)
+	});
+	const body = await res.json().catch(() => ({}));
+	if (!res.ok || body?.error) {
+		// Don't log provider messages: they can contain prompts, account or credential data.
+		throw Object.assign(new Error('gateway ' + res.status), { status: res.status });
 	}
+	const reported = String(body.model ?? '').replace(/^anthropic\//, '');
+	if (reported !== LIVE_AI_MODEL) throw new Error('gateway did not confirm Opus 5.6');
+	const text = body?.choices?.[0]?.message?.content;
+	if (typeof text !== 'string') throw new Error('gateway answer has no message content');
+	return text;
 }
 
 export function createWorker(cfg, deps = {}) {
 	const fetchImpl = deps.fetch ?? fetch;
 	const log = deps.log ?? ((line) => console.log(line));
 	const now = deps.now ?? (() => Date.now());
-	const sleep = deps.sleep;
 	/** "room:seat" → "room:seat:revision" being answered now: one model call at a time per seat. */
 	const inFlight = new Map();
-	/** decision → time given up (a decision with no usable answer is not asked again; the
-	 *  site's timeout plays it; pruned after 3 minutes). */
+	// Only a successful or stale answer settles that exact revision. A transport
+	// failure or an unusable answer backs off and retries, even at the same revision.
 	const done = new Map();
+	const retry = new Map();
 	/** "room:seat" → time its last answer settled: items of a poll sent before that are stale. */
 	const settledAt = new Map();
 	let lastBusyAt = now();
@@ -244,7 +214,12 @@ export function createWorker(cfg, deps = {}) {
 	const site = (path, init = {}) =>
 		fetchImpl(`${cfg.site}${path}`, {
 			...init,
-			headers: { 'x-arc-ai-key': cfg.key, 'content-type': 'application/json', ...(init.headers ?? {}) },
+			headers: {
+				'x-arc-ai-key': cfg.key,
+				'content-type': 'application/json',
+				...(init.headers ?? {})
+			},
+			redirect: 'error',
 			signal: AbortSignal.timeout(SITE_TIMEOUT_MS)
 		});
 
@@ -257,6 +232,7 @@ export function createWorker(cfg, deps = {}) {
 				revision: item.revision,
 				decisionKey: item.decisionKey,
 				actionId: id,
+				model: LIVE_AI_MODEL,
 				reason
 			})
 		});
@@ -264,19 +240,13 @@ export function createWorker(cfg, deps = {}) {
 		return { status: res.status, body };
 	}
 
-	/** @returns {Promise<boolean>} false ⇒ gave up on this decision (do not ask it again). */
 	async function handle(item) {
 		const started = now();
-		const label = (id) => item.actions.find((a) => a.id === id)?.label ?? id;
-		const tag = `${item.roomCode} ${item.seat}`;
-		const chosen = seatModel(cfg, item);
-		const callCfg = chosen ? { ...cfg, model: chosen } : cfg;
-		const session = proxySession(item.roomCode, chosen);
-		const model = modelName(callCfg.model);
+		const tag = roomTag(item.roomCode) + ' ' + item.seat;
+		const session = proxySession(item.roomCode, item.seat);
 		if (item.actions.length === 1) {
 			const r = await act(item, item.actions[0].id, 'only legal action');
-			if (r.status === 200) log(`[ai] ${tag} → ${label(item.actions[0].id)} (forced)`);
-			else log(`[ai] ${tag}: act ${r.status} ${String(r.body?.message ?? '').slice(0, 120)}`);
+			log('[ai] ' + tag + ' forced ' + r.status);
 			return r.status === 200 || r.status === 409;
 		}
 		const messages = [
@@ -284,35 +254,38 @@ export function createWorker(cfg, deps = {}) {
 			{ role: 'user', content: item.prompt }
 		];
 		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-			let text;
-			try {
-				text = await callGateway(callCfg, messages, fetchImpl, session, sleep);
-			} catch (err) {
-				log(`[ai] ${tag}: ${err instanceof Error ? err.message : String(err)}`);
-				return false; // gateway down/busy: the site's timeout covers this decision
-			}
+			const text = await callGateway(cfg, messages, fetchImpl, session);
 			const pick = pickAction(text, item.actions);
 			if (!pick) {
 				messages.push({ role: 'assistant', content: text });
-				messages.push({ role: 'user', content: repairMessage('the answer is not a JSON object with an offered "action" id', item.actions) });
+				messages.push({
+					role: 'user',
+					content: repairMessage(
+						'the answer is not a JSON object with an offered "action" id',
+						item.actions
+					)
+				});
 				continue;
 			}
 			const r = await act(item, pick.id, pick.reason);
 			const secs = ((now() - started) / 1000).toFixed(1);
 			if (r.status === 200) {
-				log(`[ai] ${tag} → ${label(pick.id)} (${model}, ${secs}s)`);
+				log(`[ai] ${tag} ${LIVE_AI_MODEL} committed r${r.body.revision} (${secs}s)`);
 				return true;
 			}
 			if (r.status === 409) {
-				log(`[ai] ${tag}: the decision changed before the answer (${model}, ${secs}s)`);
+				log(`[ai] ${tag}: the decision changed before the answer (${LIVE_AI_MODEL}, ${secs}s)`);
 				return true;
 			}
-			log(`[ai] ${tag}: act ${r.status} ${String(r.body?.message ?? '').slice(0, 120)}`);
+			log(`[ai] ${tag}: act ${r.status}`);
 			if (r.status !== 400) return false;
 			messages.push({ role: 'assistant', content: text });
-			messages.push({ role: 'user', content: repairMessage(String(r.body?.message ?? 'the action was rejected'), item.actions) });
+			messages.push({
+				role: 'user',
+				content: repairMessage(String(r.body?.message ?? 'the action was rejected'), item.actions)
+			});
 		}
-		log(`[ai] ${tag}: no usable answer; giving up on this decision`);
+		log(`[ai] ${tag}: no usable answer; retrying after backoff`);
 		return false;
 	}
 
@@ -320,6 +293,10 @@ export function createWorker(cfg, deps = {}) {
 	async function poll() {
 		const asked = now();
 		const skipValues = [...inFlight.values()];
+		for (const [decision, block] of retry) {
+			if (asked - block.until > DECISION_TTL_MS) retry.delete(decision);
+			else if (block.until > asked && skipValues.length < 100) skipValues.push(block.skip);
+		}
 		const extraHeaders = skipValues.length > 0 ? { 'x-arc-ai-skip': skipValues.join(',') } : {};
 		let res;
 		try {
@@ -338,7 +315,8 @@ export function createWorker(cfg, deps = {}) {
 		lastErrorStatus = 0;
 		const { items = [] } = await res.json();
 		if (items.length > 0) lastBusyAt = now();
-		for (const [key, at] of done) if (now() - at > 180_000) done.delete(key);
+		for (const [key, at] of done) if (asked - at > DECISION_TTL_MS) done.delete(key);
+		for (const [key, at] of settledAt) if (asked - at > DECISION_TTL_MS) settledAt.delete(key);
 		const started = [];
 		for (const item of items) {
 			const key = `${item.roomCode}:${item.seat}`;
@@ -346,18 +324,37 @@ export function createWorker(cfg, deps = {}) {
 			// A poll sent before this seat's last answer settled may still list the old decision.
 			// Same revision as an answer already given ⇒ the very same state: never ask it twice.
 			const exact = `${decision}@${item.revision}`;
-			if (inFlight.has(key) || done.has(decision) || done.has(exact) || (settledAt.get(key) ?? -1) >= asked) continue;
+			if (
+				inFlight.has(key) ||
+				done.has(exact) ||
+				(retry.get(decision)?.until ?? -1) > asked ||
+				(settledAt.get(key) ?? -1) >= asked
+			)
+				continue;
 			if (inFlight.size >= MAX_IN_FLIGHT) break;
-			inFlight.set(key, `${item.roomCode}:${item.seat}:${item.revision}`);
+			const skip = `${key}:${item.revision}`;
+			inFlight.set(key, skip);
+			let minRetryMs = 0;
 			lastBusyAt = now();
 			started.push(
 				handle(item)
 					.catch((err) => {
-						log(`[ai] ${item.roomCode} ${item.seat}: ${err instanceof Error ? err.message : String(err)}`);
+						const status = Number(err?.status) || 0;
+						if ([429, 502, 503].includes(status)) minRetryMs = 60_000;
+						log(
+							`[ai] ${roomTag(item.roomCode)} ${item.seat} retry (${status || err?.name || 'error'})`
+						);
 						return false;
 					})
 					.then((answered) => {
-						done.set(answered ? exact : decision, now());
+						if (answered) {
+							done.set(exact, now());
+							retry.delete(decision);
+						} else {
+							const failures = Math.min(5, (retry.get(decision)?.failures ?? 0) + 1);
+							const delay = Math.max(minRetryMs, Math.min(30_000, 2000 * 2 ** (failures - 1)));
+							retry.set(decision, { skip, failures, until: now() + delay });
+						}
 						inFlight.delete(key);
 						settledAt.set(key, now());
 						lastBusyAt = now();
@@ -376,8 +373,7 @@ export function createWorker(cfg, deps = {}) {
 		if (inFlight.size > 0) return IN_FLIGHT_POLL_MS;
 		const idleFor = now() - lastBusyAt;
 		if (idleFor < IDLE_BEFORE_SLOW_MS) return FAST_POLL_MS;
-		if (idleFor < IDLE_BEFORE_DEEP_MS) return SLOW_POLL_MS;
-		return DEEP_IDLE_POLL_MS;
+		return SLOW_POLL_MS;
 	}
 
 	return { poll, nextDelay, inFlight };
@@ -391,7 +387,9 @@ async function main() {
 		console.error(`[ai] ${err instanceof Error ? err.message : String(err)}`);
 		process.exit(1);
 	}
-	console.log(`[ai] worker for ${cfg.site}, model ${cfg.model} (${cfg.effort}), ${cfg.proxy ? 'model proxy' : 'gateway'} ${cfg.gatewayUrl}`);
+	console.log(
+		`[ai] worker for ${cfg.site}, model ${cfg.model} (${cfg.effort}), ${cfg.proxy ? 'model proxy' : 'gateway'} ${cfg.gatewayUrl}`
+	);
 	let wakeSleep = null;
 	const worker = createWorker(cfg, {
 		onSettled: () => {
@@ -418,7 +416,9 @@ async function main() {
 			await worker.poll();
 			lastError = '';
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = /^pending [0-9]+$/.test(err?.message)
+				? err.message
+				: 'network or protocol error';
 			if (message !== lastError) console.error(`[ai] poll failed: ${message}`);
 			lastError = message;
 		}

@@ -1,18 +1,40 @@
-# AI worker (laptop)
+# Arc Spirits live opponents
 
-Plays the "AI player" seats of arcspirits.com with Claude. A host adds one in a room lobby
-with "+ Add AI" (shown only when the site has `ARC_AI_WORKER_KEY`). The worker polls
-`/api/ai/pending`, asks the model through this laptop's claude-cli gateway
-(`~/arcspirits-harness/gateway/claude-cli`, so the calls use the laptop's Claude subscription),
-and posts the answer to `/api/ai/act`. If the worker is off or slow, the site lets the built-in
-bot play the seat after `ARC_AI_SEAT_TIMEOUT_MS` (default 90 s), so a game never hangs.
+The main web game at https://arc-spirits-spectate.vercel.app/game uses one
+Claude Opus 5.6 seat per opponent. Solo seats three; heads-up seats one.
+Custom Lobby can add or remove them. The model and the stored profile
+(`ai:opus`) are pinned by `src/lib/play/bots/liveModel.mjs`. Existing active
+bot memberships, including older profiles, are also serviced by this worker.
+The service never selects an AI seat by its display name.
 
-Run (gateway running on port 4620):
+Run one instance per environment on Node 22 or newer:
 
-    ARC_AI_WORKER_KEY=<same value as on the site> node scripts/ai-worker/worker.mjs
+    node scripts/ai-worker/worker.mjs
 
-Optional env: `ARC_SITE_URL` (https://arcspirits.com), `ARC_AI_GATEWAY_URL`
-(http://127.0.0.1:4620/v1), `ARC_AI_GATEWAY_TOKEN_FILE`
-(~/.local/share/arcspirits-claude-cli/laptop/token), `ARC_AI_MODEL` (anthropic/claude-opus-5-5),
-`ARC_AI_EFFORT` (medium). It refuses Fable models, runs at most 4 calls at once, and logs one
-line per decision, never keys, tokens or prompts. Stop with Ctrl+C.
+The server and worker need the same `ARC_AI_WORKER_KEY`, supplied by their
+secret stores. The production launch service on the laptop already handles
+this. Keep keys out of the browser and never put the production key in a local
+test stack. To run a separate development worker, use its own key and set
+`ARC_SITE_URL` to the local server origin. The public landing page is not the game.
+
+The default worker uses the local model proxy on port 8317 and obtains its
+credential from `ccc proxy key`. `ARC_AI_GATEWAY_URL` and
+`ARC_AI_PROXY_KEY_COMMAND` change this connection. `ARC_AI_EFFORT` defaults
+to medium. A compatible direct gateway can use `ARC_AI_PROXY=0` with
+`ARC_AI_GATEWAY_TOKEN_FILE`. It must report the exact requested model.
+The worker rejects missing or mismatched model identities, including Opus 5.5.
+An old browser preference or model environment override cannot downgrade a seat.
+
+Authenticated polling of `/api/ai/pending` returns the current legal decisions.
+There is one stable model session per room and seat. A single legal action
+requires no inference. For actual choices the answer must be an offered action;
+bad output gets one repair attempt. On failure, retry with backoff. The server
+revalidates each decision and commits it through `/api/ai/act` with a revision
+fence. The host cannot drive opponents by polling. No neural or random policy
+takes over if a worker is offline; the game's ordinary phase deadlines still
+apply. Without the worker key, new AI games return an availability error and
+human lobbies remain available.
+
+When troubleshooting, check the worker process, pending endpoint status, proxy
+availability and the model-confirmed commit lines. Logs identify a room by a
+short digest and a seat by color; do not log keys, prompts or raw responses.

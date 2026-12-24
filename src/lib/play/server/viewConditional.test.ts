@@ -57,7 +57,7 @@ import {
 	createRoomChatMessage,
 	listOpenRooms,
 	listRoomChatMessages,
-	loadBotTickContext,
+	loadAiRoom,
 	loadRoomViewConditional
 } from './service';
 import { aiPendingSkipKey, listPendingAiDecisions } from './aiSeats';
@@ -189,17 +189,17 @@ describe('conditional /view, throttled presence, and lightweight queries', () =>
 		expect(sessionSelects[0].cols?.split(',').map((s) => s.trim())).not.toContain('public_state');
 	});
 
-	test('loadBotTickContext loads session and members only ONCE', async () => {
+	test('worker loads session and members only ONCE', async () => {
 		const { roomCode, memberId } = await createRoom('Host', 'user-1', 'casual', { visibility: 'public' });
 		stampFreshMembers();
 		state.selectCalls = [];
-		const ctx = await loadBotTickContext(roomCode);
-		await ctx.buildHostView(memberId);
+		const ctx = await loadAiRoom(roomCode);
+		expect(ctx?.aiSeats.size).toBe(0);
 		expect(state.selectCalls.filter((c) => c.table === 'play_game_sessions')).toHaveLength(1);
 		expect(state.selectCalls.filter((c) => c.table === 'play_session_members')).toHaveLength(1);
 	});
 
-	test('listPendingAiDecisions skips decisions listed in skipKeys without loading catalog', async () => {
+	test.each(['ai', 'ai:opus', 'neural', 'expert', null])('pending recognizes current and existing seats (%s) and skips in-flight decisions', async (profile) => {
 		const { roomCode, memberId } = await createRoom('Host', 'user-1', 'casual', { visibility: 'public' });
 		stampFreshMembers();
 		const catalog = loadFrozenCatalog();
@@ -231,11 +231,13 @@ describe('conditional /view, throttled presence, and lightweight queries', () =>
 			last_seen_at: new Date().toISOString(),
 			user_id: null,
 			is_bot: true,
-			bot_profile: 'ai'
+			bot_profile: profile
 		});
 
 		const pending = await listPendingAiDecisions();
 		expect(pending).toHaveLength(1);
+		expect(pending[0].model).toBe('claude-opus-5-6');
+		expect(pending[0].seat).toBe(seats[1]);
 		const skipKey = aiPendingSkipKey(roomCode, pending[0].seat, pending[0].revision);
 
 		const skipped = await listPendingAiDecisions(Date.now(), { skipKeys: new Set([skipKey]) });

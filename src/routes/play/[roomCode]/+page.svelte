@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { BOTS_ENABLED } from '$lib/play/botAvailability';
-	import { isBotSeat, startHostBotTicks, type BotTickReply } from '$lib/play/hostBotTicks';
+	import { isBotSeat } from '$lib/play/isBotSeat';
 	import { BOT_NAME_PREFIX } from '$lib/play/roomLifecycle';
 	import { browser } from '$app/environment';
 	import { goto, invalidate, replaceState } from '$app/navigation';
@@ -27,7 +26,6 @@
 	} from '$lib/stores/assetStore.svelte';
 	import { stopMenu, playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import {
-		applyTickRoomView,
 		claimSeat,
 		seatTakeback,
 		getPlayState,
@@ -46,7 +44,7 @@
 	import { beginSeatIntent } from '$lib/play/seatIntent';
 	import type { RoomView } from '$lib/play/server/service';
 	import type { SeatColor } from '$lib/play/types';
-	import { AI_MODELS, DEFAULT_AI_MODEL_KEY, aiModelKey } from '$lib/play/bots/contract';
+	import { LIVE_AI_LABEL } from '$lib/play/bots/liveModel.mjs';
 	import { SEAT_COLORS, NAVIGATION_TIMER_OPTIONS } from '$lib/play/types';
 
 	interface Props {
@@ -133,59 +131,8 @@
 	const botLabel = (name: string) =>
 		name.startsWith(BOT_NAME_PREFIX) ? name.slice(BOT_NAME_PREFIX.length).trim() : name;
 
-	// AI players (Claude, played from the owner's laptop worker): offered only when the server
-	// has the worker key (`aiPlayers` in /api/play/config). A room with an AI seat needs the
-	// host's bot tick even while the built-in bots are paused — the tick is what lets the
-	// built-in bot stand in for an AI seat whose worker is off or slow.
+	// The server worker owns all AI decisions, even if the host's tab closes.
 	let aiPlayers = $state(false);
-	const hasAiSeats = $derived(room ? SEAT_COLORS.some((s) => room.seats[s]?.isAi === true) : false);
-	const hasBuiltInBots = $derived(
-		BOTS_ENABLED && room
-			? SEAT_COLORS.some((s) => isBotSeat(room.seats[s]) && room.seats[s]?.isAi !== true)
-			: false
-	);
-	// SvelteKit can reuse this page when the room changes. An old host's late
-	// tick must neither update nor block the new room, even with the same URL.
-	// Derive primitive IDs: a fresh member object on every poll isn't a new host.
-	const botHostId = $derived(isHost ? member?.id : null);
-	const botRoomCode = $derived(
-		room?.status === 'active' &&
-			room.roomCode === routeCode &&
-			routeCode === targetedCode &&
-			(hasBuiltInBots || hasAiSeats)
-			? routeCode
-			: null
-	);
-	$effect(() => {
-		const code = botRoomCode;
-		const hostId = botHostId;
-		if (!code || !hostId) return;
-		// The scheduler samples the initial revision synchronously. Don't restart
-		// it (and abort a potentially productive search) on every bot move.
-		return untrack(() =>
-			startHostBotTicks(
-				code,
-				hostId,
-				() => {
-					if (!room || code !== botRoomCode || hostId !== botHostId) return null;
-					return {
-						revision: room.revision,
-						deadline:
-							room.phaseDeadline ?? (room.phase === 'navigation' ? room.navigationDeadline : null),
-						builtIn: hasBuiltInBots,
-						ai: hasAiSeats
-					};
-				},
-				(signal) =>
-					postPlayJson<BotTickReply>(
-						`/api/play/sessions/${encodeURIComponent(code)}/bots/tick`,
-						{},
-						{ signal }
-					),
-				applyTickRoomView
-			)
-		);
-	});
 
 	// ── Party derivations ────────────────────────────────────────────────────
 	/** In the room (joined), as opposed to a visitor who only opened the link. */
@@ -647,31 +594,7 @@
 		}
 		return runSeatIntent(target, 'claim');
 	}
-	// Live bots use the shared arc-bot-v1 contract. The only public policy key is the
-	// trained ML policy (badged "ML Bot" on the seat frame); old heuristic difficulty
-	// names normalize to this server-side.
-	const addBotAction = () => runAction('add-bot', () => postBots('add', { difficulty: 'neural' }));
-	// The Claude model of the next AI seat (Opus or Fable); the choice is remembered on this device.
-	const AI_MODEL_KEY = 'arc-ai-model';
-	let aiModel = $state<string>(DEFAULT_AI_MODEL_KEY);
-	onMount(() => {
-		try {
-			aiModel = aiModelKey(localStorage.getItem(AI_MODEL_KEY)) ?? DEFAULT_AI_MODEL_KEY;
-		} catch {
-			/* storage blocked */
-		}
-	});
-	function setAiModel(value: string) {
-		aiModel = aiModelKey(value) ?? DEFAULT_AI_MODEL_KEY;
-		try {
-			localStorage.setItem(AI_MODEL_KEY, aiModel);
-		} catch {
-			/* storage blocked */
-		}
-	}
-	const aiModelLabel = $derived(AI_MODELS.find((m) => m.key === aiModel)?.label ?? 'Opus');
-	const addAiAction = () =>
-		runAction('add-ai', () => postBots('add', { difficulty: 'ai', model: aiModel }));
+	const addAiAction = () => runAction('add-ai', () => postBots('add', { difficulty: 'ai' }));
 	// Navigation timer (host-only, lobby-only). The <select> works in strings, so "none"
 	// is the sentinel for the no-limit (null) preset.
 	const navTimerDuration = $derived(room?.navigationDurationMs ?? null);
@@ -1023,7 +946,7 @@
 											type="button"
 											class="game-close seat-x"
 											data-testid={bot ? 'remove-bot-' + seat : undefined}
-											title={mine ? 'Leave your seat' : 'Remove bot'}
+											title={mine ? 'Leave your seat' : 'Remove AI player'}
 											aria-label={mine ? 'Leave your seat' : 'Remove ' + player}
 											onclick={() => (mine ? releaseMySeat() : removeBotAction(seat))}
 											disabled={pendingAction !== null}><GameIcon name="close" size={17} /></button
@@ -1073,40 +996,15 @@
 									{/each}
 								</select>
 							</label>
-							{#if BOTS_ENABLED}
-								<button
-									class="game-btn ghost"
-									data-testid="add-bot"
-									onclick={addBotAction}
-									disabled={pendingAction !== null || openSeats.length === 0}
-								>
-									{pendingAction === 'add-bot' ? 'Summoning…' : '+ Add bot'}
-								</button>
-							{/if}
 							{#if aiPlayers}
-								<label class="setting" data-testid="ai-model-field">
-									<span class="setting-label">AI model</span>
-									<select
-										class="ctl"
-										data-testid="ai-model"
-										value={aiModel}
-										onchange={(e) => setAiModel((e.currentTarget as HTMLSelectElement).value)}
-										disabled={pendingAction !== null}
-										aria-label="Claude model of the next AI player"
-									>
-										{#each AI_MODELS as m (m.key)}
-											<option value={m.key}>{m.label}</option>
-										{/each}
-									</select>
-								</label>
 								<button
 									class="game-btn ghost"
 									data-testid="add-ai"
 									onclick={addAiAction}
 									disabled={pendingAction !== null || openSeats.length === 0}
-									title="Add an AI player (Claude {aiModelLabel})"
+									title="Add a Claude {LIVE_AI_LABEL} opponent"
 								>
-									{pendingAction === 'add-ai' ? 'Summoning…' : '+ Add AI'}
+									{pendingAction === 'add-ai' ? 'Summoning…' : '+ Add ' + LIVE_AI_LABEL}
 								</button>
 							{/if}
 						{:else}
@@ -1238,9 +1136,9 @@
 
 			<GuardianPicker
 				open={pickerSeat !== null}
-				title={pickerIsBot ? `Set ${pickerSeat} bot's Guardian` : 'Choose your Guardian'}
+				title={pickerIsBot ? `Set ${pickerSeat} AI's Guardian` : 'Choose your Guardian'}
 				subtitle={pickerIsBot
-					? 'As host, you pick the bot’s champion.'
+					? 'As host, you pick the AI’s champion.'
 					: 'Bind a champion to your seat.'}
 				guardians={room.guardianPool ?? []}
 				takenBy={takenByOthers(pickerSeat)}

@@ -66,7 +66,7 @@ function gameState(): PublicGameState {
 
 let state: PublicGameState;
 let seats: SeatColor[];
-let models: Map<SeatColor, string>;
+
 
 function room() {
 	return {
@@ -74,14 +74,12 @@ function room() {
 		roomCode: ROOM,
 		revision: state.revision,
 		state,
-		aiSeats: new Map(seats.map((seat) => [seat, agentMemberId(seat)])),
-		aiModels: models
+		aiSeats: new Map(seats.map((seat) => [seat, agentMemberId(seat)]))
 	};
 }
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	models = new Map();
 	state = gameState();
 	seats = state.activeSeats;
 	mocks.listActiveAiRooms.mockImplementation(async () => [room()]);
@@ -120,11 +118,23 @@ describe('GET /api/ai/pending items', () => {
 		expect(item.actions[0]).toEqual({ id: 'a1', label: expect.any(String) });
 	});
 
-	test('an item names the model the host chose for the seat, and nothing without a choice', async () => {
-		const blue = seats[1];
-		expect((await listPendingAiDecisions(NOW))[0]).not.toHaveProperty('model');
-		models.set(blue, 'claude-fable-5-2');
-		expect((await listPendingAiDecisions(NOW))[0].model).toBe('claude-fable-5-2');
+	test('pins every decision to Opus 5.6 and refuses a worker using another model', async () => {
+		const [item] = await listPendingAiDecisions(NOW);
+		expect(item.model).toBe('claude-opus-5-6');
+		for (const model of ['claude-opus-5-5','neural',undefined]) {
+			const bad = await actForAiSeat({...item,model,actionId:item.actions[0].id});
+			expect(bad.status).toBe(400);
+		}
+		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
+	});
+
+	test('rejects previous-round and future answers, even if the menu is identical',async()=>{
+		const [item]=await listPendingAiDecisions();
+		const input={...item,actionId:item.actions[0].id};
+		expect((await actForAiSeat({...input,revision:item.revision+1})).status).toBe(409);
+		state.round++;
+		expect((await actForAiSeat(input)).status).toBe(409);
+		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
 	});
 
 	test('no AI rooms → no items and no catalog work', async () => {
@@ -142,6 +152,7 @@ describe('POST /api/ai/act', () => {
 		const expected = buildAiDecision(state, blue, catalog, ROOM).built.request.actions[1];
 
 		const result = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: blue,
 			revision: before,
@@ -162,6 +173,7 @@ describe('POST /api/ai/act', () => {
 
 	test('a stale revision is a 409 carrying the current revision', async () => {
 		const result = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: seats[1],
 			revision: state.revision - 1,
@@ -179,6 +191,7 @@ describe('POST /api/ai/act', () => {
 		expect(item.decisionKey).toMatch(/^[0-9a-f]{24}$/);
 		mocks.runRoomCommand.mockResolvedValue({ projection: { revision: state.revision + 1 } });
 		const ok = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: seats[1],
 			revision: state.revision - 3,
@@ -192,6 +205,7 @@ describe('POST /api/ai/act', () => {
 		);
 		mocks.runRoomCommand.mockClear();
 		const changed = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: seats[1],
 			revision: state.revision - 3,
@@ -208,6 +222,7 @@ describe('POST /api/ai/act', () => {
 			.mockRejectedValueOnce(new mocks.StaleRevisionError(state.revision + 1))
 			.mockResolvedValue({ projection: { revision: state.revision + 2 } });
 		const result = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: seats[1],
 			revision: state.revision,
@@ -221,6 +236,7 @@ describe('POST /api/ai/act', () => {
 	test('a revision that moves during the commit is a 409 too', async () => {
 		mocks.runRoomCommand.mockRejectedValue(new mocks.StaleRevisionError(state.revision + 1));
 		const result = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: seats[1],
 			revision: state.revision,
@@ -234,6 +250,7 @@ describe('POST /api/ai/act', () => {
 
 	test('an unknown action id is a 400, never a guess', async () => {
 		const result = await actForAiSeat({
+			model:'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: seats[1],
 			revision: state.revision,
@@ -246,13 +263,14 @@ describe('POST /api/ai/act', () => {
 	test('a seat that need not act, or a non-AI seat, is refused', async () => {
 		const red = seats[0];
 		expect(
-			(await actForAiSeat({ roomCode: ROOM, seat: red, revision: state.revision, actionId: 'a1' }))
+			(await actForAiSeat({ model:'claude-opus-5-6', roomCode: ROOM, seat: red, revision: state.revision, actionId: 'a1' }))
 				.status
 		).toBe(409);
 		mocks.loadAiRoom.mockImplementation(async () => ({ ...room(), aiSeats: new Map() }));
 		expect(
 			(
 				await actForAiSeat({
+			model:'claude-opus-5-6',
 					roomCode: ROOM,
 					seat: seats[1],
 					revision: state.revision,

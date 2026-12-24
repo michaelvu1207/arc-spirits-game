@@ -79,8 +79,8 @@ describe('Rest is the Forest Region action', () => {
 	test('the Train action and the onTrain event are gone; the old Train icon reads as Rest', () => {
 		expect(meaningFor(REST_ICON)).toMatchObject({ kind: 'action', action: 'rest', label: 'Rest' });
 		expect(meaningFor(TRAIN_ICON)).toMatchObject({ kind: 'action', action: 'rest', label: 'Rest' });
-		expect(powerIconUrl(REST_ICON)).toBe('/icons/rest.svg');
-		expect(powerIconUrl(TRAIN_ICON)).toBe('/icons/rest.svg');
+		expect(powerIconUrl(REST_ICON)).toBe('/icons/rest.svg?v=2');
+		expect(powerIconUrl(TRAIN_ICON)).toBe('/icons/rest.svg?v=2');
 		expect(EVENT_TIMELINE as readonly string[]).not.toContain('onTrain');
 		// Old reward rows that still carry the Train icon resolve to Rest.
 		const legacy = buildLocationInteractions([{ type: 'gain', gain_icon_ids: [TRAIN_ICON] }]);

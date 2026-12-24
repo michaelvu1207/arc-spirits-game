@@ -627,7 +627,7 @@ export class RoomHost {
 			//    mid-obligation extends instead of being force-advanced; bots are excluded
 			//    so bot games never stall; the extension budget bounds a vanished human.
 			if (deadlinePassed(work)) {
-				const botSeats = seatedBotSeats(work, this.botMembers);
+				const botSeats = this.persistDisabled ? seatedBotSeats(work, this.botMembers) : [];
 				const outcome = resolvePassedDeadline(work, this.catalog, Date.now(), botSeats);
 				if (outcome === 'advanced') stampPhaseDeadline(work);
 				recordStepHistory(work, prev, { catalog: this.catalog });
@@ -641,9 +641,9 @@ export class RoomHost {
 				}
 			}
 
-			// 2. Bot moves, planned/applied against the working copy (no per-command DB
-			//    write — the whole tick commits once).
-			if (work.status === 'active' && hasBotSeats(work, this.botMembers)) {
+			// 2. Only the isolated, in-memory benchmark owns its bots. In a live
+			//    room the worker applies Opus moves through the shared durable log.
+			if (this.persistDisabled && work.status === 'active' && hasBotSeats(work, this.botMembers)) {
 				const neuralPolicy = await this.getNeural();
 				await stepBotSeats({
 					getState: () => work,
@@ -676,9 +676,10 @@ export class RoomHost {
 				});
 			}
 
-			// 3. Bot-blocked fast-forward: a NON-navigation phase whose holdouts are all
+			// 3. Benchmark-only bot-blocked fast-forward: a NON-navigation phase whose holdouts are all
 			//    bots that made no progress this tick is pure dead time — advance now.
 			if (
+				this.persistDisabled &&
 				work.status === 'active' &&
 				events.length === 0 &&
 				work.phase !== 'navigation' &&

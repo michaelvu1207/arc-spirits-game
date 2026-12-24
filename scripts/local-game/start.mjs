@@ -180,8 +180,6 @@ try {
 		ARC_PLAY_CATALOG_TTL_MS: '1000',
 		// Own SvelteKit and Vite folders: other dev servers in this checkout rewrite .svelte-kit.
 		ARC_SVELTEKIT_OUT_DIR: `.svelte-kit-local-${appPort}`,
-		// Bots on (src/lib/play/botAvailability.ts), with the bundled policy weights.
-		VITE_ARC_LOCAL_BOTS: '1',
 		// The game explorer under /explorer, and the data editor may frame it (src/lib/explorer.ts).
 		PUBLIC_ARC_LOCAL_EXPLORER: '1',
 		...localSecrets()

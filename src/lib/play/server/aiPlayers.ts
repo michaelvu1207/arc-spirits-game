@@ -1,28 +1,5 @@
-/**
- * "AI player" seats: bot members with bot_profile 'ai' whose decisions are made by Claude,
- * called by a worker on the owner's laptop (scripts/ai-worker) through /api/ai/pending and
- * /api/ai/act. The server never calls a model. When the worker is off or slow, tickBots plays
- * the seat with the bundled policy after ARC_AI_SEAT_TIMEOUT_MS, so a game never hangs.
- *
- * This module is the switch and the worker key check only (framework-free: process.env, no
- * $env/SvelteKit) so the room service, the bot driver and the routes share it. The decisions
- * themselves are built in aiSeats.ts.
- */
+/** Worker authentication for /api/ai/*; no in-process opponent or timeout substitute. */
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { AI_MODELS, aiModelKey } from '../bots/contract';
-
-/** Display name of an AI seat (the seat is labelled "AI" in the UI as well). */
-export const AI_DISPLAY_NAME = 'Claude';
-
-/** The seat's name with its chosen model: "Claude Opus", "Claude Fable"; "Claude" without one. */
-export function aiDisplayName(profile: unknown): string {
-	const key = aiModelKey(profile);
-	const label = AI_MODELS.find((m) => m.key === key)?.label;
-	return label ? `${AI_DISPLAY_NAME} ${label}` : AI_DISPLAY_NAME;
-}
-
-/** Default wait before the bundled policy plays an AI seat (ms since the room's last commit). */
-export const DEFAULT_AI_SEAT_TIMEOUT_MS = 90_000;
 
 /** Most rooms with AI seats looked at by one /api/ai/pending call. */
 export const MAX_AI_ROOMS_PER_POLL = 20;
@@ -41,11 +18,6 @@ export function aiWorkerKey(env: Env = currentEnv()): string | null {
 /** AI seats can be added (and the worker endpoints exist) only when the worker key is set. */
 export function aiPlayersEnabled(env: Env = currentEnv()): boolean {
 	return aiWorkerKey(env) !== null;
-}
-
-export function aiSeatTimeoutMs(env: Env = currentEnv()): number {
-	const raw = Number(env.ARC_AI_SEAT_TIMEOUT_MS);
-	return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_AI_SEAT_TIMEOUT_MS;
 }
 
 /**

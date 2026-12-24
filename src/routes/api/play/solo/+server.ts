@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { clearLegacyRoomCredentialCookies, setLastRoomCookie } from '$lib/play/server/cookies';
-import { BOTS_ENABLED } from '$lib/play/botAvailability';
+import { aiPlayersEnabled } from '$lib/play/server/aiPlayers';
 import { fillBotSeats } from '$lib/play/server/botSim';
 import { createRoom, loadRoomView, runRoomCommand } from '$lib/play/server/service';
 import { SEAT_COLORS } from '$lib/play/types';
@@ -25,10 +25,10 @@ export const POST: RequestHandler = async (event) => {
 		throw error(401, 'Sign in (a guest identity is created automatically) to start solo play.');
 	}
 
-	// Bot modes are retained for re-enabling; while paused, every solo request starts one human.
-	// Table size: 'solo' fills to a 4-seat table (1 human + 3 bots); 'heads-up' is a
-	// 2-seat duel (1 human + 1 bot), where a single champion bot plays undiluted by
-	// mirror competition. Allow-listed — never trust a raw seat count from the client.
+	// Never start an empty match or silently downgrade if the worker is not configured.
+	if (!aiPlayersEnabled())
+		throw error(503, 'Opus 5.6 opponents are unavailable. Try again shortly.');
+	// Only these two sizes are supported; never accept a client-supplied model or count.
 	const mode = body?.mode === 'heads-up' ? 'heads-up' : 'solo';
 	const targetSeats = mode === 'heads-up' ? 2 : 4;
 
@@ -75,9 +75,7 @@ export const POST: RequestHandler = async (event) => {
 		});
 	}
 
-	if (BOTS_ENABLED) {
-		await fillBotSeats(created.roomCode, created.memberId, { targetSeats, shuffleGuardians: true });
-	}
+	await fillBotSeats(created.roomCode, created.memberId, { targetSeats, shuffleGuardians: true });
 
 	// startGame already returns this host's committed board; don't fetch it again.
 	const view = await runRoomCommand({

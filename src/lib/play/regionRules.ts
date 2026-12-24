@@ -20,8 +20,9 @@ export const REST_ICON = 'rest';
  *  with no icon_pool row; its picture is the bundled /icons/fight-monster.svg (the Arcane Abyss fight
  *  icon). The row is a trade (2 basic runes) and is resolved by `startCombat` with the card to fight. */
 export const MONSTER_FIGHT_ICON = 'monster-fight';
-const SUMMON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
-const CULTIVATE = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
+export const SUMMON_ICON = '76e58219-e805-4b94-acf4-6d62dfe4c515';
+export const CULTIVATE_ICON = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
+export const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
 
 /** The actions of each region, independent of legacy DB rows. Since 2026-12-05 no action gives or
@@ -36,7 +37,7 @@ const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 		{ type: 'trade', cost_icon_ids: [ANY_RUNE_ICON, ANY_RUNE_ICON], gain_icon_ids: [MONSTER_FIGHT_ICON] }
 	],
 	'Water Region': [
-		{ type: 'gain', gain_icon_ids: [SUMMON] },
+		{ type: 'gain', gain_icon_ids: [SUMMON_ICON] },
 		{
 			type: 'trade',
 			cost_icon_ids: [ANY_RUNE_ICON],
@@ -53,7 +54,7 @@ const REGION_ACTIONS: Record<string, GameLocationRewardRow[]> = {
 		}
 	],
 	'Fire Region': [
-		{ type: 'gain', gain_icon_ids: [CULTIVATE] },
+		{ type: 'gain', gain_icon_ids: [CULTIVATE_ICON] },
 		{
 			type: 'trade',
 			cost_icon_ids: [ANY_RUNE_ICON],
@@ -92,13 +93,30 @@ export function regionCatalog<
 	return normalized;
 }
 
-/** Bundled glyphs for app-defined reward tokens, which have no database icon row. */
+// Active Figma components on the Icons page (24 Dec 2026). Use a versioned
+// URL so an installed service worker/browser won't show the old hot spring.
+export const ACTION_ART = {
+	rest: '/icons/rest.svg?v=2',
+	cultivate: '/icons/cultivate.svg?v=2',
+	spiritSummon: '/icons/spirit-world-summon.svg?v=2',
+	abyssSummon: '/icons/arcane-abyss-summon.svg?v=2',
+	draw: '/icons/draw-monster-card.svg?v=2',
+	fight: '/icons/fight-monster.svg?v=2'
+} as const;
+
+/** Use the same action art in the dial, confirmation, location menu and rewards. */
 export function powerIconUrl(id: string): string | null {
-	if (id === POWER_ICON) return '/icons/navigation-power.svg';
-	if (id === REPLACE_POWER_ICON) return '/icons/replace-navigation-power.svg';
-	if (id === REST_ICON || id === TRAIN_ICON) return '/icons/rest.svg';
-	if (id === MONSTER_FIGHT_ICON) return '/icons/fight-monster.svg';
-	return null;
+	switch (id) {
+		case TRAIN_ICON:
+		case REST_ICON: return ACTION_ART.rest;
+		case MONSTER_FIGHT_ICON: return ACTION_ART.fight;
+		case SUMMON_ICON: return ACTION_ART.spiritSummon;
+		case ABYSS_SUMMON_ICON: return ACTION_ART.abyssSummon;
+		case CULTIVATE_ICON: return ACTION_ART.cultivate;
+		case POWER_ICON: return '/icons/navigation-power.svg';
+		case REPLACE_POWER_ICON: return '/icons/replace-navigation-power.svg';
+		default: return null;
+	}
 }
 
 export const REGION_ACTIONS_VERSION = 7;

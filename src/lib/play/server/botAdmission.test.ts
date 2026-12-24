@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SEAT_COLORS, type PublicGameState, type SeatColor } from '../types';
 
 const mocks = vi.hoisted(() => ({
@@ -9,9 +9,7 @@ const mocks = vi.hoisted(() => ({
 	getSessionModeByRoomCode: vi.fn()
 }));
 
-// Exercise the enabled deployment here. botsDisabled.test.ts checks that the
-// production-off switch rejects admission before any database writes.
-vi.mock('../botAvailability', () => ({ BOTS_ENABLED: true, requireBotsEnabled: () => {} }));
+afterEach(() => vi.unstubAllEnvs());
 vi.mock('./service', () => ({
 	enforceRoomDeadlines: vi.fn(),
 	closeRoomIfNoHumanPlayers: vi.fn(async () => false),
@@ -24,7 +22,7 @@ vi.mock('./service', () => ({
 	runRoomCommand: mocks.runRoomCommand
 }));
 
-import { addBot, fillBots, fillBotSeats, seatedBotSeats } from './botSim';
+import { addBot, fillBots, fillBotSeats } from './botSim';
 
 function lobbyState(): PublicGameState {
 	const seats = Object.fromEntries(
@@ -46,6 +44,7 @@ function lobbyState(): PublicGameState {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	vi.stubEnv('ARC_AI_WORKER_KEY', 'worker-test');
 	const state = lobbyState();
 	mocks.getSessionModeByRoomCode.mockResolvedValue('casual');
 	mocks.loadRoomView.mockImplementation(async () => ({
@@ -63,7 +62,7 @@ beforeEach(() => {
 		if (command.type === 'claimSeat') {
 			const seat = command.seatColor as SeatColor;
 			state.seats[seat]!.memberId = trustedMemberId;
-			state.seats[seat]!.displayName = 'Nameless Spirit';
+			state.seats[seat]!.displayName = 'Opus 5.6';
 		}
 		if (command.type === 'selectGuardian') {
 			const seat = SEAT_COLORS.find((s) => state.seats[s].memberId === trustedMemberId)!;
@@ -97,14 +96,11 @@ describe('server-managed bot admission', () => {
 		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
 	});
 
-	test('an authoritative roster never drives a human who happens to use the legacy robot prefix', () => {
-		const state = lobbyState();
-		state.seats.Red.displayName = '🤖 Kai';
-		state.seats.Blue.memberId = 'server-bot';
-		state.seats.Blue.displayName = 'Nameless Spirit';
-		expect(seatedBotSeats(state, new Map([['server-bot', null]]))).toEqual(['Blue']);
-		expect(seatedBotSeats(state, new Map())).toEqual([]);
-		expect(seatedBotSeats(state)).toEqual(['Red']); // legacy caller without a roster
+	test('arbitrary legacy hints cannot change a worker seat into a neural one', async () => {
+		const legacy = { difficulty:'neural', targetSeats:2 };
+		await fillBotSeats('ROOM01', 'human-host', legacy);
+		expect(mocks.joinRoom).toHaveBeenCalledWith('ROOM01','Opus 5.6',null,
+			{isBot:true,botProfile:'ai:opus',admission:'internal'});
 	});
 
 	test('fillBots marks direct bot membership creation as internal', async () => {
@@ -112,9 +108,9 @@ describe('server-managed bot admission', () => {
 		expect(view.member.role).toBe('host');
 		expect(mocks.joinRoom).toHaveBeenCalledWith(
 			'ROOM01',
-			'Nameless Spirit',
+			'Opus 5.6',
 			null,
-			expect.objectContaining({ isBot: true, admission: 'internal' })
+			expect.objectContaining({ isBot: true, admission: 'internal', botProfile:'ai:opus' })
 		);
 	});
 
@@ -122,9 +118,9 @@ describe('server-managed bot admission', () => {
 		await addBot('ROOM02', 'human-host');
 		expect(mocks.joinRoom).toHaveBeenCalledWith(
 			'ROOM02',
-			'Nameless Spirit',
+			'Opus 5.6',
 			null,
-			expect.objectContaining({ isBot: true, admission: 'internal' })
+			expect.objectContaining({ isBot: true, admission: 'internal', botProfile:'ai:opus' })
 		);
 	});
 });

@@ -7,6 +7,7 @@
  * is placed in an owned process group and its real exit is awaited.
  */
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,6 +97,9 @@ try {
 		PUBLIC_ART_SUPABASE_URL: storeUrl,
 		PUBLIC_SUPABASE_ANON_KEY: 'local-emu',
 		SUPABASE_SERVICE_ROLE_KEY: 'local-emu',
+		// Isolated platform games exercise the real AI-seat admission path.
+		// Never import the live worker key into a local test or contact a model.
+		ARC_AI_WORKER_KEY: randomUUID(),
 		ARC_PLAY_CATALOG_FILE: process.env.ARC_PLATFORM_CATALOG_FILE || join(root, 'ml/catalog.json'),
 		ARC_WS_CATALOG_FILE: process.env.ARC_PLATFORM_CATALOG_FILE || join(root, 'ml/catalog.json')
 	};

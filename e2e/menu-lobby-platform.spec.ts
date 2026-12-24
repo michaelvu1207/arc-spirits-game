@@ -45,6 +45,19 @@ async function checkDial(page: Page) {
 	// never a flattened screenshot, a decorative icon, or a separate key.
 	await expect(wheel.locator('textPath')).toHaveText(destinations.map(([, label]) => label));
 	await expect(wheel.locator('[data-tip] img')).toHaveCount(17);
+	const icons = await wheel
+		.locator('[data-tip] img')
+		.evaluateAll((images) => images.map((image) => image.getAttribute('src')));
+	for (const art of [
+		'rest',
+		'cultivate',
+		'fight-monster',
+		'draw-monster-card',
+		'spirit-world-summon',
+		'arcane-abyss-summon'
+	]) {
+		expect(icons).toContain('/icons/' + art + '.svg?v=2');
+	}
 	await expect(wheel.locator('[data-tip*="|arrow|"]')).toHaveCount(3);
 	expect(
 		await wheel.locator('[data-tip]').evaluateAll((marks) =>
@@ -294,6 +307,27 @@ test('invite-only setup prefetches one link per guest and handles blocked clipbo
 	await expect(modal.getByRole('textbox')).toHaveValue(/\/invite\/demo-2$/);
 	expect(issued).toBe(2);
 	await modal.getByRole('button', { name: 'Done' }).click();
+	await page.getByTestId('leave-room').click();
+	await expect(page.getByTestId('create-room')).toBeVisible();
+});
+
+test('Opus 5.6 is the only opponent from setup through lobby, even with a stale model preference', async ({
+	page
+}) => {
+	await page.addInitScript(() => localStorage.setItem('arc-ai-model', 'fable'));
+	await page.setViewportSize({ width: 844, height: 390 });
+	await openLobby(page);
+	await page.getByTestId('player-name').fill('Host');
+	await page.getByRole('button', { name: 'More AI opponents' }).click();
+	await page.getByTestId('create-room').click();
+	await expect(page.getByTestId('lobby')).toBeVisible();
+	await expect(page.getByText('Opus 5.6', { exact: true })).toHaveCount(1);
+	await expect(page.getByTestId('ai-model')).toHaveCount(0);
+	await expect(page.getByTestId('add-bot')).toHaveCount(0);
+	await page.getByRole('button', { name: '+ Add Opus 5.6' }).click();
+	await expect(page.getByText('Opus 5.6', { exact: true })).toHaveCount(2);
+	await page.getByRole('button', { name: 'Remove Opus 5.6' }).first().click();
+	await expect(page.getByText('Opus 5.6', { exact: true })).toHaveCount(1);
 	await page.getByTestId('leave-room').click();
 	await expect(page.getByTestId('create-room')).toBeVisible();
 });

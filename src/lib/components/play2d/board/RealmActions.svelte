@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ABYSS_SUMMON_ICON } from '$lib/play/locationInteractions';
+	import { ACTION_ART } from '$lib/play/regionRules';
 	import type { GameLocationRewardRow, IconPoolEntry, RewardIconToken } from '$lib/types';
 	import { iconPoolUrl } from '../helpers';
 	import { arc, placeMarks, type Mark, type Realm } from './astrolabe';
@@ -46,11 +46,11 @@
 		if (players.length) groups.push(players.map((p) => ({ ...p, kind: 'player' })));
 		if (realm.name === 'Arcane Abyss') {
 			groups.push(
-				[abyss('draw', '/icons/draw-monster-card.svg')],
+				[abyss('draw', ACTION_ART.draw)],
 				[
-					abyss('fight', '/icons/fight-monster.svg'),
+					abyss('fight', ACTION_ART.fight),
 					{ kind: 'or' },
-					abyss('summon', iconPoolUrl(iconPool, ABYSS_SUMMON_ICON))
+					abyss('summon', ACTION_ART.abyssSummon)
 				]
 			);
 		} else {

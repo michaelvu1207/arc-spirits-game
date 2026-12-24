@@ -95,6 +95,7 @@ describe('AI seat answer → history entry in the same commit', () => {
 		const ledgerBefore = ledger().length;
 
 		const result = await actForAiSeat({
+			model: 'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: ai,
 			revision: before.revision,
@@ -196,7 +197,7 @@ describe('AI seat answer → history entry in the same commit', () => {
 		const before = state();
 		const decision = buildAiDecision(before, ai, catalog, ROOM).built.request;
 		const { aiDecisionKey } = await import('./aiSeats');
-		const key = aiDecisionKey(decision.actions);
+		const key = aiDecisionKey(before, ai, decision.actions);
 		const deadline = before.phaseDeadline;
 		await runRoomCommand({
 			roomCode: ROOM,
@@ -210,6 +211,7 @@ describe('AI seat answer → history entry in the same commit', () => {
 		expect(opened.phaseDeadline).toBe(deadline);
 		// The answer computed before the open still applies (same decision key, older revision).
 		const result = await actForAiSeat({
+			model: 'claude-opus-5-6',
 			roomCode: ROOM,
 			seat: ai,
 			revision: before.revision,

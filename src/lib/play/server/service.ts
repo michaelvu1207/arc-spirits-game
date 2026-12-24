@@ -6,7 +6,6 @@ import { error as kitError } from '@sveltejs/kit';
 import {
 	createLobbyState,
 	applyGameCommand,
-	deadlineBlockingSeats,
 	refreshActiveChoiceDeadline,
 	resolvePassedDeadline,
 	buildSessionProjection,
@@ -46,7 +45,7 @@ import {
 	type RoomCloseReason,
 	type RoomLiveness
 } from '../roomLifecycle';
-import { DEFAULT_BOT_PROFILE_KEY, aiModelId, isAiBotProfile } from '../bots/contract';
+import { LIVE_AI_LABEL, LIVE_AI_PROFILE } from '../bots/liveModel.mjs';
 import { aiPlayersEnabled } from './aiPlayers';
 import { loadPlayCatalog } from './catalog';
 import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
@@ -347,7 +346,12 @@ async function attachSeatFlags(
 		const row = byId.get(projection.seats[seat]?.memberId ?? '');
 		const isBot = !!row?.is_bot;
 		projection.seats[seat].isBot = isBot;
-		projection.seats[seat].isAi = isBot && isAiBotProfile(row?.bot_profile ?? null);
+		const inPlay = state.status === 'lobby' || state.status === 'active';
+		projection.seats[seat].isAi = isBot && (inPlay || /^ai(?::|$)/i.test(row?.bot_profile ?? ''));
+		// Resume an existing game under the new controller without rewriting historical games.
+		if (isBot && inPlay) {
+			projection.seats[seat].displayName = LIVE_AI_LABEL;
+		}
 	}
 	if (state.status === 'active') {
 		const now = Date.now();
@@ -784,30 +788,11 @@ async function maybeEnforceDeadline(session: PlaySessionRow): Promise<PlaySessio
 
 	const catalog = await loadPlayCatalog();
 
-	// A present human still mid-obligation in an extendable phase (an unclaimed Location
-	// reward / in-flight draw, the round's Benefits grants, an un-flipped Awakening spirit or
-	// decision, a Cleanup corruption sacrifice / rune overflow) EXTENDS the deadline rather
-	// than being force-advanced — a forced advance would silently resolve it FOR them (incl.
-	// `chooseRune` and Benefits split/rune picks). Bots are excluded (they resolve during
-	// their own tick), and the extension is bounded so a disconnected seat can't stall the
-	// room: after the budget the backstop advance below fires. `botSeats` is loaded ONLY when
-	// an obligation is actually open (the rare path), never on the hot no-op.
-	let botSeats: SeatColor[] = [];
-	if (deadlineBlockingSeats(state).length > 0) {
-		const botMembers = await loadBotMembers(session.id);
-		// An AI seat (Claude via the laptop worker) is answered from OUTSIDE the tick, like a
-		// human, so it earns the same deadline extensions instead of being force-advanced.
-		botSeats = state.activeSeats.filter((seat) => {
-			const memberId = state.seats[seat]?.memberId;
-			return (
-				memberId != null && botMembers.has(memberId) && !isAiBotProfile(botMembers.get(memberId))
-			);
-		});
-	}
-
+	// Every player, including a worker-controlled seat, receives the normal
+	// bounded extensions for unresolved choices. No in-process policy plays them.
 	// The deadline advance changes `state` in place: keep what it was, for the seat history.
 	const before = structuredClone(state);
-	const outcome = resolvePassedDeadline(state, catalog, Date.now(), botSeats);
+	const outcome = resolvePassedDeadline(state, catalog, Date.now(), []);
 	// On a backstop advance the phase changed and phaseDeadline was nulled — re-stamp the new
 	// phase against the server clock. An extension already re-stamped phaseDeadline itself.
 	if (outcome === 'advanced') stampPhaseDeadline(state);
@@ -1630,7 +1615,7 @@ export async function createRankedSession(
 								player.isBot
 									? {
 											isBot: true,
-											botProfile: player.botProfile ?? DEFAULT_BOT_PROFILE_KEY,
+											botProfile: LIVE_AI_PROFILE,
 											admission: 'internal'
 										}
 									: { admission: 'internal' }
@@ -1992,10 +1977,7 @@ export async function joinRoom(
 	}
 ): Promise<{ memberId: string; created: boolean }> {
 	const isBot = opts?.isBot ?? false;
-	// AI seats are allowed on their own switch (ARC_AI_WORKER_KEY): the built-in bot only
-	// stands in for them when the worker is off or slow.
-	const aiSeat = isBot && isAiBotProfile(opts?.botProfile) && aiPlayersEnabled();
-	if (isBot && !BOTS_ENABLED && !aiSeat) throw kitError(403, 'Bots are temporarily unavailable.');
+	if (isBot && !aiPlayersEnabled()) throw kitError(503, 'Opus 5.6 players are temporarily unavailable.');
 	const admission = opts?.admission ?? 'wire';
 	if (admission === 'wire' && isBot) {
 		throw kitError(403, 'Bots are server-managed and cannot join over the wire.');
@@ -2038,7 +2020,7 @@ export async function joinRoom(
 			displayName: normalizeDisplayName(displayName),
 			role: 'spectator',
 			isBot,
-			botProfile: opts?.botProfile ?? null,
+			botProfile: isBot ? LIVE_AI_PROFILE : null,
 			originOp
 		});
 	} catch (err) {
@@ -3059,76 +3041,6 @@ async function viewForMemberAndState(
 	return view;
 }
 
-/**
- * Single-pass room snapshot for `tickBots`: loads the session row ONCE, enforces any passed
- * phase deadline, loads the members ONCE, closes the room if all seated humans are absent,
- * and returns the fresh state + bot-member map + a lightweight view builder so a no-op bot
- * tick never re-reads `public_state` 6–8 times.
- */
-export interface BotTickContext {
-	sessionId: string;
-	state: PublicGameState;
-	botMembers: Map<string, string | null>;
-	closed: boolean;
-	buildHostView: (hostMemberId?: string | null) => Promise<RoomView>;
-}
-
-export async function loadBotTickContext(roomCode: string): Promise<BotTickContext> {
-	const code = normalizeRoomCode(roomCode);
-	let session = await getSessionByRoomCode(code);
-	if (!session) throw kitError(404, 'Room not found.');
-
-	session = await maybeEnforceDeadline(session);
-	const members = await getMembersForSession(session.id);
-
-	let closed = false;
-	if (session.status === 'active') {
-		const after = await closeIfNoHumanPlayers(session, members);
-		session = after;
-		closed = after.status !== 'active';
-	}
-
-	const state = asState(session);
-	if (state.phase === 'awakening' || state.phase === 'cleanup') {
-		recomputeAwakenEligibility(state, await loadPlayCatalog());
-	}
-
-	const botMembers = new Map<string, string | null>();
-	for (const m of members) {
-		if (m.is_bot) botMembers.set(m.id, m.bot_profile ?? null);
-	}
-
-	const capturedSession = session;
-	const capturedState = state;
-	return {
-		sessionId: capturedSession.id,
-		state: capturedState,
-		botMembers,
-		closed,
-		buildHostView: async (hostMemberId?: string | null) => {
-			const host = hostMemberId ? (members.find((m) => m.id === hostMemberId) ?? null) : null;
-			if (host) {
-				await maybeUpdateLastSeen(host).catch(() => {});
-				return viewForMemberAndState(capturedSession, capturedState, host, { members });
-			}
-			const projection = stampRoomMeta(
-				await attachSeatFlags(
-					capturedSession.id,
-					buildSessionProjection(capturedState, { role: 'spectator', seatColor: null, displayName: null }),
-					capturedState,
-					null,
-					members
-				),
-				capturedSession
-			);
-			return {
-				projection,
-				member: { id: null, role: 'spectator', seatColor: null, displayName: null }
-			};
-		}
-	};
-}
-
 // ── AI seats (laptop worker, /api/ai/*) ─────────────────────────────────────────
 
 /** When the room last committed a change: the newest ledger row's created_at (every commit —
@@ -3155,35 +3067,28 @@ export interface AiRoom {
 	state: PublicGameState;
 	/** AI seats → their bot member id. */
 	aiSeats: Map<SeatColor, string>;
-	/** AI seats whose host chose a model → the proxy model id (absent: the worker's default). */
-	aiModels: Map<SeatColor, string>;
 }
 
 async function aiRoomFrom(
 	session: PlaySessionRow,
-	aiMembers: Set<string>,
-	members: PresenceMember[] = []
+	aiMembers: Set<string>
 ): Promise<AiRoom> {
 	const state = asState(session);
 	if (state.phase === 'awakening' || state.phase === 'cleanup') {
 		recomputeAwakenEligibility(state, await loadPlayCatalog());
 	}
 	const aiSeats = new Map<SeatColor, string>();
-	const aiModels = new Map<SeatColor, string>();
 	for (const seat of SEAT_COLORS) {
 		const memberId = state.seats[seat]?.memberId;
 		if (!memberId || !aiMembers.has(memberId)) continue;
 		aiSeats.set(seat, memberId);
-		const model = aiModelId(members.find((m) => m.id === memberId)?.bot_profile);
-		if (model) aiModels.set(seat, model);
 	}
 	return {
 		sessionId: session.id,
 		roomCode: session.room_code,
 		revision: session.revision,
 		state,
-		aiSeats,
-		aiModels
+		aiSeats
 	};
 }
 
@@ -3213,7 +3118,7 @@ async function presenceMembers(sessionIds: string[]): Promise<Map<string, Presen
 }
 
 function aiMemberSet(members: PresenceMember[]): Set<string> {
-	return new Set(members.filter((m) => m.is_bot && isAiBotProfile(m.bot_profile)).map((m) => m.id));
+	return new Set(members.filter((m) => m.is_bot).map((m) => m.id));
 }
 
 /**
@@ -3263,7 +3168,13 @@ export async function listActiveAiRooms(limit: number): Promise<AiRoom[]> {
 	const ids = ((active.data as { id: string }[] | null) ?? []).map((row) => row.id);
 	if (ids.length === 0) return [];
 	const members = await presenceMembers(ids);
-	const picked = ids.filter((id) => aiMemberSet(members.get(id) ?? []).size > 0).slice(0, limit);
+	const eligible = ids.filter((id) => aiMemberSet(members.get(id) ?? []).size > 0);
+	// Rotate a bounded window under load: a table must not disappear from
+	// the worker forever just because twenty newer tables were opened.
+	const offset = eligible.length > limit && limit > 0
+		? (Math.floor(Date.now() / 5000) * limit) % eligible.length
+		: 0;
+	const picked = [...eligible.slice(offset), ...eligible.slice(0, offset)].slice(0, limit);
 	if (picked.length === 0) return [];
 	const rows = await admin.from(PLAY_TABLES.SESSIONS).select('*').in('id', picked);
 	if (rows.error) throw kitError(500, `Failed to load AI rooms: ${rows.error.message}`);
@@ -3272,7 +3183,7 @@ export async function listActiveAiRooms(limit: number): Promise<AiRoom[]> {
 		const roomMembers = members.get(loaded.id) ?? [];
 		const row = await closeIfNoHumanPlayers(loaded, roomMembers);
 		if (row.status !== 'active') continue;
-		out.push(await aiRoomFrom(row, aiMemberSet(roomMembers), roomMembers));
+		out.push(await aiRoomFrom(row, aiMemberSet(roomMembers)));
 	}
 	return out;
 }
@@ -3284,5 +3195,5 @@ export async function loadAiRoom(roomCode: string): Promise<AiRoom | null> {
 	if (!loaded) return null;
 	const members = (await presenceMembers([loaded.id])).get(loaded.id) ?? [];
 	const session = await closeIfNoHumanPlayers(loaded, members);
-	return aiRoomFrom(session, aiMemberSet(members), members);
+	return aiRoomFrom(session, aiMemberSet(members));
 }

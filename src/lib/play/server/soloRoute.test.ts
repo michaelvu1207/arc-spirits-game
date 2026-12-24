@@ -29,8 +29,9 @@ afterEach(() => {
 });
 
 async function setup(enabled: boolean) {
-	vi.stubEnv('VITE_ARC_LOCAL_BOTS', enabled ? '1' : undefined);
-	expect((await import('../botAvailability')).BOTS_ENABLED).toBe(enabled);
+	vi.stubEnv('VITE_ARC_LOCAL_BOTS', '1');
+	vi.stubEnv('ARC_AI_WORKER_KEY', enabled ? 'test-worker' : undefined);
+	expect((await import('../botAvailability')).BOTS_ENABLED).toBe(false);
 	const runtime = await import('../runtime');
 	const apply = runtime.applyGameCommand;
 	// The ordinary opening has no hidden actions. Seed distinct private
@@ -74,7 +75,7 @@ describe('/solo and /bots/tick', () => {
 	test.each([
 		{ enabled: true, mode: 'solo', count: 4 },
 		{ enabled: true, mode: 'heads-up', count: 2 },
-		{ enabled: false, mode: 'solo', count: 1 }
+		{ enabled:true, mode:'malformed', count:4 }
 	])('returns the authenticated host’s view for $mode (bots enabled: $enabled)', async ({ enabled, mode, count }) => {
 		const { solo, loadRoomView } = await setup(enabled);
 		const view = await solo(mode);
@@ -96,13 +97,20 @@ describe('/solo and /bots/tick', () => {
 		for (const seat of activeSeats.slice(1)) {
 			const bot = members.find((m) => m.id === seats[seat].memberId);
 			expect(bot).toMatchObject({ role: 'player', seat_color: seat, is_bot: true, user_id: null });
-			expect(seats[seat].isBot).toBe(true);
+			expect(seats[seat]).toMatchObject({isBot:true,isAi:true,displayName:'Opus 5.6'});
+			expect(bot?.bot_profile).toBe('ai:opus');
 			expect(session.public_state.players[seat].lastAction.label).toBe('private-' + seat);
 			expect(players[seat]?.lastAction).toBeNull();
 			expect(JSON.stringify(view)).not.toContain('private-' + seat);
 		}
 		const canonical = await loadRoomView(roomCode, { userId: owner }, { includeAffordances: true });
 		expect(view).toEqual(JSON.parse(JSON.stringify(canonical)));
+	});
+
+	test('missing worker configuration fails before creating any one-seat or neural room', async()=>{
+		const {solo}=await setup(false);
+		await expect(solo('solo')).rejects.toMatchObject({status:503});
+		expect(db.rowsFor('play_game_sessions')).toHaveLength(0);
 	});
 
 	test('unauthenticated solo requests cannot create a room or acquire a seat', async () => {

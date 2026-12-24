@@ -1,4 +1,3 @@
-import { BOTS_ENABLED } from '$lib/play/botAvailability';
 import { aiPlayersEnabled } from '$lib/play/server/aiPlayers';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -7,8 +6,7 @@ import { setBotGuardian } from '$lib/play/server/botSim';
 import type { SeatColor } from '$lib/play/types';
 
 export const POST: RequestHandler = async ({ request, params, locals }) => {
-	// AI seats (their own switch) may be configured while the built-in bots are paused.
-	if (!BOTS_ENABLED && !aiPlayersEnabled()) throw error(403, 'Bots are temporarily unavailable.');
+	if (!aiPlayersEnabled()) throw error(503, 'Opus 5.6 players are unavailable.');
 	const roomCode = String(params.roomCode ?? '');
 	// Resolve the validated account to the trusted internal member id at the edge —
 	// botSim helpers only ever receive server-verified identities.

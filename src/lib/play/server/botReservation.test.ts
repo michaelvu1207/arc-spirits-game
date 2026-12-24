@@ -28,9 +28,7 @@ const URL_BASE = `http://127.0.0.1:${PORT}`;
 // This suite exercises actual backfill; with the default paused policy the
 // failure case can pass without ever looking for seated bots. The paused
 // queue and admission cases live in matchmakingCancel and botsDisabled.
-vi.hoisted(() => {
-	vi.stubEnv('VITE_ARC_LOCAL_BOTS', '1');
-});
+vi.mock('../botAvailability', () => ({ BOTS_ENABLED: true }));
 
 const holder = vi.hoisted(() => ({
 	admin: null as unknown,

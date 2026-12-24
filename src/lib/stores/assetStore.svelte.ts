@@ -6,6 +6,7 @@
 import { GUARDIAN_NAMES, guardianArtPaths } from '$lib/play/guardianArt';
 import { fetchAssetsData } from '$lib/supabase';
 import { gameImageUrl } from '$lib/storageImages';
+import { ACTION_ART, powerIconUrl } from '$lib/play/regionRules';
 import { preloadImages } from '$lib/utils/preloadImages';
 import { prefersReducedData } from '$lib/play/dataSaver';
 import { isE2eHarness } from '$lib/play/e2eHarness';
@@ -180,7 +181,9 @@ function collectCompressedImageUrls(): string[] {
 	// Monster card faces are NOT preloaded: 108 printed cards, of which a player sees a few.
 	// MonsterCard loads a face when its card is dealt and draws the card until it is in.
 	for (const icon of statusIcons.values()) add(icon.file_path);
+	for (const url of Object.values(ACTION_ART)) urls.add(url);
 	for (const icon of iconPool.values()) {
+		if (powerIconUrl(icon.id)) continue;
 		// The legacy printed map isn't a board icon. It isn't included in
 		// current art packs and warming it causes a 404 on every fresh join.
 		if (!icon.file_path?.startsWith('misc_assets/spirit_world_map/')) add(icon.file_path);

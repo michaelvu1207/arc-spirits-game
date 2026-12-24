@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test, vi } from 'vitest';
 vi.hoisted(() => {
-	vi.stubEnv('VITE_ARC_LOCAL_BOTS', undefined);
+	vi.stubEnv('VITE_ARC_LOCAL_BOTS', '1');
 	vi.stubEnv('ARC_AI_WORKER_KEY', undefined);
 });
 afterAll(() => {
@@ -17,23 +17,20 @@ vi.mock('./catalog', () => ({ loadPlayCatalog }));
 vi.mock('../ml/neuralBot', () => ({ getNeuralPolicy }));
 vi.mock('../ml/remoteV2', () => ({ getRemoteV2Fleet }));
 import { BOTS_ENABLED } from '../botAvailability';
-import { addBot, fillBots, fillBotSeats, seatBotPlayer, tickBots } from './botSim';
+import { addBot, fillBots, fillBotSeats, tickBots } from './botSim';
 
-describe('bots are paused', () => {
+describe('the old environment flag cannot restore neural opponents', () => {
 	test('rejects every bot creation entry point before any room mutation', async () => {
 		expect(BOTS_ENABLED).toBe(false);
 		await expect(addBot('TEST', 'host')).rejects.toThrow('temporarily unavailable');
 		await expect(fillBots('TEST', 'host')).rejects.toThrow('temporarily unavailable');
 		await expect(fillBotSeats('TEST', 'host', {})).rejects.toThrow('temporarily unavailable');
-		await expect(
-			seatBotPlayer('TEST', 'Blue', { userId: 'bot', displayName: 'bot' })
-		).rejects.toThrow('temporarily unavailable');
 		expect(loadRoomView).not.toHaveBeenCalled();
 	});
 	test('ticks do not load the catalog or either inference policy', async () => {
 		expect(await tickBots('TEST', 'host')).toEqual({
 			view: { roomCode: 'TEST' },
-			commandsIssued: 0
+			commandsIssued: 0, idle: true
 		});
 		expect(loadPlayCatalog).not.toHaveBeenCalled();
 		expect(getNeuralPolicy).not.toHaveBeenCalled();

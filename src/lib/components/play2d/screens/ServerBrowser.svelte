@@ -18,7 +18,7 @@
 	import { readPreference, writePreference } from '$lib/preferences';
 	import { apiUrl } from '$lib/play/apiBase';
 	import GameIcon from '$lib/components/GameIcon.svelte';
-	import { BOTS_ENABLED } from '$lib/play/botAvailability';
+	import { LIVE_AI_LABEL } from '$lib/play/bots/liveModel.mjs';
 	import crest from '$lib/assets/table/crescent.svg';
 
 	interface Props {
@@ -57,7 +57,8 @@
 
 	// The host can set up a room without leaving the list of open seats.
 	let timerMs = $state<number | null>(DEFAULT_NAVIGATION_DURATION_MS);
-	let botCount = $state(0);
+	let aiCount = $state(0);
+	let aiPlayers = $state(false);
 	let showInvite = $state(false);
 	let privateRoom = $state(false);
 	// A private room is entered only by an invitation link. Where the site serves no
@@ -65,7 +66,7 @@
 	// switch is not offered.
 	let invitations = $state(false);
 	let nameInput = $state<HTMLInputElement | null>(null);
-	const MAX_BOTS = 5;
+	const MAX_AI_PLAYERS = 5;
 
 	const openLobbies = $derived(
 		rooms
@@ -148,10 +149,10 @@
 				if (timerMs !== DEFAULT_NAVIGATION_DURATION_MS) {
 					await sendPlayCommand({ type: 'setNavigationTimer', durationMs: timerMs });
 				}
-				for (let i = 0; i < botCount; i++) {
+				for (let i = 0; i < aiCount; i++) {
 					if (unmount.signal.aborted) return;
 					await postPlayJson(`/api/play/sessions/${encodeURIComponent(code)}/bots/add`, {
-						difficulty: 'neural'
+						difficulty: 'ai'
 					});
 				}
 			} catch (configErr) {
@@ -246,8 +247,9 @@
 		void refresh();
 		void fetch(apiUrl('/api/play/config'))
 			.then((res) => (res.ok ? res.json() : null))
-			.then((config: { invitations?: unknown } | null) => {
+			.then((config: { invitations?: unknown; aiPlayers?: unknown } | null) => {
 				invitations = config?.invitations === true;
+				aiPlayers = config?.aiPlayers === true;
 			})
 			.catch(() => {});
 		const onVisibility = () => {
@@ -345,28 +347,28 @@
 						{/each}
 					</div>
 				</div>
-				{#if BOTS_ENABLED}
+				{#if aiPlayers}
 					<div class="stepper">
-						<span>Bot players</span>
+						<span>{LIVE_AI_LABEL} opponents</span>
 						<button
 							class="game-close"
 							type="button"
-							aria-label="Fewer bots"
-							disabled={!botCount}
+							aria-label="Fewer AI opponents"
+							disabled={!aiCount}
 							onclick={() => {
 								playMenuSfx('ui-click');
-								botCount--;
+								aiCount--;
 							}}>−</button
 						>
-						<span data-testid="sheet-bots" aria-live="polite">{botCount}</span>
+						<span data-testid="sheet-bots" aria-live="polite">{aiCount}</span>
 						<button
 							class="game-close"
 							type="button"
-							aria-label="More bots"
-							disabled={botCount >= MAX_BOTS}
+							aria-label="More AI opponents"
+							disabled={aiCount >= MAX_AI_PLAYERS}
 							onclick={() => {
 								playMenuSfx('ui-click');
-								botCount++;
+								aiCount++;
 							}}>+</button
 						>
 					</div>
