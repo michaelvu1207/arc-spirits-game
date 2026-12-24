@@ -111,6 +111,23 @@ function setup() {
 	return { player, create, context, fetch, entered, visibility, requestFrame };
 }
 
+function withSlowOutput() {
+	const mixer = setup();
+	let ready!: () => void;
+	let fail!: () => void;
+	const pending = new Promise<void>((resolve, reject) => {
+		ready = resolve;
+		fail = () => reject(new Error('device unavailable'));
+	});
+	const setSinkId = vi.fn((_id: string) => pending);
+	Object.assign(mixer.create.prototype, { setSinkId });
+	const context = Object.assign(mixer.context, {
+		sinkId: { type: 'none' } as string | { type: 'none' },
+		setSinkId
+	});
+	return { ...mixer, context, setSinkId, ready, fail };
+}
+
 describe('game mixer', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -119,6 +136,125 @@ describe('game mixer', () => {
 		vi.clearAllTimers();
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
+	});
+
+	it('routes a cold device once without starting a silent score or replaying an old tap', async () => {
+		const { player, create, context, fetch, ready, setSinkId, entered, requestFrame } =
+			withSlowOutput();
+		vi.stubGlobal('navigator', { userActivation: { hasBeenActive: true } });
+		player.scene('menu', '/music/intro');
+		player.prime(['ui-click']);
+		player.play('ui-click', 1);
+		expect(create).toHaveBeenCalledWith({
+			sampleRate: 48000,
+			latencyHint: 'interactive',
+			sinkId: { type: 'none' }
+		});
+		expect(setSinkId).toHaveBeenCalledWith('');
+		context.onstatechange?.();
+		down();
+		touch();
+		window.dispatchEvent(new Event('online'));
+		player.scene('board', '/music/forest');
+		await vi.advanceTimersByTimeAsync(6000);
+		expect(create).toHaveBeenCalledOnce();
+		expect(setSinkId).toHaveBeenCalledOnce();
+		expect(entered).not.toHaveBeenCalled();
+		expect(requestFrame).not.toHaveBeenCalled();
+		expect(fetch).not.toHaveBeenCalled();
+		context.currentTime = 6;
+		ready();
+		await flush();
+		expect(entered).toHaveBeenCalled();
+		expect(context.sources.map((s) => s.buffer?.url)).toEqual(['/music/forest']);
+		expect(context.sources[0].start).toHaveBeenCalledWith(6.015, 0);
+	});
+
+	it('resumes in the gesture, not in a later device callback, and preserves a fresh effect', async () => {
+		const { player, context, ready, setSinkId } = withSlowOutput();
+		context.state = 'suspended';
+		player.scene('board', null);
+		expect(setSinkId).not.toHaveBeenCalled();
+		touch();
+		expect(context.resume).toHaveBeenCalledOnce();
+		expect(setSinkId).toHaveBeenCalledOnce();
+		player.play('ui-hover', 0.2);
+		player.play('game-start', 0.9);
+		await frame();
+		expect(context.sources).toHaveLength(0);
+		ready();
+		await flush();
+		expect(context.sources.map((s) => s.buffer?.url)).toEqual(['/sfx/lantern/game-start.mp3']);
+	});
+
+	it.each(['hide', 'pagehide', 'mute', 'leave'])(
+		'ignores a late device connection after %s',
+		async (action) => {
+			const { player, context, fetch, visibility, ready, entered } = withSlowOutput();
+			player.scene('board', '/music/old');
+			down();
+			player.play('ui-click', 1);
+			if (action === 'hide') visibility(true);
+			if (action === 'pagehide') window.dispatchEvent(new Event('pagehide'));
+			if (action === 'mute') player.configure({ ...defaults, muted: true });
+			if (action === 'leave') player.leave('board');
+			await vi.advanceTimersByTimeAsync(700);
+			ready();
+			await flush();
+			expect(fetch).not.toHaveBeenCalled();
+			expect(entered).not.toHaveBeenCalled();
+			expect(context.state).toBe(action === 'leave' ? 'closed' : 'suspended');
+			if (action === 'leave') return;
+			player.scene('board', '/music/now');
+			if (action === 'hide') visibility(false);
+			if (action === 'pagehide') window.dispatchEvent(new Event('pageshow'));
+			if (action === 'mute') player.configure(defaults, true);
+			await flush();
+			expect(context.sources.map((s) => s.buffer?.url)).toEqual(['/music/now']);
+		}
+	);
+
+	it.each(['reject', 'throw', 'timeout'])(
+		'recovers on fresh input, not every state update, after device %s',
+		async (mode) => {
+			const { player, context, create, fetch, ready, fail, setSinkId, visibility } =
+				withSlowOutput();
+			if (mode === 'throw')
+				setSinkId.mockImplementationOnce(() => {
+					throw new Error('routing unavailable');
+				});
+			player.scene('board', '/music/scene');
+			down();
+			if (mode === 'reject') fail();
+			await vi.advanceTimersByTimeAsync(30001);
+			expect(context.close).toHaveBeenCalledOnce();
+			expect(fetch).not.toHaveBeenCalled();
+			player.scene('board', '/music/next');
+			visibility(true);
+			visibility(false);
+			expect(create).toHaveBeenCalledOnce();
+			const replacement = new Context();
+			create.mockImplementationOnce(function () {
+				return replacement;
+			});
+			down();
+			ready();
+			await flush();
+			expect(create).toHaveBeenLastCalledWith({ sampleRate: 48000, latencyHint: 'interactive' });
+			expect(replacement.sources.map((s) => s.buffer?.url)).toEqual(['/music/next']);
+			expect(context.sources).toHaveLength(0);
+			expect(setSinkId).toHaveBeenCalledOnce();
+		}
+	);
+
+	it('leaves a browser that ignored the sink option on its existing default output', async () => {
+		const { player, context, setSinkId } = withSlowOutput();
+		context.sinkId = '';
+		player.scene('board', '/music/title');
+		down();
+		await flush();
+		expect(setSinkId).not.toHaveBeenCalled();
+		expect(context.sources).toHaveLength(1);
 	});
 
 	it('does not open or fetch before input; retries blocked mobile unlock on touchend', async () => {

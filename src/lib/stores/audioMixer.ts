@@ -15,11 +15,27 @@ const TIMED_OUT = Symbol('timed out');
 const bytes = (b: AudioBuffer) => b.length * b.numberOfChannels * 4;
 const ignore = () => {}; // Optional audio must never block a game action.
 
-function openGraph() {
+// AudioContext output routing is not present in all engines (or in our lib.dom).
+// This is the browser's default speaker, never a requested device ID.
+type RoutableContext = AudioContext & {
+	readonly sinkId?: string | { type: 'none' };
+	setSinkId?(id: string): Promise<void>;
+};
+
+function openGraph(direct: boolean) {
 	// Explicit rate: a 192 kHz Windows output device would otherwise quadruple PCM use.
-	let context: AudioContext;
+	// Some Chromium builds synchronously wait several seconds for a cold audio
+	// device in the constructor. Start without a device and attach it asynchronously
+	// instead. Moving the normal constructor into a timer would still freeze play.
+	const deferred =
+		!direct && typeof (AudioContext.prototype as RoutableContext)?.setSinkId === 'function';
+	let context: RoutableContext;
 	try {
-		context = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
+		context = new AudioContext({
+			sampleRate: RATE,
+			latencyHint: 'interactive',
+			...(deferred ? { sinkId: { type: 'none' } } : {})
+		});
 	} catch {
 		context = new AudioContext();
 	}
@@ -37,7 +53,10 @@ function openGraph() {
 		music.connect(master);
 		sfx.connect(master);
 		master.connect(limiter).connect(context.destination);
-		return { context, decoder, master, music, sfx };
+		// A browser that ignores the new dictionary field already has an output.
+		const outputReady =
+			!deferred || typeof context.sinkId !== 'object' || context.sinkId?.type !== 'none';
+		return { context, decoder, master, music, sfx, outputReady };
 	} catch (error) {
 		void context.close().catch(ignore);
 		throw error;
@@ -81,6 +100,8 @@ function fade(gain: AudioParam, when: number, seconds: number, up: boolean) {
 export class AudioMixer {
 	private owner: Surface | null = null;
 	private graph?: Graph;
+	private outputMode: 'auto' | 'retry-on-input' | 'direct' = 'auto';
+	private outputTimer?: ReturnType<typeof setTimeout>;
 	private suspending?: AudioContext;
 	private activated = false;
 	private away = false;
@@ -130,6 +151,7 @@ export class AudioMixer {
 
 	private gesture = () => {
 		this.activated = true;
+		if (this.outputMode === 'retry-on-input') this.outputMode = 'direct';
 		this.sync();
 	};
 
@@ -156,21 +178,47 @@ export class AudioMixer {
 		else this.silence();
 	}
 
+	private connectOutput(graph: Graph) {
+		const failed = () => {
+			if (graph !== this.graph || graph.outputReady) return;
+			// Do not leave a silent graph running, retry on every scene change,
+			// or construct a second device synchronously in this callback.
+			this.outputMode = 'retry-on-input';
+			this.closeGraph();
+		};
+		this.outputTimer = setTimeout(failed, 30_000);
+		try {
+			const pending = graph.context.setSinkId?.('');
+			if (!pending) return failed();
+			void pending.then(() => {
+				if (graph !== this.graph) return;
+				clearTimeout(this.outputTimer);
+				graph.outputReady = true;
+				this.running(graph.context);
+			}, failed);
+		} catch {
+			failed();
+		}
+	}
+
 	private sync = () => {
 		if (!this.enabled) {
 			this.silence();
 			return;
 		}
 		if (!this.activated && !navigator.userActivation?.hasBeenActive) return;
+		let opening = false;
 		if (!this.graph) {
+			if (this.outputMode === 'retry-on-input') return;
 			try {
-				this.graph = openGraph();
+				this.graph = openGraph(this.outputMode === 'direct');
 			} catch {
 				return; // Unsupported, or creation still blocked. Retry on the next gesture.
 			}
 			this.applyLevels();
 			const { context } = this.graph;
 			context.onstatechange = () => this.running(context);
+			opening = !this.graph.outputReady;
 		}
 		const { context } = this.graph;
 		if (this.suspending === context) return; // Its completion rechecks current intent.
@@ -178,12 +226,14 @@ export class AudioMixer {
 			// Call resume synchronously inside the gesture, including iOS touchend.
 			void context.resume().then(() => this.running(context), ignore);
 		} else this.pump();
+		// The gesture may be needed for resume(). Never wait for the output first.
+		if (opening) this.connectOutput(this.graph);
 	};
 
 	private pump = () => {
 		const graph = this.graph;
 		if (
-			!graph ||
+			!graph?.outputReady ||
 			!this.enabled ||
 			this.suspending === graph.context ||
 			graph.context.state !== 'running'
@@ -228,7 +278,7 @@ export class AudioMixer {
 			this.warmFrame = undefined;
 			const graph = this.graph;
 			if (
-				!graph ||
+				!graph?.outputReady ||
 				this.owner !== owner ||
 				!this.enabled ||
 				!this.levels.sfx ||
@@ -291,16 +341,21 @@ export class AudioMixer {
 		// Keep the graph through a short menu/board handoff, not on the main site.
 		this.closeTimer = setTimeout(() => {
 			this.events(false);
-			this.silence();
-			const graph = this.graph;
-			this.graph = undefined;
-			this.suspending = undefined;
-			this.clockStart = undefined;
-			if (graph) {
-				graph.context.onstatechange = null;
-				void graph.context.close().catch(ignore);
-			}
+			this.closeGraph();
 		}, fadeMs + 50);
+	}
+
+	private closeGraph() {
+		clearTimeout(this.outputTimer);
+		this.silence();
+		const graph = this.graph;
+		this.graph = undefined;
+		this.suspending = undefined;
+		this.clockStart = undefined;
+		if (graph) {
+			graph.context.onstatechange = null;
+			void graph.context.close().catch(ignore);
+		}
 	}
 
 	private resetRetry() {
@@ -391,7 +446,7 @@ export class AudioMixer {
 			!/^[a-z-]{1,40}$/.test(name)
 		)
 			return;
-		if (graph.context.state !== 'running') {
+		if (!graph.outputReady || graph.context.state !== 'running') {
 			this.firstInput = { name, volume, at };
 			return;
 		}
@@ -446,6 +501,8 @@ export class AudioMixer {
 		const { context, sfx } = graph;
 		const subtle = name.startsWith('ui-') || name.endsWith('-hover');
 		if (
+			graph !== this.graph ||
+			!graph.outputReady ||
 			this.voices.size >= MAX_VOICES ||
 			context.state !== 'running' ||
 			performance.now() - shot.at > (subtle ? 170 : 520)
@@ -519,7 +576,7 @@ export class AudioMixer {
 		this.applyLevels();
 		if (!levels.music) this.clearMusic();
 		if (!levels.sfx) this.clearEffects();
-		if (gesture) this.activated = true;
-		this.sync();
+		if (gesture) this.gesture();
+		else this.sync();
 	}
 }
