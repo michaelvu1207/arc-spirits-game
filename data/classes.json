@@ -675,7 +675,7 @@
     "position": 46,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Deals 1 more damage and takes 1 less damage for every awakened Arcane spirit you have.",
+    "description": "Deals 2 more damage and takes 2 less damage for every awakened Arcane spirit you have.",
     "footer": "",
     "created_at": "2026-05-16T22:42:49.13145+00:00",
     "updated_at": "2026-10-16T04:45:18.143095+00:00",
@@ -688,7 +688,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], deal 1 more damage and take 1 less damage for every awakened Arcane spirit you have."
+            "description": "In [Combat], deal 2 more damage and take 2 less damage for every awakened Arcane spirit you have."
           }
         ]
       }

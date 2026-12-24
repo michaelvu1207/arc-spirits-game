@@ -851,8 +851,8 @@ describe('per-combat flags reset between combats', () => {
 		const state = makeState(p, monster, 1);
 
 		const first = fightMonster(state, 'Red');
-		expect(first!.barrierLost).toBe(0); // reduced by 4 (4 awakened Arcane spirits)
-		expect(p.damageReduction).toBe(4);
+		expect(first!.barrierLost).toBe(0); // reduced by 8 (4 awakened Arcane spirits, 2 each)
+		expect(p.damageReduction).toBe(8);
 
 		// Remove Golem; the next combat must NOT carry the stale deflect.
 		p.spirits = [];

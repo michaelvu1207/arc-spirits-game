@@ -31,18 +31,18 @@ describe('average attack', () => {
 		expect(attackAverage(player).parts).toEqual([]);
 	});
 
-	it('Fire Queen adds 1 for each awakened Arcane spirit (herself and Fire Fox) and Beast 1 for each trait', () => {
+	it('Fire Queen adds 2 for each awakened Arcane spirit (herself and Fire Fox) and Beast 1 for each trait', () => {
 		const { player } = setup({ 'Fire Queen': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic);
 		const average = attackAverage(player);
-		expect(average.total).toBeCloseTo(10 / 3 + 2 + 1);
+		expect(average.total).toBeCloseTo(10 / 3 + 4 + 1);
 		expect(average.parts).toEqual([
-			{ source: 'Fire Queen', amount: 2 },
+			{ source: 'Fire Queen', amount: 4 },
 			{ source: 'Beast', amount: 1 }
 		]);
 		// Firetail needs another player at the location: listed, not in the number.
 		expect(average.situational.map((part) => [part.source, part.amount])).toEqual([['Fire Fox', 4]]);
 		expect(attackAverageTitle(average)).toBe(
-			'Average attack 6.3: dice 3.3, Fire Queen +2, Beast +1. Not included: Fire Fox +4 with another player at your location.'
+			'Average attack 8.3: dice 3.3, Fire Queen +4, Beast +1. Not included: Fire Fox +4 with another player at your location.'
 		);
 	});
 
@@ -107,7 +107,7 @@ describe('average attack', () => {
 });
 
 describe('Fire Queen with 2 awakened Arcane spirits against a monster that deals 7', () => {
-	it('takes 5, is not corrupted, and the fight record says so', () => {
+	it('takes 3, is not corrupted, and the fight record says so', () => {
 		const { state, player } = setup({ 'Fire Queen': 1, Beast: 1, 'Fire Fox': 1 }, tenBasic, {
 			maxBarrier: 10,
 			barrier: 10,
@@ -118,9 +118,9 @@ describe('Fire Queen with 2 awakened Arcane spirits against a monster that deals
 			{ id: 'm', name: 'The Bell of the Void', hp: 14, maxHp: 24, damage: 7, difficulty: 3, rewardTrack: [] } as unknown as MonsterState
 		];
 		const result = fightMonster(state, 'Red')!;
-		expect(result.barrierLost).toBe(5);
+		expect(result.barrierLost).toBe(3);
 		expect(result.corrupted).toBe(false);
-		expect(player.barrier).toBe(5);
+		expect(player.barrier).toBe(7);
 		expect(player.statusLevel).toBe(2);
 		// The status name is in the initiative line; that line is not a corruption.
 		expect(result.log.some((line) => /Corrupt is on sides/.test(line))).toBe(true);

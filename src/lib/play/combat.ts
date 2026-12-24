@@ -437,7 +437,7 @@ export interface AttackAverage {
  * handlers:
  *  - the mean of each attack die;
  *  - Fire Salamander: a die that shows less than its average is rolled again once ({@link rerollGain});
- *  - Fire Queen +1 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
+ *  - Fire Queen +2 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
  *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Firetail (another player at the location), Hero Ivern and Shadow Fighter (at least
@@ -467,7 +467,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		if (amount > 0) parts.push({ source, amount });
 	};
 	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
-	// Fire Queen: 1 more damage for every awakened Arcane spirit (herself too), in every combat.
+	// Fire Queen: 2 more damage for every awakened Arcane spirit (herself too), in every combat.
 	if (has('Fire Queen')) add('Fire Queen', awakenedArcaneCount(player) * FIRE_QUEEN_PER_ARCANE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
 	add('Beast', counts['Beast'] ?? 0);

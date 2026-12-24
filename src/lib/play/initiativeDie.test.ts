@@ -133,7 +133,7 @@ describe('initiative: what the players read', () => {
 		expect(classText('Fire Fairy')).toBe("When I awaken, gain 1 Enchanted Attack Dice or 1 Max [Barrier] for every Fire spirit you have.");
 		expect(classText('Mountain Monk')).toBe('While you are not Evil and have no Cursed Spirits, take 2 less damage.');
 		expect(classText('Tide Huntress')).toBe("When I awaken, gain 2 Arcane Attack Dice.");
-		expect(classText('Fire Queen')).toBe('In [Combat], deal 1 more damage and take 1 less damage for every awakened Arcane spirit you have.');
+		expect(classText('Fire Queen')).toBe('In [Combat], deal 2 more damage and take 2 less damage for every awakened Arcane spirit you have.');
 		expect(classText('The Corruptor')).not.toMatch(/initiative/i);
 		expect(classText('The Corruptor')).toBe('When I awaken, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit.');
 		expect(classText('Ocean King')).toBe('At the [Navigation] reveal, you may change your destination and gain 2 Arcane Attack Dice.');
