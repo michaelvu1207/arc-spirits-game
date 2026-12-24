@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      windows_probe:
+        description: 'Run just the Windows web game crash and recovery probe'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -18,7 +24,51 @@ env:
   HOST_SECRET_KEY: ci-host-secret
 
 jobs:
+  # On demand only. No new push/PR workload. The hosted machine exercises
+  # Windows browser builds, not a particular player's physical Direct3D GPU.
+  windows-resilience:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_probe
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run art:fetch
+        id: prepared
+      # The Windows runner ships with the stable Edge and Chrome channels.
+      - name: Edge
+        run: npm run test:web-resilience -- --browser=msedge --cycles=18 --report
+      - name: Chrome
+        if: "!cancelled() && steps.prepared.outcome == 'success'"
+        run: npm run test:web-resilience -- --browser=chrome --cycles=18 --report
+      - name: Firefox
+        if: "!cancelled() && steps.prepared.outcome == 'success'"
+        run: |
+          npx playwright install firefox
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:web-resilience -- --browser=firefox --cycles=18 --report
+      - name: Print the bounded diagnostic reports, including partial crash traces
+        if: "!cancelled() && steps.prepared.outcome == 'success'"
+        run: |
+          Get-ChildItem -Path output -Filter 'web-resilience-*.jsonl' | ForEach-Object {
+            Get-Content -LiteralPath $_.FullName
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-resilience
+          path: output/web-resilience-*.jsonl
+          if-no-files-found: warn
+          retention-days: 14
+
   portable-web:
+    if: "!inputs.windows_probe"
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -44,6 +94,7 @@ jobs:
       - run: npm run gate:csp
 
   browser-platforms:
+    if: "!inputs.windows_probe"
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -64,6 +115,7 @@ jobs:
           retention-days: 14
 
   authoritative-journeys:
+    if: "!inputs.windows_probe"
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
