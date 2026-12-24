@@ -10,6 +10,53 @@ test.beforeEach(async ({ page }) => {
 	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 });
 
+test('only a dismissed encounter stays closed on reload, scoped to its game and seat', async ({
+	page
+}) => {
+	const render = async (game = 'first', seat = 'Red', combat = 'one') => {
+		await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
+		await page.evaluate(
+			async ({ fixtures, game, seat, combat }) => {
+				await (await import(fixtures)).showEncounter(game, seat, combat);
+			},
+			{ fixtures, game, seat, combat }
+		);
+	};
+	const encounter = page.getByTestId('combat-continue');
+	await render();
+	await expect(encounter).toBeVisible();
+	// Losing the page before Continue must not silently consume the result.
+	await page.reload();
+	await render();
+	await expect(encounter).toBeVisible();
+	await encounter.click();
+	await expect(encounter).toHaveCount(0);
+	await page.reload();
+	await render();
+	await expect(page.getByTestId('stage-waiting')).toHaveCount(1);
+	await expect(encounter).toHaveCount(0);
+	for (const args of [
+		['first', 'Blue', 'one'],
+		['second', 'Red', 'one'],
+		['first', 'Red', 'two']
+	]) {
+		await render(...args);
+		await expect(encounter).toBeVisible();
+	}
+	// With storage denied, the player can still dismiss the result in this mount.
+	await page.evaluate(() => {
+		Object.defineProperty(window, 'sessionStorage', {
+			get() {
+				throw new DOMException('Blocked', 'SecurityError');
+			}
+		});
+	});
+	await render('blocked');
+	await encounter.click();
+	await expect(page.getByTestId('stage-waiting')).toHaveCount(1);
+	await expect(encounter).toHaveCount(0);
+});
+
 test('a failed Mystic reroll does not turn a first strike into a tie', async ({ page }, info) => {
 	const [id, face] = Object.entries(faces.cards).find(([, card]) => card.name === 'Moon Eater')!;
 	const fight: CombatState = {

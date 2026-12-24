@@ -103,9 +103,22 @@
 	let concedeArmed = $state(false);
 	/** Which action sub-view the central stage is showing (null = the action grid). */
 	let activeAction = $state<ActiveAction>(null);
-	/** Last group-Encounter (PvP) combat id this client has shown + dismissed, so the
-	 *  auto-surfaced overlay doesn't keep re-opening for the rest of the round. */
-	let seenPvpCombatId = $state<string | null>(null);
+	// Presentation only. Keep one completion marker per scene in this tab, never
+	// the invitation code, combat log or a copy of the player's board.
+	function tabMarker(key: string): string | null {
+		try {
+			return browser ? sessionStorage.getItem(key) : null;
+		} catch {
+			return null;
+		}
+	}
+	function rememberInTab(key: string, value: string) {
+		try {
+			sessionStorage.setItem(key, value);
+		} catch {
+			// Blocked storage or quota: the in-memory guard still works.
+		}
+	}
 
 	const mySeat = $derived(member.seatColor);
 	const isHost = $derived(member.role === 'host');
@@ -169,10 +182,17 @@
 	// lingering combat doesn't re-open for the rest of the round.
 	const lastCombat = $derived(latestSeatCombat(room.combats, mySeat));
 	const myPvpCombat = $derived(lastCombat?.kind === 'pvp' ? lastCombat : null);
+	const encounterKey = 'asp:last-encounter';
+	let dismissedEncounter = $state(tabMarker(encounterKey));
+	// The same encounter can arrive in later revisions. A new game can
+	// reuse a seeded combat id, and another seat has its own result to read.
+	const encounter = $derived(
+		myPvpCombat ? JSON.stringify([room.gameId, room.round, mySeat, myPvpCombat.id]) : null
+	);
 	$effect(() => {
 		if (
-			myPvpCombat &&
-			myPvpCombat.id !== seenPvpCombatId &&
+			encounter &&
+			encounter !== dismissedEncounter &&
 			room.phase === 'location' &&
 			activeAction === null &&
 			!myPlayer?.pendingDraw &&
@@ -414,11 +434,7 @@
 	function finishOpening() {
 		showStartCutscene = false;
 		if (!cutsceneShownFor || forceStartCutscene) return;
-		try {
-			sessionStorage.setItem(openingKey, cutsceneShownFor);
-		} catch {
-			// The in-memory guard and an existing lock still work without storage.
-		}
+		rememberInTab(openingKey, cutsceneShownFor);
 	}
 	const myGuardianName = $derived(mySeat ? (room.seats[mySeat]?.selectedGuardian ?? null) : null);
 	const myGuardianIcon = $derived(
@@ -440,10 +456,7 @@
 		cutsceneShownFor = key;
 		// A returning player may already have committed a destination from
 		// another device. Never cover an active selection with the first-run show.
-		let seen = !!room.navigation[mySeat]?.locked;
-		try {
-			seen ||= sessionStorage.getItem(openingKey) === key;
-		} catch { /* Optional storage. */ }
+		const seen = !!room.navigation[mySeat]?.locked || tabMarker(openingKey) === key;
 		showStartCutscene = forceStartCutscene || !seen;
 	});
 
@@ -838,9 +851,12 @@
 	});
 
 	function continueAction() {
-		// Dismissing a group-Encounter combat: remember it so the auto-surface effect
-		// doesn't immediately re-open it (it lingers in room.combats all round).
-		if (activeAction === 'combat' && myPvpCombat) seenPvpCombatId = myPvpCombat.id;
+		// Only Continue acknowledges the result. A reload during the reveal
+		// must still show it; an acknowledged fight must not look like a new hit.
+		if (activeAction === 'combat' && encounter) {
+			dismissedEncounter = encounter;
+			if (room.gameId) rememberInTab(encounterKey, encounter);
+		}
 		activeAction = null;
 	}
 

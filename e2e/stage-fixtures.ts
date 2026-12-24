@@ -6,7 +6,7 @@ import SummonFxLayer from '../src/lib/components/play2d/board/SummonFxLayer.svel
 import { spiritImageMap } from '../src/lib/components/play2d/helpers';
 import { getAssetState, loadAssets } from '../src/lib/stores/assetStore.svelte';
 import { makePlayer } from '../src/lib/play/effects/classes/testHelpers';
-import type { CombatState } from '../src/lib/play/types';
+import type { CombatState, SeatColor } from '../src/lib/play/types';
 
 let dispose = () => {};
 
@@ -22,6 +22,51 @@ async function stage(width: number) {
 export async function showFight(combats: CombatState[]) {
 	const target = await stage(560);
 	const view = mount(CombatOverlay, { target, props: { combats, mySeat: 'Red' } });
+	dispose = () => {
+		void unmount(view);
+		target.remove();
+	};
+}
+
+/** Rebuild the real board with the same resolved encounter a reconnect would deliver. */
+export async function showEncounter(gameId: string, seatColor: SeatColor, id: string) {
+	const { createLobbyState, buildSessionProjection } = await import('../src/lib/play/runtime');
+	const { default: GameBoard2D } =
+		await import('../src/lib/components/play2d/board/GameBoard2D.svelte');
+	const target = await stage(1280);
+	const state = createLobbyState({ roomCode: 'RELOAD', guardianNames: [] });
+	state.status = 'active';
+	state.gameId = gameId;
+	state.round = 3;
+	state.phase = 'location';
+	state.revealedDestinations = true;
+	state.activeSeats = ['Red', 'Blue'];
+	for (const playerColor of state.activeSeats) {
+		state.players[playerColor] = makePlayer({
+			playerColor,
+			navigationDestination: 'Water Region',
+			phaseReady: true
+		});
+	}
+	state.combats = [
+		{
+			id,
+			kind: 'pvp',
+			step: 'resolved',
+			killed: false,
+			monster: null,
+			sides: state.activeSeats.map((seat) => ({
+				seat,
+				initiative: 1,
+				rolled: true,
+				damageDealt: 1
+			})),
+			log: ['Both sides attack.']
+		}
+	];
+	const member = { id: seatColor, role: 'player' as const, seatColor, displayName: seatColor };
+	const room = buildSessionProjection(state, member);
+	const view = mount(GameBoard2D, { target, props: { room, member, assets: getAssetState() } });
 	dispose = () => {
 		void unmount(view);
 		target.remove();
