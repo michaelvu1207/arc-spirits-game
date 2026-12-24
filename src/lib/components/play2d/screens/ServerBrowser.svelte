@@ -15,6 +15,7 @@
 	import { formatRelative } from '$lib/features/stats/format';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { readPreference, writePreference } from '$lib/preferences';
 	import { apiUrl } from '$lib/play/apiBase';
 	import ScreenScaffold from './ScreenScaffold.svelte';
 	import StateMessage from './StateMessage.svelte';
@@ -252,7 +253,7 @@
 	onMount(() => {
 		// Signed-in users get their account name (the $effect above sets it); guests
 		// restore their last-typed name.
-		if (browser && !accountName) name = localStorage.getItem(NAME_KEY) ?? '';
+		if (!accountName) name = readPreference(NAME_KEY) ?? '';
 		void refresh();
 		void fetch(apiUrl('/api/play/config'))
 			.then((res) => (res.ok ? res.json() : null))
@@ -283,7 +284,7 @@
 	$effect(() => {
 		// Persist GUEST names only — never let an edit clobber the account name in
 		// storage (the auth store owns that mirror for signed-in users).
-		if (browser && !auth.isSignedIn) localStorage.setItem(NAME_KEY, name);
+		if (!auth.isSignedIn) writePreference(NAME_KEY, name);
 	});
 
 	// The shell's top-right controls yield while the create sheet is up (they'd

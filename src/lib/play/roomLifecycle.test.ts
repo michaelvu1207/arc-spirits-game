@@ -132,6 +132,13 @@ describe('roomCloseReason — terminal statuses', () => {
 });
 
 describe('humanLastSeen', () => {
+	test('an explicit human member stays present even with a robot emoji in their name', () => {
+		expect(humanLastSeen([
+			{ displayName: `${BOT_NAME_PREFIX}Kai`, lastSeenAtMs: NOW, isBot: false },
+			{ displayName: 'Kai', lastSeenAtMs: NOW - 1, isBot: true }
+		])).toEqual([NOW]);
+	});
+
 	test('drops bot members and keeps human timestamps', () => {
 		const result = humanLastSeen([
 			{ displayName: 'Maiko', lastSeenAtMs: 10 },

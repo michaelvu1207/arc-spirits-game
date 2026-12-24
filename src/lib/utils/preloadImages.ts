@@ -3,7 +3,7 @@
  *
  * Loads a set of image URLs ahead of time so that later `<img>` / SVG `<image>`
  * references resolve instantly from the HTTP cache. Used to gate the play board
- * behind a loading screen until every compressed game asset is cached.
+ * behind a loading screen while art is fetched within a bounded time.
  */
 
 export interface PreloadProgress {
@@ -16,6 +16,8 @@ export interface PreloadOptions {
 	concurrency?: number;
 	/** Per-image ceiling (ms); a stalled request resolves anyway so the batch never hangs. */
 	timeoutMs?: number;
+	/** Overall budget (ms). Stop warming once it expires; unvisited URLs load on demand. */
+	maxWaitMs?: number;
 	/** Called after each image settles (success, error, or timeout). */
 	onProgress?: (progress: PreloadProgress) => void;
 	/** Abort the run early (e.g. on component unmount). */
@@ -23,8 +25,8 @@ export interface PreloadOptions {
 }
 
 /**
- * Warm the browser cache with the given image URLs. Resolves once every URL has
- * settled — a single broken or slow asset never blocks the rest of the batch.
+ * Warm the browser cache until all URLs have settled, the budget expires or
+ * the caller aborts. A broken asset never blocks the rest of the batch.
  * No-ops during SSR (returns immediately when there is no `window`).
  */
 export async function preloadImages(
@@ -36,6 +38,7 @@ export async function preloadImages(
 	if (typeof window === 'undefined') return;
 
 	const queue = [...new Set(urls)].filter(Boolean);
+	const deadline = performance.now() + (options.maxWaitMs ?? Infinity);
 	const total = queue.length;
 	let loaded = 0;
 	let cursor = 0;
@@ -43,31 +46,39 @@ export async function preloadImages(
 	onProgress?.({ loaded, total });
 	if (total === 0) return;
 
-	const loadOne = (url: string) =>
+	const loadOne = (url: string, remainingMs: number) =>
 		new Promise<void>((resolve) => {
 			const img = new Image();
 			let settled = false;
-			const finish = () => {
+			const finish = (cancel: boolean) => {
 				if (settled) return;
 				settled = true;
 				clearTimeout(timer);
+				signal?.removeEventListener('abort', cancelLoad);
 				img.onload = null;
 				img.onerror = null;
-				loaded += 1;
-				onProgress?.({ loaded, total });
+				// Detaching handlers alone leaves a stalled request competing with
+				// the next wave of images (and the live game) for a connection.
+				if (cancel) img.removeAttribute('src');
+				if (!signal?.aborted) {
+					loaded += 1;
+					onProgress?.({ loaded, total });
+				}
 				resolve();
 			};
-			const timer = setTimeout(finish, timeoutMs);
-			img.onload = finish;
-			img.onerror = finish;
+			const cancelLoad = () => finish(true);
+			const timer = setTimeout(cancelLoad, Math.min(timeoutMs, Math.ceil(remainingMs)));
+			signal?.addEventListener('abort', cancelLoad, { once: true });
+			img.onload = img.onerror = () => finish(false);
 			img.src = url;
 		});
 
 	async function worker() {
 		while (cursor < queue.length) {
-			if (signal?.aborted) return;
+			const remainingMs = deadline - performance.now();
+			if (signal?.aborted || remainingMs <= 0) return;
 			const url = queue[cursor++];
-			await loadOne(url);
+			await loadOne(url, remainingMs);
 		}
 	}
 

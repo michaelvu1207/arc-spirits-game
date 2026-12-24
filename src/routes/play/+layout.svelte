@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
+	import { page } from '$app/state';
+	import { getPlayState } from '$lib/stores/playStore.svelte';
 	import SplatBackground from '$lib/components/play2d/shell/SplatBackground.svelte';
 	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
 	import { installTouchSurface } from '$lib/play/touchSurface';
@@ -8,7 +10,11 @@
 
 	const graphics = getGraphicsSettings();
 
-	// The Arcane Abyss world that sits behind every /play screen.
+	// Never start the menu scene behind an opaque board, even while a direct
+	// room link is still loading. A lobby, unlike the board, uses the menu art.
+	const play = getPlayState();
+	const menuVisible = $derived(!page.params.roomCode ||
+		(play.room?.roomCode === page.params.roomCode.toUpperCase() && play.room.status === 'lobby'));
 	const SPLAT_SRC = '/splats/abyssal-portal.spz';
 
 	// Every /play screen is a touch surface: no long-press menu, no picture drag, no pinch
@@ -16,18 +22,9 @@
 	onMount(() => installTouchSurface());
 </script>
 
-<!--
-	Persistent world. Mounted ONCE for the entire /play section: because this layout
-	is shared by every /play/* route, SvelteKit keeps it alive across client-side
-	navigation and only swaps the page below. The splat therefore never tears down
-	and re-initialises (no WebGL rebuild, no .spz re-fetch, no black flash + fade-in) —
-	the foreground UI just transitions over a continuous background.
-
-	MenuShell is transparent so this shows through; the void color here is the
-	fallback when the player turns the splat Background Off.
--->
+<!-- Adjacent menu screens share the same scene. The board owns its own world. -->
 <div class="play-bg" aria-hidden="true">
-	{#if graphics.splatEnabled}
+	{#if menuVisible && graphics.splatEnabled}
 		<SplatBackground src={SPLAT_SRC} blur={0} push={0} />
 	{/if}
 </div>

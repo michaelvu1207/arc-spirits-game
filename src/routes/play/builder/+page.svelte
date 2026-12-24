@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { browser } from '$app/environment';
+	import { readPreference, writePreference } from '$lib/preferences';
 	import GameIcon from '$lib/components/GameIcon.svelte';
 	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
 	import TraitTracker from '$lib/components/play2d/seat/TraitTracker.svelte';
@@ -45,12 +45,11 @@
 	}
 
 	function persist() {
-		if (browser) localStorage.setItem(LS_KEY, JSON.stringify({ teamName, board }));
+		writePreference(LS_KEY, JSON.stringify({ teamName, board }));
 	}
 	function restore() {
-		if (!browser) return;
 		try {
-			const raw = localStorage.getItem(LS_KEY);
+			const raw = readPreference(LS_KEY);
 			if (!raw) return;
 			const data = JSON.parse(raw) as { teamName?: string; board?: (string | null)[] };
 			if (Array.isArray(data.board)) {

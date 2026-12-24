@@ -1,6 +1,9 @@
 import { browser } from '$app/environment';
 import { invalidate } from '$app/navigation';
-import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
+import { writePreference } from '$lib/preferences';
+import { authCookiesBlocked } from './authCookies';
+import { withinAuthDeadline } from './sessionSnapshot';
+import type { AuthChangeEvent, Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { capacitorOAuthDeps, isNativeShell, runNativeOAuth } from './nativeOAuth';
 
 export interface Profile {
@@ -66,13 +69,16 @@ class AuthStore {
 	/** True while the sign-in service has not yet said who this browser is (it was slow or
 	 *  unreachable at load). "No user" then means "not known yet", never "nobody". */
 	pending = $state(false);
+	/** The SDK removed this browser's login but the server did not acknowledge revocation. */
+	localSignOutOnly = $state(false);
 
 	#client: SupabaseClient | null = null;
+	#guestAttempt: Promise<string> | null = null;
 
 	/** FAIL-CLOSED identity quarantine. Set when an OAuth link exchange installed a
 	 *  session for the WRONG canonical identity and the local sign-out could not be
-	 *  PROVEN clean (auth-js resolves `{error}` — leaving the bad session in
-	 *  storage — on offline/5xx logout failures). While set, NO session or user is
+	 *  PROVEN clean. A request error alone cannot tell us whether the session
+	 *  was removed from storage. While set, NO session or user is
 	 *  accepted into this store (every `isSignedIn`-derived surface reads signed
 	 *  out, blocking all authenticated activity), and every sync retries the
 	 *  cleanup — lifted only once the wrong session is VERIFIABLY gone. Persisted
@@ -145,7 +151,7 @@ class AuthStore {
 		if (!client) return false;
 		try {
 			const { error } = await client.auth.signOut({ scope: 'local' });
-			if (error) return false;
+			if (error || authCookiesBlocked) return false;
 		} catch {
 			return false;
 		}
@@ -187,24 +193,48 @@ class AuthStore {
 				void this.#retryQuarantineCleanup().then((cleaned) => {
 					if (cleaned) void invalidate('supabase:auth');
 				});
-			} else {
+			} else if (!pending) {
 				this.#liftQuarantine();
 			}
 			return;
 		}
+		if (user) this.localSignOutOnly = false;
 		this.session = session;
 		this.user = user;
-		const nextProfile = user ? profile : null;
+		const nextProfile = user && profile?.id === user.id ? profile : null;
 		this.profile = nextProfile;
 		// Read the PARAM, never `this.profile` — reading the reactive field here would
 		// make the calling layout effect depend on it and loop (effect_update_depth).
 		if (browser && nextProfile?.display_name) {
-			localStorage.setItem(PLAYER_NAME_KEY, nextProfile.display_name);
+			writePreference(PLAYER_NAME_KEY, nextProfile.display_name);
 		}
+	}
+
+	/**
+	 * Auth-js broadcasts SIGNED_IN on tab focus even without a change. A clock
+	 * ahead of the server can also make *every* getSession() trigger TOKEN_REFRESHED.
+	 * Never feed those events back into another read. Rotate the bearer for an
+	 * already verified identity (needed by Capacitor), but never promote a new
+	 * identity, clear pending, or adopt a profile from an SDK event.
+	 */
+	needsRevalidation(event: AuthChangeEvent, next: Session | null): boolean {
+		if (event !== 'TOKEN_REFRESHED' && event !== 'SIGNED_IN' && event !== 'INITIAL_SESSION') {
+			return true; // In particular, always honor SIGNED_OUT and USER_UPDATED.
+		}
+		if (event === 'TOKEN_REFRESHED' && this.pending && !this.user) return false;
+		if (this.user?.id !== next?.user?.id) return true;
+		if (!this.user || !next) return false;
+		if (event === 'SIGNED_IN' && next.user.updated_at !== this.user.updated_at) return true;
+		if (this.session?.access_token !== next.access_token) {
+			this.session = { ...next, user: this.user };
+		}
+		return false;
 	}
 
 	#c(): SupabaseClient {
 		if (!this.#client) throw new Error('Auth is still initializing — try again in a moment.');
+		if (this.#quarantined)
+			throw new Error('Account cleanup is pending. Check your connection and try again.');
 		return this.#client;
 	}
 
@@ -217,14 +247,26 @@ class AuthStore {
 			options: { data: { display_name: displayName.trim() || 'Nameless Spirit' } }
 		});
 		if (error) throw error;
-		if (data.session) await invalidate('supabase:auth');
+		if (data.session) await this.#confirmSignIn(data.session.user.id);
 		return data;
 	}
 
 	async signInEmail(email: string, password: string) {
-		const { error } = await this.#c().auth.signInWithPassword({ email: email.trim(), password });
+		const { data, error } = await this.#c().auth.signInWithPassword({
+			email: email.trim(),
+			password
+		});
 		if (error) throw error;
+		await this.#confirmSignIn(data.user.id);
+	}
+
+	async #confirmSignIn(expected: string) {
 		await invalidate('supabase:auth');
+		if (this.pending || this.#quarantined || this.user?.id !== expected) {
+			throw new Error(
+				'Could not confirm your session. Check your connection and that cookies are allowed, then try again.'
+			);
+		}
 	}
 
 	async signInWithProvider(provider: OAuthProvider) {
@@ -245,14 +287,50 @@ class AuthStore {
 		if (error) throw error;
 	}
 
-	/** Instant, frictionless identity. Requires the project's "Anonymous sign-ins"
-	 *  toggle to be enabled; until then this throws `anonymous_provider_disabled`. */
-	async signInAnon(displayName?: string) {
-		const { error } = await this.#c().auth.signInAnonymously({
-			options: displayName ? { data: { display_name: displayName.trim() } } : undefined
-		});
-		if (error) throw error;
-		await invalidate('supabase:auth');
+	// Multiple taps in one tab share #guestAttempt. A separate Web Lock serializes
+	// first visits across tabs; re-read the cookie INSIDE it, since another tab may
+	// already have created an account while this tab was waiting.
+	async #establishGuest(name: string): Promise<string> {
+		const resolve = async () => {
+			const client = this.#c();
+			const stored = await withinAuthDeadline(client.auth.getSession());
+			if (!stored || stored.error || authCookiesBlocked || this.pending || this.#quarantined) {
+				throw new GuestIdentityUnavailable('Could not verify your account. Please try again.');
+			}
+			let expected = stored.data.session?.user?.id;
+			if (!stored.data.session && !this.user) {
+				const { data, error } = await client.auth.signInAnonymously({
+					options: { data: { display_name: name } }
+				});
+				if (error) throw error;
+				expected = data.session?.user?.id;
+			}
+			if (!expected)
+				throw new GuestIdentityUnavailable('Could not verify your account. Please try again.');
+			try {
+				await this.#confirmSignIn(expected);
+			} catch (error) {
+				throw new GuestIdentityUnavailable(
+					error instanceof Error
+						? error.message
+						: 'Could not verify your account. Please try again.',
+					error
+				);
+			}
+			return this.displayName ?? name;
+		};
+		if (typeof navigator === 'undefined' || !navigator.locks) return resolve();
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 5_000);
+		try {
+			return await navigator.locks.request(
+				'arc-create-guest',
+				{ signal: controller.signal },
+				resolve
+			);
+		} finally {
+			clearTimeout(timer);
+		}
 	}
 
 	/**
@@ -272,34 +350,40 @@ class AuthStore {
 	 */
 	async resolvePlayIdentity(typedName: string): Promise<string> {
 		const name = (typedName || '').trim().slice(0, 40) || 'Nameless Spirit';
-		if (!this.user && this.pending) {
-			// Not known yet is not nobody: a new guest made now would replace the identity this
-			// browser already has, and the player would come back as a stranger to their own game.
-			await invalidate('supabase:auth');
-			if (!this.user && this.pending) {
-				throw new GuestIdentityUnavailable(
-					'Could not check who you are — the sign-in service is not answering. Check your connection and try again.'
-				);
-			}
+		const owner = this.user?.id;
+		if (this.pending) await invalidate('supabase:auth');
+		if (owner && this.user?.id !== owner) {
+			throw new GuestIdentityUnavailable('Your account changed. Please try again.');
+		}
+		if (this.pending || this.#quarantined) {
+			// Unknown is not signed out. Never replace a session or act on a stale profile.
+			throw new GuestIdentityUnavailable(
+				'Could not check who you are — the sign-in service is not answering. Check your connection and try again.'
+			);
 		}
 		if (!this.user) {
 			try {
-				await this.signInAnon(name);
+				this.#guestAttempt ??= this.#establishGuest(name).finally(() => {
+					this.#guestAttempt = null;
+				});
+				return await this.#guestAttempt;
 			} catch (err) {
+				if (err instanceof GuestIdentityUnavailable) throw err;
 				const code = (err as { code?: string } | null)?.code;
-				if (code === 'anonymous_provider_disabled') {
-					throw new GuestPlayDisabled();
-				}
+				if (code === 'anonymous_provider_disabled') throw new GuestPlayDisabled();
 				throw new GuestIdentityUnavailable(
 					'Could not create your guest identity — you appear to be offline or the sign-in service is unavailable. Check your connection and try again.',
 					err
 				);
 			}
-			return name;
 		}
 		if (this.isPermanent) return this.profile?.display_name ?? name;
 		if (this.profile && this.profile.display_name !== name) {
+			const guestId = this.user.id;
 			await this.updateDisplayName(name).catch(() => {});
+			if (this.pending || this.user?.id !== guestId) {
+				throw new GuestIdentityUnavailable('Your account changed. Please try again.');
+			}
 		}
 		return name;
 	}
@@ -345,22 +429,27 @@ class AuthStore {
 	}
 
 	async updateDisplayName(name: string) {
-		if (!this.user) throw new Error('Sign in to set a display name.');
+		if (!this.user || this.pending) throw new Error('Sign in to set a display name.');
+		const owner = this.user.id;
 		const trimmed = name.trim().slice(0, 40) || 'Nameless Spirit';
 		const { error } = await this.#c()
 			.from('profiles')
 			.update({ display_name: trimmed })
-			.eq('id', this.user.id);
+			.eq('id', owner);
 		if (error) throw error;
+		if (this.user?.id !== owner || this.pending)
+			throw new Error('Your session changed. Please try again.');
 		await this.#c()
 			.auth.updateUser({ data: { display_name: trimmed } })
 			.catch(() => {});
-		if (browser) localStorage.setItem(PLAYER_NAME_KEY, trimmed);
+		if (this.user?.id !== owner || this.pending)
+			throw new Error('Your session changed. Please try again.');
+		writePreference(PLAYER_NAME_KEY, trimmed);
 		await invalidate('supabase:auth');
 	}
 
 	async sendPasswordReset(email: string) {
-		const redirectTo = browser ? `${location.origin}/auth/callback?next=/account` : undefined;
+		const redirectTo = browser ? `${location.origin}/auth/callback?next=/account/recover` : undefined;
 		const { error } = await this.#c().auth.resetPasswordForEmail(email.trim(), { redirectTo });
 		if (error) throw error;
 	}
@@ -371,8 +460,16 @@ class AuthStore {
 	async reauthenticate(currentPassword: string) {
 		const email = this.user?.email;
 		if (!email) throw new Error('Re-authentication requires an email + password account.');
-		const { error } = await this.#c().auth.signInWithPassword({ email, password: currentPassword });
-		if (error) throw new Error('Current password is incorrect.');
+		const owner = this.user?.id;
+		const { data, error } = await this.#c().auth.signInWithPassword({
+			email,
+			password: currentPassword
+		});
+		if (error?.code === 'invalid_credentials') throw new Error('Current password is incorrect.');
+		if (error) throw error;
+		if (!owner || data.user.id !== owner || this.user?.id !== owner) {
+			throw new Error('Your session changed. Please try again.');
+		}
 	}
 
 	/** Change the password of a signed-in (permanent) account. */
@@ -390,9 +487,7 @@ class AuthStore {
 
 	/** Revoke the session on ALL devices, not just this one. */
 	async signOutEverywhere() {
-		await this.#c().auth.signOut({ scope: 'global' });
-		this.profile = null;
-		await invalidate('supabase:auth');
+		await this.#signOut('global');
 	}
 
 	/** Permanently delete the account + profile (server-side, service-role). Historical
@@ -411,7 +506,31 @@ class AuthStore {
 	}
 
 	async signOut() {
-		await this.#c().auth.signOut();
+		// auth-js defaults to global, which would also evict a player on other devices.
+		await this.#signOut('local');
+	}
+
+	async #signOut(scope: 'global' | 'local') {
+		const client = this.#c();
+		const owner = this.user?.id;
+		const result = await withinAuthDeadline(client.auth.signOut({ scope }), 12_000);
+		if (authCookiesBlocked) throw new Error('Allow cookies to confirm sign-out.');
+		const unconfirmed = !result || !!result.error;
+		if (unconfirmed) {
+			// Current auth-js signs out locally *before* asking the server to
+			// revoke this device. Never put credentials back; check storage to
+			// distinguish that partial success from a login that is still here.
+			const stored = scope === 'local'
+				? await withinAuthDeadline(client.auth.getSession(), 2_000).catch(() => undefined)
+				: null;
+			if (!stored || stored.error || stored.data.session || authCookiesBlocked) {
+				throw result?.error ?? new Error('Sign-out is not confirmed yet. Check your connection and try again.');
+			}
+		}
+		if (this.user && this.user.id !== owner) return; // another tab signed in
+		this.localSignOutOnly = unconfirmed;
+		this.session = null;
+		this.user = null;
 		this.profile = null;
 		await invalidate('supabase:auth');
 	}

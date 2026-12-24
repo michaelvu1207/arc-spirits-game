@@ -28,19 +28,20 @@ export const VISUAL_QUALITY_OPTIONS: { value: VisualQuality; label: string }[] =
 	{ value: 'high', label: 'High' }
 ];
 
-/** Device-aware first-run default: off on metered/Data-Saver connections, a gentle
- *  30 FPS cap on phones (coarse pointer / small screen), full 60 on desktop. The
- *  player's explicit choice (stored) always wins on subsequent visits. */
-function defaultSplatQuality(): SplatQuality {
-	if (typeof window === 'undefined') return '60';
-	if (prefersReducedData()) return 'off';
-	const isPhone =
-		window.matchMedia('(pointer: coarse)').matches ||
-		window.matchMedia('(max-width: 600px)').matches;
-	return isPhone ? '30' : '60';
-}
+/** A wallpaper should not consume the foreground UI's entire frame budget.
+ * Keep 60 available as an opt-in and preserve any explicit saved choice. */
+const splatQuality = persistedState<SplatQuality>(
+	'asp:splat-quality',
+	prefersReducedData() ? 'off' : '30',
+	{ deserialize: (raw) => validatedQuality(raw, SPLAT_QUALITY_OPTIONS) }
+);
 
-const splatQuality = persistedState<SplatQuality>('asp:splat-quality', defaultSplatQuality());
+function validatedQuality<T extends string>(raw: string, options: { value: T }[]): T {
+	const value: unknown = JSON.parse(raw);
+	const option = options.find((entry) => entry.value === value);
+	if (!option) throw new Error('Unknown graphics setting');
+	return option.value;
+}
 
 function defaultVisualQuality(): VisualQuality {
 	if (typeof window === 'undefined') return 'balanced';
@@ -51,11 +52,40 @@ function defaultVisualQuality(): VisualQuality {
 	return isPhone ? 'battery' : 'balanced';
 }
 
-const visualQuality = persistedState<VisualQuality>('asp:visual-quality', defaultVisualQuality());
+const visualQuality = persistedState<VisualQuality>('asp:visual-quality', defaultVisualQuality(), {
+	deserialize: (raw) => validatedQuality(raw, VISUAL_QUALITY_OPTIONS)
+});
+
+// After a driver reset or a tab discard, don't immediately recreate the
+// expensive world on the next room or reload. Keep the preference intact;
+// this is a per-tab safety latch, never a permanent hardware blacklist.
+const RESET_KEY = 'asp:graphics-reset';
+function restoredAfterReset() {
+	if (typeof document === 'undefined') return false;
+	if ((document as Document & { wasDiscarded?: boolean }).wasDiscarded) return true;
+	try {
+		return sessionStorage.getItem(RESET_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+let safeGraphics = $state(restoredAfterReset());
+
+export function markGraphicsReset() {
+	safeGraphics = true;
+	try {
+		sessionStorage.setItem(RESET_KEY, '1');
+	} catch {
+		// The in-memory latch still protects in-app navigation.
+	}
+}
 
 /** Reactive view of the graphics settings (read inside components/effects). */
 export function getGraphicsSettings() {
 	return {
+		get safeGraphics() {
+			return safeGraphics;
+		},
 		get splatQuality() {
 			return splatQuality.value;
 		},
@@ -73,12 +103,24 @@ export function getGraphicsSettings() {
 		},
 		/** OS reduced-motion is authoritative for decorative motion on the web. */
 		get reducedMotion() {
-			return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			return (
+				typeof window !== 'undefined' &&
+				window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			);
 		}
 	};
 }
 
 export function setSplatQuality(value: SplatQuality) {
+	// Turning the background off and back on is an explicit retry.
+	if (safeGraphics && (value === 'off' || splatQuality.value === 'off')) {
+		safeGraphics = false;
+		try {
+			sessionStorage.removeItem(RESET_KEY);
+		} catch {
+			// Storage is optional.
+		}
+	}
 	splatQuality.value = value;
 }
 

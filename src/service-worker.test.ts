@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('$service-worker', () => ({
+	build: ['/app.js'],
+	files: ['/icon.png', '/splats/portal.spz', '/video/trailer.mp4'],
+	version: 'new'
+}));
+
+const origin = 'https://game.invalid';
+const cache = {
+	match: vi.fn<() => Promise<Response | undefined>>(),
+	put: vi.fn<() => Promise<void>>(),
+	addAll: vi.fn<() => Promise<void>>()
+};
+const storage = {
+	open: vi.fn(async () => cache),
+	keys: vi.fn(async () => ['arc-spirits-shell-old', 'arc-spirits-shell-new', 'other']),
+	delete: vi.fn(async () => true)
+};
+const claim = vi.fn();
+const network = vi.fn(async () =>
+	Object.defineProperty(new Response('online'), 'type', { value: 'basic' })
+);
+const pending: Promise<unknown>[] = [];
+const waitUntil = (work: Promise<unknown>) => pending.push(work);
+const handlers: Record<string, (event: Partial<FetchEvent>) => void> = {};
+
+function intercepted(path: string, init?: RequestInit): Promise<Response> | undefined {
+	let result: Promise<Response> | undefined;
+	handlers.fetch({
+		request: new Request(new URL(path, origin), init),
+		respondWith: (response) => {
+			result = Promise.resolve(response);
+		},
+		waitUntil
+	});
+	return result;
+}
+
+beforeEach(async () => {
+	vi.resetModules();
+	vi.resetAllMocks();
+	pending.length = 0;
+	vi.stubGlobal('caches', storage);
+	vi.stubGlobal('location', new URL(origin + '/service-worker.js'));
+	vi.stubGlobal('fetch', network);
+	vi.stubGlobal('self', {
+		clients: { claim },
+		skipWaiting: vi.fn(),
+		addEventListener: (name: string, fn: (typeof handlers)[string]) => {
+			handlers[name] = fn;
+		}
+	});
+	await import('./service-worker');
+});
+
+afterEach(async () => {
+	await Promise.all(pending);
+	vi.unstubAllGlobals();
+});
+
+describe('service worker cache failures', () => {
+	it('serves shell cache hits and the offline navigation fallback', async () => {
+		cache.match.mockResolvedValueOnce(new Response('cached chunk'));
+		expect(await (await intercepted('/app.js'))?.text()).toBe('cached chunk');
+		expect(network).not.toHaveBeenCalled();
+		network.mockRejectedValueOnce(new Error('offline'));
+		cache.match.mockResolvedValueOnce(new Response('offline shell'));
+		expect(await (await intercepted('/play'))?.text()).toBe('offline shell');
+	});
+
+	it('still loads shell chunks when the browser denies or loses cache access', async () => {
+		storage.open.mockRejectedValueOnce(new DOMException('Blocked', 'SecurityError'));
+		expect(await (await intercepted('/app.js'))?.text()).toBe('online');
+		cache.match.mockRejectedValueOnce(new Error('read failed'));
+		expect(await (await intercepted('/app.js'))?.text()).toBe('online');
+		expect(network).toHaveBeenCalledTimes(2);
+	});
+
+	it('preserves the online response and settles quota failures without a detached rejection', async () => {
+		cache.put.mockRejectedValueOnce(new DOMException('Full', 'QuotaExceededError'));
+		const response = await intercepted('/play');
+		expect(await response?.text()).toBe('online');
+		expect(pending).toHaveLength(1);
+		await Promise.all(pending);
+		expect(cache.put).toHaveBeenCalledOnce();
+	});
+
+	it('preserves the original network error if both network and offline storage fail', async () => {
+		network.mockRejectedValueOnce(new Error('offline'));
+		storage.open.mockRejectedValueOnce(new Error('storage failed'));
+		await expect(intercepted('/play')).rejects.toThrow('offline');
+	});
+
+	it('leaves API, cross-origin, non-GET, streaming and partial requests to the browser', () => {
+		expect(intercepted('/api/play/config')).toBeUndefined();
+		expect(intercepted('https://assets.invalid/card.webp')).toBeUndefined();
+		expect(intercepted('/play', { method: 'POST' })).toBeUndefined();
+		expect(intercepted('/play', { cache: 'no-store' })).toBeUndefined();
+		expect(intercepted('/video/trailer.mp4')).toBeUndefined();
+		expect(intercepted('/splats/portal.spz')).toBeUndefined();
+		expect(intercepted('/clip', { headers: { Range: 'bytes=0-42' } })).toBeUndefined();
+		expect(storage.open).not.toHaveBeenCalled();
+		expect(network).not.toHaveBeenCalled();
+	});
+
+	it('does not persist private session responses even if the network request succeeds', async () => {
+		const response = Object.defineProperty(
+			new Response('session', { headers: { 'Cache-Control': 'private, no-cache, no-store' } }),
+			'type',
+			{ value: 'basic' }
+		);
+		network.mockResolvedValueOnce(response);
+		expect(await (await intercepted('/play'))?.text()).toBe('session');
+		expect(pending).toHaveLength(0);
+		expect(cache.put).not.toHaveBeenCalled();
+	});
+
+	it('precaches only the shell and trims only superseded Arc shell caches', async () => {
+		handlers.install({ waitUntil });
+		await Promise.all(pending);
+		expect(cache.addAll).toHaveBeenCalledWith(['/app.js', '/icon.png']);
+		handlers.activate({ waitUntil });
+		await Promise.all(pending);
+		expect(storage.delete).toHaveBeenCalledExactlyOnceWith('arc-spirits-shell-old');
+		expect(claim).toHaveBeenCalledOnce();
+	});
+
+	it('still claims clients if the cache directory cannot be read', async () => {
+		storage.keys.mockRejectedValueOnce(new Error('storage failed'));
+		handlers.activate({ waitUntil });
+		await Promise.all(pending);
+		expect(claim).toHaveBeenCalledOnce();
+	});
+});

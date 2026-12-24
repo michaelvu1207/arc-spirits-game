@@ -11,7 +11,7 @@
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
 	import { NOX, PETRA } from '$lib/play/guardians';
-	import { getLocationConfig, LOCATION_ACCENT, splatFor } from '$lib/play/locations';
+	import { getLocationConfig, LOCATION_ACCENT } from '$lib/play/locations';
 	import { battleActionsThisRound, buildLocationInteractions, isMonsterFightRow, monsterFightsLeft, plainsFightCredit, type LocationInteraction } from '$lib/play/locationInteractions';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -521,7 +521,7 @@
 			{:else if showNavBoard}
 				{#if confirmedDestination && mySeat}
 					<!-- The navigator clears to an enhanced "Going to {World}" circle hosting the
-			     chosen world's OWN masked splat. It measures its cell and sizes itself with
+			     chosen world's still image. It measures its cell and sizes itself with
 			     compassDiameter (like the compass) so it is never cropped, and falls back to
 			     the plain confirmed panel when a circle won't fit. -->
 					<ConfirmDestinationCircle
@@ -529,8 +529,7 @@
 						location={assets.gameLocations.get(confirmedDestination) ?? null}
 						iconPool={assets.iconPool}
 						accent={LOCATION_ACCENT[confirmedDestination] ?? '#8d8aa1'}
-						splatSrc={splatFor(confirmedDestination)}
-						canExit={true}
+						canExit={!busy}
 						onExit={() => onExitConfirmed?.()}
 					/>
 				{:else}

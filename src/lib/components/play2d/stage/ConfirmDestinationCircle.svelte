@@ -3,7 +3,7 @@
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
 	import { splatFor } from '$lib/play/locations';
 	import { decideNavMode, compassDiameter, RING_OVERHANG } from '$lib/play/viewMode';
-	import SplatBackground from '../shell/SplatBackground.svelte';
+	import { splatPoster } from '$lib/play/splatBudget';
 	import ConfirmedDestinationPanel from './ConfirmedDestinationPanel.svelte';
 
 	interface Props {
@@ -14,8 +14,6 @@
 		accent?: string;
 		location?: GameLocationAsset | null;
 		iconPool?: Map<string, IconPoolEntry>;
-		/** Splat for the chosen world; defaults to splatFor(destination). */
-		splatSrc?: string;
 		/** Whether "Change selection" is allowed (navigation still open). */
 		canExit?: boolean;
 		onExit: () => void;
@@ -26,7 +24,6 @@
 		accent = '#8d8aa1',
 		location = null,
 		iconPool = new Map(),
-		splatSrc,
 		canExit = true,
 		onExit
 	}: Props = $props();
@@ -46,7 +43,7 @@
 	const useCircle = $derived(mode === 'compass');
 	// Box sized so the full ring (drawn at RING_OVERHANG×) fits the cell uncropped.
 	const size = $derived(compassDiameter(boardW, boardH));
-	const src = $derived(splatSrc ?? splatFor(destination));
+	const poster = $derived(splatPoster(splatFor(destination)));
 </script>
 
 <div class="board" bind:clientWidth={boardW} bind:clientHeight={boardH} data-testid="confirm-circle">
@@ -60,12 +57,12 @@
 				style="--accent: {accent}; --overhang: {RING_OVERHANG};"
 				aria-hidden="true"
 			></div>
-			<!-- The circular MASK: a disc clipping its own mini splat + the going-to view. -->
+			<!-- A still of the same world. A new WebGL context on every lock used
+			     to retain workers and textures even after changing the selection. -->
 			<div class="disc" style="--accent: {accent}">
-				<!-- SECOND, separate renderer: the chosen world's splat, masked into the
-				     circle. push stays 0 — this is a static preview, NOT the background that
-				     dollies in on enter. -->
-				<SplatBackground {src} blur={2} push={0} contained={true} />
+				{#if poster}
+					<img class="world-preview" src={poster} alt="" decoding="async" />
+				{/if}
 				<div class="scrim" aria-hidden="true"></div>
 				<div class="content">
 					<span class="going">Going to</span>
@@ -127,7 +124,15 @@
 			inset 0 0 80px -30px color-mix(in srgb, var(--accent) 30%, transparent);
 		pointer-events: none;
 	}
-	/* The masked disc: clips the mini splat + the going-to view into a true circle. */
+	.world-preview {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		filter: blur(2px);
+		transform: scale(1.04);
+	}
 	.disc {
 		position: relative;
 		width: 100%;
@@ -137,7 +142,7 @@
 		border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
 		box-shadow: 0 24px 70px -24px rgba(0, 0, 0, 0.85);
 	}
-	/* Soft radial scrim over the splat so the white content stays legible (the heavy
+	/* Soft radial scrim over the still so the white content stays legible (the heavy
 	   full-screen vignette is suppressed in contained mode). */
 	.scrim {
 		position: absolute;

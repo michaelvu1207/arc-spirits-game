@@ -1,22 +1,39 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { onDestroy } from 'svelte';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { AccountAction, confirmGuestSignOut, SIGN_OUT_FAILED } from '$lib/auth/accountAction.svelte';
 
-	let busy = $state(false);
+	const action = new AccountAction();
+	const waiting = $derived(auth.pending || auth.isQuarantined);
+	let disposed = false;
+	onDestroy(() => {
+		disposed = true;
+		action.reset();
+	});
 
-	async function handleSignOut() {
-		if (busy) return;
-		busy = true;
-		try {
-			await auth.signOut();
-			await goto('/game');
-		} finally {
-			busy = false;
-		}
+	let owner: string | null | undefined;
+	$effect(() => {
+		const id = auth.user?.id ?? null;
+		if (owner !== id) action.reset();
+		owner = id;
+	});
+
+	function handleSignOut() {
+		if (waiting || action.busy || !confirmGuestSignOut(auth.isAnonymous)) return;
+		return action.run(
+			async () => {
+				await auth.signOut();
+				if (!disposed && !auth.isSignedIn) await goto(auth.localSignOutOnly ? '/account' : '/game');
+			},
+			{ failure: SIGN_OUT_FAILED }
+		);
 	}
 </script>
 
-{#if auth.isSignedIn}
+{#if waiting}
+	<a href="/account" class="chip">Checking account…</a>
+{:else if auth.isSignedIn}
 	<div class="acct" data-testid="account-widget">
 		<a href="/account" class="chip" data-testid="nav-account" title="Account">
 			<span class="avatar" aria-hidden="true">{(auth.displayName ?? '?').slice(0, 1).toUpperCase()}</span>
@@ -27,7 +44,7 @@
 			class="signout"
 			type="button"
 			onclick={handleSignOut}
-			disabled={busy}
+			disabled={action.busy}
 			data-testid="nav-signout"
 			title="Sign out"
 			aria-label="Sign out"
@@ -37,13 +54,25 @@
 				<path d="M16 17l5-5-5-5M21 12H9" stroke-linecap="round" stroke-linejoin="round" />
 			</svg>
 		</button>
+		{#if action.error}<span role="alert" class="signout-error">{action.error}</span>{/if}
 	</div>
 {:else}
 	<a href="/account" class="signin-btn" data-testid="nav-signin">Sign In</a>
 {/if}
 
 <style>
+	.signout-error {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 8px);
+		width: min(270px, 75vw);
+		padding: 12px;
+		background: var(--color-shadow);
+		color: var(--color-bone);
+		font-size: 0.85rem;
+	}
 	.acct {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;

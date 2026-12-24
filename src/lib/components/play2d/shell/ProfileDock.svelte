@@ -1,22 +1,34 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { AccountAction, confirmGuestSignOut, SIGN_OUT_FAILED } from '$lib/auth/accountAction.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import GameIcon from '$lib/components/GameIcon.svelte';
 	import MatchHistoryOverlay from './MatchHistoryOverlay.svelte';
 
 	let open = $state(false);
 	let showHistory = $state(false);
-	let busy = $state(false);
+	const action = new AccountAction();
+	const waiting = $derived(auth.pending || auth.isQuarantined);
+	const busy = $derived(action.busy || waiting);
 
 	// Inline display-name editing.
 	let editingName = $state(false);
 	let nameDraft = $state('');
-	let nameError = $state<string | null>(null);
 
 	const displayName = $derived(auth.displayName ?? 'Nameless Spirit');
 	const initial = $derived((auth.displayName ?? '?').slice(0, 1).toUpperCase());
 	const userId = $derived(auth.user?.id ?? null);
+
+	let owner: string | null | undefined;
+	$effect(() => {
+		if (owner !== userId) {
+			action.reset();
+			nameDraft = '';
+			editingName = showHistory = open = false;
+			owner = userId;
+		}
+	});
 
 	const hover = () => playMenuSfx('ui-hover', { volume: 0.4 });
 	const click = () => playMenuSfx('ui-click');
@@ -35,35 +47,32 @@
 
 	function startEdit() {
 		nameDraft = auth.displayName ?? '';
-		nameError = null;
+		action.error = null;
 		editingName = true;
 		click();
 	}
 
-	async function saveName(e: SubmitEvent) {
+	function saveName(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy) return;
-		busy = true;
-		nameError = null;
-		try {
+		return action.run(async (isCurrent) => {
 			await auth.updateDisplayName(nameDraft);
-			editingName = false;
-		} catch (err) {
-			nameError = err instanceof Error ? err.message : 'Could not save name.';
-		} finally {
-			busy = false;
-		}
+			if (isCurrent()) editingName = false;
+		});
 	}
 
-	async function signOut() {
-		if (busy) return;
-		busy = true;
-		try {
-			await auth.signOut();
-			close();
-		} finally {
-			busy = false;
-		}
+	function signOut() {
+		if (busy || !confirmGuestSignOut(auth.isAnonymous)) return;
+		return action.run(
+			async () => {
+				await auth.signOut();
+				if (!auth.isSignedIn) {
+					close();
+					if (auth.localSignOutOnly) await goto('/account');
+				}
+			},
+			{ failure: SIGN_OUT_FAILED }
+		);
 	}
 
 	function openHistory() {
@@ -90,7 +99,10 @@
 		<button class="catch" type="button" aria-label="Close profile menu" onclick={close}></button>
 
 		<div class="pop" role="dialog" aria-label="Your profile">
-			{#if auth.isSignedIn}
+			{#if waiting}
+				<p class="signed-out-lead" role="status">Checking your session…</p>
+				<button class="btn-primary block" type="button" onclick={goAccount}>Account</button>
+			{:else if auth.isSignedIn}
 				<header class="pop-head">
 					<span class="avatar lg" aria-hidden="true">{initial}</span>
 					<div class="who">
@@ -115,10 +127,9 @@
 										Cancel
 									</button>
 								</div>
-								{#if nameError}<span class="name-err">{nameError}</span>{/if}
 							</form>
 						{:else}
-							<button class="name-btn" type="button" onclick={startEdit} title="Edit display name">
+							<button class="name-btn" type="button" disabled={busy} onclick={startEdit} title="Edit display name">
 								<span class="name">{displayName}</span>
 								<span class="pencil" aria-hidden="true">✎</span>
 							</button>
@@ -158,6 +169,7 @@
 						<span class="go" aria-hidden="true">→</span>
 					</button>
 				</nav>
+				{#if action.error}<span class="name-err" role="alert">{action.error}</span>{/if}
 			{:else}
 				<header class="pop-head solo">
 					<div class="who">
@@ -185,7 +197,9 @@
 		aria-expanded={open}
 		data-testid="profile-dock"
 	>
-		{#if auth.isSignedIn}
+		{#if waiting}
+			<span class="chip-name">Checking account…</span>
+		{:else if auth.isSignedIn}
 			<span class="avatar" aria-hidden="true">{initial}</span>
 			<span class="chip-text">
 				<span class="chip-name">{displayName}</span>
@@ -202,7 +216,7 @@
 	</button>
 </div>
 
-{#if showHistory && userId}
+{#if showHistory && userId && !waiting}
 	<MatchHistoryOverlay
 		{userId}
 		displayName={auth.displayName}

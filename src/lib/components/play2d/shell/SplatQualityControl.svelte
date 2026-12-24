@@ -29,6 +29,9 @@
 
 <div class="field">
 	<span class="lbl">{label}</span>
+	{#if graphics.safeGraphics}
+		<small data-testid="graphics-recovery">Using still images after a graphics reset or tab restore. Switch Background off and back on to retry.</small>
+	{/if}
 	<div class="seg" role="radiogroup" aria-label="{label} quality">
 		{#each SPLAT_QUALITY_OPTIONS as opt (opt.value)}
 			<button

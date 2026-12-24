@@ -200,7 +200,8 @@
 										<span class="what" class:muted={entry.redacted}>{entry.label}</span>
 										{#if entry.gains?.length}
 											<span class="gains">
-												{#each entry.gains as gain (gain)}<span class="gain" class:loss={gain.startsWith('−') || gain.startsWith('Lost')}>{gain}</span>{/each}
+												<!-- Two copies of the same spirit can give identical lines in one step. -->
+												{#each entry.gains as gain}<span class="gain" class:loss={gain.startsWith('−') || gain.startsWith('Lost')}>{gain}</span>{/each}
 											</span>
 										{/if}
 										{#if entry.reason}

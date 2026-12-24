@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// Exercise the original, full-size bucket explicitly. The active web
+// package already contains resized images and must not be transformed twice.
+vi.mock('$lib/supabase', () => ({
+	ART_PRESIZED: false,
+	STORAGE_BASE_URL: 'https://assets.example/storage/v1/object/public/game_assets'
+}));
 import { STORAGE_BASE_URL } from '$lib/supabase';
 import { gameImageUrl, originalImageUrl } from './storageImages';
 
@@ -27,4 +33,18 @@ describe('gameImageUrl', () => {
 		);
 		expect(originalImageUrl(`${STORAGE_BASE_URL}/x.png`)).toBeNull();
 	});
+});
+
+it('uses versioned, pre-sized art directly without requesting another transform', async () => {
+	const base = 'https://assets.example/storage/v1/object/public/game_assets/art/set-id';
+	vi.resetModules();
+	vi.doMock('$lib/supabase', () => ({ ART_PRESIZED: true, STORAGE_BASE_URL: base }));
+	try {
+		const packed = await import('./storageImages');
+		const url = packed.gameImageUrl('hex_spirits/a/front.png')!;
+		expect(url).toBe(base + '/hex_spirits/a/front.png');
+		expect(packed.originalImageUrl(url)).toBeNull();
+	} finally {
+		vi.doUnmock('$lib/supabase');
+	}
 });

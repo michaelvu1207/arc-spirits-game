@@ -155,7 +155,7 @@ export function humanLastSeen(
 	members: { displayName: string | null | undefined; lastSeenAtMs: number; isBot?: boolean }[]
 ): number[] {
 	return members
-		.filter((m) => !(m.isBot === true || (m.displayName ?? '').startsWith(BOT_NAME_PREFIX)))
+		.filter((m) => !(m.isBot ?? (m.displayName ?? '').startsWith(BOT_NAME_PREFIX)))
 		.map((m) => m.lastSeenAtMs);
 }
 

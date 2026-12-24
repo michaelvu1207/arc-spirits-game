@@ -51,6 +51,14 @@
 		onCopyGameLink = null
 	}: Props = $props();
 
+	let settingsButton: HTMLButtonElement;
+	function dismissSettings(event: KeyboardEvent) {
+		if (!settingsOpen || event.key !== 'Escape') return;
+		event.preventDefault();
+		settingsOpen = false;
+		settingsButton.focus();
+	}
+
 	const audioState = getGameAudio();
 	/** null: not tried; then whether the last copy worked (the menu item says so for a moment). */
 	let gameLinkCopied = $state<boolean | null>(null);
@@ -59,6 +67,8 @@
 		setTimeout(() => (gameLinkCopied = null), 2500);
 	}
 </script>
+
+<svelte:window onkeydown={dismissSettings} />
 
 <header class="nav-bar">
 	<div class="nav-center">
@@ -127,6 +137,7 @@
 			<button
 				type="button"
 				class="game-btn ghost ghost-btn icon-btn"
+				bind:this={settingsButton}
 				data-testid="toggle-settings"
 				aria-haspopup="menu"
 				aria-expanded={settingsOpen}
@@ -364,6 +375,10 @@
 	.icon-btn svg {
 		width: 18px;
 		height: 18px;
+	}
+	.settings-wrap > button[aria-expanded="true"] {
+		position: relative;
+		z-index: 31;
 	}
 	.settings-backdrop {
 		position: fixed;

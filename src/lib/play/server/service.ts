@@ -79,6 +79,7 @@ import {
 	requestSeat,
 	SEAT_AWAY_MS,
 	seatPresence,
+	seatRequestId,
 	takebackRefusalMessage,
 	type PresenceMember as SeatPresenceMember,
 	type TakebackOutcome
@@ -365,7 +366,11 @@ async function attachSeatFlags(
 		const shown: NonNullable<SpectatorProjection['seatRequests']> = {};
 		for (const seat of Object.keys(requests) as SeatColor[]) {
 			const request = requests[seat]!;
-			shown[seat] = { displayName: request.displayName, mine: request.memberId === viewerMemberId };
+			shown[seat] = {
+				displayName: request.displayName,
+				mine: request.memberId === viewerMemberId,
+				requestId: seatRequestId(request)
+			};
 		}
 		if (Object.keys(shown).length) projection.seatRequests = shown;
 	}
@@ -558,11 +563,25 @@ function actorForMember(state: PublicGameState, member: SessionMemberRow): GameA
  *  churn during rapid command/broadcast bursts. */
 const LAST_SEEN_THROTTLE_MS = 8_000;
 
-async function updateLastSeen(memberId: string, nowIso = new Date().toISOString()) {
-	await getPlayAdmin()
+async function updateLastSeen(memberId: string, nowIso: string, previous: string | null | undefined) {
+	const update = getPlayAdmin()
 		.from(PLAY_TABLES.MEMBERS)
 		.update({ last_seen_at: nowIso })
-		.eq('id', memberId);
+		.eq('id', memberId)
+		.eq('is_bot', false);
+	// A delayed heartbeat from another tab must not roll presence backwards.
+	if (previous) update.lt('last_seen_at', nowIso);
+	const { data, error } = await update.select('id').maybeSingle();
+	if (!error && data) return nowIso;
+	if (!error && previous) {
+		// A newer heartbeat may have won the race. Only that case is a success;
+		// a removed membership must not keep getting healthy 304 responses.
+		const fresh = await getMemberById(memberId);
+		if (fresh && !fresh.is_bot && Date.parse(fresh.last_seen_at) >= Date.parse(nowIso)) {
+			return fresh.last_seen_at;
+		}
+	}
+	throw kitError(503, 'Could not refresh room presence. Please retry.');
 }
 
 /** Refresh `last_seen_at` only if the stored timestamp is older than LAST_SEEN_THROTTLE_MS.
@@ -575,8 +594,7 @@ async function maybeUpdateLastSeen(
 	const prevMs = member.last_seen_at ? Date.parse(member.last_seen_at) : Number.NaN;
 	if (Number.isFinite(prevMs) && nowMs - prevMs < LAST_SEEN_THROTTLE_MS) return;
 	const nowIso = new Date(nowMs).toISOString();
-	member.last_seen_at = nowIso;
-	await updateLastSeen(member.id, nowIso);
+	member.last_seen_at = await updateLastSeen(member.id, nowIso, member.last_seen_at);
 }
 
 async function syncMemberMirrors(sessionId: string, state: PublicGameState) {
@@ -823,17 +841,45 @@ export async function enforceRoomDeadlines(roomCode: string): Promise<void> {
 
 // ── Room lifecycle (host-independent close of abandoned/expired rooms) ────────
 
+type LifecycleMember = {
+	id?: string;
+	display_name: string | null;
+	last_seen_at: string;
+	is_bot?: boolean | null;
+	user_id?: string | null;
+};
+
+// A list row is NOT a PlaySessionRow. In particular, it must never be
+// passed to a writer that could replace a whole game with its summary.
+type RoomListState = Pick<PublicGameState, 'seats' | 'activeSeats' | 'round' | 'scenario'>;
+type RoomListRow = PlaySessionMetaRow & {
+	scenario: PublicGameState['scenario'];
+	public_state: RoomListState | string | null;
+};
+type RoomListFields = Omit<RoomListRow, 'public_state'> & {
+	state_seats: RoomListState['seats'] | null;
+	state_active: RoomListState['activeSeats'] | null;
+	state_round: RoomListState['round'] | null;
+	state_scenario: RoomListState['scenario'];
+};
+
+function roomListRow({ state_seats, state_active, state_round, state_scenario, ...meta }: RoomListFields): RoomListRow {
+	return {
+		...meta,
+		public_state: state_seats ? {
+			seats: state_seats,
+			activeSeats: state_active ?? [],
+			round: state_round ?? 0,
+			scenario: state_scenario ?? meta.scenario
+		} : null
+	};
+}
+
 /** Build the pure {@link RoomLiveness} input from a session row + its member rows. */
 function roomLivenessFrom(
 	session: Pick<PlaySessionRow, 'status' | 'created_at' | 'started_at'> &
-		Partial<Pick<PlaySessionRow, 'public_state'>>,
-	members: {
-		id?: string;
-		display_name: string | null;
-		last_seen_at: string;
-		is_bot?: boolean | null;
-		user_id?: string | null;
-	}[]
+		Partial<Pick<RoomListRow, 'public_state'>>,
+	members: LifecycleMember[]
 ): RoomLiveness {
 	return {
 		status: session.status,
@@ -843,7 +889,7 @@ function roomLivenessFrom(
 			members.map((m) => ({
 				displayName: m.display_name,
 				lastSeenAtMs: Date.parse(m.last_seen_at),
-				isBot: m.is_bot ?? false
+				isBot: m.is_bot ?? undefined
 			}))
 		),
 		// Legacy human memberships with no owning account have no safe claim path under
@@ -860,12 +906,12 @@ function roomLivenessFrom(
  * matched to its member, and an unmatched seat would wrongly read as a human who left).
  */
 function seatedHumansOf(
-	session: Pick<PlaySessionRow, 'status'> & Partial<Pick<PlaySessionRow, 'public_state'>>,
+	session: Pick<PlaySessionRow, 'status'> & Partial<Pick<RoomListRow, 'public_state'>>,
 	members: { id?: string; last_seen_at: string; is_bot?: boolean | null }[]
 ): number[] | undefined {
 	if (session.status !== 'active' || session.public_state == null) return undefined;
 	if (members.some((m) => !m.id)) return undefined;
-	const state = parseJsonValue<PublicGameState | null>(session.public_state, null);
+	const state = parseJsonValue<RoomListState | null>(session.public_state, null);
 	if (!state) return undefined;
 	return seatedHumanLastSeen(
 		state,
@@ -953,7 +999,9 @@ async function closeRoomSession(
 /** One service-role RPC owns the disconnect deadline, participation ledger,
  * bot handoff, room revision, and system event atomically. A migration gap is an
  * integrity failure for a live ranked match and therefore fails closed. */
-async function maybeTakeOverRankedDisconnects(session: PlaySessionRow): Promise<PlaySessionRow> {
+async function maybeTakeOverRankedDisconnects<T extends PlaySessionMetaRow>(
+	session: T
+): Promise<T | PlaySessionRow> {
 	if (!BOTS_ENABLED) return session;
 	if (session.status !== 'active' || session.mode !== 'ranked' || !session.ranked_season_id) {
 		return session;
@@ -979,13 +1027,7 @@ async function maybeTakeOverRankedDisconnects(session: PlaySessionRow): Promise<
  */
 async function maybeCloseRoom(
 	session: PlaySessionRow,
-	members?: {
-		id?: string;
-		display_name: string | null;
-		last_seen_at: string;
-		is_bot?: boolean | null;
-		user_id?: string | null;
-	}[]
+	members?: LifecycleMember[]
 ): Promise<PlaySessionRow> {
 	if (session.status !== 'lobby' && session.status !== 'active') return session;
 	const priorRevision = session.revision;
@@ -1002,12 +1044,30 @@ async function maybeCloseRoom(
 	return (await getSessionByRoomCode(session.room_code)) ?? session;
 }
 
+/** A sweep's batched read may be seconds old by the time we reach this room,
+ * or incomplete at the database's row limit. Recheck only candidates for an
+ * absence-based close. The session revision alone cannot fence a heartbeat:
+ * a fully atomic check and close would require a database transaction. */
+async function sweepMembers(session: RoomListRow, batch: LifecycleMember[]) {
+	const now = Date.now();
+	// createRoom inserts the session, then the host. Don't reap or advertise
+	// that empty shell mid-creation; genuine orphans still age out normally.
+	if (
+		!batch.length && session.status === 'lobby' &&
+		now - Date.parse(session.created_at) < LOBBY_PRESENCE_WINDOW_MS
+	) return null;
+	const reason = roomCloseReason(roomLivenessFrom(session, batch), now);
+	return reason === 'abandoned' || reason === 'no_human_players'
+		? getMembersForSession(session.id)
+		: batch;
+}
+
 /**
  * Sweep every open room (lobby + active) and close the abandoned/expired ones.
  * Opportunistic + host-independent — called from the server-browser list path so
  * stale rooms are reaped whenever anyone views the browser (no cron needed). Bounded:
- * two batched queries (rooms + their members) regardless of room count, then one CAS
- * update per room that needs closing.
+ * two batched queries (rooms + their members), rechecking presence only where
+ * the batch says a close is due, then one CAS update per room that needs closing.
  */
 export async function closeAbandonedRooms(): Promise<void> {
 	const admin = getPlayAdmin();
@@ -1046,7 +1106,8 @@ export async function closeAbandonedRooms(): Promise<void> {
 	}
 
 	for (const room of rooms) {
-		await maybeCloseRoom(room, bySession.get(room.id) ?? []);
+		const members = await sweepMembers(room, bySession.get(room.id) ?? []);
+		if (members) await maybeCloseRoom(room, members);
 	}
 }
 
@@ -2008,29 +2069,22 @@ function scenarioDisplayName(scenario: PublicGameState['scenario']): string | nu
 }
 
 /**
- * List every joinable/spectatable room for the server browser: `lobby` and `active`
- * sessions (never `finished`/`closed`), newest first. Returns public summaries only
- * — no per-seat private state.
- *
- * Room lifecycle is enforced here, host-independently:
- *  1. {@link closeAbandonedRooms} first reaps any aged-out lobby (≥30 min, never
- *     started) or abandoned room — a lobby with no human present, or an active game
- *     everyone has left — so they leave the list for good.
- *  2. As defense-in-depth against a sweep that just missed (CAS race / sub-second
- *     boundary), a room is additionally hidden at read time unless it's still
- *     {@link isRoomOpen}.
- *
- * Host names AND presence are resolved from one batched members query.
+ * List public rooms newest first. Keep opportunistic cleanup of other rooms,
+ * but do not let 60 newer private matches crowd out a public one. A healthy
+ * list needs just two reads, neither of which downloads full game states.
  */
 export async function listOpenRooms(): Promise<RoomSummary[]> {
 	const admin = getPlayAdmin();
-	// Single-pass load + opportunistic cleanup: previously closeAbandonedRooms() and
-	// listOpenRooms() each fetched `SELECT *` (including `public_state`) and all members
-	// for every open room back-to-back. Loading once halves DB reads & payload transfer.
 	const { data, error } = await admin
 		.from(PLAY_TABLES.SESSIONS)
-		.select('*')
+		.select(
+			`${SESSION_META_COLUMNS},scenario,
+			state_seats:public_state->seats,state_active:public_state->activeSeats,
+			state_round:public_state->round,state_scenario:public_state->scenario` as const
+		)
 		.in('status', ['lobby', 'active'])
+		.order('mode', { ascending: true }) // casual before ranked
+		.order('visibility', { ascending: false }) // public before private
 		.order('created_at', { ascending: false })
 		.limit(60);
 
@@ -2038,7 +2092,7 @@ export async function listOpenRooms(): Promise<RoomSummary[]> {
 		throw kitError(500, `Failed to list rooms: ${error.message}`);
 	}
 
-	const allOpen = (data as PlaySessionRow[] | null) ?? [];
+	const allOpen = ((data as RoomListFields[] | null) ?? []).map(roomListRow);
 	if (allOpen.length === 0) return [];
 
 	// One batched query resolves host names and presence for both sweeping and listing.
@@ -2073,10 +2127,20 @@ export async function listOpenRooms(): Promise<RoomSummary[]> {
 	}
 
 	const now = Date.now();
-	const stillOpen: PlaySessionRow[] = [];
+	const stillOpen: RoomListRow[] = [];
 	for (const row of allOpen) {
-		const roomMembers = membersBySession.get(row.id) ?? [];
-		const checked = await maybeCloseRoom(row, roomMembers);
+		let roomMembers = await sweepMembers(row, membersBySession.get(row.id) ?? []);
+		if (!roomMembers) continue;
+		let checked: RoomListRow = await maybeTakeOverRankedDisconnects(row);
+		if (checked.revision !== row.revision) roomMembers = await getMembersForSession(row.id);
+		if (roomCloseReason(roomLivenessFrom(checked, roomMembers), now)) {
+			// Re-read the COMPLETE session before any write. A more recent revision
+			// may have different seats, so re-evaluate it against fresh members.
+			const full = await getSessionByRoomCode(row.room_code);
+			if (!full || full.id !== row.id) continue;
+			if (full.revision !== checked.revision) roomMembers = await getMembersForSession(full.id);
+			checked = await maybeCloseRoom(full, roomMembers);
+		}
 		if (
 			(checked.status === 'lobby' || checked.status === 'active') &&
 			canListPublicly(admissionFacts(checked)) &&
@@ -2087,7 +2151,7 @@ export async function listOpenRooms(): Promise<RoomSummary[]> {
 	}
 
 	return stillOpen.map((row) => {
-		const state = parseJsonValue<PublicGameState | null>(row.public_state, null);
+		const state = parseJsonValue<RoomListState | null>(row.public_state, null);
 		const seats = state ? Object.values(state.seats) : [];
 		const occupiedSeats = seats.filter((seat) => seat.memberId != null).length;
 		const facts = admissionFacts(row);
@@ -2158,10 +2222,10 @@ async function computeViewAffordances(
 export async function loadRoomViewConditional(
 	roomCode: string,
 	viewer: RoomViewer = {},
-	opts: { sinceRevision?: number | null; includeAffordances?: boolean } = {}
+	opts: { sinceRevision?: number | null; cachedViewer?: string | null; includeAffordances?: boolean } = {}
 ): Promise<ConditionalRoomViewResult> {
 	const since = opts.sinceRevision;
-	if (since == null || !Number.isInteger(since) || since < 0) {
+	if (!opts.cachedViewer || since == null || !Number.isInteger(since) || since < 0) {
 		const view = await loadRoomView(roomCode, viewer, {
 			includeAffordances: opts.includeAffordances
 		});
@@ -2184,7 +2248,10 @@ export async function loadRoomViewConditional(
 	const now = Date.now();
 	await maybeUpdateLastSeen(member, now);
 
-	if (meta.revision === since) {
+	// The revision is shared, the projection isn't. A cached spectator view
+	// cannot stand in for a returning member (or vice versa). This label can
+	// only prevent a 304 and never participates in authorization.
+	if (meta.revision === since && opts.cachedViewer === (member?.id ?? 'spectator')) {
 		const hasUnownedHumans = members.some((m) => !m.is_bot && m.user_id == null);
 		const humans = members.filter((m) => !m.is_bot);
 		let safeNotModified = !hasUnownedHumans;
@@ -2332,6 +2399,7 @@ export async function seatTakeback(params: {
 	userId: string;
 	seat: SeatColor;
 	allow?: boolean;
+	requestId?: string;
 }): Promise<{ status: 'taken' | 'asked' | 'refused'; view: RoomView }> {
 	const roomCode = normalizeRoomCode(params.roomCode);
 	for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -2340,8 +2408,15 @@ export async function seatTakeback(params: {
 		if (session.mode === 'ranked') throw kitError(409, 'A ranked seat cannot be taken back.');
 		const member = await getViewerMemberBySessionAndUser(session.id, params.userId);
 		if (!member || member.is_bot) throw kitError(403, 'Join the room first.');
-		await updateLastSeen(member.id);
 		const state = asState(session);
+		if (params.allow !== undefined) {
+			const request = state.seatRequests?.[params.seat];
+			if (!params.requestId) throw kitError(409, 'Reload the game before answering this seat request.');
+			if (!request || params.requestId !== seatRequestId(request)) {
+				throw kitError(409, 'That seat request has changed. Check the current request before answering.');
+			}
+		}
+		await maybeUpdateLastSeen(member);
 		const now = Date.now();
 		const members = toPresenceMembers(await loadSeatMembers(session.id)).map((row) =>
 			row.id === member.id ? { ...row, lastSeenAt: now } : row
@@ -2364,7 +2439,10 @@ export async function seatTakeback(params: {
 		if (!persisted) continue;
 		// The mirrors (role, seat_color) follow the state; make sure they did before answering.
 		if (outcome.status === 'taken') await syncMemberMirrors(session.id, outcome.state);
-		return { status: outcome.status, view: await viewForMemberAndState(persisted, outcome.state, member) };
+		return {
+			status: outcome.status,
+			view: await viewForMemberAndState(persisted, outcome.state, member, { includeAffordances: true })
+		};
 	}
 	throw kitError(409, 'The game moved on. Try again.');
 }
@@ -2719,7 +2797,9 @@ export async function runRoomCommand(params: {
 	if (params.trustedMemberId) {
 		member = await getMemberById(params.trustedMemberId);
 	} else if (params.userId) {
-		const session = await getSessionByRoomCode(roomCode);
+		// Authentication and ranked takeover only need the session head. Avoid
+		// transferring the full game and its history before we know the member.
+		const session = await getSessionMetaByRoomCode(roomCode);
 		if (session) {
 			const current = await maybeTakeOverRankedDisconnects(session);
 			member = await getMemberBySessionAndUser(current.id, params.userId);
@@ -2740,8 +2820,12 @@ export async function runRoomCommand(params: {
 	// skipping the location interaction. (This is the same double-advance the client-side
 	// nav timeout used to cause.) A host's single "Force phase" click must map to a single
 	// advance, so skip the leading enforcement for it and let the command do the one hop.
-	if (params.command.type !== 'forceAdvancePhase') {
-		await enforceRoomDeadlines(roomCode);
+	// The deadline check returns the authoritative row, including the winning
+	// row on a concurrent advance. Reuse it for attempt zero; CAS misses below
+	// still reload and re-derive the actor before applying anything.
+	let firstSession = await getSessionByRoomCode(roomCode);
+	if (firstSession?.id === member.session_id && params.command.type !== 'forceAdvancePhase') {
+		firstSession = await maybeEnforceDeadline(firstSession);
 	}
 
 	const MAX_ATTEMPTS = 6;
@@ -2749,10 +2833,10 @@ export async function runRoomCommand(params: {
 	// Optimistic-concurrency retry loop. Each attempt loads the freshest state,
 	// applies the command against it, then persists with a DB compare-and-set. A
 	// CAS miss means another player wrote concurrently — reload and re-apply. We
-	// intentionally do NOT gate on the client-supplied expectedRevision: play is
-	// simultaneous and clients trail the server by up to one ~1s SSE poll.
+	// do NOT gate ordinary moves on expectedRevision: play is simultaneous.
+	// The host's one-phase advance is different: it targets the phase they saw.
 	for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-		const session = await getSessionByRoomCode(roomCode);
+		const session = attempt === 0 ? firstSession : await getSessionByRoomCode(roomCode);
 		if (!session) {
 			throw kitError(404, 'Room not found.');
 		}
@@ -2793,17 +2877,27 @@ export async function runRoomCommand(params: {
 						'Idempotency conflict: this cmdId was already used by a different actor or command.'
 					);
 				}
+				// The first request may have committed BETWEEN our session and ledger
+				// reads. Never acknowledge with a pre-command view, or drain its effects
+				// against that old state (which could undo the member mirrors).
+				const current = committed.revision > session.revision
+					? await getSessionByRoomCode(roomCode)
+					: session;
+				if (!current || current.id !== session.id || current.revision < committed.revision) {
+					throw kitError(503, 'The committed room view is not available yet. Please retry.');
+				}
+				const currentState = asState(current);
 				// Recovery drain: the original writer may have died after its commit but
 				// before its required side effects — finish them before answering.
 				try {
-					await drainEffectsOutbox(getPlayAdmin(), getHistoryAdmin(), session.id, asState(session));
+					await drainEffectsOutbox(getPlayAdmin(), getHistoryAdmin(), session.id, currentState);
 				} catch (err) {
 					console.error(
 						'[effects] duplicate-retry outbox drain failed (recovered later):',
 						err instanceof Error ? err.message : err
 					);
 				}
-				return viewForMemberAndState(session, asState(session), member, {
+				return viewForMemberAndState(current, currentState, member, {
 					includeAffordances: params.includeAffordances,
 					catalog
 				});
@@ -2834,6 +2928,13 @@ export async function runRoomCommand(params: {
 			);
 			if (!admission.ok) {
 				throw kitError(403, admission.message);
+			}
+			if (
+				params.command.type === 'forceAdvancePhase' &&
+				params.expectedRevision != null &&
+				params.expectedRevision !== session.revision
+			) {
+				throw kitError(409, 'The room changed. Check the current phase before advancing it.');
 			}
 		}
 
@@ -3121,6 +3222,9 @@ async function closeIfNoHumanPlayers(
 	members: { id?: string; last_seen_at: string; is_bot?: boolean | null }[]
 ): Promise<PlaySessionRow> {
 	if (session.status !== 'active' || !noHumanPlayersRule(session, members, Date.now())) return session;
+	// The worker can read the whole fleet's presence before fetching this
+	// session. A returning human need not have changed its revision.
+	if (!noHumanPlayersRule(session, await loadSeatMembers(session.id), Date.now())) return session;
 	const closed = await closeRoomSession(session, 'no_human_players');
 	if (closed) return closed;
 	return (await getSessionByRoomCode(session.room_code)) ?? session;

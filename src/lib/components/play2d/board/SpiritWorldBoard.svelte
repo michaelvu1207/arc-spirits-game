@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type {
 		SpectatorProjection,
 		SeatColor,
@@ -529,7 +529,10 @@
 		// only in the carousel, where its rectangle is the card itself.
 		const { clientX: x, clientY: y } = event;
 		const hit = (selector: string) => {
-			for (const el of boardEl?.querySelectorAll<HTMLElement>(selector) ?? []) {
+			const icons = boardEl?.querySelectorAll<HTMLElement>(selector);
+			if (!icons) return null;
+			for (let i = 0; i < icons.length; i++) {
+				const el = icons[i];
 				const r = el.getBoundingClientRect();
 				if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el.getAttribute('data-tip');
 			}
@@ -537,9 +540,26 @@
 		};
 		return hit('.arc-layer [data-tip], .nav-carousel [data-tip]:not(.loc)') ?? hit('.nav-carousel .loc[data-tip]');
 	}
+	// High-polling mice can send many moves per frame. Measure the icon
+	// rectangles at most once, at the most recent pointer position.
+	let tipFrame = 0;
+	let pendingMove: PointerEvent | null = null;
+	function clearTip() {
+		if (tipFrame) cancelAnimationFrame(tipFrame);
+		tipFrame = 0;
+		pendingMove = null;
+		tipKey = null;
+	}
+	onDestroy(clearTip);
 	function onTipMove(event: PointerEvent) {
-		const next = event.pointerType === 'mouse' || event.pointerType === 'pen' ? tipAt(event) : null;
-		if (next !== tipKey) tipKey = next;
+		if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return clearTip();
+		pendingMove = event;
+		if (tipFrame) return;
+		tipFrame = requestAnimationFrame(() => {
+			tipFrame = 0;
+			if (pendingMove) tipKey = tipAt(pendingMove);
+			pendingMove = null;
+		});
 	}
 	const tip = $derived.by(() => {
 		const key = parseTipAttr(tipKey);
@@ -563,7 +583,8 @@
 	bind:clientHeight={boardH}
 	use:carouselSurfaceGestures
 	onpointermove={onTipMove}
-	onpointerleave={() => (tipKey = null)}
+	onpointerleave={clearTip}
+	onpointercancel={clearTip}
 >
 	{#if useCards}
 		<!-- Mobile: one readable location at a time, with native horizontal free-drag. -->

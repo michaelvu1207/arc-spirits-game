@@ -93,7 +93,7 @@ describe('conditional /view, throttled presence, and lightweight queries', () =>
 		const cond = await loadRoomViewConditional(
 			roomCode,
 			{ userId: 'user-1' },
-			{ sinceRevision: rev, includeAffordances: true }
+			{ sinceRevision: rev, cachedViewer: full.view.member.id, includeAffordances: true }
 		);
 		expect(cond).toEqual({ notModified: true, revision: rev, roomCode });
 
@@ -110,7 +110,7 @@ describe('conditional /view, throttled presence, and lightweight queries', () =>
 	test('private room still 404s to non-members on conditional /view', async () => {
 		const { roomCode } = await createRoom('Host', 'user-1', 'casual', { visibility: 'private' });
 		await expect(
-			loadRoomViewConditional(roomCode, { userId: 'intruder' }, { sinceRevision: 0 })
+			loadRoomViewConditional(roomCode, { userId: 'intruder' }, { sinceRevision: 0, cachedViewer: 'spectator' })
 		).rejects.toMatchObject({ status: 404 });
 	});
 
@@ -153,7 +153,7 @@ describe('conditional /view, throttled presence, and lightweight queries', () =>
 		const res = await loadRoomViewConditional(
 			roomCode,
 			{ userId: 'user-1' },
-			{ sinceRevision: active.revision, includeAffordances: true }
+			{ sinceRevision: active.revision, cachedViewer: memberId, includeAffordances: true }
 		);
 		expect(res.notModified).toBe(false);
 		if (res.notModified) throw new Error('expected full view when a player is away');
@@ -185,6 +185,8 @@ describe('conditional /view, throttled presence, and lightweight queries', () =>
 		expect(rooms).toHaveLength(1);
 		const sessionSelects = state.selectCalls.filter((c) => c.table === 'play_game_sessions');
 		expect(sessionSelects).toHaveLength(1);
+		expect(sessionSelects[0].cols).toContain('state_seats:public_state->seats');
+		expect(sessionSelects[0].cols?.split(',').map((s) => s.trim())).not.toContain('public_state');
 	});
 
 	test('loadBotTickContext loads session and members only ONCE', async () => {

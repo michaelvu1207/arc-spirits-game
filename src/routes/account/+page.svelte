@@ -1,199 +1,182 @@
 <script lang="ts">
+	import { onDestroy, untrack } from 'svelte';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { auth, type OAuthProvider } from '$lib/auth/auth.svelte';
+	import { isNativeShell } from '$lib/auth/nativeOAuth';
+	import { AccountAction, confirmGuestSignOut, SIGN_OUT_FAILED } from '$lib/auth/accountAction.svelte';
 
 	type Mode = 'signin' | 'signup';
 	let mode = $state<Mode>('signin');
-
+	let switchingGuest = $state(false);
 	let email = $state('');
 	let password = $state('');
 	let displayName = $state('');
-
-	let busy = $state(false);
-	let error = $state<string | null>(null);
-	let notice = $state<string | null>(null);
-
-	// Surface OAuth/confirm callback failures redirected here with ?error=.
-	$effect(() => {
-		const e = $page.url.searchParams.get('error');
-		if (e === 'auth_callback_failed') error = 'Sign-in could not be completed. Please try again.';
-		else if (e === 'confirm_failed') error = 'That confirmation link is invalid or expired.';
-	});
-
-	// Seed the display-name field from the current profile once signed in.
-	$effect(() => {
-		if (auth.isSignedIn && auth.displayName && !displayName) displayName = auth.displayName;
-	});
-
-	function fail(e: unknown) {
-		error = e instanceof Error ? e.message : 'Something went wrong.';
-	}
-
-	async function submitCredentials(e: SubmitEvent) {
-		e.preventDefault();
-		if (busy) return;
-		error = null;
-		notice = null;
-		busy = true;
-		try {
-			if (mode === 'signin') {
-				await auth.signInEmail(email, password);
-				await goto('/play');
-			} else {
-				const result = await auth.signUpEmail(email, password, displayName || 'Nameless Spirit');
-				if (result.session) {
-					await goto('/play');
-				} else {
-					notice = `Account created. Check ${email} for a confirmation link to finish.`;
-				}
-			}
-		} catch (e) {
-			fail(e);
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function claimAccount(e: SubmitEvent) {
-		e.preventDefault();
-		if (busy) return;
-		error = null;
-		notice = null;
-		busy = true;
-		try {
-			await auth.linkEmailPassword(email, password);
-			notice = 'Check your inbox to confirm your email — then your account is permanent.';
-		} catch (e) {
-			fail(e);
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function oauth(provider: OAuthProvider) {
-		error = null;
-		try {
-			await auth.signInWithProvider(provider);
-		} catch (e) {
-			fail(e);
-		}
-	}
-
-	/** Claim-card OAuth: LINK the provider identity to the CURRENT anonymous uid so
-	 *  the promised "keep all progress" is actually true — never a sign-in that
-	 *  lands in a different account. */
-	async function oauthClaim(provider: OAuthProvider) {
-		error = null;
-		try {
-			await auth.linkOAuthProvider(provider);
-		} catch (e) {
-			fail(e);
-		}
-	}
-
-	async function saveName(e: SubmitEvent) {
-		e.preventDefault();
-		if (busy) return;
-		error = null;
-		notice = null;
-		busy = true;
-		try {
-			await auth.updateDisplayName(displayName);
-			notice = 'Display name updated.';
-		} catch (e) {
-			fail(e);
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function resetPassword() {
-		if (!email) {
-			error = 'Enter your email above first.';
-			return;
-		}
-		error = null;
-		try {
-			await auth.sendPasswordReset(email);
-			// Enumeration-safe: don't confirm whether the address has an account.
-			notice = `If an account exists for ${email}, a password reset link is on its way.`;
-		} catch (e) {
-			fail(e);
-		}
-	}
-
-	async function doSignOut() {
-		busy = true;
-		try {
-			await auth.signOut();
-			email = '';
-			password = '';
-			displayName = '';
-			notice = 'Signed out.';
-		} finally {
-			busy = false;
-		}
-	}
-
-	// ── Manage (permanent accounts) ──────────────────────────────
 	let newPassword = $state('');
 	let newEmail = $state('');
 	let currentPassword = $state('');
+	let confirmation = $state('');
+	let resetting = $state(false);
+	const recovery = $derived($page.url.searchParams.get('recovery'));
 
-	async function changePassword(e: SubmitEvent) {
+	const action = new AccountAction();
+	const waiting = $derived(auth.pending || auth.isQuarantined);
+	const busy = $derived(action.busy || waiting);
+	let disposed = false;
+	onDestroy(() => {
+		disposed = true;
+		action.reset();
+	});
+
+	// Never carry another tab's previous account drafts or password fields into
+	// the next session. A token refresh for the same player keeps edits intact.
+	let owner: string | null | undefined;
+	let savedName = '';
+	$effect(() => {
+		const userId = auth.user?.id ?? null;
+		const nextName = auth.displayName ?? '';
+		if (owner !== userId || untrack(() => displayName) === savedName) displayName = nextName;
+		savedName = nextName;
+		if (owner !== undefined && owner !== userId) {
+			action.reset();
+			email = password = newPassword = currentPassword = confirmation = newEmail = '';
+			mode = 'signin';
+			switchingGuest = false;
+		}
+		owner = userId;
+	});
+
+	// Only show known callback outcomes, never provider-supplied descriptions.
+	const outcome = $derived($page.url.searchParams.get('error'));
+	$effect(() => {
+		if ($page.url.searchParams.get('notice') === 'password_updated')
+			action.notice = 'Password updated.';
+		if (outcome === 'recovery_failed')
+			action.error =
+				'We could not confirm the reset. Try signing in with the new password, or request a fresh link and open it in the same browser.';
+		else if (outcome === 'auth_callback_failed')
+			action.error = 'Sign-in could not be completed. Please try again.';
+		else if (outcome === 'confirm_failed')
+			action.error = 'That confirmation link is invalid or expired.';
+		else if (outcome === 'auth_cancelled') action.notice = 'Sign-in cancelled.';
+		else if (outcome === 'auth_unavailable') {
+			action.error =
+				'The sign-in service did not respond. Please try again or request a new email link.';
+		}
+	});
+
+	// Signing OUT first would strand the guest even if provider sign-in failed.
+	// Switching is explicit and never reuses a draft from the claim form.
+	function showExistingAccount(show: boolean) {
+		if (busy) return;
+		action.reset();
+		mode = 'signin';
+		email = password = '';
+		switchingGuest = show;
+	}
+
+	function submitCredentials(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy) return;
-		error = null;
-		notice = null;
-		busy = true;
-		try {
-			// Step-up: confirm the current password before changing it.
+		return action.run(async (isCurrent) => {
+			if (mode === 'signin') {
+				await auth.signInEmail(email, password);
+			} else {
+				const address = email.trim();
+				const result = await auth.signUpEmail(address, password, displayName || 'Nameless Spirit');
+				if (!result.session) {
+					if (isCurrent()) password = '';
+					return `Check ${address} for a confirmation link to finish creating your account.`;
+				}
+			}
+			// The store only resolves after confirming the expected signed-in user.
+			if (!disposed && !waiting && auth.isPermanent) await goto('/play');
+		});
+	}
+
+	function claimAccount(e: SubmitEvent) {
+		e.preventDefault();
+		if (busy) return;
+		return action.run(async (isCurrent) => {
+			await auth.linkEmailPassword(email, password);
+			if (isCurrent()) password = '';
+			return 'Check your inbox to confirm your email — then your account is permanent.';
+		});
+	}
+
+	// Claiming a guest links to its current UID, never a separate sign-in.
+	function oauth(provider: OAuthProvider, claim = false) {
+		if (busy) return;
+		return action.run(
+			() => (claim ? auth.linkOAuthProvider(provider) : auth.signInWithProvider(provider)),
+			{ redirect: !isNativeShell() }
+		);
+	}
+
+	function saveName(e: SubmitEvent) {
+		e.preventDefault();
+		if (busy) return;
+		return action.run(async () => {
+			await auth.updateDisplayName(displayName);
+			return 'Display name updated.';
+		});
+	}
+
+	function resetPassword() {
+		if (busy) return;
+		return action.run(async () => {
+			const address = email.trim();
+			if (!address) throw new Error('Enter your email above first.');
+			await auth.sendPasswordReset(address);
+			// Do not confirm whether the address has an account.
+			return `If an account exists for ${address}, a password reset link is on its way. Open it in this browser.`;
+		});
+	}
+
+	function doSignOut(everywhere = false) {
+		if (busy || !confirmGuestSignOut(auth.isAnonymous)) return;
+		return action.run(
+			async () => {
+				if (everywhere) await auth.signOutEverywhere();
+				else await auth.signOut();
+				if (auth.localSignOutOnly) return;
+				return everywhere ? 'Signed out on all devices.' : 'Signed out.';
+			},
+			{ failure: SIGN_OUT_FAILED }
+		);
+	}
+
+	// Password step-up stays mandatory. Don't continue a multi-step operation
+	// if the authenticated account switched or the page went away mid-request.
+	function changePassword(e: SubmitEvent) {
+		e.preventDefault();
+		if (busy) return;
+		return action.run(async (isCurrent) => {
+			const replacement = newPassword;
 			await auth.reauthenticate(currentPassword);
-			await auth.changePassword(newPassword);
-			newPassword = '';
-			currentPassword = '';
-			notice = 'Password updated.';
-		} catch (e) {
-			fail(e);
-		} finally {
-			busy = false;
-		}
+			if (!isCurrent() || waiting) return;
+			await auth.changePassword(replacement);
+			if (isCurrent()) newPassword = currentPassword = '';
+			return 'Password updated.';
+		});
 	}
 
-	async function changeEmail(e: SubmitEvent) {
+	function changeEmail(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy) return;
-		error = null;
-		notice = null;
-		busy = true;
-		try {
-			await auth.changeEmail(newEmail);
-			notice = `Confirmation sent. Check ${newEmail} (and your current inbox) to finish the change.`;
-			newEmail = '';
-		} catch (e) {
-			fail(e);
-		} finally {
-			busy = false;
-		}
+		return action.run(async (isCurrent) => {
+			const address = newEmail.trim();
+			await auth.changeEmail(address);
+			if (isCurrent()) newEmail = '';
+			return `Confirmation sent. Check ${address} (and your current inbox) to finish the change.`;
+		});
 	}
 
-	async function signOutEverywhere() {
-		busy = true;
-		error = null;
-		try {
-			await auth.signOutEverywhere();
-			notice = 'Signed out on all devices.';
-		} catch (e) {
-			fail(e);
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function deleteAccount() {
+	function deleteAccount() {
+		if (busy) return;
 		if (!currentPassword) {
-			error = 'Enter your current password to confirm account deletion.';
+			action.notice = null;
+			action.error = 'Enter your current password to confirm account deletion.';
 			return;
 		}
 		if (
@@ -202,21 +185,23 @@
 			)
 		)
 			return;
-		busy = true;
-		error = null;
-		try {
-			// Step-up: a borrowed live session can't delete without the password.
+		return action.run(async (isCurrent) => {
 			await auth.reauthenticate(currentPassword);
+			if (!isCurrent() || waiting) return;
 			await auth.deleteAccount();
-			await goto('/play');
-		} catch (e) {
-			fail(e);
-			busy = false;
-		}
+			if (!disposed && !auth.isSignedIn) await goto('/play');
+		});
 	}
 
 	const initial = $derived((auth.displayName ?? '?').slice(0, 1).toUpperCase());
 </script>
+
+<svelte:window
+	onpageshow={() => {
+		action.resume();
+		resetting = false;
+	}}
+/>
 
 <svelte:head><title>Account | Arc Spirits</title></svelte:head>
 
@@ -226,13 +211,88 @@
 	<div class="shell">
 		<header class="brand">
 			<div class="eyebrow">Arc Spirits</div>
-			<h1 class="title brand-flame-text">{auth.isSignedIn ? 'Profile' : 'Account'}</h1>
+			<h1 class="title brand-flame-text">
+				{auth.isSignedIn && !switchingGuest && !recovery ? 'Profile' : 'Account'}
+			</h1>
 		</header>
 
-		{#if error}<p class="msg error" role="alert" data-testid="auth-error">{error}</p>{/if}
-		{#if notice}<p class="msg notice" data-testid="auth-notice">{notice}</p>{/if}
+		{#if auth.localSignOutOnly && !auth.isSignedIn}
+			<p class="msg notice" role="status" data-testid="local-signout">
+				Signed out on this device. The server did not confirm session revocation.
+			</p>
+		{/if}
+		{#if action.error}
+			<p class="msg error" role="alert" data-testid="auth-error">{action.error}</p>
+		{/if}
+		{#if action.notice}
+			<p class="msg notice" role="status" data-testid="auth-notice">{action.notice}</p>
+		{/if}
 
-		{#if auth.isSignedIn}
+		{#if recovery}
+			<section class="card" data-testid="password-recovery">
+				<h2>Choose a new password</h2>
+				<p class="lead">
+					Use at least 8 characters. Finish within five minutes of opening your email link.
+				</p>
+				<form
+					class="stack"
+					method="post"
+					action="/auth/recover"
+					onsubmit={(event) => {
+						if (resetting || newPassword !== confirmation) event.preventDefault();
+						else resetting = true;
+					}}
+				>
+					<input type="hidden" name="recovery" value={recovery} />
+					<input
+						class="input"
+						type="password"
+						name="password"
+						autocomplete="new-password"
+						bind:value={newPassword}
+						minlength="8"
+						required
+						placeholder="New password"
+						aria-label="New password"
+					/>
+					<input
+						class="input"
+						type="password"
+						name="confirm"
+						autocomplete="new-password"
+						bind:value={confirmation}
+						minlength="8"
+						required
+						placeholder="Confirm password"
+						aria-label="Confirm password"
+					/>
+					{#if confirmation && newPassword !== confirmation}
+						<p class="msg error" role="alert">The two passwords don’t match.</p>
+					{/if}
+					<button
+						class="btn-primary"
+						type="submit"
+						disabled={resetting || newPassword.length < 8 || newPassword !== confirmation}
+						>{resetting ? 'Updating…' : 'Set password'}</button
+					>
+					<a class="link" href="/account">Cancel</a>
+				</form>
+			</section>
+		{:else if waiting}
+			<section class="card" data-testid="account-checking">
+				<p class="lead" role="status">
+					{auth.isQuarantined
+						? 'Sign-out could not be verified. Reconnect and try again.'
+						: 'Checking your session. We’ll retry automatically.'}
+				</p>
+				<button
+					class="btn-ghost"
+					type="button"
+					disabled={action.busy}
+					onclick={() => action.run(() => invalidate('supabase:auth'))}>Retry now</button
+				>
+			</section>
+		{:else if auth.isSignedIn && !(auth.isAnonymous && switchingGuest)}
 			<!-- ───────────── Signed in ───────────── -->
 			<section class="card" data-testid="account-signed-in">
 				<div class="who">
@@ -252,6 +312,7 @@
 				<form class="row" onsubmit={saveName}>
 					<input
 						class="input"
+						disabled={busy}
 						bind:value={displayName}
 						maxlength="40"
 						placeholder="Display name"
@@ -276,6 +337,7 @@
 					<form class="stack" onsubmit={claimAccount}>
 						<input
 							class="input"
+							disabled={busy}
 							bind:value={email}
 							type="email"
 							placeholder="you@email.com"
@@ -285,6 +347,7 @@
 						/>
 						<input
 							class="input"
+							disabled={busy}
 							bind:value={password}
 							type="password"
 							placeholder="Password (min 8 chars)"
@@ -300,23 +363,33 @@
 					<div class="oauth">
 						<button
 							class="oauth-btn"
+							disabled={busy}
 							type="button"
-							onclick={() => oauthClaim('google')}
+							onclick={() => oauth('google', true)}
 							data-testid="oauth-google">Google</button
 						>
 						<button
 							class="oauth-btn"
+							disabled={busy}
 							type="button"
-							onclick={() => oauthClaim('apple')}
+							onclick={() => oauth('apple', true)}
 							data-testid="oauth-apple">Apple</button
 						>
 						<button
 							class="oauth-btn"
+							disabled={busy}
 							type="button"
-							onclick={() => oauthClaim('discord')}
+							onclick={() => oauth('discord', true)}
 							data-testid="oauth-discord">Discord</button
 						>
 					</div>
+					<button
+						class="link"
+						type="button"
+						disabled={busy}
+						onclick={() => showExistingAccount(true)}
+						data-testid="guest-existing-account">I already have an account</button
+					>
 				</section>
 			{/if}
 
@@ -327,6 +400,7 @@
 					<div class="manage-body">
 						<input
 							class="input"
+							disabled={busy}
 							bind:value={currentPassword}
 							type="password"
 							placeholder="Current password (required below)"
@@ -336,6 +410,7 @@
 						<form class="row" onsubmit={changePassword}>
 							<input
 								class="input"
+								disabled={busy}
 								bind:value={newPassword}
 								type="password"
 								placeholder="New password"
@@ -353,6 +428,7 @@
 						<form class="row" onsubmit={changeEmail}>
 							<input
 								class="input"
+								disabled={busy}
 								bind:value={newEmail}
 								type="email"
 								placeholder="New email"
@@ -370,7 +446,7 @@
 							<button
 								class="link"
 								type="button"
-								onclick={signOutEverywhere}
+								onclick={() => doSignOut(true)}
 								disabled={busy}
 								data-testid="signout-everywhere">Sign out everywhere</button
 							>
@@ -389,38 +465,54 @@
 			<button
 				class="btn-primary block"
 				type="button"
-				onclick={doSignOut}
+				onclick={() => doSignOut()}
 				disabled={busy}
 				data-testid="signout">Sign out</button
 			>
 		{:else}
-			<!-- ───────────── Signed out ───────────── -->
 			<section class="card">
-				<div class="seg" role="tablist">
+				{#if auth.isAnonymous && switchingGuest}
+					<h2>Sign in to an existing account</h2>
+					<p class="lead" data-testid="guest-switch-warning">
+						Signing in replaces this guest on this device. Guest progress and seats won’t transfer.
+						To keep them, go back and claim the guest account instead.
+					</p>
 					<button
-						class="seg-btn"
-						class:active={mode === 'signin'}
-						role="tab"
-						aria-selected={mode === 'signin'}
+						class="link"
 						type="button"
-						onclick={() => (mode = 'signin')}
-						data-testid="tab-signin">Sign in</button
+						disabled={busy}
+						onclick={() => showExistingAccount(false)}
+						data-testid="keep-guest">Go back to my guest account</button
 					>
-					<button
-						class="seg-btn"
-						class:active={mode === 'signup'}
-						role="tab"
-						aria-selected={mode === 'signup'}
-						type="button"
-						onclick={() => (mode = 'signup')}
-						data-testid="tab-signup">Create account</button
-					>
-				</div>
-
+				{:else}
+					<div class="seg" role="tablist">
+						<button
+							class="seg-btn"
+							disabled={busy}
+							class:active={mode === 'signin'}
+							role="tab"
+							aria-selected={mode === 'signin'}
+							type="button"
+							onclick={() => (mode = 'signin')}
+							data-testid="tab-signin">Sign in</button
+						>
+						<button
+							class="seg-btn"
+							disabled={busy}
+							class:active={mode === 'signup'}
+							role="tab"
+							aria-selected={mode === 'signup'}
+							type="button"
+							onclick={() => (mode = 'signup')}
+							data-testid="tab-signup">Create account</button
+						>
+					</div>
+				{/if}
 				<form class="stack" onsubmit={submitCredentials}>
 					{#if mode === 'signup'}
 						<input
 							class="input"
+							disabled={busy}
 							bind:value={displayName}
 							maxlength="40"
 							placeholder="Display name"
@@ -430,6 +522,7 @@
 					{/if}
 					<input
 						class="input"
+						disabled={busy}
 						bind:value={email}
 						type="email"
 						placeholder="you@email.com"
@@ -439,6 +532,7 @@
 					/>
 					<input
 						class="input"
+						disabled={busy}
 						bind:value={password}
 						type="password"
 						placeholder="Password"
@@ -453,8 +547,12 @@
 				</form>
 
 				{#if mode === 'signin'}
-					<button class="link" type="button" onclick={resetPassword} data-testid="forgot"
-						>Forgot password?</button
+					<button
+						class="link"
+						type="button"
+						onclick={resetPassword}
+						disabled={busy}
+						data-testid="forgot">Forgot password?</button
 					>
 				{/if}
 
@@ -463,18 +561,21 @@
 				<div class="oauth">
 					<button
 						class="oauth-btn"
+						disabled={busy}
 						type="button"
 						onclick={() => oauth('google')}
 						data-testid="oauth-google">Google</button
 					>
 					<button
 						class="oauth-btn"
+						disabled={busy}
 						type="button"
 						onclick={() => oauth('apple')}
 						data-testid="oauth-apple">Apple</button
 					>
 					<button
 						class="oauth-btn"
+						disabled={busy}
 						type="button"
 						onclick={() => oauth('discord')}
 						data-testid="oauth-discord">Discord</button
@@ -482,10 +583,12 @@
 				</div>
 			</section>
 
-			<p class="foot">
-				No account needed to play — head to <a href="/play">Play</a> and jump in as a guest. Create an
-				account anytime to save your stats.
-			</p>
+			{#if !switchingGuest}
+				<p class="foot">
+					No account needed to play — head to <a href="/play">Play</a> and jump in as a guest. Create
+					an account anytime to save your stats.
+				</p>
+			{/if}
 		{/if}
 	</div>
 </main>
@@ -687,7 +790,12 @@
 			border-color 160ms ease,
 			color 160ms ease;
 	}
-	.oauth-btn:hover {
+	.oauth-btn:disabled,
+	.seg-btn:disabled {
+		opacity: 0.55;
+		cursor: progress;
+	}
+	.oauth-btn:hover:not(:disabled) {
 		border-color: var(--brand-magenta);
 		color: var(--brand-magenta-soft);
 	}

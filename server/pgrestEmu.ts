@@ -22,6 +22,7 @@
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { orderRows, projectJsonFields } from '../src/lib/play/server/emulatedSelect';
 import { commandFingerprint } from '../src/lib/play/server/commit';
 import { SHOP_ITEMS, calculateMatchAward } from '../src/lib/cosmetics/progression';
 
@@ -297,11 +298,10 @@ export class PgrestEmu {
 					let found = rows.filter((row) => matches(row, filters));
 					const order = url.searchParams.get('order');
 					if (order) {
-						const [key, dir] = order.split('.');
-						const asc = dir !== 'desc';
-						found = [...found].sort((a, b) =>
-							a[key] < b[key] ? (asc ? -1 : 1) : a[key] > b[key] ? (asc ? 1 : -1) : 0
-						);
+						found = orderRows(found, order.split(',').map((term) => {
+							const [key, dir] = term.split('.');
+							return { key, ascending: dir !== 'desc' };
+						}));
 					}
 					const total = found.length;
 					const limit = url.searchParams.get('limit');
@@ -317,7 +317,8 @@ export class PgrestEmu {
 						res.end();
 						return;
 					}
-					return reply(found);
+					const select = url.searchParams.get('select');
+					return reply(found.map((row) => projectJsonFields(row, select)));
 				}
 				case 'PATCH': {
 					const payload = jsonb((await this.body(req)) ?? {});

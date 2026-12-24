@@ -1,5 +1,6 @@
 // Generic localStorage-backed reactive state for Svelte 5.
 // Versioned to support clean migration when shape changes.
+import { readPreference, writePreference } from './preferences';
 
 export interface PersistedState<T> {
 	value: T;
@@ -15,27 +16,17 @@ interface PersistOptions<T> {
 const VERSION_DELIMITER = '::v';
 
 function readRaw(key: string, version: number): string | null {
-	if (typeof window === 'undefined') return null;
-	try {
-		const raw = window.localStorage.getItem(key);
-		if (!raw) return null;
-		const idx = raw.indexOf(VERSION_DELIMITER);
-		if (idx < 0) return null;
-		const storedVersion = Number(raw.slice(idx + VERSION_DELIMITER.length));
-		if (storedVersion !== version) return null;
-		return raw.slice(0, idx);
-	} catch {
-		return null;
-	}
+	const raw = readPreference(key);
+	if (!raw) return null;
+	const idx = raw.indexOf(VERSION_DELIMITER);
+	if (idx < 0) return null;
+	const storedVersion = Number(raw.slice(idx + VERSION_DELIMITER.length));
+	if (storedVersion !== version) return null;
+	return raw.slice(0, idx);
 }
 
 function writeRaw(key: string, payload: string, version: number): void {
-	if (typeof window === 'undefined') return;
-	try {
-		window.localStorage.setItem(key, `${payload}${VERSION_DELIMITER}${version}`);
-	} catch {
-		// quota / private mode — ignore
-	}
+	writePreference(key, `${payload}${VERSION_DELIMITER}${version}`);
 }
 
 export function persistedState<T>(

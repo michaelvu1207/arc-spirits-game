@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { powerIconUrl } from '$lib/play/regionRules';
 	import type { PlayerProjection } from '$lib/play/types';
 	import type {
@@ -181,6 +182,8 @@
 	$effect(() => {
 		onArmedChange?.(armedRow !== null);
 	});
+	// A trade may switch stages synchronously, before the disarm effect can run.
+	onDestroy(() => onArmedChange?.(false));
 	$effect(() => {
 		// The row resolved / location changed out from under the armed view.
 		if (armedRow !== null && !armedInteraction) disarm();

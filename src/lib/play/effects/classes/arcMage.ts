@@ -1,5 +1,5 @@
 import { nextId } from '../../rng';
-import type { PrivatePlayerState } from '../../types';
+import type { PendingDecision, PrivatePlayerState } from '../../types';
 import { runAction } from '../actions';
 import type { ClassAbility, ClassDecisions } from './types';
 
@@ -9,9 +9,61 @@ export const NYRA_SPIRIT_COST = 3;
 /** Exalted Attack Dice one use gives. */
 export const NYRA_DICE = 1;
 
-/** The placed Spirit Augments of a player (attachments that carry a class). */
+// Generic tokens keep their rune id even after being assigned different classes.
+// Count copies *within* each slot/rune pair in placement order, not by absolute
+// array index. The first keeps its old wire id; rune ids can contain colons.
+function augmentIds(pending: PendingDecision[] = []) {
+	const groups = new Map<string, { existing: string[]; next: number }>();
+	function groupFor(base: string) {
+		let group = groups.get(base);
+		if (!group) {
+			group = { existing: [], next: 0 };
+			groups.set(base, group);
+		}
+		return group;
+	}
+	// A second Rest can be pending when the first spends a token. Keep the
+	// surviving buttons' ids in placement order, even if a copy is now missing.
+	for (const card of pending) {
+		if (card.kind !== NYRA_REST_KIND) continue;
+		for (const { id } of card.options) {
+			const match = /^aug-copy:(\d+):/.exec(id);
+			const base = match ? id.slice(match[0].length) : id;
+			if (!base.startsWith('aug:')) continue;
+			const group = groupFor(base);
+			if (!group.existing.includes(id)) group.existing.push(id);
+			group.next = Math.max(group.next, Number(match?.[1] ?? 0) + 1);
+		}
+	}
+	return (base: string) => {
+		const group = groupFor(base);
+		const existing = group.existing.shift();
+		if (existing) return existing;
+		const copy = group.next++;
+		return copy === 0 ? base : `aug-copy:${copy}:${base}`;
+	};
+}
+
+/** Only class-linked attachments are placed Spirit Augments. */
 function placedAugments(player: PrivatePlayerState) {
-	return (player.spiritAugmentAttachments ?? []).filter((a) => a.classId || a.className);
+	const augmentId = augmentIds(player.pendingDecisions);
+	return (player.spiritAugmentAttachments ?? []).flatMap((a, index) =>
+		a.classId || a.className
+			? [{ a, index, id: augmentId(`aug:${a.spiritSlotIndex}:${a.runeId}`) }]
+			: []
+	);
+}
+
+/** Old saves listed the same options in the same order, but with repeated ids.
+ * Only repair collisions, without adding options for tokens placed since Rest. */
+export function upgradeNyraOptions(decision: PendingDecision): void {
+	if (decision.kind !== NYRA_REST_KIND) return;
+	const augmentId = augmentIds();
+	for (const option of decision.options) {
+		if (!option.id.startsWith('aug:')) continue;
+		const id = augmentId(option.id);
+		if (id !== option.id) option.id = id;
+	}
 }
 
 // Hero Nyra — "If you are Good, when you Rest, you may discard 1 Spirit Augment or 3 spirits to gain
@@ -31,8 +83,8 @@ export const ability: ClassAbility[] = [
 			const spirits = [...ctx.player.spirits].sort((a, b) => a.slotIndex - b.slotIndex);
 			if (augments.length === 0 && spirits.length < NYRA_SPIRIT_COST) return;
 			const name = (slot: number) => ctx.player.spirits.find((s) => s.slotIndex === slot)?.name ?? `slot ${slot}`;
-			const options: { id: string; label: string }[] = augments.map((a) => ({
-				id: `aug:${a.spiritSlotIndex}:${a.runeId}`,
+			const options: { id: string; label: string }[] = augments.map(({ a, id }) => ({
+				id,
 				label: `Discard the ${a.className ?? a.name ?? 'Spirit'} augment on ${name(a.spiritSlotIndex)} → ${NYRA_DICE} Exalted Attack Dice`
 			}));
 			for (let i = 0; i < spirits.length; i += 1)
@@ -59,19 +111,17 @@ export const ability: ClassAbility[] = [
 
 export const decisions: ClassDecisions = {
 	[NYRA_REST_KIND](ctx, optionId) {
-		if (optionId.startsWith('aug:')) {
-			const rest = optionId.slice(4);
-			const cut = rest.indexOf(':');
-			const slot = Number(rest.slice(0, cut));
-			const rune = rest.slice(cut + 1);
-			const list = ctx.player.spiritAugmentAttachments ?? [];
-			const at = list.findIndex((a) => a.spiritSlotIndex === slot && a.runeId === rune && (a.classId || a.className));
-			if (cut < 0 || at < 0) {
+		if (optionId.startsWith('aug:') || optionId.startsWith('aug-copy:')) {
+			const target = placedAugments(ctx.player).find(({ id }) => id === optionId);
+			if (!target) {
 				ctx.log.push('Hero Nyra: that augment is no longer there.');
 				return;
 			}
-			const what = list[at].className ?? list[at].name ?? 'Spirit';
-			list.splice(at, 1);
+			const what = target.a.className ?? target.a.name ?? 'Spirit';
+			ctx.player.spiritAugmentAttachments.splice(target.index, 1);
+			for (const card of ctx.player.pendingDecisions ?? []) {
+				if (card.kind === NYRA_REST_KIND) card.options = card.options.filter((o) => o.id !== optionId);
+			}
 			ctx.log.push(`Hero Nyra: discarded the ${what} augment for ${NYRA_DICE} Exalted Attack Dice.`);
 			runAction(ctx, { kind: 'gainAttackDice', tier: 'exalted', amount: NYRA_DICE });
 			return;

@@ -39,6 +39,7 @@ import { DECISION_RESOLVERS } from './effects/decisions';
 import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderSteal } from './effects/classes/worldEnder';
+import { upgradeNyraOptions } from './effects/classes/arcMage';
 import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
@@ -1133,6 +1134,7 @@ function ensurePlayerCollections(player: PrivatePlayerState) {
 	player.awakenLocked ??= [];
 	player.manualPrompts ??= [];
 	player.pendingDecisions ??= [];
+	for (const decision of player.pendingDecisions) upgradeNyraOptions(decision);
 	player.initiative ??= 0;
 	player.phaseReady ??= false;
 	player.pendingDestination ??= null;

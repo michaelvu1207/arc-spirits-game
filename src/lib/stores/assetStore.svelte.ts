@@ -37,12 +37,13 @@ let gameLocations = $state<Map<string, GameLocationAsset>>(new Map()); // key: l
 let isLoaded = $state<boolean>(false);
 let isLoading = $state<boolean>(false);
 let error = $state<string | null>(null);
+let assetLoad: Promise<void> | null = null;
 
 // Image cache warming — separate from data loading so only the play board gates
 // on it (the other routes consume asset data without waiting for every image).
 let imagesReady = $state<boolean>(false);
 let imageProgress = $state<{ loaded: number; total: number }>({ loaded: 0, total: 0 });
-let imagePreloadStarted = false;
+let imagePreload: Promise<void> | null = null;
 
 // Display-size URL for a storage path (see storageImages.ts — originals are print-size).
 function getStorageUrl(path: string | null): string | null {
@@ -54,10 +55,17 @@ function statusKeyFromIconName(name: string): string | null {
 	return match?.[1] ?? null;
 }
 
-// Load all assets from Supabase
-export async function loadAssets() {
-	if (isLoaded || isLoading) return;
+// A room can mount while another screen is still loading the same catalog.
+// All callers must wait for the maps to be populated before reading them.
+export function loadAssets(): Promise<void> {
+	if (isLoaded) return Promise.resolve();
+	assetLoad ??= populateAssets().finally(() => {
+		assetLoad = null;
+	});
+	return assetLoad;
+}
 
+async function populateAssets() {
 	isLoading = true;
 	error = null;
 
@@ -171,7 +179,11 @@ function collectCompressedImageUrls(): string[] {
 	// Monster card faces are NOT preloaded: 108 printed cards, of which a player sees a few.
 	// MonsterCard loads a face when its card is dealt and draws the card until it is in.
 	for (const icon of statusIcons.values()) add(icon.file_path);
-	for (const icon of iconPool.values()) add(icon.file_path);
+	for (const icon of iconPool.values()) {
+		// The legacy printed map isn't a board icon. It isn't included in
+		// current art packs and warming it causes a 404 on every fresh join.
+		if (!icon.file_path?.startsWith('misc_assets/spirit_world_map/')) add(icon.file_path);
+	}
 	for (const loc of gameLocations.values()) add(loc.background_image_path);
 	for (const guardian of guardianAssets.values()) {
 		add(guardian.icon_image_path);
@@ -191,35 +203,34 @@ function collectCompressedImageUrls(): string[] {
 }
 
 /**
- * Warm the browser cache with every compressed game image. Loads asset data
- * first if needed, then preloads. Safe to call repeatedly — only the first call
- * does work; a call aborted before completion (e.g. unmount) may be retried.
+ * Share a warm-up across room mounts. If its owning route was unmounted, a
+ * waiting live route must start a new batch rather than inherit the abort.
  */
 export async function preloadAssetImages(signal?: AbortSignal): Promise<void> {
-	if (imagePreloadStarted) return;
-	imagePreloadStarted = true;
-
-	try {
-		if (!isLoaded) await loadAssets();
-		if (signal?.aborted) return;
-
-		// On metered/slow connections reduce concurrency and use a tighter per-image
-		// timeout so a stalled asset can't block the game for too long.
-		const slowLink = prefersReducedData();
-		await preloadImages(collectCompressedImageUrls(), {
-			concurrency: slowLink ? 3 : 8,
-			timeoutMs: slowLink ? 5000 : 8000,
-			signal,
-			onProgress: (p) => {
-				imageProgress = p;
-			}
+	if (signal?.aborted) return;
+	if (!isLoaded) await loadAssets();
+	while (!imagesReady && !signal?.aborted) {
+		imagePreload ??= warmAssetImages(signal).finally(() => {
+			imagePreload = null;
 		});
-
-		if (!signal?.aborted) imagesReady = true;
-	} finally {
-		// Allow a fresh attempt if we bailed out before finishing.
-		if (!imagesReady) imagePreloadStarted = false;
+		await imagePreload;
 	}
+}
+
+async function warmAssetImages(signal?: AbortSignal) {
+	const slowLink = prefersReducedData();
+	await preloadImages(collectCompressedImageUrls(), {
+		concurrency: slowLink ? 3 : 8,
+		timeoutMs: slowLink ? 5000 : 8000,
+		// Hundreds of optional images must not keep a player out for minutes.
+		// Beyond this budget the board loads remaining art as it is displayed.
+		maxWaitMs: 10_000,
+		signal,
+		onProgress: (p) => {
+			imageProgress = p;
+		}
+	});
+	if (!signal?.aborted) imagesReady = true;
 }
 
 /**
@@ -231,7 +242,6 @@ export async function preloadAssetImages(signal?: AbortSignal): Promise<void> {
  */
 export async function loadAssetDataSkipImages(): Promise<void> {
 	if (!isLoaded) await loadAssets();
-	imagePreloadStarted = true; // block the real preloader from also saturating the network
 	imageProgress = { loaded: 0, total: 0 };
 	imagesReady = true;
 }

@@ -920,6 +920,8 @@ export interface LobbySeatState {
 export interface SeatRequest {
 	memberId: string;
 	displayName: string;
+	/** Room-local generation. Older, still-live requests predate this field. */
+	requestId?: string;
 	/** Server clock, ms. A request lapses after SEAT_REQUEST_TTL_MS. */
 	at: number;
 }
@@ -1457,7 +1459,7 @@ export interface SpectatorProjection {
 	reasoningReaders?: Partial<Record<SeatColor, SeatColor>>;
 	/** Open requests to take back an away seat that still count now (projection-only, stamped
 	 *  by the view): seat → who asks, and whether it is this viewer's own request. */
-	seatRequests?: Partial<Record<SeatColor, { displayName: string; mine: boolean }>>;
+	seatRequests?: Partial<Record<SeatColor, { displayName: string; mine: boolean; requestId?: string }>>;
 }
 
 /** The host's lobby start-gate: can the game start, and if not, why. */

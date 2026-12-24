@@ -317,7 +317,7 @@
 	// does (which fires the splat's own world-switch warp). Before anyone has committed
 	// (round 1) it's the default wallpaper. Through browse/confirm it stays a blurred
 	// wallpaper; it sharpens and dollies in only on the realm-enter dive. The confirm
-	// CIRCLE keeps its OWN sharp mini splat as the focal preview (two separate renderers).
+	// CIRCLE uses a sharp still from the same world, not a second WebGL context.
 	let navSplatDestination = $state<NavigationDestination | null>(null);
 	$effect(() => {
 		if (room.status !== 'active') {
@@ -1133,6 +1133,9 @@
 	);
 	// Pass for the player after a short beat (so a just-flipped result card is read).
 	let locationPassTimer: ReturnType<typeof setTimeout> | null = null;
+	// Busy resets even after an uncertain/failed POST. Never turn that into an
+	// automatic retry loop. Pass turn stays available as a manual action.
+	let autoPassAttempt: string | null = null;
 	$effect(() => {
 		const ready = shouldAutoPassLocation;
 		if (locationPassTimer !== null) {
@@ -1140,8 +1143,11 @@
 			locationPassTimer = null;
 		}
 		if (!ready) return;
+		const turn = [room.roomCode, room.gameId, mySeat, room.round].join(':');
+		if (autoPassAttempt === turn) return;
 		locationPassTimer = setTimeout(() => {
 			locationPassTimer = null;
+			autoPassAttempt = turn;
 			passTurn(); // → endLocationActions
 		}, 900);
 		return () => {

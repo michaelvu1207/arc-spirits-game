@@ -40,6 +40,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { commandFingerprint } from './commit';
+import { orderRows, projectJsonFields } from './emulatedSelect';
 
 type Row = Record<string, any>;
 
@@ -124,7 +125,8 @@ class QueryBuilder implements PromiseLike<QueryResult> {
 	private headOnly = false; // …with {head:true}: count only, no rows
 	private singleMode: 'maybe' | 'strict' | null = null;
 	private limitCount: number | null = null;
-	private orderKey: { key: string; ascending: boolean } | null = null;
+	private orderKeys: { key: string; ascending: boolean }[] = [];
+	private selected?: string;
 
 	constructor(
 		private readonly db: FakePlayDb,
@@ -132,6 +134,7 @@ class QueryBuilder implements PromiseLike<QueryResult> {
 	) {}
 
 	select(_cols?: string, opts?: { count?: 'exact' | 'planned' | 'estimated'; head?: boolean }) {
+		this.selected = _cols;
 		this.wantRows = true;
 		if (opts?.count) {
 			this.wantCount = true;
@@ -172,7 +175,7 @@ class QueryBuilder implements PromiseLike<QueryResult> {
 		return this;
 	}
 	order(key: string, opts?: { ascending?: boolean }) {
-		this.orderKey = { key, ascending: opts?.ascending ?? true };
+		this.orderKeys.push({ key, ascending: opts?.ascending ?? true });
 		return this;
 	}
 	gt(key: string, value: any) {
@@ -247,14 +250,9 @@ class QueryBuilder implements PromiseLike<QueryResult> {
 		switch (this.op) {
 			case 'select': {
 				let found = rows.filter((row) => this.matches(row));
-				if (this.orderKey) {
-					const { key, ascending } = this.orderKey;
-					found = [...found].sort((a, b) =>
-						a[key] < b[key] ? (ascending ? -1 : 1) : a[key] > b[key] ? (ascending ? 1 : -1) : 0
-					);
-				}
+				found = orderRows(found, this.orderKeys);
 				if (this.limitCount != null) found = found.slice(0, this.limitCount);
-				return this.shape(found.map((row) => jsonbNormalize(row)));
+				return this.shape(found.map((row) => jsonbNormalize(projectJsonFields(row, this.selected))));
 			}
 			case 'update': {
 				const hits = rows.filter((row) => this.matches(row));

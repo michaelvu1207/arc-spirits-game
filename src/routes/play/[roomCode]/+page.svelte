@@ -82,23 +82,12 @@
 		pickerSeat = null;
 		inviteOpen = false;
 		if (chatOpen) setChat(false);
-		void retargetPlayRoom(target).catch((err) => {
-			if (targetedCode === target) {
-				routeError = err instanceof Error ? err.message : 'Failed to load room.';
-			}
-		});
+		void openRoom(target, true);
 	});
 
-	// The SSR-provided initial view backs the FIRST render only: once this page
-	// instance targets a DIFFERENT room, falling back to it would re-render (and
-	// re-arm actions against) the old room during the re-target gap.
-	const targetedInitialView = $derived(
-		data.initialView &&
-			(targetedCode === null ||
-				normalizeCode(data.initialView.projection.roomCode) === targetedCode)
-			? data.initialView
-			: null
-	);
+	// Only bridge SSR until mount. A later account switch must never revive
+	// the first viewer while their replacement is loading, even in the same room.
+	const targetedInitialView = $derived(targetedCode === null ? data.initialView : null);
 	const room = $derived(playState.room ?? targetedInitialView?.projection ?? null);
 	const member = $derived(playState.member ?? targetedInitialView?.member ?? null);
 	const isLobby = $derived(room?.status === 'lobby');
@@ -510,6 +499,8 @@
 		}
 
 		return () => {
+			++openRun;
+			openAbort?.abort();
 			preloadAbort.abort();
 			playState.disconnect();
 			if (botTimer) clearInterval(botTimer);
@@ -652,7 +643,12 @@
 	let opening = $state(false);
 	let openSlow = $state(false);
 	let openRun = 0;
-	async function openRoom(roomCode: string) {
+	let openAbort: AbortController | null = null;
+	const openingError = $derived(
+		routeError ?? (!opening && !playState.isLoading && (!room || !member) ? playState.error : null)
+	);
+	async function openRoom(roomCode: string, retarget = false) {
+		openAbort?.abort();
 		const run = ++openRun;
 		routeError = null;
 		opening = true;
@@ -660,18 +656,22 @@
 		let lastError: unknown = null;
 		for (let attempt = 0; attempt < OPEN_ATTEMPTS; attempt++) {
 			const abort = new AbortController();
+			openAbort = abort;
 			const timer = setTimeout(() => {
+				if (run !== openRun) return;
 				openSlow = true;
 				abort.abort();
 			}, OPEN_TIMEOUT_MS);
 			try {
-				await loadPlayRoom(roomCode, { signal: abort.signal });
+				const load = retarget && attempt === 0 ? retargetPlayRoom : loadPlayRoom;
+				await load(roomCode, { signal: abort.signal });
 				if (run === openRun) opening = false;
 				return;
 			} catch (err) {
 				lastError = abort.signal.aborted ? new Error('The server did not answer in time.') : err;
 			} finally {
 				clearTimeout(timer);
+				if (openAbort === abort) openAbort = null;
 			}
 			if (run !== openRun || targetedCode !== roomCode) return;
 			// A room that does not exist, or that this browser may not see, will not appear by waiting.
@@ -779,12 +779,12 @@
 </svelte:head>
 
 <div class:immersive-route={!!room && !isLobby && !isClosed} class="play-room">
-	{#if routeError}
+	{#if openingError}
 		<MenuShell>
 			<div class="closed">
 				<span class="kicker"><span class="kn">RM</span><span class="kl"></span> Error</span>
 				<h1 class="closed-title brand-flame-text">Room unavailable</h1>
-				<p class="closed-sub" data-testid="room-error">{routeError}</p>
+				<p class="closed-sub" data-testid="room-error">{openingError}</p>
 				<button type="button" class="closed-btn" data-testid="room-retry" onclick={retryOpen}>Try again</button>
 				<button type="button" class="closed-btn" onclick={() => goto('/play')}>
 					<span class="arrow" aria-hidden="true">←</span> Back to Servers
@@ -1208,11 +1208,13 @@
 		<RotateGate />
 	{/if}
 
-	<ConnectionStatus
-		isConnected={playState.isConnected}
-		isReconnecting={playState.isReconnecting}
-		onReconnect={() => playState.connect()}
-	/>
+	{#if room && member && !isClosed && !openingError}
+		<ConnectionStatus
+			isConnected={playState.isConnected}
+			isReconnecting={playState.isReconnecting}
+			onReconnect={() => playState.connect()}
+		/>
+	{/if}
 </div>
 
 <style>

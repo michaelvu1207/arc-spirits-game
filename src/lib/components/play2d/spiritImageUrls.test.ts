@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ back: null as string | null }));
-vi.mock('$lib/supabase', () => ({ STORAGE_BASE_URL: 'https://assets.example/game_assets' }));
+vi.mock('$lib/supabase', () => ({ ART_PRESIZED: true, STORAGE_BASE_URL: 'https://assets.example/game_assets' }));
 vi.mock('$lib/stores/assetStore.svelte', () => ({
 	getAssetState: () => ({ spiritAssets: new Map([['spirit-id', { back_side_export: state.back }]]) })
 }));

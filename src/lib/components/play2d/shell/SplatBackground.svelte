@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { dev } from '$app/environment';
-	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
+	import { getGraphicsSettings, markGraphicsReset } from '$lib/stores/graphicsSettings.svelte';
 	import { whenHeavyBackgroundReleased } from '$lib/stores/backgroundGate.svelte';
 	import { POSE_BY_URL } from '$lib/play/splatPoses';
+	import { softwareRenderer, splatBufferSize, splatPoster } from '$lib/play/splatBudget';
+	import { prefersReducedData } from '$lib/play/dataSaver';
 	// Type-only import — erased at compile time; does NOT pull the runtime library
 	// into the initial bundle. The runtime is dynamically imported inside onMount
 	// so three + @sparkjsdev/spark land in their own lazy chunk (see vite.config.ts).
@@ -22,25 +24,16 @@
 		 *  the realm-enter zoom has arrived. Used to hand off the 'enter' beat instead of a
 		 *  fixed timer. Re-arms whenever push drops back toward the resting point. */
 		onZoomSettled?: () => void;
-		/** Embedded in a small, sized (e.g. circular) parent rather than full-viewport:
-		 *  drops the heavy full-screen vignette so the little preview reads cleanly. The
-		 *  circular MASK itself is the parent's job (border-radius + overflow:hidden). */
-		contained?: boolean;
 	}
 
-	let {
-		src,
-		blur = 0,
-		push = 0,
-		controls = false,
-		onZoomSettled,
-		contained = false
-	}: Props = $props();
+	let { src, blur = 0, push = 0, controls = false, onZoomSettled }: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement>();
 	let poseEl = $state<HTMLDivElement>(); // live pose readout in fly mode
 	let warpEl = $state<HTMLDivElement>(); // void veil, opacity driven by the warp loop
 	let hasSplat = $state(false); // gates the canvas fade-in
+	let still = $state(false);
+	const poster = $derived(splatPoster(src));
 
 	// Imperative handle wired up once the renderer exists; the $effect below pushes
 	// new URLs through it whenever `src` changes.
@@ -66,7 +59,7 @@
 	// Player-chosen frame cap, bridged the same way so the render loop throttles live
 	// when the setting changes (30/60). 0 means Off — the loop idles without drawing
 	// (the parent normally unmounts us entirely when Off; this is the safe fallback).
-	const q = { fps: 60 };
+	const q = { fps: 30 };
 	$effect(() => {
 		q.fps = getGraphicsSettings().splatFps;
 	});
@@ -75,43 +68,108 @@
 		let disposed = false;
 		let raf = 0;
 		let teardown: (() => void) | null = null;
+		let releaseGraphics: (() => void) | null = null;
+		let sorting: Promise<void> | null = null;
+		let pending: AbortController | null = null;
+		let sortTimer = 0;
+		if (!canvas) return;
+		const el = canvas;
+		const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+		// Background failures must never stop play. Retire this canvas instead
+		// of trying to revive stale Spark buffers after a context reset.
+		function stop(fallback = false) {
+			if (disposed) return;
+			disposed = true;
+			applySrc = null;
+			cancelAnimationFrame(raf);
+			clearTimeout(sortTimer);
+			pending?.abort();
+			el.removeEventListener('webglcontextlost', contextLost);
+			motion.removeEventListener('change', motionChange);
+			teardown?.();
+			if (fallback) {
+				hasSplat = false;
+				still = true;
+			}
+			if (!releaseGraphics) return;
+			// Some drivers reject further GL calls after losing their context.
+			// Even a failed dispose must not throw into the game or a pending sort.
+			const release = () => {
+				try {
+					releaseGraphics?.();
+				} catch {
+					// Lost contexts are already being reclaimed by the browser.
+				}
+			};
+			if (!sorting) {
+				release();
+				return;
+			}
+			// A sort may still be reading pixels when navigation removes the
+			// canvas. Disposing mid-read can spawn a new worker after teardown.
+			// Bound the wait for a wedged GPU; also clean up a late completion.
+			const timeout = window.setTimeout(release, 1500);
+			const finish = () => {
+				clearTimeout(timeout);
+				release();
+			};
+			void sorting.then(finish, finish);
+		}
+		function contextLost() {
+			if (!disposed) markGraphicsReset();
+			fail();
+		}
+		function fail() {
+			stop(true);
+		}
+		function motionChange() {
+			if (motion.matches) fail();
+		}
 
 		(async () => {
-			// Spark touches WebGL/DOM, so import it lazily inside the browser only.
+			const graphics = getGraphicsSettings();
+			if (graphics.safeGraphics || motion.matches || prefersReducedData() || !graphics.splatEnabled) {
+				fail();
+				return;
+			}
+			motion.addEventListener('change', motionChange);
+			el.addEventListener('webglcontextlost', contextLost);
+			await whenHeavyBackgroundReleased();
+			if (disposed) return;
+			// Probe on the actual canvas (not a throwaway second context) before
+			// downloading WASM or a world. Software rasterization can stall the
+			// entire UI for seconds per frame on this workload.
+			const gl = el.getContext('webgl2', {
+				antialias: false,
+				alpha: true,
+				failIfMajorPerformanceCaveat: true
+			});
+			if (!gl) return fail();
+			const retire = () => {
+				if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+			};
+			releaseGraphics = retire;
+			if (softwareRenderer(gl) || !gl.getExtension('EXT_color_buffer_float')) return fail();
+
 			const THREE = await import('three');
 			const { SparkRenderer, SplatMesh } = await import('@sparkjsdev/spark');
-			if (disposed || !canvas) return;
-			const el = canvas;
-
-			// Mobile-aware capability probe (SSR-safe — onMount only runs in the browser).
-			// Coarse pointer or a small viewport ⇒ treat as a phone: high-DPR phones push
-			// 3–4× the pixels for little visual gain on a soft, blurred background.
-			const isMobileGpu =
-				(typeof window !== 'undefined' &&
-					(window.matchMedia('(pointer: coarse)').matches ||
-						window.matchMedia('(max-width: 600px)').matches)) ||
-				false;
-			// The renderer drives its backing buffer purely through setSize() below; the
-			// original never called setPixelRatio, so it ran at an implicit ratio of 1
-			// (buffer = clientSize × RENDER_SCALE, independent of screen DPR). Keep that
-			// on every device — letting three multiply by devicePixelRatio would blow a
-			// dpr-3 phone's buffer up 3–4× for a soft, blurred background. The phone win
-			// comes from a lower RENDER_SCALE instead, which is a strict reduction.
-			const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-			// Effective device-pixel budget for the backing buffer, capped at ~1.5 on
-			// phones (full on desktop) so high-DPR screens stay within a sane envelope.
-			const dprCap = isMobileGpu ? Math.min(dpr, 1.5) : dpr;
-			// Rendered at a fraction of the real resolution — cheap, and fine for a soft
-			// background (and invisible once blur is applied). On phones the scale is
-			// lowered AND divided down by the capped DPR so the buffer never exceeds the
-			// desktop pixel count; desktop keeps its original 0.6.
-			const RENDER_SCALE = isMobileGpu ? Math.min(0.45, 0.6 / dprCap) : 0.6;
+			if (disposed) return;
 			// World Labs / .spz worlds arrive Z-up & Y-forward; three.js is Y-up &
 			// -Z-forward. Tip the world a quarter-turn about X so it stands upright with
 			// the horizon in front. Flip the sign if a world ends up upside-down.
 			const ORIENT = new THREE.Euler(-Math.PI / 2, 0, 0);
 
-			const renderer = new THREE.WebGLRenderer({ canvas: el, antialias: false, alpha: true });
+			const renderer = new THREE.WebGLRenderer({
+				canvas: el,
+				context: gl,
+				antialias: false,
+				alpha: true
+			});
+			releaseGraphics = () => {
+				renderer.dispose();
+				retire();
+			};
 			// Leave pixelRatio at the implicit 1 (as before): the backing-buffer size is
 			// driven entirely by setSize() with RENDER_SCALE, which already folds in the
 			// DPR cap, so we must not let three multiply by devicePixelRatio on top.
@@ -120,12 +178,36 @@
 			const camera = new THREE.PerspectiveCamera(65, 1, 0.01, 1000);
 			camera.rotation.order = 'YXZ';
 
-			const spark = new SparkRenderer({ renderer });
+			// The shipped SPZs have no LOD. Drive exactly one observed sort at a
+			// time; Spark's implicit update otherwise drops readback rejections.
+			const spark = new SparkRenderer({
+				renderer,
+				autoUpdate: false,
+				enableLod: false,
+				enableDriveLod: false,
+				minSortIntervalMs: 0
+			});
 			scene.add(spark);
-
-			type Layer = { mesh: SplatMeshType; target: number };
-			let layers: Layer[] = [];
+			let active: SplatMeshType | null = null;
 			let lastUrl: string | null = null;
+			let nextSortAt = 0;
+			let retired = false;
+			releaseGraphics = () => {
+				// Also catches a worker created by an unusually late readback.
+				spark.dispose();
+				if (retired) return;
+				retired = true;
+				if (active) {
+					scene.remove(active);
+					active.dispose();
+					active = null;
+				}
+				scene.remove(spark);
+				spark.geometry.dispose();
+				spark.material.dispose();
+				renderer.dispose();
+				retire();
+			};
 
 			// Per-world camera anchor: the capture point (≈ origin for Marble worlds),
 			// the centre of the well-reconstructed content to aim at, and a rough scale.
@@ -188,7 +270,7 @@
 				}
 				const run = () => {
 					// The world may have been switched/unmounted while we waited.
-					if (disposed || lastUrl !== url || !layers.some((l) => l.mesh === mesh)) return;
+					if (disposed || lastUrl !== url || active !== mesh) return;
 					const { look, scale } = weightedViewpoint(mesh, basePos);
 					lookCenter.set(look.x, look.y, look.z);
 					sceneScale = scale;
@@ -203,7 +285,11 @@
 			function resize() {
 				const w = el.clientWidth || window.innerWidth;
 				const h = el.clientHeight || window.innerHeight;
-				renderer.setSize(Math.round(w * RENDER_SCALE), Math.round(h * RENDER_SCALE), false);
+				const mobile = window.matchMedia('(pointer: coarse), (max-width: 600px)').matches;
+				const size = splatBufferSize(w, h, mobile, window.devicePixelRatio || 1);
+				if (el.width !== size.width || el.height !== size.height) {
+					renderer.setSize(size.width, size.height, false);
+				}
 				camera.aspect = w / h;
 				camera.updateProjectionMatrix();
 			}
@@ -215,7 +301,13 @@
 				if (resizeTimer) clearTimeout(resizeTimer);
 				resizeTimer = window.setTimeout(() => {
 					resizeTimer = 0;
-					if (!disposed) resize();
+					if (!disposed) {
+						try {
+							resize();
+						} catch {
+							fail();
+						}
+					}
 				}, 120);
 			});
 			ro.observe(el);
@@ -227,66 +319,74 @@
 			let warpT = 0; // seconds elapsed in the current phase
 			let warp = 0; // 0..1 darkness + camera pull-back amount
 
-			async function load(url: string | null) {
-				if (url === lastUrl) return;
-				// A real switch (not the first world) warps through the void; the very
-				// first load just fades in normally.
-				const isSwitch = lastUrl !== null && layers.length > 0 && !reduceMotion;
-				lastUrl = url;
-				// Begin fading out whatever is currently shown.
-				for (const l of layers) l.target = 0;
-				if (!url) return;
-				if (isSwitch) {
-					// Re-arm from the current darkness so rapid switches stay smooth.
-					warpT = Math.sqrt(Math.max(0, warp)) * WARP_OUT;
-					warpPhase = 1;
-				}
-
-				// HEAVY-STAGE GATES (backgroundGate): the fetch+decode below and the
-				// first GPU upload/render after scene.add are real multi-second native
-				// main-thread stalls. A latency-sensitive flow (Quick Play polling, a
-				// held matched-room navigation) takes a HOLD; each gate parks this
-				// pipeline until release, so a search started even MID-INIT never has
-				// its timers starved by a background aesthetic.
+			// A switch is identified by its request, not just by URL (A → B → A).
+			// Abort obsolete fetches and serialize decode: at most one world being
+			// prepared plus the single world on screen. Keep the old one until ready.
+			let decoding: Promise<void> = Promise.resolve();
+			async function load(url: string, signal: AbortSignal) {
+				if (signal.aborted || disposed) return;
 				await whenHeavyBackgroundReleased();
-				if (disposed || lastUrl !== url) return;
-				const mesh = new SplatMesh({ url });
-				mesh.rotation.copy(ORIENT);
-				mesh.opacity = 0;
+				if (signal.aborted || disposed) return;
+				const response = await fetch(url, { signal });
+				if (!response.ok) throw new Error('World unavailable');
+				const fileBytes = await response.arrayBuffer();
+				if (signal.aborted || disposed) return;
+				const mesh = new SplatMesh({ fileBytes, fileName: url, raycastable: false });
 				try {
+					mesh.rotation.copy(ORIENT);
 					await mesh.initialized;
-				} catch {
-					return; // load failed — keep showing the previous world
+					if (signal.aborted || disposed) return;
+					await whenHeavyBackgroundReleased();
+					if (sorting) await sorting;
+					if (signal.aborted || disposed) return;
+					if (active) {
+						// The veil masks the replacement. Never submit two full
+						// scenes to the same accumulator during a crossfade.
+						warpT = 0;
+						warpPhase = 1;
+						scene.remove(active);
+						active.dispose();
+					}
+					active = mesh;
+					scene.add(mesh);
+					const pose = POSE_BY_URL[url];
+					if (pose) {
+						basePos.fromArray(pose.base);
+						lookCenter.fromArray(pose.look);
+						sceneScale = Math.max(0.5, lookCenter.distanceTo(basePos));
+					} else {
+						basePos.set(0, 0, 0);
+						lookCenter.set(0, 0, -1);
+						sceneScale = 5;
+						deferAutoViewpoint(mesh, url);
+					}
+					nextSortAt = 0;
+				} finally {
+					if (active !== mesh) mesh.dispose();
 				}
-				if (disposed) {
-					mesh.dispose();
-					return;
-				}
-				// A hold may have arrived DURING decode — park before the upload stall.
-				await whenHeavyBackgroundReleased();
-				if (disposed || lastUrl !== url) {
-					mesh.dispose();
-					return;
-				}
-				scene.add(mesh);
-				const pose = POSE_BY_URL[url];
-				if (pose) {
-					basePos.fromArray(pose.base);
-					lookCenter.fromArray(pose.look);
-					sceneScale = Math.max(0.5, lookCenter.distanceTo(basePos));
-				} else {
-					// Default aim NOW (cheap), full scan only when the thread is idle.
-					basePos.set(0, 0, 0);
-					lookCenter.set(0, 0, -1);
-					sceneScale = 5;
-					deferAutoViewpoint(mesh, url);
-				}
-				layers.push({ mesh, target: 1 });
-				hasSplat = true;
 			}
 
-			applySrc = (url) => void load(url);
-			void load(src);
+			applySrc = (url) => {
+				if (lastUrl === url || disposed) return;
+				lastUrl = url;
+				pending?.abort();
+				if (!url) {
+					hasSplat = false;
+					return;
+				}
+				const controller = new AbortController();
+				pending = controller;
+				const timeout = window.setTimeout(() => {
+					if (!controller.signal.aborted && !disposed) fail();
+				}, 20_000);
+				decoding = decoding
+					.then(() => load(url, controller.signal))
+					.catch(() => {
+						if (!controller.signal.aborted) fail();
+					})
+					.finally(() => clearTimeout(timeout));
+			};
+			applySrc(src);
 
 			// DEV-ONLY pose-baking hook for scripts/compute-splat-poses.mjs: computes a
 			// world's auto viewpoint with the EXACT runtime algorithm (same ORIENT, same
@@ -322,8 +422,7 @@
 				};
 			}
 
-			const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const clock = new THREE.Clock();
+			const reduceMotion = motion.matches;
 
 			// ── Auto camera: a gentle bounded random walk from the capture point ────
 			// Position barely drifts; the view (yaw/pitch) looks around more. Each value
@@ -403,34 +502,30 @@
 			el.addEventListener('click', onClick);
 
 			let lastFrameAt = 0;
-			function frame(now = 0) {
-				raf = requestAnimationFrame(frame);
-				// Pause all GPU work while the tab/app is backgrounded — a full splat scene
-				// drawn behind a hidden window is pure battery/thermal waste on mobile.
-				if (typeof document !== 'undefined' && document.hidden) return;
-				// Throttle to the player's chosen cap (30/60; 0 ⇒ Off, but a contained
-				// preview may still be mounted, so fall back to 30 rather than freezing).
-				// 0.5ms tolerance so a 60Hz display's ~16.6ms ticks aren't dropped at the 60 cap.
-				const fps = q.fps > 0 ? q.fps : 30;
-				if (now - lastFrameAt < 1000 / fps - 0.5) return;
+			let slowFrames = 0;
+			function frame(now: number) {
+				if (disposed) return;
+				try {
+					draw(now);
+				} catch {
+					fail();
+				}
+				if (!disposed) raf = requestAnimationFrame(frame);
+			}
+			function draw(now: number) {
+				if (document.hidden || !active || !lastUrl || q.fps === 0) {
+					lastFrameAt = 0;
+					slowFrames = 0;
+					return;
+				}
+				const elapsed = now - lastFrameAt;
+				if (elapsed < 1000 / q.fps - 0.5) return;
+				// Sustainably below 10 fps: prioritize responsive controls over
+				// decorative motion. An isolated GC / resume stall is not enough.
+				slowFrames = lastFrameAt && elapsed > 100 ? slowFrames + 1 : 0;
+				if (slowFrames >= 12) return fail();
+				const dt = Math.min(elapsed / 1000, 1 / 30);
 				lastFrameAt = now;
-				// Clamp the frame delta: after a tab refocus / GC stall / the first frame
-				// post-load, getDelta() can be multiple seconds, which would otherwise snap
-				// every dt-driven easing (dolly, crossfade, wander) instead of gliding.
-				const dt = Math.min(clock.getDelta(), 1 / 30);
-
-				// Crossfade layer opacities toward their targets, then reap dead layers.
-				for (const l of layers) {
-					l.mesh.opacity += (l.target - l.mesh.opacity) * Math.min(1, dt * 3);
-				}
-				const dead = layers.filter((l) => l.target === 0 && l.mesh.opacity < 0.01);
-				if (dead.length) {
-					for (const l of dead) {
-						scene.remove(l.mesh);
-						l.mesh.dispose();
-					}
-					layers = layers.filter((l) => !dead.includes(l));
-				}
 
 				// ── World-switch warp timeline (darkness + camera pull-back amount) ──
 				if (warpPhase === 1) {
@@ -557,9 +652,31 @@
 					camera.lookAt(_look);
 				}
 
+				// Camera motion remains smooth at the selected frame cap. Depth
+				// ordering changes slowly and each 500k-point read costs ~2 MB.
+				if (!sorting && now >= nextSortAt) {
+					nextSortAt = now + (ui.active || warpPhase !== 0 ? 50 : 100);
+					const job = spark.update({ scene, camera });
+					sorting = job;
+					sortTimer = window.setTimeout(fail, 4000);
+					const done = () => {
+						clearTimeout(sortTimer);
+						sorting = null;
+					};
+					void job.then(
+						() => {
+							done();
+							if (!disposed) hasSplat = true;
+						},
+						() => {
+							done();
+							fail();
+						}
+					);
+				}
 				renderer.render(scene, camera);
 			}
-			frame();
+			raf = requestAnimationFrame(frame);
 
 			teardown = () => {
 				cancelAnimationFrame(raf);
@@ -571,20 +688,11 @@
 				document.removeEventListener('pointerlockchange', onLockChange);
 				el.removeEventListener('click', onClick);
 				if (document.pointerLockElement === el) document.exitPointerLock();
-				for (const l of layers) {
-					scene.remove(l.mesh);
-					l.mesh.dispose();
-				}
-				layers = [];
-				renderer.dispose();
-				applySrc = null;
+				if (dev) delete (window as Window & { __arcSplatPose?: unknown }).__arcSplatPose;
 			};
-		})();
+		})().catch(fail);
 
-		return () => {
-			disposed = true;
-			teardown?.();
-		};
+		return () => stop();
 	});
 
 	// Push URL changes into the running renderer.
@@ -595,15 +703,27 @@
 </script>
 
 <div class="splat-bg" class:controlling={controls} aria-hidden="true">
-	<canvas
-		bind:this={canvas}
-		class="splat-canvas"
-		class:visible={hasSplat}
-		style:filter={blur > 0 ? `blur(${blur}px)` : null}
-		style:transform={blur > 0 ? 'scale(1.12)' : 'none'}
-	></canvas>
+	{#if still && poster}
+		<img
+			class="splat-canvas visible"
+			src={poster}
+			alt=""
+			decoding="async"
+			style:filter={blur > 0 ? `blur(${blur}px)` : null}
+			style:transform={blur > 0 ? 'scale(1.12)' : 'none'}
+		/>
+	{/if}
+	{#if !still}
+		<canvas
+			bind:this={canvas}
+			class="splat-canvas"
+			class:visible={hasSplat}
+			style:filter={blur > 0 ? `blur(${blur}px)` : null}
+			style:transform={blur > 0 ? 'scale(1.12)' : 'none'}
+		></canvas>
+	{/if}
 
-	<div bind:this={warpEl} class="warp-veil" aria-hidden="true"></div>
+	<div bind:this={warpEl} hidden={still} class="warp-veil" aria-hidden="true"></div>
 
 	{#if controls}
 		<div class="fly-hud">
@@ -613,7 +733,7 @@
 			</div>
 			<div bind:this={poseEl} class="fly-pose">click the scene, then move…</div>
 		</div>
-	{:else if !contained}
+	{:else}
 		<div class="vignette"></div>
 	{/if}
 </div>
@@ -632,6 +752,7 @@
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		object-fit: cover;
 		/* When blurred, the canvas is scaled up inline so the blur's soft edge bleeds
 		   past the viewport instead of revealing the canvas rectangle. */
 		transform-origin: center;

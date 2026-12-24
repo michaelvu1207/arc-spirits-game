@@ -62,13 +62,25 @@
 			pick = pick.filter((id) => owned.has(id) && eligibleIds.has(id));
 	});
 
+	// A cached pre-upgrade card can still contain duplicate option ids. Only its
+	// first matching action is addressable by the old server; never show a second
+	// button that silently performs the first action (or breaks keyed rendering).
+	const options = $derived.by(() => {
+		const seen = new Set<string>();
+		return decision.options.filter(({ id }) => {
+			if (seen.has(id)) return false;
+			seen.add(id);
+			return true;
+		});
+	});
+
 	// With a picker, the affirmative option submits the picked ids; every other
 	// option resolves plainly (decline clears the staged picks).
 	const yesOption = $derived(
-		pickerSpec ? (decision.options.find((o) => o.id !== 'no') ?? null) : null
+		pickerSpec ? (options.find((o) => o.id !== 'no') ?? null) : null
 	);
 	const otherOptions = $derived(
-		pickerSpec ? decision.options.filter((o) => o.id !== yesOption?.id) : decision.options
+		pickerSpec ? options.filter((o) => o.id !== yesOption?.id) : options
 	);
 	function resolve(optionId: string, withPicks: boolean) {
 		if (busy) return;
@@ -142,7 +154,7 @@
 		</div>
 	{:else}
 		<div class="opts" role="group" aria-label="Choose an option">
-			{#each decision.options as option (option.id)}
+			{#each options as option (option.id)}
 				<button
 					type="button"
 					class="opt-row"

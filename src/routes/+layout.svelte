@@ -8,6 +8,7 @@
 	import TopBar from '$lib/components/TopBar.svelte';
 	import { stopMenu } from '$lib/stores/menuAudio.svelte';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { invalidateSessionSnapshot } from '$lib/auth/sessionSnapshot';
 	import { capacitorOAuthDeps, isNativeShell, resumeColdStartOAuth } from '$lib/auth/nativeOAuth';
 	import { resetPlayIdentityState } from '$lib/stores/playStore.svelte';
 	import { isE2eHarness } from '$lib/play/e2eHarness';
@@ -85,36 +86,68 @@
 		}
 	});
 
-	// Supabase did not say who this browser is in time (see +layout.ts): ask again until it does.
+	// A slow check must not queue another SDK operation behind an occupied auth
+	// lock. The reader coalesces checks; retry on a timer and wake immediately
+	// when the network or tab comes back, including back/forward cache restores.
+	function revalidateAuth() {
+		void invalidate('supabase:auth');
+	}
+
+	const retryAuth = $derived(auth.pending || data.profilePending || auth.isQuarantined);
 	$effect(() => {
-		if (!browser || !data.authPending) return;
-		const timer = setTimeout(() => void invalidate('supabase:auth'), 5_000);
+		if (!browser || !retryAuth) return;
+		// Windows can report "offline" behind a VPN even while Auth is
+		// reachable. Treat the online event as a hint, never a prerequisite.
+		let delay = 5_000;
+		let timer = setTimeout(retry, delay);
+		function retry() {
+			if (!document.hidden) revalidateAuth();
+			delay = Math.min(30_000, delay * 2);
+			timer = setTimeout(retry, delay);
+		}
 		return () => clearTimeout(timer);
 	});
 
-	// Re-validate when the session changes anywhere (token refresh, sign in/out, a
-	// second tab) so all tabs converge. This runs on EVERY build target — the
-	// Capacitor shell must observe its in-app sign-ins too, or auth.session stays
-	// null and cross-origin requests never carry their Bearer token.
-	$effect(() => {
-		const { data: sub } = data.supabase.auth.onAuthStateChange((event, newSession) => {
-			// Re-sync on a token change (refresh) OR an explicit identity event from any
-			// tab (sign in/out elsewhere, email/name change → USER_UPDATED). INITIAL_SESSION
-			// (fired on every re-subscribe) is intentionally excluded to avoid a loop.
-			if (
-				event === 'SIGNED_IN' ||
-				event === 'SIGNED_OUT' ||
-				event === 'USER_UPDATED' ||
-				newSession?.expires_at !== data.session?.expires_at
-			) {
-				invalidate('supabase:auth');
+	// createBrowserClient is a singleton. Subscribe once, not once per layout
+	// invalidation: each subscription itself asks auth-js for INITIAL_SESSION.
+	onMount(() => {
+		const client = data.supabase;
+		const { data: sub } = client.auth.onAuthStateChange((event, session) => {
+			if (!auth.needsRevalidation(event, session)) return;
+			// A failed initial read can also yield INITIAL_SESSION(null); it isn't
+			// confirmation of a sign-out. Always resolve identity through the loader.
+			if (event !== 'INITIAL_SESSION' || session) {
+				invalidateSessionSnapshot(client, session);
+				if (lastUserId !== (session?.user?.id ?? null)) {
+					const hadIdentity = !!lastUserId;
+					lastUserId = null;
+					auth.sync(client, null, null, null, event !== 'SIGNED_OUT');
+					if (hadIdentity) resetPlayIdentityState();
+				}
 			}
+			// Keep SDK callbacks synchronous: awaiting further auth calls here
+			// would deadlock the SDK's own session lock.
+			revalidateAuth();
 		});
-		return () => sub.subscription.unsubscribe();
+		const visible = () => {
+			if (!document.hidden) revalidateAuth();
+		};
+		const restored = (event: PageTransitionEvent) => {
+			if (event.persisted) revalidateAuth();
+		};
+		window.addEventListener('online', revalidateAuth);
+		window.addEventListener('pageshow', restored);
+		document.addEventListener('visibilitychange', visible);
+		return () => {
+			sub.subscription.unsubscribe();
+			window.removeEventListener('online', revalidateAuth);
+			window.removeEventListener('pageshow', restored);
+			document.removeEventListener('visibilitychange', visible);
+		};
 	});
 
-	// Audio lives ONLY in the immersive /play experience. The menu theme is a
-	// module-scoped <audio> that keeps playing across client-side navigation, so
+	// Audio lives ONLY in the immersive /play experience. The shared mixer
+	// survives client-side navigation, so
 	// silence it whenever we're on a main-website (non-/play) route. The main site
 	// has no music of its own (the site soundtrack was removed).
 	$effect(() => {
@@ -192,7 +225,9 @@
 
 <!-- Soft edge-blur vignette: a masked full-screen backdrop blur that only
      affects the page's outer rim (transparent through the centre). -->
-<div class="edge-blur" aria-hidden="true"></div>
+<!-- A fullscreen backdrop blur would force an extra render pass over every
+     animated frame. The game already has its own radial vignette. -->
+{#if !playSurface}<div class="edge-blur" aria-hidden="true"></div>{/if}
 
 <style>
 	.app {

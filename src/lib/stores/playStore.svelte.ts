@@ -43,14 +43,20 @@ let affordances = $state<Partial<Record<SeatColor, SeatAffordances>>>({});
 // when unchanged). Finished/closed rooms stop polling altogether.
 let channel: RealtimeChannel | null = null;
 let realtimeSubscribed = false;
-let channelHasSubscribedOnce = false;
+let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
+let checkedDeadline: number | null = null;
+let serverClockOffsetMs = 0;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let chatPollTimer: ReturnType<typeof setInterval> | null = null;
 let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 let refreshDebounce: ReturnType<typeof setTimeout> | null = null;
-let refreshing = false;
+let pendingSyncRevision = -1;
+let attachedRoomCode: string | null = null;
+let activeRefresh: AbortController | null = null;
 let refreshQueued = false;
-let refreshQueuedForceFull = false;
+// A failed optimistic move must reconcile against a BODY, even if revision N never changed.
+// Keep that requirement through coalescing and failed requests, not just the first attempt.
+let fullViewRequired = false;
 let lastOkAt = 0;
 let consecutiveErrors = 0;
 let nextAllowedRefreshAt = 0;
@@ -75,6 +81,7 @@ const WS_URL_STORAGE_KEY = 'arc-play-ws-url';
 let transportRoomCode: string | null = null;
 let openTransportCount = 0;
 let channelTopic: string | null = null;
+let pendingSubscribe: ReturnType<typeof setTimeout> | null = null;
 
 /** The exact upgrade path the room server accepts (server/protocol.ts WS_UPGRADE_PATH). */
 const WS_PATH = '/ws';
@@ -141,6 +148,10 @@ const WATCHDOG_TICK_MS = 5_000;
 const MAX_ERROR_BACKOFF_MS = 60_000;
 // Coalesce a burst of broadcasts (e.g. several rapid commits) into one fetch.
 const REFRESH_DEBOUNCE_MS = 80;
+const VIEW_TIMEOUT_MS = 12_000;
+const COMMAND_TIMEOUT_MS = 20_000;
+// The server enforces strictly AFTER the deadline, including a five-second all-locked grace.
+const DEADLINE_MARGIN_MS = 150;
 
 // ── Identity handling ──────────────────────────────────────────────────────────
 // `member.id` is the PUBLIC participant identity (seat/"you" labeling only — the
@@ -209,6 +220,13 @@ function staleRoomOp(token: RoomOpToken): boolean {
 // room-A-response-after-entering-room-B race — a superseded navigation neither
 // installs its (older) room nor clobbers the newer operation's state.
 let navigationSeq = 0;
+let navigationRead: AbortController | null = null;
+
+function beginNavigation(): number {
+	navigationRead?.abort();
+	navigationRead = null;
+	return ++navigationSeq;
+}
 
 /** The rejection a superseded operation surfaces — the newer navigation owns the
  *  store; nothing from this one is applied. */
@@ -239,6 +257,39 @@ export class RoomNavigationCancelled extends Error {
 export interface RoomNavigationOptions {
 	/** Abort on unmount/cancel: fences the operation out at every await boundary. */
 	signal?: AbortSignal;
+}
+
+/** Bound BOTH the response headers and the body. Abort the network request, but also
+ *  settle the caller if a fetch wrapper or body reader ignores cancellation. Only the
+ *  caller of this helper may apply the result to the store. */
+async function withDeadline<T>(
+	work: (signal: AbortSignal) => Promise<T>,
+	controller: AbortController,
+	kind: 'read' | 'move' = 'read'
+): Promise<T> {
+	const { signal } = controller;
+	if (signal.aborted) throw supersededError();
+	let onAbort: () => void;
+	const cancelled = new Promise<never>((_, reject) => {
+		onAbort = () => reject(signal.reason ?? supersededError());
+		signal.addEventListener('abort', onAbort, { once: true });
+	});
+	const timer = setTimeout(
+		() => {
+			const message =
+				kind === 'move'
+					? 'Your move was not confirmed. Checking the board for updates.'
+					: 'The server did not answer in time.';
+			controller.abort(new Error(message));
+		},
+		kind === 'move' ? COMMAND_TIMEOUT_MS : VIEW_TIMEOUT_MS
+	);
+	try {
+		return await Promise.race([work(signal), cancelled]);
+	} finally {
+		clearTimeout(timer);
+		signal.removeEventListener('abort', onAbort!);
+	}
 }
 
 function normalizeRoomCode(roomCode: string): string {
@@ -317,10 +368,15 @@ function ensureChatRoom(roomCode: string) {
 // own answer arrived. So while a move is on its way, views that are not that move's answer
 // are held, and the newest of them is applied once the move has settled.
 let commandsInFlight = 0;
-let heldView: (RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }) | null = null;
+// One in-memory retry key for an ambiguous command. Never persisted or replayed on our own.
+let unconfirmedMove: { signature: string; cmdId: string } | null = null;
+let heldView: (RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }) | null =
+	null;
 
 /** True when a background view was set aside because a move is on its way. */
-function holdBackgroundView(view: RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }): boolean {
+function holdBackgroundView(
+	view: RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }
+): boolean {
 	if (commandsInFlight <= 0) return false;
 	if (!room || view.projection.roomCode !== room.roomCode) return false;
 	if (!heldView || view.projection.revision >= heldView.projection.revision) heldView = view;
@@ -353,6 +409,9 @@ function setRoomView(
 		// a revision bump, so nothing is lost by waiting for the fresher view.
 		return;
 	}
+	if (room?.revision !== view.projection.revision || member?.id !== view.member?.id) {
+		unconfirmedMove = null;
+	}
 	ensureChatRoom(view.projection.roomCode);
 	// Same room → reconcile the fresh projection INTO the existing reactive object
 	// so only the leaves that actually changed invalidate (a phase tick no longer
@@ -364,6 +423,10 @@ function setRoomView(
 		reconcile(room, view.projection);
 	} else {
 		roomEpoch += 1;
+		checkedDeadline = null;
+		unconfirmedMove = null;
+		cancelRefresh();
+		chatInFlight?.controller.abort();
 		heldView = null;
 		commandsInFlight = 0;
 		room = view.projection;
@@ -374,10 +437,12 @@ function setRoomView(
 	// WITHOUT the key (e.g. lobby endpoints) leaves the last block in place.
 	if (view.affordances) affordances = view.affordances;
 	error = null;
+	scheduleDeadlineCheck();
 	// Terminal room states (`finished` / `closed`) never need live `/view` polling or the
 	// hidden-tab presence worker. Keep chat open on `finished` only via Realtime/manual open.
 	if (room.status === 'finished' || room.status === 'closed') {
 		clearTimers();
+		cancelRefresh();
 		setHiddenBeat(false);
 		if (room.status === 'closed') {
 			closeChannel();
@@ -391,7 +456,7 @@ function setRoomView(
 export function applyTickRoomView(
 	view: RoomView & { affordances?: Partial<Record<SeatColor, SeatAffordances>> }
 ) {
-	if (!room || view.projection.roomCode !== room.roomCode) return;
+	if (!isRoomLive() || !room || view.projection.roomCode !== room.roomCode) return;
 	if (!holdBackgroundView(view)) setRoomView(view);
 	lastOkAt = Date.now();
 	isConnected = true;
@@ -407,7 +472,13 @@ export function applyTickRoomView(
  */
 function applyServerView(view: RoomViewV2) {
 	const stale = isStaleRoomUpdate(room, view.projection);
-	if (!holdBackgroundView({ projection: view.projection, member: view.member, affordances: view.affordances ?? {} })) {
+	if (
+		!holdBackgroundView({
+			projection: view.projection,
+			member: view.member,
+			affordances: view.affordances ?? {}
+		})
+	) {
 		setRoomView({ projection: view.projection, member: view.member });
 		if (!stale) affordances = view.affordances ?? {};
 	}
@@ -520,13 +591,47 @@ export async function postPlayJson<T>(
 			typeof payload.message === 'string'
 				? payload.message
 				: `Request failed with status ${response.status}`;
-		throw new Error(message);
+		throw new PlayHttpError(response.status, message);
 	}
 
 	return payload as T;
 }
 
+function clearDeadlineCheck() {
+	if (deadlineTimer) clearTimeout(deadlineTimer);
+	deadlineTimer = null;
+}
+
+function phaseDeadline(): number | null {
+	if (!isRoomLive() || room?.status !== 'active') return null;
+	const deadline =
+		room.phaseDeadline ?? (room.phase === 'navigation' ? room.navigationDeadline : null);
+	return deadline != null && Number.isFinite(deadline) ? deadline : null;
+}
+
+/** The server checks expired phases on /view. The normal 25s heartbeat can miss a 5s
+ *  grace by most of a turn. Arm one read for this deadline, never a phase command.
+ *  If the server returns the same timestamp, let ordinary polls recover; no hot loop. */
+function scheduleDeadlineCheck() {
+	clearDeadlineCheck();
+	const deadline = phaseDeadline();
+	if (deadline == null || deadline === checkedDeadline) return;
+	const delay = deadline - (Date.now() + serverClockOffsetMs) + DEADLINE_MARGIN_MS;
+	// Avoid overflowing the browser's signed 32-bit timer on a malformed date.
+	if (delay > 2_147_483_647) return;
+	deadlineTimer = setTimeout(
+		() => {
+			deadlineTimer = null;
+			if (deadline !== phaseDeadline()) return;
+			checkedDeadline = deadline;
+			void refresh({ forceFull: true });
+		},
+		Math.max(0, delay)
+	);
+}
+
 function clearTimers() {
+	clearDeadlineCheck();
 	if (pollTimer) {
 		clearTimeout(pollTimer);
 		pollTimer = null;
@@ -539,6 +644,7 @@ function clearTimers() {
 		clearInterval(watchdogTimer);
 		watchdogTimer = null;
 	}
+	pendingSyncRevision = -1;
 	if (refreshDebounce) {
 		clearTimeout(refreshDebounce);
 		refreshDebounce = null;
@@ -547,7 +653,12 @@ function clearTimers() {
 
 /** True while this room is live and needs periodic backup polling (`lobby` or `active`). */
 function isRoomLive(): boolean {
-	return !!room?.roomCode && room.status !== 'closed' && room.status !== 'finished';
+	return (
+		!!room?.roomCode &&
+		attachedRoomCode === room.roomCode &&
+		room.status !== 'closed' &&
+		room.status !== 'finished'
+	);
 }
 
 /** True when this viewer holds a seat or hosts a live room and must maintain presence
@@ -573,34 +684,31 @@ function shouldPollChat(): boolean {
 	return room?.status === 'lobby' || humanSeats > 1;
 }
 
-function currentPollIntervalMs(): number {
-	if (consecutiveErrors > 0) {
-		const exp = Math.min(MAX_ERROR_BACKOFF_MS, 5_000 * Math.pow(2, Math.min(consecutiveErrors, 4)));
-		return Math.max(exp, nextAllowedRefreshAt - Date.now());
-	}
-	return realtimeSubscribed ? POLL_REALTIME_MS : POLL_FALLBACK_MS;
-}
-
 function scheduleNextPoll() {
 	if (pollTimer) {
 		clearTimeout(pollTimer);
 		pollTimer = null;
 	}
-	if (!browser || !isRoomLive()) return;
-	// When a dedicated WS transport is connected and healthy, it pushes deltas directly.
-	if (wsConnected) return;
-	const delay = Math.max(1_000, currentPollIntervalMs());
-	pollTimer = setTimeout(() => {
-		pollTimer = null;
-		if (!isRoomLive()) return;
-		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-			// Hidden tabs rely on the conditional hidden-beat worker (seated humans only)
-			// instead of waking extra timers for spectators/idle tabs.
-			scheduleNextPoll();
-			return;
-		}
-		void refresh().finally(() => scheduleNextPoll());
-	}, delay);
+	if (!browser || !isRoomLive() || wsConnected) return;
+	const backoff = nextAllowedRefreshAt - Date.now();
+	const interval =
+		realtimeSubscribed || document.visibilityState === 'hidden'
+			? POLL_REALTIME_MS
+			: POLL_FALLBACK_MS;
+	pollTimer = setTimeout(
+		() => {
+			pollTimer = null;
+			if (!isRoomLive() || activeRefresh) return; // the active read schedules its successor
+			// Keep a real fallback when the worker is unavailable, blocked or suspended. The
+			// worker checks lastOkAt too, so the two do not duplicate healthy heartbeats.
+			if (document.visibilityState === 'hidden' && !needsHiddenPresence()) {
+				scheduleNextPoll();
+				return;
+			}
+			void refresh();
+		},
+		backoff > 0 ? Math.max(1_000, backoff) : interval
+	);
 }
 
 /** The `/view` URL. Identity NEVER rides the URL: same-origin sends the session
@@ -633,92 +741,149 @@ function playGetHeaders(_roomCode: string): Record<string, string> {
 	return headers;
 }
 
-/** Fetch our own owner-gated projection and apply it. Concurrency-coalesced: a
- *  refresh requested while one is in flight runs exactly once more afterwards, so a
- *  burst of broadcasts never stacks up overlapping fetches. Backup polls pass
- *  `?sinceRevision=N` so unchanged rooms answer `304 Not Modified` cheaply. */
+class PlayHttpError extends Error {
+	constructor(
+		readonly status: number,
+		message: string
+	) {
+		super(message);
+	}
+}
+
+/** Null means a conditional read was explicitly acknowledged as unchanged. */
+function readRoomView(code: string, controller: AbortController, sinceRevision?: number | null) {
+	const headers = playGetHeaders(code);
+	// A comparison hint only. The server derives the actual viewer from its session.
+	if (sinceRevision != null) headers['X-Arc-Viewer'] = member?.id ?? 'spectator';
+	return withDeadline(async (signal) => {
+		const res = await fetch(viewUrl(code, sinceRevision), {
+			headers,
+			credentials: isCrossOrigin ? 'include' : 'same-origin',
+			signal
+		});
+		if (signal.aborted) throw supersededError();
+		const unchanged = res.status === 304 && sinceRevision != null;
+		if (!res.ok && !unchanged) {
+			throw new PlayHttpError(res.status, `Failed to load room (status ${res.status})`);
+		}
+		// HTTP Date has one-second precision. Use it conservatively to avoid firing
+		// early on a fast PC clock or waiting for a slow one to catch up.
+		const serverDate = Date.parse(res.headers?.get('date') ?? '');
+		if (Number.isFinite(serverDate)) {
+			serverClockOffsetMs = serverDate - Date.now();
+			// An initial snapshot may have armed an early read before we knew the skew.
+			if (checkedDeadline != null && checkedDeadline > serverDate + 1_000) checkedDeadline = null;
+		}
+		if (unchanged) return null;
+		const view = (await res.json()) as RoomView;
+		if (view?.projection?.roomCode !== normalizeRoomCode(code))
+			throw new Error('Invalid room view.');
+		return view;
+	}, controller);
+}
+
+function cancelRefresh() {
+	const obsolete = activeRefresh;
+	activeRefresh = null;
+	refreshQueued = false;
+	fullViewRequired = false;
+	obsolete?.abort();
+}
+
+/** A single read at a time. An overlapping broadcast or rollback gets exactly one more
+ *  read, and a superseded request cannot release a newer request's lock or timers. */
 async function refresh(opts: { forceFull?: boolean } = {}): Promise<void> {
 	if (!browser || !isRoomLive() || !room?.roomCode) return;
-	if (!opts.forceFull && Date.now() < nextAllowedRefreshAt) return;
-	if (refreshing) {
+	if (opts.forceFull) fullViewRequired = true;
+	if (activeRefresh) {
 		refreshQueued = true;
-		if (opts.forceFull) refreshQueuedForceFull = true;
 		return;
 	}
-	refreshing = true;
+	if (Date.now() < nextAllowedRefreshAt) {
+		scheduleNextPoll();
+		return;
+	}
+	const controller = new AbortController();
+	activeRefresh = controller;
 	const token = roomOpToken();
-	const code = room.roomCode;
-	// If a phase deadline has passed, request a full view so server deadline enforcement runs.
-	const deadlineDue = room.phaseDeadline != null && Date.now() >= room.phaseDeadline;
-	const sinceRevision =
-		!opts.forceFull && !deadlineDue && typeof room.revision === 'number' ? room.revision : null;
+	const current = () => activeRefresh === controller && !staleRoomOp(token);
+	const deadline = phaseDeadline();
+	const deadlineDue =
+		deadline != null && Date.now() + serverClockOffsetMs >= deadline + DEADLINE_MARGIN_MS;
+	if (deadlineDue) {
+		checkedDeadline = deadline;
+		clearDeadlineCheck();
+	}
+	// Away flags can clear and requests can expire without a revision bump.
+	const hasPresence =
+		Object.values(room.seats ?? {}).some((seat) => seat?.away || seat?.canTakeBack) ||
+		Object.keys(room.seatRequests ?? {}).length > 0;
+	const sinceRevision = !fullViewRequired && !deadlineDue && !hasPresence ? room.revision : null;
+	fullViewRequired = false;
 	try {
-		const res = await fetch(viewUrl(code, sinceRevision), {
-			headers: playGetHeaders(code),
-			credentials: isCrossOrigin ? 'include' : 'same-origin'
-		});
-		// The held-response repro: this view was authorized by the PREVIOUS account's
-		// session — applying it would restore that account's member/host state after
-		// sign-out. The same discard covers a poll for room A landing after the store
-		// re-targeted room B: neither its view nor its liveness/connection signals
-		// belong to the current room. Discard silently; the current room's own
-		// machinery owns the fresh view.
-		if (staleRoomOp(token)) return;
-		if (res.status === 304) {
-			lastOkAt = Date.now();
-			consecutiveErrors = 0;
-			nextAllowedRefreshAt = 0;
-			isConnected = true;
-			isReconnecting = false;
-			return;
-		}
-		if (!res.ok) {
-			consecutiveErrors += 1;
-			if (res.status === 402 || res.status === 429) {
-				nextAllowedRefreshAt = Date.now() + MAX_ERROR_BACKOFF_MS;
-			}
-			throw new Error(`Failed to refresh room view (status ${res.status})`);
-		}
-		const view = (await res.json()) as RoomView;
-		if (staleRoomOp(token)) return;
-		if (!holdBackgroundView(view)) setRoomView(view);
+		const view = await readRoomView(room.roomCode, controller, sinceRevision);
+		if (!current()) return;
+		if (!view) scheduleDeadlineCheck();
+		else if (!holdBackgroundView(view)) setRoomView(view);
 		lastOkAt = Date.now();
 		consecutiveErrors = 0;
 		nextAllowedRefreshAt = 0;
 		isConnected = true;
 		isReconnecting = false;
-	} catch {
-		if (!staleRoomOp(token) && consecutiveErrors === 0) {
-			consecutiveErrors += 1;
-		}
-		// Transient — let the staleness watchdog decide whether to flag a disconnect.
+	} catch (err) {
+		if (!current()) return;
+		if (sinceRevision == null) fullViewRequired = true;
+		consecutiveErrors += 1;
+		const rateLimited = err instanceof PlayHttpError && (err.status === 402 || err.status === 429);
+		const delay = rateLimited
+			? MAX_ERROR_BACKOFF_MS
+			: Math.min(MAX_ERROR_BACKOFF_MS, 5_000 * 2 ** Math.min(consecutiveErrors, 4));
+		// The watchdog, worker and broadcasts must honor the same backoff as the poll.
+		nextAllowedRefreshAt = Date.now() + delay;
 	} finally {
-		refreshing = false;
-		if (refreshQueued) {
-			const forceFull = refreshQueuedForceFull;
+		if (current()) {
+			activeRefresh = null;
+			const syncNeeded = !refreshDebounce && takePendingSync();
+			if (syncNeeded) fullViewRequired = true;
+			const queued = refreshQueued || syncNeeded;
 			refreshQueued = false;
-			refreshQueuedForceFull = false;
-			void refresh({ forceFull });
+			if (queued && Date.now() >= nextAllowedRefreshAt) void refresh();
+			else scheduleNextPoll();
 		}
 	}
 }
 
-/** Debounce a broadcast-driven refresh so several rapid commits coalesce. */
-function scheduleRefresh(opts: { forceFull?: boolean } = {}) {
+/** A deadline GET can itself advance the room. If its broadcast arrives before its
+ *  response, the response already covers that revision; do not fetch it twice. */
+function takePendingSync(): boolean {
+	const revision = pendingSyncRevision;
+	pendingSyncRevision = -1;
+	return revision > Math.max(room?.revision ?? -1, heldView?.projection.revision ?? -1);
+}
+
+function scheduleRefresh(revision: number | null) {
+	pendingSyncRevision = Math.max(pendingSyncRevision, revision ?? Infinity);
 	if (refreshDebounce) return;
 	refreshDebounce = setTimeout(() => {
 		refreshDebounce = null;
-		void refresh(opts);
+		// An in-flight read checks this watermark in its finally.
+		if (!activeRefresh && takePendingSync()) void refresh({ forceFull: true });
 	}, REFRESH_DEBOUNCE_MS);
 }
 
 function closeChannel() {
+	if (pendingSubscribe) clearTimeout(pendingSubscribe);
+	pendingSubscribe = null;
 	if (channel) {
-		supabase.removeChannel(channel);
+		const old = channel;
 		channel = null;
+		try {
+			void Promise.resolve(supabase.removeChannel(old)).catch(() => {});
+		} catch {
+			// The optional push channel must never prevent a room change.
+		}
 	}
 	realtimeSubscribed = false;
-	channelHasSubscribedOnce = false;
 	channelTopic = null;
 }
 
@@ -730,6 +895,25 @@ function openChannel() {
 	if (!browser || !room?.roomCode || room.status === 'closed') return;
 	closeChannel();
 	const code = room.roomCode;
+	const subscribe = () => {
+		pendingSubscribe = null;
+		if (room?.roomCode !== code || room.status === 'closed') return;
+		try {
+			subscribeRoom(code);
+		} catch {
+			// Some browser policies throw synchronously on WebSocket creation.
+			// HTTP polling and player commands are independent of broadcasts.
+			closeChannel();
+		}
+	};
+	// Realtime ignores connect() while the previous socket is closing.
+	// Delay only this handoff, never the HTTP view. A subsequent navigation
+	// cancels the pending callback.
+	if (supabase.realtime?.isDisconnecting?.()) pendingSubscribe = setTimeout(subscribe, 125);
+	else subscribe();
+}
+
+function subscribeRoom(code: string) {
 	const ch = supabase.channel(`room:${code}`, {
 		config: { broadcast: { self: false }, private: false }
 	});
@@ -742,10 +926,16 @@ function openChannel() {
 		// Self-echo & duplicate guard: if we already have this revision (e.g. from our
 		// own POST /commands response), skip the redundant GET /view!
 		if (rev !== null && room && rev <= room.revision) return;
-		scheduleRefresh({ forceFull: true });
+		scheduleRefresh(rev);
 	});
 	ch.on('broadcast', { event: 'chat' }, () => {
 		if (channel !== ch || !room?.roomCode || room.status === 'closed') return;
+		// Ordinary polls and opening the drawer coalesce. A broadcast is new
+		// information: the in-flight response may predate the new message.
+		if (chatInFlight?.roomCode === room.roomCode && !staleRoomOp(chatInFlight.token)) {
+			chatInFlight.catchUp = true;
+			return;
+		}
 		void loadRoomChat(room.roomCode);
 	});
 	channel = ch;
@@ -753,15 +943,12 @@ function openChannel() {
 	ch.subscribe((status) => {
 		if (channel !== ch) return;
 		if (status === 'SUBSCRIBED') {
-			const wasReconnect = channelHasSubscribedOnce;
-			channelHasSubscribedOnce = true;
+			if (realtimeSubscribed) return;
 			realtimeSubscribed = true;
-			scheduleNextPoll();
-			// Pull on reconnect or when our last sync is >2s old (avoids the initial
-			// double/triple fetch right after loadPlayRoom / hydratePlayRoom).
-			if (isRoomLive() && (wasReconnect || Date.now() - lastOkAt > 2_000)) {
-				void refresh();
-			}
+			// A commit between the snapshot and this acknowledgement was never broadcast
+			// to us, even on a fast join. Read conditionally AFTER the acknowledgement.
+			// An earlier in-flight read cannot cover that gap; refresh coalesces behind it.
+			if (isRoomLive()) void refresh();
 		} else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
 			realtimeSubscribed = false;
 			scheduleNextPoll();
@@ -775,21 +962,21 @@ function openChannel() {
 function startWatchdog() {
 	if (watchdogTimer) clearInterval(watchdogTimer);
 	watchdogTimer = setInterval(() => {
-		if (!isRoomLive()) return;
+		if (!isRoomLive() || (document.visibilityState === 'hidden' && !needsHiddenPresence())) return;
 		const staleLimit = realtimeSubscribed ? STALE_REALTIME_MS : STALE_FALLBACK_MS;
 		if (Date.now() - lastOkAt <= staleLimit) return;
 		isConnected = false;
 		isReconnecting = true;
-		if (Date.now() < nextAllowedRefreshAt) return;
+		if (activeRefresh || Date.now() < nextAllowedRefreshAt) return;
 		if (!realtimeSubscribed) openChannel();
-		void refresh();
+		if (!activeRefresh) void refresh();
 	}, WATCHDOG_TICK_MS);
 }
 
 // ── Hidden-tab heartbeat ────────────────────────────────────────────────────
 // A browser slows the timers of a hidden tab (after some minutes, to about one a minute), so
-// the poll stops telling the server that a seated player is here (seatPresence.ts). A worker's
-// timers are not slowed, so while hidden a worker ticks every 25s ONLY for seated humans/hosts
+// the poll can stop telling the server that a seated player is here (seatPresence.ts). A
+// worker supplements it where available, ticking every 25s ONLY for seated humans/hosts
 // in a live room — sending `?sinceRevision=N` (metadata-only 304 on the server). Spectators
 // and finished/closed rooms never run the hidden worker.
 const HIDDEN_BEAT_MS = 25_000;
@@ -802,14 +989,19 @@ function setHiddenBeat(on: boolean) {
 			if (!active) return;
 			const source =
 				'let t=0;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data)}';
-			hiddenBeat = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
+			const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+			try {
+				hiddenBeat = new Worker(url);
+			} finally {
+				URL.revokeObjectURL(url);
+			}
 			hiddenBeat.onmessage = () => {
 				if (document.visibilityState !== 'hidden') return;
 				if (!needsHiddenPresence()) {
 					setHiddenBeat(false);
 					return;
 				}
-				if (Date.now() - lastOkAt >= HIDDEN_BEAT_MS - 1_000) void refresh();
+				if (!activeRefresh && Date.now() - lastOkAt >= HIDDEN_BEAT_MS - 1_000) void refresh();
 			};
 		}
 		hiddenBeat.postMessage(active ? HIDDEN_BEAT_MS : 0);
@@ -819,21 +1011,31 @@ function setHiddenBeat(on: boolean) {
 	}
 }
 
+/** Retry/return to foreground must not queue behind a hung request. Unlike fresh
+ *  hydration, merely attempting to reconnect is NOT evidence we are connected. */
+function wake() {
+	if (!isRoomLive()) return;
+	cancelRefresh();
+	nextAllowedRefreshAt = 0;
+	consecutiveErrors = 0;
+	void refresh({ forceFull: true });
+	openChannel();
+	if (shouldPollChat() && room?.roomCode) void loadRoomChat(room.roomCode);
+	if (wsConnected) transport?.resync();
+}
+
 function bindLifecycle() {
 	if (!browser || lifecycleBound) return;
 	lifecycleBound = true;
-	// Network came back, or the user returned to a backgrounded tab/app — the
-	// websocket is likely dead, so re-subscribe and refetch immediately.
-	const wake = () => {
+	window.addEventListener('offline', () => {
 		if (!isRoomLive()) return;
-		openChannel();
-		void refresh({ forceFull: true });
+		cancelRefresh();
+		fullViewRequired = true;
+		isConnected = false;
+		isReconnecting = true;
+		// Keep a fallback poll even if the browser never delivers an online event.
 		scheduleNextPoll();
-		if (shouldPollChat() && room?.roomCode) void loadRoomChat(room.roomCode);
-		// Nudge the WS transport too: if its socket died silently while backgrounded, ask for a
-		// fresh full view (the transport also drives its own backoff reconnect independently).
-		if (wsConnected) transport?.resync();
-	};
+	});
 	window.addEventListener('online', wake);
 	document.addEventListener('visibilitychange', () => {
 		const visible = document.visibilityState === 'visible';
@@ -846,10 +1048,17 @@ function disconnect() {
 	// Teardown is a fence event: every in-flight room-scoped operation (poll, chat
 	// fetch, command, ticket mint) and every pending navigation is cancelled — its
 	// late result must not repopulate state after the page/room has been left.
+	attachedRoomCode = null;
+	checkedDeadline = null;
+	serverClockOffsetMs = 0;
+	unconfirmedMove = null;
 	roomEpoch += 1;
+	cancelRefresh();
+	chatInFlight?.controller.abort();
 	heldView = null;
 	commandsInFlight = 0;
-	navigationSeq += 1;
+	beginNavigation();
+	isLoading = false;
 	consecutiveErrors = 0;
 	nextAllowedRefreshAt = 0;
 	clearTimers();
@@ -876,8 +1085,9 @@ function disconnect() {
  */
 export function resetPlayIdentityState() {
 	identityGeneration += 1;
-	const staleRoomCode = room?.roomCode ?? null;
+	const staleRoomCode = attachedRoomCode;
 	disconnect();
+	room = null;
 	member = null;
 	affordances = {};
 	chatMessages = [];
@@ -887,26 +1097,21 @@ export function resetPlayIdentityState() {
 	chatRoomCode = null;
 	error = null;
 	if (staleRoomCode && browser) {
-		const generation = identityGeneration;
-		const reentry = loadPlayRoom(staleRoomCode);
-		// loadPlayRoom claimed its navigation slot synchronously — remember it so a
-		// FAILED re-entry only clears the room while it is still the latest
-		// navigation for this identity. If the player has since entered another
-		// room (a newer navigation), this stale catch must not blank it.
-		const nav = navigationSeq;
-		void reentry.catch(() => {
-			// The new identity may not see this room at all (private / signed out).
-			if (generation === identityGeneration && nav === navigationSeq) room = null;
-		});
-	} else {
-		room = null;
+		// Keep the target separate from the old account's cleared projection: a
+		// second account change during recovery still knows which room to re-enter.
+		attachedRoomCode = staleRoomCode;
+		// The bounded load owns its error/loading state. The room page renders its
+		// retry action on failure; never clear a newer navigation from this catch.
+		void loadPlayRoom(staleRoomCode).catch(() => {});
 	}
 }
 
 function connect(opts: { skipInitialRefresh?: boolean } = {}) {
 	if (!browser || !room?.roomCode) return;
+	attachedRoomCode = room.roomCode;
 	bindLifecycle();
 	clearTimers();
+	cancelRefresh();
 	// A room opened in a tab that is already hidden (a reload behind another tab).
 	setHiddenBeat(document.visibilityState === 'hidden' && needsHiddenPresence());
 	ensureChatRoom(room.roomCode);
@@ -926,9 +1131,10 @@ function connect(opts: { skipInitialRefresh?: boolean } = {}) {
 	void loadRoomChat(room.roomCode, { countUnread: false });
 	if (!isRoomLive()) return;
 	startTransport();
+	scheduleDeadlineCheck();
 	// SSR-hydrated views may lag by a beat, so hydratePlayRoom runs one conditional refresh;
 	// client-fetched loads (loadPlayRoom / create / join) just received fresh state and skip it.
-	if (!opts.skipInitialRefresh) void refresh();
+	if (!opts.skipInitialRefresh && !activeRefresh) void refresh();
 	scheduleNextPoll();
 	chatPollTimer = setInterval(() => {
 		if (shouldPollChat()) void loadRoomChat(room?.roomCode ?? null);
@@ -939,7 +1145,7 @@ function connect(opts: { skipInitialRefresh?: boolean } = {}) {
 export function hydratePlayRoom(view: RoomView) {
 	// A synchronous navigation landing: it supersedes any in-flight load so a
 	// slower, older response cannot replace the room just hydrated.
-	navigationSeq += 1;
+	beginNavigation();
 	isLoading = false;
 	setRoomView(view);
 	if (browser) {
@@ -955,24 +1161,21 @@ export function hydratePlayRoom(view: RoomView) {
  */
 export async function loadPlayRoom(roomCode: string, options: RoomNavigationOptions = {}) {
 	const generation = identityGeneration;
-	const nav = ++navigationSeq;
+	const nav = beginNavigation();
 	const current = () => generation === identityGeneration && nav === navigationSeq;
 	const cancelled = () => options.signal?.aborted === true;
+	const controller = new AbortController();
+	navigationRead = controller;
+	const cancel = () => controller.abort();
+	options.signal?.addEventListener('abort', cancel, { once: true });
 	isLoading = true;
 	try {
-		const res = await fetch(viewUrl(roomCode), {
-			headers: playGetHeaders(roomCode),
-			credentials: isCrossOrigin ? 'include' : 'same-origin',
-			signal: options.signal
-		});
+		if (cancelled()) throw new RoomNavigationCancelled();
+		const view = await readRoomView(roomCode, controller);
 		if (staleIdentity(generation)) throw identityChangedError();
 		if (!current()) throw supersededError();
 		if (cancelled()) throw new RoomNavigationCancelled();
-		if (!res.ok) throw new Error(`Failed to load room (status ${res.status})`);
-		const view = (await res.json()) as RoomView;
-		if (staleIdentity(generation)) throw identityChangedError();
-		if (!current()) throw supersededError();
-		if (cancelled()) throw new RoomNavigationCancelled();
+		if (!view) throw new Error('Missing room view.');
 		setRoomView(view);
 		if (browser) connect({ skipInitialRefresh: true });
 		return view;
@@ -980,11 +1183,13 @@ export async function loadPlayRoom(roomCode: string, options: RoomNavigationOpti
 		// A cancelled operation surfaces NO error — its component is gone.
 		if (cancelled())
 			throw err instanceof RoomNavigationCancelled ? err : new RoomNavigationCancelled();
-		if (current()) {
-			error = err instanceof Error ? err.message : 'Failed to load room.';
-		}
+		if (staleIdentity(generation)) throw identityChangedError();
+		if (!current()) throw supersededError();
+		error = err instanceof Error ? err.message : 'Failed to load room.';
 		throw err;
 	} finally {
+		options.signal?.removeEventListener('abort', cancel);
+		if (navigationRead === controller) navigationRead = null;
 		if (current()) isLoading = false;
 	}
 }
@@ -1077,7 +1282,7 @@ async function runRoomNavigation(
 	options: RoomNavigationOptions = {}
 ): Promise<RoomView> {
 	const generation = identityGeneration;
-	const nav = ++navigationSeq;
+	const nav = beginNavigation();
 	const current = () => generation === identityGeneration && nav === navigationSeq;
 	const cancelled = () => options.signal?.aborted === true;
 	// The compensation contract exists BEFORE anything is sent.
@@ -1249,6 +1454,8 @@ let chatOpSeq = 0;
 let chatInFlight: {
 	roomCode: string;
 	token: RoomOpToken;
+	controller: AbortController;
+	catchUp: boolean;
 	promise: Promise<RoomChatMessage[]>;
 } | null = null;
 
@@ -1265,16 +1472,24 @@ export async function loadRoomChat(
 		return chatInFlight.promise;
 	}
 	const token = roomOpToken();
-	const promise = runChatLoad(normalized, opts).finally(() => {
-		if (chatInFlight?.promise === promise) chatInFlight = null;
+	const controller = new AbortController();
+	const promise = runChatLoad(normalized, opts, controller).finally(() => {
+		if (chatInFlight?.promise !== promise) return;
+		const { catchUp } = chatInFlight;
+		chatInFlight = null;
+		if (catchUp && !controller.signal.aborted && !staleRoomOp(token) &&
+			room?.roomCode === normalized && room.status !== 'closed') {
+			void loadRoomChat(normalized);
+		}
 	});
-	chatInFlight = { roomCode: normalized, token, promise };
+	chatInFlight = { roomCode: normalized, token, controller, catchUp: false, promise };
 	return promise;
 }
 
 async function runChatLoad(
 	roomCode: string,
-	opts: { countUnread?: boolean }
+	opts: { countUnread?: boolean },
+	controller: AbortController
 ): Promise<RoomChatMessage[]> {
 	ensureChatRoom(roomCode);
 	const token = roomOpToken();
@@ -1295,18 +1510,19 @@ async function runChatLoad(
 	}
 	chatLoading = chatMessages.length === 0;
 	try {
-		const response = await fetch(chatUrl(roomCode, after), {
-			headers,
-			credentials: isCrossOrigin ? 'include' : 'same-origin'
-		});
-		// Member-gated chat fetched under the PREVIOUS account or for a room the
-		// store/chat has since left — discard, never merge (headers boundary).
-		if (!scoped()) return [];
-		const payload = (await response.json().catch(() => null)) as {
-			messages?: RoomChatMessage[];
-			message?: string;
-		} | null;
-		// …and again after the (possibly delayed) body parse.
+		const { response, payload } = await withDeadline(async (signal) => {
+			const response = await fetch(chatUrl(roomCode, after), {
+				headers,
+				credentials: isCrossOrigin ? 'include' : 'same-origin',
+				signal
+			});
+			if (!scoped() || signal.aborted) throw supersededError();
+			const payload = (await response.json().catch(() => null)) as {
+				messages?: RoomChatMessage[];
+				message?: string;
+			} | null;
+			return { response, payload };
+		}, controller);
 		if (!scoped()) return [];
 		if (!response.ok) {
 			const message =
@@ -1404,7 +1620,9 @@ export async function seatTakeback(
 	const token = roomOpToken();
 	const result = await postPlayJson<{ status: 'taken' | 'asked' | 'refused'; view: RoomView }>(
 		`/api/play/sessions/${encodeURIComponent(room.roomCode)}/seat-takeback`,
-		allow === undefined ? { seat: seatColor } : { seat: seatColor, allow }
+		allow === undefined
+			? { seat: seatColor }
+			: { seat: seatColor, allow, requestId: room.seatRequests?.[seatColor]?.requestId }
 	);
 	if (staleRoomOp(token)) throw supersededError();
 	setRoomView(result.view);
@@ -1433,41 +1651,82 @@ export async function sendPlayCommand(command: GameCommand): Promise<RoomView> {
 	const token = roomOpToken();
 	const roomCode = room.roomCode;
 	const expectedRevision = room.revision;
-	const cmdId = nextCommandId();
+	// A second tap before a lost response is resolved must not spend the same cost
+	// twice. Reuse the durable ledger key ONLY for an identical operation against
+	// precisely the same actor, game, turn and revision. A new view that has moved
+	// on (or a confirmed command) permits an intentional repeated action.
+	const signature = JSON.stringify(
+		[
+			roomCode,
+			room.gameId,
+			room.round,
+			room.phase,
+			member?.id,
+			member?.seatColor,
+			expectedRevision,
+			command
+		],
+		// Compare wire values, not object insertion order, just like the server ledger.
+		(_, value) =>
+			value && typeof value === 'object' && !Array.isArray(value)
+				? Object.fromEntries(
+						Object.keys(value)
+							.sort()
+							.map((key) => [key, value[key]])
+					)
+				: value
+	);
+	const cmdId = unconfirmedMove?.signature === signature ? unconfirmedMove.cmdId : nextCommandId();
 	// Mutations intentionally never ride `transport`. The socket's RoomHost is a
 	// projection/tick cache over the durable row; allowing clients to choose between
 	// that actor and HTTP recreated split ownership under simultaneous actions. HTTP
 	// is therefore the one player-command ingress on web and Godot. The cmdId still
 	// gives safe same-request retries at the durable ledger boundary.
 	commandsInFlight += 1;
-	let view: RoomView;
+	let applied = false;
 	try {
-		view = await postPlayJson<RoomView>(
-			`/api/play/sessions/${encodeURIComponent(roomCode)}/commands`,
-			{
-				expectedRevision,
-				command,
-				cmdId
-			}
+		const view = await withDeadline(
+			(signal) =>
+				postPlayJson<RoomView>(
+					`/api/play/sessions/${encodeURIComponent(roomCode)}/commands`,
+					{ expectedRevision, command, cmdId },
+					{ signal }
+				),
+			new AbortController(),
+			'move'
 		);
+		if (staleRoomOp(token)) throw supersededError();
+		if (view?.projection?.roomCode !== roomCode) throw new Error('Invalid move response.');
+		setRoomView(view);
+		if (unconfirmedMove?.cmdId === cmdId) unconfirmedMove = null;
+		applied = true;
+		return view;
 	} catch (err) {
-		commandsInFlight = Math.max(0, commandsInFlight - 1);
-		if (commandsInFlight === 0 && !staleRoomOp(token)) {
-			// The move did not happen: put the board back to what the server has, now, not at
-			// the next poll. A view set aside meanwhile is the freshest picture there is.
-			if (heldView) releaseHeldView();
-			else void refresh();
+		// A transport failure, timeout, invalid body or 5xx can arrive AFTER commit.
+		// A definite client rejection is not an unacknowledged move.
+		if (!staleRoomOp(token)) {
+			if (
+				err instanceof PlayHttpError &&
+				err.status >= 400 &&
+				err.status < 500 &&
+				err.status !== 408
+			) {
+				if (unconfirmedMove?.cmdId === cmdId) unconfirmedMove = null;
+			} else {
+				unconfirmedMove = { signature, cmdId };
+			}
 		}
 		throw err;
+	} finally {
+		// A late command from room A cannot release room B's move or clear its held view.
+		if (!staleRoomOp(token)) {
+			commandsInFlight -= 1;
+			if (commandsInFlight === 0) releaseHeldView();
+			// A timeout is an ambiguous commit. Never replay the move. Re-read the whole
+			// board: a conditional 304 cannot undo an optimistic lock at the same revision.
+			if (!applied) void refresh({ forceFull: true });
+		}
 	}
-	commandsInFlight = Math.max(0, commandsInFlight - 1);
-	if (staleRoomOp(token)) {
-		heldView = null;
-		throw supersededError();
-	}
-	setRoomView(view);
-	if (commandsInFlight === 0) releaseHeldView();
-	return view;
 }
 
 /**
@@ -1560,7 +1819,7 @@ export function getPlayState() {
 		get affordances() {
 			return affordances;
 		},
-		connect,
+		connect: wake,
 		disconnect,
 		loadRoomChat,
 		sendRoomChat,

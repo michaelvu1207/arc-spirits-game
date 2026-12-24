@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getGraphicsSettings } from '$lib/stores/graphicsSettings.svelte';
+	import { softwareRenderer } from '$lib/play/splatBudget';
+	import { getGraphicsSettings, markGraphicsReset } from '$lib/stores/graphicsSettings.svelte';
 	import type { Mesh, Object3D, Vector3 } from 'three';
 	import {
 		guardianSeed,
@@ -54,14 +55,53 @@
 		let teardown: (() => void) | null = null;
 		let refresh: (() => void) | null = null;
 
+		function release() {
+			const dispose = teardown;
+			teardown = null;
+			refresh = null;
+			try {
+				dispose?.();
+			} catch {
+				// A reset device can reject cleanup calls, too.
+			}
+		}
+		function contextLost() {
+			if (!disposed) markGraphicsReset();
+			fallback();
+		}
+		function fallback() {
+			if (disposed) return;
+			rendererReady = false;
+			rendererFailed = true;
+			activate = null;
+			release();
+		}
+
 		async function createRenderer() {
 			if (creating || disposed || teardown || !canvas || live.quality === 'off') return;
+			if (graphics.safeGraphics) return fallback();
 			creating = true;
 			try {
-				const THREE = await import('three');
-				if (disposed || !canvas) return;
 				const el = canvas;
-				const renderer = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: false, powerPreference: 'low-power' });
+				const gl = el.getContext('webgl2', {
+					alpha: true, antialias: false, powerPreference: 'low-power',
+					failIfMajorPerformanceCaveat: true
+				});
+				if (!gl) return fallback();
+				el.addEventListener('webglcontextlost', contextLost);
+				const retire = () => {
+					el.removeEventListener('webglcontextlost', contextLost);
+					if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+				};
+				teardown = retire;
+				if (softwareRenderer(gl)) return fallback();
+				const THREE = await import('three');
+				if (disposed || !teardown) return;
+				const renderer = new THREE.WebGLRenderer({ canvas: el, context: gl, alpha: true, antialias: false });
+				teardown = () => {
+					renderer.dispose();
+					retire();
+				};
 				renderer.setClearColor(0x000000, 0);
 				const scene = new THREE.Scene();
 				const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
@@ -156,21 +196,22 @@
 					camera.updateProjectionMatrix();
 				}
 
-				const observer = new ResizeObserver(resize);
-				observer.observe(el);
-				rebuild();
-				resize();
-				rendererReady = true;
-				creating = false;
-
 				let raf = 0;
 				let lastFrame = 0;
 				function render(time: number) {
-					raf = requestAnimationFrame(render);
-					if (document.hidden || live.quality === 'off') return;
+					raf = 0;
+					if (!teardown || live.quality === 'off') return;
+					try {
+						if (!document.hidden || live.reduced) draw(time);
+						if (!live.reduced) raf = requestAnimationFrame(render);
+					} catch {
+						fallback();
+					}
+				}
+				function draw(time: number) {
 					const quality = qualityConfig(live.quality);
 					const frameMs = 1000 / Math.max(1, quality.fps);
-					if (time - lastFrame < frameMs) return;
+					if (!live.reduced && time - lastFrame < frameMs) return;
 					lastFrame = time;
 					rebuild();
 					const config = momentConfig(live.moment);
@@ -193,21 +234,34 @@
 					});
 					renderer.render(scene, camera);
 				}
-				raf = requestAnimationFrame(render);
-
-				refresh = () => {
-					rebuild();
-					resize();
-				};
+				function requestDraw() {
+					if (!teardown || live.quality === 'off') return;
+					try {
+						resize();
+						if (!raf) raf = requestAnimationFrame(render);
+					} catch {
+						fallback();
+					}
+				}
+				const observer = new ResizeObserver(requestDraw);
+				refresh = requestDraw;
 				teardown = () => {
 					cancelAnimationFrame(raf);
 					observer.disconnect();
-					clearRoot();
-					renderer.dispose();
+					try {
+						clearRoot();
+						renderer.dispose();
+					} finally {
+						retire();
+					}
 				};
+				observer.observe(el);
+				rendererReady = (live.quality as VisualQuality) !== 'off';
+				requestDraw();
 			} catch {
+				fallback();
+			} finally {
 				creating = false;
-				rendererFailed = true;
 			}
 		}
 
@@ -216,9 +270,9 @@
 				rendererReady = false;
 				return;
 			}
-			if (teardown) {
+			if (refresh) {
 				rendererReady = true;
-				refresh?.();
+				refresh();
 			} else {
 				void createRenderer();
 			}
@@ -228,7 +282,7 @@
 		return () => {
 			disposed = true;
 			activate = null;
-			teardown?.();
+			release();
 		};
 	});
 </script>

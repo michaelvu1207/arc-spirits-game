@@ -41,6 +41,7 @@ export interface PresenceMember {
 }
 
 export interface SeatPresence {
+	lastSeenAt: number;
 	away: boolean;
 	awaySeconds: number;
 	canTakeBack: boolean;
@@ -66,6 +67,7 @@ export function seatPresence(
 		if (!member || member.isBot) continue;
 		const awayMs = Math.max(0, now - member.lastSeenAt);
 		out[seat] = {
+			lastSeenAt: member.lastSeenAt,
 			away: awayMs >= SEAT_AWAY_MS,
 			awaySeconds: Math.floor(awayMs / 1000),
 			canTakeBack: awayMs >= SEAT_TAKEBACK_AWAY_MS
@@ -95,10 +97,19 @@ export function liveSeatRequests(
 		if (!request) continue;
 		if (now - request.at > SEAT_REQUEST_TTL_MS) continue;
 		if (!presence[seat]?.canTakeBack) continue;
+		// A return invalidates the old request permanently, even if the player
+		// disconnects a second time before that request's two-minute TTL.
+		if (presence[seat]!.lastSeenAt > request.at) continue;
 		if (seatOfMember(state, request.memberId)) continue;
 		out[seat] = request;
 	}
 	return out;
+}
+
+/** No private identity in the projection. Existing requests keep a stable
+ * label until expiry even when they predate the room-local generation. */
+export function seatRequestId(request: SeatRequest): string {
+	return request.requestId ?? `legacy-${request.at}`;
 }
 
 export type TakebackRefusal =
@@ -169,7 +180,13 @@ export function requestSeat(
 	for (const other of Object.keys(requests) as SeatColor[]) {
 		if (requests[other]?.memberId === asker.memberId) delete requests[other];
 	}
-	requests[seat] = { memberId: asker.memberId, displayName: asker.displayName, at: now };
+	requests[seat] = {
+		memberId: asker.memberId,
+		displayName: asker.displayName,
+		at: now,
+		// The next revision is unique even for two requests in the same millisecond.
+		requestId: `r${state.revision + 1}`
+	};
 	next.seatRequests = requests;
 	next.revision += 1;
 	return { ok: true, status: 'asked', state: next };
@@ -188,6 +205,9 @@ export function answerSeatRequest(
 	const presence = seatPresence(state, members, now);
 	const request = liveSeatRequests(state, presence, now)[seat];
 	if (!request) return { ok: false, reason: presence[seat] && !presence[seat]!.canTakeBack ? 'not_away' : 'no_request' };
+	if (!members.some((member) => member.id === request.memberId && !member.isBot)) {
+		return { ok: false, reason: 'no_request' };
+	}
 	const answererSeat = seatOfMember(state, answererMemberId);
 	const answerer = members.find((member) => member.id === answererMemberId);
 	if (!answererSeat || answererSeat === seat || !answerer || answerer.isBot || request.memberId === answererMemberId) {

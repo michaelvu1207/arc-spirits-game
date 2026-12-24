@@ -14,7 +14,8 @@ import { hoverGuard } from './src/lib/build/hoverGuard';
 const e2eStoreProxy = process.env.ARC_E2E_STORE_PROXY;
 const previewProxy = e2eStoreProxy
 	? Object.fromEntries(
-			['/rest', '/auth', '/storage'].map((path) => [path, { target: e2eStoreProxy }])
+			// Only Supabase paths; SvelteKit owns /auth/callback, /auth/confirm and /auth/recover.
+			['/rest/v1', '/auth/v1', '/storage/v1'].map((path) => [path, { target: e2eStoreProxy }])
 		)
 	: undefined;
 

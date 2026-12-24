@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { makePlayer, makeState, spirit } from './testHelpers';
 import { applyTrigger } from '../apply';
-import { buildEffectContext } from '../context';
+import { buildEffectContext, EMPTY_CATALOG } from '../context';
 import { DECISION_RESOLVERS } from '../decisions';
-import { NYRA_REST_KIND } from './arcMage';
+import { GENERIC_AUGMENT_RUNE_ID } from '../actions';
+import { NYRA_REST_KIND, upgradeNyraOptions } from './arcMage';
+import { applyGameCommand, buildSessionProjection, createLobbyState } from '../../runtime';
 import type { PrivatePlayerState } from '../../types';
 
 // Hero Nyra — "If you are Good, when you Rest, you may discard 1 Spirit Augment or 3 spirits to gain
@@ -37,6 +39,80 @@ describe('Hero Nyra', () => {
 		expect(p.spiritAugmentAttachments).toEqual([]);
 		expect(exalted(p)).toBe(1);
 		expect(p.spirits).toHaveLength(2);
+	});
+
+	it('keeps repeated generic tokens independently selectable on a multi-augment spirit', () => {
+		const generic = GENERIC_AUGMENT_RUNE_ID;
+		const first = aug(2, generic, 'Fighter');
+		const otherSlot = aug(1, generic);
+		const otherRune = aug(2, 'power-augment:Beast');
+		const second = aug(2, generic, 'Mystic');
+		const p = nyra({ spiritAugmentAttachments: [first, otherSlot, otherRune, second] });
+		const state = rest(p);
+		const options = cards(p)[0].options;
+		expect(options.map((o) => o.id)).toEqual([
+			`aug:2:${generic}`, `aug:1:${generic}`, 'aug:2:power-augment:Beast', `aug-copy:1:aug:2:${generic}`, 'no'
+		]);
+		expect(options[3].label).toContain('Mystic');
+		answer(state, p, options[3].id);
+		expect(p.spiritAugmentAttachments).toEqual([first, otherSlot, otherRune]);
+		expect(exalted(p)).toBe(1);
+	});
+
+	it('does not retarget another pending Rest when an earlier copy is discarded', () => {
+		const first = aug(2, GENERIC_AUGMENT_RUNE_ID, 'Fighter');
+		const second = aug(2, GENERIC_AUGMENT_RUNE_ID, 'Beast');
+		const third = aug(2, GENERIC_AUGMENT_RUNE_ID, 'Mystic');
+		const p = nyra({ spiritAugmentAttachments: [first, second, third] });
+		const state = rest(p);
+		applyTrigger(state, 'Red', 'onRest', []);
+		const [a, b] = cards(p);
+		const [firstId, secondId] = a.options.map((o) => o.id);
+		answer(state, p, firstId);
+		p.pendingDecisions = [b]; // the runtime closes the answered card
+		expect(b.options.some((o) => o.id === firstId)).toBe(false);
+		expect(b.options.find((o) => o.id === secondId)?.label).toContain('Beast');
+		answer(state, p, secondId);
+		expect(p.spiritAugmentAttachments).toEqual([third]);
+		expect(exalted(p)).toBe(2);
+	});
+
+	it('repairs saved duplicate ids identically for projection and command validation, without adding new choices', () => {
+		const first = aug(2, GENERIC_AUGMENT_RUNE_ID, 'Fighter');
+		const second = aug(2, GENERIC_AUGMENT_RUNE_ID, 'Beast');
+		const p = nyra({ spiritAugmentAttachments: [first, second] });
+		rest(p);
+		const card = cards(p)[0];
+		const firstId = card.options[0].id;
+		card.options[1].id = firstId; // pending before the upgrade
+		const otherCard = { ...structuredClone(card), kind: 'anotherKind' };
+		upgradeNyraOptions(otherCard);
+		expect(otherCard.options).toEqual(card.options);
+		const later = aug(1, 'later');
+		p.spiritAugmentAttachments.push(later);
+		const state = createLobbyState({ roomCode: 'TEST', guardianNames: [] });
+		state.status = 'active';
+		state.phase = 'location';
+		state.activeSeats = ['Red'];
+		state.players.Red = p;
+		const actor = { seatColor: 'Red', role: 'player', displayName: 'Tester', memberId: 'test' } as const;
+		const projection = buildSessionProjection(structuredClone(state), actor);
+		const projected = projection.players.Red!.pendingDecisions[0];
+		const ids = projected.options.map((o) => o.id);
+		expect(ids).toEqual([firstId, `aug-copy:1:${firstId}`, 'no']);
+		upgradeNyraOptions(projected);
+		expect(projected.options.map((o) => o.id)).toEqual(ids);
+		const choose = (optionId: string) =>
+			applyGameCommand(state, actor, { type: 'resolveDecision', decisionId: card.id, optionId }, EMPTY_CATALOG);
+		for (const [i, expected] of [[0, [second, later]], [1, [first, later]], [2, [first, second, later]]] as const) {
+			const result = choose(ids[i]);
+			if (!result.ok) throw new Error(result.error.message);
+			const red = result.state.players.Red!;
+			expect(red.spiritAugmentAttachments).toEqual(expected);
+			expect(exalted(red)).toBe(i === 2 ? 0 : 1);
+			expect(cards(red)).toHaveLength(0);
+		}
+		expect(choose('aug:1:later')).toMatchObject({ ok: false, error: { code: 'invalid_option' } });
 	});
 
 	it('with three spirits: the set of three is offered; choosing it queues their slots and gives 1 Exalted die', () => {

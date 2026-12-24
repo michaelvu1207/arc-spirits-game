@@ -8,12 +8,13 @@ import { build, files, version } from '$service-worker';
 // `self` is the ServiceWorkerGlobalScope in this context.
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-const CACHE = `arc-spirits-shell-${version}`;
+const CACHE_PREFIX = 'arc-spirits-shell-';
+const CACHE = `${CACHE_PREFIX}${version}`;
 
 // Heavy media must NEVER be precached or cached: iOS PWA storage is ~50MB and
 // would be evicted, and these stream fine from the network on demand. The printed
 // monster cards (~7 MB, 108 files) load one card at a time when a card is dealt.
-const HEAVY = /^\/(music|splats|sfx|monster-cards\/cards)\//;
+const HEAVY = /^\/(music|splats|sfx|video|monster-cards\/cards)\//;
 
 // App shell: hashed build chunks + small static files (icons, fonts, favicon…),
 // excluding the heavy media folders above.
@@ -28,21 +29,46 @@ sw.addEventListener('install', (event) => {
 	);
 });
 
-sw.addEventListener('activate', (event) => {
-	// Drop caches from previous versions.
-	event.waitUntil(
-		caches
-			.keys()
-			.then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-			.then(() => sw.clients.claim())
-	);
-});
+async function activate() {
+	try {
+		const keys = await caches.keys();
+		const old = keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE);
+		await Promise.all(old.map((key) => caches.delete(key)));
+	} catch {
+		// A storage failure must not keep the new worker from serving online clients.
+	}
+	await sw.clients.claim();
+}
+
+sw.addEventListener('activate', (event) => event.waitUntil(activate()));
 
 const PRECACHED = new Set(SHELL);
 
+// A worker can remain active after browser policy or available storage changes.
+// Treat a failed cache read as a miss, not a failed navigation or module load.
+async function cachedResponse(key: Request | string) {
+	try {
+		const cache = await caches.open(CACHE);
+		return await cache.match(key);
+	} catch {
+		return undefined;
+	}
+}
+
+async function rememberResponse(request: Request, response: Response) {
+	try {
+		// Clone before yielding: the page can start consuming the original immediately.
+		const copy = response.clone();
+		const cache = await caches.open(CACHE);
+		await cache.put(request, copy);
+	} catch {
+		// Quota, policy or a non-cacheable response: keep the network result.
+	}
+}
+
 sw.addEventListener('fetch', (event) => {
 	const { request } = event;
-	if (request.method !== 'GET') return;
+	if (request.method !== 'GET' || request.cache === 'no-store') return;
 
 	const url = new URL(request.url);
 
@@ -50,32 +76,35 @@ sw.addEventListener('fetch', (event) => {
 	// heavy media (and any cross-origin asset) go straight to the network untouched.
 	if (url.origin !== location.origin) return;
 	if (url.pathname.startsWith('/api/')) return;
-	if (HEAVY.test(url.pathname)) return;
+	if (HEAVY.test(url.pathname) || request.headers.has('range')) return;
 
 	event.respondWith(
 		(async () => {
-			const cache = await caches.open(CACHE);
-
 			// Content-hashed shell assets are immutable → cache-first.
 			if (PRECACHED.has(url.pathname)) {
-				const cached = await cache.match(url.pathname);
+				const cached = await cachedResponse(url.pathname);
 				if (cached) return cached;
 			}
 
 			// Everything else (HTML navigations, dynamic requests) → network-first,
 			// falling back to cache when offline.
+			let response: Response;
 			try {
-				const response = await fetch(request);
-				// Only cache successful, same-origin (basic) responses.
-				if (response.ok && response.type === 'basic') {
-					cache.put(request, response.clone());
-				}
-				return response;
+				response = await fetch(request);
 			} catch (err) {
-				const cached = await cache.match(request);
+				const cached = await cachedResponse(request);
 				if (cached) return cached;
 				throw err;
 			}
+			// CacheStorage doesn't enforce HTTP cache directives. In particular, never
+			// save the private response to an auth refresh as an offline fallback.
+			const restricted = /\b(no-store|private)\b/i.test(
+				response.headers.get('cache-control') ?? ''
+			);
+			if (response.ok && response.type === 'basic' && response.status !== 206 && !restricted) {
+				event.waitUntil(rememberResponse(request, response));
+			}
+			return response;
 		})()
 	);
 });

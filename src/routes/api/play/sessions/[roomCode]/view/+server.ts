@@ -14,11 +14,11 @@ function parseSinceRevision(raw: string | null): number | null {
 // Backup/heartbeat polls pass `?sinceRevision=<rev>` so unchanged rooms return
 // `304 Not Modified` from a metadata-only query without reading `public_state`
 // or running the rules engine.
-export const GET: RequestHandler = async ({ params, url, locals }) => {
+export const GET: RequestHandler = async ({ params, url, locals, request }) => {
 	const roomCode = String(params.roomCode ?? '');
 	// The validated account (session cookie same-origin; Bearer for the cookieless
-	// native shell) is the ONLY identity channel — no member cookies, headers or
-	// query params. Membership, role, seat and private fields are re-derived from it
+	// native shell) is the ONLY identity channel. X-Arc-Viewer is merely a cache
+	// validator. Membership, role, seat and private fields are re-derived from auth
 	// on every call, so an account switch or sign-out changes the answer immediately.
 	// Private rooms 404 for non-members inside loadRoomViewConditional.
 	const { user } = await locals.safeGetSession();
@@ -26,22 +26,11 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 	const result = await loadRoomViewConditional(
 		roomCode,
 		{ userId: user?.id ?? null },
-		{ sinceRevision, includeAffordances: true }
+		{ sinceRevision, cachedViewer: request.headers.get('X-Arc-Viewer'), includeAffordances: true }
 	);
-	if (result.notModified) {
-		return new Response(null, {
-			status: 304,
-			headers: {
-				'Cache-Control': 'no-store',
-				ETag: `"${result.roomCode}:${result.revision}"`
-			}
-		});
-	}
-	return json(result.view, {
-		// Always revalidate — this is live game state.
-		headers: {
-			'Cache-Control': 'no-store',
-			ETag: `"${result.view.projection.roomCode}:${result.view.projection.revision}"`
-		}
-	});
+	// Don't emit a room:revision ETag: SvelteKit would turn a correct 200 back
+	// into a 304 on If-None-Match, even if the viewer or presence just changed.
+	const headers = { 'Cache-Control': 'no-store' };
+	if (result.notModified) return new Response(null, { status: 304, headers });
+	return json(result.view, { headers });
 };

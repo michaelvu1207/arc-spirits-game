@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
 	import { beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -10,6 +9,7 @@
 		setActiveMember
 	} from '$lib/stores/playStore.svelte';
 	import { auth } from '$lib/auth/auth.svelte';
+	import { readPreference } from '$lib/preferences';
 	import { apiUrl, isCrossOrigin } from '$lib/play/apiBase';
 	import {
 		QuickPlaySearch,
@@ -179,7 +179,7 @@
 				throw new Error('Sign-in could not initialize — check your connection and try again.');
 			}
 			// Ensure an account/identity first (captures user_id), same as Quick Play.
-			const typed = (browser ? localStorage.getItem(NAME_KEY) : null) ?? '';
+			const typed = readPreference(NAME_KEY) ?? '';
 			await auth.resolvePlayIdentity(typed);
 			const uid = auth.user?.id;
 			if (!uid) {
@@ -267,7 +267,7 @@
 			if (!(await auth.whenInitialized())) {
 				throw new Error('Sign-in could not initialize — check your connection and try again.');
 			}
-			const typed = (browser ? localStorage.getItem(NAME_KEY) : null) ?? '';
+			const typed = readPreference(NAME_KEY) ?? '';
 			const displayName = await auth.resolvePlayIdentity(typed);
 			if (unmountSolo.signal.aborted) return;
 			const view = await createSoloPlayRoom(displayName, { signal: unmountSolo.signal });

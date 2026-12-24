@@ -59,6 +59,19 @@ takeover/read-only recovery, persistent party leave/rematch, progression, replay
 privacy/revocation, and animated-highlight export. The sibling Godot repository's
 `npm run rc:full` is the cumulative web/desktop/iOS-Simulator/Android-Emulator gate.
 
+### Windows graphics and reconnect check
+
+After `npm ci` and `npm run art:fetch`, run
+`npm run test:web-resilience -- --browser=msedge --headed --cycles=18` on Windows.
+Repeat with `--browser=chrome` or the bundled `chromium` (install with
+`npx playwright install chromium`). The test builds a local production preview with
+two temporary emulator guests, counts background contexts and workers, injects a
+lost command reply, disconnects, and reloads. It does not use a live account.
+Compare the default GPU path with `--graphics=software` and `--graphics=off`.
+Use `--graphics=hardware` to require an animated background rather than a safe
+still. Record the browser version, GPU/driver, crash symptom and last completed
+step alongside the log. The JS heap column excludes native and GPU memory.
+
 ## Ranked season operation
 
 Apply the checked-in Supabase migrations in timestamp order. The current ranked
