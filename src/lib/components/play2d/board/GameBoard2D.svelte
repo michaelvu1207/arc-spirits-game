@@ -14,7 +14,7 @@
 	import { onDestroy } from 'svelte';
 	import { stageMoment } from '../stage/stagePriority';
 	import { browser, dev } from '$app/environment';
-	import { sendPlayCommand, applyOptimistic, getPlayState, postPlayJson } from '$lib/stores/playStore.svelte';
+	import { sendPlayCommand, applyOptimistic, getPlayState, concedePlaySeat } from '$lib/stores/playStore.svelte';
 	import { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type {
 		AwakenDiscardRef,
@@ -88,9 +88,9 @@
 	let { room, member, assets, onCopyGameLink = null }: Props = $props();
 	const e2eMode = browser && new URLSearchParams(window.location.search).has('e2e');
 	const forceStartCutscene =
-		browser && new URLSearchParams(window.location.search).has('showStartCutscene');
+		(dev || e2eMode) && browser && new URLSearchParams(window.location.search).has('showStartCutscene');
 	const forceDestinationReveal =
-		browser && new URLSearchParams(window.location.search).has('showDestinationReveal');
+		(dev || e2eMode) && browser && new URLSearchParams(window.location.search).has('showDestinationReveal');
 
 	let pendingAction = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -120,13 +120,14 @@
 	const spiritImages = $derived(spiritImageMap(assets.spiritAssets));
 
 	async function concedeRankedSeat() {
+		if (busy || boardCovered || !mySeat || room.status !== 'active') return;
 		if (!concedeArmed) {
 			concedeArmed = true;
 			return;
 		}
 		pendingAction = 'concede';
 		try {
-			await postPlayJson(`/api/play/sessions/${encodeURIComponent(room.roomCode)}/concede`, {});
+			await concedePlaySeat();
 			actionError = 'Seat conceded. A disclosed server bot now completes the live match; you may spectate.';
 			settingsOpen = false;
 		} catch (cause) {
@@ -213,7 +214,11 @@
 	// clicking the locked card unlocks, clicking another switches the choice.
 	const hasPowerWork = $derived((myPlayer?.pendingPowerDrafts?.length ?? 0) > 0 || (myPlayer?.navigationPowerOffers?.length ?? 0) > 0 || !!myPlayer?.pendingNavigationTrade);
 	const canPickDestination = $derived(navOpen && !!mySeat && !hasPowerWork && !busy);
-	const lockedDestination = $derived(myPlayer?.pendingDestination ?? null);
+	// Show the map immediately while changing a selection. Keep the authoritative
+	// lock intact until the reply so a rejection restores the panel even offline.
+	const lockedDestination = $derived(
+		pendingAction === 'unlock' ? null : (myPlayer?.pendingDestination ?? null)
+	);
 	// The local player has locked a destination (navigation still open) → show the
 	// full-screen "confirmed" zoom panel instead of the carousel, with a back-out.
 	const myConfirmedDestination = $derived(
@@ -376,10 +381,20 @@
 
 	// ── Game-start cutscene ──────────────────────────────────────────────────
 	// A one-shot "here are your spirits — good luck" overlay shown once per game,
-	// to seated players, the first time navigation opens (round 1). Gated on gameId
-	// so SSE polls / reconnects within the same game don't re-trigger it.
+	// to seated players, the first time navigation opens (round 1). Remember
+	// only the last completed opening in this tab, not a history of rooms.
+	const openingKey = 'asp:last-opening';
 	let showStartCutscene = $state(false);
 	let cutsceneShownFor = $state<string | null>(null);
+	function finishOpening() {
+		showStartCutscene = false;
+		if (!cutsceneShownFor || forceStartCutscene) return;
+		try {
+			sessionStorage.setItem(openingKey, cutsceneShownFor);
+		} catch {
+			// The in-memory guard and an existing lock still work without storage.
+		}
+	}
 	const myGuardianName = $derived(mySeat ? (room.seats[mySeat]?.selectedGuardian ?? null) : null);
 	const myGuardianIcon = $derived(
 		myGuardianName
@@ -387,19 +402,24 @@
 			: null
 	);
 	$effect(() => {
-		if (!mySeat || room.status !== 'active') return;
-		const gid = room.gameId;
-		if (!gid || (cutsceneShownFor === gid && !forceStartCutscene)) return;
 		if (
-			(!e2eMode || forceStartCutscene) &&
-			room.round === 1 &&
-			room.phase === 'navigation' &&
-			!room.revealedDestinations &&
-			(myPlayer?.spirits?.length ?? 0) > 0
+			!mySeat || !room.gameId || room.status !== 'active' ||
+			(e2eMode && !forceStartCutscene) || room.round !== 1 ||
+			room.phase !== 'navigation' || room.revealedDestinations
 		) {
-			cutsceneShownFor = gid;
-			showStartCutscene = true;
+			showStartCutscene = false;
+			return;
 		}
+		const key = room.gameId + ':' + mySeat;
+		if (cutsceneShownFor === key || !myPlayer?.spirits?.length) return;
+		cutsceneShownFor = key;
+		// A returning player may already have committed a destination from
+		// another device. Never cover an active selection with the first-run show.
+		let seen = !!room.navigation[mySeat]?.locked;
+		try {
+			seen ||= sessionStorage.getItem(openingKey) === key;
+		} catch { /* Optional storage. */ }
+		showStartCutscene = forceStartCutscene || !seen;
 	});
 
 	// ── Who owns the centre of the screen ───────────────────────────────────────
@@ -434,6 +454,11 @@
 			powerChoice: powerChoice !== null
 		})
 	);
+	// These animations are siblings of the HUD. In particular the portal is
+	// transparent to pointer events: without inert, a tap during the dive can
+	// pass the turn before any of the location choices have appeared. The
+	// in-stage Power picker, unlike the cinematic overlays, lives IN the HUD.
+	const boardCovered = $derived(moment !== null && moment !== 'powerChoice');
 
 	// ── State-change sound effects (boardSounds.svelte.ts) ──────────────────────
 	watchBoardSounds(
@@ -482,8 +507,13 @@
 	// Reveal overlay dismissed (auto-timer or tap): seated players dive into the realm
 	// with the zoom flourish; spectators just return to their framed wallpaper.
 	function closeReveal() {
-		if (mySeat && activeDestination) beginEnterStage();
-		else revealSeq = 'idle';
+		// Reduced motion removes the veil animation (and the renderer may be
+		// off), so neither animationend nor zoom completion is guaranteed.
+		if (mySeat && activeDestination && !graphics.reducedMotion) beginEnterStage();
+		else {
+			if (mySeat && activeDestination) playSfx('realm-enter');
+			revealSeq = 'idle';
+		}
 	}
 	$effect(() => {
 		// Snap the choreography back to idle whenever a fresh navigation phase opens
@@ -505,7 +535,9 @@
 	// splat to find a good starting pose (press P in-mode to log it to the console).
 	let flyMode = $state(false);
 	function onSplatFlyKey(e: KeyboardEvent) {
-		if (e.code !== 'Backquote') return;
+		if (!dev) return;
+		if (e.key === 'Escape') flyMode = false;
+		if (e.code !== 'Backquote' || e.repeat || !showSplat || boardCovered) return;
 		const t = e.target as HTMLElement | null;
 		if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
 		flyMode = !flyMode;
@@ -561,19 +593,18 @@
 	}
 
 	// ── Navigation ─────────────────────────────────────────────────────────
+	function unlockDestination() {
+		if (!canPickDestination || !lockedDestination || boardCovered) return;
+		playSfx('nav-unlock');
+		void send('unlock', { type: 'unlockNavigation' });
+	}
+
 	function handleSelectDestination(destination: NavigationDestination) {
-		if (!canPickDestination) return;
-		const seat = mySeat;
+		if (!canPickDestination || boardCovered) return;
 		// Choose a held consumable only after choosing a location. With an empty
 		// inventory, lock directly; choosing a destination should not add a dead step.
 		if (lockedDestination === destination) {
-			playSfx('nav-unlock');
-			applyOptimistic((r) => {
-				const p = seat ? r.players[seat] : null;
-				if (p) { p.pendingDestination = null; p.pendingNavigationPower = null; }
-				if (seat && r.navigation[seat]) r.navigation[seat].locked = false;
-			});
-			send('unlock', { type: 'unlockNavigation' });
+			unlockDestination();
 		} else {
 			pendingPowerDestination = destination;
 			if (!(myPlayer?.powerInventory?.length)) commitNavigationPower(null);
@@ -791,7 +822,7 @@
 	 *  place of the spirit in that slot. */
 	function summonDraw(guid: string, replaceSlotIndex?: number) {
 		playSfx('summon-pick');
-		send('summon', {
+		return send('summon', {
 			type: 'spawnHandSpirit',
 			guid,
 			...(replaceSlotIndex !== undefined ? { replaceSlotIndex } : {})
@@ -816,10 +847,12 @@
 	}
 	// Scout-inspector discard (CompositionStage) — single, immediate.
 	function discardSpirit(slotIndex: number) {
+		if (!mySeat || viewedSeat !== mySeat || room.status !== 'active' || busy || moment !== null) return;
 		send('discard-spirit', { type: 'discardSpirit', slotIndex });
 	}
 	// Press and hold a die in the player info bar: that attack die is thrown away.
 	function discardAttackDie(instanceId: string) {
+		if (!mySeat || viewedSeat !== mySeat || room.status !== 'active' || busy || moment !== null) return;
 		send('discard-attack-die', { type: 'discardAttackDie', instanceId });
 	}
 	// W2c staged batches: the commit bar confirms N discards at once. Sent
@@ -1017,6 +1050,7 @@
 	// card, the encounter Attack/Hold fork, a staging takeover).
 	const passViewGates = $derived(
 		!!mySeat &&
+			!boardCovered &&
 			!viewingProfile &&
 			room.status === 'active' &&
 			!myPlayer?.phaseReady &&
@@ -1056,6 +1090,7 @@
 		return null;
 	});
 	function passTurn() {
+		if (busy || !canPassTurn) return;
 		playSfx('ui-click');
 		if (room.phase === 'location') send('end', { type: 'endLocationActions' });
 		else if (room.phase === 'benefits') send('benefits', { type: 'commitBenefits' });
@@ -1160,7 +1195,7 @@
 </script>
 
 
-<svelte:window onkeydown={onSplatFlyKey} />
+<svelte:window onkeydown={dev ? onSplatFlyKey : undefined} />
 
 <div class="tft" class:scene-capture={sceneInputActive}>
 	<!-- ── Splat world: blurred, vignetted live background behind everything ── -->
@@ -1199,7 +1234,7 @@
 	<!-- ── Floating HUD stack: the splat owns the full viewport, while traits, stage,
 	     leaderboard, controls and the phase rail float above it. Transparent HUD gaps
 	     fall through to the full-screen scene input during navigation. ── -->
-	<div class="shell">
+	<div class="shell" inert={boardCovered}>
 		<!-- ── Nav bar: round/phase/timer (centered) + game controls (right) ── -->
 		<!-- ── Top bar: round/phase/timer (centred) + game controls and menu (right) ── -->
 		<BoardTopBar
@@ -1250,7 +1285,7 @@
 						{mySeat}
 						{assets}
 						{spiritImages}
-						{busy}
+						busy={busy || moment !== null}
 						onDiscardSpirit={discardSpirit}
 						onDiscardDie={discardAttackDie}
 						onPlaceAugment={placeAugment}
@@ -1266,7 +1301,8 @@
 						canPick={canPickDestination}
 						{lockedDestination}
 						confirmedDestination={myConfirmedDestination}
-						onExitConfirmed={() => send('unlock', { type: 'unlockNavigation' })}
+						changingDestination={pendingAction === 'unlock'}
+						onExitConfirmed={unlockDestination}
 						{inRealm}
 						holdRealmEntry={navView === 'reveal' || navView === 'enter'}
 						covered={moment === 'powerChoice'}
@@ -1380,7 +1416,7 @@
 			guardianIcon={myGuardianIcon}
 			accent={mySeat ? playerRing(room, mySeat) : '#ff2bc7'}
 			durationMs={forceStartCutscene ? 60_000 : undefined}
-			onDone={() => (showStartCutscene = false)}
+			onDone={finishOpening}
 		/>
 	{/if}
 
@@ -1390,7 +1426,7 @@
 	{#if !e2eMode && room.status === 'active' && mySeat}
 		<!-- The guide stays mounted (it remembers the steps it has shown) but steps aside
 		     while a moment owns the centre: on a small screen it would sit on top of it. -->
-		<div class="coach-host" class:held={moment !== null}>
+		<div class="coach-host" class:held={moment !== null} inert={moment !== null}>
 			<GuidedCoach
 				phase={room.phase}
 				mode={room.mode ?? 'casual'}

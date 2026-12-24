@@ -67,6 +67,79 @@ async function signIn(page, name) {
 	await page.waitForFunction(() => window.__arcAuth?.isSignedIn);
 }
 
+// Both cases use the real production UI and the local two-player game. Holding
+// the reply (rather than sleeping on the server) makes the pending state
+// deterministic, even on slower machines.
+async function checkDelayedUnlock(page, path, view, revision) {
+	const endpoint = '**' + path + '/commands';
+	const choose = page.getByTestId('location-Water Region').first();
+	const change = page.getByTestId('exit-confirmed').first();
+	for (const reject of [true, false]) {
+		const held = Promise.withResolvers();
+		let attempts = 0;
+		const handler = async (route) => {
+			attempts++;
+			assert.equal(route.request().postDataJSON().command.type, 'unlockNavigation');
+			await held.promise;
+			if (reject) {
+				await route.fulfill({ status: 409, json: { message: 'Test conflict' } });
+			} else {
+				await route.continue();
+			}
+		};
+		await page.route(endpoint, handler);
+		record('holding-unlock', { reject });
+		// If an earlier assertion fails, page teardown rejects any pending
+		// wait. Don't let that secondary error obscure the failing assertion.
+		const response = page
+			.waitForResponse((r) => new URL(r.url()).pathname === path + '/commands')
+			.catch(() => null);
+		try {
+			await change.click();
+			await choose.waitFor({ timeout: 3000 });
+			assert.equal(await choose.isEnabled(), false, 'Map must await server confirmation');
+			await choose.dispatchEvent('click');
+			await page.waitForTimeout(1600);
+			assert.equal(attempts, 1, 'Repeated input sent another move while changing destination');
+			assert.equal(await choose.isEnabled(), false);
+		} finally {
+			held.resolve();
+		}
+		assert.equal((await response)?.status(), reject ? 409 : 200);
+		await page.unroute(endpoint, handler);
+		if (reject) await change.waitFor();
+		else await page.waitForSelector('[data-testid="location-Water Region"]:enabled');
+		assert.equal((await view()).projection.revision, revision + (reject ? 0 : 1));
+		record('unlock-settled', { reject, attempts });
+	}
+}
+
+async function checkCompactNavigation(page) {
+	record('compact-navigation');
+	const guide = page.getByRole('button', { name: 'End guide', exact: true }).first();
+	if (await guide.isVisible()) await guide.click();
+	await page.setViewportSize({ width: 844, height: 390 });
+	const carousel = page.getByTestId('nav-carousel');
+	// Use actual hit testing: dispatchEvent would miss the transparent slide
+	// intercepting taps over cards that recede into the 3D carousel.
+	await carousel.getByTestId('location-Water Region').click();
+	const change = page.getByTestId('exit-confirmed');
+	await change.waitFor();
+	const inside = await change.evaluate((button) => {
+		const panel = button.closest('[data-testid="confirmed-destination"]').getBoundingClientRect();
+		const box = button.getBoundingClientRect();
+		return (
+			box.top >= Math.max(0, panel.top) &&
+			box.bottom <= Math.min(innerHeight, panel.bottom) &&
+			box.left >= Math.max(0, panel.left) &&
+			box.right <= Math.min(innerWidth, panel.right)
+		);
+	});
+	assert(inside, 'Change selection is clipped on a short landscape screen');
+	await change.click();
+	await page.waitForSelector('[data-testid="location-Water Region"]:enabled');
+}
+
 async function game(browser, baseURL, memory) {
 	const options = { baseURL, viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' };
 	// Start contexts sequentially: some WebKit builds can stall in CFNetwork
@@ -176,6 +249,12 @@ async function game(browser, baseURL, memory) {
 		await page.waitForTimeout(200);
 	}
 	assert((await choose.isVisible()) && (await choose.isEnabled()), 'Board did not open');
+	await page.keyboard.press('Backquote');
+	assert.equal(
+		await page.locator('.splat-layer.fly').count(),
+		0,
+		'Authoring camera captured input'
+	);
 	const world = page.locator('canvas.splat-canvas.visible');
 	const poster = page.locator('img.splat-canvas.visible');
 	if (values.graphics !== 'off') await world.or(poster).first().waitFor();
@@ -218,9 +297,16 @@ async function game(browser, baseURL, memory) {
 		assert.deepEqual(errors, []);
 	};
 	await sample('ready', true);
+	const destinations = ['Water Region', 'Forest Region', 'Fire Region', 'Arcane Abyss'];
 	for (let i = 1; i <= count; i++) {
-		record('locking', { cycle: i });
-		await choose.dispatchEvent('click');
+		// Unlocking keeps the last scene alive. Vary the destination to also
+		// exercise decoder, texture, and worker handoff between different worlds.
+		const destination = destinations[(i - 1) % destinations.length];
+		record('locking', { cycle: i, destination });
+		await page
+			.getByTestId('location-' + destination)
+			.first()
+			.dispatchEvent('click');
 		await change.waitFor();
 		// Long enough for a real decode/worker startup, not a mount/unmount in the same task.
 		await page.waitForTimeout(1200);
@@ -228,6 +314,10 @@ async function game(browser, baseURL, memory) {
 		record('unlocking', { cycle: i });
 		await change.dispatchEvent('click');
 		await choose.waitFor();
+		// The map appears immediately, but remains locked until the server replies.
+		await page.waitForFunction(() =>
+			document.querySelector('[data-testid="location-Water Region"]')?.matches(':enabled')
+		);
 		await page.waitForTimeout(220);
 	}
 	await sample('after unlock', true);
@@ -282,6 +372,11 @@ async function game(browser, baseURL, memory) {
 	record('reloading');
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	await change.waitFor();
+	assert.equal(
+		await change.evaluate((el) => !!el.closest('[inert]')),
+		false,
+		'Reload covered the current destination with the opening cutscene'
+	);
 	if (forcedLoss) {
 		await poster.waitFor();
 		assert.equal(await page.evaluate(() => window.backgroundProbe.created), 0);
@@ -295,10 +390,13 @@ async function game(browser, baseURL, memory) {
 	assert.equal(restored.member.id, before.member.id);
 	assert.equal(restored.projection.revision, before.projection.revision + 1);
 	assert.equal(sends, 1, 'An ambiguous command was automatically replayed');
+	await page.unroute('**' + path + '/commands');
+	await checkDelayedUnlock(page, path, view, restored.projection.revision);
+	await checkCompactNavigation(page);
 	assert.deepEqual(errors, []);
 	record('passed', { forcedLoss, sends });
 	console.log(
-		'PASS: one commit after lost reply, offline recovery, same seat and move after reload'
+		'PASS: one commit after lost reply, offline recovery, same seat after reload, delayed unlock and rollback, compact navigation'
 	);
 }
 

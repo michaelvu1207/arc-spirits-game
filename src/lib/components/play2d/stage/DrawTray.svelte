@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { flip } from 'svelte/animate';
 	import { gameImageUrl } from '$lib/storageImages';
 	import type { PlayerProjection } from '$lib/play/types';
 	import { launchSummonFx } from '$lib/stores/summonFx.svelte';
@@ -27,7 +28,7 @@
 		 * asks which spirit leaves. Null: a summon needs an open slot.
 		 */
 		replace?: { slots: number[] } | null;
-		onSummon?: (guid: string, replaceSlotIndex?: number) => void;
+		onSummon: (guid: string, replaceSlotIndex?: number) => Promise<void>;
 		onDiscard?: () => void;
 		onRedraw?: () => void;
 		/**
@@ -120,9 +121,9 @@
 		return spiritImages.get(draw.id) ?? gameImageUrl(`hex_spirits/${draw.id}_game_print.png`);
 	}
 
-	// Guids mid-flight — the original card hides instantly so the flying clone (owned
-	// by the persistent <SummonFxLayer/>) takes over the motion.
-	let flyingGuids = $state<Set<string>>(new Set());
+	// Keep the spot reserved until the command settles. Its network lifetime
+	// and the duration of the decorative flight are independent.
+	let summoningGuid = $state<string | null>(null);
 
 	// Stable "fun spin" flag — roughly 1 in 3 spirits barrel-roll as they fly in.
 	function spins(guid: string): boolean {
@@ -166,28 +167,31 @@
 		if (spirit.isFaceDown) return spiritBackImageUrl(spirit.id);
 		return spiritImages.get(spirit.id) ?? gameImageUrl(`hex_spirits/${spirit.id}_game_print.png`);
 	}
-	function replaceWith(slotIndex: number) {
+	async function replaceWith(slotIndex: number) {
 		const pendingReplace = replacing;
-		if (!pendingReplace || disabled) return;
-		replacing = null;
-		fly(pendingReplace.draw, pendingReplace.from);
-		onSummon?.(pendingReplace.draw.guid, slotIndex);
+		if (!pendingReplace || disabled || summoningGuid !== null) return;
+		if (!draws.some((d) => d.guid === pendingReplace.draw.guid)) return;
+		// Leave the replacement choices in place until the outcome is known.
+		// Remounting a disabled tray would pause all four cards mid-entrance.
+		try {
+			await commitSummon(pendingReplace.draw, pendingReplace.from, slotIndex);
+		} finally {
+			if (replacing === pendingReplace) replacing = null;
+		}
 	}
 
-	function fly(draw: Draw, src: DOMRect | null) {
-		if (prefersReducedMotion() || typeof window === 'undefined' || !src) return;
-		// Fire the burst + flyer in the persistent overlay so it finishes even after
-		// this tray unmounts (which happens the instant the last pick resolves).
-		launchSummonFx(src, tableauRect(), preview(draw), draw.name ?? 'Spirit');
-		// Hide the original instantly; restore after the flight in case the summon is
-		// rejected and the card lingers (normally it leaves `draws` first).
-		const guid = draw.guid;
-		flyingGuids = new Set(flyingGuids).add(guid);
-		window.setTimeout(() => {
-			const next = new Set(flyingGuids);
-			next.delete(guid);
-			flyingGuids = next;
-		}, 700);
+	async function commitSummon(draw: Draw, src: DOMRect | null, slotIndex?: number) {
+		if (disabled || summoningGuid !== null) return;
+		summoningGuid = draw.guid;
+		try {
+			if (src && !prefersReducedMotion()) {
+				launchSummonFx(src, tableauRect(), preview(draw), draw.name ?? 'Spirit');
+			}
+			await onSummon(draw.guid, slotIndex);
+		} finally {
+			// A successful pick is gone from draws; only a rejected pick reappears.
+			summoningGuid = null;
+		}
 	}
 
 	function summon(draw: Draw, event: MouseEvent) {
@@ -195,11 +199,12 @@
 		const src = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		if (needsReplace(draw)) {
 			// Full board: ask which spirit leaves before anything is sent.
-			replacing = { draw, from: src };
+			// The store reconciles arrays in place. A redraw in another tab
+			// must not silently swap this pick for a different card at its index.
+			replacing = { draw: { ...draw }, from: src };
 			return;
 		}
-		fly(draw, src);
-		onSummon?.(draw.guid);
+		void commitSummon(draw, src);
 	}
 
 	// Cursor-parallax tilt: rotate the spirit toward the pointer for a 3D feel.
@@ -231,13 +236,18 @@
 		class="tray"
 		class:compact={!!fit && fit.height < 460}
 		data-testid="draw-tray"
+		aria-busy={summoningGuid !== null}
 		bind:this={trayEl}
 	>
 		<header class="head" bind:offsetHeight={headHeight}>
 			<span class="title">{pending.sourceBag}</span>
-			<span class="sub" data-testid="picks-left"
-				>Choose a spirit — {picksLeft} pick{picksLeft === 1 ? '' : 's'} left</span
-			>
+			<span class="sub" data-testid="picks-left" aria-live="polite">
+				{#if summoningGuid !== null}
+					Summoning…
+				{:else}
+					Choose a spirit — {picksLeft} pick{picksLeft === 1 ? '' : 's'} left
+				{/if}
+			</span>
 			{#if replace}
 				<span class="sub full" data-testid="draw-board-full"
 					>Your board is full: a summon replaces one of your spirits</span
@@ -272,6 +282,7 @@
 					type="button"
 					class="game-btn ghost discard"
 					data-testid="draw-replace-cancel"
+					{disabled}
 					onclick={() => (replacing = null)}>Back</button
 				>
 			</div>
@@ -288,7 +299,8 @@
 					data-testid="draw-card"
 					type="button"
 					class="card"
-					class:flying={flyingGuids.has(draw.guid)}
+					class:flying={summoningGuid === draw.guid}
+					animate:flip={{ duration: prefersReducedMotion() ? 0 : 200 }}
 					class:spin={spins(draw.guid)}
 					style="--i: {i}; --art: {preview(draw) ? `url('${preview(draw)}')` : 'none'};"
 					disabled={disabled || picksLeft <= 0}
@@ -504,7 +516,8 @@
 	}
 	.card:disabled .floater {
 		opacity: 0.5;
-		animation-play-state: paused;
+		/* Complete the entrance even if a quick pick paused the idle float. */
+		animation-play-state: running, paused;
 	}
 	/* The clicked card vanishes instantly; its flying clone carries the motion. */
 	.card.flying {
@@ -793,6 +806,10 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
+		.card.flying {
+			transition: none;
+			transform: none;
+		}
 		.floater,
 		.aura {
 			animation: none;

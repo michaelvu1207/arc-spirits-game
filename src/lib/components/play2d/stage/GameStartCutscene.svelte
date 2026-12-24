@@ -25,18 +25,22 @@
 	}: Props = $props();
 
 	let leaving = $state(false);
+	let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function finish() {
 		if (leaving) return;
 		leaving = true;
 		// Let the fade-out play before unmounting.
-		setTimeout(onDone, 240);
+		fadeTimer = setTimeout(onDone, 240);
 	}
 
 	$effect(() => {
 		pulseHaptic('impact');
 		const t = setTimeout(finish, durationMs);
-		return () => clearTimeout(t);
+		return () => {
+			clearTimeout(t);
+			clearTimeout(fadeTimer);
+		};
 	});
 
 	function onKey(e: KeyboardEvent) {

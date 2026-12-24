@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { beginDiscardHold } from '$lib/components/discardHold';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type {
 		DiceTier,
@@ -150,39 +152,36 @@
 
 	// ── Press and hold a die to discard it (own board only) ─────────────────────
 	// The same 650 ms hold as a spirit on the hex board. A short press still shows the faces.
-	const canDiscardDice = $derived(isMe && !busy && !!onDiscardDie);
-	const DIE_HOLD_MS = 650;
+	const profileKey = $derived(`${room.roomCode}:${room.gameId}:${viewedSeat}`);
+	const canDiscard = $derived(isMe && !!player && room.status === 'active' && !busy);
+	const canDiscardDice = $derived(canDiscard && !!onDiscardDie);
 	let dieHold = $state<{ key: string; progress: number } | null>(null);
-	let dieHoldTimer: ReturnType<typeof setTimeout> | null = null;
-	let dieHoldFrame: number | null = null;
-	let dieHoldStart = 0;
+	let stopDieHold: (() => void) | null = null;
 	let dieHoldFired = false;
 	function cancelDieHold() {
-		if (dieHoldTimer !== null) clearTimeout(dieHoldTimer);
-		if (dieHoldFrame !== null) cancelAnimationFrame(dieHoldFrame);
-		dieHoldTimer = null;
-		dieHoldFrame = null;
-		dieHold = null;
+		stopDieHold?.();
 	}
+	onDestroy(cancelDieHold);
 	function startDieHold(event: PointerEvent, key: string) {
 		if (!canDiscardDice || event.button !== 0) return;
 		cancelDieHold();
 		dieHoldFired = false;
-		dieHoldStart = performance.now();
-		dieHold = { key, progress: 0 };
-		const tick = (now: number) => {
-			if (!dieHold || dieHoldTimer === null) return;
-			dieHold = { key, progress: Math.min(1, (now - dieHoldStart) / DIE_HOLD_MS) };
-			dieHoldFrame = requestAnimationFrame(tick);
-		};
-		dieHoldFrame = requestAnimationFrame(tick);
-		dieHoldTimer = setTimeout(() => {
-			dieHoldTimer = null;
-			dieHoldFired = true;
-			cancelDieHold();
-			faceTip = null;
-			onDiscardDie?.(key);
-		}, DIE_HOLD_MS);
+		const owner = profileKey;
+		stopDieHold = beginDiscardHold(
+			event.currentTarget as Element,
+			() =>
+				canDiscardDice && !historyOpen && profileKey === owner &&
+				attackDice.some((die) => die.instanceId === key),
+			(progress) => {
+				dieHold = progress === null ? null : { key, progress };
+				if (progress === null) stopDieHold = null;
+			},
+			() => {
+				dieHoldFired = true;
+				faceTip = null;
+				onDiscardDie?.(key);
+			}
+		);
 	}
 	/** Pointer released: a completed hold discarded the die; a short press shows the faces. */
 	function endDiePress(event: PointerEvent, key: string, tier: DiceTier) {
@@ -261,6 +260,9 @@
 		}
 	});
 	const historyOpen = $derived(tab === 'history');
+	$effect(() => {
+		if (!canDiscardDice || historyOpen) cancelDieHold();
+	});
 	// Who reads this bot's history now (public, from the room projection): the eye on the tab.
 	const readerNames = $derived(
 		(Object.entries(room.reasoningReaders ?? {}) as [SeatColor, SeatColor][])
@@ -317,15 +319,17 @@
 			style="--n: {Math.max(1, monsterHand.length)}; --rows: {Math.min(2, Math.max(1, monsterHand.length))}; --cols: {Math.max(1, Math.ceil(monsterHand.length / 2))}"
 		>
 			<div class="hex-wrap" data-testid="scout-hexes">
-				<HexGrid
-					spirits={player?.spirits ?? []}
-					spiritAssets={spiritImages}
-					{backImageBySlot}
-					{augmentsBySlot}
-					discardMode={isMe && !busy}
-					holdToDiscard={isMe && !busy}
-					onDiscard={onDiscardSpirit}
-				/>
+				{#key profileKey}
+					<HexGrid
+						spirits={player?.spirits ?? []}
+						spiritAssets={spiritImages}
+						{backImageBySlot}
+						{augmentsBySlot}
+						discardMode={canDiscard && !!onDiscardSpirit}
+						holdToDiscard={canDiscard && !!onDiscardSpirit}
+						onDiscard={onDiscardSpirit}
+					/>
+				{/key}
 			</div>
 
 			{#if monsterHand.length > 0}

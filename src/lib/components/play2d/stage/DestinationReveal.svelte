@@ -275,7 +275,7 @@
 	const storyEndMs = $derived(Math.max(0, ...tokens.map((t) => t.arrive)) + T_MEET_AFTER + T_BADGE);
 	$effect(() => {
 		if (!autoCloseMs) return;
-		const timer = setTimeout(onClose, storyEndMs + autoCloseMs);
+		const timer = setTimeout(onClose, (reduced ? 0 : storyEndMs) + autoCloseMs);
 		return () => clearTimeout(timer);
 	});
 

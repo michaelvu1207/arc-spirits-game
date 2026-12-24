@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import type { SpiritHexType } from '$lib/hex/gridConfig';
+	import { beginDiscardHold } from './discardHold';
 
 	interface Spirit {
 		slotIndex: number;
@@ -99,45 +101,39 @@
 	// Tap reveals the locked-reason chip (hover shows it too, see CSS).
 	let reasonRevealed = $state(false);
 	let reasonTimer: ReturnType<typeof setTimeout> | null = null;
-	let discardHoldTimer: ReturnType<typeof setTimeout> | null = null;
-	let discardHoldFrame: number | null = null;
-	let discardHoldStartedAt = 0;
+	let stopDiscardHold: (() => void) | null = null;
 	let discardHoldProgress = $state(0);
-	const DISCARD_HOLD_MS = 650;
-	function animateDiscardHold(now: number) {
-		discardHoldProgress = Math.min(1, (now - discardHoldStartedAt) / DISCARD_HOLD_MS);
-		if (discardHoldTimer !== null && discardHoldProgress < 1) {
-			discardHoldFrame = requestAnimationFrame(animateDiscardHold);
-		}
+	const holdableSpirit = $derived(
+		holdToDiscard && discardable && !dimmed && onDiscard && spirit?.slotIndex === slotIndex
+			? spirit.id
+			: null
+	);
+	function cancelDiscardHold() {
+		stopDiscardHold?.();
 	}
+	onDestroy(cancelDiscardHold);
 	function startDiscardHold(event: PointerEvent) {
-		if (!holdToDiscard || !onDiscard || event.button !== 0) return;
+		// The room projection reconciles in place; snapshot the scalars, not the object.
+		const id = holdableSpirit;
+		const slot = slotIndex;
+		if (!id || event.button !== 0) return;
+		const target = event.currentTarget as Element;
 		event.preventDefault();
 		cancelDiscardHold();
-		discardHoldStartedAt = performance.now();
-		discardHoldProgress = 0;
 		try {
-			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+			target.setPointerCapture(event.pointerId);
 		} catch {
 			// Pointer capture is best effort on SVG nodes.
 		}
-		discardHoldTimer = setTimeout(() => {
-			discardHoldTimer = null;
-			discardHoldProgress = 1;
-			onDiscard(slotIndex);
-		}, DISCARD_HOLD_MS);
-		discardHoldFrame = requestAnimationFrame(animateDiscardHold);
-	}
-	function cancelDiscardHold() {
-		if (discardHoldTimer !== null) {
-			clearTimeout(discardHoldTimer);
-			discardHoldTimer = null;
-		}
-		if (discardHoldFrame !== null) {
-			cancelAnimationFrame(discardHoldFrame);
-			discardHoldFrame = null;
-		}
-		discardHoldProgress = 0;
+		stopDiscardHold = beginDiscardHold(
+			target,
+			() => holdableSpirit === id && slotIndex === slot,
+			(progress) => {
+				discardHoldProgress = progress ?? 0;
+				if (progress === null) stopDiscardHold = null;
+			},
+			() => onDiscard?.(slot)
+		);
 	}
 	function revealReason() {
 		if (!lockedReason) return;

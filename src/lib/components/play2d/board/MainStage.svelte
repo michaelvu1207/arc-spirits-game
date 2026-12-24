@@ -49,6 +49,7 @@
 		activeAction: ActiveAction;
 		/** Navigation: can this viewer still pick/lock a destination. */
 		canPick: boolean;
+		changingDestination?: boolean;
 		lockedDestination: NavigationDestination | null;
 		/** When the local player has locked (navigation still open), the chosen
 		 *  destination — drives the full-screen "confirmed" zoom panel. */
@@ -79,7 +80,7 @@
 		onClaimReward: (picks: number[], choices: number[]) => void;
 		/** The automatic claim of a no-choice reward failed: the rewards row offers a button. */
 		rewardClaimFailed?: boolean;
-		onSummon: (guid: string, replaceSlotIndex?: number) => void;
+		onSummon: (guid: string, replaceSlotIndex?: number) => Promise<void>;
 		onDiscard: () => void;
 		/** Mystic: return the current draw and draw again (one-shot per summon). */
 		onRedraw: () => void;
@@ -150,6 +151,7 @@
 		spiritImages = new Map(),
 		activeAction,
 		canPick,
+		changingDestination = false,
 		lockedDestination,
 		confirmedDestination = null,
 		onExitConfirmed,
@@ -433,6 +435,7 @@
 	const mainInstruction = $derived.by(() => {
 		if (holdRealmEntry) return '';
 		if (showNavBoard) {
+			if (changingDestination) return 'Changing destination…';
 			return confirmedDestination && mySeat ? 'Destination Locked.' : 'Choose a Destination.';
 		}
 		if (needsCorruptionDiscard) return 'Discard Spirits.';

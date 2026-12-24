@@ -221,6 +221,30 @@
 			transform: translateY(14px) scale(0.97);
 		}
 	}
+	/* Keep the action in view above the bottom HUD on short landscape screens. */
+	@media (orientation: landscape) and (max-height: 520px) {
+		.confirmed {
+			gap: 0.4rem;
+			padding: 0.65rem 0.9rem;
+		}
+		.eyebrow {
+			display: none;
+		}
+		.name {
+			font-size: clamp(1.25rem, 6.6vh, 1.8rem);
+		}
+		.row {
+			padding: 3px 6px;
+		}
+		.ico {
+			width: 24px;
+			height: 24px;
+		}
+		.back {
+			margin-top: 0.1rem;
+			flex-shrink: 0;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.confirmed {
 			animation: none;

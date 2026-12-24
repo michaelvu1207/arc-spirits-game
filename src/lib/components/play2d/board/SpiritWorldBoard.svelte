@@ -524,9 +524,8 @@
 		const target = event.target as Element | null;
 		const direct = target?.closest?.('[data-tip]')?.getAttribute('data-tip');
 		if (direct) return direct;
-		// Compass icons, and carousel icons (the 3D-tilted slide, not its card, is what the
-		// browser reports under the pointer there). Icons first; a whole Abyss card last, and
-		// only in the carousel, where its rectangle is the card itself.
+		// Fall back to geometry for non-interactive icons. Check icons first and
+		// a whole Abyss card last, only where its rectangle is the card itself.
 		const { clientX: x, clientY: y } = event;
 		const hit = (selector: string) => {
 			const icons = boardEl?.querySelectorAll<HTMLElement>(selector);
@@ -758,11 +757,10 @@
 		justify-content: center;
 		padding: 4px 0;
 		box-sizing: border-box;
-		pointer-events: auto;
+		/* The transparent slide sits in front of a card with even a fractional
+		   negative translateZ. Hit the button instead; drags still bubble to the board. */
+		pointer-events: none;
 		transform-style: preserve-3d;
-	}
-	.nav-slide.active {
-		pointer-events: auto;
 	}
 	/* Cards recede into perspective as they leave centre; rotation is secondary to
 	   depth so the card reads as moving backward, not just being squeezed sideways. */
@@ -838,6 +836,7 @@
 		border-color: var(--accent);
 	}
 	.nav-card :global(.loc) {
+		pointer-events: auto;
 		position: relative;
 		z-index: 1;
 		width: 100%;
