@@ -53,6 +53,151 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+test('a room takes over pending solo art without restarting requests or the 10 second budget', async () => {
+	const { warmSoloAssets, preloadAssetImages, getAssetState } = await import('./assetStore.svelte');
+	const menu = new AbortController();
+	const room = new AbortController();
+	const setup = warmSoloAssets(menu.signal);
+	await vi.advanceTimersByTimeAsync(0);
+	PendingImage.requests[0].onload!();
+	await vi.advanceTimersByTimeAsync(9500);
+	const progress = { ...getAssetState().imageProgress };
+	const requests = PendingImage.requests.map((img) => img.src);
+	expect(progress.loaded).toBeGreaterThan(0);
+	expect(requests.some(Boolean)).toBe(true);
+
+	// Room onMount runs before the menu's awaited goto() settles.
+	const joined = preloadAssetImages(room.signal);
+	menu.abort();
+	await vi.advanceTimersByTimeAsync(499);
+	expect(PendingImage.requests.map((img) => img.src)).toEqual(requests);
+	expect(getAssetState().imageProgress).toEqual(progress);
+	expect(getAssetState().imagesReady).toBe(false);
+	await vi.advanceTimersByTimeAsync(1);
+	expect(getAssetState().imagesReady).toBe(true);
+	await Promise.all([setup, joined]);
+	expect(fetchAssetsData).toHaveBeenCalledOnce();
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test('leaving the room immediately cancels its adopted solo batch, even if the menu is still settling', async () => {
+	const { warmSoloAssets, preloadAssetImages, getAssetState } = await import('./assetStore.svelte');
+	const menu = new AbortController();
+	const room = new AbortController();
+	const setup = warmSoloAssets(menu.signal);
+	await vi.advanceTimersByTimeAsync(0);
+	const joined = preloadAssetImages(room.signal);
+	room.abort();
+	await Promise.all([setup, joined]);
+	expect(PendingImage.requests).toHaveLength(8);
+	expect(PendingImage.requests.every((img) => !img.src && !img.onload && !img.onerror)).toBe(true);
+	expect(getAssetState().imagesReady).toBe(false);
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test('a failed solo attempt cancels art and a stale cleanup cannot cancel the next room', async () => {
+	const { warmSoloAssets, preloadAssetImages, getAssetState } = await import('./assetStore.svelte');
+	const menu = new AbortController();
+	const setup = warmSoloAssets(menu.signal);
+	await vi.advanceTimersByTimeAsync(0);
+	menu.abort();
+	const joined = preloadAssetImages();
+	await vi.advanceTimersByTimeAsync(0);
+	await setup;
+	expect(PendingImage.requests.slice(0, 8).every((img) => !img.src)).toBe(true);
+	expect(PendingImage.requests.slice(8).filter((img) => img.src)).toHaveLength(8);
+	await vi.runAllTimersAsync();
+	await joined;
+	expect(getAssetState().imagesReady).toBe(true);
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test('a room joining an unsuccessful speculative catalog load gets its own retry', async () => {
+	const { warmSoloAssets, preloadAssetImages, getAssetState } = await import('./assetStore.svelte');
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	fetchAssetsData.mockRejectedValueOnce(new Error('offline'));
+	const menu = new AbortController();
+	const setup = warmSoloAssets(menu.signal);
+	const joined = preloadAssetImages();
+	menu.abort();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(fetchAssetsData).toHaveBeenCalledTimes(2);
+	expect(PendingImage.requests).toHaveLength(8);
+	expect(getAssetState().error).toBeNull();
+	await vi.runAllTimersAsync();
+	await Promise.all([setup, joined]);
+	expect(getAssetState().imagesReady).toBe(true);
+});
+
+test('a throwing image constructor cannot block the board or strand sibling requests', async () => {
+	const { warmSoloAssets, preloadAssetImages, getAssetState } = await import('./assetStore.svelte');
+	vi.stubGlobal(
+		'Image',
+		class extends PendingImage {
+			constructor() {
+				super();
+				if (PendingImage.requests.length === 2) throw new Error('unavailable');
+			}
+		}
+	);
+	await warmSoloAssets(new AbortController().signal);
+	expect(getAssetState().imagesReady).toBe(false);
+	expect(PendingImage.requests.every((img) => !img.src)).toBe(true);
+	expect(vi.getTimerCount()).toBe(0);
+	vi.stubGlobal('Image', undefined);
+	await preloadAssetImages();
+	expect(getAssetState().imagesReady).toBe(true);
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test('e2e skips speculative downloads and cancels an outstanding batch', async () => {
+	const { warmSoloAssets, loadAssetDataSkipImages, getAssetState } =
+		await import('./assetStore.svelte');
+	vi.stubGlobal('window', { location: { search: '?e2e&ws=debug' } });
+	const menu = new AbortController();
+	await warmSoloAssets(menu.signal);
+	expect(fetchAssetsData).not.toHaveBeenCalled();
+	window.location.search = '';
+	const setup = warmSoloAssets(menu.signal);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(PendingImage.requests).toHaveLength(8);
+	await loadAssetDataSkipImages();
+	await setup;
+	expect(PendingImage.requests.every((img) => !img.src)).toBe(true);
+	expect(getAssetState().imagesReady).toBe(true);
+	expect(getAssetState().imageProgress).toEqual({ loaded: 0, total: 0 });
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test('solo warms once during setup; a ready room does not download the catalog or art again', async () => {
+	const { warmSoloAssets, preloadAssetImages, getAssetState } = await import('./assetStore.svelte');
+	const menu = new AbortController();
+	const first = warmSoloAssets(menu.signal);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(PendingImage.requests).toHaveLength(8);
+	await vi.advanceTimersByTimeAsync(10_000);
+	await first;
+	menu.abort();
+	const count = PendingImage.requests.length;
+	await preloadAssetImages();
+	expect(getAssetState().imagesReady).toBe(true);
+	expect(fetchAssetsData).toHaveBeenCalledOnce();
+	expect(PendingImage.requests).toHaveLength(count);
+});
+
+test('a slow connection or cancelled solo does not start speculative art requests', async () => {
+	const { warmSoloAssets } = await import('./assetStore.svelte');
+	const menu = new AbortController();
+	prefersReducedData.mockReturnValue(true);
+	await warmSoloAssets(menu.signal);
+	prefersReducedData.mockReturnValue(false);
+	menu.abort();
+	await warmSoloAssets(menu.signal);
+	expect(fetchAssetsData).not.toHaveBeenCalled();
+	expect(PendingImage.requests).toHaveLength(0);
 });
 
 test('leaving mid-preload and immediately entering a room restarts the aborted batch', async () => {

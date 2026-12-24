@@ -8,6 +8,7 @@ import { fetchAssetsData } from '$lib/supabase';
 import { gameImageUrl } from '$lib/storageImages';
 import { preloadImages } from '$lib/utils/preloadImages';
 import { prefersReducedData } from '$lib/play/dataSaver';
+import { isE2eHarness } from '$lib/play/e2eHarness';
 import { FAIRY_CLASS_NAMES, currentClassName } from '$lib/play/classNames';
 import type {
 	HexSpiritAsset,
@@ -43,7 +44,7 @@ let assetLoad: Promise<void> | null = null;
 // on it (the other routes consume asset data without waiting for every image).
 let imagesReady = $state<boolean>(false);
 let imageProgress = $state<{ loaded: number; total: number }>({ loaded: 0, total: 0 });
-let imagePreload: Promise<void> | null = null;
+let imagePreload: ReturnType<typeof startImagePreload> | null = null;
 
 // Display-size URL for a storage path (see storageImages.ts — originals are print-size).
 function getStorageUrl(path: string | null): string | null {
@@ -202,19 +203,65 @@ function collectCompressedImageUrls(): string[] {
 	return [...urls];
 }
 
+/** Start the normal bounded board warm-up while a solo table is being created.
+ * A failed optional attempt must not mark an empty catalog ready for the room. */
+export async function warmSoloAssets(signal: AbortSignal): Promise<void> {
+	const skip = () =>
+		signal.aborted || imagesReady || !!imagePreload || prefersReducedData() || isE2eHarness();
+	if (skip()) return;
+	await loadAssets();
+	if (!isLoaded || skip()) return;
+	imagePreload = startImagePreload(signal, true);
+	await imagePreload.done;
+}
+
 /**
- * Share a warm-up across room mounts. If its owning route was unmounted, a
- * waiting live route must start a new batch rather than inherit the abort.
+ * The board takes over a pending solo batch, including its original deadline.
+ * If a previous owner already cancelled, wait for cleanup and start fresh.
  */
 export async function preloadAssetImages(signal?: AbortSignal): Promise<void> {
 	if (signal?.aborted) return;
-	if (!isLoaded) await loadAssets();
+	if (!isLoaded) {
+		const joined = !!assetLoad;
+		await loadAssets();
+		// A failed speculative fetch must not consume the room's own attempt.
+		if (joined && !isLoaded && !signal?.aborted) await loadAssets();
+	}
 	while (!imagesReady && !signal?.aborted) {
-		imagePreload ??= warmAssetImages(signal).finally(() => {
+		imagePreload ??= startImagePreload(signal);
+		imagePreload.claim(signal);
+		await imagePreload.done;
+	}
+}
+
+function startImagePreload(owner?: AbortSignal, speculative = false) {
+	const batch = new AbortController();
+	const cancel = () => batch.abort();
+	owner?.addEventListener('abort', cancel, { once: true });
+
+	// Only the solo menu can hand off ownership. Once mounted, the room's
+	// unmount (not the departing menu's cleanup) stops outstanding downloads.
+	function claim(room?: AbortSignal) {
+		if (!speculative) return;
+		owner?.removeEventListener('abort', cancel);
+		owner = room;
+		owner?.addEventListener('abort', cancel, { once: true });
+		speculative = false;
+	}
+
+	const done = warmAssetImages(batch.signal)
+		.catch(() => {
+			// If even starting a browser image fails, stop sibling workers. The
+			// room can retry a speculative batch or show its normal placeholders.
+			if (batch.signal.aborted) return;
+			cancel();
+			if (!speculative) imagesReady = true;
+		})
+		.finally(() => {
+			owner?.removeEventListener('abort', cancel);
 			imagePreload = null;
 		});
-		await imagePreload;
-	}
+	return { done, claim, cancel };
 }
 
 async function warmAssetImages(signal?: AbortSignal) {
@@ -242,6 +289,7 @@ async function warmAssetImages(signal?: AbortSignal) {
  */
 export async function loadAssetDataSkipImages(): Promise<void> {
 	if (!isLoaded) await loadAssets();
+	imagePreload?.cancel();
 	imageProgress = { loaded: 0, total: 0 };
 	imagesReady = true;
 }

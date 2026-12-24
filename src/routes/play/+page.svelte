@@ -5,12 +5,15 @@
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import {
 		createSoloPlayRoom,
+		getPlayState,
 		restoreActiveMember,
 		setActiveMember
 	} from '$lib/stores/playStore.svelte';
 	import { auth } from '$lib/auth/auth.svelte';
 	import { readPreference } from '$lib/preferences';
 	import { apiUrl, isCrossOrigin } from '$lib/play/apiBase';
+	import { prefersReducedData } from '$lib/play/dataSaver';
+	import { isE2eHarness } from '$lib/play/e2eHarness';
 	import {
 		QuickPlaySearch,
 		QuickPlayAuthRequired,
@@ -55,7 +58,10 @@
 	let rankedTickTimer: ReturnType<typeof setInterval> | null = null;
 	let mounted = $state(false);
 	let soloStarting = $state(false);
+	let soloSeconds = $state(0);
 	let soloError = $state<string | null>(null);
+	let soloAttempt: AbortController | null = null;
+	let soloRoomCode: string | null = null;
 
 	/** Whether THIS player's Quick Play would actually be RANKED: only a verified
 	 *  (permanent) account plays rated — a guest plays a casual, unrated match. The
@@ -164,6 +170,14 @@
 	// would hijack the user's own). Our own held goto (destination = the matched
 	// room) passes through untouched.
 	beforeNavigate((nav) => {
+		// A competing navigation wins immediately, even if its page takes
+		// longer to load than the pending solo request.
+		if (
+			soloAttempt &&
+			(!soloRoomCode || nav.to?.url.pathname !== `/play/${encodeURIComponent(soloRoomCode)}`)
+		) {
+			endSoloAttempt({ abandoned: true });
+		}
 		const held = roomNav.held;
 		if (!held) return;
 		if (nav.to?.url.pathname === `/play/${encodeURIComponent(held.roomCode)}`) return;
@@ -252,13 +266,34 @@
 		await search.start();
 	}
 
-	// Unmount cancellation for the solo lane: a solo-create resolving after the
-	// player already left this page must neither install/connect the new room in
-	// the store nor let the dead handler goto it or write error/loading state.
-	const unmountSolo = new AbortController();
+	function endSoloAttempt({ abandoned = false } = {}) {
+		soloAttempt?.abort();
+		// Creation connects before goto. If that navigation loses, there is
+		// no mounted room to shut down its polls and realtime subscription.
+		if (abandoned && soloRoomCode) {
+			const play = getPlayState();
+			if (play.room?.roomCode === soloRoomCode) play.disconnect();
+		}
+		soloAttempt = null;
+		soloRoomCode = null;
+		if (mounted) soloStarting = false;
+	}
+
+	$effect(() => {
+		if (!soloStarting) return;
+		const began = performance.now();
+		const timer = setInterval(() => {
+			soloSeconds = Math.floor((performance.now() - began) / 1000);
+		}, 1000);
+		return () => clearInterval(timer);
+	});
 
 	async function startSolo() {
-		if (soloStarting) return;
+		if (soloAttempt) return;
+		const attempt = new AbortController();
+		soloAttempt = attempt;
+		const { signal } = attempt;
+		soloSeconds = 0;
 		soloStarting = true;
 		soloError = null;
 		playMenuSfx('ui-click');
@@ -267,20 +302,31 @@
 			if (!(await auth.whenInitialized())) {
 				throw new Error('Sign-in could not initialize — check your connection and try again.');
 			}
+			if (signal.aborted) return;
 			const typed = readPreference(NAME_KEY) ?? '';
 			const displayName = await auth.resolvePlayIdentity(typed);
-			if (unmountSolo.signal.aborted) return;
-			const view = await createSoloPlayRoom(displayName, { signal: unmountSolo.signal });
-			if (unmountSolo.signal.aborted) return;
+			if (signal.aborted) return;
+			// Send the room request first. Optional art can fill the wait instead
+			// of adding a second serial loading screen after table setup.
+			const entry = createSoloPlayRoom(displayName, { signal });
+			if (!isE2eHarness() && !prefersReducedData()) {
+				void import('$lib/stores/assetStore.svelte')
+					.then(({ warmSoloAssets }) => warmSoloAssets(signal))
+					.catch(() => {}); // The board owns the normal load/retry path.
+			}
+			const view = await entry;
+			if (signal.aborted) return;
 			playMenuSfx('game-start', { volume: 0.8 });
 			// Same harness-param carry as the matched navigation: solo room entry
 			// must not drop the e2e/ws posture either.
-			await goto(matchedRoomUrl(view.projection.roomCode, window.location.search));
+			soloRoomCode = view.projection.roomCode;
+			await goto(matchedRoomUrl(soloRoomCode, window.location.search));
 		} catch (e) {
-			if (unmountSolo.signal.aborted) return; // cancelled — no error to a dead page
+			if (signal.aborted || !mounted) return;
+			endSoloAttempt({ abandoned: true });
 			soloError = e instanceof Error ? e.message : 'Could not start solo play.';
 		} finally {
-			soloStarting = false;
+			if (soloAttempt === attempt) endSoloAttempt();
 		}
 	}
 
@@ -361,7 +407,10 @@
 			// Unmount teardown: the controller leaves the queue (best-effort) and
 			// permanently fences every outstanding poll/timer/navigation, and the
 			// solo lane's in-flight create (if any) is aborted the same way.
-			unmountSolo.abort();
+			mounted = false;
+			// For our own goto the menu unmounts before the room mounts. Keep
+			// the batch alive until goto settles so the room can claim it.
+			if (!soloRoomCode) endSoloAttempt();
 			search.destroy();
 			// Unmount: another navigation owns the router — silence a held matched
 			// goto and roll its member seed back without issuing a superseding one.
@@ -401,14 +450,16 @@
 					>
 						<span class="gem"></span>
 						<span class="lbl">{soloStarting ? 'Starting…' : 'Solo Play'}</span>
-						<span class="go" aria-hidden="true">→</span>
+						<span class="go" aria-hidden="true"
+							>{soloStarting && soloSeconds > 0 ? `${soloSeconds}s` : '→'}</span
+						>
 					</a>
 
 					<!-- Quick Play (matchmaking / ranked) is dropped with the minimal database
 					     ($lib/server/droppedRoutes.ts); the search view below stays unreachable. -->
 
 					{#if soloError}
-						<p class="menu-error" data-testid="solo-play-error">{soloError}</p>
+						<p class="menu-error" role="alert" data-testid="solo-play-error">{soloError}</p>
 					{/if}
 
 					<a
@@ -722,7 +773,7 @@
 		color: var(--color-fog, #9a8fb8);
 		letter-spacing: 0.16em;
 	}
-	.row:disabled {
+	.row[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: progress;
 	}
