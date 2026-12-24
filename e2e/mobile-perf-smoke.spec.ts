@@ -51,6 +51,9 @@ test.describe('mobile-perf smoke', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(rotate).toBeVisible();
 		await page.keyboard.press('Enter');
+		await expect(rotate).toBeFocused();
+		await expect(page.getByTestId('settings-panel')).toHaveCount(0);
+		await page.keyboard.press('Space');
 		await page.setViewportSize({ width: 844, height: 390 });
 		await expect(rotate).toBeHidden();
 		await expect(page.getByTestId('settings-panel')).toBeHidden();

@@ -12,7 +12,7 @@
 	import MenuShell from '$lib/components/play2d/shell/MenuShell.svelte';
 	import GuardianPicker from '$lib/components/play2d/shell/GuardianPicker.svelte';
 	import GameChat from '$lib/components/play2d/hud/GameChat.svelte';
-	import RotateGate from '$lib/components/play2d/shell/RotateGate.svelte';
+	import RotateGate, { ROTATE_QUERY } from '$lib/components/play2d/shell/RotateGate.svelte';
 	import SeatTakeback from '$lib/components/play2d/hud/SeatTakeback.svelte';
 	import ConnectionStatus from '$lib/components/ConnectionStatus.svelte';
 	import { PLAYER_ACCENT } from '$lib/components/play2d/helpers';
@@ -57,7 +57,7 @@
 	const assetState = getAssetState();
 	// Match RotateGate's CSS. The opaque prompt blocks taps on its own, but
 	// without inert a previously focused button can still activate underneath.
-	const rotateRequired = new MediaQuery('(max-width: 600px) and (orientation: portrait)');
+	const rotateRequired = new MediaQuery(ROTATE_QUERY);
 
 	let pendingAction = $state<string | null>(null);
 	let actionError = $state<string | null>(null);

@@ -6,8 +6,11 @@ test('shared low-poly showcase uses WebGL when available and preserves its stati
 	await page.addInitScript(() => localStorage.setItem('asp:splat-quality', '"off"::v1'));
 	await page.goto('/play');
 	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
-	const stage = page.getByTestId('low-poly-spirit-stage').first();
-	await expect(stage).toBeVisible();
+	// The showcase now appears during the opening, not on the home menu.
+	await page.getByTestId('solo-play').click();
+	const opening = page.getByTestId('game-start-cutscene');
+	const stage = opening.getByTestId('low-poly-spirit-stage');
+	await expect(stage).toBeVisible({ timeout: 65_000 });
 	await expect(stage.locator('.fallback')).toHaveCount(1);
 	const canvas = stage.locator('canvas');
 	await expect
@@ -27,5 +30,7 @@ test('shared low-poly showcase uses WebGL when available and preserves its stati
 		await expect(stage).toHaveClass(/static-only/);
 		await expect(stage.locator('.fallback')).toBeVisible();
 	}
-	expect(errors.filter((message) => !/AudioContext|autoplay/i.test(message))).toEqual([]);
+	await expect(opening).toHaveCount(0);
+	await expect(page.getByTestId('main-stage')).toBeVisible();
+	expect(errors).toEqual([]);
 });

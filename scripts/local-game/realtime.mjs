@@ -1,5 +1,6 @@
-// A small stand-in for Supabase Realtime: broadcast channels only (Phoenix protocol, JSON
-// serializer vsn 1.0.0, the one @supabase/realtime-js uses by default).
+// A small stand-in for Supabase Realtime: broadcast subscriptions over Phoenix JSON.
+// Older clients use v1 objects; the installed SDK uses v2 tuples. This emulates
+// server broadcasts, not v2 binary client pushes.
 //
 // The game subscribes to `room:<CODE>` and refetches its view on each `sync` broadcast. In
 // Supabase a database trigger sends that broadcast when a room's revision changes; here the
@@ -12,9 +13,12 @@ export function createRealtime({ log }) {
 	const wss = new WebSocketServer({ noServer: true });
 	/** socket -> joined topics */
 	const members = new Map();
+	const tupleSockets = new WeakSet();
 
 	const send = (ws, message) => {
-		if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
+		if (ws.readyState !== ws.OPEN) return;
+		const { join_ref, ref, topic, event, payload } = message;
+		ws.send(JSON.stringify(tupleSockets.has(ws) ? [join_ref, ref, topic, event, payload] : message));
 	};
 
 	wss.on('connection', (ws) => {
@@ -27,6 +31,12 @@ export function createRealtime({ log }) {
 				msg = JSON.parse(String(raw));
 			} catch {
 				return;
+			}
+			if (Array.isArray(msg)) {
+				if (msg.length !== 5) return;
+				tupleSockets.add(ws);
+				const [join_ref, ref, topic, event, payload] = msg;
+				msg = { join_ref, ref, topic, event, payload };
 			}
 			const { topic, event, payload, ref } = msg ?? {};
 			const joinRef = msg?.join_ref ?? null;

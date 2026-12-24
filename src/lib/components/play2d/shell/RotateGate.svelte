@@ -1,14 +1,48 @@
 <!--
 	Landscape gate — game surfaces only. The board plays in landscape: phone-sized
 	viewports in portrait get this full-screen prompt instead of the game. Driven
-	purely by a media query (no JS) so it also appears in responsive-preview iframes
+	by a CSS media query so it also appears in responsive-preview iframes
 	and hides the instant the device is turned sideways. Tablets/desktop (>600px)
 	are never gated.
 
 	Pre-game screens (menu, browser, lobby, queue) are portrait-capable and must NOT
 	render this — mount it only where the actual game board mounts.
 -->
-<div class="rotate-gate" role="alertdialog" aria-label="Rotate your device to play">
+<script module lang="ts">
+	export const ROTATE_QUERY = '(max-width: 600px) and (orientation: portrait)';
+</script>
+
+<script lang="ts">
+	import { onMount } from 'svelte';
+
+	let prompt: HTMLDivElement;
+	onMount(() => {
+		// WebKit can dispatch Enter to the old focus after the CSS prompt is
+		// visible but before the reactive inert attribute has caught up.
+		const media = window.matchMedia(ROTATE_QUERY);
+		function focusPrompt() {
+			if (media.matches) prompt.focus({ preventScroll: true });
+		}
+		function guardKey(event: KeyboardEvent) {
+			if (!media.matches || event.ctrlKey || event.metaKey || event.altKey) return;
+			if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			focusPrompt();
+		}
+		focusPrompt();
+		media.addEventListener('change', focusPrompt);
+		window.addEventListener('keydown', guardKey, true);
+		window.addEventListener('keyup', guardKey, true);
+		return () => {
+			media.removeEventListener('change', focusPrompt);
+			window.removeEventListener('keydown', guardKey, true);
+			window.removeEventListener('keyup', guardKey, true);
+		};
+	});
+</script>
+
+<div bind:this={prompt} class="rotate-gate" role="alertdialog" aria-modal="true" tabindex="-1" aria-label="Rotate your device to play">
 	<div class="rg-inner">
 		<div class="rg-phone" aria-hidden="true">
 			<span class="rg-phone-body"></span>

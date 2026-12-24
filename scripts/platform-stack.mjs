@@ -90,7 +90,10 @@ try {
 	const env = {
 		...process.env,
 		NODE_ENV: 'development',
+		// Keep other Vite processes from overwriting our generated CSP mid-run.
+		ARC_SVELTEKIT_OUT_DIR: '.svelte-kit-local-platform',
 		PUBLIC_SUPABASE_URL: storeUrl,
+		PUBLIC_ART_SUPABASE_URL: storeUrl,
 		PUBLIC_SUPABASE_ANON_KEY: 'local-emu',
 		SUPABASE_SERVICE_ROLE_KEY: 'local-emu',
 		ARC_PLAY_CATALOG_FILE: process.env.ARC_PLATFORM_CATALOG_FILE || join(root, 'ml/catalog.json'),
@@ -98,9 +101,7 @@ try {
 	};
 	const store = own('store', process.execPath, [
 		'--import', 'tsx',
-		'server/pgrestEmu.ts',
-		'--listen', String(storePort),
-		'--rpc'
+		'scripts/platform-store.mjs', String(storePort)
 	], env);
 	await waitForStore(store);
 	const app = own('app', process.execPath, [
