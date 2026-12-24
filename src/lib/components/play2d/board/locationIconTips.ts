@@ -9,6 +9,8 @@ import { meaningFor, originRuneOptions, type RewardIconMeaning } from '$lib/play
 import { navigationPowerPool } from '$lib/play/navigationPowers';
 import { MONSTER_HAND_LIMIT, restBarrier } from '$lib/play/rules';
 import type { GameLocationRewardRow, IconPoolEntry, RewardIconToken } from '$lib/types';
+import { MONSTER_FIGHT_ICON } from '$lib/play/regionRules';
+import { PLAINS_DRAW_MARK } from '../helpers';
 
 export interface IconTip {
 	/** Location the icon sits on (shown as the eyebrow). */
@@ -85,8 +87,7 @@ const ACTION_ABOUT: Record<string, string> = {
 	cultivate:
 		"For each origin with 3 or more of your spirits, gain 1 rune of that origin. Then your Cultivate class abilities trigger.",
 	rest: `${REST_TEXT}, never above your Max Barrier. Then your Rest class abilities trigger.`,
-	monsterFight:
-		'Draw one monster card (from any Difficulty deck, or the Abyss Lurker) and fight one monster card from your hand right here: the same fight as at the Arcane Abyss. The fight uses your battle action for the round.'
+	monsterFight: 'Fight a monster from your hand. Uses a battle action.'
 };
 
 /** A display name for one icon. */
@@ -205,6 +206,8 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The meaning of a whole reward row. */
 export function rowSummary(row: GameLocationRewardRow, iconPool: Map<string, IconPoolEntry>): string {
 	if (row.type === 'text') return row.text;
+	if (row.type === 'trade' && row.gain_icon_ids.includes(MONSTER_FIGHT_ICON))
+		return 'Pay 2 basic runes once for one draw and one fight this round. Use them in either order.';
 	const gains = andList(row.gain_icon_ids.map((t) => gainPhrase(t, iconPool)));
 	if (row.type === 'gain') return `Free: ${gains}. Once each round.`;
 	const fight = row.gain_icon_ids.some((t) => typeof t === 'string' && meaningFor(t)?.kind === 'action' && (meaningFor(t) as { action?: string }).action === 'monsterFight');
@@ -262,6 +265,15 @@ export function resolveTip(
 	if (token === undefined) return null;
 	const id = idsOf(token)[key.option];
 	if (!id) return null;
+	if (id === PLAINS_DRAW_MARK || id === MONSTER_FIGHT_ICON) {
+		const draw = id === PLAINS_DRAW_MARK;
+		return {
+			place: key.place,
+			name: draw ? 'Draw Monster' : 'Fight Monster',
+			about: draw ? 'Draw from any monster deck or take the Abyss Lurker.' : ACTION_ABOUT.monsterFight,
+			row: rowSummary(row, iconPool)
+		};
+	}
 	const m = meaningFor(id);
 	return {
 		place: key.place,

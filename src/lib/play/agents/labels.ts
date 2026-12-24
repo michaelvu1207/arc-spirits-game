@@ -345,30 +345,28 @@ export function labelFor(
 		case 'discardHandDraws':
 			return 'Summon none of the drawn spirits (return them)';
 		case 'drawMonsterCards': {
-			if (cmd.permanent) {
-				const card = state.permanentMonster;
-				const here = me?.navigationDestination ?? '';
-				const trade = here === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, here);
-				if (trade) {
-					const runes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
-					const pay = plainsFightCredit(me, state.round ?? 0).draws > 0 ? 'already paid this round' : `pay ${runes.length ? runes.join(' + ') : costSummary(trade)}`;
-					return `${locationLabel(here)} action ${trade.rowIndex + 1}: ${pay} → take the permanent monster ${card ? monsterLine(card) : ''} into your hand; the same payment lets you fight one card from your hand here this round`;
-				}
-				return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (four players: two such cards, otherwise one; a card you hold is not free for the others until you defeat it; this is your draw of this visit)`;
-			}
+			const here = me?.navigationDestination ?? '';
+			const trade = monsterFightTradeAt(catalog.locations, here);
+			const card = state.permanentMonster;
 			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);
 			const band = deck
 				? `, Barrier ${deck.barrierMin}-${deck.barrierMax}, ${deck.count ?? '?'} cards left`
 				: '';
-			const plainsDest = me?.navigationDestination ?? '';
-			const plainsTrade = plainsDest === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, plainsDest);
-			if (plainsTrade) {
-				const paidRunes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
+			const draw = `the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band})`;
+			if (trade) {
+				const runes = (cmd.costChoices ?? []).map((i) => me?.mats[i]?.name ?? `slot ${i}`);
 				const covered = plainsFightCredit(me, state.round ?? 0).draws > 0;
-				const pay = covered ? 'already paid this round' : `pay ${paidRunes.length ? paidRunes.join(' + ') : costSummary(plainsTrade)}`;
-				return `${locationLabel(plainsDest)} action ${plainsTrade.rowIndex + 1}: ${pay} → draw the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band}); you keep it or put it back on top, and the same payment lets you fight one card from your hand here this round`;
+				const pay = covered ? 'already paid this round' : `pay ${runes.length ? runes.join(' + ') : costSummary(trade)}`;
+				const take = cmd.permanent
+					? `take the permanent monster ${card ? monsterLine(card) : ''} into your hand`
+					: `draw ${draw}; ${me?.monsterHand?.length ? 'swap it for your held card' : 'keep it'} or put it back on top`;
+				const fight = !covered && me && monsterFightsLeft(me, true, state.round ?? 0) > 0
+					? '; this payment also covers one fight here this round'
+					: '';
+				return `${locationLabel(here)} action ${trade.rowIndex + 1}: ${pay} → ${take}${fight}`;
 			}
-			return `Draw the top card of the Difficulty ${cmd.difficulty} deck (${MONSTER_DECK_NAMES[cmd.difficulty]}${band}): you then keep it or put it back on top (this is your draw of this visit)`;
+			if (cmd.permanent) return `Take the permanent monster ${card ? monsterLine(card) : ''} into your hand (four or more players: two such cards, otherwise one; this is your draw of this visit)`;
+			return `Draw ${draw}: you then keep it or put it back on top (this is your draw of this visit)`;
 		}
 		case 'keepMonsterCard': {
 			const card = me?.pendingMonsterDraw?.cards[cmd.index];
@@ -631,7 +629,7 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 			return null;
 		case 'startCombat':
 			return actor?.navigationDestination && actor.navigationDestination !== 'Arcane Abyss'
-				? `${seat} paid runes and fought a monster at ${locationLabel(actor.navigationDestination)}.`
+				? `${seat} fought a monster at ${locationLabel(actor.navigationDestination)}.`
 				: `${seat} fought a monster.`;
 		case 'resolveMonsterReward':
 			return `${seat} claimed monster rewards.`;

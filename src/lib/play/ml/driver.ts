@@ -217,6 +217,8 @@ const NAVIGATION_STRATEGIC_TYPES = new Set<GameCommand['type']>([
 const ENGINE_CYCLE_STRATEGIC_TYPES = new Set<GameCommand['type']>([
 	...NAVIGATION_STRATEGIC_TYPES,
 	'resolveLocationInteraction',
+	'drawMonsterCards',
+	'keepMonsterCard',
 	'spawnHandSpirit',
 	'absorbSpirit',
 	'startCombat',
@@ -680,6 +682,8 @@ const RECORDABLE_TYPES = new Set<GameCommand['type']>([
 	'lockNavigation',
 	'selectNavigationDestination',
 	'resolveLocationInteraction',
+	'drawMonsterCards',
+	'keepMonsterCard',
 	'spawnHandSpirit',
 	'takeSpirit',
 	'replaceSpirit',

@@ -5,7 +5,13 @@
  * A plain free gain resolves in one tap; a row that needs a payment or a choice opens the
  * regular interaction menu instead (`abyssRowNeedsMenu`).
  */
-import type { PlayerProjection } from '$lib/play/types';
+import type { PlayerProjection, SeatColor, SpectatorProjection } from '$lib/play/types';
+import {
+	DIFFICULTY_2_ENRAGED_KILLS,
+	difficulty2Enraged,
+	difficulty3DamageReduction,
+	monsterFightContext
+} from '$lib/play/rules';
 import type { SeatAffordances } from '$lib/play/viewV2';
 import {
 	isAbyssSummonRow,
@@ -17,6 +23,38 @@ import {
 import type { getAssetState } from '$lib/stores/assetStore.svelte';
 import { iconPoolUrl } from '../helpers';
 import type { AbyssAction } from './AbyssStage.svelte';
+
+/** The next fight, not the one that earned the last kill. Active status
+ * reduction can change when someone ELSE turns Evil, even between draws. */
+export function monsterDeckProgress(
+	room: Pick<SpectatorProjection, 'activeSeats' | 'players'>,
+	seat: SeatColor | null
+) {
+	const player = seat ? room.players[seat] : null;
+	const fight = monsterFightContext(room, seat);
+	const reward = (difficulty: 1 | 2) => {
+		const card = { difficulty, enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS };
+		return {
+			kills: player?.[`difficulty${difficulty}Kills`] ?? 0,
+			debuff: difficulty2Enraged(card, fight) ? 'Only 1 Arcane Abyss Summon. No VP.' : null
+		};
+	};
+	const reduction = difficulty3DamageReduction(
+		player?.statusLevel,
+		{ difficulty: 3, statusDamageReduction: true },
+		fight
+	);
+	return {
+		1: reward(1),
+		2: reward(2),
+		3: {
+			kills: player?.difficulty3Kills ?? 0,
+			debuff: reduction
+				? `${player?.statusLevel === 3 ? 'Fallen' : 'Corrupt'}: You deal ${reduction} less damage.`
+				: null
+		}
+	};
+}
 
 /** The row asks the player something (which rune to gain, what to pay with). */
 export function abyssRowNeedsMenu(

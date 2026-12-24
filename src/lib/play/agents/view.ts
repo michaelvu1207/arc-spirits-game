@@ -11,6 +11,7 @@ import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
 import { navigationPowerById } from '../navigationPowers';
+import { monsterFightsLeft, plainsFightCredit } from '../locationInteractions';
 import { spiritsByOrigin } from '../effects/originRewards';
 import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 import { attackAverage, attackAverageText, expectedAttack, initiativeRerollSource } from '../combat';
@@ -137,9 +138,17 @@ function ownSection(
 		`  Runes held (${items.length}, carry limit ${RUNE_CARRY_LIMIT} at Cleanup): ${items.join(', ') || 'none'}`
 	);
 	const powers = (me.powerInventory ?? []).map((id) => navigationPowerById(id)?.name ?? id);
-	lines.push(
-		`  Navigation Powers held: ${powers.join(', ') || 'none'}${me.pendingNavigationPower ? `; committed this round: ${navigationPowerById(me.pendingNavigationPower)?.name}` : ''}${me.navigationPower ? `; active this round: ${navigationPowerById(me.navigationPower)?.name}` : ''}`
-	);
+	// There are no Powers on a current table. Keep only actual legacy holdings
+	// for historical saves, never a suggestion to buy or draft a Power.
+	if (powers.length || me.pendingNavigationPower || me.navigationPower) {
+		lines.push(
+			`  Navigation Powers held: ${powers.join(', ') || 'none'}${me.pendingNavigationPower ? `; committed this round: ${navigationPowerById(me.pendingNavigationPower)?.name}` : ''}${me.navigationPower ? `; active this round: ${navigationPowerById(me.navigationPower)?.name}` : ''}`
+		);
+	}
+	if (view.phase === 'location' && me.navigationDestination === 'Forest Region') {
+		const credit = plainsFightCredit(me, view.round);
+		lines.push(`  Great Plains: already paid and unused this round — draws: ${credit.draws}, fights: ${credit.fights}. Battle actions left: ${Math.max(0, monsterFightsLeft(me, true, view.round))}.`);
+	}
 	const hand = me.monsterHand ?? [];
 	lines.push(`  Monster hand (${hand.length}/${MONSTER_HAND_LIMIT}): ${hand.length ? '' : 'empty'}`);
 	/** A Difficulty 3 card takes less damage from a Corrupt or Fallen player (rules.ts difficulty3DamageReduction). */
@@ -153,7 +162,7 @@ function ownSection(
 	lines.push(`  Monsters you have defeated: Difficulty 1: ${me.difficulty1Kills ?? 0}, Difficulty 2: ${me.difficulty2Kills ?? 0} (each counted by itself: at ${DIFFICULTY_2_ENRAGED_KILLS} or more of a Difficulty, every further monster of that Difficulty gives you only an Arcane Abyss Summon, no VP; the permanent monster does not count)`);
 	hand.forEach((card, i) => lines.push(`    [hand ${i + 1}] ${monsterLine(card)}${reduction(card)}`));
 	if (me.pendingMonsterDraw?.cards.length) {
-		lines.push('  Revealed monster cards (keep one):');
+		lines.push(me.pendingMonsterDraw.maxCards === 1 ? '  Revealed monster card (keep or return):' : '  Revealed monster cards (keep one):');
 		me.pendingMonsterDraw.cards.forEach((card, i) =>
 			lines.push(`    [reveal ${i + 1}] ${monsterLine(card)}${reduction(card)}`)
 		);

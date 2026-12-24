@@ -6,6 +6,7 @@ import SummonFxLayer from '../src/lib/components/play2d/board/SummonFxLayer.svel
 import { spiritImageMap } from '../src/lib/components/play2d/helpers';
 import { getAssetState, loadAssets } from '../src/lib/stores/assetStore.svelte';
 import { makePlayer } from '../src/lib/play/effects/classes/testHelpers';
+import { BASE_RUNES } from '../src/lib/play/baseRunes';
 import type { CombatState, SeatColor } from '../src/lib/play/types';
 
 let dispose = () => {};
@@ -29,7 +30,16 @@ export async function showFight(combats: CombatState[]) {
 }
 
 /** A real player board at the Abyss, including both extremes of the status strip. */
-export async function showAbyssTable() {
+export async function showAbyssTable(
+	corrupt = false,
+	plains?: {
+		runes: number;
+		hand?: boolean;
+		draws?: number;
+		fights?: number;
+		spent?: boolean;
+	}
+) {
 	const { createLobbyState, buildSessionProjection } = await import('../src/lib/play/runtime');
 	const { testMonsterCard } = await import('../src/lib/play/testing/monsterCards');
 	const { default: GameBoard2D } =
@@ -44,7 +54,30 @@ export async function showAbyssTable() {
 	state.activeSeats = ['Red', 'Blue', 'Orange'];
 	state.players.Red = makePlayer({
 		selectedGuardian: 'Petra',
-		navigationDestination: 'Arcane Abyss',
+		statusLevel: corrupt ? 2 : 0,
+		statusToken: corrupt ? 'Corrupt' : 'Pure',
+		difficulty1Kills: 2,
+		difficulty2Kills: 1,
+		difficulty3Kills: 0,
+		navigationDestination: plains ? 'Forest Region' : 'Arcane Abyss',
+		...(plains
+			? {
+					mats: Object.entries(BASE_RUNES)
+						.slice(0, plains.runes)
+						.map(([id, rune], i) => ({
+							...rune,
+							id,
+							slotIndex: i + 1,
+							type: 'rune' as const,
+							hasRune: true
+						})),
+					monsterHand: plains.hand
+						? [testMonsterCard(null, { name: 'Plains Beast', difficulty: 1 })]
+						: [],
+					actionsUsedThisRound: plains.spent ? ['combat'] : [],
+					plainsFight: { round: state.round, draws: plains.draws ?? 0, fights: plains.fights ?? 0 }
+				}
+			: {}),
 		attackDice: Array.from({ length: 10 }, (_, i) => ({ instanceId: 'die-' + i, tier: 'basic' })),
 		phaseReady: false
 	});
@@ -78,7 +111,15 @@ export async function showAbyssTable() {
 		summonMax: 1,
 		extraRewards: []
 	}));
-	room.permanentMonster = testMonsterCard(null, { name: 'Abyss Lurker', hp: 1, maxHp: 1 });
+	room.permanentMonster = testMonsterCard(null, {
+		id: '8e51a0ab-5694-5ae9-b49c-18df94ba0e07',
+		name: 'Abyss Lurker',
+		permanent: true,
+		hp: 1,
+		maxHp: 1,
+		damage: 3,
+		rewardTrack: ['70792514-aa43-4526-a7a4-0f1e4ca55d71', '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e']
+	});
 	const view = mount(GameBoard2D, { target, props: { room, member, assets: getAssetState() } });
 	dispose = () => {
 		void unmount(view);

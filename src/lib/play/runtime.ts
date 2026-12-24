@@ -4,7 +4,7 @@ import { REGION_ACTIONS_VERSION, upgradeRegionActionUses } from './regionRules';
 import { regionText } from './regions';
 import { WILDCARD_MAT_IDS } from './awakenConditions';
 import { currentClassCounts, currentClassName } from './classNames';
-import { isNavigationPowerId, isNavigationPowerRune, navigationPowerPool, type NavigationPowerId } from './navigationPowers';
+import { isNavigationPowerId, navigationPowerPool, type NavigationPowerId } from './navigationPowers';
 import { resolveNavigationPowerChoice, refreshNavigationPowerOffers, navigationPowerBlockers } from './navigationPowerEffects';
 import { proposePowerTrade, respondPowerTrade } from './navigationPowerTrades';
 import type { BagsData } from '$lib/types';
@@ -1685,17 +1685,9 @@ function reduceCommand(
 			a.player.phaseReady = false;
 			return success(state);
 		}
-		case 'acquireNavigationPower': {
-			const a = activePlayerForActor(state, actor);
-			if (!a || state.phase !== 'location') return failure('wrong_phase', 'Trade for Powers at a region.');
-			const runeIndex = a.player.mats.findIndex(m => m.slotIndex === command.runeSlot && isNavigationPowerRune(m));
-			if (runeIndex < 0) return failure('rune_missing', 'Pay one Origin Rune.');
-			const destination = a.player.navigationDestination;
-			const loc = catalog.locations?.find(l => l.name === destination);
-			const row = buildLocationInteractions(loc?.rewardRows, destination ?? undefined).find(i => i.gains.some(g => g.type === 'navigationPower'));
-			if (!row) return failure('no_interaction', 'This region has no Power trade.');
-			return reduceCommand(state, actor, { type: 'resolveLocationInteraction', rowIndex: row.rowIndex, costChoices: [runeIndex] }, catalog);
-		}
+		case 'acquireNavigationPower':
+			// A stale client must not revive the retired shortcut or spend a rune.
+			return failure('no_interaction', 'Power trades have been removed.');
 		case 'resolveNavigationPower': {
 			const a = activePlayerForActor(state, actor);
 			if (state.status !== 'active' || !a)

@@ -1063,6 +1063,8 @@ export interface PrivatePlayerState {
 	difficulty2Kills?: number;
 	/** Difficulty 1 deck cards this player has defeated (the same ability on Difficulty 1 cards). */
 	difficulty1Kills?: number;
+	/** Difficulty 3 deck kills for the player readout. Its debuff depends on status, not kills. */
+	difficulty3Kills?: number;
 	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];

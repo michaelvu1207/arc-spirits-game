@@ -16,16 +16,15 @@ import type {
 	SeatColor
 } from './types';
 import { canApply } from './legality';
+import { computeLegalCommandTypes } from './viewV2';
 import { createRng } from './rng';
 import { dealTestMonster, drawMonsterViaCommands, testMonsterCard } from './testing/monsterCards';
 
 // Arcane Abyss monster CARDS through the real reducer. A player at the Abyss reveals the top card of
-// one difficulty deck (the card's stage) and keeps it in their own private hand (max 3; with a full
+// one difficulty deck (the card's stage) and keeps it in their own hand (max 1; with a full
 // hand it replaces a held card) or puts it back on top of its deck. The players at the Abyss draw
 // fewest points first (equal points: table order, one seat later each round). At the Abyss they
-// fight a card from their hand by `handIndex`: damage stays on the card (a Difficulty 3 card that
-// survives restores 5 Barrier), and a kill removes the card and grants every reward on it. Nothing
-// is shared between players.
+// fight a card from their hand by `handIndex`: damage stays on the card, and a kill removes it.
 
 const VP1 = '70792514-aa43-4526-a7a4-0f1e4ca55d71';
 const VP2 = '22e7f408-fa65-417e-a555-56ad87ecb428';
@@ -192,7 +191,7 @@ describe('monster card decks at startGame', () => {
 });
 
 describe('drawMonsterCards', () => {
-	test('requires the Arcane Abyss in the Location phase', () => {
+	test('requires a monster draw location in the Location phase', () => {
 		const nav = started();
 		expect(rejectCode(nav, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('wrong_phase');
 
@@ -201,6 +200,15 @@ describe('drawMonsterCards', () => {
 		expect(rejectCode(elsewhere, RED, { type: 'drawMonsterCards', difficulty: 1 })).toBe('not_in_abyss');
 		// Blue, who is at the Abyss, may draw.
 		expect(seat(run(elsewhere, BLUE, { type: 'drawMonsterCards', difficulty: 1 }), 'Blue').pendingMonsterDraw?.cards).toHaveLength(1);
+	});
+
+	test('the draw command remains visible when waiting for decks but the Lurker can be taken', () => {
+		const catalog = { ...CATALOG, monsters: [...MONSTERS, { ...card('lurker', 1), permanent: true }] };
+		const state = toLocation(started(7, catalog), 'Arcane Abyss', 'Arcane Abyss', catalog);
+		expect(canApply(state, BLUE, { type: 'drawMonsterCards', difficulty: 1 }, catalog)).toBe(false);
+		expect(computeLegalCommandTypes(state, 'Blue', catalog)).toContain('drawMonsterCards');
+		const after = run(state, BLUE, { type: 'drawMonsterCards', difficulty: 1, permanent: true }, catalog);
+		expect(computeLegalCommandTypes(after, 'Blue', catalog)).not.toContain('drawMonsterCards');
 	});
 
 	test('reveals the top card of the chosen deck and removes it from the deck', () => {

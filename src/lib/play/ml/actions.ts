@@ -25,7 +25,7 @@ import { getPowerAutoCommand } from '../navigationPowerProgress';
  * Everything else — every rules-driven action across all six phases — is enumerated.
  */
 
-import { applyGameCommand } from '../runtime';
+import { applyGameCommand, monsterCardFromCatalog } from '../runtime';
 import { resetCombatFlags, takeDamage, pvpVpForAttack } from '../combat';
 import { applyTrigger } from '../effects/apply';
 import { augmentClassChoices } from '../augments';
@@ -36,10 +36,14 @@ import { canApply } from '../legality';
 import {
 	buildLocationInteractions,
 	eligibleCostSlots,
+	isMonsterFightRow,
 	isWildcardCost,
 	matchRewardCost,
-	monsterFightTradeAt
+	monsterFightTradeAt,
+	plainsFightCredit,
+	type LocationInteraction
 } from '../locationInteractions';
+import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from '../rules';
 import { runesAreWild } from '../effects/matMatch';
 import { buildMonsterRewards, rewardClaimCount, type MonsterRewardOption } from '../monsterRewards';
 import {
@@ -102,6 +106,77 @@ function uniqueBy<T>(items: readonly T[], keyOf: (item: T) => string): T[] {
 		out.push(item);
 	}
 	return out;
+}
+
+/** Each distinct way to pay the wildcard costs of a location action (`undefined`: auto-pay). */
+export function wildcardPayments(interaction: LocationInteraction, me: PrivatePlayerState): (number[] | undefined)[] {
+	const wildcards = interaction.cost.filter(isWildcardCost);
+	if (wildcards.length === 0) return [undefined];
+	const eligible = [...new Set(wildcards.flatMap((req) => eligibleCostSlots(req, me.mats)))];
+	// Two slots holding the same rune are the same payment: keep one per identity set.
+	const picks = uniqueBy(combinations(eligible, wildcards.length), (combo) =>
+		combo.map((i) => me.mats[i]?.id ?? me.mats[i]?.name ?? String(i)).sort().join('|')
+	);
+	return picks.length > 0 ? picks : [undefined];
+}
+
+/**
+ * The Monster Fight trade of the Great Plains: one `startCombat` per live card in the hand and per
+ * distinct payment of its 2 basic runes (legality decides which are possible now).
+ */
+export function monsterFightCommands(
+	state: PublicGameState,
+	seat: SeatColor,
+	catalog: PlayCatalog,
+	trade = monsterFightTradeAt(catalog.locations, state.players[seat]?.navigationDestination)
+): GameCommand[] {
+	const me = state.players[seat];
+	if (!me || state.phase !== 'location' || !trade) return [];
+	const out: GameCommand[] = [];
+	// A payment of this round that still holds a fight covers it: no second payment.
+	const payments = plainsFightCredit(me, state.round).fights > 0 ? [undefined] : wildcardPayments(trade, me);
+	(me.monsterHand ?? []).forEach((card, handIndex) => {
+		if (card.hp <= 0) return;
+		for (const costChoices of payments)
+			out.push({ type: 'startCombat', handIndex, ...(costChoices ? { costChoices } : {}) });
+	});
+	return out;
+}
+
+/** Free draws at the Abyss; optional draws against a shared rune payment at the Plains. */
+export function monsterCardCommands(
+	state: PublicGameState,
+	seat: SeatColor,
+	catalog: PlayCatalog,
+	plainsTrade = monsterFightTradeAt(catalog.locations, state.players[seat]?.navigationDestination)
+): GameCommand[] {
+	const me = state.players[seat];
+	if (!me || state.phase !== 'location') return [];
+	if (me.navigationDestination !== 'Arcane Abyss' && !plainsTrade) return [];
+	const reveal = me.pendingMonsterDraw?.cards ?? [];
+	// One card is revealed: keep it, keep it and put a held card back on top
+	// of its deck, or put it back on top. A full hand can only swap or put back.
+	if (reveal.length > 0 && me.pendingMonsterDraw?.maxCards === 1) {
+		const hand = me.monsterHand ?? [];
+		return [
+			...(hand.length < MONSTER_HAND_LIMIT ? [{ type: 'keepMonsterCard', index: 0 } as GameCommand] : []),
+			...hand.map((_, replaceHandIndex): GameCommand => ({ type: 'keepMonsterCard', index: 0, replaceHandIndex })),
+			{ type: 'keepMonsterCard', index: 0, returnToDeck: true }
+		];
+	}
+	if (reveal.length > 0) return reveal.map((_, index) => ({ type: 'keepMonsterCard', index }));
+	// Only the first use charges the chosen runes. A draw never consumes a fight.
+	const payments = plainsTrade && plainsFightCredit(me, state.round).draws === 0
+		? wildcardPayments(plainsTrade, me)
+		: [undefined];
+	const draws = ([1, 2, 3] as const).flatMap((difficulty) =>
+		payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty, ...(costChoices ? { costChoices } : {}) }))
+	);
+	if ((state.permanentMonster || catalog.monsters?.some((m) => m.permanent)) && !permanentMonsterHolder(state)) {
+		for (const costChoices of payments)
+			draws.push({ type: 'drawMonsterCards', difficulty: 1, permanent: true, ...(costChoices ? { costChoices } : {}) });
+	}
+	return draws;
 }
 
 /**
@@ -289,6 +364,9 @@ export function commandHasHiddenOutcome(
 	after: PublicGameState
 ): boolean {
 	if (cmd.type === 'startCombat') return true;
+	// A deck reveal is private even when it takes the top card without advancing RNG.
+	// The permanent monster, unlike those cards, is public before commitment.
+	if (cmd.type === 'drawMonsterCards' && !cmd.permanent) return true;
 	if (resolvedNewPvpCombat(before, after)) return true;
 	if (revealsNewHandDraw(before, after)) return true;
 	if (marketChanged(before, after) && bagContentsChanged(before, after)) return true;
@@ -326,11 +404,19 @@ function buildCombatPolicyPreview(
 	const monster = player?.monsterHand?.[handIndex];
 	const fought = before.players[seat]?.monsterHand?.[handIndex] ?? null;
 	if (!player || !monster || !fought) return preview;
-	// The Monster Fight trade of the Great Plains: its 2 basic runes are paid before the fight (known).
+	// Only a newly purchased trade charges runes and opens another draw. A fight
+	// covered by an earlier draw spends that credit instead, even with runes left.
 	const trade = monsterFightTradeAt(catalog.locations, player.navigationDestination);
 	if (trade) {
-		const matched = matchRewardCost(trade.cost, player.mats, costChoices, { runesWild: runesAreWild(player) });
-		for (const i of matched.ok ? matched.consumedArrayIndexes : []) if (player.mats[i]) player.mats[i].hasRune = false;
+		const credit = plainsFightCredit(player, before.round);
+		if (credit.fights > 0) {
+			player.plainsFight = { round: before.round, draws: credit.draws, fights: credit.fights - 1 };
+		} else {
+			const matched = matchRewardCost(trade.cost, player.mats, costChoices, { runesWild: runesAreWild(player) });
+			for (const i of matched.ok ? matched.consumedArrayIndexes : []) if (player.mats[i]) player.mats[i].hasRune = false;
+			player.plainsFight = { round: before.round, draws: credit.draws + 1, fights: 0 };
+			player.actionsUsedThisRound.push(`row:${trade.rowIndex}`);
+		}
 	}
 
 	// Monster initiative is infinite, so this opening hit is known before commitment.
@@ -466,6 +552,22 @@ function buildPolicyPreview(
 	catalog: PlayCatalog
 ): PublicGameState {
 	if (cmd.type === 'startCombat') return buildCombatPolicyPreview(before, seat, catalog, cmd.handIndex, cmd.costChoices);
+	if (cmd.type === 'drawMonsterCards' && !cmd.permanent) {
+		const preview = buildRedactedOutcomePreview(before, after);
+		const draw = preview.players[seat]?.pendingMonsterDraw;
+		// Retain the paid runes, credit and number of revealed cards, never their
+		// names, stats or rewards. The remaining deck must not identify the draw
+		// by subtraction or expose its order. Only counts by difficulty are public.
+		if (draw) draw.cards = draw.cards.map((_, i) => monsterCardFromCatalog({
+			id: `__hidden_monster_${i}`, name: 'Hidden monster', stage: cmd.difficulty,
+			damage: 0, barrier: 0, rewardTrack: [], chooseAmount: 0, dicePool: [], order: 0
+		}));
+		preview.bags.monsters.contents = preview.bags.monsters.contents
+			.map((entry) => entry.difficulty)
+			.sort()
+			.map((difficulty, i) => ({ guid: `__hidden_deck_${i}`, name: 'Hidden monster', difficulty }));
+		return preview;
+	}
 	if (resolvedNewPvpCombat(before, after)) return buildPvpPolicyPreview(before, after);
 	return buildRedactedOutcomePreview(before, after);
 }
@@ -636,6 +738,7 @@ export function enumerateCandidates(
 					interaction
 				])
 			);
+			const plains = [...interactions.values()].find(isMonsterFightRow);
 			const emitLocationInteraction = (rowIndex: number, choices?: number[]): void => {
 				const interaction = interactions.get(rowIndex);
 				const wildcards = interaction?.cost.filter(isWildcardCost) ?? [];
@@ -663,6 +766,8 @@ export function enumerateCandidates(
 			// Resolve a reward row — default choices, plus expand the discrete "or"-gain options
 			// and wildcard payments so the bot can choose both what it gains and what it preserves.
 			for (let r = 0; r < rowCount; r++) {
+				// This row needs a specific card or deck, not a generic trade.
+				if (plains?.rowIndex === r) continue;
 				emitLocationInteraction(r);
 				for (let c = 1; c < MAX_ROW_CHOICES; c++) {
 					emitLocationInteraction(r, [c]);
@@ -672,11 +777,16 @@ export function enumerateCandidates(
 			for (const h of me?.handDraws ?? []) tryAdd({ type: 'spawnHandSpirit', guid: h.guid });
 			tryAdd({ type: 'redrawHandDraws' });
 			tryAdd({ type: 'discardHandDraws' });
-			// Monster combat (one candidate per card in the seat's own hand) + reward claim.
-			// Drawing/keeping cards is the monster-card autopilot's job, not a policy choice.
-			(me?.monsterHand ?? []).forEach((card, handIndex) => {
-				if (card.hp > 0) tryAdd({ type: 'startCombat', handIndex });
-			});
+			if (plains) {
+				// The Abyss autopilot never visits the Plains. Both halves of this trade
+				// are policy decisions, including a keep/swap/return after a deck reveal.
+				for (const cmd of monsterCardCommands(state, seat, catalog, plains)) tryAdd(cmd);
+				for (const cmd of monsterFightCommands(state, seat, catalog, plains)) tryAdd(cmd);
+			} else {
+				(me?.monsterHand ?? []).forEach((card, handIndex) => {
+					if (card.hp > 0) tryAdd({ type: 'startCombat', handIndex });
+				});
+			}
 			if (me?.pendingReward) emitMonsterRewardCommands(me.pendingReward, tryAdd);
 			// Spirit/rune management actions that exist in real play.
 			for (const spirit of me?.spirits ?? [])
@@ -942,8 +1052,21 @@ export function commandMatches(a: GameCommand, b: GameCommand): boolean {
 			);
 		case 'spawnHandSpirit':
 			return a.guid === (b as typeof a).guid;
-		case 'startCombat':
-			return a.handIndex === (b as typeof a).handIndex;
+		case 'drawMonsterCards': {
+			const other = b as typeof a;
+			return a.difficulty === other.difficulty && !!a.permanent === !!other.permanent &&
+				(!other.costChoices?.length || sameNumbers(a.costChoices, other.costChoices));
+		}
+		case 'keepMonsterCard': {
+			const other = b as typeof a;
+			return a.index === other.index && !!a.returnToDeck === !!other.returnToDeck &&
+				a.replaceHandIndex === other.replaceHandIndex;
+		}
+		case 'startCombat': {
+			const other = b as typeof a;
+			return a.handIndex === other.handIndex &&
+				(!other.costChoices?.length || sameNumbers(a.costChoices, other.costChoices));
+		}
 		case 'takeSpirit':
 			return a.marketIndex === (b as typeof a).marketIndex;
 		case 'replaceSpirit':

@@ -30,19 +30,14 @@ import { pendingDiceReplacement } from '../diceReplacement';
 import { canApply } from '../legality';
 import {
 	buildLocationInteractions,
-	eligibleCostSlots,
 	isMonsterFightRow,
-	isWildcardCost,
-	monsterFightTradeAt,
-	plainsFightCredit,
-	originRuneOptions,
-	type LocationInteraction
+	originRuneOptions
 } from '../locationInteractions';
-import { decisionCommands, enumerateCandidates } from '../ml/actions';
+import { decisionCommands, enumerateCandidates, monsterCardCommands, wildcardPayments } from '../ml/actions';
+export { monsterFightCommands } from '../ml/actions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { isNavigationPowerRune } from '../navigationPowers';
 import { getPowerAutoCommand } from '../navigationPowerProgress';
-import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from '../rules';
 import { applyGameCommand } from '../runtime';
 import { embersCard } from '../guardians';
 import { botActorFor } from '../server/botPolicy';
@@ -93,28 +88,6 @@ function product<T>(lists: T[][], limit: number): T[][] {
 		}
 		out = next;
 	}
-	return out;
-}
-
-function combinations<T>(items: readonly T[], count: number, limit = 512): T[][] {
-	if (count <= 0) return [[]];
-	if (count > items.length) return [];
-	const out: T[][] = [];
-	const chosen: T[] = [];
-	const visit = (start: number): void => {
-		if (out.length >= limit) return;
-		if (chosen.length === count) {
-			out.push([...chosen]);
-			return;
-		}
-		for (let i = start; i <= items.length - (count - chosen.length); i += 1) {
-			chosen.push(items[i]);
-			visit(i + 1);
-			chosen.pop();
-			if (out.length >= limit) return;
-		}
-	};
-	visit(0);
 	return out;
 }
 
@@ -244,86 +217,6 @@ export function locationRowCommands(
 		}
 	}
 	return out;
-}
-
-/** Each distinct way to pay the wildcard costs of a location action (`undefined`: auto-pay). */
-function wildcardPayments(interaction: LocationInteraction, me: PrivatePlayerState): (number[] | undefined)[] {
-	const wildcards = interaction.cost.filter(isWildcardCost);
-	if (wildcards.length === 0) return [undefined];
-	const eligible = [...new Set(wildcards.flatMap((req) => eligibleCostSlots(req, me.mats)))];
-	// Two slots holding the same rune are the same payment: keep one per identity set.
-	const seen = new Set<string>();
-	const picks: number[][] = [];
-	for (const combo of combinations(eligible, wildcards.length)) {
-		const key = combo
-			.map((i) => me.mats[i]?.id ?? me.mats[i]?.name ?? String(i))
-			.sort()
-			.join('|');
-		if (seen.has(key)) continue;
-		seen.add(key);
-		picks.push(combo);
-	}
-	return picks.length > 0 ? picks : [undefined];
-}
-
-/**
- * The Monster Fight trade of the Great Plains: one `startCombat` per live card in the hand and per
- * distinct payment of its 2 basic runes (legality decides which are possible now).
- */
-export function monsterFightCommands(
-	state: PublicGameState,
-	seat: SeatColor,
-	catalog: PlayCatalog
-): GameCommand[] {
-	const me = state.players[seat];
-	if (!me || state.phase !== 'location') return [];
-	const trade = monsterFightTradeAt(catalog.locations, me.navigationDestination);
-	if (!trade) return [];
-	const out: GameCommand[] = [];
-	// A payment of this round that still holds a fight covers it: no second payment.
-	const payments = plainsFightCredit(me, state.round).fights > 0 ? [undefined] : wildcardPayments(trade, me);
-	(me.monsterHand ?? []).forEach((card, handIndex) => {
-		if (card.hp <= 0) return;
-		for (const costChoices of payments)
-			out.push({ type: 'startCombat', handIndex, ...(costChoices ? { costChoices } : {}) });
-	});
-	return out;
-}
-
-function monsterCardCommands(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog): GameCommand[] {
-	const me = state.players[seat];
-	if (!me || state.phase !== 'location') return [];
-	// The Great Plains Monster Fight trade: 2 basic runes give a draw from any deck and a fight.
-	const plainsTrade = me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog.locations, me.navigationDestination);
-	if (me.navigationDestination !== 'Arcane Abyss' && !plainsTrade) return [];
-	const reveal = me.pendingMonsterDraw?.cards ?? [];
-	// One card is revealed: keep it, keep it and put a held card back on top
-	// of its deck, or put it back on top. A full hand can only swap or put back.
-	if (reveal.length > 0 && me.pendingMonsterDraw?.maxCards === 1) {
-		const hand = me.monsterHand ?? [];
-		return [
-			...(hand.length < MONSTER_HAND_LIMIT ? [{ type: 'keepMonsterCard', index: 0 } as GameCommand] : []),
-			...hand.map((_, replaceHandIndex): GameCommand => ({ type: 'keepMonsterCard', index: 0, replaceHandIndex })),
-			{ type: 'keepMonsterCard', index: 0, returnToDeck: true }
-		];
-	}
-	if (reveal.length > 0) return reveal.map((_, index) => ({ type: 'keepMonsterCard', index }));
-	if (plainsTrade) {
-		const payments = plainsFightCredit(me, state.round).draws > 0 ? [undefined] : wildcardPayments(plainsTrade, me);
-		const fromDecks = ([1, 2, 3] as const).flatMap((difficulty) =>
-			payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty, ...(costChoices ? { costChoices } : {}) }))
-		);
-		// The permanent monster may be taken here too, when nobody holds it.
-		const permanent =
-			state.permanentMonster && !permanentMonsterHolder(state)
-				? payments.map((costChoices): GameCommand => ({ type: 'drawMonsterCards', difficulty: 1, permanent: true, ...(costChoices ? { costChoices } : {}) }))
-				: [];
-		return [...fromDecks, ...permanent];
-	}
-	const draws: GameCommand[] = ([1, 2, 3] as const).map((difficulty) => ({ type: 'drawMonsterCards', difficulty }));
-	// The permanent monster (when the game has one and nobody holds it): take it instead of drawing from a deck.
-	if (state.permanentMonster && !permanentMonsterHolder(state)) draws.push({ type: 'drawMonsterCards', difficulty: 1, permanent: true });
-	return draws;
 }
 
 function monsterRewardCommands(me: PrivatePlayerState): GameCommand[] {
@@ -461,20 +354,21 @@ export function agentCandidates(
 	// Decision cards first: they are the "answer this card" prompts. Augment placements (which
 	// can be many) come after the other actions.
 	for (const decision of me.pendingDecisions ?? []) out.push(...decisionCommands(me, decision));
-	if (state.phase === 'location') {
-		out.push(...monsterCardCommands(state, seat, catalog));
-		out.push(...monsterRewardCommands(me));
-		out.push(...locationRowCommands(state, seat, catalog));
-		out.push(...monsterFightCommands(state, seat, catalog));
-	}
-	// At the Great Plains the fights come with their payment (monsterFightCommands), not auto-paid.
-	const paidFights = monsterFightTradeAt(catalog.locations, me.navigationDestination) !== null;
-	out.push(...awakenRewardCommands(me, state));
+	// The ML enumerator includes paid Great Plains draws and fights, with the same
+	// rune choices and remaining credit as the human player. Keep draws first.
+	const ordinary: GameCommand[] = [];
 	enumerateCandidates(state, seat, catalog, (cmd) => {
 		if (REGENERATED.has(cmd.type)) return;
-		if (paidFights && (cmd.type === 'startCombat' || cmd.type === 'drawMonsterCards' || cmd.type === 'keepMonsterCard')) return;
-		out.push(cmd);
+		if (cmd.type === 'drawMonsterCards' || cmd.type === 'keepMonsterCard') out.push(cmd);
+		else ordinary.push(cmd);
 	});
+	if (state.phase === 'location') {
+		// At the Abyss the ML driver uses an autopilot; Opus chooses its own deck and card.
+		if (me.navigationDestination === 'Arcane Abyss') out.push(...monsterCardCommands(state, seat, catalog));
+		out.push(...monsterRewardCommands(me));
+		out.push(...locationRowCommands(state, seat, catalog));
+	}
+	out.push(...awakenRewardCommands(me, state), ...ordinary);
 	out.push(...replaceSummonCommands(me));
 	if (state.phase === 'navigation') {
 		for (const powerId of me.powerInventory ?? []) {
@@ -534,9 +428,12 @@ export function fairCut(commands: GameCommand[], limit: number): GameCommand[] {
 	const byType = new Map<string, number[]>();
 	commands.forEach((cmd, i) => {
 		if (keep.has(i)) return;
-		// Each decision-card option is its own group, so "Discard nothing" survives a long picker.
-		const key =
-			cmd.type === 'resolveDecision' ? `${cmd.type}:${cmd.decisionId}:${cmd.optionId}` : cmd.type;
+		// A large set of payment pairs must not crowd out a whole deck or the Lurker.
+		const key = cmd.type === 'resolveDecision'
+			? `${cmd.type}:${cmd.decisionId}:${cmd.optionId}`
+			: cmd.type === 'drawMonsterCards'
+				? `draw:${cmd.permanent ? 'permanent' : cmd.difficulty}`
+				: cmd.type;
 		const list = byType.get(key) ?? [];
 		list.push(i);
 		byType.set(key, list);

@@ -303,7 +303,7 @@ const BARRIER = '6746f875-a1bc-453c-94b5-718d6ebeb025';
 const SORCERER = 'c9b3225f-c8a9-4aa8-8e43-56c39cf68974';
 const STRATEGIST = '88facdb6-3374-4891-af8a-fca2e81b79ef';
 
-// The Forest Region (the Mountain Region until it left the map on 2026-12-05): one action, Rest.
+// The Great Plains (Forest Region) overrides these historic rows with Rest and the monster trade.
 const LOC = 'Forest Region';
 const LOC_CATALOG: PlayCatalog = {
 	...CATALOG,
@@ -352,9 +352,7 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 }
 
 describe('computeAffordances — location interactions (§5.2)', () => {
-	test('the Forest Region has no Power trade: Rest, which costs nothing, and the Monster Fight trade', () => {
-		// Powers are out of the game since 2026-12-05: the replace-a-Power trade is gone, so held
-		// runes and a held Power open no paid row here.
+	test('the Great Plains offers no Power trade and no monster action when all cards are gone', () => {
 		const state = locationState([
 			mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
@@ -364,9 +362,10 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 		expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
 		expect(rows[0].costSlots).toEqual([]);
 		expect(rows[0].affordable).toBe(true);
-		// The Monster Fight: 2 basic runes (the two Mountain Region Runes, not the augment); no card held, so not now.
+		// A valid payment alone cannot open either action with no deck, Lurker or held card.
 		expect(rows[1].costSlots.map((c) => c.eligibleMatSlotIndexes)).toEqual([[0, 1], [0, 1]]);
-		expect(rows[1].affordable).toBe(false);
+		expect(rows[1]).toMatchObject({ affordable: false, plains: { draw: false, fight: false } });
+		expect(rows[0].plains).toBeUndefined();
 	});
 
 	test('a region augment trade accepts Origin Runes only; its gain remains a choice group', () => {
@@ -375,8 +374,9 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 			mat(2, { id: 'aug-2', name: 'Augment 2', type: 'augment', classId: 'some-class' }),
 			mat(3, { id: CYBER_RUNE, originId: CYBER_ORIGIN, type: 'rune' })
 		]);
+		state.players.Red!.navigationDestination = 'Fire Region';
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
-			(r) => r.rowIndex === 0
+			(r) => r.rowIndex === 1
 		)!;
 		expect(row1.costSlots).toHaveLength(1);
 		expect(row1.costSlots[0].wildcard).toBe(true);
@@ -384,22 +384,27 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 		expect(row1.costSlots[0].eligibleMatSlotIndexes).toEqual([2]);
 		// The "or" augment gain surfaces as a choice group with no pre-selected default (S6).
 		expect(row1.choiceGroups).toHaveLength(1);
-		expect(row1.choiceGroups[0].options.map((o) => o.name)).toEqual(['Elementalist', 'Mystic']);
+		expect(row1.choiceGroups[0].options.map((o) => o.name)).toEqual(['Cursed Spirit', 'Elementalist', 'Mystic']);
 	});
 
-	test('both Mountain trades are repeatable and require one Rune', () => {
-  const broke=computeAffordances(locationState([]),'Red',LOC_CATALOG).locationInteractions!;
-  expect(broke).toHaveLength(2);expect(broke.every(r=>!r.affordable)).toBe(true);
-  const funded=locationState([mat(1,{id:CYBER_RUNE,originId:CYBER_ORIGIN})],{actionsUsedThisRound:['row:0','row:1']});
-  const rows=computeAffordances(funded,'Red',LOC_CATALOG).locationInteractions!;
-  expect(rows.every(r=>r.affordable && r.repeatable && r.usesRemaining >= 1)).toBe(true);
- });
- test('removed Barrier rewards do not leave a third affordance', () => {
-  const rows=computeAffordances(locationState([]),'Red',LOC_CATALOG).locationInteractions!;
-  // Rest and the Monster Fight trade at the Forest (2026-12-05); the catalog's extra rows do not leak in.
-  expect(rows.map(r=>r.rowIndex)).toEqual([0, 1]);
-  expect(rows.every(r=>!r.noEffectNow)).toBe(true);
- });
+	test.each(['Fire Region', 'Water Region'])('%s augment trade is repeatable and requires one rune', (navigationDestination) => {
+		const state = locationState([], { navigationDestination, actionsUsedThisRound: ['row:0', 'row:1'] });
+		const rows = () => computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!;
+		expect(rows()).toHaveLength(2);
+		expect(rows()[0].usesRemaining).toBe(0);
+		expect(rows()[1]).toMatchObject({ affordable: false, repeatable: true });
+		state.players.Red!.mats.push(mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN }));
+		const trade = rows()[1];
+		expect(trade.affordable).toBe(true);
+		expect(trade.costSlots).toHaveLength(1);
+		expect(trade.usesRemaining).toBeGreaterThanOrEqual(1);
+	});
+
+	test('removed Barrier rewards do not leave a third affordance', () => {
+		const rows = computeAffordances(locationState([]), 'Red', LOC_CATALOG).locationInteractions!;
+		expect(rows.map((r) => r.rowIndex)).toEqual([0, 1]);
+		expect(rows.every((r) => !r.noEffectNow)).toBe(true);
+	});
 
 	test('a Smith still pays the normal augment-trade cost', () => {
 		const state = locationState([], {
@@ -407,7 +412,7 @@ describe('computeAffordances — location interactions (§5.2)', () => {
 				{ slotIndex: 1, id: 'mi', name: 'Blacksmith', cost: 2, classes: { 'Blacksmith': 1 }, origins: {}, isFaceDown: false }
 			]
 		});
-		// The Forest has no trade row (2026-12-05); the Fire Region's row 1 is an augment trade.
+		// The Fire Region's row 1 is an augment trade.
 		state.players.Red!.navigationDestination = 'Fire Region';
 		const row1 = computeAffordances(state, 'Red', LOC_CATALOG).locationInteractions!.find(
 			(r) => r.rowIndex === 1

@@ -1,14 +1,13 @@
 /**
  * The Great Plains Monster Fight (Michael, 2026-12-05: "can you add a monster fight location to the rest region if
  * you use trade one rune", then "monster fight should be two runes actually"). The Great Plains (internal id
- * 'Forest Region') has a second action: a trade, 2 basic runes → fight one monster card from your hand right there.
- * It is the normal fight and uses the battle action of the round, exactly like a fight at the Arcane Abyss.
- * Monster draws, the permanent monster, the Arcane Abyss Summon and Hero Ironmane's draw-for-a-battle-action stay
- * at the Arcane Abyss. Played through live game commands on the frozen catalog.
+ * 'Forest Region') has one trade: 2 basic runes cover a draw (including the Lurker) AND a fight in either
+ * order. Only the fight uses a battle action. Arcane Abyss Summon and Hero Ironmane's draw-for-a-battle-action
+ * stay at the Arcane Abyss. Played through live game commands on the frozen catalog.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { applyGameCommand, createLobbyState, ensureStateShape } from './runtime';
+import { applyGameCommand, buildSessionProjection, createLobbyState, ensureStateShape } from './runtime';
 import { DRAW_AS_BATTLE, isMonsterFightRow, monsterFightsLeft, monsterFightTradeAt } from './locationInteractions';
 import { MONSTER_FIGHT_ICON, powerIconUrl, REGION_ACTIONS_VERSION, regionCatalog } from './regionRules';
 import { spirit } from './effects/classes/testHelpers';
@@ -18,7 +17,7 @@ import { agentLegalCommands } from './agents/actionSurface';
 import { labelFor } from './agents/labels';
 import { buildRulesBrief } from './agents/rulesBrief';
 import { decisionFacts, destinationPreviewLines } from './agents/preview';
-import { computeLocationInteractions } from './viewV2';
+import { computeAffordances, computeLocationInteractions } from './viewV2';
 import type { GameActor, GameCommand, MonsterState, PlayCatalog, PublicGameState } from './types';
 
 const catalog = regionCatalog(
@@ -215,6 +214,29 @@ describe('the Great Plains has a Monster Fight trade', () => {
 		expect(second.pendingReward?.rewardTrack ?? []).not.toEqual(['12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e']); // the second kill still gives the card's own rewards
 	});
 
+	test.each(['Forest Region', 'Arcane Abyss'])('counts a Difficulty III kill once at %s and keeps it across reload', (place) => {
+		const state = at(place, { hand: [card({ hp: 1, maxHp: 30, difficulty: 3, statusDamageReduction: true })] });
+		state.players.Red!.difficulty1Kills = 3;
+		state.players.Red!.difficulty2Kills = 1;
+		const after = run(state, FIGHT);
+		const resumed = ensureStateShape(JSON.parse(JSON.stringify(after)));
+		const shown = buildSessionProjection(resumed, actor).players.Red!;
+		expect(shown).toMatchObject({ difficulty1Kills: 3, difficulty2Kills: 1, difficulty3Kills: 1 });
+		expect(fails(resumed, FIGHT)).not.toBeNull();
+		expect(resumed.players.Red!.difficulty3Kills).toBe(1);
+	});
+
+	test('surviving monsters and the persistent Lurker never add deck kills', () => {
+		for (const monster of [
+			card({ difficulty: 3, hp: 30, maxHp: 30 }),
+			card({ difficulty: 1, permanent: true, hp: 1, maxHp: 1 })
+		]) {
+			const state = at('Arcane Abyss', { hand: [monster] });
+			const p = run(state, FIGHT).players.Red!;
+			expect([p.difficulty1Kills ?? 0, p.difficulty2Kills ?? 0, p.difficulty3Kills ?? 0]).toEqual([0, 0, 0]);
+		}
+	});
+
 	test('Rest and the Monster Fight are separate actions of the same visit, in either order', () => {
 		let state = at('Forest Region', { hand: [card({ hp: 40, maxHp: 40 })] });
 		state = run(state, FIGHT);
@@ -245,6 +267,97 @@ describe('the Great Plains trade also gives a monster draw (Michael, 2026-12-15:
 	const decks = [...new Set(at('Forest Region').bags.monsters.contents.map((e) => e.difficulty))].sort() as (1 | 2 | 3)[];
 	const DRAW: GameCommand = { type: 'drawMonsterCards', difficulty: decks[0] };
 	const runesLeft = (state: PublicGameState) => state.players.Red!.mats.filter((m) => m.hasRune).length;
+
+	function expectActions(state: PublicGameState, draw: boolean, fight: boolean, rules = catalog) {
+		const view = computeAffordances(state, 'Red', rules);
+		expect(view.locationInteractions?.[1]).toMatchObject({ affordable: draw || fight, plains: { draw, fight } });
+		expect(view.legalCommandTypes.includes('drawMonsterCards')).toBe(draw);
+		expect(view.legalCommandTypes.includes('startCombat')).toBe(fight);
+	}
+
+	test('an empty hand can draw first; keeping after reconnect unlocks the paid fight without another rune', () => {
+		const state = at('Forest Region', { hand: [] });
+		expectActions(state, true, false);
+		const revealed = run(state, { ...DRAW, costChoices: [1, 0] });
+		expect(held(revealed)).toBe(0);
+		expectActions(revealed, false, false);
+		const resumed = ensureStateShape(JSON.parse(JSON.stringify(revealed)));
+		const view = computeAffordances(resumed, 'Red', catalog);
+		expect(view.legalCommandTypes).toContain('keepMonsterCard');
+		expect(view.canPass).toBe(false);
+		expect(view.passBlockedReason).toContain('Keep the revealed monster card or put it back');
+		const kept = run(resumed, { type: 'keepMonsterCard', index: 0 });
+		expectActions(kept, false, true);
+		const fought = run(kept, FIGHT);
+		expect(held(fought)).toBe(0);
+		expectActions(fought, false, false);
+		expect(fought.players.Red!.actionsUsedThisRound).toEqual(['row:1', 'combat']);
+	});
+
+	test('fight first: the paid draw survives a full hand and a spent battle action', () => {
+		const state = at('Forest Region', { hand: [card({ hp: 40, maxHp: 40 })] });
+		expectActions(state, true, true);
+		const fought = run(state, FIGHT);
+		expect(held(fought)).toBe(0);
+		expectActions(fought, true, false);
+		const drawn = run(fought, DRAW);
+		expect(computeAffordances(drawn, 'Red', catalog).legalCommandTypes).toContain('keepMonsterCard');
+		expect(fails(drawn, { type: 'keepMonsterCard', index: 0 })).toBe('monster_hand_full');
+		for (const choice of [{ returnToDeck: true }, { replaceHandIndex: 0 }]) {
+			const done = run(drawn, { type: 'keepMonsterCard', index: 0, ...choice });
+			expectActions(done, false, false);
+			expect(done.players.Red!.actionsUsedThisRound).toEqual(['row:1', 'combat']);
+		}
+	});
+
+	test('an empty deck I does not hide II or III, even after the battle action is spent', () => {
+		for (const difficulty of [2, 3] as const) {
+			const state = at('Forest Region');
+			const last = { ...catalog.monsters![0], id: 'last', stage: difficulty };
+			const rules = { ...catalog, monsters: [last] };
+			state.players.Red!.actionsUsedThisRound = ['combat'];
+			state.bags.monsters = { count: 1, contents: [{ id: last.id, name: last.name, guid: 'last', difficulty }] };
+			expectActions(state, true, false, rules);
+			const empty = applyGameCommand(state, actor, { type: 'drawMonsterCards', difficulty: 1 }, rules, { mutate: true });
+			expect(empty).toMatchObject({ ok: false, error: { code: 'monster_deck_empty' } });
+			expect(held(state)).toBe(2);
+			const drawn = applyGameCommand(state, actor, { type: 'drawMonsterCards', difficulty }, rules);
+			if (!drawn.ok) throw new Error(drawn.error.message);
+			expect(drawn.state.players.Red!.pendingMonsterDraw?.cards[0].difficulty).toBe(difficulty);
+		}
+	});
+
+	test('only a takeable permanent monster enables Draw when all decks are empty', () => {
+		const rules = { ...catalog, monsters: [{ ...catalog.monsters![0], id: 'lurker', permanent: true }] };
+		const state = at('Forest Region', { hand: [] });
+		state.bags.monsters = { count: 0, contents: [] };
+		expectActions(state, false, false);
+		expectActions(state, true, false, rules);
+		const result = applyGameCommand(state, actor, { ...DRAW, permanent: true }, rules);
+		if (!result.ok) throw new Error(result.error.message);
+		expect(held(result.state)).toBe(0);
+		expectActions(result.state, false, true, rules);
+		state.players.Red!.monsterHand = [card()];
+		expectActions(state, false, true, rules);
+		state.players.Red!.monsterHand = [];
+		state.players.Blue = { ...structuredClone(state.players.Red!), playerColor: 'Blue', monsterHand: [card({ permanent: true })] };
+		state.activeSeats.push('Blue');
+		expectActions(state, false, false, rules);
+	});
+
+	test('each credit is independent of new purchases; stale credits and locked seats enable nothing', () => {
+		const state = at('Forest Region', { runes: [] });
+		state.players.Red!.plainsFight = { round: state.round - 1, draws: 1, fights: 1 };
+		expectActions(state, false, false);
+		state.players.Red!.plainsFight = { round: state.round, draws: 0, fights: 1 };
+		expectActions(state, false, true);
+		state.players.Red!.phaseReady = true;
+		expectActions(state, false, false);
+		const blocked = at('Forest Region');
+		blocked.players.Red!.selectedGuardian = 'Petra';
+		blocked.players.Red!.petraRearrangedRound = blocked.round;
+		expectActions(blocked, false, false);
+	});
 
 	test('a draw pays the 2 runes, reveals a card of the chosen deck, and the same payment covers the fight', () => {
 		// An empty hand: the player comes with no monster card and draws one here.

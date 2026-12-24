@@ -34,7 +34,7 @@
 	import type { DiceTier } from '$lib/play/types';
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS, MAX_ATTACK_DICE } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, PVP_VP_ENGAGE_FALLEN, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
-	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
+	import { iconPoolUrl, PLAINS_DRAW_MARK, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
 	import { MONSTER_FIGHT_ICON, REST_ICON } from '$lib/play/regionRules';
 
@@ -182,7 +182,7 @@
 				'The decks are shared: players at the Arcane Abyss draw one after the other, the one with the fewest points at the start of the round first.',
 				`Tap a card in your hand to fight it. You roll ${dieText}. The monster rolls its own initiative die (1 initiative on 9 of 12 sides, otherwise 0): with more initiative you attack first, with the same you attack at the same time, with less the monster attacks first. Damage stays on the card.`,
 				'You have 1 battle action each round. A fight uses one, and so does the Arcane Abyss Summon action, so a round is one or the other.',
-				'You may also fight a card you hold at the Great Plains: pay 2 basic runes for it. It uses your battle action the same way.',
+				'At Great Plains, 2 basic runes cover one draw and one fight this round, in either order. Only the fight uses a battle action.',
 				'A kill gives you every reward on the card, and the card leaves the game. The Lurker gives one of its rewards, your choice. It is one card: while a player holds it nobody else can take it, and it comes back when that player defeats it.',
 				...(d3Restore > 0
 					? [`A Difficulty III monster restores ${d3Restore} Barrier after a fight it survives.`]
@@ -454,9 +454,14 @@
 				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice and Cultivator gains Max Barrier at 2/3/4/5 traits).`
 			},
 			{
+				id: PLAINS_DRAW_MARK,
+				label: 'Draw Monster',
+				desc: 'Draw from any deck or take the Abyss Lurker. At Great Plains, pay 2 basic runes once for one draw and one fight this round.'
+			},
+			{
 				id: MONSTER_FIGHT_ICON,
-				label: 'Monster Draw and Monster Fight',
-				desc: 'Great Plains trade: pay 2 basic runes to draw one monster card (from any Difficulty deck, or the Abyss Lurker) and to fight one monster card from your hand right there. Each part is optional. The same fight as at the Arcane Abyss; it uses your battle action.'
+				label: 'Fight Monster',
+				desc: 'Fight a monster from your hand using a battle action. You may fight before drawing. The same 2 runes cover both actions at Great Plains.'
 			}
 		]
 			.map((e) => ({ ...e, url: iconPoolUrl(assets.iconPool, e.id) }))

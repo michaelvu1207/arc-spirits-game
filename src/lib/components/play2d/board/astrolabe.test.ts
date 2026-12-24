@@ -33,7 +33,7 @@ describe('four-way astrolabe', () => {
 	for (const { side, angle } of REALMS) {
 		it('keeps the ' + side + ' actions and trades in their own tracks, in reading order', () => {
 			const full: Mark[] = ['icon', 'trade', 'icon', 'or', 'icon', 'or', 'icon'];
-			for (const marks of [['icon'], ['icon', 'icon', 'trade', 'icon'], full] as Mark[][]) {
+			for (const marks of [['icon'], ['icon', 'icon', 'trade', 'icon', 'icon'], full] as Mark[][]) {
 				const at = placeMarks(angle, marks, 1, 2);
 				for (const [i, p] of at.entries()) {
 					const x = p.x - 500,

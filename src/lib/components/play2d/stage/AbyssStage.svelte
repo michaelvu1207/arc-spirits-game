@@ -74,6 +74,7 @@
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import StageFrame from './frame/StageFrame.svelte';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
+	import type { monsterDeckProgress } from './abyssSurface';
 	import {
 		MONSTER_DIFFICULTY_COLOR,
 		MONSTER_NUMERAL,
@@ -87,6 +88,7 @@
 		pending: MonsterDrawState | null | undefined;
 		/** Difficulty decks with cards-left counts (room projection). */
 		decks: MonsterDeckSummary[];
+		deckProgress: ReturnType<typeof monsterDeckProgress>;
 		/** The permanent monster (one card; it goes straight to the hand), if any. */
 		permanent?: MonsterState | null;
 		/** Who holds the permanent monster now (a name to show), or null while it is in the pool. */
@@ -110,12 +112,15 @@
 		onAction?: (key: string) => void;
 		/** The current view, so the host can title the stage and park its pass control. */
 		onViewChange?: (view: AbyssView) => void;
+		/** Great Plains opens directly on the decks. Back returns to its action menu. */
+		plains?: { paid: boolean; back: () => void };
 	}
 
 	let {
 		hand,
 		pending,
 		decks,
+		deckProgress,
 		permanent = null,
 		permanentHeldBy = null,
 		drawUsed,
@@ -129,7 +134,8 @@
 		onKeep,
 		onFight,
 		onAction,
-		onViewChange
+		onViewChange,
+		plains
 	}: Props = $props();
 
 	const HAND_LIMIT = MONSTER_HAND_LIMIT;
@@ -169,7 +175,7 @@
 	const view = $derived<AbyssView>(
 		hasReveal || (chosen !== null && keeping === null)
 			? 'reveal'
-			: picking && keeping === null
+			: (plains || picking) && keeping === null
 				? 'decks'
 				: 'home'
 	);
@@ -240,7 +246,9 @@
 	}
 	function deckAria(deck: MonsterDeckSummary): string {
 		const rewards = rewardsLine(deck);
-		return `Difficulty ${MONSTER_NUMERAL[deck.difficulty]} deck, ${MONSTER_DECK_NAMES[deck.difficulty]}: ${vpText(deck.vpValues, ' or ')} Victory Points, Barrier ${rangeText(deck.barrierMin, deck.barrierMax)}${rewards ? `, ${rewards}` : ''}. ${deckAbility(deck.difficulty)}. ${cardsLeft(deck.difficulty)} cards left`;
+		const { kills, debuff } = deckProgress[deck.difficulty];
+		const effect = debuff ? `Debuff active: ${debuff}` : 'No debuff.';
+		return `Difficulty ${MONSTER_NUMERAL[deck.difficulty]} deck, ${MONSTER_DECK_NAMES[deck.difficulty]}. You have ${kills} ${kills === 1 ? 'kill' : 'kills'}. ${effect} ${cardsLeft(deck.difficulty)} cards left. ${vpText(deck.vpValues, ' or ')} Victory Points, Barrier ${rangeText(deck.barrierMin, deck.barrierMax)}${rewards ? `, ${rewards}` : ''}. ${deckAbility(deck.difficulty)}.`;
 	}
 
 	/** Speak the printed ability in the deck button’s accessible name (shown on the deck back:
@@ -328,7 +336,8 @@
 		picking = true;
 	}
 	function back() {
-		if (chosen !== null || hasReveal) return;
+		if (busy || chosen !== null || hasReveal) return;
+		if (plains) return plains.back();
 		picking = false;
 	}
 	async function draw(difficulty: MonsterDifficulty) {
@@ -488,6 +497,17 @@
 	}
 </script>
 
+{#snippet deckStats(d: MonsterDifficulty)}
+	{@const left = cardsLeft(d)}
+	{@const progress = deckProgress[d]}
+	<span class="deck-state progress" data-testid="deck-progress-{d}" in:label|global={{ intro: true }} out:label|global>
+		<span><b>{progress.kills} {progress.kills === 1 ? 'kill' : 'kills'}</b> · {left === 0 ? 'Empty' : `${left} left`}</span>
+		<span class="effect" class:active={!!progress.debuff}>
+			{progress.debuff ?? 'No debuff'}
+		</span>
+	</span>
+{/snippet}
+
 <StageFrame
 	accent={revealDeck ? MONSTER_DIFFICULTY_COLOR[revealDeck] : 'var(--brand-magenta, #ff2bc7)'}
 	testid="abyss-stage"
@@ -617,9 +637,7 @@
 									<MonsterCard difficulty={d} faceUp={false} />
 								</span>
 							</span>
-							<span class="deck-state" in:label|global={{ intro: true }} out:label|global>
-								{left === 0 ? 'Empty' : `${left} left`}
-							</span>
+							{@render deckStats(d)}
 						</button>
 					{/each}
 					{#if permanent}
@@ -666,9 +684,7 @@
 						>
 							<MonsterCard difficulty={d} faceUp={false} />
 						</span>
-						<span class="deck-state" in:label|global={{ intro: true }} out:label|global>
-							{cardsLeft(d)} left
-						</span>
+						{@render deckStats(d)}
 					</div>
 					<span
 						class="trail"
@@ -744,7 +760,10 @@
 	{#snippet bar()}
 		<div class="ghosts">
 			{#if view === 'decks'}
-				<button type="button" class="game-btn ghost ghost" data-testid="abyss-back" onclick={back}>Back</button>
+				{#if plains}
+					<span class="price-note">{plains.paid ? 'Draw paid' : 'Choose a deck, then pay 2 runes'}</span>
+				{/if}
+				<button type="button" class="game-btn ghost ghost" data-testid="abyss-back" disabled={busy} onclick={back}>Back</button>
 			{:else if view === 'reveal' && oneCard}
 				<button
 					type="button"
@@ -995,18 +1014,21 @@
 	.row.decks {
 		--columns: 3;
 		--deck-gap: clamp(0.4rem, 3cqw, 2rem);
-		--w: min(
-			calc((98cqw - (var(--columns) - 1) * var(--deck-gap)) / var(--columns)),
-			calc((100cqh - var(--deck-reserve, 2.75rem)) * 0.6),
-			15rem
-		);
+		--column: calc((98cqw - (var(--columns) - 1) * var(--deck-gap)) / var(--columns));
+		--w: min(var(--column), max(32px, (100cqh - var(--deck-reserve, 78px)) * 0.57), 15rem);
 		gap: var(--deck-gap);
+	}
+	.row.decks .deck {
+		width: min(var(--column), max(var(--w), 10rem));
+	}
+	.row.decks .floater {
+		width: var(--w);
 	}
 	.row.decks.four {
 		--columns: 4;
 	}
 	.abyss:has(.sub) .row.decks {
-		--deck-reserve: 4.5rem;
+		--deck-reserve: 106px;
 	}
 	.deck-card {
 		display: block;
@@ -1019,6 +1041,33 @@
 		text-shadow: 0 1px 5px #000;
 		text-wrap: balance;
 		overflow-wrap: anywhere;
+	}
+	.progress {
+		display: grid;
+		gap: 0.14em;
+		width: 100%;
+		font-size: clamp(0.66rem, 2cqh, 0.92rem);
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+	}
+	.progress b {
+		color: #fff;
+	}
+	@container (height < 260px) {
+		.progress {
+			font-size: clamp(10px, 2.4cqw, 12px);
+			line-height: 1.15;
+		}
+	}
+	.deck-slot .progress {
+		width: max(100%, min(28cqw, 9rem));
+	}
+	.effect {
+		color: #c3bed3;
+	}
+	.effect.active {
+		font-weight: 700;
+		color: #ffba88;
 	}
 	.deck:disabled .floater {
 		filter: grayscale(0.8) brightness(0.55);
@@ -1130,10 +1179,15 @@
 	/* ── Ghost buttons (spirit-draw style) ── */
 	.ghosts {
 		display: flex;
+		align-items: center;
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 0.6rem;
 		min-height: 0;
+	}
+	.price-note {
+		color: #ffe4ae;
+		font-size: clamp(12px, 1.8vh, 16px);
 	}
 	.ghost img {
 		width: 1.3em;

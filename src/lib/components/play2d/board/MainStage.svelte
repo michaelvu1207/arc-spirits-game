@@ -12,8 +12,9 @@
 	import { showsAugmentPlacement } from '../stage/stagePriority';
 	import { NOX, PETRA } from '$lib/play/guardians';
 	import { getLocationConfig, LOCATION_ACCENT } from '$lib/play/locations';
-	import { battleActionsThisRound, buildLocationInteractions, isMonsterFightRow, monsterFightsLeft, plainsFightCredit, type LocationInteraction } from '$lib/play/locationInteractions';
-	import MonsterCard from '../pieces/MonsterCard.svelte';
+	import { buildLocationInteractions, isMonsterFightRow, plainsFightCredit, type LocationInteraction } from '$lib/play/locationInteractions';
+	import PlainsTrade from '../stage/PlainsTrade.svelte';
+	import PlainsPayment, { type PlainsTarget } from '../stage/PlainsPayment.svelte';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
 	import '../stage/scene.css';
@@ -33,7 +34,7 @@
 	import DecisionCards from '../stage/DecisionCards.svelte';
 	import InfiltratorSwap from '../stage/InfiltratorSwap.svelte';
 	import AbyssStage, { type AbyssAction, type AbyssView, type KeepOptions } from '../stage/AbyssStage.svelte';
-	import { abyssActionButtons, abyssRowNeedsMenu } from '../stage/abyssSurface';
+	import { abyssActionButtons, abyssRowNeedsMenu, monsterDeckProgress } from '../stage/abyssSurface';
 	import EncounterStage from '../stage/EncounterStage.svelte';
 	import { encounterTargetCards, encounterTargetSeats, encounterVoters } from '../stage/encounterSurface';
 	import type { SeatAffordances } from '$lib/play/viewV2';
@@ -72,7 +73,7 @@
 		onResolveInteraction: (rowIndex: number, choices: number[], costChoices: number[]) => void;
 		/** Fight the monster card at this index of the player's hand (Arcane Abyss; at the Great
 		 *  Plains with the payment of its Monster Fight trade). */
-		onStartCombat: (handIndex: number, costChoices?: number[]) => void;
+		onStartCombat: (handIndex: number, costChoices?: number[]) => void | Promise<unknown>;
 		/** Keep one of the two revealed monster cards; resolves once the room view updates. */
 		onKeepMonsterCard: (index: number, options?: KeepOptions) => void | Promise<unknown>;
 		/** Draw from a monster deck (reveal 2); resolves once the room view updates. */
@@ -222,12 +223,7 @@
 	let showInfiltrator = $state(false);
 	// The Abyss deck picker and reveal are one decision: pass-turn waits until it closes.
 	let abyssView = $state<AbyssView>('home');
-	const takeover = $derived<StageTakeover>(
-		abyssView !== 'home' ? 'monster' : awakenPicking || interactionArmed || showInfiltrator ? 'choice' : null
-	);
-	$effect(() => {
-		onTakeoverChange?.(takeover);
-	});
+	const deckProgress = $derived(monsterDeckProgress(room, mySeat));
 
 	// A full board lets a summon replace a spirit: the summon tray asks which spirit leaves. From the affordances; before they arrive, from
 	// the board this seat sees.
@@ -293,48 +289,70 @@
 		if (!myLocationConfig?.combatOnly || room.phase !== 'location') abyssMenuOpen = false;
 	});
 
-	// The Great Plains trade (2026-12-05; draw added 2026-12-15): its row pays like any trade in the
-	// menu, then the stage shows the monster decks and the hand, as at the Arcane Abyss. One payment
-	// (2 basic runes) covers one monster card draw and one monster fight; the runes are paid with the
-	// first of the two (drawMonsterCards or startCombat carries the payment).
-	let plainsFight = $state<{ costChoices: number[] } | null>(null);
-	const fightRowIndexes = $derived(
-		new Set(
-			buildLocationInteractions(myLocationAsset?.reward_rows, myLocationAsset?.name ?? undefined)
-				.filter(isMonsterFightRow)
-				.map((row) => row.rowIndex)
-		)
+	// One price, two independent actions. Choose the target first so Back never spends
+	// anything. Only the server's current-round credit can waive the second payment.
+	const plainsTrade = $derived(
+		buildLocationInteractions(myLocationAsset?.reward_rows, myPlayer?.navigationDestination ?? undefined)
+			.find(isMonsterFightRow)
 	);
-	/** What a payment of this round still holds: a draw, a fight. */
 	const plainsCredit = $derived(plainsFightCredit(myPlayer, room.round));
-	const plainsHeld = $derived(plainsCredit.draws > 0 || plainsCredit.fights > 0);
-	/** The Great Plains monster view: the trade was chosen, a payment still holds something, or a drawn card waits. */
-	const plainsOpen = $derived(
-		fightRowIndexes.size > 0 &&
-			room.phase === 'location' &&
-			(!!plainsFight || plainsHeld || !!myPlayer?.pendingMonsterDraw?.cards.length)
-	);
-	const plainsBattle = $derived({
-		left: myPlayer ? Math.max(0, monsterFightsLeft(myPlayer, true, room.round)) : 0,
-		total: myPlayer ? battleActionsThisRound(myPlayer, room.round) : 1,
-		summonUsesOne: false,
-		summonTaken: false
+	let plainsStep = $state<'decks' | PlainsTarget | null>(null);
+	let submittingPlains = $state(false);
+	const plainsDecks = $derived(!!plainsTrade && (plainsStep === 'decks' || !!myPlayer?.pendingMonsterDraw?.cards.length));
+	const plainsTarget = $derived(plainsStep && plainsStep !== 'decks' ? plainsStep : null);
+	const targetCard = $derived(plainsTarget?.kind === 'fight' ? myPlayer?.monsterHand?.[plainsTarget.index] : null);
+	const targetDifficulty = $derived(plainsTarget?.kind === 'draw'
+		? plainsTarget.permanent ? null : plainsTarget.difficulty
+		: targetCard?.permanent ? null : targetCard?.difficulty);
+	const targetPaid = $derived((plainsTarget?.kind === 'fight' ? plainsCredit.fights : plainsCredit.draws) > 0);
+	const targetAvailable = $derived.by(() => {
+		const target = plainsTarget;
+		if (!target || !plainsTrade) return false;
+		const legal = seatAffordances?.locationInteractions?.find((it) => it.rowIndex === plainsTrade.rowIndex)?.plains;
+		if (legal?.[target.kind] === false) return false;
+		if (target.kind === 'fight') return targetCard?.id === target.cardId && targetCard.hp > 0;
+		if (target.permanent) return !!room.permanentMonster && !room.permanentMonsterHeldBy;
+		return !!room.monsterDecks?.some((deck) => deck.difficulty === target.difficulty && (deck.count ?? deck.total) > 0);
 	});
-	function resolveLocationRow(rowIndex: number, choices: number[], costChoices: number[]) {
-		if (fightRowIndexes.has(rowIndex)) plainsFight = { costChoices };
-		else onResolveInteraction(rowIndex, choices, costChoices);
+	async function choosePlainsDraw(difficulty: 1 | 2 | 3, permanent = false) {
+		if (busy || submittingPlains) return;
+		if (plainsCredit.draws > 0) {
+			// Keep the picker mounted through the request so a slow connection
+			// doesn't flash the action menu or offer a second paid click.
+			submittingPlains = true;
+			try {
+				await onDrawMonsterCards(difficulty, permanent);
+			} finally {
+				submittingPlains = false;
+				if (plainsStep === 'decks') plainsStep = null;
+			}
+			return;
+		}
+		plainsStep = { kind: 'draw', difficulty, permanent };
 	}
-	function drawHere(difficulty: 1 | 2 | 3, permanent?: boolean) {
-		// A payment that still holds its draw covers it; otherwise the runes are paid now.
-		return onDrawMonsterCards(difficulty, permanent, plainsCredit.draws > 0 ? [] : (plainsFight?.costChoices ?? []));
-	}
-	function fightHere(handIndex: number) {
-		const pay = plainsCredit.fights > 0 ? [] : (plainsFight?.costChoices ?? []);
-		plainsFight = null;
-		onStartCombat(handIndex, pay);
+	async function confirmPlains(costChoices: number[]) {
+		const target = plainsTarget;
+		if (busy || submittingPlains || !target || !targetAvailable || costChoices.length !== (targetPaid ? 0 : plainsTrade?.cost.length)) return;
+		submittingPlains = true;
+		try {
+			if (target.kind === 'draw') await onDrawMonsterCards(target.difficulty, target.permanent, costChoices);
+			else await onStartCombat(target.index, costChoices);
+		} finally {
+			submittingPlains = false;
+			if (plainsStep === target) plainsStep = null;
+		}
 	}
 	$effect(() => {
-		if (myLocationConfig?.combatOnly || room.phase !== 'location') plainsFight = null;
+		if (!plainsTrade || room.phase !== 'location' || myReady || myPlayer?.pendingMonsterDraw?.cards.length) plainsStep = null;
+	});
+
+	const takeover = $derived<StageTakeover>(
+		abyssView !== 'home' || plainsDecks || plainsTarget
+			? 'monster'
+			: awakenPicking || interactionArmed || showInfiltrator ? 'choice' : null
+	);
+	$effect(() => {
+		onTakeoverChange?.(takeover);
 	});
 
 	// ── 'Mountain Goat': Location-phase dice swap (W2d — InfiltratorSwap takeover) ──
@@ -465,7 +483,9 @@
 			if (activeAction === 'rest' || activeAction === 'cultivate' || activeAction === 'reward') {
 				return 'Review Result.';
 			}
-				if (myReady) return 'Waiting for Players.';
+			if (myReady) return 'Waiting for Players.';
+			if (plainsDecks) return myPlayer?.pendingMonsterDraw?.cards.length ? 'Choose a Monster.' : 'Choose a Deck.';
+			if (plainsTarget) return targetPaid ? (plainsTarget.kind === 'fight' ? 'Fight Monster.' : 'Draw Monster.') : 'Choose 2 Runes.';
 			if (myLocationConfig?.combatOnly && !abyssMenuOpen) {
 				if (abyssView === 'reveal') return 'Choose a Monster.';
 				if (abyssView === 'decks') return 'Choose a Deck.';
@@ -658,26 +678,43 @@
 				{:else if myReady}
 					<!-- The large title already says "Waiting for Players."; say it once. -->
 					<span class="stage-mark" data-testid="stage-waiting" aria-hidden="true"></span>
-				{:else if myLocationConfig?.combatOnly && !abyssMenuOpen}
-					<!-- The Arcane Abyss: draw a monster card, or fight one from the hand. -->
+				{:else if plainsTarget && plainsTrade && myPlayer && !plainsDecks}
+					<PlainsPayment
+						target={plainsTarget}
+						trade={plainsTrade}
+						player={myPlayer}
+						{assets}
+						permanent={room.permanentMonster ?? null}
+						debuff={targetDifficulty ? deckProgress[targetDifficulty].debuff : null}
+						paid={targetPaid}
+						available={targetAvailable}
+						busy={busy || submittingPlains}
+						onPay={confirmPlains}
+						onBack={() => (plainsStep = plainsTarget?.kind === 'draw' ? 'decks' : null)}
+					/>
+				{:else if (myLocationConfig?.combatOnly && !abyssMenuOpen) || plainsDecks}
+					<!-- Both locations render directly in the measured stage. A shrink-wrapped
+					     parent collapses the size-contained deck picker to zero height. -->
 					<AbyssStage
 						hand={myPlayer?.monsterHand ?? []}
 						pending={myPlayer?.pendingMonsterDraw}
 						decks={room.monsterDecks ?? []}
+						{deckProgress}
 						permanent={room.permanentMonster ?? null}
 						permanentHeldBy={room.permanentMonsterHeldBy
 							? (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).includes(mySeat as never)
 								? 'your'
 								: (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).map((seat) => room.seats[seat]?.displayName ?? seat).join(' and ')
 							: null}
-						drawUsed={abyss ? abyss.drawsLeft <= 0 : myPlayer?.monsterDrawRound === room.round}
+						drawUsed={!plainsDecks && (abyss ? abyss.drawsLeft <= 0 : myPlayer?.monsterDrawRound === room.round)}
+						plains={plainsDecks ? { paid: plainsCredit.draws > 0, back: () => (plainsStep = null) } : undefined}
 						battle={abyssBattle}
-						draw={abyssDraw}
+						draw={plainsDecks ? { reveals: 1, canReturn: true, waitsOn: null } : abyssDraw}
 						initiative={myInitiative}
 						barrier={myPlayer?.barrier ?? 0}
 						actions={abyssActions}
-						{busy}
-						onDraw={onDrawMonsterCards}
+						busy={busy || submittingPlains}
+						onDraw={plainsDecks ? choosePlainsDraw : onDrawMonsterCards}
 						onKeep={onKeepMonsterCard}
 						onFight={onStartCombat}
 						onAction={runAbyssAction}
@@ -723,48 +760,6 @@
 									onCancel={() => (showInfiltrator = false)}
 								/>
 							{:else}
-								{#if plainsOpen}
-									<!-- The Great Plains trade: draw a monster card and fight one from the hand, as at the
-									     Arcane Abyss (2 basic runes pay for one draw and one fight). -->
-									<div class="plains-fight" data-testid="plains-fight">
-										<span class="plains-fight-title">
-											{plainsHeld
-												? `Paid this round: ${plainsCredit.draws > 0 ? 'a monster card draw' : ''}${plainsCredit.draws > 0 && plainsCredit.fights > 0 ? ' and ' : ''}${plainsCredit.fights > 0 ? 'a monster fight' : ''} left.`
-												: 'Pay 2 basic runes: draw a monster card and fight one from your hand. The runes are paid with the first of the two.'}
-										</span>
-										<AbyssStage
-											hand={myPlayer?.monsterHand ?? []}
-											pending={myPlayer?.pendingMonsterDraw}
-											decks={room.monsterDecks ?? []}
-											permanent={room.permanentMonster ?? null}
-											permanentHeldBy={room.permanentMonsterHeldBy
-												? (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).includes(mySeat as never)
-													? 'your'
-													: (room.permanentMonsterHolders ?? [room.permanentMonsterHeldBy]).map((seat) => room.seats[seat]?.displayName ?? seat).join(' and ')
-												: null}
-											drawUsed={plainsCredit.draws <= 0 && plainsCredit.fights > 0}
-											battle={plainsBattle}
-											draw={{ reveals: 1, canReturn: true, total: 1, left: plainsCredit.draws > 0 || !plainsHeld ? 1 : 0, waitsOn: null }}
-											initiative={myInitiative}
-											barrier={myPlayer?.barrier ?? 0}
-											actions={[]}
-											{busy}
-											onDraw={drawHere}
-											onKeep={onKeepMonsterCard}
-											onFight={fightHere}
-											onViewChange={(view) => (abyssView = view)}
-										/>
-										{#if !plainsHeld && !myPlayer?.pendingMonsterDraw?.cards.length}
-											<button
-												type="button"
-												class="game-btn ghost ghost-btn"
-												disabled={busy}
-												data-testid="plains-fight-back"
-												onclick={() => (plainsFight = null)}>Back</button
-											>
-										{/if}
-									</div>
-								{:else}
 								{#if canInfiltrate}
 									<button
 										type="button"
@@ -785,9 +780,22 @@
 									{busy}
 									{seatAffordances}
 									onArmedChange={(armed) => (interactionArmed = armed)}
-									onResolve={resolveLocationRow}
-								/>
-								{/if}
+									onResolve={onResolveInteraction}
+								>
+									{#snippet plains(trade)}
+										{#if myPlayer}
+											<PlainsTrade
+												{trade} {room} {assets} {seatAffordances} {busy}
+												player={myPlayer}
+												onDraw={() => (plainsStep = 'decks')}
+												onFight={(index) => {
+													const card = myPlayer?.monsterHand?.[index];
+													if (card) plainsStep = { kind: 'fight', index, cardId: card.id };
+												}}
+											/>
+										{/if}
+									{/snippet}
+								</LocationInteractionMenu>
 							{/if}
 						</div>
 					</div>
@@ -823,41 +831,6 @@
 </div>
 
 <style>
-	.plains-fight {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-	}
-	.plains-fight-title {
-		font-size: 0.95rem;
-		text-align: center;
-	}
-	.plains-fight-cards {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 12px;
-	}
-	.plains-fight-card {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 6px;
-		width: 160px;
-		background: none;
-		border: 0;
-		color: inherit;
-		cursor: pointer;
-	}
-	.plains-fight-card:disabled {
-		cursor: default;
-		opacity: 0.55;
-	}
-	.plains-fight-card .cta {
-		font-size: 0.85rem;
-		text-align: center;
-	}
 	/* Each phase renders exactly ONE .view. The stage is a robust full-area grid
 	   that centers that view on both axes — independent of any other view's
 	   layout, and with no bottom reservation pinning it upward. */

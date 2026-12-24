@@ -1,4 +1,5 @@
-import { powerIconUrl } from '$lib/play/regionRules';
+import { ACTION_ART, MONSTER_FIGHT_ICON, powerIconUrl, regionRewardRows } from '$lib/play/regionRules';
+import type { GameLocationRewardRow } from '$lib/types';
 import { meaningFor } from '$lib/play/locationInteractions';
 /** Shared helpers for the 2D play board. */
 import { gameImageUrl } from '$lib/storageImages';
@@ -14,7 +15,19 @@ export const RESOURCE_ICON_IDS = {
 	rune: '36aab6c9-b98c-4e84-b097-e743f45dde82' // Rune: Any Rune (generic)
 } as const;
 
+/** The catalog uses a single token for both halves of the Plains trade. Expand
+ * only the artwork; never turn it into two payable rows or an either/or. */
+export const PLAINS_DRAW_MARK = 'plains-draw';
+export function locationDisplayRows(name: string, rows?: GameLocationRewardRow[]) {
+	return regionRewardRows(name, rows).map((row) =>
+		row.type === 'trade' && row.gain_icon_ids.includes(MONSTER_FIGHT_ICON)
+			? { ...row, gain_icon_ids: [PLAINS_DRAW_MARK, MONSTER_FIGHT_ICON] }
+			: row
+	);
+}
+
 export function iconPoolUrl(iconPool: Map<string, IconPoolEntry>, id: string): string | null {
+	if (id === PLAINS_DRAW_MARK) return ACTION_ART.draw;
 	return powerIconUrl(id) ?? storageUrl(iconPool.get(id)?.file_path ?? null);
 }
 

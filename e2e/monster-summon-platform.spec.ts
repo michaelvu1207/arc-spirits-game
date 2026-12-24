@@ -10,10 +10,10 @@ test.beforeEach(async ({ page }) => {
 	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 });
 
-test('printed monster backs replace duplicate captions; only live counts stay', async ({
+test('printed monster decks show personal kills, remaining cards and the current debuff', async ({
 	page
 }) => {
-	await page.evaluate(async (path) => (await import(path)).showAbyssTable(), fixtures);
+	await page.evaluate(async (path) => (await import(path)).showAbyssTable(true), fixtures);
 	await page.getByTestId('abyss-draw-stack').click();
 	const picker = page.getByRole('group', { name: 'Monster decks' });
 	await expect(picker).toBeVisible();
@@ -24,7 +24,12 @@ test('printed monster backs replace duplicate captions; only live counts stay', 
 		await expect(deck).toHaveAccessibleName(
 			new RegExp('Difficulty ' + numeral + ' deck,.*Barrier')
 		);
-		await expect(deck).toHaveText([3, 7, 8][i] + ' left');
+		const progress = deck.getByTestId('deck-progress-' + (i + 1));
+		await expect(progress.locator(':scope > span')).toHaveText([
+			['2 kills · 3 left', '1 kill · 7 left', '0 kills · 8 left'][i],
+			['Only 1 Arcane Abyss Summon. No VP.', 'No debuff', 'Corrupt: You deal 2 less damage.'][i]
+		]);
+		await expect(deck).toHaveAccessibleName(i === 1 ? /No debuff/ : /Debuff active/);
 		const back = deck.locator('.face.back img');
 		await expect(back).toHaveAttribute(
 			'src',
@@ -41,6 +46,21 @@ test('printed monster backs replace duplicate captions; only live counts stay', 
 		await expect(card).toBeInViewport({ ratio: 0.99 });
 		await card.click({ trial: true });
 	}
+	const cells = picker.locator('[data-testid^="deck-progress-"]');
+	await expect
+		.poll(() =>
+			cells.evaluateAll((items) => {
+				const boxes = items.map((el) => el.getBoundingClientRect());
+				return (
+					boxes.length === 3 &&
+					boxes.every(
+						(r, i) =>
+							r.left >= 0 && r.right <= innerWidth && (i === 0 || r.left >= boxes[i - 1].right)
+					)
+				);
+			})
+		)
+		.toBe(true);
 	await page.getByTestId('abyss-back').click();
 	await expect(page.getByTestId('abyss-draw-stack')).toBeVisible();
 	await expect(page.getByTestId('pass-turn')).toBeEnabled();
@@ -293,4 +313,115 @@ test('Spirit World Heroes show front art on the card, aura and flight; Abyss sta
 		expect(path).not.toBe(fronts[i]);
 		await expect(cards.nth(i).locator('img')).toHaveAttribute('src', new RegExp(path + '$'));
 	}
+});
+
+test('Great Plains shows one price for separate actions and asks for the chosen runes', async ({
+	page
+}) => {
+	await page.evaluate(
+		async (path) => (await import(path)).showAbyssTable(true, { runes: 4 }),
+		fixtures
+	);
+	const t = (key: string) => page.getByTestId(key);
+	await expect(t('plains-trade')).toContainText('2 runes for both');
+	await expect(t('plains-draw')).toBeEnabled();
+	await expect(t('plains-fight')).toBeDisabled();
+	await expect(t('plains-fight')).toContainText('Draw a monster first');
+	await expect(t('navigation-power-status')).toHaveCount(0);
+	await expect(t('gain-navigation-power')).toHaveCount(0);
+	await expect(t('interaction-0')).toBeVisible();
+	await t('plains-draw').click();
+	await expect(t('abyss-draw-stack')).toHaveCount(0);
+	await expect(t('deck-progress-3')).toContainText('Corrupt: You deal 2 less damage.');
+	await t('monster-difficulty-3').click();
+	await expect(t('plains-payment')).toContainText('Corrupt: You deal 2 less damage.');
+	await expect(t('pass-blocked')).toHaveCount(0);
+	await expect(t('plains-confirm')).toHaveAccessibleName(/Pay 2 & draw/i);
+	await expect(t('plains-confirm')).toBeDisabled();
+	await t('plains-rune-2').press('Space');
+	await t('plains-rune-0').click();
+	await expect(t('plains-rune-3')).toBeDisabled();
+	await expect(t('plains-confirm')).toBeEnabled();
+	await t('plains-rune-2').click();
+	await expect(t('plains-confirm')).toBeDisabled();
+	await t('plains-rune-3').click();
+	await expect(t('plains-confirm')).toBeEnabled();
+	await page.keyboard.press('Escape');
+	await expect(t('monster-difficulty-3')).toBeEnabled();
+	await t('abyss-back').click();
+	await expect(t('plains-draw')).toBeEnabled();
+	await expect(t('pass-turn')).toBeEnabled();
+});
+
+test('Great Plains keeps each unused action paid on a restored board, even with no runes', async ({
+	page
+}) => {
+	const t = (key: string) => page.getByTestId(key);
+	await page.evaluate(
+		async (path) =>
+			(await import(path)).showAbyssTable(false, {
+				runes: 0,
+				hand: true,
+				fights: 1
+			}),
+		fixtures
+	);
+	await expect(t('plains-draw')).toBeDisabled();
+	await expect(t('plains-fight')).toContainText('Paid');
+	await t('plains-fight').click();
+	await expect(t('plains-confirm')).toBeEnabled();
+	await expect(t('plains-confirm')).toHaveAccessibleName(/^Fight$/i);
+	await expect(t('plains-payment')).toContainText('Already paid');
+	await expect(page.locator('[data-testid^="plains-rune-"]')).toHaveCount(0);
+	await page.evaluate(
+		async (path) =>
+			(await import(path)).showAbyssTable(false, {
+				runes: 0,
+				hand: true,
+				draws: 1,
+				spent: true
+			}),
+		fixtures
+	);
+	await expect(t('plains-fight')).toBeDisabled();
+	await expect(t('plains-draw')).toContainText('Paid');
+	await t('plains-draw').click();
+	await expect(t('abyss-stage')).toContainText('Draw paid');
+	await expect(t('monster-difficulty-1')).toBeEnabled();
+	await expect(t('monster-permanent')).toBeDisabled();
+});
+
+test.describe('Great Plains touch targets', () => {
+	test.use({ hasTouch: true, viewport: { width: 568, height: 320 } });
+	test('exactly two runes are shown preselected, never silently spent', async ({ page }) => {
+		await page.evaluate(
+			async (path) =>
+				(await import(path)).showAbyssTable(false, {
+					runes: 2,
+					hand: true
+				}),
+			fixtures
+		);
+		const t = (key: string) => page.getByTestId(key);
+		await page.locator('html').evaluate((el) => el.setAttribute('data-text-scale', '130'));
+		for (const name of ['plains-draw', 'plains-fight', 'interaction-0']) {
+			await expect(t(name)).toBeInViewport({ ratio: 0.99 });
+			await t(name).tap({ trial: true });
+		}
+		await t('plains-fight').tap();
+		await expect(t('plains-confirm')).toHaveAccessibleName(/Pay 2 & fight/i);
+		for (const name of ['plains-rune-0', 'plains-rune-1', 'plains-confirm', 'plains-back']) {
+			await expect(t(name)).toBeInViewport({ ratio: 0.99 });
+			await t(name).tap({ trial: true });
+		}
+		await expect(t('plains-rune-1')).toHaveAttribute('aria-pressed', 'true');
+		await t('plains-rune-1').tap();
+		await expect(t('plains-confirm')).toBeDisabled();
+		await t('plains-back').tap();
+		await t('plains-draw').tap();
+		await t('monster-difficulty-1').tap();
+		await expect(t('plains-confirm')).toBeEnabled();
+		await expect(t('plains-rune-0')).toHaveAttribute('aria-pressed', 'true');
+		await expect(t('plains-rune-1')).toHaveAttribute('aria-pressed', 'true');
+	});
 });

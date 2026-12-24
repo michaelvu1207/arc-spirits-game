@@ -35,7 +35,8 @@ import {
 import { DICE_REPLACEMENT_KIND } from '../diceReplacement';
 import { awakenedClassCounts } from '../effects/apply';
 import { buildMonsterRewards } from '../monsterRewards';
-import { SPIRIT_WORLD_REPEAT } from '../locationInteractions';
+import { monsterFightsLeft, plainsFightCredit, SPIRIT_WORLD_REPEAT } from '../locationInteractions';
+import { DIFFICULTY_2_ENRAGED_KILLS, difficulty2Enraged, difficulty3DamageReduction, monsterFightContext } from '../rules';
 import { expectedAttack } from '../combat';
 import { computeKillProbability, firepowerKillProbability } from '../server/botPolicy';
 import { bestHandMonster, isLiveMonster } from '../bots/monsterCardAutopilot';
@@ -601,6 +602,10 @@ COMMAND_VOCAB.forEach((t, i) => (VOCAB_INDEX[t] = i));
 // Reuse its frozen v1 command bit for the real player command that clears otherwise-unplaceable
 // augments. This keeps every parameter/effect offset and old checkpoint dimension unchanged.
 VOCAB_INDEX.discardUnplacedAugments = VOCAB_INDEX.commitRound;
+// These two tabletop/host commands are never policy candidates. Use their
+// existing bits for paid deck selection and the following private reveal.
+VOCAB_INDEX.drawMonsterCards = VOCAB_INDEX.flipSpirit;
+VOCAB_INDEX.keepMonsterCard = VOCAB_INDEX.forceAdvancePhase;
 
 /** Number of generic numeric slots appended after the command one-hot. */
 const ACTION_PARAM_SLOTS = 12;
@@ -757,6 +762,14 @@ function actionEntityIds(
 				[...(cmd.selectedInstanceIds ?? [])].sort().join('|')
 			];
 		}
+		case 'keepMonsterCard':
+			return [
+				me?.pendingMonsterDraw?.cards[cmd.index]?.id,
+				cmd.replaceHandIndex === undefined ? undefined : me?.monsterHand?.[cmd.replaceHandIndex]?.id,
+				cmd.returnToDeck ? 'return' : cmd.replaceHandIndex === undefined ? 'keep' : 'replace'
+			];
+		case 'startCombat':
+		case 'drawMonsterCards':
 		case 'resolveLocationInteraction': {
 			const paid = (cmd.costChoices ?? [])
 				.map((slotIndex) => {
@@ -765,6 +778,9 @@ function actionEntityIds(
 				})
 				.sort()
 				.join('|');
+			if (cmd.type === 'startCombat') return [undefined, undefined, paid || undefined];
+			if (cmd.type === 'drawMonsterCards')
+				return [cmd.permanent ? 'permanent' : `deck:${cmd.difficulty}`, undefined, paid || undefined];
 			return [
 				`${me?.navigationDestination ?? ''}:row:${cmd.rowIndex}`,
 				(cmd.choices ?? []).join('|'),
@@ -1158,6 +1174,53 @@ export function encodeAction(
 			f[p + 4] = clamp01((choices[0] ?? 0) / 6);
 			f[p + 5] = clamp01((choices[1] ?? 0) / 6);
 			f[p + 6] = clamp01((choices[2] ?? 0) / 6);
+			break;
+		}
+		case 'drawMonsterCards': {
+			// Only public deck information, never the top card of the dry-run result.
+			const credit = plainsFightCredit(me, state.round);
+			const context = monsterFightContext(state, seat);
+			const deck = state.monsterDecks?.find((d) => d.difficulty === cmd.difficulty);
+			f[p] = cmd.permanent ? 0 : cmd.difficulty / 3;
+			f[p + 1] = cmd.permanent ? 1 : 0;
+			f[p + 2] = clamp01((cmd.costChoices?.length ?? 0) / 4);
+			f[p + 3] = clamp01(credit.draws / 4);
+			f[p + 4] = clamp01(credit.fights / 4);
+			f[p + 5] = me ? clamp01(monsterFightsLeft(me, true, state.round) / 2) : 0;
+			f[p + 6] = me?.monsterHand?.length ? 1 : 0;
+			if (!cmd.permanent) {
+				f[p + 7] = clamp01((deck?.barrierMin ?? 0) / BARRIER_NORM);
+				f[p + 8] = clamp01((deck?.barrierMax ?? 0) / BARRIER_NORM);
+				f[p + 9] = clamp01(state.bags.monsters.contents.filter((c) => c.difficulty === cmd.difficulty).length / 12);
+				f[p + 10] = cmd.difficulty !== 3 && difficulty2Enraged(
+					{ difficulty: cmd.difficulty, enragedAfterKills: DIFFICULTY_2_ENRAGED_KILLS }, context
+				) ? 1 : 0;
+				f[p + 11] = cmd.difficulty === 3 ? difficulty3DamageReduction(
+					me?.statusLevel, { difficulty: 3, statusDamageReduction: true }, context
+				) / 5 : 0;
+			}
+			break;
+		}
+		case 'keepMonsterCard': {
+			// At this point the actor has actually seen the card. Encode its fight
+			// prospects and distinguish swapping a held card from putting it back.
+			const card = me?.pendingMonsterDraw?.cards[cmd.index];
+			f[p] = clamp01(cmd.index / 3);
+			f[p + 1] = cmd.returnToDeck ? 1 : 0;
+			f[p + 2] = cmd.replaceHandIndex === undefined ? 0 : clamp01((cmd.replaceHandIndex + 1) / 3);
+			if (card) {
+				const expected = combatActionExpectation(state, seat, catalog, card);
+				const noVp = difficulty2Enraged(card, monsterFightContext(state, seat));
+				f[p + 3] = (card.difficulty ?? 0) / 3;
+				f[p + 4] = clamp01(card.hp / BARRIER_NORM);
+				f[p + 5] = clamp01(card.damage / BARRIER_NORM);
+				f[p + 6] = expected.killProbability;
+				f[p + 7] = expected.cleanKillProbability;
+				f[p + 8] = noVp ? 0 : clamp01(expected.expectedRewardVp / 10);
+				f[p + 9] = noVp ? 1 : 0;
+				f[p + 10] = clamp01(plainsFightCredit(me, state.round).fights / 4);
+				f[p + 11] = me ? clamp01(monsterFightsLeft(me, true, state.round) / 2) : 0;
+			}
 			break;
 		}
 		case 'startCombat': {

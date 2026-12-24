@@ -29,12 +29,7 @@
 	import { monsterFightsLeft } from '$lib/play/locationInteractions';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
-	import type { NavigationPowerId } from '$lib/play/navigationPowers';
-	import {
-		navigationPowerAccess,
-		navigationPowerChoice,
-		type NavigationPowerFlow
-	} from '$lib/play/navigationPowerView';
+	import { navigationPowerChoice } from '$lib/play/navigationPowerView';
 	import SeatColumn from '../seat/SeatColumn.svelte';
 	import NavigationPowerStage from '../stage/NavigationPowerStage.svelte';
 	import { LOCATION_ACCENT, splatFor } from '$lib/play/locations';
@@ -251,8 +246,10 @@
 	// pendingCorruptionDiscard / unplacedAugments state.
 
 	// Picking a realm locks it immediately. Change selection reopens the dial.
-	const hasPowerWork = $derived((myPlayer?.pendingPowerDrafts?.length ?? 0) > 0 || (myPlayer?.navigationPowerOffers?.length ?? 0) > 0 || !!myPlayer?.pendingNavigationTrade);
-	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !hasPowerWork && !replacingDice && !busy);
+	// Only legacy saves can have a Power choice in progress. Neither a held
+	// Power nor a spendable rune is an action in the current game.
+	const powerChoice = $derived(replacingDice ? null : navigationPowerChoice(room, mySeat));
+	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !powerChoice && !replacingDice && !busy);
 	// Re-read time at input, including the gap before the next timer tick or
 	// the first click after the browser has suspended a background tab.
 	function canSubmitDestination() {
@@ -292,7 +289,6 @@
 			null) as NavigationDestination | null
 	);
 	let hoveredDestination = $state<NavigationDestination | null>(null);
-	let pendingPowerDestination = $state<NavigationDestination | null>(null);
 	$effect(() => {
 		if (!canPickDestination) hoveredDestination = null;
 	});
@@ -453,26 +449,6 @@
 	});
 
 	// ── Who owns the centre of the screen ───────────────────────────────────────
-	// A Power screen the player opened from the held-Powers list (trade, gain a Power). The
-	// game opens the others itself (a draft, an offer, a trade offer, a destination pick).
-	let powerFlow = $state<NavigationPowerFlow | null>(null);
-	const powerAccess = $derived(navigationPowerAccess(room, mySeat));
-	$effect(() => {
-		// The step moved on, or the trade/purchase is no longer possible: close the screen.
-		if (
-			(powerFlow === 'trade' && !powerAccess.tradeEnabled) ||
-			(powerFlow === 'acquire' && !powerAccess.canAcquire)
-		) {
-			powerFlow = null;
-		}
-	});
-	const powerChoice = $derived(
-		replacingDice ? null : navigationPowerChoice(room, mySeat, { destination: pendingPowerDestination, flow: powerFlow })
-	);
-	function closePowerChoice() {
-		powerFlow = null;
-		pendingPowerDestination = null;
-	}
 	// The starting-spirits show, the destination reveal, the dive into the realm and a Power
 	// choice each take the whole centre. ONE owns it at a time and the others wait their turn
 	// (stagePriority.ts) — none is drawn on top of another.
@@ -612,35 +588,21 @@
 
 	function handleSelectDestination(destination: NavigationDestination) {
 		if (!canSubmitDestination()) return;
-		// Choose a held consumable only after choosing a location. With an empty
-		// inventory, lock directly; choosing a destination should not add a dead step.
 		if (lockedDestination === destination) {
 			unlockDestination();
-		} else {
-			pendingPowerDestination = destination;
-			if (!(myPlayer?.powerInventory?.length)) commitNavigationPower(null);
+			return;
 		}
-	}
-
-	$effect(() => {
-		if (!navOpen || navExpired || room.status !== 'active') pendingPowerDestination = null;
-	});
-
-	function commitNavigationPower(powerId: NavigationPowerId | null) {
-		if (!pendingPowerDestination || !canSubmitDestination()) return;
-		const destination = pendingPowerDestination;
-		pendingPowerDestination = null;
 		const seat = mySeat;
 		playSfx('nav-lock');
 		applyOptimistic((r) => {
 			const p = seat ? r.players[seat] : null;
 			if (p) {
 				p.pendingDestination = destination;
-				p.pendingNavigationPower = powerId;
+				p.pendingNavigationPower = null;
 			}
 			if (seat && r.navigation[seat]) r.navigation[seat].locked = true;
 		});
-		send('lock', { type: 'lockNavigation', destination, navigationPowerId: powerId });
+		void send('lock', { type: 'lockNavigation', destination });
 	}
 
 	// Navigation timeout is enforced SERVER-side (the SSE poll's deadline enforcement
@@ -1180,7 +1142,8 @@
 			!busy &&
 			!hasLocationContent &&
 			!hasManualPrompts &&
-			!hasPowerWork
+			!powerChoice &&
+			!myPlayer?.pendingNavigationTrade
 	);
 	// Pass for the player after a short beat (so a just-flipped result card is read).
 	let locationPassTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1301,14 +1264,7 @@
 				{/if}
 				<!-- The trait list reflects the scouted player while scouting; the rune
 				     carry slots sit as a row directly above it. -->
-				<SeatColumn
-					{room}
-					{mySeat}
-					{busy}
-					player={traitPlayer}
-					{assets}
-					onOpenPower={(flow) => (powerFlow = flow)}
-				/>
+				<SeatColumn player={traitPlayer} {assets} />
 			{/snippet}
 			{#snippet stage()}
 				<!-- The main stage, or a player's 7-hex composition. -->
@@ -1385,10 +1341,7 @@
 							{room}
 							{mySeat}
 							{busy}
-							destination={pendingPowerDestination}
 							error={actionError}
-							onCommit={commitNavigationPower}
-							onCancel={closePowerChoice}
 							onCommand={(command) => send('power', command)}
 						/>
 					</div>

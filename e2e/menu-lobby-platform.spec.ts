@@ -44,7 +44,11 @@ async function checkDial(page: Page) {
 	// Every visible mark comes from a gameplay row inside its own button,
 	// never a flattened screenshot, a decorative icon, or a separate key.
 	await expect(wheel.locator('textPath')).toHaveText(destinations.map(([, label]) => label));
-	await expect(wheel.locator('[data-tip] img')).toHaveCount(17);
+	await expect(wheel.locator('[data-tip] img')).toHaveCount(18);
+	const plains = wheel.getByTestId('realm-actions-east');
+	await expect(plains.locator('[data-tip*="|cost|"] img')).toHaveCount(2);
+	await expect(plains.locator('img[src*="draw-monster-card"]')).toHaveCount(1);
+	await expect(plains.locator('img[src*="fight-monster"]')).toHaveCount(1);
 	const icons = await wheel
 		.locator('[data-tip] img')
 		.evaluateAll((images) => images.map((image) => image.getAttribute('src')));
@@ -219,6 +223,17 @@ test('two players can host, join by code, choose Guardians and meet on the four-
 		await expect(host.getByTestId('location-icon-tip')).toContainText('Pay any 1 basic rune');
 		await host.getByTestId('realm-actions-north').locator('[data-tip]').first().hover();
 		await expect(host.getByTestId('location-icon-tip')).toContainText('Draw a monster card');
+		for (const [image, title] of [
+			['draw-monster-card', 'Draw Monster'],
+			['fight-monster', 'Fight Monster']
+		]) {
+			await host.getByTestId('realm-actions-east').locator(`img[src*="${image}"]`).hover();
+			await expect(host.getByTestId('location-icon-tip')).toContainText(title);
+			await expect(host.getByTestId('location-icon-tip')).toContainText('Pay 2 basic runes once');
+		}
+		await host.getByTestId('location-Forest Region').click();
+		await expect(host.getByTestId('confirmed-destination').locator('img')).toHaveCount(5);
+		await host.getByTestId('exit-confirmed').click();
 		await host.getByTestId('location-Arcane Abyss').click();
 		await expect(host.getByTestId('confirmed-destination')).toContainText('fight or summon');
 		await host.getByTestId('exit-confirmed').click();

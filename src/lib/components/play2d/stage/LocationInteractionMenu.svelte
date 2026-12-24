@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, type Snippet } from 'svelte';
 	import { powerIconUrl } from '$lib/play/regionRules';
 	import type { PlayerProjection } from '$lib/play/types';
 	import type {
@@ -13,6 +13,7 @@
 		canAfford,
 		eligibleCostSlots,
 		isWildcardCost,
+		isMonsterFightRow,
 		locationCostRequiresSelection,
 		locationRowAllowance,
 		meaningFor,
@@ -45,6 +46,8 @@
 		/** Fires when a trade arms/disarms (the board parks pass-turn meanwhile). */
 		onArmedChange?: (armed: boolean) => void;
 		onResolve?: (rowIndex: number, choices: number[], costChoices: number[]) => void;
+		/** The single Great Plains trade has two distinct commands, never a generic row claim. */
+		plains?: Snippet<[LocationInteraction]>;
 	}
 
 	let {
@@ -57,6 +60,7 @@
 		seatAffordances = null,
 		hideEmpty = false,
 		onArmedChange,
+		plains,
 		onResolve
 	}: Props = $props();
 
@@ -579,8 +583,11 @@
 	</StageFrame>
 {:else}
 	<div class="int-scroll">
-		<div class="int-grid" data-testid="interaction-grid">
+		<div class="int-grid" class:with-plains={plains && interactions.some(isMonsterFightRow)} data-testid="interaction-grid">
 			{#each interactions as interaction (interaction.rowIndex)}
+				{#if plains && isMonsterFightRow(interaction)}
+					{@render plains(interaction)}
+				{:else}
 				<!-- A repeatable trade needs only one card; gain rows fan out per allowance. -->
 				{#each Array(interaction.kind === 'trade' ? 1 : rowAllowance) as _, inst (inst)}
 					{@const isUsed = instUsed(interaction, inst)}
@@ -696,6 +703,7 @@
 						</div>
 					</div>
 				{/each}
+				{/if}
 			{/each}
 		</div>
 	</div>
@@ -736,6 +744,25 @@
 		/* Perspective lives here so the cards' content can flip without putting the
 		   frosted glass (backdrop-filter) inside a 3D subtree — where it wouldn't render. */
 		perspective: 1400px;
+	}
+
+	.int-grid.with-plains {
+		flex-wrap: nowrap;
+		align-self: center;
+		margin-block: auto;
+		gap: clamp(6px, 1vw, 16px);
+	}
+	.int-grid.with-plains .int-card {
+		flex: 1 1 0;
+		max-width: 14rem;
+	}
+	.int-grid.with-plains .face {
+		min-height: clamp(130px, 31vh, 280px);
+		padding: clamp(6px, 1.8vh, 20px) 4px;
+		gap: clamp(4px, 1vh, 10px);
+	}
+	.int-grid.with-plains .ico.act {
+		--icon: min(10vw, 14vh, 7rem);
 	}
 
 	/* ── Card: the frosted-glass panel. The scene behind blurs heavily through it;

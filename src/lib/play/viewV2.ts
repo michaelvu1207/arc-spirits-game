@@ -1,7 +1,6 @@
 import { taronDuelTarget } from './guardians';
 import { upgradeRelicRuneSlots } from './baseRunes';
 import { recomputeAwakenEligibility } from './phases';
-import { isNavigationPowerRune } from './navigationPowers';
 /**
  * RoomView v2 — the existing per-viewer SpectatorProjection PLUS an engine-computed
  * per-seat "affordances" block, so a client (Godot, web) never re-derives the rules to
@@ -143,6 +142,9 @@ export interface LocationInteractionAffordance {
 	repeatable?: boolean;
 	/** True when the seat can resolve the row right now — cost payable OR a waiver applies. */
 	affordable: boolean;
+	/** The two independently selectable parts of one Great Plains payment. Each includes
+	 *  current-round credit, so a paid part stays available even with an empty rune mat. */
+	plains?: { draw: boolean; fight: boolean };
 	/** A cost-waiver in effect for this trade, and which class grants it. Absent = pay normally. */
 	freeTrade?: 'modInjector' | 'undercover';
 	/** One entry per cost requirement, in cost order. Empty for a free (gain) row. */
@@ -377,6 +379,17 @@ export function computeLegalCommandTypes(
 
 	const out: GameCommandType[] = [];
 	for (const type of CANDIDATE_TYPES_BY_PHASE[state.phase] ?? []) {
+		if (type === 'drawMonsterCards') {
+			// One nonempty deck represents all three. The permanent monster is a separate
+			// target: it needs hand space but may be taken even when deck draws must wait.
+			const difficulty = state.bags.monsters.contents.find((card) => card.difficulty)?.difficulty;
+			if (
+				(difficulty && canApply(state, actor, { type, difficulty }, catalog) !== false) ||
+				(catalog.monsters?.some((m) => m.permanent) &&
+					canApply(state, actor, { type, difficulty: 1, permanent: true }, catalog) !== false)
+			) out.push(type);
+			continue;
+		}
 		const command = representativeCommand(type, player);
 		if (!command) continue;
 		// Superset-safe: keep on `true` OR `undefined` (not cheaply decidable), drop only on a
@@ -398,7 +411,6 @@ const CANDIDATE_TYPES_BY_PHASE: Record<GamePhase, GameCommandType[]> = {
 	navigation: ['lockNavigation', 'unlockNavigation', 'chooseNavigationPower'],
 	encounter: ['passEncounter', 'initiatePvp', 'resolveNavigationPower'],
 	location: [
-		'acquireNavigationPower',
 		'tradeNavigationPower',
 		'chooseNavigationPower',
 		'resolveNavigationPower',
@@ -470,10 +482,6 @@ function representativeCommand(
 			return player.pendingNavigationTrade
 				? { type, tradeId: player.pendingNavigationTrade.id, accept: false }
 				: null;
-		case 'acquireNavigationPower': {
-			const rune = player.mats.find(isNavigationPowerRune);
-			return rune ? { type, runeSlot: rune.slotIndex } : null;
-		}
 		case 'tradeNavigationPower':
 			return player.navigationPowerTradeEnabled ? { type, targetSeat: 'Red' } : null;
 		case 'lockNavigation':
@@ -491,11 +499,9 @@ function representativeCommand(
 			return { type };
 		case 'spawnHandSpirit':
 			return { type, guid: player.handDraws?.[0]?.guid ?? '' };
-		case 'drawMonsterCards':
-			// Probe the lowest difficulty; the reducer re-checks the chosen deck.
-			return { type, difficulty: 1 };
 		case 'keepMonsterCard':
-			return { type, index: 0 };
+			// A full hand can still put the revealed card back or swap a held card.
+			return { type, index: 0, returnToDeck: true };
 		case 'startCombat': {
 			// Probe a live card of the hand.
 			const handIndex = (player.monsterHand ?? []).findIndex((card) => card.hp > 0);
@@ -722,7 +728,8 @@ function interactionHasNoEffect(
 export function computeLocationInteractions(
 	state: PublicGameState,
 	player: PrivatePlayerState,
-	catalog: PlayCatalog
+	catalog: PlayCatalog,
+	legalCommandTypes?: readonly GameCommandType[]
 ): LocationInteractionAffordance[] {
 	if (state.phase !== 'location') return [];
 	const destination = player.navigationDestination;
@@ -755,15 +762,18 @@ export function computeLocationInteractions(
 			.filter((g): g is Extract<GainEffect, { type: 'chooseRune' }> => g.type === 'chooseRune')
 			.map((g) => ({ options: g.options.map((o) => ({ runeId: o.runeId, name: o.name })) }));
 		const noBattleAction = summonNeedsBattleAction && isAbyssSummonRow(interaction);
-		// The Monster Fight trade (Great Plains) also needs a battle action left and a card the
-		// seat may fight (a live card).
-		const fightBlocked =
-			isMonsterFightRow(interaction) &&
-			(monsterFightsLeft(player, true, state.round) <= 0 ||
-				!(player.monsterHand ?? []).some((card) => card.hp > 0) ||
-				!!player.pendingDraw ||
-				(player.handDraws?.length ?? 0) > 0);
-		const affordable = !noBattleAction && !fightBlocked && !player.phaseReady && !player.pendingPowerDrafts?.length && canAfford(interaction, mats, costOpts) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
+		// Draw and fight use different commands and share one payment. Reuse their
+		// authoritative guards: a draw needs neither a held card nor a battle action.
+		let plains: LocationInteractionAffordance['plains'];
+		if (isMonsterFightRow(interaction)) {
+			const legal = legalCommandTypes ?? computeLegalCommandTypes(state, player.playerColor, catalog);
+			plains = { draw: legal.includes('drawMonsterCards'), fight: legal.includes('startCombat') };
+		}
+		const affordable = plains
+			? plains.draw || plains.fight
+			: !noBattleAction && !player.phaseReady && !player.pendingPowerDrafts?.length &&
+				canAfford(interaction, mats, costOpts) &&
+				(!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
 		const noEffectNow = interactionHasNoEffect(interaction, player);
 
 		const repeatable = interaction.kind === 'trade';
@@ -776,6 +786,7 @@ export function computeLocationInteractions(
 				: Math.max(0, rowAllowance - rowUsed),
 			...(repeatable ? { repeatable: true } : {}),
 			affordable,
+			...(plains ? { plains } : {}),
 			costSlots,
 			choiceGroups,
 			...(noEffectNow ? { noEffectNow: true } : {})
@@ -893,9 +904,8 @@ export function computeInfiltratorSwap(
 
 /**
  * Why a seat can't pass while a pass command exists (F3 tooltip). Reuses the
- * describePendingWork labels for the obligations it already enumerates, plus a Location-
- * phase corruption fallback (the one blocker describePendingWork keys to Cleanup only —
- * a payable corruption debt blocks endLocationActions too, legality.ts). Only called when
+ * describePendingWork labels for the obligations it already enumerates, plus a revealed
+ * monster or payable corruption debt that blocks endLocationActions. Only called when
  * a pass command exists and canPass is false.
  */
 // Voluntary work never blocks a pass by itself, so it must never be NAMED as the
@@ -911,6 +921,9 @@ function passBlockedReasonFor(
 ): string {
 	const binding = pendingWork.find((w) => !VOLUNTARY_WORK_KINDS.has(w.kind));
 	if (binding) return binding.label;
+	if (phase === 'location' && player.pendingMonsterDraw?.cards.length) {
+		return 'Keep the revealed monster card or put it back before ending your turn.';
+	}
 	if (phase === 'location' && player.pendingCorruptionDiscard && player.spirits.length > 0) {
 		return 'Discard your corrupted spirits first.';
 	}
@@ -944,7 +957,7 @@ export function computeAffordances(
 	const canPass = !!passCommand && legalCommandTypes.includes(passCommand);
 	const active = player && state.status === 'active' ? player : null;
 	const pendingWork = player ? describePendingWork(state, player, catalog) : [];
-	const locationInteractions = active ? computeLocationInteractions(state, active, catalog) : [];
+	const locationInteractions = active ? computeLocationInteractions(state, active, catalog, legalCommandTypes) : [];
 	const pendingReward = active ? computePendingReward(active) : undefined;
 	const encounter = active ? computeEncounter(state, active, seat, catalog) : undefined;
 	const abyss = active ? abyssAffordance(state, seat, catalog) : undefined;

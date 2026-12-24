@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { powerIconUrl } from '$lib/play/regionRules';
 	import { locationLabel } from '$lib/play/locations';
 	import type { NavigationDestination } from '$lib/play/types';
 	import type { GameLocationAsset, IconPoolEntry, RewardIconToken } from '$lib/types';
-	import { storageUrl } from '../helpers';
+	import { iconPoolUrl, locationDisplayRows } from '../helpers';
 
 	interface Props {
 		destination: NavigationDestination;
@@ -25,14 +24,14 @@
 	}: Props = $props();
 
 	const isAbyss = $derived(destination === 'Arcane Abyss');
-	const rewardRows = $derived(location?.reward_rows ?? []);
+	const rewardRows = $derived(locationDisplayRows(destination, location?.reward_rows));
 	const orderedRows = $derived(
 		[...rewardRows].sort((a, b) => (a.type === 'gain' ? 0 : 1) - (b.type === 'gain' ? 0 : 1))
 	);
 
 	function tokenIcons(token: RewardIconToken): { id: string; url: string | null }[] {
 		const ids = typeof token === 'string' ? [token] : token.icon_ids;
-		return ids.map((id) => ({ id, url: powerIconUrl(id) ?? storageUrl(iconPool.get(id)?.file_path ?? null) }));
+		return ids.map((id) => ({ id, url: iconPoolUrl(iconPool, id) }));
 	}
 </script>
 

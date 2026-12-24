@@ -837,8 +837,8 @@ export function fightMonster(
 	// difficulty3DamageReduction), at the status the player has at the start of the fight: a player whom this
 	// fight corrupts keeps the reduction they started it with.
 	const startStatus = Math.min(3, Math.max(0, player.statusLevel ?? 0));
-	// Both are fixed at the start of the fight: whether every player is Evil (then no status reduction), and the
-	// Difficulty 2 cards this player has defeated before it (2 or more: a Difficulty 2 card deals 4 more and takes 4 less).
+	// Both are fixed at the start of the fight: whether everyone is Evil and
+	// whether prior defeats of this difficulty limit the reward to a summon.
 	const fight = monsterFightContext(state, seat);
 	const enraged = difficulty2Enraged(monster, fight);
 	const statusReduction = difficulty3DamageReduction(startStatus, monster, fight);
@@ -972,9 +972,12 @@ export function fightMonster(
 				? `${monster.name} defeated! You had already defeated ${enragedKills(monster, fight)} Difficulty ${monster.difficulty} monsters: it gives only an Arcane Abyss Summon.`
 				: `${monster.name} defeated! Claim your rewards.`
 		);
-		// Counted for the Difficulty 2 ability (deck cards only, not the permanent monster).
-		if (monster.difficulty === 2 && !monster.permanent) player.difficulty2Kills = (player.difficulty2Kills ?? 0) + 1;
-		if (monster.difficulty === 1 && !monster.permanent) player.difficulty1Kills = (player.difficulty1Kills ?? 0) + 1;
+		// Count the kill once, after this fight's reward was determined. The
+		// persistent monster is a separate pile, not a member of any deck.
+		if (monster.difficulty && !monster.permanent) {
+			const counter = `difficulty${monster.difficulty}Kills` as const;
+			player[counter] = (player[counter] ?? 0) + 1;
+		}
 	}
 	applyTrigger(state, seat, 'onMonsterKill', log, {
 		catalog,

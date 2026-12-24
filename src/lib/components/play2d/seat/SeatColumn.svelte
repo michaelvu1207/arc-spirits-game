@@ -1,34 +1,19 @@
 <script lang="ts">
-	/**
-	 * The seat column on the left of the board: the Powers the player holds, their rune and
-	 * slots as a row, and under it the list of traits. While another player's board is
-	 * being looked at, `player` is that player, so the column describes the board on the stage.
-	 *
-	 * The three sit together in the vertical middle; when they outgrow the column only the
-	 * trait list scrolls, and the rune row above it never moves.
-	 */
-	import type { PlayerProjection, SeatColor, SpectatorProjection } from '$lib/play/types';
-	import type { NavigationPowerFlow } from '$lib/play/navigationPowerView';
+	/** The rune row and trait list for the player currently in view. */
+	import type { PlayerProjection } from '$lib/play/types';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
-	import HeldPowers from './HeldPowers.svelte';
 	import MatSlots from './MatSlots.svelte';
 	import TraitTracker from './TraitTracker.svelte';
 
 	interface Props {
-		room: SpectatorProjection;
-		mySeat: SeatColor | null;
 		/** The player the column describes (mine, or the one being looked at). */
 		player: PlayerProjection | null;
 		assets: ReturnType<typeof getAssetState>;
-		busy?: boolean;
-		/** A Power screen was opened from the held-Powers list (trade, gain a Power). */
-		onOpenPower: (flow: NavigationPowerFlow) => void;
 	}
-	let { room, mySeat, player, assets, busy = false, onOpenPower }: Props = $props();
+	let { player, assets }: Props = $props();
 </script>
 
 <div class="trait-center">
-	<HeldPowers {room} {mySeat} {busy} onOpen={onOpenPower} />
 	{#if player}
 		<div class="rune-row" data-testid="player-runes">
 			<MatSlots {player} {assets} orientation="row" />

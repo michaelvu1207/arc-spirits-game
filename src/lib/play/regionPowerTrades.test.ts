@@ -5,7 +5,7 @@ import { buildLocationInteractions } from './locationInteractions';
 import { getPowerAutoCommand } from './navigationPowerProgress';
 import { regionCatalog, upgradeRegionActionUses } from './regionRules';
 import { normalizeRegionContent } from './regions';
-import { computeLocationInteractions } from './viewV2';
+import { computeLegalCommandTypes, computeLocationInteractions } from './viewV2';
 import { canApply } from './legality';
 import type { GameCommand, GameActor, PlayCatalog, PublicGameState } from './types';
 
@@ -94,7 +94,7 @@ describe('region rules', () => {
 		]);
 	});
 	test.each(['Forest Region'])(
-		'%s rejects row 1 (once the Power trade, now the Monster Fight, which only startCombat resolves) without spending the Rune',
+		'%s rejects generic resolution of the monster trade without spending the Rune',
 		(name) => {
 			const state = setup(name);
 			const command: GameCommand = {
@@ -105,18 +105,23 @@ describe('region rules', () => {
 			expect(applyGameCommand(state, actor, command, catalog).ok).toBe(false);
 			expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
 			expect(state.players.Red!.powerInventory).toEqual(['thorn-ward']);
-			expect(computeLocationInteractions(state, state.players.Red!, catalog).map((i) => i.rowIndex)).toEqual([0, 1]);
-			// No card in the hand: the Monster Fight is not affordable.
-			expect(computeLocationInteractions(state, state.players.Red!, catalog)[1].affordable).toBe(false);
+			const rows = computeLocationInteractions(state, state.players.Red!, catalog);
+			expect(rows.map((i) => i.rowIndex)).toEqual([0, 1]);
+			// Empty hand: the shared 2-rune payment can start a draw, not a fight.
+			expect(rows[1]).toMatchObject({ affordable: true, plains: { draw: true, fight: false } });
 		}
 	);
 	test.each(['Forest Region', 'Water Region', 'Fire Region'])(
 		'%s cannot buy or replace Powers through the shortcut',
 		(name) => {
 			const state = setup(name);
-			expect(
-				applyGameCommand(state, actor, { type: 'acquireNavigationPower', runeSlot: 9 }, catalog).ok
-			).toBe(false);
+			const command = { type: 'acquireNavigationPower', runeSlot: 9 } as const;
+			expect(computeLegalCommandTypes(state, 'Red', catalog)).not.toContain(command.type);
+			expect(canApply(state, actor, command, catalog)).toBe(false);
+			expect(applyGameCommand(state, actor, command, catalog)).toMatchObject({
+				ok: false,
+				error: { code: 'no_interaction' }
+			});
 			expect(state.players.Red!.mats.at(-1)!.hasRune).toBe(true);
 		}
 	);

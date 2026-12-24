@@ -2,7 +2,7 @@
 	import type { SpectatorProjection, SeatColor, NavigationDestination } from '$lib/play/types';
 	import { LOCATION_ACCENT, locationLabel } from '$lib/play/locations';
 	import type { GameLocationAsset, IconPoolEntry } from '$lib/types';
-	import { playerRing, storageUrl } from '../helpers';
+	import { locationDisplayRows, playerRing, storageUrl } from '../helpers';
 	import Astrolabe from './Astrolabe.svelte';
 	import { MAX_DIAL_DIAMETER, REALMS } from './astrolabe';
 	import RealmActions from './RealmActions.svelte';
@@ -46,7 +46,7 @@
 	const realms = $derived(
 		REALMS.map((realm) => {
 			const { name, side } = realm;
-			const rows = gameLocations.get(name)?.reward_rows ?? [];
+			const rows = locationDisplayRows(name, gameLocations.get(name)?.reward_rows);
 			const description =
 				name === 'Arcane Abyss'
 					? 'Draw a monster card. Use your battle action to fight or summon.'
@@ -90,7 +90,7 @@
 	}
 	const tip = $derived.by(() => {
 		const key = parseTipAttr(tipKey);
-		return key ? resolveTip(key, gameLocations.get(key.place)?.reward_rows ?? [], iconPool) : null;
+		return key ? resolveTip(key, realms.find((r) => r.name === key.place)?.rows ?? [], iconPool) : null;
 	});
 
 	function hover(name: NavigationDestination | null) {

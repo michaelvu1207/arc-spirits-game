@@ -21,10 +21,13 @@ import { DICE_REPLACEMENT_KIND, keepPendingDice } from '../diceReplacement';
 import { applyTrigger } from '../effects/apply';
 import { resolveNavigationPowerReveal } from '../navigationPowerEffects';
 import { fightMonster } from '../combat';
+import { canApply } from '../legality';
 import {
 	buildLocationInteractions,
+	canAfford,
 	eligibleCostSlots,
 	isMonsterFightRow,
+	monsterFightsLeft,
 	monsterFightTradeAt,
 	type LocationInteraction
 } from '../locationInteractions';
@@ -207,7 +210,7 @@ function effectOf(s: PublicGameState, seat: SeatColor, cmd: GameCommand, catalog
 	const parts = random ? [...same, 'plus a random result'] : same;
 	return parts.length
 		? parts.join('; ')
-		: 'no change to your Barrier, Max Barrier, VP, dice, items or Powers';
+		: 'no change to your Barrier, Max Barrier, VP, dice or items';
 }
 
 function failureOf(s: PublicGameState, seat: SeatColor, cmd: GameCommand, catalog: PlayCatalog) {
@@ -275,16 +278,29 @@ function fightRowLine(
 	const me = s.players[seat]!;
 	const head = `(${n}) ${interactionSummary(row)}`;
 	const hand = me.monsterHand ?? [];
+	// A fight needs a held card and a battle action. A draw needs neither.
+	// Check real commands so a lone Lurker still counts when every deck is empty.
+	const actor = botActorFor(s, seat);
+	const canDraw = (cmd: Extract<GameCommand, { type: 'drawMonsterCards' }>) =>
+		canApply(s, actor, cmd, catalog) ?? errorOf(s, seat, cmd, catalog) === null;
+	const decks = ([1, 2, 3] as const).filter((difficulty) => canDraw({ type: 'drawMonsterCards', difficulty }));
+	const permanent = canDraw({ type: 'drawMonsterCards', difficulty: 1, permanent: true });
+	const sources = [
+		...(decks.length ? [`Difficulty ${decks.join('/')}`] : []),
+		...(permanent ? [s.permanentMonster?.name ?? 'the permanent monster'] : [])
+	].join(' or ');
 	if (hand.length === 0) {
-		// No card to fight yet: the same payment draws one here first.
-		const canDraw = ([1, 2, 3] as const).some((difficulty) => errorOf(s, seat, { type: 'drawMonsterCards', difficulty }, catalog) === null);
-		return canDraw
-			? `${head}: possible; you hold no monster card, so draw one here first, then you may fight it with the same payment`
-			: `${head}: NOT POSSIBLE now — you hold no monster card and cannot pay for a draw here`;
+		if (!sources) return `${head}: NOT POSSIBLE now — you hold no monster card and ${canAfford(row, me.mats) ? 'no draw is available' : 'cannot pay for a draw here'}`;
+		const fight = monsterFightsLeft(me, true, s.round) > 0
+			? 'then you may fight a kept card with the same payment'
+			: 'no battle action left to fight this round';
+		return `${head}: possible; you hold no monster card, so draw one here first (${sources}); ${fight}`;
 	}
 	const tries = hand.map((card, handIndex) => ({ card, error: errorOf(s, seat, { type: 'startCombat', handIndex }, catalog) }));
 	const open = tries.filter((t) => t.error === null);
 	if (open.length === 0) {
+		const reason = [...new Set(tries.map((t) => t.error))].join('; ');
+		if (sources) return `${head}: possible to draw from ${sources}; cannot fight now — ${reason}`;
 		const payers = [
 			...new Set(
 				row.cost.flatMap((req) =>
@@ -292,9 +308,10 @@ function fightRowLine(
 				)
 			)
 		];
-		return `${head}: NOT POSSIBLE now — ${[...new Set(tries.map((t) => t.error))].join('; ')}; you hold ${payers.join(', ') || 'no basic rune'} that pays it`;
+		return `${head}: NOT POSSIBLE now — ${reason}; you hold ${payers.join(', ') || 'no basic rune'} that pays it`;
 	}
-	return `${head}: possible; you may fight ${open.map((t) => t.card.name).join(' or ')} (trial fights below), and draw one monster card with the same payment; the fight is repeatable only while you have a battle action left`;
+	const draw = sources ? `; you can also draw from ${sources} with the same payment` : '';
+	return `${head}: possible; you may fight ${open.map((t) => t.card.name).join(' or ')} (trial fights below)${draw}`;
 }
 
 // ── Monster facts ───────────────────────────────────────────────────────────
@@ -511,7 +528,8 @@ function revealFactLines(state: PublicGameState, seat: SeatColor, catalog: PlayC
 		const s = structuredClone(state);
 		const p = s.players[seat]!;
 		p.pendingMonsterDraw = null as never;
-		p.monsterHand = [...(p.monsterHand ?? []), structuredClone(card)];
+		// A full hand must swap; don't simulate an illegal two-card hand.
+		p.monsterHand = [...(p.monsterHand ?? []).slice(0, MONSTER_HAND_LIMIT - 1), structuredClone(card)];
 		const stats = fightStats(s, seat, p.monsterHand.length - 1, catalog, TRIALS, (k) =>
 			trialSeed(state, seat, `reveal${i}`, k)
 		);
@@ -538,18 +556,12 @@ export function decisionFacts(
 			];
 		const me = state.players[seat];
 		if (state.phase !== 'location') return [];
-		// The Great Plains: its Monster Fight trade fights held cards there, so the same hand facts.
-		if (me && me.navigationDestination !== 'Arcane Abyss' && monsterFightTradeAt(catalog.locations, me.navigationDestination)) {
-			const facts = monsterFactLines(state, seat, catalog, { destination: me.navigationDestination ?? undefined });
-			return facts.length
-				? [`MONSTER HAND, for the ${locationLabel(me.navigationDestination ?? '')} Monster Fight (${TRIALS} trial fights each, practice rolls):`, ...facts.map((l) => `  ${l}`)]
-				: [];
-		}
-		if (me?.navigationDestination !== 'Arcane Abyss') return [];
+		const destination = me?.navigationDestination;
+		if (!me || !destination || (destination !== 'Arcane Abyss' && !monsterFightTradeAt(catalog.locations, destination))) return [];
 		if (kind === 'monster-reveal') {
 			const lines = revealFactLines(state, seat, catalog);
 			// The card may replace a held one, so the held cards' fights are shown too.
-			const held = me.pendingMonsterDraw?.maxCards === 1 && (me.monsterHand?.length ?? 0) > 0 ? monsterFactLines(state, seat, catalog) : [];
+			const held = me.pendingMonsterDraw?.maxCards === 1 && (me.monsterHand?.length ?? 0) > 0 ? monsterFactLines(state, seat, catalog, { destination }) : [];
 			return lines.length
 				? [
 						`MONSTER CARDS REVEALED (${TRIALS} trial fights each, practice rolls):`,
@@ -558,10 +570,11 @@ export function decisionFacts(
 					]
 				: [];
 		}
-		const facts = monsterFactLines(state, seat, catalog);
+		const facts = monsterFactLines(state, seat, catalog, { destination });
+		const where = destination === 'Arcane Abyss' ? '' : `, for the ${locationLabel(destination)} Monster Fight`;
 		return facts.length
 			? [
-					`MONSTER HAND (${TRIALS} trial fights each, practice rolls):`,
+					`MONSTER HAND${where} (${TRIALS} trial fights each, practice rolls):`,
 					...facts.map((l) => `  ${l}`)
 				]
 			: [];

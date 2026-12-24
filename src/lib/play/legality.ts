@@ -120,6 +120,7 @@ export function canApply(
 			return true;
 		}
 		case 'acquireNavigationPower':
+			return false; // Retired. Old clients may still send this command.
 		case 'tradeNavigationPower':
 		case 'respondNavigationPowerTrade':
 			return undefined;
