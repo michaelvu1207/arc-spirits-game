@@ -323,7 +323,7 @@
 			<h2>Host a game</h2>
 			<fieldset aria-label="Host a game" disabled={busy !== null}>
 				<div class="timer-setting">
-					<span id="timer-label">Navigation timer per round</span>
+					<span id="timer-label">Navigation timer</span>
 					<select
 						class="field timer-select"
 						aria-label="Navigation timer per round"
@@ -385,8 +385,7 @@
 					</label>
 				{/if}
 				<label class="toggle"
-					><input class="game-check" type="checkbox" bind:checked={showInvite} />Show invite link
-					when the room opens</label
+					><input class="game-check" type="checkbox" bind:checked={showInvite} />Show invite link</label
 				>
 				<button
 					class="game-btn amber create-btn"
@@ -851,6 +850,31 @@
 		.setup,
 		.browse {
 			padding-inline: 0;
+		}
+	}
+	/* On a short landscape screen share the top row with Menu and Settings.
+	   Preserve the heading for assistive tech and the full 44px touch targets. */
+	@media (min-width: 561px) and (max-height: 374px) {
+		.heading {
+			position: absolute;
+			clip-path: inset(50%);
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+		}
+		.options {
+			margin-inline: 104px;
+			flex-wrap: nowrap;
+		}
+		.identity .field {
+			width: min(100%, 260px);
+		}
+		.identity:has(+ .edit) span {
+			display: none;
+		}
+		.tables {
+			margin-top: 6px;
+			padding-top: 3px;
 		}
 	}
 </style>
