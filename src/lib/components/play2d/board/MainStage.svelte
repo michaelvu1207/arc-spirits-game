@@ -29,6 +29,7 @@
 	import AugmentPlacement from '../stage/AugmentPlacement.svelte';
 	import CorruptionDiscard from '../stage/CorruptionDiscard.svelte';
 	import RuneDiscard from '../stage/RuneDiscard.svelte';
+	import { pendingDiceReplacement } from '$lib/play/diceReplacement';
 	import DecisionCards from '../stage/DecisionCards.svelte';
 	import InfiltratorSwap from '../stage/InfiltratorSwap.svelte';
 	import AbyssStage, { type AbyssAction, type AbyssView, type KeepOptions } from '../stage/AbyssStage.svelte';
@@ -392,8 +393,9 @@
 	const myEncounterVote = $derived(myPlayer?.encounterVote ?? null);
 
 
+	const replacingDice = $derived(!!pendingDiceReplacement(myPlayer));
 	const needsCorruptionDiscard = $derived(
-		activeAction !== 'combat' && (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0
+		!replacingDice && activeAction !== 'combat' && (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0
 	);
 	// In the Awakening step a pending decision card comes before the augment
 	// placement screen, which used to cover it (play test 2; see stagePriority.ts).
@@ -407,7 +409,7 @@
 		)
 	);
 	const needsAugmentPlacement = $derived(
-		showsAugmentPlacement({
+		!replacingDice && showsAugmentPlacement({
 			phase: room.phase,
 			activeAction,
 			unplacedAugments: myPlayer?.unplacedAugments?.length ?? 0,
@@ -418,9 +420,10 @@
 		})
 	);
 	const needsAbilityDecision = $derived(
-		activeAction !== 'combat' &&
-			(room.phase === 'location' || room.phase === 'encounter' || navDecision) &&
-			(myPlayer?.pendingDecisions?.length ?? 0) > 0
+		replacingDice ||
+			(activeAction !== 'combat' &&
+				(room.phase === 'location' || room.phase === 'encounter' || navDecision) &&
+				(myPlayer?.pendingDecisions?.length ?? 0) > 0)
 	);
 	/** The pending monster reward asks the player something (one of several, or a rune). */
 	const rewardAsks = $derived.by(() => {
@@ -438,6 +441,7 @@
 			if (navExpired && mySeat) return 'Revealing destinations…';
 			return confirmedDestination && mySeat ? 'Destination Locked.' : 'Choose a Destination.';
 		}
+		if (replacingDice) return 'Attack dice full.';
 		if (needsCorruptionDiscard) return 'Discard Spirits.';
 		if (needsAugmentPlacement) return 'Place Augments.';
 		if (needsAbilityDecision) {
@@ -569,7 +573,7 @@
 			{:else if needsAbilityDecision}
 				<!-- W2b: decisions as ability cards — class art header, prompt headline,
 				     full-width choice rows; pickers (Arcane Alchemist dice) live inside the card. -->
-				<div class="scene-flow decision-flow" data-testid="decision-cards">
+				<div class="scene-flow decision-flow" data-scrolls data-testid="decision-cards">
 					<DecisionCards
 						{myPlayer}
 						{assets}
@@ -1141,6 +1145,7 @@
 	}
 	/* A row of ability cards scrolls inside the stage (the column itself is scene.css). */
 	.decision-flow {
+		touch-action: pan-y;
 		gap: clamp(0.6rem, 1.6vh, 1rem);
 		overflow-y: auto;
 		overscroll-behavior: contain;

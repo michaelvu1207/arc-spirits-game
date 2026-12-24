@@ -11,8 +11,8 @@
  *   - Abyss monster cards: which deck to draw from and which revealed card to keep (the bots use
  *     `bots/monsterCardAutopilot.ts`);
  *   - decision cards in EVERY phase (Rider and Falconer cards appear in the Location phase; the
- *     ML surface only offers `resolveDecision` in the Awakening phase), with the dice picker
- *     expanded (Sentinel, Arcane Alchemist);
+ *     ML surface only offers ordinary class cards in Awakening). Both surfaces share the dice
+ *     picker and prioritize attack-dice replacement in every phase;
  *   - augment placement in every phase (the reducer allows it; the ML surface only offers it in
  *     Awakening);
  *   - every "or" option of a location row (the ML surface stops at 3) and only the variants that
@@ -26,7 +26,7 @@
 
 import { augmentClassChoices } from '../augments';
 import { actionIdForCommand } from '../bots/contract';
-import { decisionPickerSpec } from '../decisionPicker';
+import { pendingDiceReplacement } from '../diceReplacement';
 import { canApply } from '../legality';
 import {
 	buildLocationInteractions,
@@ -38,7 +38,7 @@ import {
 	originRuneOptions,
 	type LocationInteraction
 } from '../locationInteractions';
-import { enumerateCandidates } from '../ml/actions';
+import { decisionCommands, enumerateCandidates } from '../ml/actions';
 import { buildMonsterRewards } from '../monsterRewards';
 import { isNavigationPowerRune } from '../navigationPowers';
 import { getPowerAutoCommand } from '../navigationPowerProgress';
@@ -48,10 +48,8 @@ import { embersCard } from '../guardians';
 import { botActorFor } from '../server/botPolicy';
 import {
 	ALL_DESTINATIONS,
-	DICE_TIER_ORDER,
 	MAX_SPIRITS,
 	type GameCommand,
-	type PendingDecision,
 	type PlayCatalog,
 	type PrivatePlayerState,
 	type PublicGameState,
@@ -417,43 +415,6 @@ function replaceSummonCommands(me: PrivatePlayerState): GameCommand[] {
 
 // ── Decision cards and augments (every phase) ────────────────────────────────
 
-function decisionCommands(me: PrivatePlayerState, decision: PendingDecision): GameCommand[] {
-	const picker = decisionPickerSpec(decision, me);
-	const out: GameCommand[] = [];
-	for (const option of decision.options) {
-		if (!picker || option.id !== 'yes') {
-			out.push({ type: 'resolveDecision', decisionId: decision.id, optionId: option.id });
-			continue;
-		}
-		// Dice picker: one action per distinct tier multiset (same-tier dice are interchangeable).
-		const tierById = new Map(me.attackDice.map((die) => [die.instanceId, die.tier] as const));
-		const eligible = [...picker.eligibleInstanceIds].sort(
-			(a, b) =>
-				DICE_TIER_ORDER.indexOf(tierById.get(a) ?? 'basic') -
-				DICE_TIER_ORDER.indexOf(tierById.get(b) ?? 'basic')
-		);
-		const sizes =
-			picker.minCount != null
-				? Array.from({ length: picker.count - picker.minCount + 1 }, (_, i) => picker.minCount! + i)
-				: [picker.count];
-		const seen = new Set<string>();
-		for (const size of sizes) {
-			for (const ids of combinations(eligible, size, 4096)) {
-				const key = ids.map((id) => tierById.get(id) ?? '?').join('|');
-				if (seen.has(key)) continue;
-				seen.add(key);
-				out.push({
-					type: 'resolveDecision',
-					decisionId: decision.id,
-					optionId: option.id,
-					selectedInstanceIds: ids
-				});
-			}
-		}
-	}
-	return out;
-}
-
 function augmentCommands(me: PrivatePlayerState, catalog: PlayCatalog): GameCommand[] {
 	const out: GameCommand[] = [];
 	const augments = me.unplacedAugments ?? [];
@@ -490,6 +451,8 @@ export function agentCandidates(
 ): { candidates: GameCommand[]; powerPrompt: boolean } {
 	const me = state.players[seat];
 	if (!me || state.status !== 'active') return { candidates: [], powerPrompt: false };
+	const replacement = pendingDiceReplacement(me);
+	if (replacement) return { candidates: decisionCommands(me, replacement), powerPrompt: false };
 	if (getPowerAutoCommand(state, seat)) {
 		const prompt = powerPromptCommands(state, seat);
 		if (prompt.length > 0) return { candidates: prompt, powerPrompt: true };
@@ -533,9 +496,10 @@ export function agentLegalCommands(
 ): SurfaceResult {
 	const all = agentCandidates(state, seat, catalog);
 	const powerPrompt = all.powerPrompt;
-	// Embers' reveal card comes before anything else the player does this round: while it is
-	// open, its options are the only actions offered (another action would skip it).
-	const embers = embersCard(state.players[seat]);
+	// The dice choice takes precedence without skipping Embers' reveal card. Once the
+	// dice are settled, offer Embers before other actions (which would skip it).
+	const me = state.players[seat];
+	const embers = !pendingDiceReplacement(me) && embersCard(me);
 	const candidates =
 		embers && (state.phase === 'encounter' || state.phase === 'location')
 			? all.candidates.filter((c) => c.type === 'resolveDecision' && c.decisionId === embers.id)

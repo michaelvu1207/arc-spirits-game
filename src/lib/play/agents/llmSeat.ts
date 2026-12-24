@@ -80,7 +80,7 @@ interface SendResult {
 	note?: string;
 	fatal: boolean;
 }
-const DECLINE_IDS = /^(decline|no|keep:|skip|none)/i;
+const DECLINE_IDS = /^(decline|no|keep(?:$|:)|skip|none)/i;
 
 /**
  * The safe fallback: finish/yield when that is legal, else the option that declines or keeps

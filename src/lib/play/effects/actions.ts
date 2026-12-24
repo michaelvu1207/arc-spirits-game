@@ -11,15 +11,9 @@
 import { DICE_TIER_ORDER, isEvilAlignment, MAX_ATTACK_DICE } from '../types';
 import type { DiceTier, PendingAugment, PrivatePlayerState, PublicGameState } from '../types';
 import { nextId } from '../rng';
+import { offerDiceReplacement, permanentDiceCount } from '../diceReplacement';
 import type { EffectAction, EffectCondition } from './registry';
 import type { EffectContext } from './context';
-
-/** The attack-dice pool is capped at a flat 10 for every player (no longer tied to max barrier). */
-function diceCap(): number {
-	return MAX_ATTACK_DICE;
-}
-
-
 
 /**
  * Synthetic rune id for a generic, classless Spirit Augment gained via `gainAugment`
@@ -172,17 +166,18 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 	const scaled = (n: number) => n * multiplier;
 	switch (action.kind) {
 		case 'gainAttackDice': {
-			const cap = diceCap();
-			const want = scaled(action.amount);
-			let added = 0;
-			for (let i = 0; i < want && player.attackDice.length < cap; i += 1) {
+			const want = Math.max(0, Math.trunc(scaled(action.amount)));
+			const room = Math.max(0, MAX_ATTACK_DICE - permanentDiceCount(player));
+			const added = Math.min(want, room);
+			for (let i = 0; i < added; i += 1) {
 				player.attackDice.push({ instanceId: nextId(state.rng, 'die'), tier: action.tier });
-				added += 1;
 			}
-			if (added > 0) {
-				log.push(`Gained ${added} ${action.tier} attack dice.`);
+			if (added > 0) log.push(`Gained ${added} ${action.tier} attack dice.`);
+			if (offerDiceReplacement(state, player, action.tier, want - added)) {
+				log.push(`Attack dice full. Choose whether to replace dice with ${want - added} ${action.tier}.`);
+			} else if (added === 0) {
+				log.push(`Attack-dice pool is already at the cap (${MAX_ATTACK_DICE}).`);
 			}
-			else log.push(`Attack-dice pool is already at the cap (${cap}).`);
 			break;
 		}
 		case 'gainMaxBarrier': {

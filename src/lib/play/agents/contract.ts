@@ -18,7 +18,7 @@ import type { Strategy } from './strategy';
 
 export const AGENT_CONTRACT_VERSION = 'arc-agent-v1';
 /** Bump when the prompt text or its structure changes (benchmarks compare like with like). */
-export const PROMPT_VERSION = 'agent-prompt-v3';
+export const PROMPT_VERSION = 'agent-prompt-v4';
 export const HARNESS_VERSION = 'agent-harness-0.3.0';
 
 /** What the decision is about, for prompts, summaries and metrics. */

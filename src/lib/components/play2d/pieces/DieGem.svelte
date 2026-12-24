@@ -22,6 +22,10 @@
 		tier: DiceTier;
 		image?: string | null;
 		selected?: boolean;
+		/** Name the action and distinguish individual dice of the same tier. */
+		ariaLabel?: string;
+		/** A one-tap action isn't a toggle. */
+		toggle?: boolean;
 		disabled?: boolean;
 		/** Ineligible (engine verdict): visible, dimmed + locked; tap reveals `reason`. */
 		locked?: boolean;
@@ -35,6 +39,8 @@
 		tier,
 		image = null,
 		selected = false,
+		ariaLabel,
+		toggle = true,
 		disabled = false,
 		locked = false,
 		reason = null,
@@ -66,8 +72,9 @@
 	class:reveal={revealed}
 	style="--tier: {TIER_COLOR[tier]}"
 	disabled={disabled && !locked}
-	aria-pressed={selected}
-	aria-disabled={locked}
+	aria-label={ariaLabel}
+	aria-pressed={toggle ? selected : undefined}
+	aria-disabled={locked || disabled}
 	title={locked ? (reason ?? TIER_LABEL[tier]) : `${TIER_LABEL[tier]} Attack die`}
 	data-testid={testid}
 	onclick={tap}
@@ -196,7 +203,9 @@
 		filter: grayscale(0.85) saturate(0.35);
 	}
 	.die:focus-visible {
-		outline: none;
+		outline: 2px solid #fff;
+		outline-offset: 1px;
+		border-radius: 8px;
 	}
 	.die:focus-visible .facet {
 		box-shadow:

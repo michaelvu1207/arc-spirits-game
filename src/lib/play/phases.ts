@@ -12,6 +12,7 @@
  * The runtime stays a pure reducer; these helpers contain no I/O.
  */
 
+import { keepPendingDice, pendingDiceReplacement, refreshDiceReplacements } from './diceReplacement';
 import type {
 	AwakenGrant,
 	AwakenLockedOffer,
@@ -72,6 +73,7 @@ function clearPhaseReady(state: PublicGameState): void {
 export function seatHasResolutionWork(state: PublicGameState, seat: SeatColor): boolean {
 	const player = state.players[seat];
 	if (!player) return false;
+	if (pendingDiceReplacement(player)) return true;
 	if (
 		player.navigationPowerOffers?.length ||
 		player.pendingNavigationTrade ||
@@ -283,6 +285,7 @@ export function encounterAggressors(
 export function enterEncounter(state: PublicGameState, catalog?: PlayCatalog): void {
 	state.phase = 'encounter';
 	state.phaseDeadline = null; // re-stamped by the service for the new phase
+	state.phaseDeadlineExtensions = 0;
 	// Fresh phase → clear last round's encounter votes for everyone.
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
@@ -298,7 +301,9 @@ export function enterEncounter(state: PublicGameState, catalog?: PlayCatalog): v
 	for (const seat of state.activeSeats) {
 		const player = state.players[seat];
 		if (!player) continue;
-		const mustAnswer = !!embersCard(player) && contested.has(player.navigationDestination);
+		refreshDiceReplacements(player);
+		const mustAnswer = !!pendingDiceReplacement(player) ||
+			(!!embersCard(player) && contested.has(player.navigationDestination));
 		player.phaseReady = !aggressors.has(seat) && !mustAnswer;
 	}
 }
@@ -320,6 +325,7 @@ export function enterLocation(state: PublicGameState, catalog?: PlayCatalog): vo
 	for (const seat of state.activeSeats) {
 		if (!state.players[seat]?.navigationDestination) continue;
 		applyTrigger(state, seat, 'locationPhase', [], { catalog });
+		refreshDiceReplacements(state.players[seat]!);
 	}
 	// Petra (guardian): may take Spirit Augments off her spirits into her reserve.
 	for (const seat of state.activeSeats) offerPetraTake(state, seat);
@@ -391,6 +397,7 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
 		recordTravelingTraderProgress(player);
 		expireLocationPhaseDecisions(state, seat, awakeningLog, catalog);
 		applyTrigger(state, seat, 'awakeningPhase', awakeningLog, { catalog });
+		refreshDiceReplacements(player);
 		// Surface the awakening-phase grants (Cursed Spirit rewards, Abyss Harbinger,
 		// Dawn Sovereign VP, …) so the player sees what they earned this round.
 		if (awakeningLog.length > 0) {
@@ -478,6 +485,8 @@ function applyFinalScoring(state: PublicGameState, catalog?: PlayCatalog): void 
 		if (!player) continue;
 		const log: string[] = [];
 		applyTrigger(state, seat, 'awakeningPhase', log, { catalog });
+		// There is no next turn in which to use a die.
+		keepPendingDice(player);
 		for (const grant of collectBenefitGrants(player)) {
 			if (grant.kind === 'vp' && grant.amount > 0) {
 				player.victoryPoints = (player.victoryPoints ?? 0) + grant.amount;
@@ -758,6 +767,12 @@ export function forceAdvancePhase(state: PublicGameState, catalog?: PlayCatalog)
 			}
 			if (!progressed) break;
 		}
+	}
+	// The outgoing step can itself grant dice (e.g. an auto-claimed reward).
+	// Keep the owner's current pool. New offers from the NEXT step must survive.
+	for (const seat of state.activeSeats) {
+		const player = state.players[seat];
+		if (player) keepPendingDice(player);
 	}
 	switch (state.phase) {
 		case 'navigation': {

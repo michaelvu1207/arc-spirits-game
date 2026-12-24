@@ -49,6 +49,7 @@
 	import InfoLegend from '../hud/InfoLegend.svelte';
 	import { infoContextFor } from '../hud/infoContext';
 	import Leaderboard from '../hud/Leaderboard.svelte';
+	import { pendingDiceReplacement } from '$lib/play/diceReplacement';
 	import MainStage, { type ActiveAction, type StageTakeover } from './MainStage.svelte';
 	import CompositionStage from '../seat/CompositionStage.svelte';
 	import DestinationReveal from '../stage/DestinationReveal.svelte';
@@ -122,6 +123,7 @@
 	const isHost = $derived(member.role === 'host');
 	const myPlayer = $derived(mySeat ? (room.players[mySeat] ?? null) : null);
 	const busy = $derived(pendingAction !== null);
+	const replacingDice = $derived(!!pendingDiceReplacement(myPlayer));
 	// This seat's engine-computed action surface (RoomView v2 affordances, threaded
 	// over both the WS and HTTP transports). Null until the server ships it.
 	const myAffordances = $derived(mySeat ? (playState.affordances[mySeat] ?? null) : null);
@@ -232,6 +234,7 @@
 		if (!mySeat) return;
 		if (
 			navOpen ||
+			replacingDice ||
 			myPlayer?.pendingDraw ||
 			myPlayer?.pendingReward ||
 			(room.phase === 'cleanup' && myPlayer?.pendingCorruptionDiscard) ||
@@ -249,7 +252,7 @@
 
 	// Picking a realm locks it immediately. Change selection reopens the dial.
 	const hasPowerWork = $derived((myPlayer?.pendingPowerDrafts?.length ?? 0) > 0 || (myPlayer?.navigationPowerOffers?.length ?? 0) > 0 || !!myPlayer?.pendingNavigationTrade);
-	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !hasPowerWork && !busy);
+	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !hasPowerWork && !replacingDice && !busy);
 	// Re-read time at input, including the gap before the next timer tick or
 	// the first click after the browser has suspended a background tab.
 	function canSubmitDestination() {
@@ -464,7 +467,7 @@
 		}
 	});
 	const powerChoice = $derived(
-		navigationPowerChoice(room, mySeat, { destination: pendingPowerDestination, flow: powerFlow })
+		replacingDice ? null : navigationPowerChoice(room, mySeat, { destination: pendingPowerDestination, flow: powerFlow })
 	);
 	function closePowerChoice() {
 		powerFlow = null;
@@ -988,7 +991,7 @@
 		}
 		// Not while something else owns the centre (a reveal still playing): the gain is taken
 		// when the player can see it arrive.
-		if (!mySeat || room.phase !== 'benefits' || benefitsAskSomething || busy || moment !== null) return;
+		if (!mySeat || room.phase !== 'benefits' || replacingDice || benefitsAskSomething || busy || moment !== null) return;
 		if (benefitsAutoRound === room.round) return;
 		benefitsAutoRound = room.round;
 		void takeBenefits(pending.grants.map((grant) => `${grant.source}: ${fixedGainLabel(grant)}`));
@@ -1083,7 +1086,7 @@
 	);
 	// A decision is being staged in the centre (a payment takeover, a Power choice): the pass
 	// control parks until it is finished or cancelled.
-	const stageDeciding = $derived(stageTakeover !== null || moment === 'powerChoice');
+	const stageDeciding = $derived(replacingDice || stageTakeover !== null || moment === 'powerChoice');
 	// The RULES verdict comes from the engine when available (F3: the client no
 	// longer re-derives phase legality and misses cases like a location-phase
 	// corruption discard). Without affordances, keep the legacy client guess.
@@ -1095,7 +1098,7 @@
 	const passBlockedReason = $derived.by(() => {
 		// Monster choices already provide Back / Put it back. Passing stays
 		// blocked, but a second, disabled control would only repeat that decision.
-		if (!passViewGates || stageTakeover === 'monster') return null;
+		if (!passViewGates || replacingDice || stageTakeover === 'monster') return null;
 		if (stageDeciding) return 'Finish or cancel the current action';
 		if (myAffordances && !myAffordances.canPass) {
 			return myAffordances.passBlockedReason ?? myAffordances.pendingWork[0]?.label ?? null;
@@ -1272,8 +1275,8 @@
 			bind:sidePage
 			focus={viewingProfile
 				? 'profile'
-				: stageTakeover === 'monster'
-					? 'monsters'
+				: replacingDice || stageTakeover === 'monster'
+					? 'choice'
 					: room.phase === 'location' && myPlayer?.navigationDestination === 'Arcane Abyss'
 						? 'abyss'
 						: null}
@@ -1282,7 +1285,11 @@
 				{#if !e2eMode && room.status === 'active' && mySeat}
 					<!-- The guide stays mounted (it remembers the steps it has shown) but steps aside
 					     while a moment owns the centre: on a small screen it would sit on top of it. -->
-					<div class="coach-host" class:held={moment !== null} inert={moment !== null}>
+					<div
+						class="coach-host"
+						class:held={moment !== null || replacingDice || stageTakeover === 'monster'}
+						inert={moment !== null || replacingDice || stageTakeover === 'monster'}
+					>
 						<GuidedCoach
 							phase={room.phase}
 							mode={room.mode ?? 'casual'}
@@ -1357,7 +1364,7 @@
 						onPass={holdEncounter}
 						onClaimAwakenReward={claimAwakenReward}
 						{benefitsTakenForMe}
-						notice={gainNote}
+						notice={replacingDice ? null : gainNote}
 						onResolveDecision={resolveDecision}
 						onDismissManual={dismissManual}
 						onConfirmManualAwaken={confirmManualAwaken}

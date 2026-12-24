@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { loadFrozenCatalog } from '../agents/catalog';
 import { agentMemberId, createAgentLobby, pickGuardians, seatsFor } from '../agents/setup';
+import { offerDiceReplacement } from '../diceReplacement';
 import { applyGameCommand } from '../runtime';
 import type { GameCommand, PlayCatalog, PublicGameState, SeatColor } from '../types';
 
@@ -169,6 +170,26 @@ describe('POST /api/ai/act', () => {
 				requireRevision: before
 			})
 		);
+	});
+
+	test('a locked AI seat gets a private dice choice and only its chosen dice are replaced', async () => {
+		const [red, blue] = seats;
+		const player = state.players[red]!;
+		player.attackDice = Array.from({ length: 10 }, (_, i) => ({ instanceId: `red-die-${i}`, tier: 'basic' }));
+		offerDiceReplacement(state, player, 'arcane', 2);
+		const items = await listPendingAiDecisions(NOW);
+		const item = items.find((entry) => entry.seat === red)!;
+		expect(item.model).toBe('claude-opus-5-6');
+		expect(item.actions).toHaveLength(3); // Keep, replace one, replace two.
+		expect(item.prompt).toContain('Incoming: 2 arcane attack dice');
+		expect(item.prompt).not.toContain('red-die-');
+		expect(items.find((entry) => entry.seat === blue)?.prompt).not.toContain('Incoming: 2 arcane');
+		expect(mocks.runRoomCommand).not.toHaveBeenCalled();
+		const pick = item.actions.find((a) => a.label.startsWith('Replace 1 basic'))!;
+		const result = await actForAiSeat({ ...item, actionId: pick.id });
+		expect(result.status).toBe(200);
+		expect(state.players[red]!.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(1);
+		expect(mocks.runRoomCommand).toHaveBeenCalledOnce();
 	});
 
 	test('a stale revision is a 409 carrying the current revision', async () => {

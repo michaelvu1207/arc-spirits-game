@@ -15,6 +15,7 @@ export default defineConfig({
 		'menu-lobby-platform.spec.ts',
 		'menu-tools.spec.ts',
 		'low-poly-platform.spec.ts',
+		'dice-replacement-platform.spec.ts',
 		'monster-summon-platform.spec.ts'
 	],
 	timeout: 120_000,

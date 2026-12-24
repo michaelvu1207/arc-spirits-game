@@ -30,6 +30,7 @@ import { resetCombatFlags, takeDamage, pvpVpForAttack } from '../combat';
 import { applyTrigger } from '../effects/apply';
 import { augmentClassChoices } from '../augments';
 import { decisionPickerSpec } from '../decisionPicker';
+import { DICE_REPLACEMENT_KIND, pendingDiceReplacement } from '../diceReplacement';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import { canApply } from '../legality';
 import {
@@ -46,8 +47,10 @@ import {
 	DICE_TIER_ORDER,
 	type GameActor,
 	type GameCommand,
+	type PendingDecision,
 	type PendingRewardState,
 	type PlayCatalog,
+	type PrivatePlayerState,
 	type PublicGameState,
 	type SeatColor
 } from '../types';
@@ -538,6 +541,50 @@ function emitMonsterRewardCommands(
 }
 
 /**
+ * Both agents and ML choose among the same dice outcomes, not permutations of interchangeable
+ * instances. Replacing a die marked for Raged Berserker also removes that mark, so those variants
+ * are distinct. Offer every tier mix first, before marked variants, in case a prompt is truncated.
+ */
+export function decisionCommands(me: PrivatePlayerState, decision: PendingDecision): GameCommand[] {
+	const picker = decisionPickerSpec(decision, me);
+	const replacement = decision.kind === DICE_REPLACEMENT_KIND;
+	const pickOption = replacement ? 'replace' : 'yes';
+	const out: GameCommand[] = [];
+	for (const option of decision.options) {
+		const command = { type: 'resolveDecision' as const, decisionId: decision.id, optionId: option.id };
+		// A queued offer may no longer have any eligible dice. Never send a bare replacement.
+		if (replacement && option.id === pickOption && !picker) continue;
+		if (!picker || option.id !== pickOption) {
+			out.push(command);
+			continue;
+		}
+
+		const eligibleIds = new Set(picker.eligibleInstanceIds);
+		const eligible = me.attackDice
+			.filter((die) => eligibleIds.has(die.instanceId))
+			.sort((a, b) => DICE_TIER_ORDER.indexOf(a.tier) - DICE_TIER_ORDER.indexOf(b.tier));
+		const marked = new Set(replacement ? me.sentinelDiscardIds : []);
+		const seen = new Set<string>();
+		const seenTiers = new Set<string>();
+		const variants: GameCommand[] = [];
+		for (let size = picker.minCount ?? picker.count; size <= picker.count; size++) {
+			for (const dice of combinations(eligible, size)) {
+				const tiers = dice.map((d) => d.tier).join('|');
+				const cancelled = dice.filter((d) => marked.has(d.instanceId)).map((d) => d.tier).join('|');
+				const key = `${tiers}:${cancelled}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				const bucket = seenTiers.has(tiers) ? variants : out;
+				bucket.push({ ...command, selectedInstanceIds: dice.map((d) => d.instanceId) });
+				seenTiers.add(tiers);
+			}
+		}
+		out.push(...variants);
+	}
+	return out;
+}
+
+/**
  * Enumerate every CANDIDATE command for the current phase (with bounded parameter expansion),
  * calling `emit` for each in a fixed, deterministic order. This is the single source of truth for
  * the action surface — `legalActions` and `legalActionsWithNext` both drive it, so the candidate
@@ -552,6 +599,11 @@ export function enumerateCandidates(
 ): void {
 	const me = state.players[seat];
 	const tryAdd = emit;
+	const replacement = pendingDiceReplacement(me);
+	if (me && replacement) {
+		for (const command of decisionCommands(me, replacement)) tryAdd(command);
+		return;
+	}
 	const powerCommand = getPowerAutoCommand(state, seat);
 	if (powerCommand) {
 		tryAdd(powerCommand);
@@ -756,41 +808,9 @@ export function enumerateCandidates(
 			for (const spirit of me?.spirits ?? [])
 				tryAdd({ type: 'manualAwaken', slotIndex: spirit.slotIndex });
 			// Resolve class decision cards (every option).
-			for (const dec of me?.pendingDecisions ?? []) {
-				const picker = me ? decisionPickerSpec(dec, me) : null;
-				for (const o of dec.options) {
-					if (picker && o.id === 'yes') {
-						const tierById = new Map(
-							(me?.attackDice ?? []).map((die) => [die.instanceId, die.tier] as const)
-						);
-						const eligible = [...picker.eligibleInstanceIds].sort(
-							(a, b) =>
-								DICE_TIER_ORDER.indexOf(tierById.get(a) ?? 'basic') -
-								DICE_TIER_ORDER.indexOf(tierById.get(b) ?? 'basic')
-						);
-						// A free-size picker (Sentinel's discard) offers every size from minCount up.
-						const sizes =
-							picker.minCount != null
-								? Array.from({ length: picker.count - picker.minCount + 1 }, (_, i) => picker.minCount! + i)
-								: [picker.count];
-						const selections = uniqueBy(sizes.flatMap((k) => combinations(eligible, k)), (ids) =>
-							ids
-								.map((id) => tierById.get(id) ?? 'unknown')
-								.sort()
-								.join('|')
-						);
-						for (const selectedInstanceIds of selections) {
-							tryAdd({
-								type: 'resolveDecision',
-								decisionId: dec.id,
-								optionId: o.id,
-								selectedInstanceIds
-							});
-						}
-					} else {
-						tryAdd({ type: 'resolveDecision', decisionId: dec.id, optionId: o.id });
-					}
-				}
+			if (me) {
+				for (const decision of me.pendingDecisions ?? [])
+					for (const cmd of decisionCommands(me, decision)) tryAdd(cmd);
 			}
 			// Place unplaced augments onto spirits (every augment × every legal class × spirit).
 			for (let a = 0; a < (me?.unplacedAugments?.length ?? 0); a++) {
@@ -948,7 +968,8 @@ export function commandMatches(a: GameCommand, b: GameCommand): boolean {
 			return (
 				a.decisionId === other.decisionId &&
 				a.optionId === other.optionId &&
-				(!other.selectedInstanceIds?.length ||
+				// Older yes/no cards allow an automatic pick; a replacement never does.
+				((other.optionId !== 'replace' && !other.selectedInstanceIds?.length) ||
 					sameStrings(a.selectedInstanceIds, other.selectedInstanceIds))
 			);
 		}

@@ -22,6 +22,7 @@ import { normalizeRegionContent } from '../src/lib/play/regions';
 import {
 	applyGameCommand,
 	applyDeadlineAdvance,
+	refreshActiveChoiceDeadline,
 	resolvePassedDeadline,
 	cloneState,
 	ensureStateShape
@@ -34,6 +35,7 @@ import type {
 	PublicGameState
 } from '../src/lib/play/types';
 import { SEAT_COLORS } from '../src/lib/play/types';
+import { pendingDiceReplacement } from '../src/lib/play/diceReplacement';
 import { isReasoningPresenceCommand } from '../src/lib/play/seatHistory';
 import { recordStepHistory } from '../src/lib/play/seatHistoryRecord';
 import {
@@ -382,6 +384,10 @@ export class RoomHost {
 			// Reading a bot's reasoning is not a game action: no deadline moves for it.
 			if (!isReasoningPresenceCommand(command)) {
 				stampPhaseDeadline(next);
+				// Give a just-earned replacement its full window, as the HTTP service does.
+				if (actor.seatColor && pendingDiceReplacement(next.players[actor.seatColor])) {
+					refreshActiveChoiceDeadline(next, actor.seatColor, Date.now());
+				}
 				applyNavLockDeadline(next);
 				// The seat history, in this same commit (seatHistoryRecord.ts).
 				recordStepHistory(next, prev, { seat: actor.seatColor ?? null, command, catalog: this.catalog });

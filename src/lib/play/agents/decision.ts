@@ -4,6 +4,7 @@
  * the viewer-safe request plus the offered commands.
  */
 
+import { pendingDiceReplacement } from '../diceReplacement';
 import { actionIdForCommand } from '../bots/contract';
 import type {
 	GameCommand,
@@ -115,6 +116,13 @@ export function buildDecision(input: {
 	const surface = input.surface ?? agentLegalCommands(state, seat, catalog);
 	const view = seatProjection(state, seat);
 	const kind = decisionKind(view, seat, surface);
+	const me = view.players[seat];
+	let situation = SITUATION[kind];
+	if (kind === 'decision-card' && pendingDiceReplacement(me)) {
+		situation = 'At the attack dice limit, choose which dice to replace or keep your current dice.';
+	} else if (kind === 'monster-reveal' && me?.pendingMonsterDraw?.maxCards === 1) {
+		situation = 'You drew the top monster card of a deck: keep it, swap it for a card you hold, or put it back on top.';
+	}
 	const request: DecisionRequest = {
 		contract: AGENT_CONTRACT_VERSION,
 		promptVersion: PROMPT_VERSION,
@@ -124,11 +132,7 @@ export function buildDecision(input: {
 		round: view.round,
 		phase: view.phase,
 		kind,
-		situation:
-			(kind === 'monster-reveal' && view.players[seat]?.pendingMonsterDraw?.maxCards === 1
-				? 'You drew the top monster card of a deck: keep it, swap it for a card you hold, or put it back on top.'
-				: SITUATION[kind]) +
-			(surface.truncated ? ' (Long list: only the first options are shown.)' : ''),
+		situation: situation + (surface.truncated ? ' (Long list: only the first options are shown.)' : ''),
 		viewText: renderSeatView(view, seat, catalog),
 		events: input.events,
 		actions: offeredActions(surface.commands, view, seat, catalog),

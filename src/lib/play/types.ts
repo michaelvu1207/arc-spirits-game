@@ -427,6 +427,8 @@ export interface PendingDecision {
 	kind: string;
 	prompt: string;
 	options: { id: string; label: string }[];
+	/** Permanent attack dice that could not fit. Owner-only; persisted with the choice. */
+	incomingDice?: { tier: DiceTier; count: number };
 	/** Card header text when the card does not come from a class (e.g. "Cultivate: Fire Region").
 	 *  Without it, the UI derives the class name from `kind`. */
 	sourceLabel?: string;

@@ -40,6 +40,8 @@ import { runesAreWild } from './effects/matMatch';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { navigationPowerBlockers } from './navigationPowerEffects';
+import { pendingDiceReplacement } from './diceReplacement';
+import { diceReplacementError } from './decisionPicker';
 
 /** Pure mirror of activePlayerForActor's null-ness (no mutating ensurePlayerCollections backfill). */
 function seatPlayer(state: PublicGameState, actor: GameActor): PrivatePlayerState | null {
@@ -63,6 +65,12 @@ export function canApply(
 	catalog: PlayCatalog
 ): boolean | undefined {
 	const active = state.status === 'active';
+	const owner = seatPlayer(state, actor);
+	const replacement = pendingDiceReplacement(owner);
+	if (active && replacement && owner && command.type !== 'forceAdvancePhase') {
+		return command.type === 'resolveDecision' && command.decisionId === replacement.id &&
+			!diceReplacementError(replacement, owner, command.optionId, command.selectedInstanceIds);
+	}
 
 	// Same rule as the reducer (navigationPowerBlockers): another seat's owner-only choice
 	// does not hold this seat.
@@ -77,7 +85,6 @@ export function canApply(
 		].includes(command.type)
 	)
 		return false;
-	const owner = seatPlayer(state, actor);
 	const mandatory = owner?.navigationPowerOffers?.filter((o) => o.mandatory) ?? [];
 	if (
 		mandatory.length &&

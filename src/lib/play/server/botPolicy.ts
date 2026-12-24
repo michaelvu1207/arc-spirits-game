@@ -15,6 +15,8 @@ import { getPowerAutoCommand } from '../navigationPowerProgress';
 
 import { applyGameCommand, applyDeadlineAdvance } from '../runtime';
 import { canApply } from '../legality';
+import { decisionPickerSpec } from '../decisionPicker';
+import { pendingDiceReplacement } from '../diceReplacement';
 import { difficulty3DamageReduction, monsterDamageAgainst, monsterFightContext } from '../rules';
 import { createRng, nextInt, type RngState } from '../rng';
 import { getLocationConfig } from '../locations';
@@ -40,6 +42,7 @@ import { applyTrigger, awakenedClassCounts } from '../effects/apply';
 import { ORIGIN_REWARDS } from '../effects/originRewards';
 import {
 	ALL_DESTINATIONS,
+	DICE_TIER_ORDER,
 	SPIRIT_WORLD_ONLY,
 	RUNE_CARRY_LIMIT,
 	MAX_ATTACK_DICE,
@@ -51,6 +54,7 @@ import {
 	type NavigationDestination,
 	type PlayCatalog,
 	type PlayCatalogSpirit,
+	type PrivatePlayerState,
 	type PublicGameState,
 	type SeatColor
 } from '../types';
@@ -156,13 +160,13 @@ function playMonsterCards(
 /**
  * Does this seat still need to act this phase? A seat is "done" when its
  * phaseReady flag is set (encounter / location / cleanup) or — for navigation —
- * once its destination is locked.
+ * once its destination is locked. Outstanding dice and power choices take priority.
  */
 export function botSeatNeedsToAct(state: PublicGameState, seat: SeatColor): boolean {
 	if (state.status !== 'active') return false;
 	const player = state.players[seat];
 	if (!player) return false;
-	if (getPowerAutoCommand(state, seat)) return true;
+	if (pendingDiceReplacement(player) || getPowerAutoCommand(state, seat)) return true;
 
 	switch (state.phase) {
 		case 'navigation':
@@ -176,6 +180,41 @@ export function botSeatNeedsToAct(state: PublicGameState, seat: SeatColor): bool
 		default:
 			return false;
 	}
+}
+
+/** Offline and scripted seats take the strongest pool they can, replacing weakest dice first.
+ * Live model seats make their own choice from the full list of offered actions. */
+export function preferredDiceReplacement(
+	player: Pick<PrivatePlayerState, 'attackDice' | 'pendingDecisions' | 'navigationPowerTemporaryDice'>
+): Extract<GameCommand, { type: 'resolveDecision' }> | null {
+	const decision = pendingDiceReplacement(player);
+	if (!decision) return null;
+	const picker = decisionPickerSpec(decision, player);
+	const incoming = decision.incomingDice;
+	if (picker && incoming) {
+		const eligible = new Set(picker.eligibleInstanceIds);
+		const rank = DICE_TIER_ORDER.indexOf(incoming.tier);
+		const selectedInstanceIds = player.attackDice
+			.filter((d) => eligible.has(d.instanceId) && DICE_TIER_ORDER.indexOf(d.tier) < rank)
+			.sort((a, b) => DICE_TIER_ORDER.indexOf(a.tier) - DICE_TIER_ORDER.indexOf(b.tier))
+			.slice(0, picker.count)
+			.map((die) => die.instanceId);
+		if (selectedInstanceIds.length >= (picker.minCount ?? picker.count)) {
+			return {
+				type: 'resolveDecision',
+				decisionId: decision.id,
+				optionId: 'replace',
+				selectedInstanceIds
+			};
+		}
+	}
+	return { type: 'resolveDecision', decisionId: decision.id, optionId: 'keep' };
+}
+
+/** Resolve just the first blocking prompt. Later offers must use the resulting dice pool. */
+function pendingBotCommand(state: PublicGameState, seat: SeatColor): GameCommand | null {
+	const player = state.players[seat];
+	return (player && preferredDiceReplacement(player)) ?? getPowerAutoCommand(state, seat);
 }
 
 /** Whether this Evil seat may launch a group attack on the Good players it shares a location with. */
@@ -1694,9 +1733,9 @@ export function planMediumPhaseActions(
 	rng: BotRandom,
 	profile: BotProfile
 ): GameCommand[] {
-	const powerCommand = getPowerAutoCommand(state, seat);
-	if (powerCommand) return [powerCommand];
 	if (!botSeatNeedsToAct(state, seat)) return [];
+	const prompt = pendingBotCommand(state, seat);
+	if (prompt) return [prompt];
 
 	const commands: GameCommand[] = [];
 	let working = structuredClone(state);
@@ -1911,6 +1950,8 @@ export function planMediumPhaseActions(
 			const config = destination ? getLocationConfig(destination) : null;
 
 			if (config?.combatOnly) {
+				// Resume a reward summon interrupted by an attack-dice replacement.
+				if (working.players[seat]?.pendingDraw) placePreferred();
 				// Arcane Abyss: fight, then claim rewards. Default = VP-first; a `pursueArcane` bot
 				// that has no arcane source yet instead banks an Arcane Abyss Summon (to fish for
 				// Sorcerer / Huntress), then VP for the rest.
@@ -2548,9 +2589,9 @@ export function planBotPhaseActions(
 	rng: BotRandom = defaultBotRandom(),
 	profile: BotProfile = RANDOM_PROFILE
 ): GameCommand[] {
-	const powerCommand = getPowerAutoCommand(state, seat);
-	if (powerCommand) return [powerCommand];
 	if (!botSeatNeedsToAct(state, seat)) return [];
+	const prompt = pendingBotCommand(state, seat);
+	if (prompt) return [prompt];
 	if (profile.kind === 'medium') {
 		if (state.phase === 'navigation') {
 			// ISMCTS (tree search) takes priority; then the legacy flat rollout search; else heuristic.
@@ -2613,6 +2654,19 @@ export function planBotPhaseActions(
 			const destination = working.players[seat]?.navigationDestination ?? null;
 			const config = destination ? getLocationConfig(destination) : null;
 
+			// A reward can include both an attack die and a summon. Resume the draw on
+			// re-entry once the blocking dice offer has been answered.
+			const drainDraws = () => {
+				for (let n = 0; working.players[seat]?.pendingDraw && n < 16; n++) {
+					const player = working.players[seat]!;
+					if (pendingDiceReplacement(player)) break;
+					const draw = pick(rng, player.handDraws ?? []);
+					if (draw && tryEmit({ type: 'spawnHandSpirit', guid: draw.guid })) continue;
+					if (!tryEmit({ type: 'discardHandDraws' })) break;
+				}
+			};
+			drainDraws();
+
 			if (config?.combatOnly) {
 				// Arcane Abyss: draw a monster card into the hand if needed, then maybe fight one.
 				playMonsterCards(() => working, seat, catalog, tryEmit);
@@ -2635,15 +2689,7 @@ export function planBotPhaseActions(
 							picks: opts.map((o) => o.index),
 							choices: opts.map(() => 0)
 						});
-						let guard = 0;
-						while (working.players[seat]?.pendingDraw && guard < 16) {
-							guard += 1;
-							const hand = working.players[seat]?.handDraws ?? [];
-							const draw = hand.length > 0 ? pick(rng, hand) : null;
-							if (!draw || !tryEmit({ type: 'spawnHandSpirit', guid: draw.guid })) {
-								tryEmit({ type: 'discardHandDraws' });
-							}
-						}
+						drainDraws();
 					}
 				}
 			} else if (destination) {
@@ -2669,15 +2715,7 @@ export function planBotPhaseActions(
 					if (chosen) {
 						tryEmit({ type: 'resolveLocationInteraction', rowIndex: chosen.rowIndex, choices: [] });
 						// Drain any summon draws so a pendingDraw never blocks readiness.
-						let guard = 0;
-						while (working.players[seat]?.pendingDraw && guard < 16) {
-							guard += 1;
-							const hand = working.players[seat]?.handDraws ?? [];
-							const draw = hand.length > 0 ? pick(rng, hand) : null;
-							if (!draw || !tryEmit({ type: 'spawnHandSpirit', guid: draw.guid })) {
-								tryEmit({ type: 'discardHandDraws' });
-							}
-						}
+						drainDraws();
 					}
 				}
 			}

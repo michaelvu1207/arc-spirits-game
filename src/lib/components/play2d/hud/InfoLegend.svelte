@@ -32,7 +32,7 @@
 <script lang="ts">
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import type { DiceTier } from '$lib/play/types';
-	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS } from '$lib/play/types';
+	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS, MAX_ATTACK_DICE } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, PVP_VP_ENGAGE_FALLEN, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
 	import { iconPoolUrl, storageUrl, statusAccent } from '../helpers';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
@@ -617,7 +617,8 @@
 					<span class="game-eyebrow section-eyebrow">Attack Dice</span><span class="section-rule"></span>
 				</div>
 				<p class="section-note">
-					Weakest → strongest. The number is each die’s average damage per roll.
+					Average damage per roll, weakest to strongest. At {MAX_ATTACK_DICE} dice, you can swap in
+					new dice of a different tier or keep your pool.
 				</p>
 				<div class="dice-row">
 					{#each diceTiers as d (d.tier)}

@@ -32,6 +32,7 @@ import {
 	type PublicGameState,
 	type SeatColor
 } from '../types';
+import { DICE_REPLACEMENT_KIND } from '../diceReplacement';
 import { awakenedClassCounts } from '../effects/apply';
 import { buildMonsterRewards } from '../monsterRewards';
 import { SPIRIT_WORLD_REPEAT } from '../locationInteractions';
@@ -1042,11 +1043,18 @@ export function encodeAction(
 		}
 		case 'resolveDecision': {
 			const decision = me?.pendingDecisions?.find((entry) => entry.id === cmd.decisionId);
-			f[p] = cmd.optionId === 'yes' ? 1 : 0;
-			f[p + 1] = cmd.optionId === 'no' ? 1 : 0;
+			const tierIndex = { basic: 0, enchanted: 1, exalted: 2, arcane: 3 } as const;
+			if (decision?.kind === DICE_REPLACEMENT_KIND && decision.incomingDice) {
+				// These cards have no yes/no options. Use those two action parameters for the
+				// offer, including on 'keep'; selected counts below describe the outgoing dice.
+				f[p] = (tierIndex[decision.incomingDice.tier] + 1) / 4;
+				f[p + 1] = clamp01(decision.incomingDice.count / POOL_NORM);
+			} else {
+				f[p] = cmd.optionId === 'yes' ? 1 : 0;
+				f[p + 1] = cmd.optionId === 'no' ? 1 : 0;
+			}
 			const selected = new Set(cmd.selectedInstanceIds ?? []);
 			f[p + 2] = clamp01(selected.size / 10);
-			const tierIndex = { basic: 0, enchanted: 1, exalted: 2, arcane: 3 } as const;
 			for (const die of me?.attackDice ?? []) {
 				if (selected.has(die.instanceId)) f[p + 3 + tierIndex[die.tier]] += 0.1;
 			}

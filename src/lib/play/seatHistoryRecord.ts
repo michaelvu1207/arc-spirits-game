@@ -18,6 +18,7 @@ import { buildLocationInteractions } from './locationInteractions';
 import { locationLabel } from './locations';
 import { navigationPowerById } from './navigationPowers';
 import { recordSeatHistory, seatLog } from './seatHistory';
+import { pendingDiceReplacement } from './diceReplacement';
 import {
 	STATUS_LADDER,
 	type GameCommand,
@@ -301,8 +302,15 @@ export function historyLabel(
 			return 'Discarded Spirit Augments';
 		case 'infiltratorSwap':
 			return 'Swapped attack dice (Infiltrator)';
-		case 'resolveDecision':
+		case 'resolveDecision': {
+			const offer = pendingDiceReplacement(was);
+			if (offer?.incomingDice && offer.id === command.decisionId) {
+				if (command.optionId === 'keep') return 'Kept current attack dice';
+				const count = command.selectedInstanceIds?.length ?? 0;
+				return `Swapped in ${count} ${offer.incomingDice.tier} attack ${count === 1 ? 'die' : 'dice'}`;
+			}
 			return 'Used a class effect';
+		}
 		case 'endLocationActions':
 			return 'Ended the Location step';
 		case 'commitBenefits':

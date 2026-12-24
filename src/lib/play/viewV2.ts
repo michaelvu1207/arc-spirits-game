@@ -44,6 +44,7 @@ import {
 	type AugmentPlacementEligibility
 } from './augments';
 import { decisionPickerSpec, type DecisionPickerSpec } from './decisionPicker';
+import { pendingDiceReplacement } from './diceReplacement';
 import { runesAreWild } from './effects/matMatch';
 import {
 	autoPickCostSlots,
@@ -362,6 +363,7 @@ export function computeLegalCommandTypes(
 	if (state.status !== 'active') return [];
 	const player = state.players[seat];
 	if (!player) return [];
+	if (pendingDiceReplacement(player)) return ['resolveDecision'];
 
 	// Actor exactly as the reducer would see this seat. canApply only reads `seatColor`
 	// (via seatPlayer), so the id/name coercions here never affect a verdict — they just
@@ -549,6 +551,17 @@ export function describePendingWork(
 ): PendingWorkDescriptor[] {
 	const work: PendingWorkDescriptor[] = [];
 	if (!player) return work;
+	const replacement = pendingDiceReplacement(player);
+	if (replacement) {
+		const picker = decisionPickerSpec(replacement, player);
+		return [{
+			kind: 'decision',
+			label: 'Replace attack dice or keep your pool',
+			count: 1,
+			ids: [replacement.id],
+			pickerSpecs: picker ? [picker] : []
+		}];
+	}
 	if (player.navigationPowerOffers?.length)
 		work.push({
 			kind: 'power',

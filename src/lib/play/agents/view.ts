@@ -5,7 +5,8 @@
  * cards, rewards or unplaced augments, nor any bag order.
  */
 
-import { classCountsLine, monsterLine, spiritLine, type SeatPlayer } from './labels';
+import { DICE_REPLACEMENT_KIND } from '../diceReplacement';
+import { attackDiceLabel, classCountsLine, monsterLine, spiritLine, type SeatPlayer } from './labels';
 import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
@@ -184,8 +185,16 @@ function ownSection(
 				? `  Spirit Augments in your hand (Petra): ${me.unplacedAugments.length} (place one on a spirit when you like and choose its class then; they stay in your hand from round to round and are worth no VP)`
 				: `  Spirit Augments to place: ${me.unplacedAugments.length} (${me.unplacedAugments.map((a) => a.name).join(', ')}; choose a class when you place one)`
 		);
-	for (const decision of me.pendingDecisions ?? [])
-		lines.push(`  Decision card: ${decision.prompt}`);
+	let replacing = false;
+	for (const decision of me.pendingDecisions ?? []) {
+		if (decision.kind === DICE_REPLACEMENT_KIND && decision.incomingDice) {
+			const { count, tier } = decision.incomingDice;
+			lines.push(`  ${replacing ? 'Queued' : 'Incoming'}: ${attackDiceLabel(count, tier)} (one per die replaced).`);
+			replacing = true;
+		} else {
+			lines.push(`  Decision card: ${decision.prompt}`);
+		}
+	}
 	for (const offer of me.awakenOffers ?? [])
 		lines.push(`  Can awaken now: ${offer.spiritName} — ${offer.requirement}`);
 	for (const prompt of me.manualPrompts ?? []) lines.push(`  Note: ${prompt.text}`);

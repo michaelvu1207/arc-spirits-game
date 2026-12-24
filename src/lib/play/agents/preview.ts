@@ -17,6 +17,7 @@
  * RNG are shown only as counts or as "random".
  */
 
+import { DICE_REPLACEMENT_KIND, keepPendingDice } from '../diceReplacement';
 import { applyTrigger } from '../effects/apply';
 import { resolveNavigationPowerReveal } from '../navigationPowerEffects';
 import { fightMonster } from '../combat';
@@ -44,7 +45,7 @@ import {
 } from '../types';
 import { locationRowCommands } from './actionSurface';
 import type { DecisionKind } from './contract';
-import { interactionSummary, itemName } from './labels';
+import { attackDiceLabel, interactionSummary, itemName } from './labels';
 import { difficulty2Enraged, difficulty3DamageReduction, monsterFightContext, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
 
 const TRIALS = 12;
@@ -106,12 +107,21 @@ interface OwnSnapshot {
 	vp: number;
 	status: number;
 	dice: Record<string, number>;
+	diceOffers: string[];
 	items: string[];
 	powers: number;
 	powerChoices: number;
 	draws: number;
 	spirits: number;
 	augments: string[];
+}
+
+function diceOffers(p: PrivatePlayerState): string[] {
+	return (p.pendingDecisions ?? []).flatMap((d) =>
+		d.kind === DICE_REPLACEMENT_KIND && d.incomingDice
+			? [attackDiceLabel(d.incomingDice.count, d.incomingDice.tier)]
+			: []
+	);
 }
 
 function snapshot(p: PrivatePlayerState): OwnSnapshot {
@@ -123,6 +133,7 @@ function snapshot(p: PrivatePlayerState): OwnSnapshot {
 		vp: p.victoryPoints,
 		status: p.statusLevel,
 		dice,
+		diceOffers: diceOffers(p),
 		items: (p.mats ?? [])
 			.filter((m) => m.hasRune)
 			.map((m) => itemName({ name: m.name ?? 'rune', type: m.type }))
@@ -164,6 +175,8 @@ function changes(a: OwnSnapshot, b: OwnSnapshot): string[] {
 	if (a.status !== b.status) out.push(`status step ${a.status}→${b.status}`);
 	if (diceText(a.dice) !== diceText(b.dice))
 		out.push(`dice ${diceText(a.dice)} → ${diceText(b.dice)}`);
+	for (const offer of multisetDiff(a.diceOffers, b.diceOffers).plus)
+		out.push(`then choose whether to replace current dice with ${offer}`);
 	const items = multisetDiff(a.items, b.items);
 	if (items.minus.length) out.push(`pay ${items.minus.join(', ')}`);
 	if (items.plus.length) out.push(`gain ${items.plus.join(', ')}`);
@@ -435,6 +448,13 @@ export function destinationPreviewLines(
 			destination
 		);
 		out.push(`  ${locationLabel(destination)}:`);
+		// Ocean King can fill the pool at the reveal. On this copy only, preview the keep
+		// branch so that a future choice doesn't make every location action look illegal.
+		const offers = diceOffers(s.players[seat]!);
+		if (offers.length) {
+			out.push(`    At reveal you may replace dice with ${offers.join(' and ')}. Preview assumes you keep your current dice.`);
+			keepPendingDice(s.players[seat]!);
+		}
 		rows.forEach((row, i) => out.push(`    ${rowLine(s, seat, row, i + 1, catalog)}`));
 		if (destination === 'Arcane Abyss') {
 			const draws = ([1, 2, 3] as const).map((difficulty) => ({

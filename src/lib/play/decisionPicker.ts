@@ -1,6 +1,6 @@
 /**
  * Picker-style decision specs — the SINGLE source of truth for which pending
- * decisions carry an instance picker (currently Sentinel's attack-dice discard)
+ * decisions carry an instance picker (attack-dice replacements and Berserker discards)
  * and, for those, how many instances may be chosen and which are eligible.
  *
  * Both the view layer (viewV2 → PendingWorkDescriptor.pickerSpecs, so the UI lights
@@ -11,12 +11,12 @@
  */
 
 import type { PendingDecision, PrivatePlayerState } from './types';
+import { DICE_REPLACEMENT_KIND, replaceableDice } from './diceReplacement';
 
 /** Sentinel's discard card (`effects/classes/firekeeper.ts`): pick any number of dice. */
 const SENTINEL_DISCARD_KIND = 'sentinelDiscard';
 
-/** A decision that requires the owner to pick some of their own instances
- *  (e.g. Sentinel choosing WHICH attack dice to discard). */
+/** A decision that requires the owner to pick some of their own instances. */
 export interface DecisionPickerSpec {
 	/** The decision this picker belongs to (so a client with several pending decisions
 	 *  can route each picker to its card). */
@@ -40,8 +40,19 @@ export interface DecisionPickerSpec {
  */
 export function decisionPickerSpec(
 	decision: PendingDecision,
-	player: PrivatePlayerState
+	player: Pick<PrivatePlayerState, 'attackDice' | 'navigationPowerTemporaryDice'>
 ): DecisionPickerSpec | null {
+	if (decision.kind === DICE_REPLACEMENT_KIND && decision.incomingDice) {
+		const eligible = replaceableDice(player, decision.incomingDice.tier);
+		if (!eligible.length) return null;
+		return {
+			decisionId: decision.id,
+			kind: 'attackDice',
+			count: Math.min(eligible.length, decision.incomingDice.count),
+			minCount: 1,
+			eligibleInstanceIds: eligible.map((die) => die.instanceId)
+		};
+	}
 	if (decision.kind === SENTINEL_DISCARD_KIND) {
 		// How many dice is the owner's choice, so the picker shows even for same-tier dice.
 		const dice = player.attackDice ?? [];
@@ -76,4 +87,20 @@ export function validateDecisionSelection(
 	} else if (distinct.length !== spec.count) return 'invalid_selection';
 	if (!distinct.every((id) => eligible.has(id))) return 'invalid_selection';
 	return null;
+}
+
+/** Unlike older optional pickers, replacements never guess which dice to remove.
+ * The reducer and cheap legality probe use this same strict check. */
+export function diceReplacementError(
+	decision: PendingDecision,
+	player: Pick<PrivatePlayerState, 'attackDice' | 'navigationPowerTemporaryDice'>,
+	optionId: string,
+	ids?: string[]
+): 'invalid_option' | 'invalid_selection' | null {
+	if (ids !== undefined && !Array.isArray(ids)) return 'invalid_selection';
+	if (optionId === 'keep') return ids?.length ? 'invalid_selection' : null;
+	if (optionId !== 'replace') return 'invalid_option';
+	if (!ids?.length || ids.length !== new Set(ids).size) return 'invalid_selection';
+	const spec = decisionPickerSpec(decision, player);
+	return spec ? validateDecisionSelection(spec, ids) : 'invalid_selection';
 }

@@ -40,7 +40,8 @@ import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCar
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderSteal } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
-import { decisionPickerSpec, validateDecisionSelection } from './decisionPicker';
+import { decisionPickerSpec, diceReplacementError, validateDecisionSelection } from './decisionPicker';
+import { keepPendingDice, pendingDiceReplacement, refreshDiceReplacements, replaceAttackDice } from './diceReplacement';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
 import { runesAreWild } from './effects/matMatch';
 import { locationLabel } from './locations';
@@ -786,6 +787,19 @@ function applyAwakenRewardClaim(
  * the server's deadline enforcement so both behave identically.
  */
 function drainPendingBeforeAdvance(state: PublicGameState, catalog: PlayCatalog): void {
+	if (state.phase === 'encounter') {
+		// A defender's dice choice can be the last thing holding an already
+		// unanimous attack. A timeout must not silently cancel that combat.
+		const held = new Set<string>();
+		for (const seat of state.activeSeats) {
+			const p = state.players[seat];
+			if (!p || !pendingDiceReplacement(p)) continue;
+			if (p.navigationDestination) held.add(p.navigationDestination);
+			keepPendingDice(p);
+		}
+		for (const location of held) resolveEncounterLocationIfReady(state, catalog, location);
+		return;
+	}
 	// In the Location phase, return any in-progress reward/draw to its bag so it is not
 	// abandoned mid-resolution. (Corruption is no longer resolved here — it's a cleanup
 	// ritual now.)
@@ -916,6 +930,7 @@ function locationDeadlineBlockingSeats(state: PublicGameState): SeatColor[] {
 	return state.activeSeats.filter((seat) => {
 		const p = state.players[seat];
 		if (!p) return false;
+		if (pendingDiceReplacement(p)) return true;
 		if (p.pendingReward || p.navigationPowerOffers?.length || p.pendingNavigationTrade) return true;
 		if (inUnresolvedCombat.has(seat)) return true;
 		if (p.pendingDraw || (p.handDraws?.length ?? 0) > 0 || (p.pendingDrawQueue?.length ?? 0) > 0)
@@ -934,14 +949,14 @@ function locationDeadlineBlockingSeats(state: PublicGameState): SeatColor[] {
  *     auto-ready — so extending mirrors each phase's own commit/holdout guards: an unclaimed
  *     Benefits reward (auto-defaulted split + rune picks), an un-flipped Awakening spirit /
  *     decision / augment, or a Cleanup rune overflow / payable corruption sacrifice.
- * Empty in navigation/encounter (no silent-pick obligation — a missed nav lock just gets a
- * random destination, encounter is pass/initiate). Pure — the caller decides who is present.
+ * At reveal, an attack-dice choice can hold a defender's combat. Pure — the caller
+ * decides who is present.
  */
 export function deadlineBlockingSeats(state: PublicGameState): SeatColor[] {
 	if (state.phase === 'location') return locationDeadlineBlockingSeats(state);
 	if (state.phase === 'benefits' || state.phase === 'awakening' || state.phase === 'cleanup')
 		return state.activeSeats.filter((seat) => seatHasResolutionWork(state, seat));
-	return [];
+	return state.activeSeats.filter((seat) => !!pendingDiceReplacement(state.players[seat]));
 }
 
 /**
@@ -1561,6 +1576,8 @@ export function applyGameCommand(
 	// advance the phase if that was everyone. This keeps players from ever facing an
 	// empty "Continue" step; phase entry does the same via the enter* helpers.
 	if (result.ok) {
+		const owner = actor.seatColor && result.state.players[actor.seatColor];
+		if (owner) refreshDiceReplacements(owner);
 		refreshNavigationPowerOffers(result.state);
 		autoAdvanceResolution(result.state, catalog);
 	}
@@ -1580,6 +1597,36 @@ function reduceCommand(
 	if (state.status === 'active' && !state.permanentMonster) {
 		const permanent = permanentMonsterOf(catalog);
 		if (permanent) state.permanentMonster = monsterCardFromCatalog(permanent, catalog);
+	}
+	// A gain may happen at reveal, during a trade, at a reward claim, or even
+	// during cleanup. Resolve the first queued offer before other player actions
+	// (including further dice spending), regardless of the current phase.
+	const actorPlayer = actor.seatColor ? state.players[actor.seatColor] : null;
+	const replacement = pendingDiceReplacement(actorPlayer);
+	if (state.status === 'active' && actor.seatColor && actorPlayer &&
+		replacement?.incomingDice && command.type !== 'forceAdvancePhase') {
+		if (command.type !== 'resolveDecision' || command.decisionId !== replacement.id) {
+			return failure('dice_pending', 'Choose which attack dice to replace or keep your current dice first.');
+		}
+		const error = diceReplacementError(replacement, actorPlayer, command.optionId, command.selectedInstanceIds);
+		if (error) return failure(error, 'Choose eligible dice from your current pool or keep them all.');
+		const ids = command.selectedInstanceIds ?? [];
+		const { tier } = replacement.incomingDice;
+		if (command.optionId === 'replace') replaceAttackDice(state, actorPlayer, tier, ids);
+		actorPlayer.pendingDecisions = actorPlayer.pendingDecisions.filter((d) => d.id !== replacement.id);
+		actorPlayer.lastAction = {
+			key: 'decision',
+			label: 'Attack dice',
+			log: [ids.length ? `Replaced ${ids.length} with ${tier} attack dice.` : 'Kept current attack dice.']
+		};
+		refreshDiceReplacements(actorPlayer);
+		if (state.phase === 'awakening' && ids.length) recomputeAwakenEligibility(state, catalog);
+		if (state.phase === 'encounter' && !pendingDiceReplacement(actorPlayer) && !embersCard(actorPlayer)) {
+			actorPlayer.phaseReady = !!actorPlayer.encounterVote || !encounterAggressors(state, catalog).has(actor.seatColor);
+			resolveEncounterLocationIfReady(state, catalog, actorPlayer.navigationDestination);
+			tryAdvanceFromEncounter(state, catalog);
+		}
+		return success(state);
 	}
 	const powerBlockers = navigationPowerBlockers(state, actor.seatColor);
 	if (
@@ -1601,7 +1648,6 @@ function reduceCommand(
 				: 'Resolve your Navigation Power choice first.'
 		);
 	}
-	const actorPlayer = actor.seatColor ? state.players[actor.seatColor] : null;
 	const mandatory = actorPlayer?.navigationPowerOffers?.filter((o) => o.mandatory) ?? [];
 	if (
 		mandatory.length &&
@@ -3815,8 +3861,11 @@ function resolveEncounterLocationIfReady(
 	if (voters.length === 0) return;
 	// Wait until every aggressor has cast a vote.
 	if (voters.some((s) => (state.players[s]?.encounterVote ?? null) === null)) return;
-	// Wait for an Embers player at this location who has not answered the reveal card yet.
-	if (state.activeSeats.some((s) => state.players[s]?.navigationDestination === dest && embersCard(state.players[s]))) return;
+	// Everyone at this location chooses their reveal bonuses before combat rolls.
+	if (state.activeSeats.some((s) => {
+		const p = state.players[s];
+		return p?.navigationDestination === dest && (embersCard(p) || pendingDiceReplacement(p));
+	})) return;
 	// Idempotency: don't re-resolve a group that already fought this round.
 	const already = state.combats.some(
 		(c) => c.kind === 'pvp' && c.sides.some((side) => voters.includes(side.seat))

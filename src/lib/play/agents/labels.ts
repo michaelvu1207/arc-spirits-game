@@ -4,11 +4,12 @@
  */
 
 import { buildLocationInteractions, originRuneOptions, type GainEffect, type LocationInteraction, isAbyssSummonRow, monsterFightsLeft, monsterFightTradeAt, plainsFightCredit, ABYSS_SUMMON_USED } from '../locationInteractions';
+import { DICE_REPLACEMENT_KIND } from '../diceReplacement';
 import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
 import { navigationPowerById } from '../navigationPowers';
 import { MONSTER_DECK_NAMES } from '../runtime';
-import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, isEncounterAttacker, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
+import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, isEncounterAttacker, type DiceTier, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/originRewards';
 import { pvpEngageFor, pvpVpPerCorrupted } from '../combat';
@@ -147,6 +148,10 @@ function spiritBySlot(me: SeatPlayer | undefined, slot: number): PlaySpirit | un
 
 function runeName(me: SeatPlayer | undefined, slotIndex: number): string {
 	return me?.mats.find((m) => m.slotIndex === slotIndex)?.name ?? `rune slot ${slotIndex}`;
+}
+
+export function attackDiceLabel(count: number, tier: DiceTier): string {
+	return `${count} ${tier} attack ${count === 1 ? 'die' : 'dice'}`;
 }
 
 function diceTiers(me: SeatPlayer | undefined, ids: string[] | undefined): string {
@@ -492,6 +497,19 @@ export function labelFor(
 		}
 		case 'resolveDecision': {
 			const decision = me?.pendingDecisions.find((d) => d.id === cmd.decisionId);
+			if (decision?.kind === DICE_REPLACEMENT_KIND && decision.incomingDice) {
+				const { tier, count } = decision.incomingDice;
+				if (cmd.optionId === 'keep')
+					return `Keep your current dice; decline ${attackDiceLabel(count, tier)}`;
+				const ids = cmd.selectedInstanceIds ?? [];
+				const marked = ids.filter((id) => me?.sentinelDiscardIds?.includes(id));
+				const cancelled = marked.length
+					? `; cancel the Raged Berserker discard of ${diceTiers(me, marked)}`
+					: '';
+				const left = count - ids.length;
+				const decline = left ? `; decline ${left} more` : '';
+				return `Replace ${diceTiers(me, ids)} with ${attackDiceLabel(ids.length, tier)}${decline}${cancelled}`;
+			}
 			const option = decision?.options.find((o) => o.id === cmd.optionId);
 			const picked = cmd.selectedInstanceIds?.length
 				? ` [dice: ${diceTiers(me, cmd.selectedInstanceIds)}]`

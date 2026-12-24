@@ -5,6 +5,8 @@
  * `DecideContext.view` (the same data the LLM seats get as text).
  */
 
+import { actionIdForCommand } from '../../bots/contract';
+import { preferredDiceReplacement } from '../../server/botPolicy';
 import type { PlayCatalog, SeatColor, SpectatorProjection } from '../../types';
 import type {
 	ControllerAnswer,
@@ -74,7 +76,13 @@ export class ScriptedSeatController implements SeatController {
 				fallbackReason: 'no view in DecideContext'
 			};
 		}
-		const choice = this.#choose(ctx.view, request.seat, request.actions);
+		const me = ctx.view.players[request.seat];
+		const replacement = me && preferredDiceReplacement(me);
+		const id = replacement && actionIdForCommand(replacement);
+		const offered = id && request.actions.find((a) => a.actionId === id);
+		const choice = offered
+			? { id: offered.id, reason: offered.label }
+			: this.#choose(ctx.view, request.seat, request.actions);
 		return {
 			response: { actionId: choice.id, reason: `script:${this.policy}: ${choice.reason}` },
 			attempts: [],

@@ -24,8 +24,8 @@
 		/** Under the stage: the pass control. */
 		foot: Snippet;
 		right: Snippet;
-		/** On small screens, give printed card choices room to be read. */
-		focus?: 'monsters' | 'abyss' | 'profile' | null;
+		/** On small screens, give card and dice choices room for full-sized targets. */
+		focus?: 'choice' | 'abyss' | 'profile' | null;
 		/** The stage cell's element (the board measures the realm dive from it). */
 		stageCell?: HTMLDivElement | null;
 		/** On a paged phone: the side page shown instead of the stage, if any. */
@@ -341,14 +341,14 @@
 			padding-top: 2px;
 		}
 	}
-	/* Deck choices have their own Back / return controls. On small screens
+	/* Deck and dice choices have their own controls. On small screens
 	   don’t squeeze four printed cards between the two side columns. */
 	@media (orientation: landscape) and (max-width: 960px) {
-		.pager[data-focus='monsters'] {
+		.pager[data-focus='choice'] {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		.pager[data-focus='monsters'] .trait-col,
-		.pager[data-focus='monsters'] .players-col {
+		.pager[data-focus='choice'] .trait-col,
+		.pager[data-focus='choice'] .players-col {
 			display: none;
 		}
 	}
@@ -364,14 +364,14 @@
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: fine) {
 		/* A short desktop window still has a horizontal phase bar. Use the
 		   space below it for the cards instead of a full-size heading. */
-		.pager:is([data-focus='monsters'], [data-focus='abyss']) {
+		.pager:is([data-focus='choice'], [data-focus='abyss']) {
 			--stage-instruction-top: 0.1rem;
 			--stage-instruction-height: 1.6rem;
 			--stage-title-size: 1.15rem;
 			--stage-view-gap: 0.25rem;
 			padding-block: 3.1rem 0.25rem;
 		}
-		.pager:is([data-focus='monsters'], [data-focus='abyss']) .stage-cell {
+		.pager:is([data-focus='choice'], [data-focus='abyss']) .stage-cell {
 			padding-block: 0;
 		}
 	}
