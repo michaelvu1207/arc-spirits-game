@@ -3,6 +3,7 @@ import { AudioMixer } from './audioMixer';
 
 const defaults = { muted: false, master: 0.8, music: 0.5, sfx: 0.7 };
 const flush = () => vi.advanceTimersByTimeAsync(0);
+const frame = (count = 1) => vi.advanceTimersByTimeAsync(16 * count);
 const touch = () => window.dispatchEvent(new Event('touchend'));
 const down = () => window.dispatchEvent(new Event('pointerdown'));
 const mockBuffer = (url: string, duration = url.startsWith('/music/') ? 72 : 0.4) => ({
@@ -87,7 +88,16 @@ function setup() {
 		arrayBuffer: async () => url
 	}));
 	const doc = Object.assign(new EventTarget(), { hidden: false });
-	vi.stubGlobal('window', new EventTarget());
+	const requestFrame = vi.fn((cb: FrameRequestCallback) =>
+		setTimeout(() => cb(performance.now()), 16)
+	);
+	vi.stubGlobal(
+		'window',
+		Object.assign(new EventTarget(), {
+			requestAnimationFrame: requestFrame,
+			cancelAnimationFrame: clearTimeout
+		})
+	);
 	vi.stubGlobal('document', doc);
 	vi.stubGlobal('navigator', { userActivation: { hasBeenActive: false } });
 	vi.stubGlobal('AudioContext', create);
@@ -98,7 +108,7 @@ function setup() {
 		doc.hidden = hidden;
 		doc.dispatchEvent(new Event('visibilitychange'));
 	};
-	return { player, create, context, fetch, entered, visibility };
+	return { player, create, context, fetch, entered, visibility, requestFrame };
 }
 
 describe('game mixer', () => {
@@ -122,7 +132,7 @@ describe('game mixer', () => {
 		await flush();
 		expect(fetch).not.toHaveBeenCalled();
 		touch();
-		await flush();
+		await frame();
 		expect(create).toHaveBeenCalledTimes(1);
 		expect(create).toHaveBeenCalledWith(expect.objectContaining({ sampleRate: 48000 }));
 		expect(entered).toHaveBeenCalled();
@@ -232,7 +242,7 @@ describe('game mixer', () => {
 		expect(create).not.toHaveBeenCalled();
 		expect(fetch).not.toHaveBeenCalled();
 		player.configure(defaults, true);
-		await flush();
+		await frame();
 		player.play('ui-click', 1);
 		expect(context.sources).toHaveLength(2);
 		player.configure({ ...defaults, master: 0.25, music: 0.65, sfx: 0.43 });
@@ -245,7 +255,7 @@ describe('game mixer', () => {
 		await flush();
 		expect(context.state).toBe('suspended');
 		player.configure(defaults, true);
-		await flush();
+		await frame();
 		expect(fetch).toHaveBeenCalledTimes(4);
 		expect(context.sources.at(-1)?.buffer?.url).toBe('/music/forest');
 	});
@@ -386,14 +396,113 @@ describe('game mixer', () => {
 		expect(context.sources).toHaveLength(9);
 	});
 
+	it('does not start queued effects when WebKit cancels fetches before pagehide', async () => {
+		const { player, fetch, context } = setup();
+		player.scene('menu', null);
+		player.prime(['ui-hover', 'ui-click', 'ui-back', 'game-start']);
+		// A navigating WebKit document is still visible when outstanding requests fail.
+		fetch
+			.mockRejectedValueOnce(new TypeError('Load failed'))
+			.mockRejectedValueOnce(new TypeError('Load failed'));
+		down();
+		await frame();
+		expect(document.hidden).toBe(false);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		window.dispatchEvent(new Event('pagehide'));
+		await frame();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		window.dispatchEvent(new Event('pageshow'));
+		await frame(2);
+		expect(fetch).toHaveBeenCalledTimes(6);
+		player.play('game-start', 1);
+		expect(context.sources[0].buffer?.url).toBe('/sfx/lantern/game-start.mp3');
+	});
+
+	it('resumes speculative work on the next live frame after a transient failure', async () => {
+		const { player, fetch } = setup();
+		player.scene('menu', null);
+		player.prime(['ui-hover', 'ui-click', 'ui-back']);
+		fetch
+			.mockRejectedValueOnce(new TypeError('Load failed'))
+			.mockRejectedValueOnce(new TypeError('Load failed'));
+		down();
+		await frame();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await frame();
+		expect(fetch).toHaveBeenCalledTimes(3);
+		expect(fetch.mock.calls[2][0]).toBe('/sfx/lantern/ui-back.mp3');
+	});
+
+	it('coalesces successful decodes and cancels their refill at pagehide', async () => {
+		const { player, fetch, requestFrame } = setup();
+		player.scene('menu', null);
+		player.prime(['ui-hover', 'ui-click', 'ui-back', 'game-start']);
+		down();
+		touch();
+		expect(fetch).not.toHaveBeenCalled();
+		expect(requestFrame).toHaveBeenCalledTimes(1);
+		await frame();
+		expect(document.hidden).toBe(false);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(requestFrame).toHaveBeenCalledTimes(2);
+		window.dispatchEvent(new Event('pagehide'));
+		await frame(3);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		window.dispatchEvent(new Event('pageshow'));
+		await frame(2);
+		expect(fetch).toHaveBeenCalledTimes(6);
+	});
+
+	it('never delays immediate plays or preloads the prior route after a handoff', async () => {
+		const { player, fetch, context } = setup();
+		player.scene('menu', null);
+		player.prime(['ui-hover', 'ui-click', 'ui-back', 'game-start']);
+		down();
+		player.play('game-start', 1);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		await flush();
+		expect(context.sources[0].buffer?.url).toBe('/sfx/lantern/game-start.mp3');
+		player.scene('board', null);
+		player.prime(['dice-roll']);
+		await frame(2);
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			'/sfx/lantern/game-start.mp3',
+			'/sfx/lantern/dice-roll.mp3'
+		]);
+		player.prime(['reward-pick']);
+		player.leave('board');
+		await frame();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('rechecks foreground and SFX preferences before draining the speculative queue', async () => {
+		const { player, fetch, visibility } = setup();
+		player.scene('menu', null);
+		player.prime(['ui-hover', 'ui-click', 'ui-back', 'game-start']);
+		down();
+		visibility(true);
+		await frame(2);
+		expect(fetch).not.toHaveBeenCalled();
+		visibility(false);
+		await frame();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		player.configure({ ...defaults, sfx: 0 });
+		await frame(2);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		player.configure(defaults);
+		await frame(2);
+		expect(fetch).toHaveBeenCalledTimes(6);
+	});
+
 	it('evicts old PCM rather than retaining the entire effect library', async () => {
 		const { player, context, fetch } = setup();
 		player.scene('board', null);
 		context.decodeAudioData.mockImplementation(async (name) => mockBuffer(name, 4.67));
 		player.prime(['victory', 'combat-start', 'awaken', 'reward-pick']);
 		down();
+		await frame();
 		expect(fetch).toHaveBeenCalledTimes(2);
-		await flush();
+		await frame();
 		expect(fetch).toHaveBeenCalledTimes(4);
 		player.play('reward-pick', 1);
 		expect(fetch).toHaveBeenCalledTimes(4);

@@ -95,6 +95,7 @@ export class AudioMixer {
 	private effects = new Map<string, AudioBuffer>();
 	private loadingEffects = new Map<string, LoadingEffect>();
 	private warm = new Set<string>();
+	private warmFrame?: number;
 	private hot: string[] = [];
 	private firstInput?: Shot & { name: string };
 	private recent = new Map<string, number>();
@@ -207,20 +208,57 @@ export class AudioMixer {
 		) {
 			void this.startMusic(graph, url);
 		}
-		// Two warmups at most. Reserve two more slots for immediate user actions.
-		if (!this.levels.sfx) return;
-		for (const name of this.warm) {
-			if (this.loadingEffects.size >= 2) break;
-			if (!this.effects.has(name) && !this.loadingEffects.has(name)) {
-				this.warm.delete(name);
-				this.requestEffect(graph, name);
-			}
-		}
+		this.scheduleWarmup();
 	};
+
+	// WebKit can settle fetches *and successful decodes* during navigation before
+	// pagehide, while the old document still reports visible. Never start another
+	// speculative request in that microtask. Only a live frame can drain this queue.
+	private scheduleWarmup() {
+		if (
+			this.warmFrame !== undefined ||
+			!this.warm.size ||
+			this.loadingEffects.size >= 2 ||
+			!this.enabled ||
+			!this.levels.sfx
+		)
+			return;
+		const owner = this.owner;
+		this.warmFrame = window.requestAnimationFrame(() => {
+			this.warmFrame = undefined;
+			const graph = this.graph;
+			if (
+				!graph ||
+				this.owner !== owner ||
+				!this.enabled ||
+				!this.levels.sfx ||
+				this.suspending === graph.context ||
+				graph.context.state !== 'running'
+			)
+				return;
+			// Reserve the other two slots for immediate plays, which never wait on a frame.
+			for (const name of this.warm) {
+				if (this.loadingEffects.size >= 2) break;
+				if (this.loadingEffects.has(name)) continue;
+				this.warm.delete(name);
+				if (!this.effects.has(name)) this.requestEffect(graph, name);
+			}
+		});
+	}
+
+	private cancelWarmup() {
+		if (this.warmFrame !== undefined) window.cancelAnimationFrame(this.warmFrame);
+		this.warmFrame = undefined;
+	}
 
 	scene(owner: Surface, url: string | null, fadeMs = 1500) {
 		if (this.owner === owner && this.intent === url) return;
 		clearTimeout(this.closeTimer);
+		if (this.owner && this.owner !== owner) {
+			this.cancelWarmup();
+			this.hot = [];
+			this.warm.clear();
+		}
 		if (!this.owner) {
 			this.away = false;
 			this.events(true);
@@ -238,6 +276,7 @@ export class AudioMixer {
 		// A stale route teardown must not stop the next route's soundtrack.
 		if (this.owner !== owner) return;
 		this.owner = null;
+		this.cancelWarmup();
 		this.intent = null;
 		this.loading?.abort();
 		this.resetRetry();
@@ -399,7 +438,7 @@ export class AudioMixer {
 			.catch(ignore)
 			.finally(() => {
 				this.loadingEffects.delete(name);
-				this.pump();
+				this.scheduleWarmup();
 			});
 	}
 
@@ -430,6 +469,7 @@ export class AudioMixer {
 	}
 
 	private clearEffects() {
+		this.cancelWarmup();
 		this.firstInput = undefined;
 		for (const { controller } of this.loadingEffects.values()) controller.abort();
 		for (const voice of this.voices) release(voice);
