@@ -264,7 +264,7 @@ describe('Phase 7 — awaken coverage (every spirit is handled)', () => {
 		expect(FREE_SPIRITS.length + RUNE_COST_SPIRITS.length + TEXT_SPIRITS.length).toBe(
 			ALL_SPIRITS.length
 		);
-		expect(ALL_SPIRITS.length).toBe(64);
+		expect(ALL_SPIRITS.length).toBe(65); // 64 of the November fixture + Fairy Queen (2026-12-23)
 	});
 
 	it('a null awaken_condition normalizes to a free flip (ok:true)', () => {

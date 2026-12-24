@@ -120,6 +120,8 @@ export const CATALOG_SPIRITS: CatalogSpiritRow[] = [
 	{ id: "6b1cf338-490e-46ee-ae0b-b217c3cb2d3f", name: "Jungle Girl", awaken_condition: {"type": "rune_cost", "rune_ids": ["34b2a963-f8c6-4fc0-8272-ddc50b0036a8"]} },
 	{ id: "d89f5d3a-5519-4b96-baf0-1f0a49c0ada1", name: "Keeper of the Twin Pyres", awaken_condition: {"type": "text", "text": "Discard 2 Fire Runes, or discard 5 of any attack dice."} },
 	{ id: "2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2", name: "Moon Cultist", awaken_condition: {"type": "text", "text": "While Fallen, sacrifice a spirit."} },
+	// Added by hand on 2026-12-23 (a spirit new since the fixture was generated).
+	{ id: "624e294e-ec84-496c-9d9b-f9db6d0b393d", name: "Fairy Queen", awaken_condition: {"type": "text", "text": "Rest while you have Arcane spirits of 4 different elements."} },
 	{ id: "b3068fcf-d197-4030-ba55-29ac1621f9a9", name: "Moonrend, the Twice-Striking", awaken_condition: {"type": "text", "text": "While Fallen, attack another player."} },
 	{ id: "6ecd8ca5-3449-4f01-b224-95519a65d6ba", name: "Mountain Goat", awaken_condition: {"type": "rune_cost", "rune_ids": ["356f3ad2-4cac-4b69-a3cc-7559f8891d8e", "356f3ad2-4cac-4b69-a3cc-7559f8891d8e"]} },
 	{ id: "9f457095-6b6f-4175-a426-097ee9dd2a64", name: "Mountain Monk", awaken_condition: {"type": "rune_cost", "rune_ids": ["356f3ad2-4cac-4b69-a3cc-7559f8891d8e", "356f3ad2-4cac-4b69-a3cc-7559f8891d8e"]} },
