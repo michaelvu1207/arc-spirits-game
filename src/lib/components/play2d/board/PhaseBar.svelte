@@ -7,24 +7,11 @@
 	interface Props {
 		phase: GamePhase;
 		round: number;
-		revealedDestinations: boolean;
-		/** Epoch ms the navigation countdown expires (null outside navigation). */
-		navigationDeadline?: number | null;
-		/** Fired once when the navigation countdown hits zero. */
-		onNavExpire?: () => void;
+		/** Null outside a timed navigation window; zero while waiting for the reveal. */
+		navRemainingMs: number | null;
 	}
 
-	let {
-		phase,
-		round,
-		revealedDestinations,
-		navigationDeadline = null,
-		onNavExpire
-	}: Props = $props();
-
-	const showTimer = $derived(
-		phase === 'navigation' && !revealedDestinations && navigationDeadline != null
-	);
+	let { phase, round, navRemainingMs }: Props = $props();
 
 	// One node per engine phase — all six, so the lit node is always the REAL phase
 	// (Benefits/Awakening no longer hide under a collapsed "Cleanup" group). MainStage
@@ -62,8 +49,8 @@
 		<!-- Status row — always present so the bar keeps one consistent layout:
 		     the live countdown during navigation, a static status otherwise. -->
 		<div class="instruction-row">
-			{#if showTimer}
-				<NavTimer deadline={navigationDeadline} onExpire={onNavExpire} />
+			{#if navRemainingMs != null}
+				<NavTimer remainingMs={navRemainingMs} />
 			{:else}
 				<span class="instruction" data-testid="phase-instruction">{phaseStatus}</span>
 			{/if}

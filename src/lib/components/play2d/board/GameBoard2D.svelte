@@ -186,6 +186,27 @@
 	});
 
 	const navOpen = $derived(room.phase === 'navigation' && !room.revealedDestinations);
+	// One clock for both layouts and the controls. At zero the last projection
+	// can still be "navigation" while we wait for the server's reveal.
+	const navDeadline = $derived(
+		navOpen ? (room.navigationDeadline ?? room.phaseDeadline ?? null) : null
+	);
+	let navNow = $state(playState.serverNow());
+	$effect.pre(() => {
+		if (navDeadline == null) return;
+		const tick = () => { navNow = playState.serverNow(); };
+		tick();
+		const timer = setInterval(tick, 200);
+		document.addEventListener('visibilitychange', tick);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', tick);
+		};
+	});
+	const navRemainingMs = $derived(
+		navDeadline == null ? null : Math.max(0, navDeadline - navNow)
+	);
+	const navExpired = $derived(navRemainingMs === 0);
 
 	// Defensive: a seated player must never be stranded on the composition view while
 	// they owe a turn-blocking action. The destination picker, draw tray, reward menu
@@ -214,7 +235,13 @@
 	// Navigation is interactive whenever it's open — clicking a card locks it in,
 	// clicking the locked card unlocks, clicking another switches the choice.
 	const hasPowerWork = $derived((myPlayer?.pendingPowerDrafts?.length ?? 0) > 0 || (myPlayer?.navigationPowerOffers?.length ?? 0) > 0 || !!myPlayer?.pendingNavigationTrade);
-	const canPickDestination = $derived(navOpen && !!mySeat && !hasPowerWork && !busy);
+	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !hasPowerWork && !busy);
+	// Re-read time at input, including the gap before the next timer tick or
+	// the first click after the browser has suspended a background tab.
+	function canSubmitDestination() {
+		return canPickDestination && !boardCovered &&
+			(navDeadline == null || playState.serverNow() < navDeadline);
+	}
 	// Show the map immediately while changing a selection. Keep the authoritative
 	// lock intact until the reply so a rejection restores the panel even offline.
 	const lockedDestination = $derived(
@@ -552,6 +579,7 @@
 	const sceneInputActive = $derived(
 		navView === 'browse' &&
 			navOpen &&
+			!navExpired &&
 			!!navSceneControls &&
 			!flyMode &&
 			moment === null &&
@@ -595,13 +623,13 @@
 
 	// ── Navigation ─────────────────────────────────────────────────────────
 	function unlockDestination() {
-		if (!canPickDestination || !lockedDestination || boardCovered) return;
+		if (!canSubmitDestination() || !lockedDestination) return;
 		playSfx('nav-unlock');
 		void send('unlock', { type: 'unlockNavigation' });
 	}
 
 	function handleSelectDestination(destination: NavigationDestination) {
-		if (!canPickDestination || boardCovered) return;
+		if (!canSubmitDestination()) return;
 		// Choose a held consumable only after choosing a location. With an empty
 		// inventory, lock directly; choosing a destination should not add a dead step.
 		if (lockedDestination === destination) {
@@ -613,11 +641,11 @@
 	}
 
 	$effect(() => {
-		if (!navOpen || room.status !== 'active') pendingPowerDestination = null;
+		if (!navOpen || navExpired || room.status !== 'active') pendingPowerDestination = null;
 	});
 
 	function commitNavigationPower(powerId: NavigationPowerId | null) {
-		if (!pendingPowerDestination || !navOpen || busy) return;
+		if (!pendingPowerDestination || !canSubmitDestination()) return;
 		const destination = pendingPowerDestination;
 		pendingPowerDestination = null;
 		const seat = mySeat;
@@ -1241,6 +1269,7 @@
 		<!-- ── Top bar: round/phase/timer (centred) + game controls and menu (right) ── -->
 		<BoardTopBar
 			{room}
+			{navRemainingMs}
 			{mySeat}
 			{isHost}
 			{busy}
@@ -1301,6 +1330,7 @@
 						{spiritImages}
 						{activeAction}
 						canPick={canPickDestination}
+						{navExpired}
 						{lockedDestination}
 						confirmedDestination={myConfirmedDestination}
 						changingDestination={pendingAction === 'unlock'}

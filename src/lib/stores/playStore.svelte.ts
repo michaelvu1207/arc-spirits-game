@@ -1900,6 +1900,13 @@ export function sendPlayCommandKeepalive(roomCode: string, command: GameCommand)
 
 export function getPlayState() {
 	return {
+		/** HTTP Date is rounded down to whole seconds. Don't add that rounding
+		 * error to an already aligned clock. The poll still uses the conservative
+		 * estimate so it can't consume its one deadline check too early. */
+		serverNow() {
+			const skew = serverClockOffsetMs;
+			return Date.now() + (skew >= -1000 && skew <= 0 ? 0 : skew);
+		},
 		get room() {
 			return room;
 		},

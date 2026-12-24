@@ -1,63 +1,17 @@
 <script lang="ts">
 	import { NAVIGATION_SECONDS } from '$lib/play/types';
 
-	interface Props {
-		/** Epoch ms when the navigation countdown expires, or null when inactive. */
-		deadline: number | null;
-		/** Fired once when the countdown reaches zero. */
-		onExpire?: () => void;
-	}
-
-	let { deadline, onExpire }: Props = $props();
-
-	let now = $state(Date.now());
-	let fired = $state(false);
-
-	$effect(() => {
-		// Reset the one-shot guard whenever a new deadline begins.
-		void deadline;
-		fired = false;
-		if (deadline == null) return;
-		const tick = () => {
-			now = Date.now();
-		};
-		// Background tabs throttle setInterval, so the clock is stale on resume —
-		// snap it to real time immediately when the tab becomes visible again.
-		const onVisible = () => {
-			if (document.visibilityState === 'visible') tick();
-		};
-		const id = setInterval(tick, 200);
-		document.addEventListener('visibilitychange', onVisible);
-		return () => {
-			clearInterval(id);
-			document.removeEventListener('visibilitychange', onVisible);
-		};
-	});
-
-	const remainingMs = $derived(deadline == null ? 0 : Math.max(0, deadline - now));
+	let { remainingMs }: { remainingMs: number } = $props();
 	const seconds = $derived(Math.ceil(remainingMs / 1000));
 	const clock = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
-	const pct = $derived(
-		deadline == null
-			? 0
-			: Math.max(0, Math.min(100, (remainingMs / (NAVIGATION_SECONDS * 1000)) * 100))
-	);
-
-	$effect(() => {
-		if (deadline != null && remainingMs <= 0 && !fired) {
-			fired = true;
-			onExpire?.();
-		}
-	});
+	const pct = $derived(Math.min(100, (remainingMs / (NAVIGATION_SECONDS * 1000)) * 100));
 </script>
 
-{#if deadline != null}
-	<div class="nav-timer" data-testid="nav-timer" class:urgent={seconds <= 10}>
-		<span class="label">Time remaining</span>
-		<div class="bar"><div class="fill" style="width: {pct}%"></div></div>
-		<span class="secs" data-testid="nav-timer-secs">{clock}</span>
-	</div>
-{/if}
+<div class="nav-timer" data-testid="nav-timer" class:urgent={seconds <= 10}>
+	<span class="label">Time remaining</span>
+	<div class="bar"><div class="fill" style="width: {pct}%"></div></div>
+	<span class="secs" data-testid="nav-timer-secs">{clock}</span>
+</div>
 
 <style>
 	.nav-timer {

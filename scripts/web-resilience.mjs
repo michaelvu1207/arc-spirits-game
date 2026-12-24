@@ -140,6 +140,59 @@ async function checkCompactNavigation(page) {
 	await page.waitForSelector('[data-testid="location-Water Region"]:enabled');
 }
 
+// A real five-second all-locked window, with the reveal delayed by going offline. The UI
+// must not offer a new move at 0:00 or optimistically switch back to the map.
+async function checkNavigationExpiry(page, path) {
+	const change = page.getByTestId('exit-confirmed');
+	const choose = page.getByTestId('location-Water Region').first();
+	let sends = 0;
+	const countMove = (r) => {
+		if (new URL(r.url()).pathname === path + '/commands') sends++;
+	};
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await choose.waitFor();
+	page.on('request', countMove);
+	try {
+		await choose.dispatchEvent('click');
+		await change.waitFor();
+		const timers = page.getByTestId('nav-timer-secs');
+		assert.equal(await timers.count(), 2);
+		record('navigation-grace');
+		// A suspended tab can deliver a click before its first clock tick.
+		await change.evaluate((button) => {
+			const now = Date.now;
+			try {
+				Date.now = () => now() + 10_000;
+				button.click();
+			} finally {
+				Date.now = now;
+			}
+		});
+		assert.equal(await change.count(), 1, 'Stale click reopened the map');
+		await page.context().setOffline(true);
+		await page.waitForFunction(
+			() => {
+				const times = [...document.querySelectorAll('[data-testid=nav-timer-secs]')];
+				return times.length === 2 && times.every((t) => ['0:00', '0s'].includes(t.textContent));
+			},
+			null,
+			{ timeout: 8_000 }
+		);
+		assert.equal(await change.count(), 0);
+		assert.equal(await choose.count(), 0);
+		await page.setViewportSize({ width: 844, height: 390 });
+		await page.getByTestId('confirmed-destination').waitFor();
+		assert.equal(await change.count(), 0);
+		assert.equal(sends, 1, 'Expired change sent another command');
+	} finally {
+		await page.context().setOffline(false);
+		page.off('request', countMove);
+	}
+	await page.waitForSelector('[data-testid=main-stage]:not([data-phase=navigation])');
+	record('expired-navigation', { sends });
+}
+
 async function game(browser, baseURL, memory) {
 	const options = { baseURL, viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' };
 	// Start contexts sequentially: some WebKit builds can stall in CFNetwork
@@ -209,6 +262,7 @@ async function game(browser, baseURL, memory) {
 	assert.equal(rooms.length, 1);
 	assert.equal(rooms[0].roomCode, projection.roomCode);
 	assert.equal(rooms[0].occupiedSeats, 2);
+	const guestState = await second.storageState();
 	await second.close();
 	await page.bringToFront();
 
@@ -393,10 +447,20 @@ async function game(browser, baseURL, memory) {
 	await page.unroute('**' + path + '/commands');
 	await checkDelayedUnlock(page, path, view, restored.projection.revision);
 	await checkCompactNavigation(page);
+	// Restore only the emulator guest's request context after memory sampling.
+	const other = await browser.newContext({ baseURL, storageState: guestState });
+	try {
+		await post(other, room + '/commands', {
+			command: { type: 'lockNavigation', destination: 'Forest Region' }
+		});
+	} finally {
+		await other.close();
+	}
+	await checkNavigationExpiry(page, path);
 	assert.deepEqual(errors, []);
 	record('passed', { forcedLoss, sends });
 	console.log(
-		'PASS: one commit after lost reply, offline recovery, same seat after reload, delayed unlock and rollback, compact navigation'
+		'PASS: one commit after lost reply, offline recovery, same seat after reload, delayed unlock and rollback, compact navigation, expired navigation'
 	);
 }
 

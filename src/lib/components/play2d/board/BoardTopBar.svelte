@@ -17,6 +17,7 @@
 
 	interface Props {
 		room: SpectatorProjection;
+		navRemainingMs: number | null;
 		mySeat: SeatColor | null;
 		isHost: boolean;
 		busy?: boolean;
@@ -37,6 +38,7 @@
 	}
 	let {
 		room,
+		navRemainingMs,
 		mySeat,
 		isHost,
 		busy = false,
@@ -79,16 +81,14 @@
 			<PhaseBar
 				phase={room.phase}
 				round={room.round}
-				revealedDestinations={room.revealedDestinations}
-				navigationDeadline={room.navigationDeadline}
+				{navRemainingMs}
 			/>
 		</div>
 		<div class="nav-mini">
 			<RoundBanner
 				phase={room.phase}
 				round={room.round}
-				revealedDestinations={room.revealedDestinations}
-				navigationDeadline={room.navigationDeadline}
+				{navRemainingMs}
 			/>
 		</div>
 	</div>

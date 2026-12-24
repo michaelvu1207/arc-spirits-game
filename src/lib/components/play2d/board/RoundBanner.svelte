@@ -6,20 +6,11 @@
 	interface Props {
 		phase: GamePhase;
 		round: number;
-		revealedDestinations: boolean;
-		/** Epoch ms the navigation countdown expires (null outside navigation). */
-		navigationDeadline?: number | null;
-		/** Fired once when the navigation countdown hits zero. */
-		onNavExpire?: () => void;
+		/** Null outside a timed navigation window; zero while waiting for the reveal. */
+		navRemainingMs: number | null;
 	}
 
-	let {
-		phase,
-		round,
-		revealedDestinations,
-		navigationDeadline = null,
-		onNavExpire
-	}: Props = $props();
+	let { phase, round, navRemainingMs }: Props = $props();
 
 	// All six REAL engine phases, matching the desktop PhaseBar — the banner shows
 	// only the CURRENT phase and the one that follows it (wrapping cleanup → next
@@ -34,38 +25,10 @@
 		];
 	});
 
-	// ── Countdown ────────────────────────────────────────────────────────────
-	let now = $state(Date.now());
-	let fired = $state(false);
-
-	$effect(() => {
-		void navigationDeadline; // re-arm whenever a fresh deadline begins
-		fired = false;
-		if (navigationDeadline == null) return;
-		const id = setInterval(() => (now = Date.now()), 200);
-		return () => clearInterval(id);
-	});
-
-	const remainingMs = $derived(
-		navigationDeadline == null ? 0 : Math.max(0, navigationDeadline - now)
-	);
-	const seconds = $derived(Math.ceil(remainingMs / 1000));
-	const pct = $derived(
-		navigationDeadline == null
-			? 0
-			: Math.max(0, Math.min(100, (remainingMs / (NAVIGATION_SECONDS * 1000)) * 100))
-	);
-	const showTimer = $derived(
-		phase === 'navigation' && !revealedDestinations && navigationDeadline != null
-	);
+	const showTimer = $derived(navRemainingMs != null);
+	const seconds = $derived(Math.ceil((navRemainingMs ?? 0) / 1000));
+	const pct = $derived(Math.min(100, ((navRemainingMs ?? 0) / (NAVIGATION_SECONDS * 1000)) * 100));
 	const urgent = $derived(showTimer && seconds <= 10);
-
-	$effect(() => {
-		if (navigationDeadline != null && remainingMs <= 0 && !fired) {
-			fired = true;
-			onNavExpire?.();
-		}
-	});
 </script>
 
 <div

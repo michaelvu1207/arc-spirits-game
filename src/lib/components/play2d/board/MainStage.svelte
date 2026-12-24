@@ -49,6 +49,7 @@
 		activeAction: ActiveAction;
 		/** Navigation: can this viewer still pick/lock a destination. */
 		canPick: boolean;
+		navExpired: boolean;
 		changingDestination?: boolean;
 		lockedDestination: NavigationDestination | null;
 		/** When the local player has locked (navigation still open), the chosen
@@ -151,6 +152,7 @@
 		spiritImages = new Map(),
 		activeAction,
 		canPick,
+		navExpired,
 		changingDestination = false,
 		lockedDestination,
 		confirmedDestination = null,
@@ -436,6 +438,7 @@
 		if (holdRealmEntry) return '';
 		if (showNavBoard) {
 			if (changingDestination) return 'Changing destination…';
+			if (navExpired && mySeat) return 'Revealing destinations…';
 			return confirmedDestination && mySeat ? 'Destination Locked.' : 'Choose a Destination.';
 		}
 		if (needsCorruptionDiscard) return 'Discard Spirits.';
@@ -532,7 +535,7 @@
 						location={assets.gameLocations.get(confirmedDestination) ?? null}
 						iconPool={assets.iconPool}
 						accent={LOCATION_ACCENT[confirmedDestination] ?? '#8d8aa1'}
-						canExit={!busy}
+						canExit={canPick && !busy}
 						onExit={() => onExitConfirmed?.()}
 					/>
 				{:else}

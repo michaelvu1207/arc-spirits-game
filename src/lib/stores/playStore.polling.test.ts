@@ -535,7 +535,12 @@ describe('room recovery under stalled or interrupted requests', () => {
 			fetchRoom.mockClear();
 			// A stale replica or slow clock can answer with the same deadline. Never spin.
 			fetchRoom.mockImplementation(async () => Response.json(grace));
+			// The clock used for input and for both HUDs must not inherit a
+			// PC's clock skew, or extend the grace to the next whole second.
+			expect(state.serverNow()).toBe(skew === 0 ? Date.now() : serverTime);
+			expect(state.serverNow()).toBeLessThan(grace.projection.navigationDeadline!);
 			await advance(5_000);
+			expect(state.serverNow()).toBeGreaterThanOrEqual(grace.projection.navigationDeadline!);
 			expect(fetchRoom).not.toHaveBeenCalled();
 			await advance(500);
 			expect(fetchRoom).toHaveBeenCalledTimes(1);
