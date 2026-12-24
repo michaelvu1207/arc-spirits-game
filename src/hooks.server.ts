@@ -4,6 +4,9 @@ import { env as publicEnv } from '$env/dynamic/public';
 import { checkPlayApiRequest, securityHeaders } from '$lib/server/httpGuards';
 import { supabaseHandle } from '$lib/server/requestAuth';
 import { isDroppedRoute } from '$lib/server/droppedRoutes';
+import { pinWorkerNavigation } from '$lib/server/deploymentPin';
+
+declare const __ARC_SKEW_DEPLOYMENT__: string | null;
 
 /**
  * CORS for the play API so the Capacitor native shell (which runs on a
@@ -64,6 +67,7 @@ const corsHandle: Handle = async ({ event, resolve }) => {
 	}
 
 	const response = await resolve(event);
+	pinWorkerNavigation(event.request, response, __ARC_SKEW_DEPLOYMENT__);
 
 	if (isPlayApi) {
 		for (const [key, value] of Object.entries(corsHeaders(origin))) {

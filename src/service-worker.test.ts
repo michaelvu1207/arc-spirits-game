@@ -18,6 +18,7 @@ const storage = {
 	delete: vi.fn(async () => true)
 };
 const claim = vi.fn();
+const enablePreload = vi.fn(async () => {});
 const network = vi.fn(async () =>
 	Object.defineProperty(new Response('online'), 'type', { value: 'basic' })
 );
@@ -46,6 +47,7 @@ beforeEach(async () => {
 	vi.stubGlobal('fetch', network);
 	vi.stubGlobal('self', {
 		clients: { claim },
+		registration: { navigationPreload: { enable: enablePreload } },
 		skipWaiting: vi.fn(),
 		addEventListener: (name: string, fn: (typeof handlers)[string]) => {
 			handlers[name] = fn;
@@ -60,6 +62,49 @@ afterEach(async () => {
 });
 
 describe('service worker cache failures', () => {
+	function navigate(preloadResponse: Promise<Response | undefined>) {
+		const request = Object.defineProperty(new Request(origin + '/game'), 'mode', {
+			value: 'navigate'
+		});
+		let result: Promise<Response> | undefined;
+		handlers.fetch({
+			request,
+			preloadResponse,
+			respondWith: (response) => {
+				result = Promise.resolve(response);
+			},
+			waitUntil
+		});
+		return result;
+	}
+
+	it('uses the browser document request once to keep deployment and JS in sync', async () => {
+		handlers.activate({ waitUntil });
+		await Promise.all(pending);
+		expect(enablePreload).toHaveBeenCalledOnce();
+		expect(await (await navigate(Promise.resolve(new Response('new shell'))))?.text()).toBe(
+			'new shell'
+		);
+		expect(network).not.toHaveBeenCalled();
+	});
+
+	it('still claims clients and forwards navigation without preload support', async () => {
+		enablePreload.mockRejectedValueOnce(new Error('unsupported'));
+		handlers.activate({ waitUntil });
+		await Promise.all(pending);
+		expect(claim).toHaveBeenCalledOnce();
+		expect(await (await navigate(Promise.resolve(undefined)))?.text()).toBe('online');
+		expect(network).toHaveBeenCalledOnce();
+	});
+
+	it('preserves offline navigation without replaying a failed preloaded request', async () => {
+		cache.match.mockResolvedValueOnce(new Response('offline shell'));
+		expect(await (await navigate(Promise.reject(new Error('offline'))))?.text()).toBe(
+			'offline shell'
+		);
+		expect(network).not.toHaveBeenCalled();
+	});
+
 	it('serves shell cache hits and the offline navigation fallback', async () => {
 		cache.match.mockResolvedValueOnce(new Response('cached chunk'));
 		expect(await (await intercepted('/app.js'))?.text()).toBe('cached chunk');

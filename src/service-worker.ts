@@ -30,6 +30,15 @@ sw.addEventListener('install', (event) => {
 });
 
 async function activate() {
+	// A native document request updates Vercel's deployment pin before the
+	// browser loads the new page's chunks. Forwarding via fetch(request)
+	// changes Sec-Fetch-Dest to "empty" in Chromium. The server also handles
+	// older workers and engines that don't support navigation preload.
+	try {
+		await sw.registration.navigationPreload?.enable();
+	} catch {
+		// Preload can be disabled by the browser. Keep the offline path.
+	}
 	try {
 		const keys = await caches.keys();
 		const old = keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE);
@@ -90,7 +99,8 @@ sw.addEventListener('fetch', (event) => {
 			// falling back to cache when offline.
 			let response: Response;
 			try {
-				response = await fetch(request);
+				const document = request.mode === 'navigate' ? await event.preloadResponse : undefined;
+				response = document ?? (await fetch(request));
 			} catch (err) {
 				const cached = await cachedResponse(request);
 				if (cached) return cached;

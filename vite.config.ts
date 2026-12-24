@@ -21,6 +21,13 @@ const previewProxy = e2eStoreProxy
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit()],
+	// Match adapter-vercel's build-time switch; the switch need not be
+	// available at runtime. Only the server hook references this identifier.
+	define: {
+		__ARC_SKEW_DEPLOYMENT__: JSON.stringify(
+			process.env.VERCEL_SKEW_PROTECTION_ENABLED ? process.env.VERCEL_DEPLOYMENT_ID ?? null : null
+		)
+	},
 	css: {
 		// A hover look never sticks after a tap: every `:hover` rule works with a mouse and
 		// becomes the pressed look on a touch screen. See src/lib/build/hoverGuard.ts.
