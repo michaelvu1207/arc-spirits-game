@@ -1,5 +1,5 @@
 {
-	"live": "0.3.16",
+	"live": "0.3.17",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -815,6 +815,35 @@
 			"rulesHash": "c20db6653783ebaeee50b35fb7082e52a89f28d4425f6d215cd63abaf1cbe133",
 			"art": {
 				"id": "11957f454c1cfe23",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.17",
+			"createdAt": "2026-12-24T23:02:10.818Z",
+			"parent": "0.3.16",
+			"notes": "Fairy Queen awakens by a Rest while you have Arcane spirits of 6 different elements (was 4). Her card back shows the new text. Nothing else changed.",
+			"sha256": "4466c3c729b0ca4161d9a118458e60ab355df63c5e14c11653dfbfc00b738a6d",
+			"rulesHash": "16ae106ee5e5ea53e821e80260ae624f2b7e4887547e775c75369402c855f942",
+			"art": {
+				"id": "4eac80ca5db7493f",
 				"files": 495
 			},
 			"counts": {
