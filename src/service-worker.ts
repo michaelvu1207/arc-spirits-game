@@ -4,6 +4,7 @@
 /// <reference lib="webworker" />
 
 import { build, files, version } from '$service-worker';
+import { isAccountRoute } from './lib/auth/accountRoute';
 
 // `self` is the ServiceWorkerGlobalScope in this context.
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -87,10 +88,19 @@ sw.addEventListener('fetch', (event) => {
 	if (url.pathname.startsWith('/api/')) return;
 	if (HEAVY.test(url.pathname) || request.headers.has('range')) return;
 
+	// Account URLs can contain single-use codes or a previous reset's outcome.
+	// Keep them and authenticated data out of both sides of the offline cache.
+	// Still consume a navigation preload exactly once (including on redirects).
+	const privateRequest =
+		isAccountRoute(url.pathname) ||
+		url.pathname.startsWith('/rest/v1/') ||
+		request.headers.has('authorization');
+	if (privateRequest && request.mode !== 'navigate') return;
+
 	event.respondWith(
 		(async () => {
 			// Content-hashed shell assets are immutable → cache-first.
-			if (PRECACHED.has(url.pathname)) {
+			if (!privateRequest && PRECACHED.has(url.pathname)) {
 				const cached = await cachedResponse(url.pathname);
 				if (cached) return cached;
 			}
@@ -102,15 +112,17 @@ sw.addEventListener('fetch', (event) => {
 				const document = request.mode === 'navigate' ? await event.preloadResponse : undefined;
 				response = document ?? (await fetch(request));
 			} catch (err) {
+				if (privateRequest) throw err;
 				const cached = await cachedResponse(request);
 				if (cached) return cached;
 				throw err;
 			}
 			// CacheStorage doesn't enforce HTTP cache directives. In particular, never
 			// save the private response to an auth refresh as an offline fallback.
-			const restricted = /\b(no-store|private)\b/i.test(
-				response.headers.get('cache-control') ?? ''
-			);
+			const restricted =
+				privateRequest ||
+				response.redirected ||
+				/\b(no-store|private)\b/i.test(response.headers.get('cache-control') ?? '');
 			if (response.ok && response.type === 'basic' && response.status !== 206 && !restricted) {
 				event.waitUntil(rememberResponse(request, response));
 			}

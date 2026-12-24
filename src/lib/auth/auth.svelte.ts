@@ -294,10 +294,17 @@ class AuthStore {
 		const resolve = async () => {
 			const client = this.#c();
 			const stored = await withinAuthDeadline(client.auth.getSession());
-			if (!stored || stored.error || authCookiesBlocked || this.pending || this.#quarantined) {
+			if (!stored || stored.error || authCookiesBlocked || this.#quarantined) {
 				throw new GuestIdentityUnavailable('Could not verify your account. Please try again.');
 			}
 			let expected = stored.data.session?.user?.id;
+			// A different tab can finish signup and broadcast SIGNED_IN while this
+			// tab waits for arc-create-guest. The layout deliberately becomes pending
+			// until it checks that session. Revalidate the existing ID below; never
+			// use a pending or conflicting identity to create a replacement guest.
+			if ((this.pending && !expected) || (this.user && this.user.id !== expected)) {
+				throw new GuestIdentityUnavailable('Could not verify your account. Please try again.');
+			}
 			if (!stored.data.session && !this.user) {
 				const { data, error } = await client.auth.signInAnonymously({
 					options: { data: { display_name: name } }

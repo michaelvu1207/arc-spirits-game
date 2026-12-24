@@ -5,6 +5,7 @@ import { checkPlayApiRequest, securityHeaders } from '$lib/server/httpGuards';
 import { supabaseHandle } from '$lib/server/requestAuth';
 import { isDroppedRoute } from '$lib/server/droppedRoutes';
 import { pinWorkerNavigation } from '$lib/server/deploymentPin';
+import { isAccountRoute } from '$lib/auth/accountRoute';
 
 declare const __ARC_SKEW_DEPLOYMENT__: string | null;
 
@@ -68,6 +69,14 @@ const corsHandle: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 	pinWorkerNavigation(event.request, response, __ARC_SKEW_DEPLOYMENT__);
+	if (isAccountRoute(event.url.pathname)) {
+		// Applies even when the request didn't rotate a session (for example
+		// the recovery form and its success notice). Don't replay an old form.
+		response.headers.set('Cache-Control', 'private, no-store');
+		// Hide URL parameters without suppressing the Origin header that the
+		// same-origin password recovery form requires on its POST.
+		response.headers.set('Referrer-Policy', 'strict-origin');
+	}
 
 	if (isPlayApi) {
 		for (const [key, value] of Object.entries(corsHeaders(origin))) {

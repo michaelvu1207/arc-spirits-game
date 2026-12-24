@@ -9,6 +9,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
 	testDir: 'e2e',
 	testMatch: [
+		'account-platform.spec.ts',
 		'accessibility-platform.spec.ts',
 		'mobile-perf-smoke.spec.ts',
 		'low-poly-platform.spec.ts',

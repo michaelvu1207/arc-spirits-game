@@ -224,6 +224,49 @@ describe('account operations', () => {
 		expect(signInAnonymously).not.toHaveBeenCalled();
 	});
 
+	test('a cross-tab signup broadcast while waiting for the lock revalidates the stored ID', async () => {
+		const { auth } = await import('./auth.svelte');
+		const { client, signInAnonymously } = fixture();
+		auth.sync(client, null, null, null);
+		vi.stubGlobal('navigator', {
+			locks: {
+				request: (_name: string, _opts: unknown, task: () => Promise<string>) => {
+					// The layout clears the old identity synchronously on SIGNED_IN.
+					auth.sync(client, null, null, null, true);
+					return task();
+				}
+			}
+		});
+		invalidate.mockImplementation(async () =>
+			auth.sync(client, session('A'), user('A'), profile('A'))
+		);
+		await expect(auth.resolvePlayIdentity('B')).resolves.toBe('A');
+		expect(invalidate).toHaveBeenCalledWith('supabase:auth');
+		expect(signInAnonymously).not.toHaveBeenCalled();
+	});
+
+	test.each(['missing', 'unverified', 'changed'] as const)(
+		'pending while waiting for a guest lock: reject a %s session without creating an account',
+		async (reason) => {
+			const { auth } = await import('./auth.svelte');
+			const { client, getSession, signInAnonymously } = fixture();
+			auth.sync(client, null, null, null);
+			getSession.mockImplementationOnce(async () => {
+				auth.sync(client, null, null, null, true);
+				return { data: { session: reason === 'missing' ? null : session('A') }, error: null };
+			});
+			if (reason === 'changed') {
+				invalidate.mockImplementation(async () =>
+					auth.sync(client, session('B'), user('B'), profile('B'))
+				);
+			}
+			await expect(auth.resolvePlayIdentity('Player')).rejects.toMatchObject({
+				name: 'GuestIdentityUnavailable'
+			});
+			expect(signInAnonymously).not.toHaveBeenCalled();
+		}
+	);
+
 	test('denied cookie persistence cannot advance a play action with an unverified session', async () => {
 		const { auth } = await import('./auth.svelte');
 		const { client, getSession } = fixture();

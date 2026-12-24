@@ -62,8 +62,8 @@ afterEach(async () => {
 });
 
 describe('service worker cache failures', () => {
-	function navigate(preloadResponse: Promise<Response | undefined>) {
-		const request = Object.defineProperty(new Request(origin + '/game'), 'mode', {
+	function navigate(preloadResponse: Promise<Response | undefined>, path = '/game') {
+		const request = Object.defineProperty(new Request(origin + path), 'mode', {
 			value: 'navigate'
 		});
 		let result: Promise<Response> | undefined;
@@ -105,6 +105,33 @@ describe('service worker cache failures', () => {
 		expect(network).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		'/auth/callback?code=fixture',
+		'/auth/confirm?type=recovery&token_hash=fixture',
+		'/account?recovery=fixture',
+		'/account?notice=password_updated',
+		'/account/__data.json'
+	])(
+		'never saves or replays %s, even with a successful preload and no cache headers',
+		async (path) => {
+			const page = Object.defineProperty(new Response('account'), 'type', { value: 'basic' });
+			expect(await navigate(Promise.resolve(page), path)).toBe(page);
+			await expect(navigate(Promise.reject(new Error('offline')), path)).rejects.toThrow('offline');
+			expect(network).not.toHaveBeenCalled();
+			expect(storage.open).not.toHaveBeenCalled();
+			expect(pending).toHaveLength(0);
+		}
+	);
+
+	it('never stores the target of a redirect as the offline copy of a different page', async () => {
+		const target = Object.defineProperties(new Response('account'), {
+			type: { value: 'basic' },
+			redirected: { value: true }
+		});
+		expect(await navigate(Promise.resolve(target))).toBe(target);
+		expect(storage.open).not.toHaveBeenCalled();
+	});
+
 	it('serves shell cache hits and the offline navigation fallback', async () => {
 		cache.match.mockResolvedValueOnce(new Response('cached chunk'));
 		expect(await (await intercepted('/app.js'))?.text()).toBe('cached chunk');
@@ -139,6 +166,10 @@ describe('service worker cache failures', () => {
 
 	it('leaves API, cross-origin, non-GET, streaming and partial requests to the browser', () => {
 		expect(intercepted('/api/play/config')).toBeUndefined();
+		expect(intercepted('/auth/v1/user')).toBeUndefined();
+		expect(intercepted('/rest/v1/profiles')).toBeUndefined();
+		expect(intercepted('/account/__data.json')).toBeUndefined();
+		expect(intercepted('/app.js', { headers: { Authorization: 'fixture' } })).toBeUndefined();
 		expect(intercepted('https://assets.invalid/card.webp')).toBeUndefined();
 		expect(intercepted('/play', { method: 'POST' })).toBeUndefined();
 		expect(intercepted('/play', { cache: 'no-store' })).toBeUndefined();

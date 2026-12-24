@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+import type { auth } from '../src/lib/auth/auth.svelte';
+
+type TestWindow = Window & { __arcAuth?: typeof auth };
+
+test('two tabs starting play together share one verified guest and one local logout', async ({
+	page,
+	context
+}) => {
+	const tabs = [page, await context.newPage()];
+	const errors: string[] = [];
+	let signups = 0;
+	let signouts = 0;
+	context.on('request', (request) => {
+		if (request.method() !== 'POST') return;
+		const path = new URL(request.url()).pathname;
+		if (path === '/auth/v1/signup') signups++;
+		if (path === '/auth/v1/logout') signouts++;
+	});
+	for (const tab of tabs) {
+		tab.on('pageerror', (error) => errors.push(error.name));
+		const document = await tab.goto('/account?e2e=1');
+		expect(document?.headers()['cache-control']).toContain('no-store');
+		expect(document?.headers()['referrer-policy']).toBe('strict-origin');
+		await tab.waitForFunction(() => (window as TestWindow).__arcAuth?.isInitialized);
+	}
+	// Release both tabs at once, not one after the other. The layout in the
+	// second tab may start revalidating before its queued Web Lock is granted.
+	await Promise.all(
+		tabs.map((tab) =>
+			tab.evaluate(async () => {
+				const store = (window as TestWindow).__arcAuth!;
+				await Promise.all([store.resolvePlayIdentity('Guest'), store.resolvePlayIdentity('Guest')]);
+				if (!store.isSignedIn || store.pending) throw new Error('Unverified guest');
+			})
+		)
+	);
+	const identities = () =>
+		Promise.all(tabs.map((tab) => tab.evaluate(() => (window as TestWindow).__arcAuth?.user?.id)));
+	const [first, other] = await identities();
+	expect(Boolean(first) && first === other).toBe(true);
+	await tabs[1].reload();
+	await expect(tabs[1].getByTestId('account-signed-in')).toBeVisible();
+	expect((await identities()).every((id) => id === first)).toBe(true);
+	await page.bringToFront();
+	page.once('dialog', (dialog) => dialog.accept());
+	await page.getByTestId('signout').click();
+	for (const tab of tabs) await expect(tab.getByTestId('auth-submit')).toBeVisible();
+	expect({ signups, signouts, errors }).toEqual({ signups: 1, signouts: 1, errors: [] });
+});
