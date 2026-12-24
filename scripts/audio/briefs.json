@@ -1,0 +1,153 @@
+{
+	"score": {
+		"model_id": "music_v2_5",
+		"output_format": "mp3_48000_128",
+		"force_instrumental": true,
+		"A": {
+			"music_length_ms": 78500,
+			"generation_mode": "loop",
+			"lead": "A seamless instrumental fantasy strategy-game score from a single original chamber suite, 'Lanterns at the Rift'. D Dorian (D E F G A B C), open D/A bass, a distinctive four-note rising invitation D4–A4–C5–E5 and its sighing answer D5–C5–A4. Lilting compound duple, 6/8, dotted quarter at 80 bpm; gentle human phrasing, a common pulse. Intimate high-fidelity live acoustic players placed across one warm stone hall; the subtle rosin of chamber strings, fingers brushing a small gut harp, a breathy wooden flute, delicate struck glass and muted skin drums. Deep, noble, luminous, ancient but alive, hand-painted high fantasy; memorable lyrical motifs heard then left to breathe. Warm detailed lows, rounded natural highs, airy stereo depth, a nuanced spacious mix with room for game sounds; never modern pop or EDM, no vocals, no choir, no trailer booms. Start already in motion; finish with a matching suspended D/A, no fade, no grand ending, no big hit. Never stop the musical flow."
+		},
+		"B": {
+			"music_length_ms": 87000,
+			"generation_mode": "track",
+			"lead": "Write a refined, richly melodic, evolving instrumental cue, \"Lanterns at the Rift\", recorded like a luxury chamber-fantasy role-playing game's original soundtrack with real musicians in a warm stone hall. Key of D minor with Dorian light, 80 BPM, steady lilting 6/8 (triplet feel), restrained dynamics. Expressive, enchanted, bittersweet, full of quiet life, beautiful live detail. A clear unforgettable lyric theme: notes D–A–C–E rising then a falling D–C–A answer. Harmonic journey rather than a repeated vamp: follow D minor, C, G, G minor, D minor, F, Csus2, Asus4 in the first eight bars; variations and call-and-response over Bb, F, Am, C, G, Dm in the middle, then return to opening material over open D and A fifths. Vary phrase lengths, timbres and density, let the melody breathe. Intentional p to mf dynamics only; music invites the listener into a world. Begin with immediate clear warm notes, no swell or fanfare. Avoid vocals, drums other than acoustic hand percussion, choir, synthetic pad, repetitive arpeggios, droning, commercial music cliches or pop drums. Finish gently with the same lilt, never a big ending."
+		},
+		"pieces": {
+			"menu": "Title theme 'The Last Lantern'. Twilight and vast starry skies reflected in a sacred pool. A warm expressive solo cello sings the invitation above flowing clear ivory harp and silky viola, answered by wooden flute. Aim for a beautiful immediately recognizable melody, soft inner pulse. Middle opens into glowing upper orchestral strings, soft French horn far away, suspended glints of antique glass. Intimate strings and harp again by the end. Tender longing and quiet resolve, restrained and very replayable, neither busy nor sentimental.",
+			"navigation": "Cartographer's dance 'Threads on a Map'. Warm forward motion while considering paths. Deft solo plucked cittern and dry pizzicato cello trade short fragments of the invitation, a buoyant triplet stride under cor anglais. Luminous harp travelling, only the lightest hand drum on the first beat; widening major-coloured modal horizon in the middle, spirited flute answer then draw back to the plucked opening. A nimble miniature clockwork journey, balanced and subtle, not comedic or busy.",
+			"interlude": "Breathing space between turns, 'Gathering Light'. Suspended resolve. Muted string quartet divisi, very soft syncopated damped harp, tender low wooden flute. A pair of brushed temple-glass chimes. D, A and open E ring in the air while the player reflects, warm and hopeful, the invitation inverted then resolved upwards in the last phrase, a gentle exhale in a still room. Slow harmonic movement, only a suggestion of the pulse, no percussion, no crescendo, never sad.",
+			"valley": "Uncharted twilight 'Wind Between Worlds'. Soft unhurried, serene, spacious. A single pastoral clarinet and harmonics of a viol over hypnotic harp triplets. Thin veils of distant hovering chamber strings glint and recede. In the middle a wistful low flute gently answers, then fall back to harp and clarinet. Brief folk melody then long stretches of rest. Like clouds moving over a silent valley. No percussion, no stark solo.",
+			"plains": "Great Plains 'A Sea of Grass'. Open prairie, a first glimpse of ancient green hills, sunlight and wind. An expansive soaring wooden folk flute melody, lots of space, answering horn call far away. Lyrical, singing cello and viola counterpoint over rippling warm harp under the breeze. A pulse of pizzicato bass. In the middle the horn carries a lilting variant under very soft rhythmic steps, hints of C major over D. Return to the easy flute. A feeling of gentle optimistic adventure, light and restorative, not a jig.",
+			"sanctuary": "Spirit Sanctuary 'A Mirror of Rain'. Calm, sacred, underwater light on carved stone. Crystalline tuned water glasses, hushed celesta played sparingly and intertwining harp ripples. Solo flautist breathes a long airy answer over hushed, high bowed violins and a soft grounded cello. A flowing quiet circular phrase; a deep shimmer of bowed glass transforms the middle, then recedes. Iridescent and soothing, neither sugary nor sad. No percussion. Let the silences hang.",
+			"forest": "Mystical Forest 'The Ember Grove'. Mysterious enchanted woodland glowing warm amber at night. Featured low reed and thumb-plucked lute play an unexpected lilting question over a mischievous syncopated pizzicato viola pulse. Soft woody marimba, flickers like sparks, distant rim of a hand drum, dark moss underneath. A graceful rising clarinet duet transforms it in the middle, settling back into the dry muted plucks. Wondrous and full of secrets, intimate, never silly, no big high melodies.",
+			"abyss": "Arcane Abyss 'Below the Violet Gate'. Ancient celestial void, vast and dangerous, yet contemplative. Rich low close-miked solo bass viols and muted cello chant the slow invitation on bow harmonics above an uneasy D/A pedal, far shimmering bowed bronze, occasional low horn breath. Sparse fingered dark harp notes suspended like stars. A single haunting bass flute in the middle then retreat. Cool, ominous and elegant negative space, soft swells of tension never resolving; no jumps, no beats or aggressive impacts.",
+			"plains-battle": "Great Plains encounter 'The Green Hunt'. Propulsive but intimate tactical battle music, same tempo with fast doubled ostinato. Open prairie, hoofbeat of frame drums in 6/8. Agile clipped bowing, the open flute theme sharpened to a battle call, clear French horn counterline on D–A–C–E. Rolling lower strings and a bright solo fiddle answer, gathering in the middle, return to riding pulse. Brave, windblown and exhilarating, never grandiose, no cymbal crashes or huge arrangements.",
+			"sanctuary-battle": "Spirit Sanctuary encounter 'Rings on the Water'. An urgent rippling wave, same pace but tense quick double-time harp and swirling spiccato violins, articulate pulsing cello ostinato. A bell-like tuned glass and breathy flute answer each other through the dark. Tight soft rounded hand drums surge, intricate yet delicate. A rising wave of strings in the middle, folding back into ripples. Fluid, sacred, beautiful danger, no bombast.",
+			"forest-battle": "Mystical Forest encounter 'The Cinder Fox'. Agile, cunning, close tactical combat among the glowing trees. A nimble double-time plucked lute and low reed melody in call and response over pulsing woody marimba, syncopated skin drum and short string ostinati. Fiddle catches fire in the middle, shadows of bass clarinet, sparks of dry sticks on wood. A tense dance with little rests and sudden playful turns, then back into the hunting rhythm. No fanfares.",
+			"abyss-battle": "Arcane Abyss encounter 'The Gate Remembers'. Foreboding, tightly driving tactical boss battle. Growling doubled cello and bass spiccato ostinato over an abyssal D pedal; deep frame drums with taut double strokes. Low horns in open fifths answer the four-note invitation below a high metallic bowed glass halo. Urgent tremolo viola in the middle, dark modal tension, recede to the relentless opening pulse. Formidable but restrained and playable, no jumps or cinematic hits, no brass blasts."
+		}
+	},
+	"foley": {
+		"model_id": "eleven_text_to_sound_v2",
+		"prompt_influence": 0.54,
+		"suffix": " One isolated game sound, immediate onset, quiet studio background. No speech, no music.",
+		"exceptions": {
+			"tile": {
+				"text": "Tiny hand-carved boxwood game tile set gently on a polished maple board. A single close, crisp miniature wooden knock with a very slight second settle, quiet dry studio foley, immediate attack, no music, no ambience.",
+				"duration_seconds": 0.7,
+				"prompt_influence": 0.6
+			}
+		},
+		"takes": {
+			"tile": [
+				0.7,
+				"Tiny hand-carved boxwood game tile set gently on a polished maple board. A single close, crisp miniature wooden knock with a very slight second settle, quiet dry studio foley, immediate attack, no music, no ambience."
+			],
+			"token": [
+				1.1,
+				"A small carved jade pebble dropped onto a velvet-lined wooden gaming tray. One tactile ceramic clink then light muted contact. Tiny scale, pristine studio Foley."
+			],
+			"ivory": [
+				1.4,
+				"Two polished ivory tiles click into a small wooden lock. Crisp tactile double clack with the second note lower; intimate embossed board game piece, no metal."
+			],
+			"cards": [
+				1.25,
+				"A single heavy linen playing card drawn from a deck and landed on felt, close microphone. Thumb on the textured paper, delicate short flick then a solid papery swat."
+			],
+			"fan": [
+				1.42,
+				"A small handful of heavy cards fanned out quickly and smoothly. Three or four delicate papery whisks. Precise near-field boardgame foley."
+			],
+			"sweep": [
+				1.45,
+				"A short silk ribbon curling past the listener, upward flick of a satin cloak with airy movement, multiple soft layers like a bird wing, no boom."
+			],
+			"book": [
+				1.36,
+				"An old leather-bound field journal page turned by hand; papery scrape then soft cover closing, crisp intimate foley."
+			],
+			"dice": [
+				1.62,
+				"Four heavy small ivory gaming dice tumble across a felt padded wooden tray. Short cluster of sharp bony contacts rolling to rest. Clean close-up tactile rattling."
+			],
+			"metal": [
+				1.65,
+				"A single small antique bronze amulet striking hammered brass once, a focused bright transient with soft metallic ring fading naturally."
+			],
+			"glass": [
+				2.3,
+				"A single gentle tap on a crystal goblet. A round high D-pitched glass bell resonance with an airy sparkly trail decaying naturally. Beautiful and intimate, isolated."
+			],
+			"tokens": [
+				1.3,
+				"A few antique coins pour softly from a leather pouch into a cupped hand. Small and detailed. Three little taps and a short delicate jingle."
+			],
+			"wind": [
+				2.25,
+				"Magical portal opening: a luminous rush of wind inhaling then spreading smoothly out in a wide stereo arc. Fine dust trailing softly, midrange air, no bass impact."
+			],
+			"sparks": [
+				2.4,
+				"A burst of silver sparks spraying into fine grains of sand. Delicate airy magical shimmer, short initial high twinkle then a rain of flecks, restrained."
+			],
+			"fire": [
+				2.6,
+				"A little campfire, wood snaps and dry embers flit to the side in a short warm puff. Detailed and soft, no ambience."
+			],
+			"drop": [
+				1.62,
+				"One resonant little drop into a cold spring followed by two very tiny water droplets. Round, watery, sparkling but quiet."
+			],
+			"leaves": [
+				1.9,
+				"Close foley of a fresh tree branch unfurling, gentle green leaves brushing in a single soft ripple with tiny creaks, almost like pages of silk."
+			],
+			"magic": [
+				2.65,
+				"A single magical bloom. A tiny ringing seed cracks open, then an ascending airy soft glass harmonic shivers into a long, exquisitely clear halo. No notes played in succession."
+			],
+			"swoosh": [
+				0.95,
+				"Single short blade passing very close, fast swishing air and suede flutter, distinct attack with an abrupt clean end, no impact."
+			],
+			"clang": [
+				1.5,
+				"A pair of ancient bronze sword edges clash once over a shield. A vivid crisp metallic hit and short rounded ringing tail. Powerful but not harsh."
+			],
+			"thump": [
+				1.45,
+				"A single very heavy wood-and-leather war shield hit with a padded mallet. Deep tight round thud and tactile wooden knock, tight tail."
+			],
+			"beast": [
+				2.1,
+				"One forceful short attack from a mythical stone bear, deep animal snarl and huge breath like a big cat with a gravelly growl, tapers away. No human sound."
+			],
+			"corruption": [
+				2.6,
+				"A supernatural ice crystal fracturing into obsidian, a short brittle downward crunch with low granular earth rumble that contracts into silence. Dark game magic."
+			],
+			"vanish": [
+				2.2,
+				"Ancient stone armour collapsing into dust, one low impact then a handful of tiny pieces of stone cascade to a stop. Intimate weight, no explosion."
+			],
+			"drum": [
+				2.3,
+				"A single gentle padded strike to a large deep wooden frame drum, audible membrane and warm rounded bass with natural decay, not a rhythm."
+			],
+			"ward": [
+				2.45,
+				"A soft enchanted shield blossoms in a breath. A resonant struck singing bowl and tiny ice flecks fanning outward, warm dark bell glissando up, restrained."
+			],
+			"chimes": [
+				3.2,
+				"A short ripple of hanging bronze temple chimes outdoors moved once in a gentle upward gust, two or three clear fine tinkles and a soft breeze."
+			],
+			"wood": [
+				1.25,
+				"A small hardwood mechanism moves, a little cog slides in a groove, a single detent catches near the end. A gentle tactile wooden thunk."
+			]
+		}
+	}
+}

@@ -145,6 +145,7 @@
 	/** The one-shot SFX to fire as a line begins revealing (null = silent). */
 	function sfxForLine(line: string): string | null {
 		const l = line.toLowerCase();
+		if (/\b(?:re)?rolls? (?:the|another) initiative die:/.test(l)) return 'dice-roll';
 		switch (lineKind(line)) {
 			case 'upgrade':
 				return 'combat-upgrade';

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { MENU_MUSIC } from '$lib/play/locations';
 	import { onMount } from 'svelte';
 	import GameIcon from '$lib/components/GameIcon.svelte';
 	import SplatQualityControl from './SplatQualityControl.svelte';
@@ -12,7 +13,7 @@
 	} from '$lib/stores/menuAudio.svelte';
 
 	interface Props {
-		/** The menu music. Defaults to the Arcane Abyss theme. */
+		/** The menu music. Defaults to the title theme. */
 		audioSrc?: string;
 		/** @deprecated Shell brand chrome has been removed; kept only for old callers. */
 		showBrand?: boolean;
@@ -20,7 +21,7 @@
 		children?: Snippet;
 	}
 
-	let { audioSrc = '/music/worlds/abyssal-portal.mp3', children }: Props = $props();
+	let { audioSrc = MENU_MUSIC, children }: Props = $props();
 
 	const audio = getMenuAudio();
 
@@ -34,9 +35,8 @@
 </script>
 
 <div class="menu-shell">
-	<!-- The living world lives in /play/+layout.svelte (mounted once for the whole
-	     section) and shows through this shell's transparent background, so navigating
-	     between screens never re-initialises the splat. -->
+	<!-- Menu screens share the layout's world through this transparent shell.
+	     An active board replaces it with the scene for that game. -->
 
 	<div class="menu-controls">
 		<button
@@ -47,7 +47,7 @@
 				playMenuSfx('ui-click');
 				toggleMenuMute();
 			}}
-			aria-label={audio.muted ? 'Unmute menu music' : 'Mute menu music'}
+			aria-label={audio.muted ? 'Unmute audio' : 'Mute audio'}
 			title={audio.muted ? 'Unmute' : 'Mute'}
 		>
 			{#if audio.muted}

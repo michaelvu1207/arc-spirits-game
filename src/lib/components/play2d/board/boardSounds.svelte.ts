@@ -1,73 +1,118 @@
-/**
- * What the board sounds like: the music of the scene and the sound effects of state changes.
- *
- * Both are watchers the board starts once while it is set up. Each takes a `read` function
- * that returns what the board sees now; the effects re-run when any of it changes. Nothing
- * here changes the game: it only listens.
- */
+/** Audio-only observations of the board. No audio request gates an action or animation. */
 import type { NavigationDestination, PlayerProjection, SpectatorProjection } from '$lib/play/types';
+import { buildLocationInteractions, isMonsterFightRow } from '$lib/play/locationInteractions';
 import {
 	CLEANUP_MUSIC,
 	NAVIGATION_MUSIC,
 	combatMusicFor,
 	worldMusicFor
 } from '$lib/play/locations';
-import { playSfx, setMusic } from '$lib/stores/gameAudio.svelte';
+import { playSfx, primeSfx, setMusic } from '$lib/stores/gameAudio.svelte';
 
-/**
- * Scene music. Per-location ambience in the location step and combat themes in an encounter
- * or a monster fight; the track maps are the single source of truth in locations.ts.
- *
- * Continuity: a world's theme keeps playing once the player has VISITED that location, through
- * the cleanup that follows and the next navigation step, until they step into their NEXT
- * location. Before any location is visited (round 1) the navigation and cleanup themes play.
- */
-export function watchSceneMusic(
-	read: () => {
-		room: SpectatorProjection;
-		/** The local player is inside the realm they committed to. */
-		inRealm: boolean;
-		/** The destination the local player locked or committed to. */
-		activeDestination: NavigationDestination | null;
-		/** The world the view is on (inside the realm: the committed one). */
-		focusDestination: NavigationDestination | null;
-		/** A fight is on the stage. */
-		inCombat: boolean;
-	}
+interface Scene {
+	room: SpectatorProjection;
+	inRealm: boolean;
+	activeDestination: NavigationDestination | null;
+	focusDestination: NavigationDestination | null;
+	inCombat: boolean;
+}
+
+/** Retain the last visited realm through cleanup and navigation. A hover isn't a visit. */
+export function sceneFor(
+	{ room, inRealm, activeDestination, focusDestination, inCombat }: Scene,
+	lastVisit: string | null
 ) {
-	let lastVisitedWorldMusic = $state<string | null>(null);
+	if (room.status !== 'active') return { music: null, visited: null };
+	const visited = inRealm && activeDestination ? worldMusicFor(activeDestination) : lastVisit;
+	if (room.phase === 'navigation') return { music: visited ?? NAVIGATION_MUSIC, visited };
+	if (room.phase === 'encounter' || (room.phase === 'location' && inCombat))
+		return { music: combatMusicFor(focusDestination), visited };
+	if (room.phase === 'location') return { music: worldMusicFor(focusDestination), visited };
+	return { music: visited ?? CLEANUP_MUSIC, visited };
+}
+
+const WARM = {
+	navigation: ['nav-hover', 'nav-lock', 'nav-reveal', 'realm-enter'],
+	location: ['ui-click', 'summon-draw', 'summon-impact', 'combat-start'],
+	battle: ['dice-roll', 'combat-attack', 'combat-strike', 'combat-ward'],
+	resolution: ['phase-advance', 'awaken', 'round-start']
+};
+
+export function watchSceneMusic(read: () => Scene) {
+	let visited: string | null = null;
+	let game: string | null = null;
+	let primed: keyof typeof WARM | null = null;
 	$effect(() => {
-		const { room, inRealm, activeDestination } = read();
-		if (inRealm && activeDestination) {
-			// Recorded the moment the local player is inside their committed realm.
-			lastVisitedWorldMusic = worldMusicFor(activeDestination);
-		} else if (room.status !== 'active') {
-			lastVisitedWorldMusic = null; // reset on game end / leave
-		}
-	});
-	const sceneMusic = $derived.by<string | null>(() => {
-		const { room, focusDestination: dest, inCombat } = read();
-		if (room.status !== 'active') return null;
-		if (room.phase === 'navigation') return lastVisitedWorldMusic ?? NAVIGATION_MUSIC;
-		if (room.phase === 'benefits' || room.phase === 'awakening' || room.phase === 'cleanup')
-			return lastVisitedWorldMusic ?? CLEANUP_MUSIC;
-		if (room.phase === 'encounter') return combatMusicFor(dest);
-		if (room.phase === 'location') return inCombat ? combatMusicFor(dest) : worldMusicFor(dest);
-		return null;
-	});
-	$effect(() => {
-		setMusic(sceneMusic);
+		const current = read();
+		const { room, inCombat } = current;
+		const next = sceneFor(current, game === room.gameId ? visited : null);
+		visited = next.visited;
+		game = room.gameId;
+		setMusic(next.music);
+		const section = !next.music
+			? null
+			: room.phase === 'navigation'
+				? 'navigation'
+				: room.phase === 'encounter' || inCombat
+					? 'battle'
+					: room.phase === 'location'
+						? 'location'
+						: 'resolution';
+		if (section && primed !== section) primeSfx(WARM[section]);
+		primed = section;
 	});
 }
 
-/**
- * Sound effects of state changes: a new round, a new phase, the reveal of destinations, a
- * point gained, an error, a change of status or Barrier, the end of the game.
- *
- * The guards start from sentinels and are primed on the first active frame, so nothing fires
- * on mount. `onReveal` runs at the instant destinations are revealed (the board starts its
- * reveal beat there).
- */
+/** Snapshot scalars, not mutable projection references. Reconnects can replace entire objects. */
+export function soundFrame(room: SpectatorProjection, player: PlayerProjection | null) {
+	return {
+		game: room.gameId,
+		status: room.status,
+		round: room.round,
+		phase: room.phase,
+		revealed: room.revealedDestinations,
+		seat: player ? room.viewer.seatColor : null,
+		destination: player?.navigationDestination,
+		actions: player?.actionsUsedThisRound?.length ?? 0,
+		action: player?.actionsUsedThisRound?.at(-1),
+		reward: player?.pendingReward?.monsterId,
+		dice: (player?.attackDice?.length ?? 0) + (player?.spawnedDice?.length ?? 0),
+		vp: player?.victoryPoints,
+		statusLevel: player?.statusLevel,
+		barrier: player?.barrier
+	};
+}
+
+type Frame = ReturnType<typeof soundFrame>;
+
+/** Prefer one meaningful cue per update over a burst of incidental stat changes. */
+export function boardCue(before: Frame | undefined, now: Frame): string | null {
+	if (!before || before.game !== now.game || before.status !== 'active') return null;
+	if (now.status === 'finished') return 'victory';
+	if (now.status !== 'active') return null;
+	if (now.revealed && !before.revealed) return 'nav-reveal';
+	if (now.round !== before.round) return 'round-start';
+	if (now.phase !== before.phase) return 'phase-advance';
+	if (!now.seat || now.seat !== before.seat) return null;
+	if (now.reward && now.reward !== before.reward) return 'reward-reveal';
+	if (now.actions === before.actions + 1 && now.action?.startsWith('row:') && now.destination) {
+		// Use the same live region rules as the board, never labels or translated logs.
+		const row = buildLocationInteractions(undefined, now.destination).find(
+			(r) => now.action === `row:${r.rowIndex}`
+		);
+		if (row?.kind === 'trade' && !isMonsterFightRow(row)) return 'market-take';
+		for (const gain of row?.gains ?? []) {
+			if (gain.type === 'action' && (gain.action === 'rest' || gain.action === 'cultivate'))
+				return gain.action;
+		}
+	}
+	if ((now.vp ?? 0) > (before.vp ?? 0)) return 'vp-gain';
+	if (now.statusLevel !== before.statusLevel) return 'status-change';
+	if (now.dice > before.dice) return 'dice-spawn';
+	if (now.barrier !== before.barrier) return 'potential-change';
+	return null;
+}
+
 export function watchBoardSounds(
 	read: () => {
 		room: SpectatorProjection;
@@ -76,71 +121,24 @@ export function watchBoardSounds(
 	},
 	onReveal: () => void
 ) {
-	let prevPhase = '';
-	let prevRound = -1;
-	let prevReveal = false;
-	let prevVp = -1;
+	let previous: Frame | undefined;
 	let prevError: string | null = null;
 	$effect(() => {
-		const { room, myPlayer } = read();
-		if (room.status !== 'active') return;
-		if (prevRound < 0) {
-			prevRound = room.round;
-			prevPhase = room.phase;
-			prevReveal = room.revealedDestinations;
-			prevVp = myPlayer?.victoryPoints ?? 0;
-			return;
-		}
-		if (room.round !== prevRound) {
-			prevRound = room.round;
-			prevPhase = room.phase;
-			playSfx('round-start');
-		} else if (room.phase !== prevPhase) {
-			prevPhase = room.phase;
-			playSfx('phase-advance');
-		}
-		if (room.revealedDestinations && !prevReveal) {
-			playSfx('nav-reveal');
-			onReveal();
-		}
-		prevReveal = room.revealedDestinations;
-		const vp = myPlayer?.victoryPoints ?? 0;
-		if (vp > prevVp) playSfx('vp-gain');
-		prevVp = vp;
-	});
-	$effect(() => {
-		const { actionError } = read();
+		const { room, myPlayer, actionError } = read();
+		const now = soundFrame(room, myPlayer);
+		const cue = boardCue(previous, now);
+		// The reveal also drives a visual beat. It must not depend on sound being enabled.
+		const reveal =
+			previous &&
+			previous.game === now.game &&
+			previous.status === 'active' &&
+			now.status === 'active' &&
+			!previous.revealed &&
+			now.revealed;
+		previous = now;
+		if (reveal) onReveal();
 		if (actionError && actionError !== prevError) playSfx('error');
+		else if (cue) playSfx(cue);
 		prevError = actionError;
-	});
-	let prevStatus = -1;
-	let prevBarrier = -1;
-	let announcedWin = false;
-	$effect(() => {
-		const { room, myPlayer } = read();
-		if (room.status === 'finished') {
-			if (!announcedWin) {
-				announcedWin = true;
-				playSfx('victory');
-			}
-			return;
-		}
-		announcedWin = false;
-		if (room.status !== 'active') return;
-		const st = myPlayer?.statusLevel ?? 0;
-		const bar = myPlayer?.barrier ?? 0;
-		if (prevStatus < 0) {
-			prevStatus = st;
-			prevBarrier = bar;
-			return;
-		}
-		if (st !== prevStatus) {
-			prevStatus = st;
-			playSfx('status-change');
-		}
-		if (bar !== prevBarrier) {
-			prevBarrier = bar;
-			playSfx('potential-change');
-		}
 	});
 }

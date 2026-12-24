@@ -78,27 +78,26 @@ export const SPLAT_BY_DESTINATION: Partial<Record<NavigationDestination, string>
 /** Shown before a destination is picked (the sunset valley). */
 export const DEFAULT_SPLAT = '/splats/misty-valley.spz';
 
-/** Ambient world theme per destination (location/interaction phase). */
-export const WORLD_MUSIC: Partial<Record<NavigationDestination, string>> = {
-	'Forest Region': '/music/worlds/forest-clearing.mp3',
-	'Water Region': '/music/worlds/underwater-cave.mp3',
-	'Fire Region': '/music/worlds/lantern-market.mp3',
-	'Arcane Abyss': '/music/worlds/abyssal-portal.mp3'
+/** Lanterns at the Rift — each realm has a paired exploration and combat arrangement. */
+export const WORLD_MUSIC: Record<NavigationDestination, string> = {
+	'Forest Region': '/music/lantern/plains.mp3',
+	'Water Region': '/music/lantern/sanctuary.mp3',
+	'Fire Region': '/music/lantern/forest.mp3',
+	'Arcane Abyss': '/music/lantern/abyss.mp3'
 };
-export const DEFAULT_WORLD_MUSIC = '/music/worlds/misty-valley.mp3';
+export const DEFAULT_WORLD_MUSIC = '/music/lantern/valley.mp3';
 
-/** Combat theme per destination (encounter phase / monster fight). */
-export const COMBAT_MUSIC: Partial<Record<NavigationDestination, string>> = {
-	'Forest Region': '/music/combat/floral-patch.mp3',
-	'Water Region': '/music/combat/tidal-cove.mp3',
-	'Fire Region': '/music/combat/lantern-canyon.mp3',
-	'Arcane Abyss': '/music/combat/arcane-abyss.mp3'
+export const COMBAT_MUSIC: Record<NavigationDestination, string> = {
+	'Forest Region': '/music/lantern/plains-battle.mp3',
+	'Water Region': '/music/lantern/sanctuary-battle.mp3',
+	'Fire Region': '/music/lantern/forest-battle.mp3',
+	'Arcane Abyss': '/music/lantern/abyss-battle.mp3'
 };
-export const DEFAULT_COMBAT_MUSIC = '/music/combat/arcane-abyss.mp3';
+export const DEFAULT_COMBAT_MUSIC = COMBAT_MUSIC['Arcane Abyss'];
 
-/** Scene themes not tied to a single world. */
-export const NAVIGATION_MUSIC = '/music/scenes/navigation.mp3';
-export const CLEANUP_MUSIC = '/music/scenes/cleanup.mp3';
+export const MENU_MUSIC = '/music/lantern/menu.mp3';
+export const NAVIGATION_MUSIC = '/music/lantern/navigation.mp3';
+export const CLEANUP_MUSIC = '/music/lantern/interlude.mp3';
 
 export function splatFor(dest: NavigationDestination | null | undefined): string {
 	return (dest && SPLAT_BY_DESTINATION[dest]) || DEFAULT_SPLAT;
