@@ -120,7 +120,9 @@ export const AWAKEN_SPIRIT_IDS = {
 	// Moon rework (approved 2026-11-12).
 	nightWitch: 'f5b691f1-f0e7-411c-adda-8c724d7c1a36', // "Become Corrupted."
 	moonCultist: '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2', // "Sacrifice a spirit."
-	veiledAcolyte: '1dbf151e-6c27-470c-b3fe-e32a6f735b93' // "Deal damage to another player."
+	veiledAcolyte: '1dbf151e-6c27-470c-b3fe-e32a6f735b93', // "Deal damage to another player."
+	// "Rest while you have Arcane spirits of 4 different elements." (2026-12-23)
+	fairyQueen: '624e294e-ec84-496c-9d9b-f9db6d0b393d'
 } as const;
 
 /**
@@ -153,7 +155,9 @@ export const AWAKEN_PROGRESS_KEYS = {
 	moonrend: 'awaken:moonrend',
 	nightWitch: 'awaken:nightWitch',
 	moonCultist: 'awaken:moonCultist',
-	veiledAcolyte: 'awaken:veiledAcolyte'
+	veiledAcolyte: 'awaken:veiledAcolyte',
+	/** Fairy Queen: Rested while holding Arcane spirits of enough different elements. */
+	fairyQueen: 'awaken:fairyQueen'
 } as const;
 
 /** The engine's Fallen status (the top of the corruption ladder, statusLevel 3). Evil is Corrupt
@@ -254,6 +258,40 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
 	if (didLocationInteraction(player)) return;
 	if (!player.spirits.some((s) => s.id === AWAKEN_SPIRIT_IDS.travelingTrader && s.isFaceDown)) return;
 	(player.awakenProgress ??= {})[AWAKEN_PROGRESS_KEYS.travelingTrader] = true;
+}
+
+/**
+ * Fairy Queen — "Rest while you have Arcane spirits of 4 different elements."
+ * Michael, 2026-12-23, in the Figma thread: "What do you think of changing the Fairy Queen's
+ * awakening requirements to instead be to discard 1 arcane spirit of every element type in one
+ * turn." then "Maybe change it to: "You don't have to discard but just rest with."" (Until then:
+ * 1 Fire, 1 Forest, 1 Water and 1 Mountain rune.)
+ * READING, NOT HIS WORDS: he said "every element type"; the number 4 is the Figma session's
+ * proposal to him (in Test 83 no player ever held Arcane spirits of all six elements at once, and
+ * 15 of 256 held four different ones). This constant is that number; change it here and in the
+ * awaken text of data/hex_spirits.json.
+ */
+export const FAIRY_QUEEN_ELEMENTS = 4;
+
+/** How many different elements the player's Arcane spirits (cost 7 to 9, awake or face-down)
+ *  have. Sun and Moon are elements. Fairy Queen has no element and adds none. Readings of the
+ *  Figma session, not Michael's words: face-down spirits count; Sun and Moon count. */
+export function arcaneElementCount(player: Pick<PrivatePlayerState, 'spirits'>): number {
+	const elements = new Set<string>();
+	for (const s of player.spirits) {
+		if (s.cost < 7 || s.cost > 9) continue;
+		for (const [origin, n] of Object.entries(s.origins ?? {})) if ((n ?? 0) > 0) elements.add(origin);
+	}
+	return elements.size;
+}
+
+/** Called at the start of every Rest: a player who holds Fairy Queen face-down and has Arcane
+ *  spirits of {@link FAIRY_QUEEN_ELEMENTS} different elements gets her progress flag. The flag is
+ *  kept until she awakens (the same model as Traveling Trader), so she can awaken in the
+ *  Awakening step of that round or a later one. */
+export function recordRestAwakenProgress(player: PrivatePlayerState): void {
+	if (arcaneElementCount(player) < FAIRY_QUEEN_ELEMENTS) return;
+	recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.fairyQueen, AWAKEN_PROGRESS_KEYS.fairyQueen);
 }
 
 // ── Shared discard helper ─────────────────────────────────────────────────────
@@ -833,7 +871,11 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.twinPyres]: twinPyresHandler,
 
 	// ── Category 6: navigate-and-hold-back ────────────────────────────────────
-	[IDS.travelingTrader]: progressFlagHandler(KEYS.travelingTrader, 'water_region_without_interactions_required')
+	[IDS.travelingTrader]: progressFlagHandler(KEYS.travelingTrader, 'water_region_without_interactions_required'),
+
+	// ── Category 7: Rest with a board state ───────────────────────────────────
+	// Fairy Queen — "Rest while you have Arcane spirits of 4 different elements."
+	[IDS.fairyQueen]: progressFlagHandler(KEYS.fairyQueen, 'rest_with_arcane_elements_required')
 };
 
 /**

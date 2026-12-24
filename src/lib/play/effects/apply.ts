@@ -16,7 +16,7 @@ import { buildEffectContext, type EffectCombatInfo, type TradePayload } from './
 import { colocatedPlayers } from './colocated';
 import { runAction } from './actions';
 import { runClassHandler } from './handlers';
-import { recordCultivateAwakenProgress } from './awakenHandlers';
+import { recordCultivateAwakenProgress, recordRestAwakenProgress } from './awakenHandlers';
 import { augmentContributions } from '../augments';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from './originRewards';
 import { restBarrier } from '../rules';
@@ -178,6 +178,9 @@ export function applyRest(
 ): void {
 	const player = state.players[seat];
 	if (!player) return;
+
+	// Fairy Queen awakens by a Rest with Arcane spirits of enough different elements.
+	recordRestAwakenProgress(player);
 
 	const before = player.barrier;
 	player.barrier = Math.min(player.maxBarrier, player.barrier + restBarrier(player.statusLevel ?? 0));

@@ -1908,7 +1908,7 @@
     "position": 68,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Awakens all your spirits when you Cultivate, and un-corrupts every player at your location, yourself too, for 2 VP each.",
+    "description": "Awakens all your spirits when you Cultivate, and gives 1 VP, 1 Max Barrier or 1 Arcane Attack Dice for every Arcane spirit you awaken.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1917,7 +1917,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you [Cultivate], awaken all your spirits. In the [Location] phase, un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption."
+            "description": "When you [Cultivate], awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
           }
         ]
       }

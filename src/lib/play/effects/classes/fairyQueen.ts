@@ -1,39 +1,49 @@
-import { STATUS_LADDER } from '../../types';
-import type { PublicGameState, SeatColor } from '../../types';
-import { hasAwakenedClass } from '../actions';
-import type { ClassAbility } from './types';
+import { nextId } from '../../rng';
+import { runAction } from '../actions';
+import type { ClassAbility, ClassDecisions } from './types';
 
-/** VP the owner gains for each player she un-corrupts. */
-export const FAIRY_QUEEN_VP = 2;
+/** The card a player answers for each Arcane spirit awakened while Fairy Queen is awake. */
+export const FAIRY_QUEEN_KIND = 'fairyQueenAwaken';
+/** Max Barrier never goes above this (the same cap as `gainMaxBarrier`). */
+const MAX_BARRIER_CAP = 10;
+/** Arcane spirits are the spirits of the Arcane Abyss bag: cost 7 to 9 (bags.ts). */
+const isArcane = (s: { cost?: number }) => (s.cost ?? 0) >= 7 && (s.cost ?? 0) <= 9;
 
-// Fairy Queen (a new Arcane spirit with no element, cost 9, one copy; awakens for 1 Fire, 1 Forest,
-// 1 Water and 1 Mountain rune) — "When you Cultivate, awaken all your spirits. When you encounter
-// another player, un-corrupt them and gain 2 VP."
-// Michael, 2026-12-23, in the Figma thread: "to awaken the fairy queen, you need 1 fire 1 plant 1
-// water and 1 mountain rune. Her ability is that on cultivate, awaken all your spirits. When you
-// encounter another player, un-corrupt them and gain 2 VP." A narrower version (one spirit, only
-// while Good, 2 VP a round) was put to him; he said "yes for 1. yes for 2, yes for 3. yes for 4,
-// 9 cost" and then: "no fairy queen's ability should be how i said it. no need for while you are
-// good." So his own rule stands, at any status and with no limit for each round. Cost 9 is his.
+// Fairy Queen (an Arcane spirit with no element, cost 9, one copy).
+//
+// Card text since 2026-12-23 (evening): "When you [Cultivate], awaken all your spirits. When you
+// awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
+// To awaken: "Rest while you have Arcane spirits of 4 different elements." (awakenHandlers.ts,
+// `FAIRY_QUEEN_ELEMENTS`.)
+//
+// Michael's words, 2026-12-23, in the Figma thread:
+//  - first version: "to awaken the fairy queen, you need 1 fire 1 plant 1 water and 1 mountain rune.
+//    Her ability is that on cultivate, awaken all your spirits. When you encounter another player,
+//    un-corrupt them and gain 2 VP." Then in the balance thread: "fairy queen should un-corrupt all
+//    players at their location, gaining 2 vp for every uncorruption", "including themselves".
+//  - evening: "What do you think of changing the Fairy Queen's awakening requirements to instead be
+//    to discard 1 arcane spirit of every element type in one turn." / "Maybe change it to: "You don't
+//    have to discard but just rest with."" / "I would actually remove the uncorrupting stuff in
+//    regards to the Fairy Queen, I feel like it's just kind of a messy mechanic when it's applied to
+//    other people have it such that when you awaken an Arcane Spirit, you can get 1 point, 1 max
+//    barrier, or 1 Arcane attack dice."
+// So the un-corrupting is gone (nothing in the game moves a status toward Pure any more), the
+// Cultivate half stays (he did not name it), and the reward for awakening Arcane spirits is new.
+//
 //  - Cultivate: every face-down spirit of the owner is put in `queuedFreeAwakens`; the runtime
 //    turns each face-up right after the Cultivate, at no cost, and fires its awakening (its "When
 //    I awaken" text works as always). It is not a choice.
-//  - Encounter: `fairyQueenEncounter`, called when the Location step begins, that is after every
-//    attack of the round (he said yes to "after"), also in a round or at a location with no attack.
-// Later on 2026-12-23 he reworded the second part: "fairy queen should un-corrupt all players at their location,
-// gaining 2 vp for every uncorruption", then "including themselves". So the owner herself is un-corrupted too
-// and that pays 2 VP like any other, and no other player is needed. Card text since then: "In the [Location]
-// phase, un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption."
-// Readings, not his words (the Figma session showed them to him):
-//  - when: once a round, when the Location step begins (the words "In the [Location] phase" are the balance
-//    session's);
-//  - "un-corrupt": one status step toward Pure; the 2 VP are for each player who really moved, a
-//    Pure player gives nothing;
+//  - Reward: for each Arcane spirit of the owner that awakens while Fairy Queen is awake, a card
+//    with the three gains. An unanswered card gives the 1 VP at Cleanup.
+//
+// Readings, not his words (the Figma session put them to him; he may change them):
+//  - the reward counts every way an Arcane spirit awakens: runes, a written condition, a summon
+//    that awakens, and her own Cultivate (one card for each spirit it awakens);
+//  - her own awakening gives nothing: she is the one spirit the text does not count;
+//  - with Max Barrier at 10 the card offers only the VP and the die;
 //  - "all your spirits": also the ones with a written condition (the Queens, the Moon spirits).
 //    So The Corruptor held face-down awakens too: it sets the owner to Fallen and replaces the
-//    Spirit World spirits;
-//  - un-corrupting changes the status only: the count of corruptions (what the next corruption
-//    costs), Barrier and spirits stay as they are.
+//    Spirit World spirits.
 export const ability: ClassAbility[] = [
 	{
 		on: 'onCultivate',
@@ -43,38 +53,38 @@ export const ability: ClassAbility[] = [
 			ctx.player.queuedFreeAwakens = [...(ctx.player.queuedFreeAwakens ?? []), ...asleep.map((s) => s.slotIndex)];
 			ctx.log.push(`Fairy Queen: you Cultivated — ${asleep.map((s) => s.name).join(', ')} awaken${asleep.length === 1 ? 's' : ''} at no cost.`);
 		}
+	},
+	{
+		on: 'awakening',
+		run(ctx) {
+			const slot = (ctx.command as { slotIndex?: number } | undefined)?.slotIndex;
+			if (slot == null) return;
+			const woken = ctx.player.spirits.find((s) => s.slotIndex === slot);
+			if (!woken || woken.isFaceDown || !isArcane(woken)) return;
+			if ((woken.classes?.['Fairy Queen'] ?? 0) > 0) return; // her own awakening
+			const options = [
+				{ id: 'vp', label: 'Gain 1 VP' },
+				...(ctx.player.maxBarrier < MAX_BARRIER_CAP ? [{ id: 'barrier', label: 'Gain 1 Max Barrier' }] : []),
+				{ id: 'die', label: 'Gain 1 Arcane Attack Dice' }
+			];
+			(ctx.player.pendingDecisions ??= []).push({
+				id: nextId(ctx.state.rng, 'dec'),
+				source: 'class',
+				kind: FAIRY_QUEEN_KIND,
+				sourceLabel: 'Fairy Queen',
+				prompt: `Fairy Queen: you awakened ${woken.name}, an Arcane spirit. Gain 1 VP, 1 Max Barrier, or 1 Arcane Attack Dice.`,
+				options,
+				expiryOptionId: 'vp'
+			});
+			ctx.log.push(`Decision: Fairy Queen — 1 VP, 1 Max Barrier or 1 Arcane Attack Dice for awakening ${woken.name}.`);
+		}
 	}
 ];
 
-/**
- * "Un-corrupt all players at your location, including yourself, and gain 2 VP for every un-corruption." For each
- * player with an awake Fairy Queen: every player at her location who is not Pure, the owner too, moves one status
- * step toward Pure, and the owner gains 2 VP for each player who moved. Returns one line for each owner
- * who un-corrupted someone.
- */
-export function fairyQueenEncounter(
-	state: PublicGameState,
-	statusChanged?: (seat: SeatColor, oldStatus: number, newStatus: number) => void
-): string[] {
-	const lines: string[] = [];
-	for (const seat of state.activeSeats) {
-		const owner = state.players[seat];
-		if (!owner || !owner.navigationDestination || !hasAwakenedClass(owner, 'Fairy Queen')) continue;
-		const moved: string[] = [];
-		for (const other of state.activeSeats) {
-			const p = state.players[other];
-			if (!p || p.navigationDestination !== owner.navigationDestination) continue; // the owner too
-			const old = p.statusLevel ?? 0;
-			if (old <= 0) continue;
-			p.statusLevel = old - 1;
-			p.statusToken = STATUS_LADDER[old - 1];
-			statusChanged?.(other, old, old - 1);
-			moved.push(`${other} (${STATUS_LADDER[old]} to ${STATUS_LADDER[old - 1]})`);
-		}
-		if (moved.length === 0) continue;
-		const vp = FAIRY_QUEEN_VP * moved.length;
-		owner.victoryPoints = (owner.victoryPoints ?? 0) + vp;
-		lines.push(`Fairy Queen (${seat}): un-corrupted ${moved.join(', ')} — ${seat} gains ${vp} VP.`);
+export const decisions: ClassDecisions = {
+	[FAIRY_QUEEN_KIND](ctx, optionId) {
+		if (optionId === 'barrier' && ctx.player.maxBarrier < MAX_BARRIER_CAP) runAction(ctx, { kind: 'gainMaxBarrier', amount: 1 });
+		else if (optionId === 'die') runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: 1 });
+		else runAction(ctx, { kind: 'gainVP', amount: 1 });
 	}
-	return lines;
-}
+};

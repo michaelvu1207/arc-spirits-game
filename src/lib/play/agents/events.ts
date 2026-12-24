@@ -87,22 +87,8 @@ export function publicDiff(before: SpectatorProjection, after: SpectatorProjecti
 		const changes: string[] = [];
 		if (a.victoryPoints !== b.victoryPoints)
 			changes.push(`VP ${b.victoryPoints}→${a.victoryPoints}`);
-		if (a.statusLevel !== b.statusLevel) {
-			// Only Fairy Queen moves a status toward Pure: name her owner (the player at the same
-			// location with an awake Fairy Queen, who may be this player), who gains 2 VP for it.
-			const queen =
-				a.statusLevel < b.statusLevel
-					? after.activeSeats.find(
-							(s) =>
-								after.players[s]?.navigationDestination === a.navigationDestination &&
-								(after.players[s]?.spirits ?? []).some((sp) => !sp.isFaceDown && (sp.classes?.['Fairy Queen'] ?? 0) > 0)
-						)
-					: undefined;
-			changes.push(
-				`status ${STATUS_LADDER[b.statusLevel]}→${STATUS_LADDER[a.statusLevel]}` +
-					(queen ? ` (un-corrupted by ${queen}'s Fairy Queen; ${queen} gains 2 VP for it)` : '')
-			);
-		}
+		if (a.statusLevel !== b.statusLevel)
+			changes.push(`status ${STATUS_LADDER[b.statusLevel]}→${STATUS_LADDER[a.statusLevel]}`);
 		if (a.barrier !== b.barrier || a.maxBarrier !== b.maxBarrier)
 			changes.push(`Barrier ${b.barrier}/${b.maxBarrier}→${a.barrier}/${a.maxBarrier}`);
 		if ((a.attackDice?.length ?? 0) !== (b.attackDice?.length ?? 0))
