@@ -4,19 +4,8 @@
 	import type { PlayerProjection } from '$lib/play/types';
 	import { launchSummonFx } from '$lib/stores/summonFx.svelte';
 	import { playSfx } from '$lib/stores/gameAudio.svelte';
-	import { getSpiritAsset } from '$lib/stores/assetStore.svelte';
-	import { spiritBackImageUrl } from '../helpers';
-
-	// A hero is a spirit with a hero class (`class_type: 'human'`; the heroes have had no origin
-	// since November 2026) or the old Human Enclave origin. Same rule as effects/heroes.ts.
-	function isHero(id: string): boolean {
-		const traits = getSpiritAsset(id)?.traits;
-		if (!traits) return false;
-		return (
-			traits.classes.some((c) => c.class_type === 'human') ||
-			traits.origins.some((o) => o.name === 'Human Enclave')
-		);
-	}
+	import { spiritBackImageUrl, summonPreviewUrl } from '../helpers';
+	import type { HandDrawSnapshot as Draw } from '$lib/types';
 
 	interface Props {
 		player: PlayerProjection | null;
@@ -110,15 +99,8 @@
 		}
 	});
 
-	function preview(draw: { id?: string; sourceBag?: string; rewardId?: string }): string | null {
-		if (draw.rewardId) return null;
-		if (!draw.id) return null;
-		// Arcane Abyss spirits enter unawakened (face-down) — show their back face.
-		// Hero (Human Enclave) spirits are likewise drawn face-down — show their back.
-		if (draw.sourceBag === 'Arcane Abyss Bag' || isHero(draw.id)) {
-			return spiritBackImageUrl(draw.id);
-		}
-		return spiritImages.get(draw.id) ?? gameImageUrl(`hex_spirits/${draw.id}_game_print.png`);
+	function preview(draw: Draw): string | null {
+		return summonPreviewUrl(draw, spiritImages, pending?.sourceBag);
 	}
 
 	// Keep the spot reserved until the command settles. Its network lifetime
@@ -144,8 +126,6 @@
 			document.querySelector('[data-testid="spirit-hex-card"]')?.getBoundingClientRect() ?? null
 		);
 	}
-
-	type Draw = { guid: string; id?: string; name?: string; sourceBag?: string; rewardId?: string; rewardLabel?: string };
 
 	// ── Replace-on-summon: the board is full, so the player names the spirit that leaves ──
 	/** The drawn spirit waiting for the player to choose which spirit it replaces. */
@@ -295,6 +275,7 @@
 				: undefined}
 		>
 			{#each draws as draw, i (draw.guid)}
+				{@const art = preview(draw)}
 				<button
 					data-testid="draw-card"
 					type="button"
@@ -302,7 +283,7 @@
 					class:flying={summoningGuid === draw.guid}
 					animate:flip={{ duration: prefersReducedMotion() ? 0 : 200 }}
 					class:spin={spins(draw.guid)}
-					style="--i: {i}; --art: {preview(draw) ? `url('${preview(draw)}')` : 'none'};"
+					style="--i: {i}; --art: {art ? `url('${art}')` : 'none'};"
 					disabled={disabled || picksLeft <= 0}
 					onclick={(e) => summon(draw, e)}
 					onpointermove={tilt}
@@ -311,9 +292,9 @@
 					<span class="floater">
 						<span class="tiltable">
 							<span class="aura" aria-hidden="true"></span>
-							{#if preview(draw)}
+							{#if art}
 								<img
-									src={preview(draw)}
+									src={art}
 									alt={draw.name ?? 'Spirit'}
 									loading="lazy"
 									onload={i === 0 ? noteRatio : undefined}

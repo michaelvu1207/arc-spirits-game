@@ -2,8 +2,8 @@ import { powerIconUrl } from '$lib/play/regionRules';
 import { meaningFor } from '$lib/play/locationInteractions';
 /** Shared helpers for the 2D play board. */
 import { gameImageUrl } from '$lib/storageImages';
-import type { HexSpiritAsset, IconPoolEntry, MatAsset, MatSlotSnapshot } from '$lib/types';
-import type { AwakenGrant, DiceTier, SeatColor } from '$lib/play/types';
+import type { HandDrawSnapshot, HexSpiritAsset, IconPoolEntry, MatAsset, MatSlotSnapshot } from '$lib/types';
+import type { AwakenGrant, DiceTier, SeatColor, SpiritSourceBag } from '$lib/play/types';
 import { getAssetState } from '$lib/stores/assetStore.svelte';
 
 /** icon_pool ids for the core resource icons shown on the player bar. */
@@ -150,6 +150,18 @@ export function spiritImageMap(spiritAssets: Map<string, HexSpiritAsset>): Map<s
  */
 export function spiritBackImageUrl(id: string): string {
 	return storageUrl(getAssetState().spiritAssets.get(id)?.back_side_export) ?? gameImageUrl(`hex_spirits/${id}/rework-2026-10-29-card-icons-v2/game-fit-v2/back.png`)!;
+}
+
+/** The tray and flight show the same face. Spirit World summons, including Heroes,
+ * enter face up; only Arcane Abyss summons enter unawakened. */
+export function summonPreviewUrl(
+	draw: HandDrawSnapshot,
+	fronts: ReadonlyMap<string, string>,
+	pendingBag?: SpiritSourceBag
+): string | null {
+	if (draw.rewardId || !draw.id) return null;
+	if ((draw.sourceBag ?? pendingBag) === 'Arcane Abyss Bag') return spiritBackImageUrl(draw.id);
+	return fronts.get(draw.id) ?? gameImageUrl(`hex_spirits/${draw.id}_game_print.png`);
 }
 
 /**
