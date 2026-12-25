@@ -121,7 +121,7 @@ export const CATALOG_SPIRITS: CatalogSpiritRow[] = [
 	{ id: "d89f5d3a-5519-4b96-baf0-1f0a49c0ada1", name: "Raged Berserker", awaken_condition: {"type": "rune_cost", "rune_ids": ["480cd5f7-adea-481d-8ea9-aad776599d7b", "480cd5f7-adea-481d-8ea9-aad776599d7b"]} },
 	{ id: "2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2", name: "Moon Cultist", awaken_condition: {"type": "text", "text": "While Fallen, sacrifice a spirit."} },
 	// Added by hand on 2026-12-23 (a spirit new since the fixture was generated).
-	{ id: "624e294e-ec84-496c-9d9b-f9db6d0b393d", name: "Fairy Queen", awaken_condition: {"type": "text", "text": "Rest while you have Arcane spirits of 6 different elements."} },
+	{ id: "624e294e-ec84-496c-9d9b-f9db6d0b393d", name: "Fairy Queen", awaken_condition: {"type": "text", "text": "Have 3 awakened Fairy Spirits."} },
 	{ id: "b3068fcf-d197-4030-ba55-29ac1621f9a9", name: "Moonrend, the Twice-Striking", awaken_condition: {"type": "text", "text": "While Fallen, attack another player."} },
 	{ id: "6ecd8ca5-3449-4f01-b224-95519a65d6ba", name: "Mountain Goat", awaken_condition: {"type": "rune_cost", "rune_ids": ["356f3ad2-4cac-4b69-a3cc-7559f8891d8e", "356f3ad2-4cac-4b69-a3cc-7559f8891d8e"]} },
 	{ id: "9f457095-6b6f-4175-a426-097ee9dd2a64", name: "Mountain Monk", awaken_condition: {"type": "text", "text": "Do a Spirit World Summon while you have no Cursed Spirits."} },

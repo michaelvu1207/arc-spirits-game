@@ -13,8 +13,9 @@ const isArcane = (s: { cost?: number }) => (s.cost ?? 0) >= 7 && (s.cost ?? 0) <
 //
 // Card text since 2026-12-23 (evening): "When you [Cultivate], awaken all your spirits. When you
 // awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
-// To awaken: "Rest while you have Arcane spirits of 6 different elements." (awakenHandlers.ts,
-// `FAIRY_QUEEN_ELEMENTS`.)
+// To awaken, since 2026-12-25: "Have 3 awakened Fairy Spirits." (Forest Fairy, Fire Fairy, Water
+// Fairy; awakenHandlers.ts, `FAIRY_QUEEN_FAIRIES`). From 23 to 25 December: "Rest while you have
+// Arcane spirits of 6 different elements."
 //
 // Michael's words, 2026-12-23, in the Figma thread:
 //  - first version: "to awaken the fairy queen, you need 1 fire 1 plant 1 water and 1 mountain rune.

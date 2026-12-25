@@ -126,7 +126,8 @@ export const AWAKEN_SPIRIT_IDS = {
 	nightWitch: 'f5b691f1-f0e7-411c-adda-8c724d7c1a36', // "Become Corrupted."
 	moonCultist: '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2', // "Sacrifice a spirit."
 	veiledAcolyte: '1dbf151e-6c27-470c-b3fe-e32a6f735b93', // "Deal damage to another player."
-	// "Rest while you have Arcane spirits of 6 different elements." (2026-12-23)
+	// "Have 3 awakened Fairy Spirits." (2026-12-25; from 23 December: "Rest while you have Arcane
+	// spirits of 6 different elements.")
 	fairyQueen: '624e294e-ec84-496c-9d9b-f9db6d0b393d',
 	// "Enter Combat while another player is at your location." (2026-12-24)
 	fireFox: '9a69825b-f604-487e-a35b-10c0b7312334',
@@ -166,7 +167,8 @@ export const AWAKEN_PROGRESS_KEYS = {
 	nightWitch: 'awaken:nightWitch',
 	moonCultist: 'awaken:moonCultist',
 	veiledAcolyte: 'awaken:veiledAcolyte',
-	/** Fairy Queen: Rested while holding Arcane spirits of enough different elements. */
+	/** Fairy Queen until 25 December 2026 (a Rest with Arcane spirits of 6 elements). No longer
+	 *  written: she awakens by a board count now. Kept so old records still read. */
 	fairyQueen: 'awaken:fairyQueen',
 	/** Fire Fox: entered a combat while another player was at the same location. */
 	fireFox: 'awaken:fireFox',
@@ -285,40 +287,44 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
 }
 
 /**
- * Fairy Queen — "Rest while you have Arcane spirits of 6 different elements."
- * Michael, 2026-12-23, in the Figma thread: "What do you think of changing the Fairy Queen's
- * awakening requirements to instead be to discard 1 arcane spirit of every element type in one
- * turn." then "Maybe change it to: "You don't have to discard but just rest with."" (Until then:
- * 1 Fire, 1 Forest, 1 Water and 1 Mountain rune.)
- * The number: Michael, 24 December 2026 (BALANCE thread): "fairy queen should require 6 unique
- * element spirits". 6 is every element (Fire, Forest, Water, Mountain, Sun, Moon), as in his first
- * words. From 23 to 24 December it was 4, a proposal of the Figma session (in Test 83 no player
- * ever held Arcane spirits of all six elements at once, and 15 of 256 held four different ones).
- * With 7 places on the board, her board is then Fairy Queen and one Arcane spirit of each element.
- * READING, NOT HIS WORDS: the six spirits are Arcane spirits, as in his words of 23 December.
- * Change the number here and in the awaken text of data/hex_spirits.json.
+ * Fairy Queen — "Have 3 awakened Fairy Spirits."
+ * Michael, 25 December 2026 (BALANCE thread), after Test 89, where six of six players who built for
+ * her won: "Okay instead of having it be such that the Fairy Queen requires three awakened Fairy
+ * Spirits and that's referring to the fairy, forest fairy, the fire fairy, and the water fairy".
+ * The Fairy spirits are Forest Fairy, Fire Fairy and Water Fairy (Arcane, cost 7, one copy each,
+ * 1 rune of their element to awaken). All three must be face-up on the owner's board; then she
+ * can be awakened in an Awakening phase, with no runes and with no Rest (the same model as
+ * "Have 6 awakened Fire Spirits." of Fire Queen).
+ * Before (23 to 25 December): "Rest while you have Arcane spirits of 6 different elements."
+ * READINGS, NOT HIS WORDS: this replaces the old requirement (no Rest is needed any more); her
+ * card text is unchanged.
  */
-export const FAIRY_QUEEN_ELEMENTS = 6;
+export const FAIRY_QUEEN_FAIRIES = 3;
 
-/** How many different elements the player's Arcane spirits (cost 7 to 9, awake or face-down)
- *  have. Sun and Moon are elements. Fairy Queen has no element and adds none. Readings of the
- *  Figma session, not Michael's words: face-down spirits count; Sun and Moon count. */
-export function arcaneElementCount(player: Pick<PrivatePlayerState, 'spirits'>): number {
-	const elements = new Set<string>();
-	for (const s of player.spirits) {
-		if (s.cost < 7 || s.cost > 9) continue;
-		for (const [origin, n] of Object.entries(s.origins ?? {})) if ((n ?? 0) > 0) elements.add(origin);
-	}
-	return elements.size;
+/** The three Fairy spirits Fairy Queen counts: Forest Fairy, Fire Fairy, Water Fairy. */
+export const FAIRY_SPIRIT_IDS: readonly string[] = [
+	AWAKEN_SPIRIT_IDS.floralFairy,
+	AWAKEN_SPIRIT_IDS.lanternFairy,
+	AWAKEN_SPIRIT_IDS.tidalFairy
+];
+
+/** How many different Fairy spirits the player has face-up (awakened). */
+export function awakenedFairyCount(player: Pick<PrivatePlayerState, 'spirits'>): number {
+	const awake = new Set<string>();
+	for (const s of player.spirits) if (!s.isFaceDown && FAIRY_SPIRIT_IDS.includes(s.id)) awake.add(s.id);
+	return awake.size;
 }
 
-/** Called at the start of every Rest: a player who holds Fairy Queen face-down and has Arcane
- *  spirits of {@link FAIRY_QUEEN_ELEMENTS} different elements gets her progress flag. The flag is
- *  kept until she awakens (the same model as Traveling Trader), so she can awaken in the
- *  Awakening step of that round or a later one. */
-export function recordRestAwakenProgress(player: PrivatePlayerState): void {
-	if (arcaneElementCount(player) < FAIRY_QUEEN_ELEMENTS) return;
-	recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.fairyQueen, AWAKEN_PROGRESS_KEYS.fairyQueen);
+/** "Have 3 awakened Fairy Spirits.": free while the three Fairy spirits are face-up; nothing is paid. */
+function haveAwakenedFairies(): AwakenHandler {
+	return {
+		check(ctx) {
+			return awakenedFairyCount(ctx.player) >= FAIRY_QUEEN_FAIRIES
+				? { ok: true }
+				: { ok: false, reason: 'need_awakened_fairy_spirits' };
+		},
+		pay() {}
+	};
 }
 
 /**
@@ -800,9 +806,9 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// ── Category 6: navigate-and-hold-back ────────────────────────────────────
 	[IDS.travelingTrader]: progressFlagHandler(KEYS.travelingTrader, 'water_region_without_interactions_required'),
 
-	// ── Category 7: Rest with a board state ───────────────────────────────────
-	// Fairy Queen — "Rest while you have Arcane spirits of 6 different elements."
-	[IDS.fairyQueen]: progressFlagHandler(KEYS.fairyQueen, 'rest_with_arcane_elements_required'),
+	// ── Category 7: a board count of named spirits ────────────────────────────
+	// Fairy Queen — "Have 3 awakened Fairy Spirits." (Forest Fairy, Fire Fairy, Water Fairy)
+	[IDS.fairyQueen]: haveAwakenedFairies(),
 
 	// ── Category 8: an event at a location (2026-12-24) ───────────────────────
 	// Fire Fox — "Enter Combat while another player is at your location."
