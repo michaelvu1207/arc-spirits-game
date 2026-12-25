@@ -1,20 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import { makePlayer, makeState, spirit } from './testHelpers';
-import { WORLD_ENDER_STEAL, ability, worldEnderSteal } from './worldEnder';
+import { WORLD_ENDER_VP, ability, worldEnderVp } from './worldEnder';
 import { applyTrigger } from '../apply';
 import { buildEffectContext } from '../context';
 import { DECISION_RESOLVERS } from '../decisions';
 
-// World Ender (named Overseer until 2026-12-23) — "When you corrupt another player, steal 2 more VP
-// from them." (Michael, 2026-12-23.) Until that day: when it awakened, every player turned one
-// awakened spirit face-down. The combat between players that uses it is played in rules.test.ts.
-describe('World Ender: 2 more VP stolen from each player you corrupt', () => {
-	it('an awake World Ender steals 2; a face-down one, or none, steals nothing', () => {
-		expect(WORLD_ENDER_STEAL).toBe(2);
+// World Ender (named Overseer until 2026-12-23) — "When you corrupt another player, gain 2 more VP."
+// (Michael, 2026-12-24: "world ender should just grant 2 more points instead of stealing"; on
+// 2026-12-23 the 2 VP were stolen from the corrupted player.) Until 2026-12-23: when it awakened,
+// every player turned one awakened spirit face-down. The combat between players that uses it is
+// played in rules.test.ts.
+describe('World Ender: 2 more VP for each player you corrupt', () => {
+	it('an awake World Ender gives 2; a face-down one, or none, gives nothing', () => {
+		expect(WORLD_ENDER_VP).toBe(2);
 		expect(ability).toEqual([]);
-		expect(worldEnderSteal(makePlayer({ spirits: [spirit(1, { 'World Ender': 1 })] }))).toBe(2);
-		expect(worldEnderSteal(makePlayer({ spirits: [spirit(1, { 'World Ender': 1 }, { faceDown: true })] }))).toBe(0);
-		expect(worldEnderSteal(makePlayer({ spirits: [spirit(1, { Beast: 1 })] }))).toBe(0);
+		expect(worldEnderVp(makePlayer({ spirits: [spirit(1, { 'World Ender': 1 })] }))).toBe(2);
+		expect(worldEnderVp(makePlayer({ spirits: [spirit(1, { 'World Ender': 1 }, { faceDown: true })] }))).toBe(0);
+		expect(worldEnderVp(makePlayer({ spirits: [spirit(1, { Beast: 1 })] }))).toBe(0);
 	});
 
 	it('its awakening makes no card any more: no player turns a spirit face-down', () => {
@@ -106,23 +108,12 @@ describe('Captain discard clause', () => {
 describe('Princess gives a rune, not a point', () => {
 	const phase = (extra: object = {}) => {
 		const p = makePlayer({ spirits: [spirit(1, { 'Ocean Princess': 1 })], ...extra });
-		const before = p.mats.length;
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', []);
-		return [p.victoryPoints, p.mats.length - before, p.pendingDecisions.filter((d) => d.kind === 'runeOfChoice').length];
+		return [p.victoryPoints, p.mats.filter((m) => m.hasRune).map((m) => m.name).join(','), p.pendingDecisions.length];
 	};
-	// 2 December 2026: no wild Any Rune on the board; a card for 1 rune of the player's choice.
-	it('a rune-of-your-choice card, no rune on the board yet and no point; Evil: nothing', () => {
-		expect(phase()).toEqual([0, 0, 1]);
-		expect(phase({ statusLevel: 3 })).toEqual([0, 0, 0]);
-	});
-	it('answering the card puts the chosen rune on the board', () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Ocean Princess': 1 })] });
-		const state = makeState(p);
-		applyTrigger(state, 'Red', 'awakeningPhase', []);
-		const card = p.pendingDecisions.find((d) => d.kind === 'runeOfChoice')!;
-		const mountain = card.options.find((o) => o.label === 'Mountain Rune')!;
-		const ctx = buildEffectContext({ state, seat: 'Red', player: p, trigger: 'awakeningPhase', log: [], traitCount: 0 });
-		DECISION_RESOLVERS[card.kind](ctx, mountain.id);
-		expect(p.mats.map((m) => [m.name, m.hasRune])).toEqual([['Mountain Rune', true]]);
+	// 24 December 2026: 1 Water Rune while Good, at once (until then a card for a rune of your choice).
+	it('a Water Rune on the board and no point; Evil: nothing', () => {
+		expect(phase()).toEqual([0, 'Water Rune', 0]);
+		expect(phase({ statusLevel: 3 })).toEqual([0, '', 0]);
 	});
 });

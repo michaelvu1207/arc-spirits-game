@@ -33,7 +33,9 @@ const fairyAwakening = (className: string): ClassHandler => (ctx) => {
 		Object.keys(s.origins ?? {}).some((o) => fairyOrigins.includes(o))
 	).length;
 	if (matching <= 0) return;
-	const room = Math.max(0, Math.min(matching, MAX_BARRIER_CAP - ctx.player.maxBarrier));
+	// Max Barrier that would do something: up to the limit, and at the limit each one restores 1
+	// Barrier instead (2026-12-24), so the room is what is missing to 10 Barrier.
+	const room = Math.max(0, Math.min(matching, MAX_BARRIER_CAP - ctx.player.barrier));
 	if (room === 0) {
 		runAction(ctx, { kind: 'gainAttackDice', tier: FAIRY_DICE_TIER, amount: matching });
 		return;

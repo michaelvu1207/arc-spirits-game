@@ -152,7 +152,7 @@ describe('initiative: what the players read', () => {
 	});
 });
 
-describe('firetailDamage: "Deal 4 more damage while another player is at your location." (Michael, 2026-11-26; 4 since 2026-11-28)', () => {
+describe('firetailDamage: "Deal 3 more damage while another player is at your location." (Michael, 2026-11-26; 3 since 2026-12-24)', () => {
 	/** A Firetail holder at the Arcane Abyss with 4 Exalted dice fights a monster; Blue is at `blueAt`. Returns the damage dealt. */
 	const fight = (blueAt: string | null, seed = 3) => {
 		const p = at(0, { navigationDestination: 'Arcane Abyss', spirits: [spirit(1, { 'Fire Fox': 1 })], monsterHand: [monster(60, 1)] } as never);
@@ -162,16 +162,16 @@ describe('firetailDamage: "Deal 4 more damage while another player is at your lo
 		const without = fightMonster(makeState(plain, { Blue: blue() }, seed), 'Red', frozen, 0)!;
 		return { more: withFox.playerDamage - without.playerDamage, log: withFox.log.join(' / ') };
 	};
-	it('monster fight: 4 more damage with another player at the location, none alone', () => {
+	it('monster fight: 3 more damage with another player at the location, none alone', () => {
 		for (const seed of [1, 2, 3, 4, 5]) {
-			expect(fight('Arcane Abyss', seed).more).toBe(4);
+			expect(fight('Arcane Abyss', seed).more).toBe(3);
 			expect(fight('Forest Region', seed).more).toBe(0);
 			expect(fight(null, seed).more).toBe(0);
 		}
-		expect(fight('Arcane Abyss').log).toContain('Fire Fox: another player is at your location — deal 4 more damage.');
+		expect(fight('Arcane Abyss').log).toContain('Fire Fox: another player is at your location — deal 3 more damage.');
 		expect(fight('Arcane Abyss').log).not.toMatch(/Gained \d+ initiative/);
 	});
-	it('player fight: the holder deals 4 more, as attacker and as defender', () => {
+	it('player fight: the holder deals 3 more, as attacker and as defender', () => {
 		for (const holder of ['Red', 'Blue'] as const) {
 			const mk = (fox: boolean) => {
 				const red = at(3, { navigationDestination: 'Fire Region', spirits: fox && holder === 'Red' ? [spirit(1, { 'Fire Fox': 1 })] : [] } as never);
@@ -179,11 +179,11 @@ describe('firetailDamage: "Deal 4 more damage while another player is at your lo
 				const combat = resolveEncounterCombat(makeState(red, { Blue: blue }, 11), frozen, ['Red'], ['Blue']);
 				return combat.sides.find((s) => s.seat === holder)!.damageDealt;
 			};
-			expect(mk(true) - mk(false)).toBe(4);
+			expect(mk(true) - mk(false)).toBe(3);
 		}
 	});
 	it('the printed text in the game data', () => {
-		expect(classText('Fire Fox')).toBe('In [Combat], if another player is at your location, deal 4 more damage.');
+		expect(classText('Fire Fox')).toBe('In [Combat], if another player is at your location, deal 3 more damage.');
 	});
 });
 

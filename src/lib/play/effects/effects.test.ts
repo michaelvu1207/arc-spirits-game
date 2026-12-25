@@ -513,6 +513,7 @@ describe('Fairy (awakening)', () => {
 	it('on awakening, grants 1 enchanted die per origin-matching spirit and no initiative number', () => {
 		const p = makePlayer({
 			maxBarrier: 10,
+			barrier: 10, // nothing to restore, so the Max Barrier side of the choice would give nothing
 			spirits: [
 				spirit(1, 'F', { 'Forest Fairy': 1 }, { Forest: 1 }),
 				spirit(2, 'B', {}, { Forest: 1 }),

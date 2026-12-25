@@ -1,11 +1,16 @@
 /**
- * Sharpshooter (Hero Ivern): "In combat, if you have at least 1 initiative, deal 2 more damage."
- * (Michael, 2026-12-05.) One ability, fired when the initiative of the combat is known.
+ * Sharpshooter (Hero Ivern): "If you are Good, in Combat, if you have at least 1 initiative, deal
+ * 2 more damage. If you don't, reduce incoming damage by 1." (Michael, 2026-12-05 for the damage,
+ * 2026-12-24 for the reduction.) The damage fires when the initiative of the combat is known, the
+ * reduction when a hit of that combat lands.
  */
 
 import { describe, it, expect } from 'vitest';
 import { fire, makePlayer, makeState, spirit } from './testHelpers';
 import { IVERN_INITIATIVE_DAMAGE } from '../../rules';
+import { ability, IVERN_REDUCTION } from './sharpshooter';
+import { loadLocalDesignCatalog } from '../../agents/catalog';
+import { buildRulesBrief } from '../../agents/rulesBrief';
 import { fightMonster } from '../../combat';
 import type { MonsterState } from '../../types';
 
@@ -44,6 +49,42 @@ describe('Hero Ivern', () => {
 		}
 		expect(withInitiative).toBeGreaterThan(0);
 		expect(without).toBeGreaterThan(0);
+	});
+
+	it('with 0 initiative each hit of the combat is 1 less; with 1 initiative it is not (never both halves)', () => {
+		expect(IVERN_REDUCTION).toBe(1);
+		expect(ability.map((x) => x.on)).toEqual(['onInitiative', 'onTakeDamage']);
+		const hitting = (hp: number, damage: number): MonsterState => ({ ...monster(hp), damage }) as MonsterState;
+		const seen = new Set<number>();
+		for (let seed = 1; seed <= 80; seed += 1) {
+			const me = makePlayer({ spirits: [spirit(1, { 'Hero Ivern': 1 })], barrier: 20, maxBarrier: 20, monsterHand: [hitting(99, 5)] });
+			const result = fightMonster(makeState(me, {}, seed), 'Red', undefined, 0)!;
+			seen.add(result.initiative);
+			expect(result.barrierLost).toBe(result.initiative === 0 ? 4 : 5);
+			expect(result.playerDamage).toBe(result.initiative === 0 ? 0 : 2);
+			expect(result.log.includes('Hero Ivern: you have 0 initiative — take 1 less damage.')).toBe(result.initiative === 0);
+		}
+		expect([...seen].sort()).toEqual([0, 1]);
+	});
+
+	it('nothing while Evil, face-down, or for a hit outside a combat', () => {
+		for (let seed = 1; seed <= 40; seed += 1) {
+			for (const me of [
+				makePlayer({ statusLevel: 2, statusToken: 'Corrupt', spirits: [spirit(1, { 'Hero Ivern': 1 })], barrier: 20, maxBarrier: 20, monsterHand: [{ ...monster(99), damage: 5 } as MonsterState] }),
+				makePlayer({ spirits: [spirit(1, { 'Hero Ivern': 1 }, { faceDown: true })], barrier: 20, maxBarrier: 20, monsterHand: [{ ...monster(99), damage: 5 } as MonsterState] })
+			]) {
+				const result = fightMonster(makeState(me, {}, seed), 'Red', undefined, 0)!;
+				expect(result.barrierLost).toBe(5);
+				expect(result.playerDamage).toBe(0);
+			}
+		}
+		const { player } = fire({ 'Hero Ivern': 1 }, 'onTakeDamage', { player: { initiative: 0 } });
+		expect(player.damageReduction ?? 0).toBe(0);
+	});
+
+	it('the game data and the rules the players read carry the new text', () => {
+		const brief = buildRulesBrief(loadLocalDesignCatalog());
+		expect(brief).toContain("- Hero Ivern: (1) If you are Good, in [Combat], if you have at least 1 initiative, deal 2 more damage. If you don't, reduce incoming damage by 1.");
 	});
 
 	it('when summoned or discarded: gains nothing; face-down: inactive', () => {

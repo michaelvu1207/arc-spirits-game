@@ -38,7 +38,7 @@ import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
 import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
-import { worldEnderSteal } from './effects/classes/worldEnder';
+import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
 import { decisionPickerSpec, diceReplacementError, validateDecisionSelection } from './decisionPicker';
 import { keepPendingDice, pendingDiceReplacement, refreshDiceReplacements, replaceAttackDice } from './diceReplacement';
@@ -46,7 +46,7 @@ import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './e
 import { runesAreWild } from './effects/matMatch';
 import { locationLabel } from './locations';
 import { applyCorruptionEffects } from './effects/corruption';
-import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress } from './effects/awakenHandlers';
+import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress, recordSpiritWorldSummonAwakenProgress } from './effects/awakenHandlers';
 import { STATUS_LADDER, isEvilAlignment, isEncounterAttacker, isEncounterDefender, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
 
 const DICE_GRID_START_X = -0.5;
@@ -529,6 +529,8 @@ function queueOrBeginDraw(
 	catalog?: unknown
 ) {
 	const sizes = summonDrawSizes(sourceBag, catalog, player);
+	// Mountain Monk awakens by a Spirit World Summon done with no Cursed Spirit.
+	if (sourceBag === SPIRIT_WORLD_BAG) recordSpiritWorldSummonAwakenProgress(player);
 	if (player.pendingDraw || player.handDraws.length > 0) {
 		player.pendingDrawQueue.push({
 			sourceBag,
@@ -3923,19 +3925,17 @@ function resolveEncounterLocationIfReady(
 			combat.log.push(`${side.seat} was corrupted: ${stolenEach} VP stolen by the attacking side.`);
 		}
 	}
-	// World Ender: "When you corrupt another player, steal 2 more VP from them." Each owner who attacked
-	// in this combat takes 2 VP from each player of the other side corrupted in it (not stopped at 0 VP).
+	// World Ender: "When you corrupt another player, gain 2 more VP." Each owner who attacked in this
+	// combat gains 2 VP for each player of the other side corrupted in it (that player loses nothing more).
 	for (const side of combat.sides) {
 		const owner = state.players[side.seat];
-		const more = owner && side.rolled ? worldEnderSteal(owner) : 0;
+		const more = owner && side.rolled ? worldEnderVp(owner) : 0;
 		if (!owner || more <= 0) continue;
 		for (const other of combat.sides) {
 			if (other.side === side.side || !other.corrupted) continue;
-			const victim = state.players[other.seat];
-			if (!victim) continue;
-			victim.victoryPoints -= more;
+			if (!state.players[other.seat]) continue;
 			owner.victoryPoints += more;
-			combat.log.push(`World Ender (${side.seat}): ${other.seat} was corrupted — ${more} more VP stolen from ${other.seat}.`);
+			combat.log.push(`World Ender (${side.seat}): ${other.seat} was corrupted — ${more} more VP.`);
 		}
 	}
 	for (const side of combat.sides) {

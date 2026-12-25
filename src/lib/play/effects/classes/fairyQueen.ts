@@ -64,7 +64,12 @@ export const ability: ClassAbility[] = [
 			if ((woken.classes?.['Fairy Queen'] ?? 0) > 0) return; // her own awakening
 			const options = [
 				{ id: 'vp', label: 'Gain 1 VP' },
-				...(ctx.player.maxBarrier < MAX_BARRIER_CAP ? [{ id: 'barrier', label: 'Gain 1 Max Barrier' }] : []),
+				// At 10 Max Barrier the option restores 1 Barrier instead (2026-12-24); with 10 Barrier it would do nothing.
+				...(ctx.player.maxBarrier < MAX_BARRIER_CAP
+					? [{ id: 'barrier', label: 'Gain 1 Max Barrier' }]
+					: ctx.player.barrier < MAX_BARRIER_CAP
+						? [{ id: 'barrier', label: 'Gain 1 Max Barrier (at 10: restore 1 Barrier instead)' }]
+						: []),
 				{ id: 'die', label: 'Gain 1 Arcane Attack Dice' }
 			];
 			(ctx.player.pendingDecisions ??= []).push({
@@ -83,7 +88,7 @@ export const ability: ClassAbility[] = [
 
 export const decisions: ClassDecisions = {
 	[FAIRY_QUEEN_KIND](ctx, optionId) {
-		if (optionId === 'barrier' && ctx.player.maxBarrier < MAX_BARRIER_CAP) runAction(ctx, { kind: 'gainMaxBarrier', amount: 1 });
+		if (optionId === 'barrier' && ctx.player.barrier < MAX_BARRIER_CAP) runAction(ctx, { kind: 'gainMaxBarrier', amount: 1 });
 		else if (optionId === 'die') runAction(ctx, { kind: 'gainAttackDice', tier: 'arcane', amount: 1 });
 		else runAction(ctx, { kind: 'gainVP', amount: 1 });
 	}

@@ -385,7 +385,7 @@ describe('PvP pays the Evil attacker VP for the attack (2 if Corrupt, 3 if Falle
 		expect(vps(pvpExchange(at0))).toEqual([-1, 0, 0]);
 	});
 
-	it('World Ender: 2 more VP stolen from each player corrupted, and nothing when nobody is corrupted (Michael, 2026-12-23)', () => {
+	it('World Ender: 2 more VP for each player corrupted, gained and not stolen, and nothing when nobody is corrupted (Michael, 2026-12-24)', () => {
 		const ender = (s: PublicGameState) => {
 			s.players.Red!.spirits = [spirit(1, { 'World Ender': 1 })];
 		};
@@ -393,10 +393,11 @@ describe('PvP pays the Evil attacker VP for the attack (2 if Corrupt, 3 if Falle
 			oneCorrupted(s);
 			ender(s);
 		});
-		// 3 for the attack (Red is Fallen), 1 stolen, 2 more stolen through World Ender; Blue loses 3.
+		// 3 for the attack (Red is Fallen), 1 stolen, 2 more through World Ender; Blue loses only the 1 stolen.
+		// (Until 2026-12-24 the 2 were stolen too: Blue lost 3.)
 		// (2026-12-23, evening: a Fallen attacker gets 3 VP for the attack, a Corrupt attacker 2; every attacker steals 1 VP from each player corrupted)
-		expect(vps(corrupting)).toEqual([6, -3, 0]);
-		expect(corrupting.combats.find((c) => c.kind === 'pvp')!.log).toContain('World Ender (Red): Blue was corrupted — 2 more VP stolen from Blue.');
+		expect(vps(corrupting)).toEqual([6, -1, 0]);
+		expect(corrupting.combats.find((c) => c.kind === 'pvp')!.log).toContain('World Ender (Red): Blue was corrupted — 2 more VP.');
 		expect(vps(pvpExchange(ender))).toEqual([3, 0, 0]);
 		// A face-down World Ender does nothing.
 		expect(
@@ -417,7 +418,7 @@ describe('PvP pays the Evil attacker VP for the attack (2 if Corrupt, 3 if Falle
 		const me = makePlayer({ statusLevel: 3, statusToken: 'Fallen', spirits: [spirit(1, { 'World Ender': 1 })] });
 		const view = makeState(me) as unknown as Parameters<typeof labelFor>[1];
 		expect(labelFor({ type: 'initiatePvp' }, view, 'Red', frozen)).toBe(
-			'Attack the Good players at your location (PvP group attack: you get 3 VP for the attack and steal 1 VP from each player corrupted (2 more with your World Ender))'
+			'Attack the Good players at your location (PvP group attack: you get 3 VP for the attack and steal 1 VP from each player corrupted; your World Ender gives 2 more VP for each player corrupted)'
 		);
 		expect(labelFor({ type: 'passEncounter' }, view, 'Red', frozen)).toBe('Do not attack this round (pass the encounter)');
 	});

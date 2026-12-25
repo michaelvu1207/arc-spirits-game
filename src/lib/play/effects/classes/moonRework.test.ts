@@ -396,7 +396,7 @@ describe('the game data of 23 December 2026: Moon Cultist, World Ender, Fire Sal
 	});
 	it('World Ender is the name of Overseer, with the new text and the same awakening', () => {
 		expect(line('World Ender')).toBe('- World Ender; 7; Moon; World Ender; "Go to the Arcane Abyss while Fallen. Do no location interactions."');
-		expect(brief).toContain('- World Ender: (1) When you corrupt another player, steal 2 more VP from them.');
+		expect(brief).toContain('- World Ender: (1) When you corrupt another player, gain 2 more VP.');
 		expect(brief).not.toContain('Overseer');
 	});
 	it('Fire Salamander: the reroll only', () => {

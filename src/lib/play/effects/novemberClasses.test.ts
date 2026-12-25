@@ -179,50 +179,45 @@ describe('Elk Guardian — "In combat, if you have at least 1 initiative, halve 
 	});
 });
 
-describe('Ocean Princess — "In the Awakening Phase, if you are not Evil and all your spirits are awakened, gain 1 Any basic Rune."', () => {
-	// 2 December 2026: "question mark means rune of your choice. there should not be a physical any
-	// rune piece" — the Princess offers a card (Fire, Forest, Mountain, Water) instead of a wild rune.
-	const RUNE_IDS = { Fire: '480cd5f7-adea-481d-8ea9-aad776599d7b', Forest: '34b2a963-f8c6-4fc0-8272-ddc50b0036a8', Mountain: '356f3ad2-4cac-4b69-a3cc-7559f8891d8e', Water: '5eba8681-16b8-4563-b017-22c80a84b35b' };
-	it('offers 1 rune of your choice (and no VP, no wild rune) when Good and every spirit is awake', () => {
-		const { player, state } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
-		expect(player.victoryPoints).toBe(0);
-		expect(player.mats).toHaveLength(0);
-		expect(player.pendingDecisions).toHaveLength(1);
-		const card = player.pendingDecisions[0];
-		expect(card).toMatchObject({ kind: 'runeOfChoice', sourceLabel: 'Ocean Princess', expiresAt: 'benefits', expiryOptionId: RUNE_IDS.Fire });
-		expect(card.options.map((o) => [o.id, o.label])).toEqual(Object.entries(RUNE_IDS).map(([name, id]) => [id, `${name} Rune`]));
-		// Answered: the chosen rune goes on the board.
-		const ctx = buildEffectContext({ state, seat: 'Red' as SeatColor, player, trigger: 'awakeningPhase', log: [], traitCount: 0 });
-		DECISION_RESOLVERS.runeOfChoice(ctx, RUNE_IDS.Water);
-		expect(player.mats).toEqual([
-			expect.objectContaining({ id: RUNE_IDS.Water, name: 'Water Rune', type: 'rune', hasRune: true })
-		]);
-		expect(player.mats.some((m) => m.id === WILDCARD_MAT_IDS.anyRune)).toBe(false);
+describe('Ocean Princess — "Each [Awakening] phase, if you are Good, gain 1 Water Rune."', () => {
+	// Michael, 2026-12-24: "Ocean princess should only give 1 water rune each awakening phase if you
+	// are good. get rid of the awakened spirits requirements". (Until then: a rune of your choice,
+	// only with every spirit awake.)
+	const WATER = '5eba8681-16b8-4563-b017-22c80a84b35b';
+	it('gives 1 Water Rune at once (no card, no VP) while Good: Pure and Tainted', () => {
+		for (const statusLevel of [0, 1]) {
+			const { player, log } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', { player: { statusLevel } });
+			expect(player.victoryPoints).toBe(0);
+			expect(player.pendingDecisions).toHaveLength(0);
+			expect(player.mats).toEqual([expect.objectContaining({ id: WATER, name: 'Water Rune', type: 'rune', hasRune: true })]);
+			expect(log).toContain('Ocean Princess: you are Good — gained 1 Water Rune.');
+		}
 	});
-	it('an open card is not offered twice', () => {
-		const { player, state } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
-		applyTrigger(state, 'Red', 'awakeningPhase', []);
-		expect(player.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
+	it('a face-down spirit on the board no longer stops it', () => {
+		const { player } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', {
+			player: { spirits: [spirit(1, { 'Ocean Princess': 1 }), spirit(2, {}, { faceDown: true })] }
+		});
+		expect(player.mats.map((m) => m.name)).toEqual(['Water Rune']);
 	});
-	it('unanswered, the card gives its first rune (Fire) at the next Benefits step', () => {
+	it('gains nothing while Evil (Corrupt or Fallen), or while she herself is face-down', () => {
+		for (const statusLevel of [2, 3]) {
+			const evil = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', { player: { statusLevel } }).player;
+			expect([evil.mats.length, evil.pendingDecisions.length]).toEqual([0, 0]);
+		}
+		const asleep = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', {
+			player: { spirits: [spirit(1, { 'Ocean Princess': 1 }, { faceDown: true })] }
+		}).player;
+		expect(asleep.mats).toHaveLength(0);
+	});
+	it('one rune each round: the Benefits step gives it once', () => {
 		const { player, state } = fire({ 'Ocean Princess': 1 }, 'awakeningPhase');
 		Object.assign(state, { status: 'active', phase: 'location', round: 1, combats: [] });
 		enterBenefits(state);
-		expect(player.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Fire Rune']);
-		// …and this round's Awakening Phase offers a fresh card (the Princess is still Good and awake).
-		expect(player.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
-	});
-	it('gains nothing while Evil, or with a face-down spirit', () => {
-		const evil = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', { player: { statusLevel: 3 } }).player;
-		expect([evil.mats.length, evil.pendingDecisions.length]).toEqual([0, 0]);
-		const faceDown = fire({ 'Ocean Princess': 1 }, 'awakeningPhase', {
-			player: { spirits: [spirit(1, { 'Ocean Princess': 1 }), spirit(2, {}, { faceDown: true })] }
-		});
-		expect([faceDown.player.mats.length, faceDown.player.pendingDecisions.length]).toEqual([0, 0]);
+		expect(player.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Water Rune', 'Water Rune']); // the call above + this round
 	});
 });
 
-describe('Traveling Trader — "In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice."', () => {
+describe('Traveling Trader — "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice, or restore 4 [Barrier]."', () => {
 	const catalog: PlayCatalog = {
 		guardians: [],
 		classes: [],
@@ -274,8 +269,10 @@ describe('Traveling Trader — "In the Awakening Phase, you may discard 1 Rune t
 			{ id: 'keep', label: 'Keep my runes' },
 			{ id: 'barrier|Fire Rune', label: 'Discard 1 Fire Rune: gain 2 Max Barrier' },
 			{ id: 'dice|Fire Rune', label: 'Discard 1 Fire Rune: gain 3 Basic Attack Dice' },
+			{ id: 'restore|Fire Rune', label: 'Discard 1 Fire Rune: restore 4 Barrier' },
 			{ id: 'barrier|Water Rune', label: 'Discard 1 Water Rune: gain 2 Max Barrier' },
-			{ id: 'dice|Water Rune', label: 'Discard 1 Water Rune: gain 3 Basic Attack Dice' }
+			{ id: 'dice|Water Rune', label: 'Discard 1 Water Rune: gain 3 Basic Attack Dice' },
+			{ id: 'restore|Water Rune', label: 'Discard 1 Water Rune: restore 4 Barrier' }
 		]);
 	});
 	it('1 rune for 2 Max Barrier', () => {
@@ -482,14 +479,14 @@ describe('Fire Salamander — "In Combat, you may reroll your initiative dice an
 	});
 });
 
-describe('Fire Fox — "In combat, if another player is at your location, deal 4 more damage."', () => {
-	it('+4 damage (and no initiative) when another player shares the location', () => {
+describe('Fire Fox — "In combat, if another player is at your location, deal 3 more damage."', () => {
+	it('+3 damage (and no initiative) when another player shares the location', () => {
 		const other = makePlayer({ playerColor: 'Blue', navigationDestination: 'Fire Region' });
 		const { player } = fire({ 'Fire Fox': 1 }, 'inCombat', {
 			player: { navigationDestination: 'Fire Region' },
 			extra: { Blue: other }
 		});
-		expect(player.combatDamageBonus).toBe(4);
+		expect(player.combatDamageBonus).toBe(3);
 		expect(player.initiative).toBe(0);
 	});
 	it('nothing when alone', () => {

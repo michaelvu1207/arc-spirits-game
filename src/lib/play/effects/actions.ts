@@ -99,6 +99,9 @@ export function upgradeDice(
 	if (upgraded > 0) log.push(`Upgraded ${upgraded} attack dice to a higher tier.`);
 }
 
+/** Max Barrier never goes above this. */
+export const MAX_BARRIER = 10;
+
 /** Restore one player's barrier (capped at max barrier); keeps broken barrier consistent. */
 function restoreOne(
 	player: PrivatePlayerState,
@@ -181,15 +184,23 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 			break;
 		}
 		case 'gainMaxBarrier': {
-			const amount = scaled(action.amount);
+			const amount = Math.max(0, Math.trunc(scaled(action.amount)));
 			const oldMax = player.maxBarrier;
-			player.maxBarrier = Math.min(10, player.maxBarrier + amount);
+			player.maxBarrier = Math.min(MAX_BARRIER, player.maxBarrier + amount);
 			const grew = player.maxBarrier - oldMax;
 			// A new maximum barrier token arrives intact: increase both capacity and
 			// current barrier, so 1/6 becomes 2/7 rather than 1/7.
 			player.barrier = Math.min(player.maxBarrier, player.barrier + grew);
+			// At the limit, each Max Barrier that cannot be gained restores 1 Barrier instead (Michael,
+			// 2026-12-24: "if you are at max barrier, gaining 1 max barrier may restore 1 barrier
+			// instead."). Readings, not his words: counted for each point, so a gain that passes the
+			// limit is split (at 9, a gain of 3 is 1 Max Barrier and 2 restores); and it is done without
+			// a question, since no card gains from a Broken Barrier.
+			const restored = Math.min(amount - grew, player.maxBarrier - player.barrier);
+			player.barrier += restored;
 			player.brokenBarrier = Math.max(0, player.maxBarrier - player.barrier);
-			log.push(`Gained ${grew} max barrier.`);
+			if (grew > 0 || restored === 0) log.push(`Gained ${grew} max barrier.`);
+			if (restored > 0) log.push(`Max Barrier is at ${MAX_BARRIER}: restored ${restored} barrier instead.`);
 			break;
 		}
 		case 'upgradeDice': {

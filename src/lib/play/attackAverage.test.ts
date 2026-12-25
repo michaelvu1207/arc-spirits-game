@@ -40,9 +40,9 @@ describe('average attack', () => {
 			{ source: 'Beast', amount: 1 }
 		]);
 		// Firetail needs another player at the location: listed, not in the number.
-		expect(average.situational.map((part) => [part.source, part.amount])).toEqual([['Fire Fox', 4]]);
+		expect(average.situational.map((part) => [part.source, part.amount])).toEqual([['Fire Fox', 3]]);
 		expect(attackAverageTitle(average)).toBe(
-			'Average attack 8.3: dice 3.3, Fire Queen +4, Beast +1. Not included: Fire Fox +4 with another player at your location.'
+			'Average attack 8.3: dice 3.3, Fire Queen +4, Beast +1. Not included: Fire Fox +3 with another player at your location.'
 		);
 	});
 

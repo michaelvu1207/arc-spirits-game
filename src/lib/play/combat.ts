@@ -27,7 +27,7 @@ import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
 import { ABYSS_SUMMON_ICON } from './locationInteractions';
 import type { EffectCombatInfo } from './effects/context';
-import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
+import { AWAKEN_PROGRESS_KEYS, recordCombatAwakenProgress } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
 import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
 import { zarekDamage } from './effects/classes/adaptiveFighter';
@@ -586,6 +586,8 @@ export function resolveEncounterCombat(
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repGood });
 	for (const { seat } of good)
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repEvil });
+	// Fire Fox awakens by entering a combat with another player at the location (attacker or attacked).
+	for (const { seat } of [...evil, ...good]) recordCombatAwakenProgress(state, seat);
 
 	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
 	for (const { seat, player } of [...evil, ...good]) useSentinelDiscard(player, log, seat, catalog);
@@ -859,6 +861,8 @@ export function fightMonster(
 	//    THIS combat before any roll happens.
 	resetCombatFlags(player);
 	applyTrigger(state, seat, 'inCombat', log, { catalog });
+	// Fire Fox awakens by entering a combat with another player at the location (a monster fight too).
+	recordCombatAwakenProgress(state, seat);
 	beforeNavigationPowerCombat(state, seat, false);
 	useSentinelDiscard(player, log, undefined, catalog);
 	let initiative: number;

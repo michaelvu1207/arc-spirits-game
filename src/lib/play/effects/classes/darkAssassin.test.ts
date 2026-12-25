@@ -17,7 +17,8 @@ describe('Ash Paladin', () => {
 	});
 });
 
-it.each([[1,4,2,5,3,0],[2,9,3,10,4,0],[2,10,3,10,3,0],[4,4,1,8,5,0]])('restores actual gain %s at max %s', (amount,maxBarrier,barrier,maxAfter,barrierAfter,initiative) => {
+// At 10 Max Barrier each Max Barrier that cannot be gained restores 1 Barrier instead (2026-12-24).
+it.each([[1,4,2,5,3,0],[2,9,3,10,5,0],[2,10,3,10,5,0],[4,4,1,8,5,0]])('restores actual gain %s at max %s', (amount,maxBarrier,barrier,maxAfter,barrierAfter,initiative) => {
  const player=makePlayer({maxBarrier,barrier,spirits:[spirit(1,{'Ash Paladin':1})]});
  runAction(ctxFor(player,{trigger:'onCultivate'}),{kind:'gainMaxBarrier',amount});
  expect(player).toMatchObject({maxBarrier:maxAfter,barrier:barrierAfter,brokenBarrier:maxAfter-barrierAfter,initiative});

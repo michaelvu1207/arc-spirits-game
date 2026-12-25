@@ -29,12 +29,16 @@ import { runesAreWild } from './matMatch';
  */
 
 import { STATUS_LADDER, isEvilAlignment } from '../types';
+import { colocatedPlayers } from './colocated';
+import { hasCursedSpirit } from './classes/strategist';
 import type {
 	AwakenDiscardOption,
 	AwakenDiscardRef,
 	AwakenPaymentAlternative,
 	PlaySpirit,
-	PrivatePlayerState
+	PrivatePlayerState,
+	PublicGameState,
+	SeatColor
 } from '../types';
 import type { EffectContext } from './context';
 
@@ -113,7 +117,8 @@ export const AWAKEN_SPIRIT_IDS = {
 	hollowbloom: 'e5dff9be-ac58-47bb-bd9d-69efb03dc393',
 	// "Discard 2 Fire Runes, or discard 5 of any attack dice." (Sentinel spirit, 2026-11-12)
 	twinPyres: 'd89f5d3a-5519-4b96-baf0-1f0a49c0ada1',
-	// "Go to the Spirit Sanctuary; do no interactions." (Traveling Trader spirit; older data:
+	// "Do no location actions at the Spirit Sanctuary." (Traveling Trader spirit, wording of 2026-12-24;
+	// before: "Go to the Spirit Sanctuary; do no interactions."; older data:
 	// "Navigate to the Water Region and do no location interactions."). Spirit Sanctuary is the
 	// displayed name of the 'Water Region' location; the handler is keyed by this id, not the text.
 	travelingTrader: 'ac981bdb-c271-46df-be9e-55f698cd3f55',
@@ -122,7 +127,11 @@ export const AWAKEN_SPIRIT_IDS = {
 	moonCultist: '2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2', // "Sacrifice a spirit."
 	veiledAcolyte: '1dbf151e-6c27-470c-b3fe-e32a6f735b93', // "Deal damage to another player."
 	// "Rest while you have Arcane spirits of 6 different elements." (2026-12-23)
-	fairyQueen: '624e294e-ec84-496c-9d9b-f9db6d0b393d'
+	fairyQueen: '624e294e-ec84-496c-9d9b-f9db6d0b393d',
+	// "Enter Combat while another player is at your location." (2026-12-24)
+	fireFox: '9a69825b-f604-487e-a35b-10c0b7312334',
+	// "Do a Spirit World Summon while you have no Cursed Spirits." (2026-12-24)
+	mountainMonk: '9f457095-6b6f-4175-a426-097ee9dd2a64'
 } as const;
 
 /**
@@ -157,7 +166,11 @@ export const AWAKEN_PROGRESS_KEYS = {
 	moonCultist: 'awaken:moonCultist',
 	veiledAcolyte: 'awaken:veiledAcolyte',
 	/** Fairy Queen: Rested while holding Arcane spirits of enough different elements. */
-	fairyQueen: 'awaken:fairyQueen'
+	fairyQueen: 'awaken:fairyQueen',
+	/** Fire Fox: entered a combat while another player was at the same location. */
+	fireFox: 'awaken:fireFox',
+	/** Mountain Monk: did a Spirit World Summon while having no Cursed Spirit. */
+	mountainMonk: 'awaken:mountainMonk'
 } as const;
 
 /** The engine's Fallen status (the top of the corruption ladder, statusLevel 3). Evil is Corrupt
@@ -295,6 +308,39 @@ export function arcaneElementCount(player: Pick<PrivatePlayerState, 'spirits'>):
 export function recordRestAwakenProgress(player: PrivatePlayerState): void {
 	if (arcaneElementCount(player) < FAIRY_QUEEN_ELEMENTS) return;
 	recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.fairyQueen, AWAKEN_PROGRESS_KEYS.fairyQueen);
+}
+
+/**
+ * Fire Fox — "Enter Combat while another player is at your location." Michael, 24 December 2026:
+ * "firefox's awakening condition should be entering a combat with another player in the same
+ * location" (until then 2 Fire Runes). Called when a combat starts, for every player in it (a
+ * monster fight, and both sides of an attack on players): a player who holds Fire Fox face-down
+ * and has another player at the same location gets the progress flag, kept until she awakens
+ * (the same model as Traveling Trader and Fairy Queen), so she awakens in the Awakening phase of
+ * that round or a later one, with no runes.
+ * READING, NOT HIS WORDS: any combat counts, against a monster too, as long as another player is
+ * at the location; this is the same condition as her ability. The narrower reading is "a combat
+ * against another player".
+ */
+export function recordCombatAwakenProgress(state: PublicGameState, seat: SeatColor): void {
+	const player = state.players[seat];
+	if (!player || colocatedPlayers(state, seat).length === 0) return;
+	recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.fireFox, AWAKEN_PROGRESS_KEYS.fireFox);
+}
+
+/**
+ * Mountain Monk — "Do a Spirit World Summon while you have no Cursed Spirits." Michael,
+ * 24 December 2026: "change the awakening req of mountain monk to instead be have 0 cursed spirits
+ * and do a spirit world summon" (until then 2 Mountain Runes). Called when a Spirit World Summon
+ * starts: a player who holds Mountain Monk face-down and has no Cursed Spirit at that moment
+ * (counted as in his ability: on a spirit's card or as a placed augment, face-down spirits too)
+ * gets the progress flag, kept until he awakens.
+ * READINGS, NOT HIS WORDS: measured when the summon starts, so a Cursed Spirit taken in that same
+ * summon does not undo it; every Spirit World Summon counts (the location action and a reward).
+ */
+export function recordSpiritWorldSummonAwakenProgress(player: PrivatePlayerState): void {
+	if (hasCursedSpirit(player)) return;
+	recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.mountainMonk, AWAKEN_PROGRESS_KEYS.mountainMonk);
 }
 
 // ── Shared discard helper ─────────────────────────────────────────────────────
@@ -878,7 +924,13 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 
 	// ── Category 7: Rest with a board state ───────────────────────────────────
 	// Fairy Queen — "Rest while you have Arcane spirits of 6 different elements."
-	[IDS.fairyQueen]: progressFlagHandler(KEYS.fairyQueen, 'rest_with_arcane_elements_required')
+	[IDS.fairyQueen]: progressFlagHandler(KEYS.fairyQueen, 'rest_with_arcane_elements_required'),
+
+	// ── Category 8: an event at a location (2026-12-24) ───────────────────────
+	// Fire Fox — "Enter Combat while another player is at your location."
+	[IDS.fireFox]: progressFlagHandler(KEYS.fireFox, 'combat_with_another_player_at_location_required'),
+	// Mountain Monk — "Do a Spirit World Summon while you have no Cursed Spirits."
+	[IDS.mountainMonk]: progressFlagHandler(KEYS.mountainMonk, 'spirit_world_summon_without_cursed_spirits_required')
 };
 
 /**

@@ -333,7 +333,7 @@ describe('Traveling Trader: the Awakening Phase card (Michael, 2026-11-28)', () 
 		state = toCleanup(state);
 		expect(state.phase).toBe('awakening');
 		const card = state.players.Red!.pendingDecisions.find((d) => d.kind === 'traderExchange')!;
-		expect(card.options.map((o) => o.id)).toEqual(['keep', 'barrier|Fire Rune', 'dice|Fire Rune']);
+		expect(card.options.map((o) => o.id)).toEqual(['keep', 'barrier|Fire Rune', 'dice|Fire Rune', 'restore|Fire Rune']);
 		const before = state.players.Red!.maxBarrier;
 		state = apply(state, RED, { type: 'resolveDecision', decisionId: card.id, optionId: 'barrier|Fire Rune' });
 		expect(state.players.Red!.maxBarrier).toBe(before + 2);

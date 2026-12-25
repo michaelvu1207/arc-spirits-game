@@ -716,7 +716,7 @@ function interactionHasNoEffect(
 	return interaction.gains.every(
 		(g) =>
 			(g.type === 'restoreBarrier' && (player.brokenBarrier ?? 0) === 0) ||
-			(g.type === 'gainMaxBarrier' && player.maxBarrier >= 10)
+			(g.type === 'gainMaxBarrier' && player.maxBarrier >= 10 && (player.brokenBarrier ?? 0) === 0)
 	);
 }
 

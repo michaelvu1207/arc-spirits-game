@@ -16,7 +16,7 @@ import { pvpEngageFor, pvpVpPerCorrupted } from '../combat';
 import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
-import { WORLD_ENDER_STEAL, worldEnderSteal } from '../effects/classes/worldEnder';
+import { WORLD_ENDER_VP, worldEnderVp } from '../effects/classes/worldEnder';
 import { locationLabel } from '../locations';
 
 /** Anything with per-seat player records: the full state or a seat's projection. Labels are
@@ -281,8 +281,8 @@ export function labelFor(
 			const pay = isGuardian(state.players[seat], NOX)
 				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and steal ${NOX_CORRUPT_VP} VP from each player corrupted`
 				: `: you get ${pvpEngageFor(state.players[seat]?.statusLevel)} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each player corrupted`;
-			// World Ender awake: 2 more VP stolen from each player corrupted.
-			const ender = worldEnderSteal(state.players[seat] as never) > 0 ? ` (${WORLD_ENDER_STEAL} more with your World Ender)` : '';
+			// World Ender awake: 2 more VP for each player corrupted (gained, not stolen).
+			const ender = worldEnderVp(state.players[seat] as never) > 0 ? `; your World Ender gives ${WORLD_ENDER_VP} more VP for each player corrupted` : '';
 			// The attack needs every player here who may attack (Michael, 2026-12-23: the rules the players
 			// read must say so).
 			const partners = coAttackers(state, seat);

@@ -228,7 +228,7 @@
     "position": 31,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Steals 2 more VP from each player you corrupt.",
+    "description": "Gains 2 more VP for each player you corrupt.",
     "footer": "",
     "created_at": "2026-04-21T23:09:44.089251+00:00",
     "updated_at": "2026-10-16T04:45:16.311166+00:00",
@@ -241,7 +241,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you corrupt another player, steal 2 more VP from them."
+            "description": "When you corrupt another player, gain 2 more VP."
           }
         ]
       }
@@ -1251,7 +1251,7 @@
     "position": 20,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "While you are Good, deals 2 more damage in combat while you have at least 1 initiative.",
+    "description": "While you are Good, in combat: deals 2 more damage with at least 1 initiative, takes 1 less damage without.",
     "footer": "",
     "created_at": "2026-03-20T00:48:28.111082+00:00",
     "updated_at": "2026-10-16T04:45:15.246926+00:00",
@@ -1262,7 +1262,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "If you are Good and have at least 1 initiative in [Combat], deal 2 more damage."
+            "description": "If you are Good, in [Combat], if you have at least 1 initiative, deal 2 more damage. If you don't, reduce incoming damage by 1."
           }
         ]
       }
@@ -1427,7 +1427,7 @@
     "position": 49,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains a rune of your choice in the Awakening phase while you are not Evil and all your spirits are awake.",
+    "description": "Gains 1 Water Rune in the Awakening phase while you are Good.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1436,7 +1436,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are not Evil and all your spirits are awakened, gain 1 [Rune] of your choice."
+            "description": "Each [Awakening] phase, if you are Good, gain 1 Water Rune."
           }
         ]
       }
@@ -1483,7 +1483,7 @@
     "position": 51,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Trades a rune for Max Barrier or Basic Attack Dice.",
+    "description": "Trades a rune for Max Barrier, Basic Attack Dice or restored Barrier.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1492,7 +1492,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice."
+            "description": "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice, or restore 4 [Barrier]."
           }
         ]
       }
@@ -1716,7 +1716,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], if another player is at your location, deal 4 more damage."
+            "description": "In [Combat], if another player is at your location, deal 3 more damage."
           }
         ]
       }

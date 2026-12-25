@@ -18,7 +18,9 @@ import { buildRulesBrief } from './agents/rulesBrief';
 import { loadLocalDesignCatalog } from './agents/catalog';
 
 const OLD_NAMES = /\b(Forest|Water|Fire) Region\b/;
-const NEW_TRADER_TEXT = 'Go to the Spirit Sanctuary; do no interactions.';
+// Wording of 2026-12-24 (Michael: "his interactions should be do no location actions at the Spirit Sanctuary").
+const NEW_TRADER_TEXT = 'Do no location actions at the Spirit Sanctuary.';
+const DECEMBER_TRADER_TEXT = 'Go to the Spirit Sanctuary; do no interactions.';
 const OLD_TRADER_TEXT = 'Go to the Water Region; do no interactions.';
 const OLDEST_TRADER_TEXT = 'Navigate to the Water Region and do no location interactions.';
 
@@ -112,7 +114,7 @@ describe('Traveling Trader awaken condition', () => {
 		expect(spirit?.awaken).toEqual({ kind: 'text', text: NEW_TRADER_TEXT });
 	});
 
-	it.each([NEW_TRADER_TEXT, OLD_TRADER_TEXT, OLDEST_TRADER_TEXT])('"%s" resolves to the internal Water Region', (text) => {
+	it.each([NEW_TRADER_TEXT, DECEMBER_TRADER_TEXT, OLD_TRADER_TEXT, OLDEST_TRADER_TEXT])('"%s" resolves to the internal Water Region', (text) => {
 		expect(check(text, 'Water Region')).toBe(true);
 		expect(check(text, 'Water Region', ['row:0'])).toBe(false);
 		expect(check(text, 'Fire Region')).toBe(false);

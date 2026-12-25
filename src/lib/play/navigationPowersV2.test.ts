@@ -142,7 +142,8 @@ describe('powerRework: general Powers', () => {
 		expect(a.p.navigationPowerOffers ?? []).toHaveLength(0); // no "Use power" step before the fight
 		afterNavigationPowerCombat(a.state, 'Red', false);
 		expect(choose(a.state, 'Red', 'accept').ok).toBe(true);
-		expect([a.p.maxBarrier, a.p.barrier]).toEqual([10, 8]);
+		// Past 10 Max Barrier each point restores 1 Barrier instead (2026-12-24).
+		expect([a.p.maxBarrier, a.p.barrier]).toEqual([10, 10]);
 
 		const d = setup('duelists-prize-2');
 		resolveNavigationPowerReveal(d.state, catalog);
