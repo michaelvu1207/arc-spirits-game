@@ -1,0 +1,35 @@
+{
+	"version": "0.3.21",
+	"createdAt": "2026-12-25T04:31:36.095Z",
+	"parent": "0.3.20",
+	"notes": "24 December 2026 (evening): Raged Berserker rework (may leave the initiative dice unrolled for 3 more damage; awakens for 2 Fire Runes); a Spirit World Summon draws 4 spirits, no reward hex. 2 card pictures.",
+	"sha256": "4266fb392a8e93769ab5db95103ffb00ba98b217d26c941451f0eac3d3fda926",
+	"rulesHash": "e75b5d51db7c3b8921de80970faaef6604313b87233dad18105179731901972a",
+	"art": {
+		"id": "aaa63926cecdca50",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
