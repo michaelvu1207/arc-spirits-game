@@ -1,0 +1,35 @@
+{
+	"version": "0.3.22",
+	"createdAt": "2026-12-25T19:01:15.757Z",
+	"parent": "0.3.21",
+	"notes": "25 December 2026: Hearth Spirit has 2 Cultivator traits (was 1); its card shows two Cultivator icons.",
+	"sha256": "d6d09d12fac84cd5b669311c0ac0f8af386acf6963fc50fd37b1c00e21ba08b9",
+	"rulesHash": "c88c0d92c773048782bf3d131cc5297451f6641bd5feb3792a3f5b689686c4bd",
+	"art": {
+		"id": "591b1e64f8b16698",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
