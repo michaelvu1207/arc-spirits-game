@@ -1,7 +1,8 @@
 import { isEncounterAttacker, isEncounterDefender } from '../../types';
 import type { ClassAbility } from './types';
 
-// Acolyte (Moon Traitor) — "When an Evil player attacks you in [Combat], gain 1 initiative and deal
+// Acolyte (Exiled Princess; named Moon Traitor until 2026-12-24: "rename moon traitor to exiled
+// princess") — "When an Evil player attacks you in [Combat], gain 1 initiative and deal
 // 2 more damage." (Michael, 2026-12-22: "rework moon traitor such that it is an evil player instead
 // of a player with moon spirits", then "it should be deal 2 more damage"; it was 4. From 2026-12-15 it needed an attacker with Moon spirits; before
 // that the spirit was Fallen Princess and cut the incoming damage by the damage its owner dealt.)
@@ -26,7 +27,7 @@ export const ability: ClassAbility[] = [
 			ctx.player.combatInitiativeBonus = (ctx.player.combatInitiativeBonus ?? 0) + MOON_TRAITOR_INITIATIVE;
 			ctx.player.combatDamageBonus += MOON_TRAITOR_DAMAGE;
 			ctx.log.push(
-				`Moon Traitor: an Evil player attacks you — gain ${MOON_TRAITOR_INITIATIVE} initiative and deal ${MOON_TRAITOR_DAMAGE} more damage.`
+				`Exiled Princess: an Evil player attacks you — gain ${MOON_TRAITOR_INITIATIVE} initiative and deal ${MOON_TRAITOR_DAMAGE} more damage.`
 			);
 		}
 	}

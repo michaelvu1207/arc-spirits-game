@@ -602,7 +602,7 @@ export function resolveEncounterCombat(
 		for (const { seat, player } of group) {
 			const own = rollInitiativeDice(state, player, catalog, log, `${seat} rolls`);
 			diceHit.set(seat, own);
-			// "Gain 1 initiative" (Moon Traitor) adds to what the dice gave.
+			// "Gain 1 initiative" (Exiled Princess) adds to what the dice gave.
 			const more = player.combatInitiativeBonus ?? 0;
 			if (more > 0) log.push(`${seat} gains ${more} initiative from an ability: ${own + more} in all.`);
 			hits += own + more;

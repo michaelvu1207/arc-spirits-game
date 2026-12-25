@@ -46,7 +46,7 @@ import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './e
 import { runesAreWild } from './effects/matMatch';
 import { locationLabel } from './locations';
 import { applyCorruptionEffects } from './effects/corruption';
-import { AWAKEN_PROGRESS_KEYS, recordAbyssVisitAwakenProgress, recordSpiritWorldSummonAwakenProgress } from './effects/awakenHandlers';
+import { AWAKEN_PROGRESS_KEYS, recordNoLocationActionAwakenProgress, recordSpiritWorldSummonAwakenProgress } from './effects/awakenHandlers';
 import { STATUS_LADDER, isEvilAlignment, isEncounterAttacker, isEncounterDefender, setCorruptionDiscardObligation, settleUnpayableCorruptionDebt } from './types';
 
 const DICE_GRID_START_X = -0.5;
@@ -2714,8 +2714,9 @@ function reduceCommand(
 			if (!active.player.phaseReady) {
 				applyTrigger(state, active.seatColor, 'onLocationInteraction', [], { catalog });
 			}
-			// The Moon spirits' awaken: the Arcane Abyss with no location interaction there.
-			recordAbyssVisitAwakenProgress(active.player, state.round);
+			// The Moon spirits' awaken: a Location step with no location action (the four Fallen
+			// cards at any location; The Corruptor and Exiled Princess at the Arcane Abyss).
+			recordNoLocationActionAwakenProgress(active.player, state.round);
 			active.player.phaseReady = true;
 			tryAdvanceFromLocation(state, catalog);
 			return success(state);
@@ -3271,7 +3272,7 @@ function reduceCommand(
 		case 'resolveLocationInteraction': {
 			if (state.status !== 'active') return failure('inactive', 'The game has not started yet.');
 			if (state.phase !== 'location') {
-				return failure('wrong_phase', 'Location interactions happen during the Location phase.');
+				return failure('wrong_phase', 'Location actions happen during the Location phase.');
 			}
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can act at a location.');
@@ -3291,7 +3292,7 @@ function reduceCommand(
 			const interactions = buildLocationInteractions(locEntry?.rewardRows, destination);
 			const interaction = interactions.find((i) => i.rowIndex === command.rowIndex);
 			if (!interaction) {
-				return failure('no_interaction', 'That location has no such interaction.');
+				return failure('no_interaction', 'That location has no such action.');
 			}
 
 			if (interaction.gains.some(g => g.type === 'navigationPower' && g.replace) && !player.powerInventory?.length) {
@@ -3320,7 +3321,7 @@ function reduceCommand(
 				if (rowUsed >= rowAllowance) {
 					return failure(
 						'action_used',
-						'You already resolved that interaction the maximum times this round.'
+						'You already did that location action the maximum times this round.'
 					);
 				}
 			}
@@ -3335,7 +3336,7 @@ function reduceCommand(
 					runesWild: runesAreWild(player)
 				});
 				if (!matched.ok) {
-					return failure('cannot_afford', 'You cannot pay the cost for that interaction.');
+					return failure('cannot_afford', 'You cannot pay the cost for that location action.');
 				}
 				const paid: string[] = [];
 				for (const arrayIndex of matched.consumedArrayIndexes) {
@@ -3925,7 +3926,7 @@ function resolveEncounterLocationIfReady(
 			combat.log.push(`${side.seat} was corrupted: ${stolenEach} VP stolen by the attacking side.`);
 		}
 	}
-	// World Ender: "When you corrupt another player, gain 2 more VP." Each owner who attacked in this
+	// World Ender: "When you corrupt another player in [Combat], gain 2 more VP." Each owner who attacked in this
 	// combat gains 2 VP for each player of the other side corrupted in it (that player loses nothing more).
 	for (const side of combat.sides) {
 		const owner = state.players[side.seat];

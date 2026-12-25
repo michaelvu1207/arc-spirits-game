@@ -133,7 +133,7 @@ const MODULES: Record<string, ClassModule> = {
 	'Fire Fox': firetail,
 	'Sun Chorus': chorus,
 	'Night Witch': witch,
-	'Moon Traitor': acolyte,
+	'Exiled Princess': acolyte,
 	'Dawn Knight': shieldbearer,
 	'Sunflower Maiden': gardener
 };

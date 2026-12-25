@@ -12,7 +12,7 @@ import {
 } from '../../locationInteractions';
 
 /**
- * Star Traveler — "In the [Location] phase, you may do each location interaction up to two times,
+ * Star Traveler — "In the [Location] phase, you may do each location action up to two times,
  * except at the Arcane Abyss." (Michael, 2026-12-05: "star traveler cannot double actions in the
  * arcane abyss btw").
  *
@@ -70,7 +70,7 @@ describe('Star Traveler (onNavigate → one more use of each Spirit World locati
 
 	it('the printed text', () => {
 		const row = (JSON.parse(readFileSync('data/classes.json', 'utf8')) as { name: string; description: string; effect_schema: { effects: { description: string }[] }[] }[]).find((c) => c.name === 'Star Traveler')!;
-		expect(row.effect_schema[0].effects[0].description).toBe('In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.');
-		expect(row.description).toBe('Can perform each location interaction up to twice, except at the Arcane Abyss.');
+		expect(row.effect_schema[0].effects[0].description).toBe('In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.');
+		expect(row.description).toBe('Can perform each location action up to twice, except at the Arcane Abyss.');
 	});
 });

@@ -26,7 +26,7 @@ import {
 	AWAKEN_HANDLERS,
 	AWAKEN_PROGRESS_KEYS,
 	AWAKEN_SPIRIT_IDS,
-	MANUAL_AWAKEN, parseHaveOriginOrDiscard, recordAbyssVisitAwakenProgress } from './awakenHandlers';
+	MANUAL_AWAKEN, parseHaveOriginOrDiscard, recordNoLocationActionAwakenProgress } from './awakenHandlers';
 import { applyCultivate } from './apply';
 import { createRng } from '../rng';
 import type {
@@ -973,13 +973,13 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 });
 
 describe('AWAKEN_HANDLERS discard-at-location', () => {
-	it('Dark Loom: the Abyss visit while Fallen, and Fallen at the moment of awakening', () => {
+	it('Dark Loom: a Location step with no location action while Fallen, and Fallen at the moment of awakening', () => {
 		const sp = { ...spirit(1, IDS.argentLoom, 'Dark Loom'), cost: 7 };
 		const handler = AWAKEN_HANDLERS[IDS.argentLoom];
-		// Fallen alone is not enough any more.
+		// Fallen alone is not enough.
 		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 3 }), sp))).toEqual({
 			ok: false,
-			reason: 'abyss_while_fallen_required'
+			reason: 'fallen_without_location_actions_required'
 		});
 		const visited = makePlayer({ spirits: [sp], statusLevel: 3 });
 		visited.awakenProgress = { [AWAKEN_PROGRESS_KEYS.argentLoom]: true };
@@ -1147,7 +1147,7 @@ describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () 
 	const cultivateState = (actor: PrivatePlayerState) =>
 		({ rng: createRng(1), players: { Red: actor }, activeSeats: ['Red'] as SeatColor[] }) as unknown as PublicGameState;
 
-	it('World Ender: cultivating while Fallen sets no flag any more; the Abyss visit does', () => {
+	it('World Ender: cultivating while Fallen sets no flag; a Location step with no location action does, at any location', () => {
 		const contessa = spirit(1, IDS.contessa, 'World Ender');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa] });
 
@@ -1155,12 +1155,13 @@ describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () 
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(handlerCtx(actor, contessa))).toEqual({
 			ok: false,
-			reason: 'abyss_while_fallen_required'
+			reason: 'fallen_without_location_actions_required'
 		});
 
-		// The Arcane Abyss, without fighting the monster, while Fallen.
-		actor.navigationDestination = 'Arcane Abyss';
-		recordAbyssVisitAwakenProgress(actor);
+		// "Be Fallen and do no location actions.": any location, here the Great Plains (2026-12-24;
+		// until then the Arcane Abyss was needed).
+		actor.navigationDestination = 'Forest Region';
+		recordNoLocationActionAwakenProgress(actor);
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBe(true);
 
 		// Satisfiable; pay consumes the flag.
@@ -1170,15 +1171,15 @@ describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () 
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
-	it('World Ender: the Abyss visit while not Fallen, or with a fight, does NOT set the flag', () => {
+	it('World Ender: a Location step while not Fallen, or with a fight, does NOT set the flag', () => {
 		const contessa = spirit(1, IDS.contessa, 'World Ender');
 		for (const statusLevel of [0, 2]) {
 			const actor = makePlayer({ playerColor: 'Red', statusLevel, spirits: [contessa], navigationDestination: 'Arcane Abyss' });
-			recordAbyssVisitAwakenProgress(actor);
+			recordNoLocationActionAwakenProgress(actor);
 			expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 		}
 		const fought = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa], navigationDestination: 'Arcane Abyss', actionsUsedThisRound: ['combat'] });
-		recordAbyssVisitAwakenProgress(fought);
+		recordNoLocationActionAwakenProgress(fought);
 		expect(fought.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 	});
 
@@ -1756,7 +1757,7 @@ describe('Phase 6 coverage closure', () => {
 			'Fire Assassin',
 			'Moon Cultist',
 			'World Ender',
-			'Moon Traitor',
+			'Exiled Princess',
 			// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 			'Young Shepherd',
 			// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).

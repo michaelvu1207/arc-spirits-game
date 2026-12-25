@@ -20,7 +20,7 @@ import { runesAreWild } from './matMatch';
  *   2. cultivate progress — Contessa, Arcane Huntress and the three location
  *      Fairies. `applyCultivate` records the matching progress flags.
  *   3. event progress — Shadowtaker (The Corruptor), Traveling Trader and the Moon rework spirits
- *      (Shadow Fighter, Night Witch, Moon Cultist, Moon Traitor); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
+ *      (Shadow Fighter, Night Witch, Exiled Princess); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
  *      needs the owner Fallen at the moment of awakening ({@link fallenToAwaken}).
  *
  * Every spirit listed here is "scripted"; a text spirit NOT keyed here falls to
@@ -140,9 +140,9 @@ export const AWAKEN_SPIRIT_IDS = {
  * the producer and consumer never drift.
  */
 export const AWAKEN_PROGRESS_KEYS = {
-	/** World Ender (Contessa id): visited the Arcane Abyss without fighting while Fallen. */
+	/** World Ender (Contessa id): ended a Location step with no location action while Fallen. */
 	contessa: 'awaken:contessa',
-	/** Dark Loom: visited the Arcane Abyss without fighting while Fallen. */
+	/** Dark Loom: ended a Location step with no location action while Fallen. */
 	argentLoom: 'awaken:argentLoom',
 	/** Cosmic Guardian: became corrupted during combat. */
 	cosmicGuardian: 'awaken:cosmicGuardian',
@@ -159,8 +159,9 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Shadow Fighter, Night Witch, Moon Cultist, Moon Traitor: visited the Arcane Abyss without
-	 *  fighting while Fallen (one flag for each spirit). */
+	/** Shadow Fighter, Night Witch: ended a Location step with no location action while Fallen.
+	 *  Exiled Princess (veiledAcolyte): the Arcane Abyss with no location action while Good.
+	 *  (moonCultist: no longer written; Moon Cultist awakens by a Moon discard.) */
 	moonrend: 'awaken:moonrend',
 	nightWitch: 'awaken:nightWitch',
 	moonCultist: 'awaken:moonCultist',
@@ -191,7 +192,7 @@ function fallenToAwaken(inner: AwakenHandler): AwakenHandler {
 	};
 }
 
-/** Moon Traitor (Michael, 2026-12-22): "moon traitor can only be awakened by good players, put that
+/** Exiled Princess (named Moon Traitor then; Michael, 2026-12-22): "moon traitor can only be awakened by good players, put that
  *  in the awakening requirements." Good is Pure or Tainted. The owner must be Good at the Abyss
  *  visit and at the moment of awakening (the same model as {@link fallenToAwaken}). */
 function goodToAwaken(inner: AwakenHandler): AwakenHandler {
@@ -211,48 +212,58 @@ export function recordAwakenProgress(player: PrivatePlayerState, spiritId: strin
 	(player.awakenProgress ??= {})[key] = true;
 }
 
-/** Did the player do a location interaction this round? A location row (`row:N`: rest, cultivate,
+/** Did the player do a location action this round? A location row (`row:N`: rest, cultivate,
  *  summon, gain and trade rows). Navigation Powers and class cards are not location
- *  interactions. */
+ *  actions. (The cards said "location interactions" until 2026-12-24.) */
 export function didLocationInteraction(player: PrivatePlayerState): boolean {
 	return (player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:'));
 }
 
 /**
- * The Abyss visit of the Moon spirits. The Corruptor: "Navigate to the Arcane Abyss, but don't fight the
- * monster." (any status; Michael, 2026-11-30: "you should be able to use nhal from any status.") The six other Moon spirits (Michael, 2026-11-29: "the awakening
- * requirements for all moon spirits should be the same as nhal, but they must be fallen"):
- * "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
+ * The Moon spirits that awaken by a Location step with no location action.
+ *  - Shadow Fighter, Dark Loom, World Ender, Night Witch — "Be Fallen and do no location actions."
+ *    (Michael, 2026-12-24: "have this be Fallen and do no location actions.", on the text "Go to
+ *    the Arcane Abyss while Fallen. Do no location interactions."). Any location counts: the
+ *    Arcane Abyss is no longer needed. His picture showed the text and no card name; that all four
+ *    cards printing it are meant he confirmed the same evening ("1 for yes").
+ *  - The Corruptor — "Go to the Arcane Abyss. Do no location actions." (any status; Michael,
+ *    2026-11-30: "you should be able to use nhal from any status.")
+ *  - Exiled Princess — "Go to the Arcane Abyss while Good. Do no location actions." (Michael,
+ *    2026-12-22: only Good players awaken it. From 2026-12-15 it was any status: "navigate to
+ *    Arcane Abyss and you don't have to be fallen".)
+ * History: 2026-11-29, "the awakening requirements for all moon spirits should be the same as nhal,
+ * but they must be fallen": "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
-const ABYSS_VISIT_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'good' }[] = [
-	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, status: 'any' },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen' },
-	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen' },
-	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen' },
-	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen' },
-	// Moon Traitor: "Go to the Arcane Abyss while Good. Do no location interactions." (Michael,
-	// 2026-12-22: only Good players awaken it. From 2026-12-15 it was any status: "navigate to
-	// Arcane Abyss and you don't have to be fallen".)
-	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, status: 'good' }
+const NO_LOCATION_ACTION_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'good'; abyss: boolean }[] = [
+	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, status: 'any', abyss: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen', abyss: false },
+	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen', abyss: false },
+	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen', abyss: false },
+	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen', abyss: false },
+	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, status: 'good', abyss: true }
 ];
 
-/** Whether the player did a location interaction at the Arcane Abyss in round `round`: a monster
- *  draw (or taking the permanent monster), a fight, or the Arcane Abyss Summon action. */
-export function didAbyssInteraction(player: PrivatePlayerState, round?: number): boolean {
+/** Whether the player did any location action in round `round`, at whatever location: a location
+ *  row (Rest, Cultivate, a summon, a gain or a trade), a monster draw (or taking the permanent
+ *  monster), a monster fight, or the Arcane Abyss Summon action. An attack on players is not a
+ *  location action. */
+export function didAnyLocationAction(player: PrivatePlayerState, round?: number): boolean {
 	const used = player.actionsUsedThisRound ?? [];
 	if (used.includes('combat') || used.includes(ABYSS_SUMMON_USED) || didLocationInteraction(player)) return true;
 	return round !== undefined && player.monsterDrawRound === round;
 }
 
-/** Called when a player ends the Location step: the destination was the Arcane Abyss and the
- *  player did no location interaction there (Michael, 2026-12-15: "you cannot do any location
- *  interactions in the Arcane Abyss"; until then only a fight was barred). The flag is kept until
- *  the spirit awakens. */
-export function recordAbyssVisitAwakenProgress(player: PrivatePlayerState, round?: number): void {
-	if (player.navigationDestination !== 'Arcane Abyss') return;
-	if (didAbyssInteraction(player, round)) return;
-	for (const { spiritId, key, status } of ABYSS_VISIT_AWAKENS) {
-		// The Corruptor: any status. Moon Traitor: Good (Pure or Tainted). The others: Fallen.
+/** Called when a player ends the Location step having done no location action (Michael,
+ *  2026-12-15: "you cannot do any location interactions in the Arcane Abyss"; until then only a
+ *  fight was barred). Each spirit of {@link NO_LOCATION_ACTION_AWAKENS} that the player holds
+ *  face-down gets its flag if the player's status fits and, for The Corruptor and Exiled Princess,
+ *  the player is at the Arcane Abyss. The flag is kept until the spirit awakens. */
+export function recordNoLocationActionAwakenProgress(player: PrivatePlayerState, round?: number): void {
+	if (didAnyLocationAction(player, round)) return;
+	const atAbyss = player.navigationDestination === 'Arcane Abyss';
+	for (const { spiritId, key, status, abyss } of NO_LOCATION_ACTION_AWAKENS) {
+		if (abyss && !atAbyss) continue;
+		// The Corruptor: any status. Exiled Princess: Good (Pure or Tainted). The others: Fallen.
 		if (status === 'fallen' && !isFallen(player)) continue;
 		if (status === 'good' && isEvilAlignment(player.statusLevel ?? 0)) continue;
 		recordAwakenProgress(player, spiritId, key);
@@ -318,9 +329,9 @@ export function recordRestAwakenProgress(player: PrivatePlayerState): void {
  * and has another player at the same location gets the progress flag, kept until she awakens
  * (the same model as Traveling Trader and Fairy Queen), so she awakens in the Awakening phase of
  * that round or a later one, with no runes.
- * READING, NOT HIS WORDS: any combat counts, against a monster too, as long as another player is
- * at the location; this is the same condition as her ability. The narrower reading is "a combat
- * against another player".
+ * Any combat counts, against a monster too, as long as another player is at the location; this is
+ * the same condition as her ability. Michael confirmed it the same evening ("2 for any combat");
+ * the narrower reading was "a combat against another player".
  */
 export function recordCombatAwakenProgress(state: PublicGameState, seat: SeatColor): void {
 	const player = state.players[seat];
@@ -890,15 +901,16 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// a rune cost. Their ids/keys stay above for old replays only.)
 
 	// ── Category 2: event progress flags ──────────────────────────────────────
-	// Moon: The Corruptor — "Navigate to the Arcane Abyss, but don't fight the monster." (any status,
-	// 2026-11-30). The six other Moon spirits — "Navigate to the Arcane Abyss while Fallen,
-	// but don't fight the monster.", and the owner must be Fallen at the moment of awakening too
-	// (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken them", The Corruptor excepted).
+	// Moon: The Corruptor — "Go to the Arcane Abyss. Do no location actions." (any status,
+	// 2026-11-30). Shadow Fighter, Dark Loom, World Ender, Night Witch — "Be Fallen and do no
+	// location actions." (2026-12-24; any location), and the owner must be Fallen at the moment of
+	// awakening too (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken
+	// them", The Corruptor excepted).
 	[IDS.shadowtaker]: progressFlagHandler(KEYS.shadowtaker, 'abyss_without_combat_required'),
-	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'abyss_while_fallen_required')),
-	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'abyss_while_fallen_required')),
-	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_required')),
-	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_required')),
+	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'fallen_without_location_actions_required')),
+	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'fallen_without_location_actions_required')),
+	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'fallen_without_location_actions_required')),
+	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'fallen_without_location_actions_required')),
 	// Moon Cultist — "Discard another Moon spirit." (Michael, 2026-12-23; any status.)
 	[IDS.moonCultist]: discardOtherMoonSpirit(),
 	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),

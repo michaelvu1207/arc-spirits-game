@@ -5,7 +5,8 @@ import { applyTrigger } from '../apply';
 import { buildEffectContext } from '../context';
 import { DECISION_RESOLVERS } from '../decisions';
 
-// World Ender (named Overseer until 2026-12-23) — "When you corrupt another player, gain 2 more VP."
+// World Ender (named Overseer until 2026-12-23) — "When you corrupt another player in
+// [Combat], gain 2 more VP."
 // (Michael, 2026-12-24: "world ender should just grant 2 more points instead of stealing"; on
 // 2026-12-23 the 2 VP were stolen from the corrupted player.) Until 2026-12-23: when it awakened,
 // every player turned one awakened spirit face-down. The combat between players that uses it is

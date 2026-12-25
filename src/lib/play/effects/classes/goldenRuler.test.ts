@@ -8,9 +8,10 @@ import { takeDamage } from '../../combat';
 import type { AwakenGrant } from '../../types';
 
 /**
- * Aurelion (was Dawn Sovereign) — "Each Awakening phase, gain 1 VP. If you become Corrupted, you
- *   must discard me." (Michael, 2026-12-03.) The notes below on an Evil claimant's note and
- *   self-discard describe the rule until that day; the discard is now in effects/corruption.ts.
+ * Aurelion (was Dawn Sovereign) — "Each [Awakening] phase, if you are Good, gain 1 VP." (Michael,
+ *   2026-12-24: "change aurelion's description to each awakening phase if you are good. no need
+ *   for the discarding".) From 2026-12-03 to that day a holder who was not Good lost the spirit.
+ *   The notes below on an Evil claimant's note and self-discard describe an older rule still.
  *
  * This is ENGINE-handled, not effect-system handled. The class `ability` array is
  * intentionally empty. The grant surfaces to the player as a CLEANUP CLAIM card:
@@ -53,7 +54,7 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 		expect(grants(player)).toEqual([{ kind: 'vp', amount: 1, source: 'Aurelion' }]);
 	});
 
-	it('Good (Pure, Tainted): the +1 VP claim line; not Good (Corrupt, Fallen): no line and Aurelion is discarded (2026-12-06)', () => {
+	it('Good (Pure, Tainted): the +1 VP claim line; not Good (Corrupt, Fallen): no line, and Aurelion is kept (2026-12-24)', () => {
 		for (const status of [0, 1]) {
 			const { player, state } = stateForRuler(status);
 			enterBenefits(state);
@@ -64,7 +65,7 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 			const { player, state } = stateForRuler(status);
 			enterBenefits(state);
 			expect(grants(player)).toEqual([]);
-			expect(player.spirits).toHaveLength(0);
+			expect(player.spirits).toHaveLength(1); // no longer discarded
 		}
 	});
 
@@ -74,18 +75,18 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 		expect(player.spirits.map((s) => s.slotIndex)).toEqual([1, 2]);
 	});
 
-	it('a corruption that leaves the player Corrupt discards an awakened Aurelion at once; a face-down one stays', () => {
+	it('a corruption that leaves the player Corrupt no longer discards Aurelion (2026-12-24)', () => {
 		const player = makePlayer({
 			statusLevel: 2,
 			spirits: [spirit(1, { Aurelion: 1 }), spirit(2, { Fighter: 1 }), spirit(3, { Aurelion: 1 }, { faceDown: true })]
 		});
 		const log: string[] = [];
 		applyCorruptionEffects(player, log);
-		expect(player.spirits.map((s) => s.slotIndex)).toEqual([2, 3]);
-		expect(log.some((l) => l.startsWith('Aurelion: you are not Good — discarded'))).toBe(true);
+		expect(player.spirits.map((s) => s.slotIndex)).toEqual([1, 2, 3]);
+		expect(log.some((l) => l.startsWith('Aurelion'))).toBe(false);
 	});
 
-	it('a hit that makes a Tainted player Corrupt discards Aurelion and still asks the sacrifice of the other spirits', () => {
+	it('a hit that makes a Tainted player Corrupt keeps Aurelion on the board: it is a spirit like the others for the sacrifice', () => {
 		const player = makePlayer({
 			statusLevel: 1,
 			barrier: 2,
@@ -95,8 +96,7 @@ describe('Dawn Sovereign — engine-handled Cleanup claim', () => {
 		const state = makeState(player);
 		const hit = takeDamage(player, 5, { state, seat: 'Red' }, []);
 		expect(hit.corrupted).toBe(true);
-		expect(player.spirits.some((s) => (s.classes?.Aurelion ?? 0) > 0)).toBe(false);
-		expect(player.spirits.map((s) => s.slotIndex)).toContain(2);
+		expect(player.spirits.map((s) => s.slotIndex)).toEqual([1, 2]);
 	});
 
 	it('a face-down (un-awakened) Dawn Sovereign grants no claim', () => {

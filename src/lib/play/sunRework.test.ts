@@ -307,10 +307,10 @@ describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
 		'Aureate Mage': "When I awaken, gain 2 Arcane Attack Dice.",
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier].',
-		'Dawn Knight': 'When you take damage, if your [Barrier] is full, take 5 less.',
-		'Star Traveler': 'In the [Location] phase, you may do each location interaction up to two times, except at the Arcane Abyss.',
+		'Dawn Knight': 'In [Combat], when you take damage, if your [Barrier] is full, take 5 less.',
+		'Star Traveler': 'In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.',
 		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 Max [Barrier].',
-		'Solar Guardian': 'For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
+		'Solar Guardian': 'In [Combat], for every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
 		'Elk Guardian': 'In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.'
 	};
 	it('the Sun classes and Bastion hold their final texts', () => {
@@ -322,7 +322,7 @@ describe('class texts in the game data (data/classes.json)', () => {
 
 describe('mysticMonstersOnly: Mystic strikes at the same time against monsters only', () => {
 	/** Red (Fallen, Mystic 2, Barrier 1) attacks; the Good side is faster and Blue (2 Beasts) corrupts
-	 *  Red first. Blue and Orange each have Moon Traitor (+1 initiative against an Evil attacker), so
+	 *  Red first. Blue and Orange each have Exiled Princess (+1 initiative against an Evil attacker), so
 	 *  Good has at least 2 initiative and Red (one die) at most 1, whatever the dice roll. */
 	const slowMystic = (s: PublicGameState) => {
 		const red = s.players.Red!;
@@ -331,13 +331,13 @@ describe('mysticMonstersOnly: Mystic strikes at the same time against monsters o
 		red.attackDice = arcaneDice(3);
 		red.spirits = [spirit(1, { Mystic: 2 })];
 		s.players.Blue!.attackDice = arcaneDice(1);
-		s.players.Blue!.spirits = [spirit(2, { Beast: 2 }), spirit(3, { 'Moon Traitor': 1 })];
-		s.players.Orange!.spirits = [spirit(4, { 'Moon Traitor': 1 })];
+		s.players.Blue!.spirits = [spirit(2, { Beast: 2 }), spirit(3, { 'Exiled Princess': 1 })];
+		s.players.Orange!.spirits = [spirit(4, { 'Exiled Princess': 1 })];
 	};
 	const pvpLog = () => pvpExchange(slowMystic).combats.find((c) => c.kind === 'pvp')!.log.join('\n');
 	it('against players it is stunned like anyone else', () => {
 		const log = pvpLog();
-		expect(log).toContain('Moon Traitor: an Evil player attacks you — gain 1 initiative and deal 2 more damage.');
+		expect(log).toContain('Exiled Princess: an Evil player attacks you — gain 1 initiative and deal 2 more damage.');
 		expect(log).toContain('Red is corrupted before attacking and does not attack.');
 		expect(log).not.toContain('Red attacks at the same time');
 	});

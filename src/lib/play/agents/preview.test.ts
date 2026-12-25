@@ -135,7 +135,7 @@ describe('destination preview (navigation)', () => {
 		);
 		for (const m of state.players.Red!.mats) m.hasRune = false;
 		expect(rowAt(facts(state).facts!, 'Spirit Sanctuary', 2)).toMatch(
-			/NOT POSSIBLE now — You cannot pay the cost for that interaction; you hold nothing that pays it/
+			/NOT POSSIBLE now — You cannot pay the cost for that location action; you hold nothing that pays it/
 		);
 	});
 

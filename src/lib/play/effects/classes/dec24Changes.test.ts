@@ -13,6 +13,19 @@
  *  - "world ender should just grant 2 more points instead of stealing" (played in rules.test.ts)
  *  - "hero ivern should also say if you don't (have 1 initiative), reduce incoming damage by 1"
  *    (played in sharpshooter.test.ts)
+ * Second batch of that evening:
+ *  - "rename moon traitor to exiled princess"
+ *  - "have this be Fallen and do no location actions." (on the text "Go to the Arcane Abyss while
+ *    Fallen. Do no location interactions."; played in moonRework.test.ts and runtime.test.ts)
+ *  - "generally rename location interactions to just location actions"
+ *  - "change dark loom to just saying every awakening phase gain 1 enchanted attack dice"
+ *    (played in arcaneAdvisor.test.ts)
+ *  - "change aurelion's description to each awakening phase if you are good. no need for the
+ *    discarding" (played in goldenRuler.test.ts)
+ * Third batch:
+ *  - "for any spirits related to combat like mountain monk, make sure to add the combat tag"
+ *    (wording only: every hit and every monster defeat in the game happens in a combat)
+ *  - "ash paladin goes down to 3 runes"
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -166,7 +179,7 @@ describe('Mountain Monk: "Do a Spirit World Summon while you have no Cursed Spir
 	it('the game data: ability and cost unchanged', () => {
 		expect(card('Mountain Monk').awaken).toEqual({ kind: 'text', text: 'Do a Spirit World Summon while you have no Cursed Spirits.' });
 		expect(card('Mountain Monk').cost).toBe(7);
-		expect(classText('Mountain Monk')).toBe('While you are not Evil and have no Cursed Spirits, take 2 less damage.');
+		expect(classText('Mountain Monk')).toBe('In [Combat], while you are not Evil and have no Cursed Spirits, take 2 less damage.');
 		expect(brief).toContain('- Mountain Monk, how his awakening text is played:');
 	});
 	it('a summon with no Cursed Spirit: he can be awakened, with no runes; the flag stays until he awakens', () => {
@@ -253,8 +266,57 @@ describe('The written texts of the cards changed on 24 December 2026', () => {
 	});
 	it('Ocean Princess, World Ender and Hero Ivern', () => {
 		expect(classText('Ocean Princess')).toBe('Each [Awakening] phase, if you are Good, gain 1 Water Rune.');
-		expect(classText('World Ender')).toBe('When you corrupt another player, gain 2 more VP.');
+		expect(classText('World Ender')).toBe('When you corrupt another player in [Combat], gain 2 more VP.');
 		expect(classText('Hero Ivern')).toBe("If you are Good, in [Combat], if you have at least 1 initiative, deal 2 more damage. If you don't, reduce incoming damage by 1.");
 		for (const name of ['Ocean Princess', 'World Ender', 'Hero Ivern']) expect(brief).toContain(`- ${name}: (1) ${classText(name)}`);
+	});
+});
+
+describe('Second batch of 24 December 2026: names and written texts', () => {
+	const raw = readFileSync('data/hex_spirits.json', 'utf8') + readFileSync('data/classes.json', 'utf8');
+	it('Moon Traitor is Exiled Princess, spirit and class; the old name is nowhere in the game data', () => {
+		expect(card('Exiled Princess').awaken).toEqual({ kind: 'text', text: 'Go to the Arcane Abyss while Good. Do no location actions.' });
+		expect(classText('Exiled Princess')).toBe('When an Evil player attacks you in [Combat], gain 1 initiative and deal 2 more damage.');
+		expect(raw).not.toContain('Moon Traitor');
+		expect(brief).not.toContain('Moon Traitor');
+	});
+	it('the four Fallen Moon cards: "Be Fallen and do no location actions."', () => {
+		for (const name of ['Shadow Fighter', 'Dark Loom', 'World Ender', 'Night Witch'])
+			expect(card(name).awaken).toEqual({ kind: 'text', text: 'Be Fallen and do no location actions.' });
+		expect(card('The Corruptor').awaken).toEqual({ kind: 'text', text: 'Go to the Arcane Abyss. Do no location actions.' });
+		expect(brief).toContain('how "Be Fallen and do no location actions." is played');
+	});
+	it('no card and no rules text says "location interaction" any more', () => {
+		expect(raw.toLowerCase()).not.toContain('location interaction');
+		expect(brief.toLowerCase()).not.toContain('location interaction');
+		expect(classText('Star Traveler')).toBe('In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.');
+	});
+	it('Dark Loom and Aurelion', () => {
+		expect(classText('Dark Loom')).toBe('Each [Awakening] phase, gain 1 Enchanted Attack Dice.');
+		expect(classText('Aurelion')).toBe('Each [Awakening] phase, if you are Good, gain 1 VP.');
+	});
+});
+
+describe('Third batch of 24 December 2026: the [Combat] tag and Ash Paladin for 3 Fire Runes', () => {
+	const TAGGED: Record<string, string> = {
+		'Mountain Monk': 'In [Combat], while you are not Evil and have no Cursed Spirits, take 2 less damage.',
+		'Solar Guardian': 'In [Combat], for every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
+		Shorekeeper: 'In [Combat], when you take damage, take 1 less for every Water spirit.',
+		'Dawn Knight': 'In [Combat], when you take damage, if your [Barrier] is full, take 5 less.',
+		'Old Master': 'When you [Cultivate], gain 2 Max [Barrier] or restore 2 [Barrier]. In [Combat], when you take damage, take 1 less.',
+		'World Ender': 'When you corrupt another player in [Combat], gain 2 more VP.',
+		'Hero Captain': 'If you are Good, when you defeat a monster other than Abyss Lurker in [Combat], you may gain 1 [Spirit Augment] or 1 [Rune] of your choice.'
+	};
+	it('the seven texts carry the tag, in the data and in the rules the players read', () => {
+		for (const [name, text] of Object.entries(TAGGED)) {
+			expect(classText(name)).toBe(text);
+			expect(brief).toContain(`- ${name}: (1) ${text}`);
+		}
+	});
+	it('Ash Paladin awakens for 3 Fire Runes; cost 7 and ability unchanged', () => {
+		const FIRE = '480cd5f7-adea-481d-8ea9-aad776599d7b';
+		expect(card('Ash Paladin').awaken).toEqual({ kind: 'rune_cost', mats: [expect.objectContaining({ count: 3, name: 'Fire Rune', runeId: FIRE, wildcard: false })] });
+		expect(card('Ash Paladin').cost).toBe(7);
+		expect(classText('Ash Paladin')).toBe('When I awaken, gain 2 Arcane Attack Dice.');
 	});
 });

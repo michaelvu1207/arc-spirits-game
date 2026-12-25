@@ -62,7 +62,9 @@ describe('renamed class identities', () => {
   expect(currentClassName('Abyss Harbinger')).toBe('The Corruptor');
   expect(currentClassName('Corruptor')).toBe('The Corruptor');
   expect(currentClassName('Nhal')).toBe('The Corruptor');
-  expect(currentClassCounts({'Veiled Acolyte':1,Acolyte:1,Fighter:1})).toEqual({'Moon Traitor':2,Fighter:1});
+  expect(currentClassCounts({'Veiled Acolyte':1,Acolyte:1,Fighter:1})).toEqual({'Exiled Princess':2,Fighter:1});
+  expect(currentClassName('Moon Traitor')).toBe('Exiled Princess');
+  expect(currentClassName('Fallen Princess')).toBe('Exiled Princess');
  });
  it('the old shared class Fairy becomes the class of that fairy', () => {
   expect(fairyClassFor({name:'Water Fairy',origins:{'Water Region':1}})).toBe('Water Fairy');

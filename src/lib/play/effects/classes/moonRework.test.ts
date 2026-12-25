@@ -11,7 +11,7 @@ import {
 	AWAKEN_HANDLERS,
 	AWAKEN_PROGRESS_KEYS as KEYS,
 	AWAKEN_SPIRIT_IDS as IDS,
-	recordAbyssVisitAwakenProgress,
+	recordNoLocationActionAwakenProgress,
 	recordAwakenProgress
 } from '../awakenHandlers';
 import {
@@ -171,8 +171,8 @@ describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits."
 	});
 });
 
-describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 initiative and deal 2 more damage." (2026-12-22)', () => {
-	const traitor = [spirit(1, { 'Moon Traitor': 1 })];
+describe('Exiled Princess (named Moon Traitor until 2026-12-24) — "When an Evil player attacks you in [Combat], gain 1 initiative and deal 2 more damage." (2026-12-22)', () => {
+	const traitor = [spirit(1, { 'Exiled Princess': 1 })];
 	const moon = (faceDownMoon = false) => [spirit(1, { 'Shadow Fighter': 1 }, { origins: { Moon: 1 }, faceDown: faceDownMoon })];
 	/** Red is attacked by Blue (Fallen); fires Red's combat abilities. */
 	function attacked(redSpirits: PlaySpirit[], blueSpirits: PlaySpirit[], red: Partial<PrivatePlayerState> = {}) {
@@ -187,7 +187,7 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 			const { red, log } = attacked(traitor, blueSpirits);
 			expect(red.combatInitiativeBonus).toBe(1);
 			expect(red.combatDamageBonus).toBe(2);
-			expect(log).toContain('Moon Traitor: an Evil player attacks you — gain 1 initiative and deal 2 more damage.');
+			expect(log).toContain('Exiled Princess: an Evil player attacks you — gain 1 initiative and deal 2 more damage.');
 		}
 	});
 	it('the Evil player is at another location: nothing', () => {
@@ -196,8 +196,8 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 		expect(red.combatInitiativeBonus ?? 0).toBe(0);
 		expect(red.combatDamageBonus).toBe(0);
 	});
-	it('a face-down Moon Traitor: nothing', () => {
-		const { red } = attacked([spirit(1, { 'Moon Traitor': 1 }, { faceDown: true })], moon());
+	it('a face-down Exiled Princess: nothing', () => {
+		const { red } = attacked([spirit(1, { 'Exiled Princess': 1 }, { faceDown: true })], moon());
 		expect(red.combatDamageBonus).toBe(0);
 	});
 	it('the owner attacks (it is Fallen, the other player Good): nothing', () => {
@@ -224,7 +224,7 @@ describe('Moon Traitor — "When an Evil player attacks you in [Combat], gain 1 
 	});
 });
 
-describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no location interactions." (The Corruptor: any status; Moon Traitor since 2026-12-22: while Good)', () => {
+describe('Moon awaken conditions — "Be Fallen and do no location actions." (2026-12-24; The Corruptor: the Arcane Abyss, any status; Exiled Princess since 2026-12-22: the Arcane Abyss while Good)', () => {
 	// Moon Cultist left this set on 2026-12-23: it awakens by discarding another Moon spirit (below).
 	const SIX = [
 		[IDS.moonrend, KEYS.moonrend],
@@ -245,11 +245,11 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 	function visit(patch: Partial<PrivatePlayerState>) {
 		const spirits = [...SIX.map(([id], i) => faceDown(id, i + 1)), faceDown(IDS.shadowtaker, 7)];
 		const player = makePlayer({ navigationDestination: 'Arcane Abyss', statusLevel: 3, spirits, ...patch });
-		recordAbyssVisitAwakenProgress(player);
+		recordNoLocationActionAwakenProgress(player);
 		return { player, spirits };
 	}
 
-	it('Fallen at the Abyss without a fight: the four Fallen ones and The Corruptor; not Moon Traitor', () => {
+	it('Fallen at the Abyss without a fight: the four Fallen ones and The Corruptor; not Exiled Princess', () => {
 		const { player, spirits } = visit({});
 		for (const target of [...spirits.slice(0, 4), spirits[5]]) expect(awakenCheck(player, target)).toEqual({ ok: true });
 		expect(awakenCheck(player, spirits[4])).toEqual({ ok: false, reason: 'good_required' });
@@ -263,7 +263,7 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
 	});
 
-	it('Good (Pure or Tainted): only The Corruptor and Moon Traitor', () => {
+	it('Good (Pure or Tainted): only The Corruptor and Exiled Princess', () => {
 		for (const statusLevel of [0, 1]) {
 			const { player, spirits } = visit({ statusLevel });
 			expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.shadowtaker, KEYS.veiledAcolyte].sort());
@@ -273,17 +273,28 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		}
 	});
 
-	it('a fight, a monster draw or the Arcane Abyss Summon there, another location, or a spirit that is not held: no flag', () => {
+	it('a fight, a monster draw, the Arcane Abyss Summon or a location row, or a spirit that is not held: no flag', () => {
 		expect(visit({ actionsUsedThisRound: ['combat'] }).player.awakenProgress).toEqual({});
 		expect(visit({ actionsUsedThisRound: ['abyssSummonAction'] }).player.awakenProgress).toEqual({});
 		const drew = makePlayer({ navigationDestination: 'Arcane Abyss', statusLevel: 3, monsterDrawRound: 4, spirits: [faceDown(IDS.nightWitch)] });
-		recordAbyssVisitAwakenProgress(drew, 4);
+		recordNoLocationActionAwakenProgress(drew, 4);
 		expect(drew.awakenProgress ?? {}).toEqual({});
 		// A draw of an earlier round does not count against this visit.
-		recordAbyssVisitAwakenProgress(drew, 5);
+		recordNoLocationActionAwakenProgress(drew, 5);
 		expect(Object.keys(drew.awakenProgress)).toEqual([KEYS.nightWitch]);
-		expect(visit({ navigationDestination: 'Forest Region' }).player.awakenProgress).toEqual({});
+		expect(visit({ actionsUsedThisRound: ['row:1'] }).player.awakenProgress).toEqual({});
+		expect(visit({ navigationDestination: 'Forest Region', actionsUsedThisRound: ['row:0'] }).player.awakenProgress).toEqual({});
 		expect(visit({ spirits: [] }).player.awakenProgress).toEqual({});
+	});
+
+	it('another location (2026-12-24): the four Fallen ones get their flag while Fallen; The Corruptor and Exiled Princess need the Arcane Abyss', () => {
+		for (const navigationDestination of ['Forest Region', 'Water Region', 'Fire Region'] as const) {
+			const { player, spirits } = visit({ navigationDestination });
+			expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.moonrend, KEYS.argentLoom, KEYS.contessa, KEYS.nightWitch].sort());
+			for (const target of spirits.slice(0, 4)) expect(awakenCheck(player, target)).toEqual({ ok: true });
+			expect(awakenCheck(player, spirits[5]).ok).toBe(false);
+			for (const statusLevel of [0, 1, 2]) expect(visit({ navigationDestination, statusLevel }).player.awakenProgress).toEqual({});
+		}
 	});
 
 	it('the old events do nothing: an attack, damage dealt and a corruption while Fallen set no flag', () => {
@@ -297,7 +308,7 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		expect(fallen.awakenProgress).toEqual({});
 	});
 
-	it('Moon Traitor: only a Good player awakens it, once the Abyss was visited while Good (2026-12-22)', () => {
+	it('Exiled Princess: only a Good player awakens it, once the Abyss was visited while Good (2026-12-22)', () => {
 		const target = faceDown(IDS.veiledAcolyte);
 		const player = makePlayer({ statusLevel: 0, spirits: [target] });
 		expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_good_required' });
@@ -316,7 +327,7 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 		for (const [id, key] of SIX.slice(0, 4)) {
 			const target = faceDown(id);
 			const player = makePlayer({ statusLevel: 3, spirits: [target] });
-			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_fallen_required' });
+			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'fallen_without_location_actions_required' });
 			recordAwakenProgress(player, id, key);
 			expect(awakenCheck(player, target)).toEqual({ ok: true });
 			player.statusLevel = 2; // no longer Fallen (for example, a cleanse)
@@ -327,7 +338,7 @@ describe('Moon awaken conditions — "Go to the Arcane Abyss while Fallen. Do no
 	it('the flags are paid (cleared) when the spirit awakens', () => {
 		const witch = faceDown(IDS.nightWitch);
 		const player = makePlayer({ statusLevel: 3, navigationDestination: 'Arcane Abyss', spirits: [witch] });
-		recordAbyssVisitAwakenProgress(player);
+		recordNoLocationActionAwakenProgress(player);
 		expect(canAwaken(player, witch)).toBe(true);
 		const ctx = {
 			...buildEffectContext({ state: makeState(player), seat: 'Red', player, trigger: 'awakening', log: [], traitCount: 0 }),
@@ -350,7 +361,7 @@ describe('Moon Cultist awakens: "Discard another Moon spirit." (Michael, 2026-12
 	it('needs another Moon spirit, awake or face-down, at any status; the Abyss visit does nothing for it', () => {
 		for (const statusLevel of [0, 1, 2, 3]) {
 			const alone = makePlayer({ statusLevel, navigationDestination: 'Arcane Abyss', spirits: [cultist(), spirit(2, { Beast: 1 })] });
-			recordAbyssVisitAwakenProgress(alone);
+			recordNoLocationActionAwakenProgress(alone);
 			expect(alone.awakenProgress ?? {}).toEqual({});
 			expect(handler.check(ctxFor(alone, alone.spirits[0]))).toEqual({ ok: false, reason: 'need_other_moon_spirit' });
 			const awake = makePlayer({ statusLevel, spirits: [cultist(), moon(2, 'Dark Loom')] });
@@ -394,9 +405,9 @@ describe('the game data of 23 December 2026: Moon Cultist, World Ender, Fire Sal
 		expect(line('Moon Cultist')).toBe('- Moon Cultist; 7; Moon; Moon Cultist; "Discard another Moon spirit."');
 		expect(brief).toContain('- Moon Cultist: (1) When you become Corrupted, discard 2 fewer spirits.');
 	});
-	it('World Ender is the name of Overseer, with the new text and the same awakening', () => {
-		expect(line('World Ender')).toBe('- World Ender; 7; Moon; World Ender; "Go to the Arcane Abyss while Fallen. Do no location interactions."');
-		expect(brief).toContain('- World Ender: (1) When you corrupt another player, gain 2 more VP.');
+	it('World Ender is the name of Overseer, with the new text; its awakening since 2026-12-24', () => {
+		expect(line('World Ender')).toBe('- World Ender; 7; Moon; World Ender; "Be Fallen and do no location actions."');
+		expect(brief).toContain('- World Ender: (1) When you corrupt another player in [Combat], gain 2 more VP.');
 		expect(brief).not.toContain('Overseer');
 	});
 	it('Fire Salamander: the reroll only', () => {

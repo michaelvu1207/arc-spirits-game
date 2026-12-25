@@ -9,6 +9,8 @@ import type { ClassAbility } from './types';
 // game. Nothing grants an extra initiative die now; the engine still rolls `extraInitiativeDice`
 // (combat.ts `rollInitiativeDice`) for a player who holds one from a room started before the change.
 // The dice come once, when the awakened spirit itself is Ash Paladin.
+// She awakens for 3 Fire Runes (data/hex_spirits.json; Michael, 2026-12-24: "ash paladin goes down
+// to 3 runes"; 4 until then).
 export const ability: ClassAbility[] = [
 	{
 		on: 'awakening',

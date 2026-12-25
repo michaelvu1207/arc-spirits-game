@@ -466,7 +466,7 @@
 {#if interactions.length === 0 && hideEmpty}
 	<!-- The host location shows its own actions (e.g. Abyss monster cards). -->
 {:else if interactions.length === 0}
-	<div class="empty" data-testid="no-interactions">No interactions here — pass your turn.</div>
+	<div class="empty" data-testid="no-interactions">No actions here — pass your turn.</div>
 {:else if armedInteraction}
 	{@const it = armedInteraction}
 	<StageFrame

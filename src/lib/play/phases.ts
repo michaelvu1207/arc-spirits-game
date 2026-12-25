@@ -46,7 +46,6 @@ import { TRADER_KIND } from './effects/classes/trader';
 import { FAIRY_QUEEN_KIND } from './effects/classes/fairyQueen';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
 import { advanceMonsterIfDefeated } from './combat';
-import { discardAurelionIfNotGood } from './effects/corruption';
 import {
 	resolveNavigationPowerReveal,
 	resolveNavigationPowerChoice
@@ -413,11 +412,6 @@ export function enterBenefits(state: PublicGameState, catalog?: PlayCatalog): vo
 		// Always start from a clean slate so a stale claim (e.g. a prior round the host
 		// force-advanced before it was claimed) can never linger and block this step.
 		player.pendingAwakenReward = null;
-		// Aurelion: "If you are not Good, discard me." Before the point is counted.
-		const aurelionLog: string[] = [];
-		if (discardAurelionIfNotGood(player, aurelionLog) > 0) {
-			player.lastAction = { key: 'awakening', label: 'Benefits', log: [...(player.lastAction?.key === 'awakening' ? (player.lastAction.log ?? []) : []), ...aurelionLog] };
-		}
 		const grants = collectBenefitGrants(player);
 		if (grants.length > 0) {
 			player.pendingAwakenReward = { grants };
@@ -454,9 +448,10 @@ function collectBenefitGrants(player: PrivatePlayerState): AwakenGrant[] {
 		if (player.becameFallenThisRound)
 			grants.push({ kind: 'fallenChoice', amount: cursed, source: 'Cursed Spirit' });
 	}
-	// Aurelion — "Each Awakening phase, gain 1 VP. If you are not Good, discard me." (Michael,
-	// 2026-12-06.) A Corrupt or Fallen holder has lost it before this point (enterBenefits and
-	// effects/corruption.ts), so the point goes to Good holders only.
+	// Aurelion — "Each [Awakening] phase, if you are Good, gain 1 VP." (Michael, 2026-12-24:
+	// "change aurelion's description to each awakening phase if you are good. no need for the
+	// discarding". From 2026-12-06 a Corrupt or Fallen holder lost the spirit.) Good is Pure or
+	// Tainted; an Evil holder keeps the spirit and gets no point.
 	if ((counts['Aurelion'] ?? 0) >= 1 && !isEvilAlignment(player.statusLevel ?? 0)) {
 		grants.push({ kind: 'vp', amount: 1, source: 'Aurelion' });
 	}

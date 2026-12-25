@@ -1,7 +1,7 @@
 import { SPIRIT_WORLD_REPEAT } from '../../locationInteractions';
 import type { ClassAbility } from './types';
 
-// Star Traveler (Nomad) — "In the [Location] phase, you may do each location interaction up to two
+// Star Traveler (Nomad) — "In the [Location] phase, you may do each location action up to two
 // times, except at the Arcane Abyss." A +1 per-row allowance at the three Spirit World locations,
 // via extraActions[SPIRIT_WORLD_REPEAT] (read by `locationRowAllowance`), re-granted onNavigate.
 // Since 2026-12-05 (Michael: "star traveler cannot double actions in the arcane abyss btw") it

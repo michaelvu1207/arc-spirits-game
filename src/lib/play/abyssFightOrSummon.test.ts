@@ -256,7 +256,7 @@ describe('abyssFightOrSummon: Star Traveler gives nothing at the Arcane Abyss', 
 	});
 	it('the rules brief says so', () => {
 		const brief = buildRulesBrief(CATALOG);
-		expect(brief).toContain("Star Traveler's second use of each location interaction does not work at the Arcane Abyss: it gives no extra monster draw, no extra battle action and no second Arcane Abyss Summon");
+		expect(brief).toContain("Star Traveler's second use of each location action does not work at the Arcane Abyss: it gives no extra monster draw, no extra battle action and no second Arcane Abyss Summon");
 		expect(brief).not.toContain('the Nomad ability');
 	});
 });

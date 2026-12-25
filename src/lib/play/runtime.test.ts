@@ -1837,13 +1837,13 @@ describe('Cursed Spirit cleanup claim flow', () => {
 		expect(r.state.players.Red!.victoryPoints).toBe(vp0 + 1);
 	});
 
-	test('Aurelion while Evil: no claim, and the spirit is discarded at the Awakening phase (2026-12-06)', () => {
+	test('Aurelion while Evil: no claim, and the spirit is kept (2026-12-24; discarded from 2026-12-06 until then)', () => {
 		const state = started();
 		state.players.Red!.spirits = [classSpirit('Aurelion')];
 		state.players.Red!.statusLevel = 3; // Fallen → Evil
 		enterBenefits(state, CATALOG);
 		expect(state.players.Red!.pendingAwakenReward).toBeNull();
-		expect(state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(false);
+		expect(state.players.Red!.spirits.some((s) => s.classes?.['Aurelion'])).toBe(true);
 	});
 
 	test('Aurelion while Tainted: the claim stays and the spirit is kept', () => {
@@ -2015,7 +2015,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(busy.players.Red!.awakenProgress['awaken:travelingTrader']).toBeUndefined();
 	});
 
-	test('four other Moon spirits awaken: "Go to the Arcane Abyss while Fallen. Do no location interactions."; Moon Traitor: while Good (2026-12-22); Moon Cultist is not one of them (2026-12-23)', () => {
+	test('four Moon spirits awaken: "Be Fallen and do no location actions." at any location (2026-12-24); Exiled Princess: the Arcane Abyss while Good (2026-12-22); Moon Cultist is not one of them (2026-12-23)', () => {
 		const MOON: Record<string, string> = {
 			'awaken:moonrend': 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 			'awaken:argentLoom': 'e75cb10c-fee4-488b-a213-e663c0fecae7',
@@ -2036,16 +2036,22 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 			if (!res.ok) throw new Error(res.error.message);
 			return Object.keys(res.state.players.Red!.awakenProgress).sort();
 		};
-		// Fallen, at the Abyss, no fight: the four Fallen ones; Moon Traitor needs a Good owner.
-		expect(endAt('Arcane Abyss', 3, [])).toEqual(Object.keys(MOON).filter((k) => k !== 'awaken:veiledAcolyte').sort());
+		const FALLEN_FOUR = Object.keys(MOON).filter((k) => k !== 'awaken:veiledAcolyte').sort();
+		// Fallen, no location action: the four Fallen ones; Exiled Princess needs a Good owner.
+		expect(endAt('Arcane Abyss', 3, [])).toEqual(FALLEN_FOUR);
+		// Any location counts for the four since 2026-12-24.
+		expect(endAt('Forest Region', 3, [])).toEqual(FALLEN_FOUR);
+		expect(endAt('Water Region', 3, [])).toEqual(FALLEN_FOUR);
 		// Corrupt is not enough for any of the five (it is for The Corruptor).
 		expect(endAt('Arcane Abyss', 2, [])).toEqual([]);
-		// Good (Pure or Tainted): Moon Traitor only.
+		expect(endAt('Forest Region', 2, [])).toEqual([]);
+		// Good (Pure or Tainted): Exiled Princess only, and only at the Arcane Abyss.
 		expect(endAt('Arcane Abyss', 1, [])).toEqual(['awaken:veiledAcolyte']);
 		expect(endAt('Arcane Abyss', 0, [])).toEqual(['awaken:veiledAcolyte']);
+		expect(endAt('Forest Region', 0, [])).toEqual([]);
 		expect(endAt('Arcane Abyss', 3, ['combat'])).toEqual([]); // fought the monster
 		expect(endAt('Arcane Abyss', 3, ['abyssSummonAction'])).toEqual([]); // took the Arcane Abyss Summon
-		expect(endAt('Forest Region', 3, [])).toEqual([]); // not at the Abyss
+		expect(endAt('Forest Region', 3, ['row:0'])).toEqual([]); // did a location action elsewhere
 	});
 
 	test('the old Moon awaken events do nothing: a sacrifice while Fallen sets no flag', () => {

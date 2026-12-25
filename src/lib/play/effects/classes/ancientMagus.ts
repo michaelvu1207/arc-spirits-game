@@ -2,7 +2,7 @@ import { runAction } from '../actions';
 import type { ClassAbility, ClassHandler } from './types';
 
 /**
- * Solar Guardian — "For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
+ * Solar Guardian — "In [Combat], for every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
  * (Michael, 14 December 2026: "change the ability of solar guardian, for every sun spirit you have, reduce
  * incoming damage by 1 and increase your damage by 1.")
  *

@@ -5,8 +5,8 @@ import type { ClassAbility } from './types';
 /** VP World Ender gives its owner for each player the owner corrupts, on top of the usual VP. */
 export const WORLD_ENDER_VP = 2;
 
-// World Ender (the Moon spirit named Overseer until 2026-12-23) — "When you corrupt another player,
-// gain 2 more VP." (Michael, 2026-12-24: "world ender should just grant 2 more points instead of
+// World Ender (the Moon spirit named Overseer until 2026-12-23) — "When you corrupt another player
+// in [Combat], gain 2 more VP." (Michael, 2026-12-24: "world ender should just grant 2 more points instead of
 // stealing". On 2026-12-23: "rename overseer to World Ender, and change their ability to such that
 // when they corrupt another player, steal 2 more points from them": the corrupted player lost
 // those 2 VP. Until that day: when it awakened, every player turned one awakened spirit face-down.)

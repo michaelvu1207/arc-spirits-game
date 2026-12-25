@@ -366,7 +366,7 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 		expect(state.round).toBe(2);
 	});
 
-	test('Aurelion of an Evil player is discarded at the Awakening phase and gives no point (2026-12-06)', () => {
+	test('Aurelion of an Evil player gives no point at the Awakening phase and is kept (2026-12-24; discarded from 2026-12-06 until then)', () => {
 		let state = startedGame();
 		giveSpirit(state, 'Red', { 'Aurelion': 1 });
 		state = lockBoth(state);
@@ -374,7 +374,7 @@ describe('P5 Awakening-Phase VP win-cons at cleanup', () => {
 		state = toCleanup(state);
 		expect(state.players.Red!.pendingAwakenReward).toBeNull();
 		expect(state.players.Red!.victoryPoints).toBe(0);
-		expect(state.players.Red!.spirits).toHaveLength(0); // "If you are not Good, discard me."
+		expect(state.players.Red!.spirits).toHaveLength(1); // no longer "If you are not Good, discard me."
 	});
 
 	test('Dawn Sovereign grants +1 VP and keeps the spirit while Good', () => {

@@ -74,7 +74,7 @@ export const CATALOG_CLASSES: CatalogClassRow[] = [
 	{ id: "69fb73b4-ff0b-43f4-9654-52a9480e5ff4", name: "Sun Chorus", class_type: "special", is_special: true },
 	{ id: "05856e77-32d9-4e07-89e9-773d5452e677", name: "Night Witch", class_type: "special", is_special: true },
 	{ id: "8bba23af-6104-4cd9-8dbd-af62f7e1958f", name: "Moon Cultist", class_type: "special", is_special: true },
-	{ id: "ff60a2fc-5228-490f-be21-65fb1ea11f6a", name: "Moon Traitor", class_type: "special", is_special: true },
+	{ id: "ff60a2fc-5228-490f-be21-65fb1ea11f6a", name: "Exiled Princess", class_type: "special", is_special: true },
 	{ id: "43096e04-36b0-460d-b4b5-dbb4230f514f", name: "Dawn Knight", class_type: "special", is_special: true },
 	{ id: "2c65f0d1-2ac6-42a3-8212-9067d29a7231", name: "Sunflower Maiden", class_type: "special", is_special: true },
 ];

@@ -3,7 +3,7 @@ import type { ClassAbility } from './types';
 /** Shieldbearer's reduction for a hit taken at full Barrier (none otherwise). */
 export const SHIELDBEARER_FULL_ONLY_REDUCTION = 5;
 
-// Shieldbearer — "When you take damage, if your [Barrier] is full, take 5 less." Nothing when the
+// Shieldbearer (Dawn Knight) — "In [Combat], when you take damage, if your [Barrier] is full, take 5 less." Nothing when the
 // Barrier is not full. Checked for each hit (`onTakeDamage`, before the hit lands; the reduction
 // is for that hit only, see takeDamage).
 export const ability: ClassAbility[] = [

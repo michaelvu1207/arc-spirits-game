@@ -1,5 +1,5 @@
 /**
- * Solar Guardian — "For every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
+ * Solar Guardian — "In [Combat], for every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage."
  * (Michael, 14 December 2026.)
  */
 
