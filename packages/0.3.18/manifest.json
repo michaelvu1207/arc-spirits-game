@@ -1,0 +1,35 @@
+{
+	"version": "0.3.18",
+	"createdAt": "2026-12-25T02:08:21.807Z",
+	"parent": "0.3.17",
+	"notes": "Ash Paladin no longer gives an Initiative Die. Her text is now: When I awaken, gain 2 Arcane Attack Dice. Her card front and back show the new text. Nothing else changed.",
+	"sha256": "baed4a2979340297764c573205e6ca72b01f39a9571e5f6d3a7e162589436a5a",
+	"rulesHash": "a0e8551ac4b4e4d665ab595628e6efd7d92a4e252995d54b2aa64b8e8254f3a6",
+	"art": {
+		"id": "afe1f08220aaf32c",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
