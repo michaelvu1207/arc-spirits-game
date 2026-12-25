@@ -1,0 +1,35 @@
+{
+	"version": "0.3.19",
+	"createdAt": "2026-12-25T02:50:29.523Z",
+	"parent": "0.3.18",
+	"notes": "Rule changes of 24 December 2026 (evening): Max Barrier at 10 restores Barrier; Fire Fox, Mountain Monk, Fire Salamander, Traveling Trader, Ocean Princess, World Ender, Hero Ivern. Eleven card pictures.",
+	"sha256": "7bdd980f728b3f9123b0890f91874b1fddfeeb3e9b0ad5b05b0c25b225df41ba",
+	"rulesHash": "5a622086c0d19791f4b0fac841ed9ff4061a3894f1c694e1386f6cb50d52a03a",
+	"art": {
+		"id": "5a156e159bd7356d",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
