@@ -248,6 +248,12 @@ describe('Elementalist: on Cultivate, 1 / 2 / 3 / 5 upgrades at 2 / 3 / 4 / 5', 
 		expect(spirits.find((s) => s.name === 'Stone Keeper')!.traits.class_ids).toEqual([elementalist, elementalist]);
 		expect(spirits.find((s) => s.name === 'Mushroom Druid')!.traits.class_ids).toEqual([elementalist]);
 	});
+	it('Hearth Spirit has 2 Cultivator traits (Michael, 2026-12-25: "give heart spirit 2 cultiuvator traits instead of 1")', () => {
+		const spirits = JSON.parse(readFileSync('data/hex_spirits.json', 'utf8')) as { name: string; traits: { class_ids: string[] } }[];
+		const cultivator = (JSON.parse(readFileSync('data/classes.json', 'utf8')) as { id: string; name: string }[]).find((c) => c.name === 'Cultivator')!.id;
+		expect(spirits.find((s) => s.name === 'Hearth Spirit')!.traits.class_ids).toEqual([cultivator, cultivator]);
+		expect(spirits.find((s) => s.name === 'River Guide')!.traits.class_ids).toEqual([cultivator]);
+	});
 	it('the class texts in the game data say Cultivate', () => {
 		expect(classText('Elementalist', 2)).toBe('When you [Cultivate], upgrade your weakest attack dice.');
 		expect(classText('Elementalist', 4)).toBe('When you [Cultivate], upgrade your weakest attack dice 3 times.');

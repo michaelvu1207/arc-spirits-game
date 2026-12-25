@@ -94,7 +94,7 @@ const SEEDS: readonly SpiritSeed[] = [
 	["e368f98d-fa19-47b0-bb54-1dd26d902b23", "Dandelion", 3, ["f5438f3c-2052-4093-b402-893a45cf7046"], ["ad555f03-9b89-4a71-a47c-464fd67d2c05"]],
 	["9ef2c6f9-c6b3-4ec0-8e6e-4ddd5b26b344", "Frost Wolf", 3, ["f5438f3c-2052-4093-b402-893a45cf7046"], ["fa7db249-d99d-4c1d-a37d-9027c9f5a31e"]],
 	["9707edd6-fbc3-4433-99f2-a687f39505fd", "Stone Keeper", 3, ["173589ed-9bec-4965-94e6-dadbc6b5310a"], ["fa7db249-d99d-4c1d-a37d-9027c9f5a31e"]],
-	["b5ceee38-e08f-44e4-b87a-93cb024cbfd8", "Hearth Spirit", 3, ["aa90084b-a07a-4b00-9448-9f5dae83bd03"], ["178449e9-cc6b-45ab-8522-5183fe1d9307"]],
+	["b5ceee38-e08f-44e4-b87a-93cb024cbfd8", "Hearth Spirit", 3, ["aa90084b-a07a-4b00-9448-9f5dae83bd03", "aa90084b-a07a-4b00-9448-9f5dae83bd03"], ["178449e9-cc6b-45ab-8522-5183fe1d9307"]],
 	["241c977c-d1c8-4ef5-856b-8100ef228f72", "Ink Scholar", 3, ["17e08cde-f3d2-480b-8386-1e3047e2f85a", "20d2a252-3655-4839-93a4-04db111c0617"], ["294cee31-a7ac-4292-9b61-d4293c05c146"]],
 	["e95c775b-0677-4884-bc59-12ae2762ca8b", "Reef Otter", 3, ["f5438f3c-2052-4093-b402-893a45cf7046"], ["294cee31-a7ac-4292-9b61-d4293c05c146"]],
 	["c6548ffd-4852-4e62-9c5a-9329e40d222e", "River Guide", 3, ["aa90084b-a07a-4b00-9448-9f5dae83bd03"], ["294cee31-a7ac-4292-9b61-d4293c05c146"]],
