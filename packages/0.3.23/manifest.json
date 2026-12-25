@@ -1,0 +1,35 @@
+{
+	"version": "0.3.23",
+	"createdAt": "2026-12-25T19:27:57.342Z",
+	"parent": "0.3.22",
+	"notes": "25 December 2026: Fairy Queen awakens with 3 awakened Fairy Spirits (Forest Fairy, Fire Fairy, Water Fairy); before, a Rest with Arcane spirits of 6 different elements. Her card back shows the new requirement.",
+	"sha256": "9b3012e1e598a96da0e77c49182295230dd723d7428fb914e36e62946e66f618",
+	"rulesHash": "be7212e262f7f77323982ea1de5a578ff94a123e89813f1f36a6f07e0df7eb1c",
+	"art": {
+		"id": "486a0fd16f76bc5c",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
