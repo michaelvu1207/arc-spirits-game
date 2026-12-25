@@ -1,0 +1,35 @@
+{
+	"version": "0.3.20",
+	"createdAt": "2026-12-25T03:06:12.115Z",
+	"parent": "0.3.19",
+	"notes": "24 December 2026 (evening), second and third batch: Moon Traitor is Exiled Princess; Be Fallen and do no location actions; location actions wording; Dark Loom; Aurelion; the Combat tag on seven cards; Ash Paladin 3 Fire Runes. 25 card pictures.",
+	"sha256": "77c6c07640534cba75953ebc90573e2cba4d0ded5e1af0dc152d7db60dd77401",
+	"rulesHash": "db0ba6378e66bf02759caf3f67b63d37b28cc462da330fe934c16724ebc6f171",
+	"art": {
+		"id": "cf691f5fbce57c05",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
