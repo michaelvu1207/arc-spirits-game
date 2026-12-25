@@ -96,7 +96,7 @@ describe('no class gives initiative: Beast, Fighter, Monk and Paladin', () => {
 		expect(r.log).toContain('Gained +4 combat damage');
 		expect(r.log).not.toContain('initiative');
 	});
-	it('Fighter gives none; Monk still takes 2 less damage; a Paladin in combat changes nothing (its die comes at its awakening)', () => {
+	it('Fighter gives none; Monk still takes 2 less damage; a Paladin in combat changes nothing', () => {
 		expect(fire({ Beast: 4, Fighter: 5 }).initiative).toBe(0);
 		expect(fire({ 'Mountain Monk': 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 2 });
 		expect(fire({ 'Ash Paladin': 1 })).toMatchObject({ initiative: 0, dice: 1, reduction: 0, log: '' });

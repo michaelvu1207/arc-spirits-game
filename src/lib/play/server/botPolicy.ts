@@ -1466,8 +1466,8 @@ function classNeedValue(
 			// not resolve the choice card (they discard nothing), so this weight is not re-tuned.
 			return c < 1 ? 5 : 1;
 		case 'Ash Paladin':
-			// +4 combat initiative and wins initiative ties (November 2026). The weight below was tuned
-			// for the old max-barrier restore text and is not re-tuned yet.
+			// Since 24 December 2026: 2 Arcane Attack Dice at its awakening, no Initiative Die. The weight
+			// below was tuned for the old max-barrier restore text and is not re-tuned yet.
 			return needMaxBarrier ? (c < 1 ? 8 : 1) : 2;
 		case 'Ocean King':
 			return c < 1 ? 8 : 1;

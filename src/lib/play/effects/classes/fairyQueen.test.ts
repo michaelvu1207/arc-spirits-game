@@ -291,8 +291,8 @@ describe('Fairy Queen through the game', () => {
 		const { done, runesBefore } = cultivateWith([put('Fairy Queen', 1, false), put('Ash Paladin', 2, true), put('Forest Queen', 4, true), put('Dark Loom', 5, true)]);
 		const p = done.players.Red!;
 		expect(p.spirits.map((s) => s.isFaceDown)).toEqual([false, false, false, false]);
-		expect(p.extraInitiativeDice).toBe(1); // Ash Paladin: 1 Initiative Die ...
-		expect(p.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(2); // ... and 2 Arcane Attack Dice
+		expect(p.extraInitiativeDice ?? 0).toBe(0); // Ash Paladin gives no Initiative Die (since 24 December 2026)
+		expect(p.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(2); // Ash Paladin: 2 Arcane Attack Dice
 		expect(p.mats.filter((m) => m.hasRune).length).toBeGreaterThanOrEqual(runesBefore); // no rune spent
 		expect(p.queuedFreeAwakens ?? []).toEqual([]);
 		// One reward card for each of the three Arcane spirits she awakened.

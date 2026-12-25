@@ -143,10 +143,11 @@ describe('initiative: what the players read', () => {
 	});
 	it('the rules text explains the die and the chances by status', () => {
 		const brief = buildRulesBrief(frozen);
-		expect(brief).toContain('Every player has ONE initiative die with 12 sides. The only way to get more: when Ash Paladin awakens, its owner gains 1 more initiative die for the rest of the game.');
+		expect(brief).toContain('Every player has ONE initiative die with 12 sides. No effect gives a second one. At the start of every combat each player in it rolls its initiative die.');
+		expect(brief).not.toContain('Ash Paladin awakens');
 		expect(brief).toContain('Pure 8 of 12 (67 %), Tainted 6 of 12 (50 %), Corrupt 4 of 12 (33 %), Fallen 2 of 12 (17 %)');
 		expect(brief).toContain('A monster rolls its own initiative die in every fight: on 9 of its 12 sides it has 1 initiative, on the other 3 it has 0, and the same rule holds against it');
-		expect(brief).toContain('With MORE initiative than the monster (1 against its 0, or 2 or more against its 1) you attack first');
+		expect(brief).toContain('With MORE initiative than the monster (1 against its 0) you attack first');
 		expect(brief).not.toMatch(/strike first|strikes first/);
 	});
 });
@@ -303,23 +304,23 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		}
 		expect(ties).toBeGreaterThan(100);
 	});
-	it('Ash Paladin: "On this spirit\'s Awakening, gain 1 Initiative Die permanently." — the owner rolls 2 dice and each hit is 1 initiative', () => {
-		// The awakening of the Paladin itself gives the die; another spirit's awakening gives none.
+	it('Ash Paladin gives no Initiative Die (since 24 December 2026); a player who still holds a second die rolls 2 dice and each hit is 1 initiative', () => {
+		// Her awakening gives 2 Arcane Attack Dice and no die; another spirit's awakening gives nothing either.
 		const awaken = (slotIndex: number) => {
 			const p = at(0, { spirits: [spirit(1, { 'Ash Paladin': 1 }), spirit(2, { Fighter: 1 })] });
 			const log: string[] = [];
 			applyTrigger(makeState(p), 'Red', 'awakening', log, { command: { type: 'awakenSpirit', slotIndex } as never });
 			return { dice: initiativeDiceOf(p), log: log.join(' / ') };
 		};
-		expect(awaken(1).dice).toBe(2);
-		expect(awaken(1).log).toContain('Ash Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).');
+		expect(awaken(1).dice).toBe(1);
+		expect(awaken(1).log).not.toContain('Initiative Die');
 		expect(awaken(2).dice).toBe(1);
 		// In a fight no flag is set and nothing is gained again.
 		const inFight = at(0, { spirits: [spirit(1, { 'Ash Paladin': 1 })] });
 		applyTrigger(makeState(inFight), 'Red', 'inCombat', []);
 		expect(initiativeDiceOf(inFight)).toBe(1);
 
-		// Blue (Pure, 2 dice, no Paladin on the board any more: the die is the player's) against Red (Fallen, 1 die).
+		// The engine still plays a second die (a room started before the change): Blue (Pure, 2 dice) against Red (Fallen, 1 die).
 		const n = { two: 0, one: 0, zero: 0, goodFirst: 0 };
 		for (const seed of SEEDS) {
 			const { r, b, combat, log } = fight(seed, { blue: { extraInitiativeDice: 1 } });
@@ -380,7 +381,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(twoOne).toBeGreaterThan(4); // both Fallen dice hit (1/36) and the Pure one too (2/3): about 11 of 600
 	});
 	it('the cards and the rules text in the words of the sum', () => {
-		expect(classText('Ash Paladin')).toBe("When I awaken, gain 1 Initiative Die permanently and 2 Arcane Attack Dice.");
+		expect(classText('Ash Paladin')).toBe('When I awaken, gain 2 Arcane Attack Dice.');
 		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. When you defeat the opposing side, discard me.');
 		expect(classText('Elk Guardian')).toBe('In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.');
 		expect(classText('Feral Beast')).toBe('In [Combat], if you have the same initiative as the other side, deal 3 more damage and reduce incoming damage by 3.');

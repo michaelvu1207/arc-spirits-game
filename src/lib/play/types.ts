@@ -1165,6 +1165,7 @@ export interface PrivatePlayerState {
 	/** Initiative added to this player's dice in the current combat (Feral: 1); reset with the other combat flags. */
 	combatInitiativeBonus?: number;
 	/**
+	 * NOTHING GRANTS THIS SINCE 24 DECEMBER 2026 (Ash Paladin lost the die); kept for rooms in play.
 	 * Initiative dice gained for good, on top of the one every player has (Paladin: "On this
 	 * spirit's Awakening, gain 1 Initiative Die permanently."). Never reset; each die is rolled in
 	 * every combat and each one that hits is 1 initiative.

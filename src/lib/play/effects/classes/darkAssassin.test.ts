@@ -29,27 +29,29 @@ it('does not restore for a face-down class', () => {
  expect(player).toMatchObject({maxBarrier:6,barrier:4,initiative:0});
 });
 
-it('gains 1 Initiative Die for good at its own awakening, and nothing in combat', () => {
+it('gains 2 Arcane Attack Dice at its own awakening, no Initiative Die, and nothing in combat', () => {
  const player=makePlayer({maxBarrier:10,barrier:3,spirits:[spirit(1,{'Ash Paladin':1}),spirit(2,{'Fighter':1})]});
  const state=makeState(player);
  const log: string[] = [];
  applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:2} as never});
- expect(player.extraInitiativeDice ?? 0).toBe(0); // another spirit awakened
+ expect(player.attackDice).toEqual([]); // another spirit awakened
  applyTrigger(state,'Red','awakening',log,{command:{type:'awakenSpirit',slotIndex:1} as never});
- expect(player.extraInitiativeDice).toBe(1);
- expect(log[0]).toBe('Ash Paladin: gained 1 Initiative Die for the rest of the game (2 initiative dice now).');
+ // Michael, 2026-12-24: "remove the initiative dice from ash paladi".
+ expect(player.extraInitiativeDice ?? 0).toBe(0);
+ expect(log.join(' / ')).not.toContain('Initiative Die');
  // Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice".
  expect(player.attackDice.map((d)=>d.tier)).toEqual(['arcane','arcane']);
  for(let fight=0;fight<2;fight++) {
   resetCombatFlags(player);
   const fightLog: string[] = [];
   applyTrigger(state,'Red','inCombat',fightLog);
-  expect(player.extraInitiativeDice).toBe(1); // kept, and not gained again
+  expect(player.extraInitiativeDice ?? 0).toBe(0);
+  expect(player.attackDice).toHaveLength(2); // not gained again
   expect(player.initiative).toBe(0);
   expect(fightLog.some((l)=>l.includes('Ash Paladin'))).toBe(false);
  }
- // The die stays when the Paladin leaves the board.
+ // The dice stay when Ash Paladin leaves the board.
  player.spirits = player.spirits.filter((s)=>s.slotIndex!==1);
  resetCombatFlags(player);
- expect(player.extraInitiativeDice).toBe(1);
+ expect(player.attackDice.map((d)=>d.tier)).toEqual(['arcane','arcane']);
 });

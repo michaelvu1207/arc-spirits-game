@@ -63,7 +63,7 @@ function monster(damage: number, hp: number): MonsterState {
 	} as MonsterState;
 }
 
-describe('Ash Paladin — "On this spirit\'s Awakening, gain 1 Initiative Die permanently." (the tie-break is gone)', () => {
+describe('Ash Paladin — "When I awaken, gain 2 Arcane Attack Dice." (no Initiative Die, no tie-break)', () => {
 	it('gives no initiative number and no extra die in combat', () => {
 		const { player } = fire({ 'Ash Paladin': 1 }, 'inCombat');
 		expect(player.initiative).toBe(0);

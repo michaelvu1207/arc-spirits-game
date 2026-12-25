@@ -110,7 +110,7 @@ describe('Hero Ironmane (0 initiative: each hit is 2 less)', () => {
 	it('the game data and the rules text', () => {
 		const brief = buildRulesBrief(loadLocalDesignCatalog('data'));
 		expect(brief).toContain('- Hero Ironmane: (1) If you are Good, in [Combat], if you have 0 initiative, reduce incoming damage by 2.');
-		expect(brief).toContain('You roll your initiative dice (one, more with Ash Paladin awakened)');
+		expect(brief).toContain('You roll your initiative die: if it shows your status you have 1 initiative.');
 		expect(brief).not.toContain('from Hero Ironmane');
 	});
 });

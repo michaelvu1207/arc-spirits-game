@@ -386,7 +386,7 @@ export function labelFor(
 			const dest = me?.navigationDestination ?? '';
 			const atAbyss = dest === 'Arcane Abyss';
 			const note = battleActionNote(me, catalog, false, state.round, atAbyss);
-			const fight = `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster rolls its initiative die: 1 initiative on 9 of 12 sides, else 0; you roll your initiative dice: more initiative than the monster means you attack first, the same means at the same time, less means it attacks first${note ? `; ${note}` : ''})`;
+			const fight = `Fight ${card ? monsterLine(card) : `hand card ${cmd.handIndex + 1}`} (the monster rolls its initiative die: 1 initiative on 9 of 12 sides, else 0; you roll your initiative die: more initiative than the monster means you attack first, the same means at the same time, less means it attacks first${note ? `; ${note}` : ''})`;
 			// The Monster Fight trade of the Great Plains: the same fight, paid with 2 basic runes.
 			const trade = atAbyss ? null : monsterFightTradeAt(catalog.locations, dest);
 			if (!trade) return fight;
