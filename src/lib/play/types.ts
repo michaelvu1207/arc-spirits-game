@@ -1179,15 +1179,19 @@ export interface PrivatePlayerState {
 	/** Every initiative die this player rolled in the last combat, in order (the first is `initiativeRoll`). */
 	initiativeRolls?: number[];
 	/**
-	 * Sentinel: attack-die instance ids the owner chose (Sentinel decision card) to discard
-	 * before the roll of their NEXT combat. Kept until that combat spends them.
+	 * Raged Berserker until 2026-12-24 (her old ability): attack-die instance ids marked to be
+	 * discarded before the next combat roll. No longer written or used by the rules; a room started
+	 * before that day may still hold some.
 	 */
 	sentinelDiscardIds?: string[];
+	/** Raged Berserker: the owner's standing answer "do not roll my initiative dice" (deal 3 more
+	 *  damage). Set on her Awakening-Phase card; holds until answered again. */
+	berserkerNoInitiative?: boolean;
+	/** Raged Berserker: this combat's initiative dice are not rolled. Per combat. */
+	skipInitiativeRoll?: boolean;
 	/** Witch: attack dice taken from an opponent for the current PvP combat; given back when
 	 *  that combat ends. */
 	witchBorrowedDice?: { fromSeat: SeatColor; die: AttackDie }[];
-	/** Sentinel: the damage of the dice discarded before this combat's roll (`sentinelDamagePerDie` each). Per combat. */
-	discardDamageBonus?: number;
 	/** Fire Salamander: roll again each attack die that shows less than its average, once. Per combat. */
 	rerollAttackDice?: boolean;
 	/** Wanderer: the location of the previous round (set when a new round begins). */

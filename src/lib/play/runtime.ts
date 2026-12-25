@@ -11,7 +11,7 @@ import type { BagsData } from '$lib/types';
 import type { CommandResult, GameActor, GameCommand, HistorySnapshotRow, BagSpiritSummary, LobbySeatState, MonsterPoolRow, PlayCatalog, PlayCatalogDie, PlayCatalogRune, PlayCatalogSpirit, PlayCatalogMonster, PlayerProjection, PlaySpirit, PrivatePlayerState, PublicGameState, RuntimeBagEntry, RuntimeBagsState, SeatColor, SpiritSourceBag, SpectatorProjection, MonsterDeckSummary, MonsterState } from './types';
 import { SEAT_COLORS, SPIRIT_WORLD_LOCATIONS, ALL_DESTINATIONS, RUNE_CARRY_LIMIT, DEFAULT_NAVIGATION_DURATION_MS, DEADLINE_EXTENSION_MS, DEADLINE_MAX_EXTENSIONS, phaseDurationMs } from './types';
 import { createRng, hashString, nextId, nextInt, type RngState } from './rng';
-import { applySpiritWorldReward, rewardEntries, type SpiritWorldRewardId } from './spiritWorldRewards';
+import { applySpiritWorldReward, type SpiritWorldRewardId } from './spiritWorldRewards';
 import { hashGameState } from './stateHash';
 import {
 	CURSED_SPIRIT_DICE_TIER,
@@ -485,14 +485,13 @@ function startDraw(
 	const runtimeBag = runtimeBagForSource(state, sourceBag);
 	// Draw as many as the bag can offer (a near-empty bag still lets you summon
 	// fewer rather than the action silently doing nothing). Empty ⇒ no draw.
-	// Reward hexes occupy a slot in the Spirit World draw. Keep the tray size at
-	// four cards rather than silently adding a fifth card beside the normal draw.
-	const includeReward = sourceBag === SPIRIT_WORLD_BAG && !!state.bags.rewardHexes?.contents.length;
-	const spiritDrawCount = Math.min(requested - (includeReward ? 1 : 0), runtimeBag.contents.length);
-	const drawCount = spiritDrawCount + (includeReward ? 1 : 0);
+	// A summon draws spirits only (Michael, 2026-12-24: "i would remove the random
+	// runes/barriers/non-spirit stuff from spirit world summon"). Until then one of the four cards
+	// of a Spirit World Summon was a reward hex (a basic rune or "restore 2 Barrier").
+	const drawCount = Math.min(requested, runtimeBag.contents.length);
 	if (drawCount <= 0) return false;
 	const summonLimit = Math.min(baseLimit, drawCount);
-	const draws = runtimeBag.contents.splice(0, spiritDrawCount);
+	const draws = runtimeBag.contents.splice(0, drawCount);
 	player.handDraws = draws.map((entry) => ({
 		guid: entry.guid,
 		id: entry.id,
@@ -500,12 +499,6 @@ function startDraw(
 		cost: entry.cost,
 		sourceBag
 	}));
-	if (includeReward) {
-		const rewardBag = state.bags.rewardHexes!;
-		const reward = rewardBag.contents.shift()!;
-		player.handDraws.push({ guid: reward.guid, name: reward.name, rewardId: reward.rewardId, rewardLabel: reward.rewardLabel, sourceBag });
-		rewardBag.count = rewardBag.contents.length;
-	}
 	player.pendingDraw = { sourceBag, drawCount, summonLimit, summonedCount: 0, autoAwaken };
 	runtimeBag.count = runtimeBag.contents.length;
 	state.bags.history = buildHistoryBags(state.bags);
@@ -1891,7 +1884,8 @@ function reduceCommand(
 			state.monsterDecks = buildMonsterDecks(catalog, dealt);
 			const permanent = permanentMonsterOf(catalog);
 			if (permanent) state.permanentMonster = monsterCardFromCatalog(permanent, catalog);
-			state.bags.rewardHexes = { count: rewardEntries().length, contents: rewardEntries().map((entry) => ({ ...entry })) };
+			// No reward hexes since 2026-12-24: a Spirit World Summon draws spirits only.
+			state.bags.rewardHexes = { count: 0, contents: [] };
 			// Both TTS bags carry `shuffle = true`, so the opening hands, the market,
 			// and every subsequent draw are randomized — not dealt in alphabetical
 			// (catalog) order. Shuffle in place via the seeded RNG BEFORE dealing
@@ -1912,7 +1906,6 @@ function reduceCommand(
 				count: arcaneAbyssBagContents.length,
 				contents: arcaneAbyssBagContents
 			};
-			state.bags.rewardHexes = { count: rewardEntries().length, contents: shuffleBag(rewardEntries().map((entry) => ({ ...entry })), state.rng) };
 			state.bags.history = buildHistoryBags(state.bags);
 
 			// Deal each player their opening four Spirit World spirits before the

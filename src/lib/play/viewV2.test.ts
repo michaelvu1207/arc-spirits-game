@@ -604,7 +604,9 @@ describe('augment placement eligibility (§5.4, S5)', () => {
 
 // ── §5.4 decision pickerSpec ──────────────────────────────────────────────────────────
 describe('decision pickerSpec (§5.4)', () => {
-	test("Sentinel's discard decision surfaces a pickerSpec; a plain Yes/No does not", () => {
+	// Raged Berserker's old card (pick any number of dice to discard) left the game on 2026-12-24;
+	// the dice picker now serves the dice replacement card only (diceReplacement tests).
+	test('a plain Yes/No decision surfaces no pickerSpec, whatever dice the player holds', () => {
 		const state = inPhase(3, 'awakening');
 		clearWork(state, 'Red');
 		const red = state.players.Red!;
@@ -616,19 +618,12 @@ describe('decision pickerSpec (§5.4)', () => {
 			{ instanceId: 'x5', tier: 'arcane' }
 		];
 		red.pendingDecisions = [
-			{ id: 'd-sentinel', source: 'class', kind: 'sentinelDiscard', prompt: 'p', options: [{ id: 'yes', label: 'Y' }, { id: 'no', label: 'N' }] },
+			{ id: 'd-old', source: 'class', kind: 'sentinelDiscard', prompt: 'p', options: [{ id: 'yes', label: 'Y' }, { id: 'no', label: 'N' }] },
 			{ id: 'd-plain', source: 'class', kind: 'plainYesNo', prompt: 'p', options: [{ id: 'yes', label: 'Y' }] }
 		];
 		const dec = describePendingWork(state, red).find((w) => w.kind === 'decision')!;
-		expect(dec.pickerSpecs).toHaveLength(1);
-		// Any number of the held dice, at least one.
-		expect(dec.pickerSpecs![0]).toEqual({
-			decisionId: 'd-sentinel',
-			kind: 'attackDice',
-			count: 5,
-			minCount: 1,
-			eligibleInstanceIds: ['x1', 'x2', 'x3', 'x4', 'x5']
-		});
+		expect(dec.pickerSpecs ?? []).toHaveLength(0);
+		expect(decisionPickerSpec(red.pendingDecisions[0], red)).toBeNull();
 		expect(decisionPickerSpec(red.pendingDecisions[1], red)).toBeNull();
 
 		const strategist = {
@@ -736,7 +731,7 @@ describe('reducer hardening — F8 spawnHandSpirit occupied slot', () => {
 });
 
 // ── Reducer hardening: F9 (resolveDecision unknown option) + picker selection ──────────
-describe('reducer hardening — F9 resolveDecision option + Sentinel picker', () => {
+describe('reducer hardening — F9 resolveDecision option', () => {
 	function decisionState(kind: string): PublicGameState {
 		const state = startedGame();
 		state.phase = 'awakening';
@@ -754,27 +749,6 @@ describe('reducer hardening — F9 resolveDecision option + Sentinel picker', ()
 
 	test('a valid option resolves and consumes the decision', () => {
 		const next = apply(decisionState('plainYesNo'), RED, { type: 'resolveDecision', decisionId: 'd1', optionId: 'no' });
-		expect(next.players.Red!.pendingDecisions).toHaveLength(0);
-	});
-
-	function sentinelState(): PublicGameState {
-		const state = decisionState('sentinelDiscard');
-		state.players.Red!.attackDice = [
-			{ instanceId: 'a1', tier: 'basic' },
-			{ instanceId: 'a2', tier: 'exalted' }
-		];
-		return state;
-	}
-
-	test('a non-owned die in the selection is REJECTED', () => {
-		expect(
-			reject(sentinelState(), RED, { type: 'resolveDecision', decisionId: 'd1', optionId: 'yes', selectedInstanceIds: ['a1', 'nope'] }).code
-		).toBe('invalid_selection');
-	});
-
-	test('a selection of owned dice is accepted and marks those dice for the next combat', () => {
-		const next = apply(sentinelState(), RED, { type: 'resolveDecision', decisionId: 'd1', optionId: 'yes', selectedInstanceIds: ['a2'] });
-		expect(next.players.Red!.sentinelDiscardIds).toEqual(['a2']);
 		expect(next.players.Red!.pendingDecisions).toHaveLength(0);
 	});
 });

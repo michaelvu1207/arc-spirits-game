@@ -602,140 +602,6 @@ function progressFlagHandler(key: string, reason: string): AwakenHandler {
 // ── Combat / PvP event handlers ───────────────────────────────────────────────
 
 const FIRE_RUNE_ID = '480cd5f7-adea-481d-8ea9-aad776599d7b';
-const TWIN_PYRES_RUNES = 2;
-const TWIN_PYRES_DICE = 5;
-
-/** Held runes that pay a Fire Rune: Fire Runes, plus every rune with an awakened Trader. */
-function fireRuneSlots(player: PrivatePlayerState) {
-	const wild = runesAreWild(player);
-	return player.mats.filter((slot) => {
-		if (!slot?.hasRune || slot.type === 'augment') return false;
-		const id = baseRuneIdForSlot(slot);
-		return id === FIRE_RUNE_ID || (wild && id !== null);
-	});
-}
-
-/**
- * Keeper of the Twin Pyres — "Discard 2 Fire Runes, or discard 5 of any attack dice."
- * Either branch pays. A selection on the command (`discardRefs`) picks the branch: exactly 2
- * Fire-Rune slots, or exactly 5 owned attack dice. Without a selection (bots, old clients)
- * the rune branch pays first (text order), else the 5 weakest dice. When both ways are
- * possible, the awaken offer carries both (`alternatives`) and the owner picks one.
- */
-const twinPyresHandler: AwakenHandler = {
-	check(ctx) {
-		const runes = fireRuneSlots(ctx.player);
-		const dice = ctx.player.attackDice;
-		const selected = selectionFrom(ctx);
-		if (selected !== undefined && selected.length > 0) {
-			if (selected.every((ref) => ref.kind === 'rune')) {
-				const keys = new Set(selected.map((ref) => (ref as { slotIndex: number }).slotIndex));
-				const ok =
-					selected.length === TWIN_PYRES_RUNES &&
-					keys.size === TWIN_PYRES_RUNES &&
-					[...keys].every((k) => runes.some((slot) => slot.slotIndex === k));
-				return ok ? { ok: true } : { ok: false, reason: 'invalid_fire_runes' };
-			}
-			if (selected.every((ref) => ref.kind === 'attackDie')) {
-				const ids = new Set(selected.map((ref) => (ref as { instanceId: string }).instanceId));
-				const ok =
-					selected.length === TWIN_PYRES_DICE &&
-					ids.size === TWIN_PYRES_DICE &&
-					[...ids].every((id) => dice.some((die) => die.instanceId === id));
-				return ok ? { ok: true } : { ok: false, reason: 'invalid_attack_dice' };
-			}
-			return { ok: false, reason: 'invalid_selection' };
-		}
-		if (runes.length >= TWIN_PYRES_RUNES || dice.length >= TWIN_PYRES_DICE) return { ok: true };
-		return { ok: false, reason: 'need_2_fire_runes_or_5_attack_dice' };
-	},
-	pay(ctx) {
-		const { player, log } = ctx;
-		const selected = selectionFrom(ctx) ?? [];
-		const runes = fireRuneSlots(player);
-		const useDice =
-			selected.length > 0
-				? selected.every((ref) => ref.kind === 'attackDie')
-				: runes.length < TWIN_PYRES_RUNES;
-		if (!useDice) {
-			const picked =
-				selected.length > 0
-					? runes.filter((slot) => selected.some((ref) => ref.kind === 'rune' && ref.slotIndex === slot.slotIndex))
-					: // Real Fire Runes before wild Water Runes.
-						[...runes].sort((a, b) => Number(baseRuneIdForSlot(a) !== FIRE_RUNE_ID) - Number(baseRuneIdForSlot(b) !== FIRE_RUNE_ID));
-			for (const slot of picked.slice(0, TWIN_PYRES_RUNES)) {
-				slot.hasRune = false;
-				log.push(`Discarded ${slot.name ?? 'a rune'}.`);
-			}
-			return;
-		}
-		const rank = { basic: 0, enchanted: 1, exalted: 2, arcane: 3 } as const;
-		const ids =
-			selected.length > 0
-				? new Set(selected.map((ref) => (ref as { instanceId: string }).instanceId))
-				: new Set(
-						[...player.attackDice]
-							.sort((a, b) => rank[a.tier] - rank[b.tier])
-							.slice(0, TWIN_PYRES_DICE)
-							.map((die) => die.instanceId)
-					);
-		const before = player.attackDice.length;
-		player.attackDice = player.attackDice.filter((die) => !ids.has(die.instanceId));
-		log.push(`Discarded ${before - player.attackDice.length} attack dice to awaken Raged Berserker.`);
-	},
-	discardChoice(ctx) {
-		const runes = fireRuneSlots(ctx.player);
-		const dice = ctx.player.attackDice;
-		const runeWay: AwakenPaymentAlternative | null =
-			runes.length >= TWIN_PYRES_RUNES
-				? {
-						label: 'Discard 2 Fire Runes',
-						discardCount: TWIN_PYRES_RUNES,
-						options: runes.map((slot) => ({
-							ref: { kind: 'rune', slotIndex: slot.slotIndex },
-							label: slot.name ?? 'Rune',
-							runeId: slot.id
-						}))
-					}
-				: null;
-		const diceWay: AwakenPaymentAlternative | null =
-			dice.length >= TWIN_PYRES_DICE
-				? {
-						label: 'Discard 5 attack dice',
-						discardCount: TWIN_PYRES_DICE,
-						options: dice.map((die) => ({
-							ref: { kind: 'attackDie', instanceId: die.instanceId },
-							label: `${die.tier[0].toUpperCase()}${die.tier.slice(1)} Attack die`
-						}))
-					}
-				: null;
-		if (runeWay && diceWay) {
-			// Both ways are possible: the owner chooses (the picker opens on the rune way).
-			return {
-				count: runeWay.discardCount,
-				options: runeWay.options,
-				requiresSelection: true,
-				alternatives: [runeWay, diceWay]
-			};
-		}
-		if (runeWay) {
-			const identities = new Set(runes.map((slot) => baseRuneIdForSlot(slot)));
-			return {
-				count: runeWay.discardCount,
-				options: runeWay.options,
-				...(runes.length > TWIN_PYRES_RUNES && identities.size > 1 ? { requiresSelection: true as const } : {})
-			};
-		}
-		if (!diceWay) return null;
-		const requiresSelection = dice.length > TWIN_PYRES_DICE && new Set(dice.map((d) => d.tier)).size > 1;
-		return {
-			count: diceWay.discardCount,
-			options: diceWay.options,
-			...(requiresSelection ? { requiresSelection: true as const } : {})
-		};
-	}
-};
-
 /**
  * "Discard 2 Arcane Abyss Spirits" (Arcane Synthesizer, Astrobiologist). Candidates
  * are the player's OTHER Arcane Abyss spirits — cost 7–9, the abyss-bag range (see
@@ -928,8 +794,8 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.stormKing]: haveOriginOrDiscardAbyss('Water Region', 7, 3),
 	[IDS.hollowbloom]: haveOriginOrDiscardAbyss('Forest Region', 7, 3),
 
-	// ── Category 5: rune OR attack-dice discard ───────────────────────────────
-	[IDS.twinPyres]: twinPyresHandler,
+	// (Category 5, rune OR attack-dice discard, is empty: Raged Berserker awakens for 2 Fire Runes
+	// as a rune cost since 2026-12-24. Her id stays in AWAKEN_SPIRIT_IDS for old records.)
 
 	// ── Category 6: navigate-and-hold-back ────────────────────────────────────
 	[IDS.travelingTrader]: progressFlagHandler(KEYS.travelingTrader, 'water_region_without_interactions_required'),

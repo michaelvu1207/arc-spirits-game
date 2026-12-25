@@ -13,9 +13,6 @@
 import type { PendingDecision, PrivatePlayerState } from './types';
 import { DICE_REPLACEMENT_KIND, replaceableDice } from './diceReplacement';
 
-/** Sentinel's discard card (`effects/classes/firekeeper.ts`): pick any number of dice. */
-const SENTINEL_DISCARD_KIND = 'sentinelDiscard';
-
 /** A decision that requires the owner to pick some of their own instances. */
 export interface DecisionPickerSpec {
 	/** The decision this picker belongs to (so a client with several pending decisions
@@ -51,18 +48,6 @@ export function decisionPickerSpec(
 			count: Math.min(eligible.length, decision.incomingDice.count),
 			minCount: 1,
 			eligibleInstanceIds: eligible.map((die) => die.instanceId)
-		};
-	}
-	if (decision.kind === SENTINEL_DISCARD_KIND) {
-		// How many dice is the owner's choice, so the picker shows even for same-tier dice.
-		const dice = player.attackDice ?? [];
-		if (dice.length === 0) return null;
-		return {
-			decisionId: decision.id,
-			kind: 'attackDice',
-			count: dice.length,
-			minCount: 1,
-			eligibleInstanceIds: dice.map((d) => d.instanceId)
 		};
 	}
 	return null;

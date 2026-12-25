@@ -988,124 +988,6 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 		expect(handler.check(handlerCtx(visited, sp))).toEqual({ ok: false, reason: 'fallen_required' });
 	});
 
-	it('Keeper of the Twin Pyres: 2 Fire Runes OR 5 attack dice; a selection picks the branch', () => {
-		const sp = spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres');
-		const handler = AWAKEN_HANDLERS[IDS.twinPyres];
-		const fire = (i: number): MatSlotSnapshot => ({ slotIndex: i, hasRune: true, id: FIRE_RUNE, name: 'Fire Rune', type: 'rune' });
-		const fiveDice = ['basic', 'basic', 'enchanted', 'exalted', 'arcane', 'arcane'].map((tier, i) => ({
-			instanceId: `d${i}`,
-			tier: tier as 'basic'
-		}));
-		// Neither branch payable.
-		const broke = makePlayer({ spirits: [sp], mats: [fire(1)], attackDice: fiveDice.slice(0, 4) });
-		expect(handler.check(handlerCtx(broke, sp)).ok).toBe(false);
-		// Rune branch (no selection): 2 Fire Runes are spent, dice kept.
-		const runes = makePlayer({ spirits: [sp], mats: [fire(1), fire(2)], attackDice: fiveDice.slice() });
-		expect(handler.check(handlerCtx(runes, sp)).ok).toBe(true);
-		expect(handler.discardChoice?.(handlerCtx(runes, sp))?.count).toBe(2);
-		handler.pay(handlerCtx(runes, sp));
-		expect(runes.mats.every((m) => !m.hasRune)).toBe(true);
-		expect(runes.attackDice).toHaveLength(6);
-		// Dice branch chosen by selection even though runes are payable.
-		const both = makePlayer({ spirits: [sp], mats: [fire(1), fire(2)], attackDice: fiveDice.slice() });
-		const pick = ['d0', 'd1', 'd2', 'd3', 'd5'].map((instanceId) => ({ kind: 'attackDie' as const, instanceId }));
-		const cmd = { type: 'awakenSpirit', slotIndex: 1, discardRefs: pick } as unknown as GameCommand;
-		expect(handler.check(handlerCtx(both, sp, cmd)).ok).toBe(true);
-		handler.pay(handlerCtx(both, sp, cmd));
-		expect(both.attackDice.map((d) => d.instanceId)).toEqual(['d4']);
-		expect(both.mats.every((m) => m.hasRune)).toBe(true);
-		// A wrong-size selection is rejected.
-		const bad = { type: 'awakenSpirit', slotIndex: 1, discardRefs: pick.slice(0, 4) } as unknown as GameCommand;
-		expect(handler.check(handlerCtx(both, sp, bad)).ok).toBe(false);
-		// Dice branch without selection: only dice payable → the 5 weakest go.
-		const diceOnly = makePlayer({ spirits: [sp], attackDice: fiveDice.slice() });
-		expect(handler.discardChoice?.(handlerCtx(diceOnly, sp))?.count).toBe(5);
-		handler.pay(handlerCtx(diceOnly, sp));
-		expect(diceOnly.attackDice.map((d) => d.tier)).toEqual(['arcane']);
-	});
-
-	it('Keeper of the Twin Pyres: both ways payable → the offer lists both; awakenSpirit pays either', () => {
-		const text = 'Discard 2 Fire Runes, or discard 5 of any attack dice.';
-		const catalog = textCatalog(IDS.twinPyres, 'Keeper of the Twin Pyres', text);
-		const setup = () => {
-			const state = startedGame(catalog);
-			const red = state.players.Red!;
-			red.spirits = [spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres')];
-			red.mats = [rune(1, { id: FIRE_RUNE }), rune(2, { id: FIRE_RUNE })];
-			red.attackDice = ['basic', 'basic', 'enchanted', 'exalted', 'arcane', 'arcane'].map((tier, i) => ({
-				instanceId: `k${i}`,
-				tier: tier as 'basic'
-			}));
-			return { state, red };
-		};
-		// The offer carries both ways and opens the picker.
-		const { state: s0, red: r0 } = setup();
-		const offer = buildAwakenOffer(
-			buildEffectContext({ state: s0, seat: 'Red', player: r0, trigger: 'awakening', log: [], traitCount: 0, catalog }),
-			{ spirit: r0.spirits[0] }
-		)!;
-		expect(offer.requiresSelection).toBe(true);
-		expect(offer.alternatives?.map((a) => [a.label, a.discardCount])).toEqual([
-			['Discard 2 Fire Runes', 2],
-			['Discard 5 attack dice', 5]
-		]);
-		// Pay with the 2 Fire Runes.
-		const a = setup();
-		const byRunes = applyGameCommand(
-			a.state,
-			{ ...HOST, seatColor: 'Red' },
-			{ type: 'awakenSpirit', slotIndex: 1, discardRefs: [{ kind: 'rune', slotIndex: 1 }, { kind: 'rune', slotIndex: 2 }] },
-			catalog
-		);
-		if (!byRunes.ok) throw new Error(byRunes.error.message);
-		expect(byRunes.state.players.Red!.mats.filter((m) => m.hasRune)).toHaveLength(0);
-		expect(byRunes.state.players.Red!.attackDice).toHaveLength(6);
-		expect(byRunes.state.players.Red!.spirits[0].isFaceDown).toBe(false);
-		// Pay with 5 chosen attack dice (they are gone for good).
-		const b = setup();
-		const byDice = applyGameCommand(
-			b.state,
-			{ ...HOST, seatColor: 'Red' },
-			{
-				type: 'awakenSpirit',
-				slotIndex: 1,
-				discardRefs: ['k0', 'k1', 'k2', 'k3', 'k5'].map((instanceId) => ({ kind: 'attackDie' as const, instanceId }))
-			},
-			catalog
-		);
-		if (!byDice.ok) throw new Error(byDice.error.message);
-		expect(byDice.state.players.Red!.attackDice.map((d) => d.instanceId)).toEqual(['k4']);
-		expect(byDice.state.players.Red!.mats.filter((m) => m.hasRune)).toHaveLength(2);
-		expect(byDice.state.players.Red!.spirits[0].isFaceDown).toBe(false);
-		// The log has the handler's line once, not a "Discarded Discarded …" copy (play test 2,
-		// 2026-11-12): a text handler logs for itself, so the payment returns no `discarded` names
-		// for the runtime to wrap a second time. (A one-seat game advances past Awakening at once,
-		// so lastAction is gone here; check the payment and the context log directly.)
-		const c = setup();
-		const log: string[] = [];
-		const ctx = {
-			...buildEffectContext({ state: c.state, seat: 'Red', player: c.red, trigger: 'awakening', log, traitCount: 0, catalog }),
-			command: { type: 'awakenSpirit', slotIndex: 1, discardRefs: ['k0', 'k1', 'k2', 'k3', 'k5'].map((instanceId) => ({ kind: 'attackDie' as const, instanceId })) }
-		};
-		const payment = payAwakenCondition(ctx as never, { spirit: c.red.spirits[0] });
-		expect(payment).toEqual({ ok: true, discarded: [] });
-		expect(log).toEqual(['Discarded 5 attack dice to awaken Raged Berserker.']);
-	});
-
-	it('Keeper of the Twin Pyres: cannot pay (1 Fire Rune, 4 dice) → no offer and awakenSpirit fails', () => {
-		const catalog = textCatalog(IDS.twinPyres, 'Keeper of the Twin Pyres', 'Discard 2 Fire Runes, or discard 5 of any attack dice.');
-		const state = startedGame(catalog);
-		const red = state.players.Red!;
-		red.spirits = [spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres')];
-		red.mats = [rune(1, { id: FIRE_RUNE })];
-		red.attackDice = ['basic', 'basic', 'basic', 'basic'].map((tier, i) => ({ instanceId: `k${i}`, tier: tier as 'basic' }));
-		const ctx = buildEffectContext({ state, seat: 'Red', player: red, trigger: 'awakening', log: [], traitCount: 0, catalog });
-		expect(buildAwakenOffer(ctx, { spirit: red.spirits[0] })).toBeNull();
-		const res = applyGameCommand(state, { ...HOST, seatColor: 'Red' }, { type: 'awakenSpirit', slotIndex: 1 }, catalog);
-		expect(res.ok).toBe(false);
-		expect(red.spirits[0].isFaceDown).toBe(true);
-	});
-
 	it('Traveling Trader: "Navigate to the Water Region and do no location interactions."', () => {
 		const sp = spirit(1, IDS.travelingTrader, 'Traveling Trader');
 		const handler = AWAKEN_HANDLERS[IDS.travelingTrader];
@@ -1130,15 +1012,6 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 		expect(handler.check(handlerCtx(later, sp)).ok).toBe(true);
 		handler.pay(handlerCtx(later, sp));
 		expect(handler.check(handlerCtx(later, sp)).ok).toBe(false);
-	});
-
-	it('Keeper of the Twin Pyres: Water Runes do not pay as Fire Runes, with or without a Trader (its old text is gone)', () => {
-		const sp = spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres');
-		const wayfinder = { ...spirit(2, 'wf', 'Traveling Trader', false), classes: { 'Traveling Trader': 1 } };
-		const player = makePlayer({ spirits: [sp, wayfinder], mats: [rune(1, { id: WATER_RUNE }), rune(2, { id: FIRE_RUNE })] });
-		expect(AWAKEN_HANDLERS[IDS.twinPyres].check(handlerCtx(player, sp)).ok).toBe(false);
-		const without = makePlayer({ spirits: [sp], mats: [rune(1, { id: WATER_RUNE }), rune(2, { id: FIRE_RUNE })] });
-		expect(AWAKEN_HANDLERS[IDS.twinPyres].check(handlerCtx(without, sp)).ok).toBe(false);
 	});
 
 });
@@ -1548,14 +1421,11 @@ describe('manualAwaken command', () => {
 	});
 
 	it('rejects manualAwaken on a SCRIPTED text spirit (must use awakenSpirit)', () => {
-		const catalog = textCatalog(IDS.twinPyres, 'Keeper of the Twin Pyres', 'Discard 2 Fire Runes, or discard 5 of any attack dice.');
+		// A text spirit with a scripted handler (Night Witch since Raged Berserker awakens for runes).
+		const catalog = textCatalog(IDS.nightWitch, 'Night Witch', 'Be Fallen and do no location actions.');
 		const state = startedGame(catalog);
 		const red = state.players.Red!;
-		red.spirits = [spirit(1, IDS.twinPyres, 'Keeper of the Twin Pyres')];
-		red.attackDice = Array.from({ length: 5 }, (_, i) => ({
-			instanceId: `d${i}`,
-			tier: 'basic' as const
-		}));
+		red.spirits = [spirit(1, IDS.nightWitch, 'Night Witch')];
 		const res = applyGameCommand(
 			state,
 			{ ...HOST, seatColor: 'Red' },

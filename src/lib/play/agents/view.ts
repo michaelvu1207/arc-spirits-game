@@ -111,10 +111,8 @@ function ownSection(
 			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} % each${rerollNote}).`
 			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} %${rerollNote}).`
 	);
-	if ((me.sentinelDiscardIds?.length ?? 0) > 0)
-		lines.push(
-			`  Raged Berserker: ${me.sentinelDiscardIds!.length} dice marked to discard before your next combat roll.`
-		);
+	if (me.berserkerNoInitiative === true && me.spirits.some((s) => !s.isFaceDown && (s.classes?.['Raged Berserker'] ?? 0) > 0))
+		lines.push('  Raged Berserker: you chose to not roll your initiative dice in your combats (0 initiative from the dice, 3 more damage).');
 	lines.push(`  Spirits (${me.spirits.length}/${MAX_SPIRITS} slots):`);
 	for (const spirit of [...me.spirits].sort((a, b) => a.slotIndex - b.slotIndex)) {
 		const augments = (me.spiritAugmentAttachments ?? [])

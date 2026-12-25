@@ -114,46 +114,6 @@ describe('Elk Guardian — "In combat, if you have at least 1 initiative, halve 
 	});
 });
 
-describe('Raged Berserker — "Before you roll in combat, you may discard attack dice. For each dice that you discard, deal 1 more damage."', () => {
-	it('monster combat: 2 chosen dice are discarded before the roll and deal 2 more damage, once', () => {
-		const player = makePlayer({
-			spirits: [spirit(1, { 'Raged Berserker': 1 })],
-			attackDice: [
-				{ instanceId: 'a', tier: 'basic' },
-				{ instanceId: 'b', tier: 'basic' }
-			],
-			sentinelDiscardIds: ['a', 'b'],
-			monsterHand: [monster(0, 10)]
-		});
-		const state = makeState(player);
-		const result = fightMonster(state, 'Red', undefined, 0)!;
-		expect(result.playerDamage).toBe(2); // no dice left to roll: 0 + 2 × 1
-		expect(player.attackDice).toHaveLength(0);
-		expect(result.log.some((l) => l.includes('Raged Berserker: discarded 2 attack dice'))).toBe(true);
-		// The bonus is for that combat only.
-		expect(fightMonster(state, 'Red', undefined, 0)!.playerDamage).toBe(0);
-	});
-
-	it('with no chosen dice, a Sentinel adds nothing (the even-value rule is gone)', () => {
-		const player = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], monsterHand: [monster(0, 10)] });
-		expect(fightMonster(makeState(player), 'Red', undefined, 0)!.playerDamage).toBe(0);
-	});
-
-	it('PvP: the chosen dice are discarded before the locked roll and add 1 damage each', () => {
-		const { state, red } = pvp(
-			{
-				spirits: [spirit(1, { 'Raged Berserker': 1 })],
-				attackDice: [{ instanceId: 'r1', tier: 'basic' }],
-				sentinelDiscardIds: ['r1']
-			},
-			{ spirits: [] }
-		);
-		const combat = resolveEncounterCombat(state, undefined, ['Blue'], ['Red']);
-		expect(red.attackDice).toHaveLength(0);
-		expect(combat.sides.find((s) => s.seat === 'Red')!.damageDealt).toBe(1);
-	});
-});
-
 describe('Elk Guardian — "In combat, if you have at least 1 initiative, halve incoming damage (round up)."', () => {
 	it('halves a monster hit when the initiative die hits, and not when it misses', () => {
 		const seen = new Set<number>();

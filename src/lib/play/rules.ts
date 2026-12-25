@@ -34,8 +34,8 @@ export const PALADIN_AWAKEN_ARCANE_DICE = 2;
 /** Attack dice upgrades for each Cultivate at 2, 3, 4 and 5 Elementalists. */
 export const ELEMENTALIST_UPGRADES: readonly [number, number, number, number] = [1, 2, 3, 5];
 
-/** Sentinel: damage for each attack die discarded before the roll. */
-export const SENTINEL_DAMAGE_PER_DIE = 1;
+/** Raged Berserker: more damage in a combat in which its owner does not roll the initiative dice. */
+export const BERSERKER_NO_INITIATIVE_DAMAGE = 3;
 /** Aureate Mage: Arcane attack dice gained on its awakening (3 until 2026-12-03; Michael: "remove 1 dice from aureate mage"). */
 export const MAGE_AWAKEN_ARCANE_DICE = 2;
 

@@ -510,41 +510,6 @@ describe('decision points the bots skip reach the agent', () => {
 		expect(after.players.Red!.pendingDecisions.some((d) => d.kind === 'riderRest')).toBe(false);
 	});
 
-	it('the Sentinel dice picker offers each distinct dice choice', () => {
-		let state = draftPowers(newGame(2, 45));
-		// With the starting Basic die: two Basic dice in all.
-		state = apply(state, 'Red', {
-			type: 'debugGrant',
-			grant: { kind: 'attackDice', tier: 'basic', amount: 1 }
-		});
-		state = apply(state, 'Red', {
-			type: 'debugGrant',
-			grant: { kind: 'attackDice', tier: 'exalted', amount: 1 }
-		});
-		state.players.Red!.pendingDecisions.push({
-			id: 'dec-sentinel',
-			source: 'class',
-			kind: 'sentinelDiscard',
-			prompt: 'Raged Berserker: choose attack dice to discard before the roll of your next combat.',
-			options: [
-				{ id: 'yes', label: 'Discard the chosen dice before my next combat roll' },
-				{ id: 'no', label: 'Discard nothing' }
-			]
-		});
-		const picks = kinds(state, 'Red').filter((c) => c.type === 'resolveDecision');
-		// {b}, {x}, {b,b}, {b,x}, {b,b,x} and "no".
-		expect(picks).toHaveLength(6);
-		const labels = request(state, 'Red')
-			.actions.filter((a) => a.command.type === 'resolveDecision')
-			.map((a) => a.label);
-		expect(labels.some((l) => l.includes('[dice: 2 basic + 1 exalted]'))).toBe(true);
-		const chosen = picks.find(
-			(c) => c.type === 'resolveDecision' && c.selectedInstanceIds?.length === 3
-		)!;
-		const after = apply(state, 'Red', chosen);
-		expect(after.players.Red!.sentinelDiscardIds).toHaveLength(3);
-	});
-
 	it('every offered command is accepted by the reducer', () => {
 		// None of the three mats (Lumina, Fjorn, Pixia) has a rune of its own type: answer their starting
 		// "rune of your choice" cards so the summon below is Red's only open choice.

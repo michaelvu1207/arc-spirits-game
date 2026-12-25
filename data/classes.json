@@ -707,7 +707,7 @@
     "position": 34,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Can discard attack dice before the roll to deal more damage.",
+    "description": "Can skip the initiative roll in combat to deal 3 more damage.",
     "footer": "",
     "created_at": "2026-04-22T00:04:59.086439+00:00",
     "updated_at": "2026-10-16T04:45:16.580415+00:00",
@@ -720,7 +720,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Before you roll in [Combat], you may discard attack dice. For each dice that you discard, deal 1 more damage."
+            "description": "In [Combat], you may choose to not roll your initiative dice. If so, deal 3 more damage."
           }
         ]
       }

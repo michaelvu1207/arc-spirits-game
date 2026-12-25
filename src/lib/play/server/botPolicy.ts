@@ -1462,8 +1462,8 @@ function classNeedValue(
 			// kept if drawn alongside nothing better, never fished-for as a primary plan.
 			return c < 1 ? 5 : 1;
 		case 'Raged Berserker':
-			// November 2026: may discard attack dice before the roll for +2 damage each. Bots do
-			// not resolve the choice card (they discard nothing), so this weight is not re-tuned.
+			// 24 December 2026: may leave the initiative dice unrolled for 3 more damage. Bots do
+			// not answer the choice card (they roll as usual), so this weight is not re-tuned.
 			return c < 1 ? 5 : 1;
 		case 'Ash Paladin':
 			// Since 24 December 2026: 2 Arcane Attack Dice at its awakening, no Initiative Die. The weight

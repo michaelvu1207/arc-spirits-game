@@ -6,10 +6,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DICE_TIER_FACES, expectedAttack, fightMonster, resetCombatFlags, rollAttack, takeDamage, useSentinelDiscard } from './combat';
+import { DICE_TIER_FACES, expectedAttack, fightMonster, resetCombatFlags, rollAttack, takeDamage } from './combat';
 import { applyGameCommand, monsterCardFromCatalog } from './runtime';
 import { applyCultivate, applyRest, applyTrigger } from './effects/apply';
-import { SENTINEL_DISCARD_KIND, ability as sentinelAbility, decisions as sentinelDecisions } from './effects/classes/firekeeper';
 import {
 	CURSED_SPIRIT_DICE_TIER,
 	ELEMENTALIST_UPGRADES,
@@ -17,7 +16,6 @@ import {
 	MAGE_AWAKEN_ARCANE_DICE,
 	REST_BARRIER_BY_STATUS,
 	SACRIFICE_MAX,
-	SENTINEL_DAMAGE_PER_DIE,
 	DIFFICULTY_3_STATUS_REDUCTION,
 	difficulty3DamageReduction,
 	difficulty3Restore,
@@ -326,31 +324,6 @@ describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20)', (
 		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; cost: number; awaken_condition: { type: string; rune_ids?: string[] } | null }[];
 		const cheap = spirits.filter((s) => !(s.name in RUNES) && s.cost >= 7 && s.awaken_condition?.type === 'rune_cost' && (s.awaken_condition.rune_ids ?? []).length < 2);
 		expect(cheap.map((s) => s.name)).toEqual([]);
-	});
-});
-
-describe('Raged Berserker: 1 damage for each die it discards (Michael, 2026-11-22: "nerf sentinel to do 1 damage per dice instead")', () => {
-	const sentinel = () => makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
-	it('five discarded dice are 5 more damage', () => {
-		const p = sentinel(), log: string[] = [];
-		useSentinelDiscard(p, log);
-		expect(SENTINEL_DAMAGE_PER_DIE).toBe(1);
-		expect(p.discardDamageBonus).toBe(5);
-		expect(p.attackDice).toHaveLength(0);
-		expect(log[0]).toContain('discarded 5 attack dice before the roll for 5 more damage');
-	});
-	it('in a fight: Beast 3 and five discarded dice deal 8 to a monster', () => {
-		const p = makePlayer({ barrier: 20, maxBarrier: 20, spirits: [spirit(1, { 'Raged Berserker': 1, Beast: 3 })], attackDice: dice('basic', 'basic', 'basic', 'basic', 'basic'), sentinelDiscardIds: ['d0', 'd1', 'd2', 'd3', 'd4'], monsterHand: [monster(16, 5, 100) as never] });
-		expect(16 - fightMonster(makeState(p), 'Red')!.fought!.hp).toBe(8);
-	});
-	it('the class text, the decision card and its log line name the number', () => {
-		expect(classText('Raged Berserker', 1)).toBe('Before you roll in [Combat], you may discard attack dice. For each dice that you discard, deal 1 more damage.');
-		const p = makePlayer({ spirits: [spirit(1, { 'Raged Berserker': 1 })], attackDice: dice('basic', 'basic') });
-		const state = makeState(p), log: string[] = [];
-		sentinelAbility[0].run!({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never);
-		expect(p.pendingDecisions!.find((d) => d.kind === SENTINEL_DISCARD_KIND)!.prompt).toContain('Each discarded die deals 1 more damage.');
-		sentinelDecisions[SENTINEL_DISCARD_KIND]({ state, seat: 'Red', player: p, log, trigger: 'awakeningPhase' } as never, 'yes', ['d0', 'd1']);
-		expect(log.at(-1)).toContain('(+2 damage)');
 	});
 });
 

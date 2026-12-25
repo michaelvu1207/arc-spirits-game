@@ -111,10 +111,12 @@ describe('action surface regressions', () => {
 		]);
 	});
 
-	// 2026-11-13: every Spirit World Summon draws 3 spirits + 1 reward hex; the reward hex must
-	// be offered as one of the picks and be accepted by the reducer.
-	it('offers the reward hex of a Spirit World Summon, and the reducer accepts it', () => {
+	// 2026-12-24 (Michael: "i would remove the random runes/barriers/non-spirit stuff from spirit
+	// world summon"): a Spirit World Summon draws 4 spirits. From 2026-11-13 to that day one of the
+	// four was a reward hex.
+	it('a Spirit World Summon draws 4 spirits and no reward hex; every offered pick is accepted', () => {
 		let state = draftPowers(newGame(2, 5));
+		expect(state.bags.rewardHexes?.contents ?? []).toEqual([]);
 		for (const seat of state.activeSeats)
 			state = apply(state, seat, { type: 'lockNavigation', destination: 'Water Region' });
 		applyDeadlineAdvance(state, catalog);
@@ -126,17 +128,15 @@ describe('action surface regressions', () => {
 			(c) => c.type === 'resolveLocationInteraction' && c.rowIndex === row!.rowIndex
 		)!;
 		state = apply(state, 'Red', summon);
-		const reward = state.players.Red!.handDraws.find((d) => d.rewardId);
-		expect(reward).toBeTruthy();
+		const hand = state.players.Red!.handDraws;
+		expect(hand).toHaveLength(4);
+		expect(hand.every((d) => !!d.id && !d.rewardId)).toBe(true);
+		expect(state.players.Red!.pendingDraw).toMatchObject({ drawCount: 4, summonLimit: 2 });
 		const offered = expectAllOfferedApply(state, 'Red');
-		const take = offered.find((c) => c.type === 'spawnHandSpirit' && c.guid === reward!.guid);
-		expect(take).toBeTruthy();
-		expect(labelFor(take!, seatProjection(state, 'Red'), 'Red', catalog)).toMatch(
-			/^Take the reward hex: /
-		);
+		expect(offered.some((c) => c.type === 'spawnHandSpirit')).toBe(true);
 	});
 
-	it('the brief states flat spirit slots, what Cultivate does, reward hexes and Arcane sources', () => {
+	it('the brief states flat spirit slots, what Cultivate does, the summon draw and Arcane sources', () => {
 		const brief = buildRulesBrief(catalog);
 		// "Tainted 6 of 12" is the initiative die (7 of 12 for part of 2026-12-05); no slot count depends on the status.
 		expect(brief).not.toMatch(/Tainted 6(?! of 12)|slots by status/);
@@ -145,7 +145,8 @@ describe('action surface regressions', () => {
 			'1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and 4 for every corruption after your 4th: it stops growing there).'
 		);
 		expect(brief).toMatch(/it never adds spirits/);
-		expect(brief).toMatch(/3 spirits \+ 1 reward hex/);
+		expect(brief).toContain('Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. All 4 are spirits.');
+		expect(brief).not.toMatch(/reward hex/);
 		expect(brief).toMatch(/Arcane spirits come only from an Arcane Abyss Summon/);
 		// The hand-written bag fact: every Sun and Moon spirit is in the Abyss bag (cost 7-9).
 		for (const spirit of catalog.spirits) {

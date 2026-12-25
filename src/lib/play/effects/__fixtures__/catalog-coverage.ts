@@ -118,7 +118,7 @@ export const CATALOG_SPIRITS: CatalogSpiritRow[] = [
 	{ id: "d3d2decc-9cf6-4ff1-9b6e-c03cf1f82394", name: "Fire Salamander", awaken_condition: {"type": "rune_cost", "rune_ids": ["7ca279f0-1ca8-484a-a86e-0a87aaa7b312", "7ca279f0-1ca8-484a-a86e-0a87aaa7b312"]} },
 	{ id: "0f4383ca-3ad8-40ea-a74a-3408fa11719d", name: "Fox Wanderer", awaken_condition: {"type": "rune_cost", "rune_ids": ["34b2a963-f8c6-4fc0-8272-ddc50b0036a8"]} },
 	{ id: "6b1cf338-490e-46ee-ae0b-b217c3cb2d3f", name: "Jungle Girl", awaken_condition: {"type": "rune_cost", "rune_ids": ["34b2a963-f8c6-4fc0-8272-ddc50b0036a8"]} },
-	{ id: "d89f5d3a-5519-4b96-baf0-1f0a49c0ada1", name: "Keeper of the Twin Pyres", awaken_condition: {"type": "text", "text": "Discard 2 Fire Runes, or discard 5 of any attack dice."} },
+	{ id: "d89f5d3a-5519-4b96-baf0-1f0a49c0ada1", name: "Raged Berserker", awaken_condition: {"type": "rune_cost", "rune_ids": ["480cd5f7-adea-481d-8ea9-aad776599d7b", "480cd5f7-adea-481d-8ea9-aad776599d7b"]} },
 	{ id: "2f15b8f6-9ef0-4d6b-a495-a44730fcb5a2", name: "Moon Cultist", awaken_condition: {"type": "text", "text": "While Fallen, sacrifice a spirit."} },
 	// Added by hand on 2026-12-23 (a spirit new since the fixture was generated).
 	{ id: "624e294e-ec84-496c-9d9b-f9db6d0b393d", name: "Fairy Queen", awaken_condition: {"type": "text", "text": "Rest while you have Arcane spirits of 6 different elements."} },

@@ -49,7 +49,7 @@ import {
 	PRINCE_DAMAGE,
 	SACRIFICE_MAX,
 	IVERN_INITIATIVE_DAMAGE,
-	SENTINEL_DAMAGE_PER_DIE
+	BERSERKER_NO_INITIATIVE_DAMAGE
 } from './rules';
 
 /**
@@ -68,7 +68,7 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.skipTakeDamage = false;
 	player.alwaysAttackFirst = false;
 	player.combatInitiativeBonus = 0;
-	player.discardDamageBonus = 0;
+	player.skipInitiativeRoll = false;
 	player.rerollAttackDice = false;
 	player.combatValueThisFight = undefined;
 	// No class gives initiative: it is the initiative die, rolled at the start of each combat.
@@ -131,6 +131,15 @@ export function rollInitiativeDice(
 	log: string[],
 	who: string
 ): number {
+	// Raged Berserker: "you may choose to not roll your initiative dice". No die is rolled: 0
+	// initiative from the dice (initiative from another card is added by the caller).
+	if (player.skipInitiativeRoll) {
+		const name = who.replace(/ rolls?$/, '');
+		log.push(`${name} ${name === 'You' ? 'do' : 'does'} not roll the initiative dice (Raged Berserker): 0 initiative from the dice.`);
+		player.initiativeRoll = undefined;
+		player.initiativeRolls = [];
+		return 0;
+	}
 	const needs = initiativeHits(player.statusLevel ?? 0);
 	const status = STATUS_LADDER[Math.min(3, Math.max(0, player.statusLevel ?? 0))];
 	const rolls: number[] = [];
@@ -165,32 +174,6 @@ export function rollInitiativeDie(
 	who: string
 ): boolean {
 	return rollInitiativeDice(state, player, catalog, log, who) > 0;
-}
-
-/**
- * Sentinel — "Before you roll in combat, you may discard attack dice. For each dice that you
- * discard, deal 1 more damage." Discards the dice the owner chose on the Sentinel decision
- * card (still held, awakened Sentinel only) just before this combat's roll, in both the
- * monster and the PvP path. The dice are gone for good; the bonus is for this combat only.
- */
-export function useSentinelDiscard(
-	player: PrivatePlayerState,
-	log: string[],
-	seat?: SeatColor,
-	catalog?: unknown
-): void {
-	const chosen = new Set(player.sentinelDiscardIds ?? []);
-	if (chosen.size === 0) return;
-	player.sentinelDiscardIds = [];
-	if ((awakenedClassCounts(player)['Raged Berserker'] ?? 0) < 1) return;
-	const before = player.attackDice.length;
-	player.attackDice = player.attackDice.filter((die) => !chosen.has(die.instanceId));
-	const discarded = before - player.attackDice.length;
-	if (discarded === 0) return;
-	player.discardDamageBonus = discarded * SENTINEL_DAMAGE_PER_DIE;
-	log.push(
-		`${seat ? `${seat} ` : ''}Raged Berserker: discarded ${discarded} attack ${discarded === 1 ? 'die' : 'dice'} before the roll for ${player.discardDamageBonus} more damage.`
-	);
 }
 
 /**
@@ -403,9 +386,7 @@ export function rollAttack(
 	const withBonus = total + (player.combatDamageBonus ?? 0);
 	const value = withBonus * (player.combatDamageMultiplier ?? 1);
 	player.combatValueThisFight = value;
-	// Sentinel: +2 damage per attack die discarded before this roll (flat, after the
-	// multiplier, and not part of the combat value — like the earlier Sentinel bonus).
-	return value + (player.discardDamageBonus ?? 0);
+	return value;
 }
 
 /** One part of a player's average attack: a class or power and what it adds. */
@@ -491,6 +472,8 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		situational.push({ source: 'Snow Hunter', amount: HUNTER_MONSTER_DAMAGE, when: 'against a monster', short: 'vs a monster' });
 	if (has('Fire Fox'))
 		situational.push({ source: 'Fire Fox', amount: FIRETAIL_DAMAGE, when: 'with another player at your location', short: 'player at your location' });
+	if (has('Raged Berserker'))
+		situational.push({ source: 'Raged Berserker', amount: BERSERKER_NO_INITIATIVE_DAMAGE, when: 'if you do not roll your initiative dice', short: 'no initiative roll' });
 	if (has('Shadow Fighter'))
 		situational.push({ source: 'Shadow Fighter', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
 
@@ -590,7 +573,6 @@ export function resolveEncounterCombat(
 	for (const { seat } of [...evil, ...good]) recordCombatAwakenProgress(state, seat);
 
 	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
-	for (const { seat, player } of [...evil, ...good]) useSentinelDiscard(player, log, seat, catalog);
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
@@ -864,7 +846,6 @@ export function fightMonster(
 	// Fire Fox awakens by entering a combat with another player at the location (a monster fight too).
 	recordCombatAwakenProgress(state, seat);
 	beforeNavigationPowerCombat(state, seat, false);
-	useSentinelDiscard(player, log, undefined, catalog);
 	let initiative: number;
 	/** "Gain 1 initiative" from an ability: added to what the dice give (no class gives it against a monster now). */
 	const moreInitiative = player.combatInitiativeBonus ?? 0;
