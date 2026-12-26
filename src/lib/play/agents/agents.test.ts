@@ -74,10 +74,19 @@ function answerStartingRuneCards(state: PublicGameState): PublicGameState {
 }
 
 function goTo(state: PublicGameState, where: Partial<Record<SeatColor, string>>): PublicGameState {
+	const place = (seat: SeatColor) => where[seat] ?? 'Forest Region';
 	for (const seat of state.activeSeats) {
+		// Pixia has no Realm Navigator: she navigates with a player who goes where this helper wants her.
+		const card = (state.players[seat]?.pendingDecisions ?? []).find((d) => d.kind === 'pixiaNavigate');
+		if (card) {
+			const partner =
+				card.options.find((o) => place(o.id.replace('with:', '') as SeatColor) === place(seat)) ?? card.options[0];
+			state = apply(state, seat, { type: 'resolveDecision', decisionId: card.id, optionId: partner.id });
+			continue;
+		}
 		state = apply(state, seat, {
 			type: 'lockNavigation',
-			destination: (where[seat] ?? 'Forest Region') as never
+			destination: place(seat) as never
 		});
 	}
 	applyDeadlineAdvance(state, catalog);

@@ -15,12 +15,22 @@
  *  - "for illumina, if you have an even number of moon and sun spirits, gain 1 damage each."
  *  - "Taron's ability should be that If you are alone with a single Evil player, you may initiative
  *    combat on them. If you corrupt them, gain 3 points."
+ * Michael, 26 December 2026:
+ *  - "pip should have an ability where he gains 1 attack damage for every unique hero he has."
+ *  - Pixia (Figma thread): "ok lets give pixia an ability. pixia no longer has a spirit world navigator.
+ *    Instead, she chooses a player to navigate with. When she navigates with someone, she can grant
+ *    herself and her teammate 1 basic attack dice or 1 max barrier, or 1 dice upgrade in the encounter
+ *    phase." Three minutes later: "pixia only grants herself stuff actually."
  * A guardian that is not named here has no ability yet.
  */
+import { runAction } from './effects/actions';
+import type { EffectContext } from './effects/context';
+import { fairyUpgradeTargets } from './effects/classes/fairy';
+import { isHeroSpirit } from './effects/heroes';
 import { nextId } from './rng';
 import { pvpAllowedAt } from './rules';
-import { isEvilAlignment, STATUS_LADDER } from './types';
-import type { PendingDecision, PrivatePlayerState, PublicGameState, SeatColor } from './types';
+import { DICE_TIER_ORDER, isEvilAlignment, STATUS_LADDER } from './types';
+import type { NavigationDestination, PendingDecision, PrivatePlayerState, PublicGameState, SeatColor } from './types';
 
 /** Basic attack dice every player starts the game with. */
 export const STARTING_BASIC_DICE = 1;
@@ -56,6 +66,18 @@ export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'sel
 	if (!isGuardian(player, ILLUMINA)) return 0;
 	const [sun, moon] = illuminaSpirits(player);
 	return sun > 0 && sun === moon ? (sun + moon) * ILLUMINA_DAMAGE_PER_SPIRIT : 0;
+}
+
+export const PIP = 'Pip';
+/** Damage Pip deals more for each different Hero on his board. */
+export const PIP_DAMAGE_PER_HERO = 1;
+/** The different Heroes on a player's board, by name (two copies of one Hero count once). */
+export function uniqueHeroes(player: Pick<PrivatePlayerState, 'spirits'>): string[] {
+	return [...new Set((player.spirits ?? []).filter((s) => isHeroSpirit(s)).map((s) => s.name))];
+}
+/** Pip's extra damage now: 1 for every unique Hero he has (Michael, 26 December 2026); 0 for every other guardian. */
+export function pipDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
+	return isGuardian(player, PIP) ? uniqueHeroes(player).length * PIP_DAMAGE_PER_HERO : 0;
 }
 
 export const TARON = 'Taron';
@@ -96,10 +118,11 @@ export const startingBasicDice = (name: string | null | undefined): number =>
 	name === NOX ? NOX_START_BASIC_DICE : STARTING_BASIC_DICE;
 
 /** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
- *  exclipse"): they have no ability yet. Their art and data stay. */
-// Pip is back in the game without an ability (Michael, 2026-12-07: "also add in pip guardian but just give no
-// ability", "just so i ahve a baseline"): the guardian the six with abilities are measured against.
-export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set(['Pixia', 'Eclipse']);
+ *  exclipse"): they have no ability yet. Their art and data stay. Pixia has an ability since
+ *  26 December 2026 and can be chosen. */
+// Pip was back in the game without an ability from 7 December 2026 (Michael: "also add in pip guardian but just give no
+// ability", "just so i ahve a baseline"); since 26 December 2026 he has one (PIP_DAMAGE_PER_HERO).
+export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set(['Eclipse']);
 /** The guardians a player may choose, in the given order. */
 export const playableGuardians = (names: readonly string[]): string[] => names.filter((name) => !DISABLED_GUARDIANS.has(name));
 
@@ -220,10 +243,140 @@ export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): 
 		player.combatDamageBonus += light;
 		log.push(`Illumina: as many Sun as Moon spirits (${illuminaSpirits(player)[0]} each) — deal ${light} more damage.`);
 	}
+	const heroes = pipDamage(player);
+	if (heroes > 0) {
+		player.combatDamageBonus += heroes;
+		log.push(`Pip: ${uniqueHeroes(player).length} unique ${uniqueHeroes(player).length === 1 ? 'Hero' : 'Heroes'} — deal ${heroes} more damage.`);
+	}
 	const burn = isGuardian(player, EMBERS) ? (player.embersDamageThisRound ?? 0) : 0;
 	if (burn > 0) {
 		player.combatDamageBonus += burn;
 		log.push(`Embers: deal ${burn} more damage (runes discarded at the reveal).`);
+	}
+}
+
+// ── Pixia: no Realm Navigator; she navigates with a player ───────────────────
+//
+// How it is played (READINGS, shown to Michael on 26 December 2026; he corrected only who gains):
+//  - Navigation: Pixia cannot set a destination. A card lets her choose one other player, in secret, while
+//    the others set their navigators. At the reveal she goes where that player goes (also when that player
+//    changes its destination at the reveal, as Ocean King may). Out of time: a player at random.
+//  - "in the encounter phase": when the Location step of the round begins (after every attack on players of
+//    that round, the moment the Fairies give), a card: 1 Basic Attack Dice, 1 Max Barrier, 1 dice upgrade
+//    (her weakest attack die that can still go up, one step, as for the Fairies), or nothing. Only Pixia gains.
+//    The card ends unanswered at the Benefits step.
+//  - Every round; she may choose the same player again. Who fights whom does not change.
+
+export const PIXIA = 'Pixia';
+export const PIXIA_NAVIGATE_KIND = 'pixiaNavigate';
+export const PIXIA_GAIN_KIND = 'pixiaGain';
+/** Basic Attack Dice / Max Barrier of one Pixia gain. */
+export const PIXIA_BASIC_DICE = 1;
+export const PIXIA_MAX_BARRIER = 1;
+
+/** The players Pixia may navigate with: every other player in the game. */
+export function pixiaPartners(state: PublicGameState, seat: SeatColor): SeatColor[] {
+	return isGuardian(state.players[seat], PIXIA) ? state.activeSeats.filter((s) => s !== seat) : [];
+}
+/** Pixia in a game with another player: she has no navigator and may not set a destination. */
+export const navigatesWithAPlayer = (state: PublicGameState, seat: SeatColor): boolean => pixiaPartners(state, seat).length > 0;
+export const pixiaNavigateCard = (player: PrivatePlayerState | null | undefined): PendingDecision | undefined =>
+	(player?.pendingDecisions ?? []).find((d) => d.kind === PIXIA_NAVIGATE_KIND);
+const dropCards = (player: PrivatePlayerState, kind: string) => {
+	player.pendingDecisions = (player.pendingDecisions ?? []).filter((d) => d.kind !== kind);
+};
+const seatLabel = (state: PublicGameState, seat: SeatColor): string => {
+	const guardian = state.players[seat]?.selectedGuardian;
+	return guardian ? `${seat} (${guardian})` : seat;
+};
+
+/** Navigation: the card on which Pixia chooses the player she navigates with this round. */
+export function offerPixiaNavigate(state: PublicGameState, seat: SeatColor): void {
+	const player = state.players[seat];
+	if (!player) return;
+	dropCards(player, PIXIA_NAVIGATE_KIND);
+	const partners = pixiaPartners(state, seat);
+	if (partners.length === 0) return;
+	player.navigateWith = null;
+	player.pendingDecisions.push({
+		id: nextId(state.rng, 'dec'),
+		source: 'class',
+		kind: PIXIA_NAVIGATE_KIND,
+		sourceLabel: 'Guardian: Pixia',
+		prompt: 'Pixia, Navigation: you have no Realm Navigator. Choose a player to navigate with: at the reveal you go where that player goes. Your choice is secret until the reveal.',
+		options: partners.map((s) => ({ id: `with:${s}`, label: `Navigate with ${seatLabel(state, s)}` }))
+	});
+}
+
+/** Answer of the Navigation card: Pixia's choice is locked like a destination. */
+export function resolvePixiaNavigate(state: PublicGameState, seat: SeatColor, optionId: string, log: string[]): void {
+	const player = state.players[seat];
+	const target = optionId.replace(/^with:/, '') as SeatColor;
+	if (!player || !pixiaPartners(state, seat).includes(target)) return;
+	player.navigateWith = target;
+	if (state.phase === 'navigation' && !state.revealedDestinations) state.navigation[seat] = { locked: true };
+	log.push(`Pixia: you navigate with ${seatLabel(state, target)} this round.`);
+}
+
+/** The reveal: Pixia's destination is the destination of the player she chose (a player at random when she chose none). */
+export function resolvePixiaDestination(state: PublicGameState, seat: SeatColor, pick: (n: number) => number): void {
+	const player = state.players[seat];
+	const partners = pixiaPartners(state, seat);
+	if (!player || partners.length === 0) return;
+	dropCards(player, PIXIA_NAVIGATE_KIND);
+	if (!player.navigateWith || !partners.includes(player.navigateWith)) player.navigateWith = partners[pick(partners.length)];
+	const theirs = state.players[player.navigateWith]?.pendingDestination ?? null;
+	if (theirs) player.pendingDestination = theirs;
+}
+
+/** The Location step begins: Pixia may gain 1 Basic Attack Dice, 1 Max Barrier or 1 dice upgrade. */
+export function offerPixiaGain(state: PublicGameState, seat: SeatColor): void {
+	const player = state.players[seat];
+	if (!player || !isGuardian(player, PIXIA)) return;
+	dropCards(player, PIXIA_GAIN_KIND);
+	const partner = player.navigateWith;
+	if (!partner || !player.navigationDestination) return;
+	const canUpgrade = fairyUpgradeTargets(player).length > 0;
+	player.pendingDecisions.push({
+		id: nextId(state.rng, 'dec'),
+		source: 'class',
+		kind: PIXIA_GAIN_KIND,
+		sourceLabel: 'Guardian: Pixia',
+		prompt: `Pixia: you navigated with ${seatLabel(state, partner)}. You may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
+		options: [
+			{ id: 'die', label: `Gain ${PIXIA_BASIC_DICE} Basic Attack Dice` },
+			{ id: 'barrier', label: `Gain ${PIXIA_MAX_BARRIER} Max Barrier` },
+			...(canUpgrade ? [{ id: 'upgrade', label: 'Upgrade my weakest attack die by one step' }] : []),
+			{ id: 'no', label: 'No: gain nothing' }
+		],
+		expiresAt: 'benefits',
+		expiryOptionId: 'no'
+	});
+}
+
+/** Answer of Pixia's gain card. */
+export function resolvePixiaGain(ctx: EffectContext, optionId: string): void {
+	if (optionId === 'die') runAction(ctx, { kind: 'gainAttackDice', tier: 'basic', amount: PIXIA_BASIC_DICE });
+	else if (optionId === 'barrier') runAction(ctx, { kind: 'gainMaxBarrier', amount: PIXIA_MAX_BARRIER });
+	else if (optionId === 'upgrade') {
+		const [die] = fairyUpgradeTargets(ctx.player);
+		if (!die) return;
+		die.tier = DICE_TIER_ORDER[DICE_TIER_ORDER.indexOf(die.tier) + 1];
+		ctx.log.push(`Pixia: upgraded 1 attack die to ${die.tier}.`);
+	}
+}
+
+/** A player changed its destination after the reveal (Ocean King): a Pixia who navigates with it goes along. */
+export function pixiaFollows(state: PublicGameState, moved: SeatColor, log: string[]): void {
+	const dest = state.players[moved]?.navigationDestination;
+	if (!dest) return;
+	for (const seat of state.activeSeats) {
+		const player = state.players[seat];
+		if (seat === moved || !player || !isGuardian(player, PIXIA) || player.navigateWith !== moved) continue;
+		if (player.navigationDestination === dest) continue;
+		player.navigationDestination = dest;
+		player.pendingDestination = dest as NavigationDestination;
+		log.push(`Pixia (${seat}) navigates with ${moved} and goes along.`);
 	}
 }
 
@@ -334,6 +487,8 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
 	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
+	[PIP]: `Deal ${PIP_DAMAGE_PER_HERO} more damage for every unique Hero you have.`,
+	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */

@@ -1,6 +1,7 @@
 import { LOCATIONS, LOCATION_LABEL, locationLabel } from '../../locations';
 import { RETIRED_DESTINATIONS, type NavigationDestination, type SeatColor } from '../../types';
 import { runAction } from '../actions';
+import { pixiaFollows } from '../../guardians';
 import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
 import { syncJungleGirl } from './wildling';
@@ -62,6 +63,7 @@ export const decisions: ClassDecisions = {
 		if (ctx.player.navigationDestination === dest) return;
 		ctx.player.navigationDestination = dest;
 		ctx.player.pendingDestination = dest;
+		pixiaFollows(ctx.state, ctx.seat, ctx.log);
 		rebuildOccupancy(ctx);
 		ctx.log.push(`Ocean King: changed destination to ${locationLabel(dest)}.`);
 		syncJungleGirl(ctx.player, ctx.log);

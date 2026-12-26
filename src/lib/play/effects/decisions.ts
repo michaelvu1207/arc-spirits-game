@@ -11,7 +11,7 @@
 import type { EffectContext } from './context';
 import { CLASS_DECISIONS } from './abilities';
 import { decisions as RUNE_CHOICE_DECISIONS } from './runeChoice';
-import { EMBERS_KIND, PETRA_KIND, resolveEmbersBurn, resolvePetraTake } from '../guardians';
+import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, resolveEmbersBurn, resolvePetraTake, resolvePixiaGain, resolvePixiaNavigate } from '../guardians';
 
 export const DECISION_RESOLVERS: Record<
 	string,
@@ -23,5 +23,8 @@ export const DECISION_RESOLVERS: Record<
 	// Embers (guardian): runes discarded at the reveal for more damage this round.
 	[EMBERS_KIND]: (ctx, optionId) => resolveEmbersBurn(ctx.player, optionId, ctx.log),
 	// Petra (guardian): take a Spirit Augment off a spirit into the reserve.
-	[PETRA_KIND]: (ctx, optionId) => resolvePetraTake(ctx.state, ctx.seat, optionId, ctx.log)
+	[PETRA_KIND]: (ctx, optionId) => resolvePetraTake(ctx.state, ctx.seat, optionId, ctx.log),
+	// Pixia (guardian): the player she navigates with; her gain when the Location step begins.
+	[PIXIA_NAVIGATE_KIND]: (ctx, optionId) => resolvePixiaNavigate(ctx.state, ctx.seat, optionId, ctx.log),
+	[PIXIA_GAIN_KIND]: (ctx, optionId) => resolvePixiaGain(ctx, optionId)
 };

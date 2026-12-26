@@ -37,7 +37,7 @@ import { buildEffectContext } from './effects/context';
 import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effects/awaken';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, PETRA } from './guardians';
+import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, offerPixiaGain, offerPixiaNavigate, PETRA, resolvePixiaDestination } from './guardians';
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
@@ -161,6 +161,7 @@ function beginNavigation(state: PublicGameState): void {
 			player.embersDamageThisRound = 0;
 			lapseEmbersCard(player);
 			player.pendingDestination = null;
+			player.navigateWith = null;
 			player.pendingNavigationPower = null;
 			player.navigationPower = null;
 			player.navigationPowerUsed = false;
@@ -203,6 +204,8 @@ function beginNavigation(state: PublicGameState): void {
 				.map((r, i) => ({ ...r, slotIndex: i + 1 }));
 		}
 	}
+	// Pixia (guardian) has no Realm Navigator: a card to choose the player she navigates with.
+	for (const seat of state.activeSeats) offerPixiaNavigate(state, seat);
 }
 
 /** Called once when the game starts (lobby → active). */
@@ -220,6 +223,8 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 	const allLocked = state.activeSeats.every((seat) => state.navigation[seat]?.locked === true);
 	if (!allLocked) return;
 
+	// Pixia (guardian) goes where the player she chose goes.
+	for (const seat of state.activeSeats) resolvePixiaDestination(state, seat, (n) => nextInt(state.rng, n));
 	state.revealedDestinations = true;
 	state.navigationDeadline = null; // countdown no longer applies once revealed
 	state.navigationFullDeadline = null;
@@ -328,6 +333,11 @@ export function enterLocation(state: PublicGameState, catalog?: PlayCatalog): vo
 	}
 	// Petra (guardian): may take Spirit Augments off her spirits into her reserve.
 	for (const seat of state.activeSeats) offerPetraTake(state, seat);
+	// Pixia (guardian): may gain 1 Basic Attack Dice, 1 Max Barrier or 1 dice upgrade.
+	for (const seat of state.activeSeats) {
+		offerPixiaGain(state, seat);
+		if (state.players[seat]) refreshDiceReplacements(state.players[seat]!);
+	}
 }
 
 /**
@@ -771,7 +781,8 @@ export function forceAdvancePhase(state: PublicGameState, catalog?: PlayCatalog)
 	}
 	switch (state.phase) {
 		case 'navigation': {
-			// Anyone who ran out the clock without choosing gets a random destination.
+			// Anyone who ran out the clock without choosing gets a random destination
+			// (a Pixia without a choice gets a player at random, at the reveal).
 			for (const seat of state.activeSeats) {
 				const player = state.players[seat];
 				if (player && !player.pendingDestination) {

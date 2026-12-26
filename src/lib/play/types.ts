@@ -1112,6 +1112,8 @@ export interface PrivatePlayerState {
 	// ── Rules-engine fields (2D play mode) ──────────────────────────────────
 	/** Secret navigation choice; hidden from other viewers until all seats lock. */
 	pendingDestination: NavigationDestination | null;
+	/** Pixia (guardian): the player she navigates with this round; secret until the reveal. */
+	navigateWith?: SeatColor | null;
 	/** Consumable Navigation Power committed with the pending destination. */
 	pendingNavigationPower?: NavigationPowerId | null;
 	/** Consumable Navigation Power committed for the revealed round. */

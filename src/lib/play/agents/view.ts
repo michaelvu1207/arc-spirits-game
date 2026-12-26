@@ -213,10 +213,12 @@ function ownSection(
 		);
 	const destination =
 		view.phase === 'navigation' && !view.revealedDestinations
-			? me.pendingDestination
-				? `you locked ${locationLabel(me.pendingDestination)} (secret until the reveal)`
-				: 'not chosen yet'
-			: locationLabel(me.navigationDestination ?? 'none');
+			? me.navigateWith
+				? `you navigate with ${me.navigateWith} and go where that player goes (secret until the reveal)`
+				: me.pendingDestination
+					? `you locked ${locationLabel(me.pendingDestination)} (secret until the reveal)`
+					: 'not chosen yet'
+			: `${locationLabel(me.navigationDestination ?? 'none')}${me.navigateWith ? ` (you navigated with ${me.navigateWith})` : ''}`;
 	lines.push(
 		`  Destination this round: ${destination}; previous: ${locationLabel(me.previousDestination ?? 'none')}`
 	);

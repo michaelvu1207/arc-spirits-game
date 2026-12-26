@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { BASE_RUNES } from './baseRunes';
 import { gainBaseRune } from './effects/runeChoice';
-import { EMBERS_KIND, PETRA_KIND, embersCard, offerPetraTake } from './guardians';
+import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, offerPetraTake, playableGuardians } from './guardians';
+import { pickGuardians } from './agents/setup';
+import { pixiaBotCommand } from './server/botPolicy';
 import { attackAverage } from './combat';
 import { applyGameCommand, createLobbyState } from './runtime';
 import { computeEncounter } from './viewV2';
@@ -16,7 +18,7 @@ const G3: GameActor = { memberId: 'm-g3', displayName: 'G3', role: 'player', sea
 const RED: GameActor = { ...HOST, seatColor: 'Red' };
 const BLUE: GameActor = { ...G2, seatColor: 'Blue' };
 const ORANGE: GameActor = { ...G3, seatColor: 'Orange' };
-const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina'];
+const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia'];
 
 const CATALOG: PlayCatalog = {
 	guardians: NAMES.map((name, i) => ({ id: `g-${i}`, name, originId: null })),
@@ -283,6 +285,149 @@ describe('Illumina', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun')])).toBe(0);
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon'), spirit(2, 'Moon')])).toBe(0);
 		expect(damageWith([spirit(0, 'Fire')])).toBe(0);
+	});
+});
+
+describe('Pip', () => {
+	// Michael, 26 December 2026: "pip should have an ability where he gains 1 attack damage for every unique hero he has."
+	const hero = (i: number, name: string) =>
+		({ id: `h-${i}`, name, cost: 1, slotIndex: i + 1, classes: { [name]: 1 }, origins: {}, isFaceDown: false });
+	const other = (i: number) =>
+		({ id: `o-${i}`, name: `Spirit ${i}`, cost: 2, slotIndex: i + 1, classes: {}, origins: { Fire: 1 }, isFaceDown: false });
+	const damageWith = (guardian: string, spirits: unknown[]) => {
+		const state = reveal(started(guardian, 'Taron', 'Myrtle'), (s) => {
+			const red = s.players.Red!;
+			red.statusLevel = 3;
+			red.attackDice = [];
+			red.spirits = spirits as never;
+			for (const seat of ['Blue', 'Orange'] as const) {
+				s.players[seat]!.maxBarrier = 10;
+				s.players[seat]!.barrier = 10;
+				s.players[seat]!.attackDice = [];
+			}
+		});
+		return apply(state, RED, { type: 'initiatePvp' }).combats.at(-1)!.sides.find((x) => x.seat === 'Red')!.damageDealt;
+	};
+	test('1 more damage for every unique Hero', () => {
+		expect(damageWith('Pip', [hero(0, 'Hero Mintyheart')])).toBe(1);
+		expect(damageWith('Pip', [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain'), hero(2, 'Hero Nyra'), other(3)])).toBe(3);
+	});
+	test('two copies of the same Hero count once', () => {
+		expect(damageWith('Pip', [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Mintyheart'), hero(2, 'Hero Captain')])).toBe(2);
+	});
+	test('no Hero: nothing; another guardian with Heroes: nothing', () => {
+		expect(damageWith('Pip', [other(0), other(1)])).toBe(0);
+		expect(damageWith('Illumina', [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain')])).toBe(0);
+	});
+	test('the average attack shown to the player includes it', () => {
+		const state = started('Pip', 'Taron', 'Myrtle');
+		const red = state.players.Red!;
+		red.spirits = [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain')] as never;
+		expect(attackAverage(red).parts).toContainEqual({ source: 'Pip', amount: 2 });
+	});
+});
+
+describe('Pixia', () => {
+	// Michael, 26 December 2026 (Figma thread): "pixia no longer has a spirit world navigator. Instead, she chooses a
+	// player to navigate with. When she navigates with someone, she can grant herself and her teammate 1 basic attack
+	// dice or 1 max barrier, or 1 dice upgrade in the encounter phase."; then "pixia only grants herself stuff actually."
+	const card = (state: PublicGameState, kind: string, seat: 'Red' | 'Blue' | 'Orange' = 'Red') =>
+		state.players[seat]!.pendingDecisions.find((d) => d.kind === kind);
+	const pick = (state: PublicGameState, kind: string, optionId: string) =>
+		apply(state, RED, { type: 'resolveDecision', decisionId: card(state, kind)!.id, optionId });
+	/** Red is Pixia. Blue goes to the Water Region, Orange to the Fire Region; then the reveal. */
+	const revealed = (withSeat: 'Blue' | 'Orange' | null) => {
+		let state = started('Pixia', 'Taron', 'Myrtle');
+		if (withSeat) state = pick(state, PIXIA_NAVIGATE_KIND, `with:${withSeat}`);
+		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Water Region' as never });
+		state = apply(state, ORANGE, { type: 'lockNavigation', destination: 'Fire Region' as never });
+		return apply(state, RED, { type: 'forceAdvancePhase' });
+	};
+	test('she can be chosen and has her mat text', () => {
+		expect(playableGuardians(NAMES)).toContain('Pixia');
+		expect(guardianAbilityText('Pixia')).toBe(
+			'Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain 1 Basic Attack Dice, 1 Max Barrier or 1 dice upgrade.'
+		);
+	});
+	test('Navigation: a card with every other player; she cannot set a destination', () => {
+		const state = started('Pixia', 'Taron', 'Myrtle');
+		expect(card(state, PIXIA_NAVIGATE_KIND)!.options.map((o) => o.id)).toEqual(['with:Blue', 'with:Orange']);
+		expect(card(state, PIXIA_NAVIGATE_KIND, 'Blue')).toBeUndefined();
+		const refused = applyGameCommand(state, RED, { type: 'lockNavigation', destination: 'Fire Region' as never }, CATALOG);
+		expect(refused.ok).toBe(false);
+		if (!refused.ok) expect(refused.error.code).toBe('no_navigator');
+	});
+	test('her choice locks her; she goes where that player goes', () => {
+		const chosen = pick(started('Pixia', 'Taron', 'Myrtle'), PIXIA_NAVIGATE_KIND, 'with:Blue');
+		expect(chosen.navigation.Red).toEqual({ locked: true });
+		expect(chosen.players.Red!.navigateWith).toBe('Blue');
+		expect(card(chosen, PIXIA_NAVIGATE_KIND)).toBeUndefined();
+		const state = revealed('Blue');
+		expect(state.players.Red!.navigationDestination).toBe('Water Region');
+		expect(state.locationOccupancy['Water Region']).toEqual(expect.arrayContaining(['Red', 'Blue']));
+		expect(revealed('Orange').players.Red!.navigationDestination).toBe('Fire Region');
+	});
+	test('taking the choice back brings the card again', () => {
+		let state = pick(started('Pixia', 'Taron', 'Myrtle'), PIXIA_NAVIGATE_KIND, 'with:Blue');
+		state = apply(state, RED, { type: 'unlockNavigation' });
+		expect(state.players.Red!.navigateWith ?? null).toBeNull();
+		expect(state.navigation.Red).toEqual({ locked: false });
+		expect(card(state, PIXIA_NAVIGATE_KIND)).toBeDefined();
+	});
+	test('out of time: a player at random, and she goes where that player goes', () => {
+		const state = revealed(null);
+		const partner = state.players.Red!.navigateWith!;
+		expect(['Blue', 'Orange']).toContain(partner);
+		expect(state.players.Red!.navigationDestination).toBe(state.players[partner]!.navigationDestination);
+		expect(card(state, PIXIA_NAVIGATE_KIND)).toBeUndefined();
+	});
+	test('when the Location step begins she may gain 1 Basic Attack Dice, 1 Max Barrier or 1 dice upgrade; only she gains', () => {
+		const state = revealed('Blue');
+		expect(state.phase).toBe('location');
+		expect(card(state, PIXIA_GAIN_KIND)!.options.map((o) => o.id)).toEqual(['die', 'barrier', 'upgrade', 'no']);
+		expect(card(state, PIXIA_GAIN_KIND, 'Blue')).toBeUndefined();
+		const blue = JSON.stringify([state.players.Blue!.attackDice, state.players.Blue!.maxBarrier]);
+		const die = pick(state, PIXIA_GAIN_KIND, 'die');
+		expect(die.players.Red!.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
+		const barrier = pick(state, PIXIA_GAIN_KIND, 'barrier');
+		expect([barrier.players.Red!.barrier, barrier.players.Red!.maxBarrier]).toEqual([5, 5]);
+		const upgrade = pick(state, PIXIA_GAIN_KIND, 'upgrade');
+		expect(upgrade.players.Red!.attackDice.map((d) => d.tier)).toEqual(['enchanted']);
+		const no = pick(state, PIXIA_GAIN_KIND, 'no');
+		expect(no.players.Red!.attackDice.map((d) => d.tier)).toEqual(['basic']);
+		for (const after of [die, barrier, upgrade, no]) {
+			expect(JSON.stringify([after.players.Blue!.attackDice, after.players.Blue!.maxBarrier])).toBe(blue);
+			expect(card(after, PIXIA_GAIN_KIND)).toBeUndefined();
+		}
+	});
+	test('the card comes every round', () => {
+		let state = pick(revealed('Blue'), PIXIA_GAIN_KIND, 'die');
+		for (let i = 0; i < 12 && !(state.phase === 'navigation' && state.round === 2); i += 1)
+			state = apply(state, RED, { type: 'forceAdvancePhase' });
+		expect(state.round).toBe(2);
+		expect(state.players.Red!.navigateWith ?? null).toBeNull();
+		expect(card(state, PIXIA_NAVIGATE_KIND)).toBeDefined();
+	});
+	test('a scripted Pixia navigates with the player who has the most VP and takes the die', () => {
+		const state = started('Pixia', 'Taron', 'Myrtle');
+		state.players.Orange!.victoryPoints = 5;
+		expect(pixiaBotCommand(state, 'Red')).toMatchObject({ type: 'resolveDecision', optionId: 'with:Orange' });
+		expect(pixiaBotCommand(state, 'Blue')).toBeNull();
+		expect(pixiaBotCommand(revealed('Blue'), 'Red')).toMatchObject({ type: 'resolveDecision', optionId: 'die' });
+	});
+	test('tests only: ARC_TEST_INCLUDE_GUARDIANS puts guardians in every game', () => {
+		const before = Array.from({ length: 20 }, (_, seed) => pickGuardians(CATALOG, seed, 4));
+		process.env.ARC_TEST_INCLUDE_GUARDIANS = 'Pip, Pixia';
+		try {
+			for (let seed = 0; seed < 20; seed += 1) {
+				const dealt = pickGuardians(CATALOG, seed, 4);
+				expect(new Set(dealt).size).toBe(4);
+				expect(dealt).toEqual(expect.arrayContaining(['Pip', 'Pixia']));
+			}
+		} finally {
+			delete process.env.ARC_TEST_INCLUDE_GUARDIANS;
+		}
+		expect(Array.from({ length: 20 }, (_, seed) => pickGuardians(CATALOG, seed, 4))).toEqual(before);
 	});
 });
 

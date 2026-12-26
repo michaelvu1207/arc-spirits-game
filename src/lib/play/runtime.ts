@@ -36,7 +36,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
@@ -2626,6 +2626,9 @@ function reduceCommand(
 			}
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can choose a destination.');
+			if (navigatesWithAPlayer(state, active.seatColor)) {
+				return failure('no_navigator', 'Pixia has no Realm Navigator: choose a player to navigate with.');
+			}
 			if (!(ALL_DESTINATIONS as readonly string[]).includes(command.destination)) {
 				return failure('destination_invalid', `${command.destination} is not a valid destination.`);
 			}
@@ -2658,6 +2661,8 @@ function reduceCommand(
 			active.player.pendingDestination = null;
 			active.player.pendingNavigationPower = null;
 			state.navigation[active.seatColor] = { locked: false };
+			// Pixia takes her choice of a player back: the card comes again.
+			offerPixiaNavigate(state, active.seatColor);
 			return success(state);
 		}
 
@@ -4022,6 +4027,8 @@ export function buildSessionProjection(
 			pendingCorruptionDiscard: isOwner ? (player.pendingCorruptionDiscard ?? null) : null,
 			// A player's secret destination + personal prompts are theirs alone.
 			pendingDestination: isOwner ? player.pendingDestination : null,
+			// Pixia's choice of a player is secret until the reveal, like a destination.
+			navigateWith: isOwner || state.revealedDestinations ? (player.navigateWith ?? null) : null,
 			pendingNavigationPower: isOwner ? player.pendingNavigationPower : null,
 			powerInventory: isOwner ? player.powerInventory : [],
 			pendingPowerDrafts: isOwner ? player.pendingPowerDrafts : [],

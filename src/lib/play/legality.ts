@@ -26,7 +26,7 @@
  * pure guards and otherwise DEFER (`undefined`).
  */
 
-import { taronDuelTarget, petraRearranging } from './guardians';
+import { taronDuelTarget, petraRearranging, navigatesWithAPlayer } from './guardians';
 import { ALL_DESTINATIONS, isEncounterAttacker, isEvilAlignment, RUNE_CARRY_LIMIT } from './types';
 import type {
 	GameActor,
@@ -144,6 +144,8 @@ export function canApply(
 			if (!p) return false;
 			if (command.navigationPowerId && !p.powerInventory?.includes(command.navigationPowerId))
 				return false;
+			// Pixia has no Realm Navigator: she chooses a player on her card instead.
+			if (actor.seatColor && navigatesWithAPlayer(state, actor.seatColor)) return false;
 			return ALL_DESTINATIONS.includes(command.destination as (typeof ALL_DESTINATIONS)[number]);
 		}
 		case 'unlockNavigation': {

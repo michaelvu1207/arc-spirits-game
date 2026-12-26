@@ -39,6 +39,7 @@ import {
 	nextMonsterCardCommand
 } from '../bots/monsterCardAutopilot';
 import { applyTrigger, awakenedClassCounts } from '../effects/apply';
+import { PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND } from '../guardians';
 import { ORIGIN_REWARDS } from '../effects/originRewards';
 import {
 	ALL_DESTINATIONS,
@@ -211,10 +212,25 @@ export function preferredDiceReplacement(
 	return { type: 'resolveDecision', decisionId: decision.id, optionId: 'keep' };
 }
 
+/** A scripted Pixia: navigate with the player who has the most VP; take the Basic die (Max Barrier at 10 dice). */
+export function pixiaBotCommand(state: PublicGameState, seat: SeatColor): Extract<GameCommand, { type: 'resolveDecision' }> | null {
+	const player = state.players[seat];
+	const nav = (player?.pendingDecisions ?? []).find((d) => d.kind === PIXIA_NAVIGATE_KIND);
+	if (nav && state.phase === 'navigation' && !state.revealedDestinations) {
+		const vp = (id: string) => state.players[id.replace(/^with:/, '') as SeatColor]?.victoryPoints ?? 0;
+		const best = [...nav.options].sort((a, b) => vp(b.id) - vp(a.id))[0];
+		if (best) return { type: 'resolveDecision', decisionId: nav.id, optionId: best.id };
+	}
+	const gain = (player?.pendingDecisions ?? []).find((d) => d.kind === PIXIA_GAIN_KIND);
+	if (gain && player)
+		return { type: 'resolveDecision', decisionId: gain.id, optionId: player.attackDice.length >= MAX_ATTACK_DICE ? 'barrier' : 'die' };
+	return null;
+}
+
 /** Resolve just the first blocking prompt. Later offers must use the resulting dice pool. */
 function pendingBotCommand(state: PublicGameState, seat: SeatColor): GameCommand | null {
 	const player = state.players[seat];
-	return (player && preferredDiceReplacement(player)) ?? getPowerAutoCommand(state, seat);
+	return (player && preferredDiceReplacement(player)) ?? pixiaBotCommand(state, seat) ?? getPowerAutoCommand(state, seat);
 }
 
 /** Whether this Evil seat may launch a group attack on the Good players it shares a location with. */

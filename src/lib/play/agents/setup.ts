@@ -33,8 +33,22 @@ export function pickGuardians(catalog: PlayCatalog, seed: number, count: number)
 	const pool = playableGuardians(catalog.guardians.map((g) => g.name));
 	if (pool.length < count) throw new Error(`catalog has only ${pool.length} guardians`);
 	const rng = createRng((seed ^ 0x5eed) >>> 0);
+	// Tests only: ARC_TEST_INCLUDE_GUARDIANS=<name>,<name> puts these guardians in every game, on seats drawn
+	// with the seed; the other seats are dealt from the rest (Michael, 2026-12-26: "add more games around pip
+	// and pixia"). Not a rule of the game.
+	const env = typeof process !== 'undefined' ? process.env?.ARC_TEST_INCLUDE_GUARDIANS : undefined;
+	const must = (env ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+	if (must.length > count || must.some((name) => !pool.includes(name)))
+		throw new Error(`ARC_TEST_INCLUDE_GUARDIANS: ${must.join(', ')} are not ${count} or fewer playable guardians of the catalog`);
 	const out: string[] = [];
-	for (let i = 0; i < count; i++) out.push(pool.splice(nextInt(rng, pool.length), 1)[0]);
+	if (must.length === 0) {
+		for (let i = 0; i < count; i++) out.push(pool.splice(nextInt(rng, pool.length), 1)[0]);
+		return out;
+	}
+	const rest = pool.filter((name) => !must.includes(name));
+	const dealt = [...must];
+	while (dealt.length < count) dealt.push(rest.splice(nextInt(rng, rest.length), 1)[0]);
+	while (dealt.length > 0) out.push(dealt.splice(nextInt(rng, dealt.length), 1)[0]);
 	return out;
 }
 
