@@ -18,7 +18,8 @@ export const GUARDIAN_IDENTITY: Record<string, { title: string; color: string }>
 	Nox: { title: 'Guardian of the Moon', color: '#8b7cf6' },
 	Eclipse: { title: 'Guardian of the Eclipse', color: '#d9c7a0' },
 	Pip: { title: 'Guardian of the Heroes', color: '#c98a4b' },
-	Pixia: { title: 'Guardian of the Twilight Fairies', color: '#ec8fc7' }
+	// Michael, 26 December 2026: "Pixia should be called the Wandering Fairy of the World."
+	Pixia: { title: 'Wandering Fairy of the World', color: '#ec8fc7' }
 };
 
 /** The rune a guardian starts with: the rune of its type, or null for a rune of the player's choice. */
