@@ -77,31 +77,22 @@ export function eclipseDamage(player: Pick<PrivatePlayerState, 'spirits' | 'sele
 }
 
 export const ILLUMINA = 'Illumina';
-/**
- * Illumina's second variation, for the comparison Michael asked for on 26 December 2026. It is a guardian of its
- * own name so that both variations can be played by the test harness; it is in no released catalog, so nobody can
- * choose it in the web game. When Michael picks one variation, the other goes.
- */
-export const ILLUMINA_B = 'Illumina B';
 /** Sun Runes Illumina gains at one Cultivate (never doubled: "not affected by mystic 3"). */
 export const ILLUMINA_SUN_RUNES = 1;
-/** Variation B: the spirits of one element a Cultivate needs for the Sun Rune. */
-export const ILLUMINA_B_SPIRITS = 4;
+/** The spirits of one element a Cultivate needs for Illumina's Sun Rune. */
+export const ILLUMINA_SPIRITS = 5;
 /**
- * Illumina at a Cultivate. `gained` = the runes the Cultivate itself gave (its element rewards and the class
- * effects of the Cultivate); `most` = her largest number of spirits of one element.
- *  - Illumina (variation A): "when you cultivate and gain at least 1 rune, gain 1 sun rune (not affected by mystic 3)".
- *  - Illumina B: "if you cultivate with at least 4 spirits of the same origin, you can get 1 additional sun rune".
- * READINGS (mine): at most 1 Sun Rune a Cultivate in both; B's Sun Rune is not doubled either; B's rune is taken
- * without a card; A counts the runes that arrive during the Cultivate (a rune chosen later on a card does not count).
+ * Illumina at a Cultivate: 1 Sun Rune when she has at least 5 spirits of one element. `most` = her largest
+ * number of spirits of one element (the four regions, Sun, Moon; awake or face-down).
+ * History, all 26 December 2026: first "when you cultivate and gain at least 1 rune, gain 1 sun rune (not affected
+ * by mystic 3)" (variation A), beside "if you cultivate with at least 4 spirits of the same origin, you can get 1
+ * additional sun rune" (variation B, played as the test-only guardian "Illumina B"). Tests 94 and 95: A won 8 of
+ * 16, B 7 of 16. Michael then: "yeah try 5 spirits for the rune now."
+ * READINGS (mine): at most 1 Sun Rune a Cultivate; never doubled; taken without a card.
  */
-export function illuminaSunRunes(player: Pick<PrivatePlayerState, 'selectedGuardian'>, gained: number, most: number): number {
-	if (isGuardian(player, ILLUMINA)) return gained >= 1 ? ILLUMINA_SUN_RUNES : 0;
-	if (isGuardian(player, ILLUMINA_B)) return most >= ILLUMINA_B_SPIRITS ? ILLUMINA_SUN_RUNES : 0;
-	return 0;
+export function illuminaSunRunes(player: Pick<PrivatePlayerState, 'selectedGuardian'>, most: number): number {
+	return isGuardian(player, ILLUMINA) && most >= ILLUMINA_SPIRITS ? ILLUMINA_SUN_RUNES : 0;
 }
-/** The runes a player holds now (no class runes, no augments): counted before and after a Cultivate. */
-export const heldRuneCount = (player: PrivatePlayerState): number => heldRunes(player).length;
 
 export const PIP = 'Pip';
 /** Damage Pip deals more for each different Hero on his board. */
@@ -539,8 +530,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
-	[ILLUMINA]: `When you Cultivate and gain at least 1 rune, gain ${ILLUMINA_SUN_RUNES} Sun Rune. Mystic (3) does not double it.`,
-	[ILLUMINA_B]: `When you Cultivate with at least ${ILLUMINA_B_SPIRITS} spirits of the same element, gain ${ILLUMINA_SUN_RUNES} Sun Rune. Mystic (3) does not double it.`,
+	[ILLUMINA]: `When you Cultivate with at least ${ILLUMINA_SPIRITS} spirits of the same element, gain ${ILLUMINA_SUN_RUNES} Sun Rune. Mystic (3) does not double it.`,
 	[ECLIPSE]: `While you have as many Sun spirits as Moon spirits, deal ${ECLIPSE_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[PIP]: `Deal ${PIP_DAMAGE_PER_HERO} more damage for every unique Hero you have.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,

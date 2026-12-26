@@ -20,7 +20,7 @@ const G3: GameActor = { memberId: 'm-g3', displayName: 'G3', role: 'player', sea
 const RED: GameActor = { ...HOST, seatColor: 'Red' };
 const BLUE: GameActor = { ...G2, seatColor: 'Blue' };
 const ORANGE: GameActor = { ...G3, seatColor: 'Orange' };
-const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia', 'Eclipse', 'Illumina B'];
+const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia', 'Eclipse'];
 
 const CATALOG: PlayCatalog = {
 	guardians: NAMES.map((name, i) => ({ id: `g-${i}`, name, originId: null })),
@@ -290,46 +290,40 @@ describe('Eclipse (Illumina\'s ability until 26 December 2026)', () => {
 	});
 });
 
-describe('Illumina: a Sun Rune at a Cultivate, two variations', () => {
-	// Michael, 26 December 2026 (Figma thread): "illumina's ability should be that when you cultivate and gain at least
-	// 1 rune, gain 1 sun rune (not affected by mystic 3)"; "one where if you cultivate with at least 4 spirits of the
-	// same origin, you can get 1 additional sun rune. so like if you cultivated with 4 plant spirits, then you get a
-	// plant and sun. if you just had 3, then you just get the plant."
-	const of = (origin: string, n: number, classes: Record<string, number> = {}) =>
-		Array.from({ length: n }, (_, i) => ({ ...unitSpirit(i + 1, classes), origins: { [origin]: 1 } }));
+describe('Illumina: a Sun Rune at a Cultivate with 5 spirits of one element', () => {
+	// Michael, 26 December 2026 (Figma thread): "if you cultivate with at least 4 spirits of the same origin, you can
+	// get 1 additional sun rune ... (not affected by mystic 3)"; after Tests 94 and 95: "yeah try 5 spirits for the rune now."
+	const of = (origin: string, n: number, classes: Record<string, number> = {}, from = 1) =>
+		Array.from({ length: n }, (_, i) => ({ ...unitSpirit(from + i, classes), origins: { [origin]: 1 } }));
 	const runesAfterCultivate = (guardian: string, spirits: unknown[]) => {
 		const p = makePlayer({ selectedGuardian: guardian, spirits: spirits as never });
 		applyCultivate(makeState(p), 'Red', []);
 		return p.mats.filter((m) => m.hasRune).map((m) => m.name).sort();
 	};
-	test('variation A: a Cultivate that gives a rune gives 1 Sun Rune too', () => {
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 3))).toEqual(['Forest Rune', 'Sun Rune']);
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 4))).toEqual(['Forest Rune', 'Sun Rune']);
+	test('5 spirits of one element give the Sun Rune; 4 or 3 give only the element rune', () => {
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 5))).toEqual(['Forest Rune', 'Sun Rune']);
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 4))).toEqual(['Forest Rune']);
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 3))).toEqual(['Forest Rune']);
 	});
-	test('variation A: a Cultivate that gives no rune gives no Sun Rune', () => {
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 2))).toEqual([]);
+	test('3 of one element and 3 of another are not 5 of one', () => {
+		expect(runesAfterCultivate('Illumina', [...of('Forest Region', 3), ...of('Fire Region', 3, {}, 4)])).toEqual(['Fire Rune', 'Forest Rune']);
 	});
-	test('variation A: Mystic (3) doubles the element rune, not the Sun Rune', () => {
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 3, { Mystic: 1 }))).toEqual(['Forest Rune', 'Forest Rune', 'Sun Rune']);
+	test('at most 1 Sun Rune a Cultivate, and Mystic (3) does not double it', () => {
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 5, { Mystic: 1 }))).toEqual(['Forest Rune', 'Forest Rune', 'Sun Rune']);
 	});
-	test('variation B: 4 spirits of one element give the Sun Rune, 3 give only the element rune', () => {
-		expect(runesAfterCultivate('Illumina B', of('Forest Region', 4))).toEqual(['Forest Rune', 'Sun Rune']);
-		expect(runesAfterCultivate('Illumina B', of('Forest Region', 3))).toEqual(['Forest Rune']);
-		expect(runesAfterCultivate('Illumina B', [...of('Forest Region', 4), ...of('Fire Region', 4).map((x, i) => ({ ...x, slotIndex: 5 + i }))])).toEqual(['Fire Rune', 'Forest Rune', 'Sun Rune']);
+	test('5 Sun spirits: the Sun Rune of the element and the Sun Rune of the ability', () => {
+		expect(runesAfterCultivate('Illumina', of('Sun', 5))).toEqual(['Sun Rune', 'Sun Rune']);
 	});
-	test('variation B: Mystic (3) does not double the Sun Rune', () => {
-		expect(runesAfterCultivate('Illumina B', of('Forest Region', 4, { Mystic: 1 }))).toEqual(['Forest Rune', 'Forest Rune', 'Sun Rune']);
-	});
-	test('variation B counts elements only: 4 Heroes without an element give nothing', () => {
-		expect(runesAfterCultivate('Illumina B', of('Human Enclave', 4))).toEqual([]);
+	test('elements only: 5 Heroes without an element give nothing', () => {
+		expect(runesAfterCultivate('Illumina', of('Human Enclave', 5))).toEqual([]);
 	});
 	test('another guardian gets no Sun Rune; Eclipse neither', () => {
-		expect(runesAfterCultivate('Taron', of('Forest Region', 4))).toEqual(['Forest Rune']);
-		expect(runesAfterCultivate('Eclipse', of('Forest Region', 4))).toEqual(['Forest Rune']);
+		expect(runesAfterCultivate('Taron', of('Forest Region', 5))).toEqual(['Forest Rune']);
+		expect(runesAfterCultivate('Eclipse', of('Forest Region', 5))).toEqual(['Forest Rune']);
 	});
 	test('the mat texts', () => {
-		expect(guardianAbilityText('Illumina')).toBe('When you Cultivate and gain at least 1 rune, gain 1 Sun Rune. Mystic (3) does not double it.');
-		expect(guardianAbilityText('Illumina B')).toBe('When you Cultivate with at least 4 spirits of the same element, gain 1 Sun Rune. Mystic (3) does not double it.');
+		expect(guardianAbilityText('Illumina')).toBe('When you Cultivate with at least 5 spirits of the same element, gain 1 Sun Rune. Mystic (3) does not double it.');
+		expect(guardianAbilityText('Illumina B')).toBeNull();
 		expect(guardianAbilityText('Eclipse')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
 		expect(playableGuardians(NAMES)).toContain('Eclipse');
 	});
