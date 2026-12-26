@@ -973,8 +973,8 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 });
 
 describe('AWAKEN_HANDLERS discard-at-location', () => {
-	it('Dark Loom: a Location step at the Arcane Abyss with no action while Fallen, and Fallen at the moment of awakening', () => {
-		const sp = { ...spirit(1, IDS.argentLoom, 'Dark Loom'), cost: 7 };
+	it('Dark Mystic: a Location step at the Arcane Abyss with no action while Fallen, and Fallen at the moment of awakening', () => {
+		const sp = { ...spirit(1, IDS.argentLoom, 'Dark Mystic'), cost: 7 };
 		const handler = AWAKEN_HANDLERS[IDS.argentLoom];
 		// Fallen alone is not enough.
 		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 3 }), sp))).toEqual({
@@ -1475,8 +1475,8 @@ describe('Phase 6 interaction classes emit one manual prompt with DB text', () =
 		return { state, catalog };
 	}
 
-	it('Aureate Mage: grants per-trade now (no manual prompt on the bare end-of-location beat)', () => {
-		const { state, catalog } = startedClassGame({ 'Aureate Mage': 1 });
+	it('Star Aligner: grants per-trade now (no manual prompt on the bare end-of-location beat)', () => {
+		const { state, catalog } = startedClassGame({ 'Star Aligner': 1 });
 		const red = state.players.Red!;
 		red.navigationDestination = 'Fire Region';
 		// Drive to the location phase so endLocationActions is legal.
@@ -1600,7 +1600,7 @@ describe('Phase 6 coverage closure', () => {
 		expect(HANDLER_CLASSES.has('Hero Ironmane')).toBe(true);
 		expect(CLASS_EFFECTS['Star Traveler']).toBeDefined();
 		expect(MANUAL_CLASSES.has('Star Traveler')).toBe(false);
-		expect(HANDLER_CLASSES.has('Aureate Mage')).toBe(true);
+		expect(HANDLER_CLASSES.has('Star Aligner')).toBe(true);
 		expect(MANUAL_CLASSES.has('Mountain Goat')).toBe(false);
 		expect(HANDLER_CLASSES.has('Mountain Goat')).toBe(true);
 		// Herder is the augment capacity of Arcane spirits (augments.ts): no trigger, no manual prompt.

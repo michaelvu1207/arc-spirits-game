@@ -114,25 +114,25 @@ describe('riderAugmentOption: the Wolf Rider Rest choice offers 1 Spirit Augment
 	});
 });
 
-describe('mageArcaneDice: on its awakening the Mage gives 2 Arcane Attack Dice, nothing else', () => {
+describe('mageArcaneDice: on its awakening Star Aligner (the Mage) gives 1 Arcane Attack Dice (2026-12-26; 2 before) and no rune trade', () => {
 	const awaken = () => {
-		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 })] });
+		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Star Aligner': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 1 } });
 		return p.attackDice.map((d) => d.tier);
 	};
 	const phaseCards = () => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Aureate Mage': 1 })], mats: [{ slotIndex: 1, hasRune: true, name: 'Fire Rune', type: 'rune' }] as never });
+		const p = makePlayer({ spirits: [spirit(1, { 'Star Aligner': 1 })], mats: [{ slotIndex: 1, hasRune: true, name: 'Fire Rune', type: 'rune' }] as never });
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', [], { catalog: frozen });
 		return p.pendingDecisions.filter((d) => d.kind === 'runeMageTrade').length;
 	};
-	it('2 Arcane dice and no rune trade card', () => {
-		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(2);
-		expect(awaken()).toEqual(['arcane', 'arcane']);
+	it('1 Arcane die and no rune trade card', () => {
+		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
+		expect(awaken()).toEqual(['arcane']);
 		expect(phaseCards()).toBe(0);
-		expect(classText('Aureate Mage', 1)).toBe("When I awaken, gain 2 Arcane Attack Dice.");
+		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage.");
 	});
 	it('another spirit awakening gives no dice', () => {
-		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 }), spirit(2, { Fighter: 1 })] });
+		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Star Aligner': 1 }), spirit(2, { Fighter: 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { catalog: frozen, command: { type: 'awakenSpirit', slotIndex: 2 } });
 		expect(p.attackDice).toHaveLength(0);
 	});

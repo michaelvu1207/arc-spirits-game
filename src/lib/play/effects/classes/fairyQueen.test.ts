@@ -66,11 +66,11 @@ describe('Apothecary Fairy: when you Cultivate, awaken all your spirits', () => 
 
 	it('every face-down spirit is named for the runtime, with no card and no choice', () => {
 		expect(ability.map((x) => x.on)).toEqual(['onCultivate', 'awakening']);
-		const p = makePlayer({ spirits: [queen(), spirit(5, {}, { name: 'Dark Loom', faceDown: true }), spirit(3, { Beast: 1 }), spirit(2, {}, { name: 'Ash Paladin', faceDown: true })] });
+		const p = makePlayer({ spirits: [queen(), spirit(5, {}, { name: 'Dark Mystic', faceDown: true }), spirit(3, { Beast: 1 }), spirit(2, {}, { name: 'Ash Paladin', faceDown: true })] });
 		const log = cultivate(p);
 		expect(p.queuedFreeAwakens).toEqual([2, 5]);
 		expect(p.pendingDecisions).toEqual([]);
-		expect(log).toContain('Apothecary Fairy: you Cultivated — Ash Paladin, Dark Loom awaken at no cost.');
+		expect(log).toContain('Apothecary Fairy: you Cultivated — Ash Paladin, Dark Mystic awaken at no cost.');
 	});
 
 	it('at any status of the owner', () => {
@@ -288,7 +288,7 @@ describe('Apothecary Fairy through the game', () => {
 	};
 
 	it('a Cultivate awakens every face-down spirit at no cost, and each "When I awaken" text works', () => {
-		const { done, runesBefore } = cultivateWith([put('Apothecary Fairy', 1, false), put('Ash Paladin', 2, true), put('Forest Queen', 4, true), put('Dark Loom', 5, true)]);
+		const { done, runesBefore } = cultivateWith([put('Apothecary Fairy', 1, false), put('Ash Paladin', 2, true), put('Forest Queen', 4, true), put('Dark Mystic', 5, true)]);
 		const p = done.players.Red!;
 		expect(p.spirits.map((s) => s.isFaceDown)).toEqual([false, false, false, false]);
 		expect(p.extraInitiativeDice ?? 0).toBe(0); // Ash Paladin gives no Initiative Die (since 24 December 2026)
@@ -297,7 +297,7 @@ describe('Apothecary Fairy through the game', () => {
 		expect(p.queuedFreeAwakens ?? []).toEqual([]);
 		// One reward card for each of the three Arcane spirits she awakened.
 		const cards = p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND);
-		expect(cards.map((d) => d.prompt.replace(/^Apothecary Fairy: you awakened (.*), an Arcane.*$/, '$1'))).toEqual(['Ash Paladin', 'Forest Queen', 'Dark Loom']);
+		expect(cards.map((d) => d.prompt.replace(/^Apothecary Fairy: you awakened (.*), an Arcane.*$/, '$1'))).toEqual(['Ash Paladin', 'Forest Queen', 'Dark Mystic']);
 		let next = ok(done, ACTORS.Red, { type: 'resolveDecision', decisionId: cards[0].id, optionId: 'die' }, now);
 		next = ok(next, ACTORS.Red, { type: 'resolveDecision', decisionId: cards[1].id, optionId: 'vp' }, now);
 		next = ok(next, ACTORS.Red, { type: 'resolveDecision', decisionId: cards[2].id, optionId: 'vp' }, now);
@@ -317,7 +317,7 @@ describe('Apothecary Fairy through the game', () => {
 	it('three awake Fairy spirits, then the Awakening phase: she awakens with no runes and without a Rest', () => {
 		const { after } = round(() => {}, 'Arcane Abyss', now);
 		const red = after.players.Red!;
-		red.spirits = [put('Apothecary Fairy', 1, true), put('Forest Fairy', 2, false), put('Fire Fairy', 3, false), put('Water Fairy', 4, false), put('Dark Loom', 5, true)] as never;
+		red.spirits = [put('Apothecary Fairy', 1, true), put('Forest Fairy', 2, false), put('Fire Fairy', 3, false), put('Water Fairy', 4, false), put('Dark Mystic', 5, true)] as never;
 		red.mats.forEach((m) => (m.hasRune = false));
 		expect(awakenedFairyCount(red)).toBe(3);
 		let state: PublicGameState = after;

@@ -303,11 +303,13 @@ describe('attack-dice replacement for bots', () => {
 		}
 		applyDeadlineAdvance(state, catalog);
 		const { request } = ask(state);
-		expect(request.viewText).toContain('Incoming: 2 arcane attack dice');
+		// Ocean King gains 1 Arcane die at the reveal (2 until 2026-12-26).
+		expect(request.viewText).toContain('Incoming: 1 arcane attack die');
 		const [chosen] = planBotPhaseActions(state, 'Red', catalog);
 		expect(request.actions.map((a) => a.command)).toContainEqual(chosen);
+		const basicBefore = state.players.Red!.attackDice.filter((d) => d.tier === 'basic').length;
 		const next = commit(state, chosen);
-		expect(next.players.Red!.attackDice.filter((d) => d.tier === 'basic')).toHaveLength(0);
+		expect(next.players.Red!.attackDice.filter((d) => d.tier === 'basic')).toHaveLength(basicBefore - 1);
 		expect(ask(next).request.actions.some((a) => a.label.includes('Keep my destination'))).toBe(
 			true
 		);
@@ -320,7 +322,7 @@ describe('attack-dice replacement for bots', () => {
 			{ ...me.spirits[0], isFaceDown: false, classes: { 'Ocean King': 1, Fighter: 2 } }
 		];
 		const lines = destinationPreviewLines(state, 'Red', catalog).join('\n');
-		expect(lines).toContain('At reveal you may replace dice with 2 arcane attack dice');
+		expect(lines).toContain('At reveal you may replace dice with 1 arcane attack die');
 		expect(lines).toMatch(
 			/Rest: possible; effect now: .*choose whether to replace current dice with 1 basic attack die/
 		);

@@ -364,7 +364,7 @@ describe('Moon Cultist awakens: "Discard another Moon spirit." (Michael, 2026-12
 			recordNoLocationActionAwakenProgress(alone);
 			expect(alone.awakenProgress ?? {}).toEqual({});
 			expect(handler.check(ctxFor(alone, alone.spirits[0]))).toEqual({ ok: false, reason: 'need_other_moon_spirit' });
-			const awake = makePlayer({ statusLevel, spirits: [cultist(), moon(2, 'Dark Loom')] });
+			const awake = makePlayer({ statusLevel, spirits: [cultist(), moon(2, 'Dark Mystic')] });
 			expect(handler.check(ctxFor(awake, awake.spirits[0]))).toEqual({ ok: true });
 			const down = makePlayer({ statusLevel, spirits: [cultist(), moon(2, 'Night Witch', true)] });
 			expect(handler.check(ctxFor(down, down.spirits[0]))).toEqual({ ok: true });
@@ -372,18 +372,18 @@ describe('Moon Cultist awakens: "Discard another Moon spirit." (Michael, 2026-12
 	});
 
 	it('one other Moon spirit: no choice to make; it is discarded', () => {
-		const p = makePlayer({ spirits: [cultist(), moon(2, 'Dark Loom'), spirit(3, { Beast: 1 })] });
+		const p = makePlayer({ spirits: [cultist(), moon(2, 'Dark Mystic'), spirit(3, { Beast: 1 })] });
 		const choice = handler.discardChoice!(ctxFor(p, p.spirits[0]))!;
-		expect([choice.count, choice.options.map((o) => o.label), choice.requiresSelection]).toEqual([1, ['Dark Loom'], undefined]);
+		expect([choice.count, choice.options.map((o) => o.label), choice.requiresSelection]).toEqual([1, ['Dark Mystic'], undefined]);
 		handler.pay(ctxFor(p, p.spirits[0]));
 		expect(p.queuedSpiritDiscards).toEqual([2]);
 	});
 
 	it('two other Moon spirits: the owner chooses; without a valid choice the first is taken', () => {
-		const board = () => makePlayer({ spirits: [cultist(), moon(2, 'Dark Loom'), moon(4, 'Night Witch', true)] });
+		const board = () => makePlayer({ spirits: [cultist(), moon(2, 'Dark Mystic'), moon(4, 'Night Witch', true)] });
 		const p = board();
 		const choice = handler.discardChoice!(ctxFor(p, p.spirits[0]))!;
-		expect([choice.count, choice.options.map((o) => o.label), choice.requiresSelection]).toEqual([1, ['Dark Loom', 'Night Witch'], true]);
+		expect([choice.count, choice.options.map((o) => o.label), choice.requiresSelection]).toEqual([1, ['Dark Mystic', 'Night Witch'], true]);
 		handler.pay(ctxFor(p, p.spirits[0], { type: 'awakenSpirit', slotIndex: 1, discardRefs: [{ kind: 'spirit', slotIndex: 4 }] }));
 		expect(p.queuedSpiritDiscards).toEqual([4]);
 		const auto = board();

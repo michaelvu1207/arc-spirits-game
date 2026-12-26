@@ -75,7 +75,7 @@ describe('average attack', () => {
 		expect(average.parts).toEqual([{ source: 'Fire Assassin', amount: 5 }]);
 		expect(average.situational.map((part) => `${part.source} +${part.amount} ${part.when}`)).toEqual([
 			'Snow Hunter +3 against a monster',
-			'Shadow Fighter +5 with at least 1 initiative'
+			'Shadow Fighter +3 with 0 initiative'
 		]);
 	});
 

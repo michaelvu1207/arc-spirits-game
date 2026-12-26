@@ -14,7 +14,7 @@ import { navigationPowerById } from '../navigationPowers';
 import { monsterFightsLeft, plainsFightCredit } from '../locationInteractions';
 import { spiritsByOrigin } from '../effects/originRewards';
 import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
-import { attackAverage, attackAverageText, expectedAttack, initiativeRerollSource } from '../combat';
+import { attackAverage, attackAverageText, expectedAttack, initiativeRerollSource, mysticInitiative } from '../combat';
 import {
 	MAX_ATTACK_DICE,
 	MAX_ROUNDS,
@@ -111,6 +111,8 @@ function ownSection(
 			? `  Initiative dice: you have ${dice}. On each, ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} % each${rerollNote}).`
 			: `  Initiative die: ${hits} of ${INITIATIVE_DIE_SIDES} sides show your status: 1 initiative (${chance} %${rerollNote}).`
 	);
+	if (mysticInitiative(me as never) > 0)
+		lines.push('  Mystic (5): you gain 1 more initiative in every combat, on top of the dice.');
 	if (me.berserkerNoInitiative === true && me.spirits.some((s) => !s.isFaceDown && (s.classes?.['Raged Berserker'] ?? 0) > 0))
 		lines.push('  Raged Berserker: you chose to not roll your initiative dice in your combats (0 initiative from the dice, 3 more damage).');
 	lines.push(`  Spirits (${me.spirits.length}/${MAX_SPIRITS} slots):`);

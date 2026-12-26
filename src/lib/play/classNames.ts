@@ -97,7 +97,7 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Hunter: 'Snow Hunter',
 	Huntress: 'Tide Huntress',
 	King: 'Aurelion',
-	Mage: 'Aureate Mage',
+	Mage: 'Star Aligner',
 	Master: 'Old Master',
 	Monk: 'Mountain Monk',
 	'Monster Hunter': 'Hero Ironmane',
@@ -131,7 +131,7 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Dawnborn: 'Star Traveler',
 	Caldera: 'Fire Queen',
 	'Twin Flame Keeper': 'Raged Berserker',
-	'The Argent Loom': 'Dark Loom',
+	'The Argent Loom': 'Dark Mystic',
 	Nhal: 'The Corruptor',
 	'Solar Cleric': 'Solar Guardian',
 	Hollowbloom: 'Forest Queen',
@@ -166,7 +166,14 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	'Moon Traitor': 'Exiled Princess',
 
 	// 26 December 2026 (Michael: "rename fairy queen to apothecary fairy").
-	'Fairy Queen': 'Apothecary Fairy'
+	'Fairy Queen': 'Apothecary Fairy',
+
+	// 26 December 2026 (Michael: "rename aureate mage to Star Aligner").
+	'Aureate Mage': 'Star Aligner',
+
+	// 26 December 2026 (Michael: "rename dark loom to dark mystic"). The class Mystic is another
+	// class: Dark Mystic gives no Mystic trait.
+	'Dark Loom': 'Dark Mystic'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that

@@ -1189,6 +1189,9 @@ export interface PrivatePlayerState {
 	berserkerNoInitiative?: boolean;
 	/** Raged Berserker: this combat's initiative dice are not rolled. Per combat. */
 	skipInitiativeRoll?: boolean;
+	/** The sum of the values this player's attack dice showed in the current combat (the dice
+	 *  alone, before any bonus). Star Aligner reads it. Per combat. */
+	attackRollSum?: number;
 	/** Ash Paladin: the hit being taken does at most this much damage, after every reduction.
 	 *  Set by `onTakeDamage` for one hit; `takeDamage` reads and clears it. */
 	incomingDamageCap?: number;

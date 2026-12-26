@@ -57,7 +57,7 @@ const FULL_CLASS_FEATURES = [
 	'Solar Guardian',
 	'Shorekeeper',
 	'Hero Nyra',
-	'Dark Loom',
+	'Dark Mystic',
 	'Woundreaver',
 	'Hero Captain',
 	'Star Traveler',
@@ -80,7 +80,7 @@ const FULL_CLASS_FEATURES = [
 	'Hero Ironmane',
 	'Blacksmith',
 	'Root Druid',
-	'Aureate Mage',
+	'Star Aligner',
 	'Hero Ivern',
 	'Mystic',
 	'Beast',
@@ -253,7 +253,7 @@ function spiritRouteFeatures(classes: Record<string, number> | undefined): numbe
 		clamp01(sumClasses(classes, ['World Ender', 'Aurelion', 'Relic Sentinel', 'Hero Mintyheart']) / 3),
 		clamp01(sumClasses(classes, ['Cursed Spirit', 'The Corruptor', 'Ash Paladin']) / 3),
 		clamp01(sumClasses(classes, ['Mystic', 'Hero Ivern', 'Hero Ironmane']) / 3),
-		clamp01(sumClasses(classes, ['Florality, the Forest Queen', 'Root Druid', 'Mountain Monk', 'Aureate Mage']) / 3)
+		clamp01(sumClasses(classes, ['Florality, the Forest Queen', 'Root Druid', 'Mountain Monk', 'Star Aligner']) / 3)
 	];
 }
 

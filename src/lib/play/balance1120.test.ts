@@ -332,13 +332,13 @@ describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20), wi
 	});
 });
 
-describe('Aureate Mage: 2 Arcane dice on its awakening (Michael, 2026-12-03: "remove 1 dice from aureate mage"; 3 since 2026-11-22)', () => {
-	it('gives 2 Arcane dice; the class text in the game data names the number', () => {
-		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Aureate Mage': 1 })] });
+describe('Star Aligner (Aureate Mage until 2026-12-26): 1 Arcane die on its awakening (Michael, 2026-12-26: "on awaken gain 1 arcane attack"; 2 from 2026-12-03: "remove 1 dice from aureate mage"; 3 since 2026-11-22)', () => {
+	it('gives 1 Arcane die; the class text in the game data names the number', () => {
+		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Star Aligner': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
-		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane']);
-		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(2);
-		expect(classText('Aureate Mage', 1)).toBe("When I awaken, gain 2 Arcane Attack Dice.");
+		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
+		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
+		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage.");
 	});
 });
 

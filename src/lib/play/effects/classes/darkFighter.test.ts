@@ -1,28 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { fire, makePlayer, makeState, spirit } from './testHelpers';
 import { fightMonster, resolveEncounterCombat } from '../../combat';
-import { MERCENARY_INITIATIVE_DAMAGE, ability } from './darkFighter';
+import { SHADOW_FIGHTER_NO_INITIATIVE_DAMAGE, ability } from './darkFighter';
 import type { MonsterState, PrivatePlayerState } from '../../types';
 
-/** Assassin (Shadow Fighter) — "In combat, if you have at least 1 initiative, deal 5 more damage."
- *  (Michael, 2026-12-05: "moon mercenary should be gain 5 damage if you have the initiative".) */
+/** Assassin (Shadow Fighter) — "In [Combat], if you have 0 initiative, deal 3 more damage."
+ *  (Michael, 2026-12-26: "shadow fighter should be that if you have 0 initiative, deal 3 more damage
+ *  instead of its current ability". Until then: 5 more damage with at least 1 initiative.) */
 
 const monster = (hp: number): MonsterState =>
 	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage: 0, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as unknown as MonsterState;
 
 describe('Shadow Fighter', () => {
-	it('with at least 1 initiative: 5 more damage', () => {
-		const { player, log } = fire({ 'Shadow Fighter': 1 }, 'onInitiative', { player: { initiative: 1 } });
-		expect(MERCENARY_INITIATIVE_DAMAGE).toBe(5);
-		expect(player.combatDamageBonus).toBe(5);
-		expect(log).toContain('Shadow Fighter: you have at least 1 initiative — 5 more damage.');
+	it('with 0 initiative: 3 more damage', () => {
+		const { player, log } = fire({ 'Shadow Fighter': 1 }, 'onInitiative', { player: { initiative: 0 } });
+		expect(SHADOW_FIGHTER_NO_INITIATIVE_DAMAGE).toBe(3);
+		expect(player.combatDamageBonus).toBe(3);
+		expect(log).toContain('Shadow Fighter: you have 0 initiative — 3 more damage.');
 	});
 
-	it('with 0 initiative, or face-down: nothing; a Power does not matter any more', () => {
-		expect(fire({ 'Shadow Fighter': 1 }, 'onInitiative', { player: { initiative: 0, navigationPower: 'forest-bounty' } as never }).player.combatDamageBonus).toBe(0);
-		expect(fire({ 'Shadow Fighter': 1 }, 'inCombat', { player: { initiative: 1, navigationPower: 'forest-bounty' } as never }).player.combatDamageBonus).toBe(0);
+	it('with 1 or more initiative, or face-down: nothing (the old 5 damage with initiative is gone)', () => {
+		for (const initiative of [1, 2]) expect(fire({ 'Shadow Fighter': 1 }, 'onInitiative', { player: { initiative } }).player.combatDamageBonus).toBe(0);
+		expect(fire({ 'Shadow Fighter': 1 }, 'inCombat', { player: { initiative: 0 } }).player.combatDamageBonus).toBe(0);
 		const down = fire({ 'Shadow Fighter': 1 }, 'onInitiative', {
-			player: { initiative: 1, spirits: [spirit(1, { 'Shadow Fighter': 1 }, { faceDown: true })] }
+			player: { initiative: 0, spirits: [spirit(1, { 'Shadow Fighter': 1 }, { faceDown: true })] }
 		});
 		expect(down.player.combatDamageBonus).toBe(0);
 	});
@@ -35,15 +36,15 @@ describe('Shadow Fighter', () => {
 		expect(red.powerInventory ?? []).toEqual([]);
 	});
 
-	it('against a monster the damage follows the initiative die', () => {
+	it('against a monster the damage follows the initiative die: 3 with 0 initiative, 0 with 1', () => {
 		const seen = new Set<number>();
 		for (let seed = 1; seed <= 40; seed += 1) {
 			const me = makePlayer({ spirits: [spirit(1, { 'Shadow Fighter': 1 })], barrier: 10, maxBarrier: 10, monsterHand: [monster(50)] });
 			const result = fightMonster(makeState(me, {}, seed), 'Red', undefined, 0)!;
-			expect(result.playerDamage).toBe(result.initiative >= 1 ? 5 : 0);
+			expect(result.playerDamage).toBe(result.initiative >= 1 ? 0 : 3);
 			seen.add(result.playerDamage);
 		}
-		expect([...seen].sort()).toEqual([0, 5]);
+		expect([...seen].sort()).toEqual([0, 3]);
 	});
 
 	/** Fallen Red (the Shadow Fighter's owner) attacks Blue; both have no attack dice. */
@@ -62,15 +63,15 @@ describe('Shadow Fighter', () => {
 		return { r, b, combat };
 	}
 
-	it('against a player: 5 damage when the side has at least 1 initiative, also when both sides have 1', () => {
+	it('against a player: 3 damage when the side has 0 initiative, nothing when it has 1', () => {
 		const dealt = new Set<number>();
 		for (let seed = 1; seed <= 40; seed += 1) {
 			const { r, b, combat } = pvp(seed);
-			const expected = (r.initiative ?? 0) >= 1 ? 5 : 0;
+			const expected = (r.initiative ?? 0) >= 1 ? 0 : 3;
 			expect(10 - b.barrier).toBe(expected);
-			expect(combat.log.some((l) => l.startsWith('Shadow Fighter: you have at least 1 initiative'))).toBe(expected === 5);
+			expect(combat.log.some((l) => l.startsWith('Shadow Fighter: you have 0 initiative'))).toBe(expected === 3);
 			dealt.add(expected);
 		}
-		expect([...dealt].sort()).toEqual([0, 5]);
+		expect([...dealt].sort()).toEqual([0, 3]);
 	});
 });

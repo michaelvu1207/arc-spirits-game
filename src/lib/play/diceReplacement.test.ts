@@ -250,17 +250,18 @@ describe('attack-dice overflow', () => {
 		for (const seat of s.activeSeats) s.navigation[seat] = { locked: true };
 		applyDeadlineAdvance(s, catalog);
 		expect(s.phase).toBe('encounter');
+		// Ocean King gains 1 Arcane die at the reveal (2 until 2026-12-26).
 		expect(pendingDiceReplacement(s.players.Red)?.incomingDice).toEqual({
 			tier: 'arcane',
-			count: 2
+			count: 1
 		});
 		expect(s.players.Red!.phaseReady).toBe(false);
 		s = move(s, { type: 'initiatePvp' }, 'Blue');
 		expect(s.combats).toHaveLength(0);
-		const end = move(s, choice(s, ['Red4', 'Red5']));
+		const end = move(s, choice(s, ['Red4']));
 		expect(end.combats.filter((c) => c.kind === 'pvp')).toHaveLength(1);
 		expect(end.phase).toBe('location');
-		expect(end.players.Red!.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(2);
+		expect(end.players.Red!.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(1);
 		const expired = structuredClone(s);
 		applyDeadlineAdvance(expired, catalog);
 		expect(expired.combats.filter((c) => c.kind === 'pvp')).toHaveLength(1);

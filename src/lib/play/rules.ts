@@ -30,6 +30,10 @@ export const PRINCE_DAMAGE = 5;
 export const IVERN_INITIATIVE_DAMAGE = 2;
 /** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
 export const PALADIN_AWAKEN_ARCANE_DICE = 2;
+/** Mystic (5): "In [Combat], gain 1 initiative." (Michael, 2026-12-26: "create a mystic 5 trait, it
+ *  should grant +1 initiative in combat".) The trait count it needs, and what it gives. */
+export const MYSTIC_INITIATIVE_AT = 5;
+export const MYSTIC_INITIATIVE = 1;
 /** Ash Paladin: the most damage one hit in combat does to her owner (Michael, 2026-12-26). */
 export const PALADIN_DAMAGE_CAP = 6;
 
@@ -38,8 +42,10 @@ export const ELEMENTALIST_UPGRADES: readonly [number, number, number, number] = 
 
 /** Raged Berserker: more damage in a combat in which its owner does not roll the initiative dice. */
 export const BERSERKER_NO_INITIATIVE_DAMAGE = 3;
-/** Aureate Mage: Arcane attack dice gained on its awakening (3 until 2026-12-03; Michael: "remove 1 dice from aureate mage"). */
-export const MAGE_AWAKEN_ARCANE_DICE = 2;
+/** Star Aligner (named Aureate Mage until 2026-12-26): Arcane attack dice gained on its awakening.
+ *  1 since 2026-12-26 (Michael: "on awaken gain 1 arcane attack"); 2 from 2026-12-03 ("remove 1 dice
+ *  from aureate mage"); 3 before. */
+export const MAGE_AWAKEN_ARCANE_DICE = 1;
 
 /** Initiative is one die for each player, with this many sides. */
 export const INITIATIVE_DIE_SIDES = 12;

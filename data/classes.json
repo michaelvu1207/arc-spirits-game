@@ -495,7 +495,7 @@
     "position": 45,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Can change your destination at the Navigation reveal, and gains 2 Arcane Attack Dice there.",
+    "description": "Can change your destination at the Navigation reveal, and gains 1 Arcane Attack Dice there.",
     "footer": "",
     "created_at": "2026-05-16T22:32:43.379382+00:00",
     "updated_at": "2026-10-16T04:45:17.897065+00:00",
@@ -509,7 +509,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "At the [Navigation] reveal, you may change your destination and gain 2 Arcane Attack Dice."
+            "description": "At the [Navigation] reveal, you may change your destination and gain 1 Arcane Attack Dice."
           }
         ]
       }
@@ -528,7 +528,7 @@
     "position": 6,
     "icon_emoji": "🌀",
     "color": "#6b7280",
-    "description": "Reshapes spirit summons and unlocks doubled Cultivate runes, an initiative reroll in combat, and additional augment placement.",
+    "description": "Reshapes spirit summons and unlocks doubled Cultivate runes, an initiative reroll in combat, additional augment placement, and 1 more initiative in combat.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:14.06095+00:00",
@@ -567,6 +567,15 @@
           {
             "type": "benefit",
             "description": "In [Combat], you may reroll your initiative dice once. In addition to (1)."
+          }
+        ]
+      },
+      {
+        "count": 5,
+        "effects": [
+          {
+            "type": "benefit",
+            "description": "In [Combat], gain 1 initiative. In addition to (1), (2), (3) and (4)."
           }
         ]
       }
@@ -735,7 +744,7 @@
   },
   {
     "id": "cbbdd615-d54b-4aa3-b860-ef605df41f91",
-    "name": "Dark Loom",
+    "name": "Dark Mystic",
     "position": 47,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
@@ -996,11 +1005,11 @@
   },
   {
     "id": "2686944a-49f4-4a5e-ac3d-d10d14bb9609",
-    "name": "Aureate Mage",
+    "name": "Star Aligner",
     "position": 14,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains 2 Arcane Attack Dice when awakened.",
+    "description": "Gains 1 Arcane Attack Dice when awakened, and doubles your side's damage when the rolled attack dice sum to an even number.",
     "footer": "",
     "created_at": "2026-03-19T20:05:36.221445+00:00",
     "updated_at": "2026-10-16T04:45:14.728682+00:00",
@@ -1014,7 +1023,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 2 Arcane Attack Dice."
+            "description": "When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage."
           }
         ]
       }
@@ -1367,7 +1376,7 @@
     "position": 37,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Deals 5 more damage in combat while you have at least 1 initiative.",
+    "description": "Deals 3 more damage in combat while you have 0 initiative.",
     "footer": "",
     "created_at": "2026-04-22T18:02:02.553787+00:00",
     "updated_at": "2026-10-16T04:45:16.940438+00:00",
@@ -1381,7 +1390,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In [Combat], if you have at least 1 initiative, deal 5 more damage."
+            "description": "In [Combat], if you have 0 initiative, deal 3 more damage."
           }
         ]
       }

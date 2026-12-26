@@ -65,6 +65,10 @@ describe('renamed class identities', () => {
   expect(currentClassCounts({'Veiled Acolyte':1,Acolyte:1,Fighter:1})).toEqual({'Exiled Princess':2,Fighter:1});
   expect(currentClassName('Moon Traitor')).toBe('Exiled Princess');
   expect(currentClassName('Fallen Princess')).toBe('Exiled Princess');
+  expect(currentClassName('Dark Loom')).toBe('Dark Mystic'); // Michael, 2026-12-26: "rename dark loom to dark mystic"
+  expect(currentClassName('The Argent Loom')).toBe('Dark Mystic');
+  expect(currentClassCounts({'Dark Loom':1,Mystic:2})).toEqual({'Dark Mystic':1,Mystic:2}); // not a Mystic trait
+  expect(currentClassName('Aureate Mage')).toBe('Star Aligner'); // Michael, 2026-12-26: "rename aureate mage to Star Aligner"
   expect(currentClassName('Fairy Queen')).toBe('Apothecary Fairy'); // Michael, 2026-12-26: "rename fairy queen to apothecary fairy"
   expect(currentClassCounts({'Fairy Queen':1,Fighter:1})).toEqual({'Apothecary Fairy':1,Fighter:1});
  });

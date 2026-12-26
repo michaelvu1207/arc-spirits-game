@@ -1,8 +1,8 @@
 /**
  * Spellblade (Ocean King): "At the [Navigation] reveal, you may change your destination and gain
- * 2 Arcane Attack Dice."
- * Michael, 2026-12-03: "Storm king should be at navigation reveal, you may change your destination
- * and gain 2 Arcane Attack Dice."
+ * 1 Arcane Attack Dice."
+ * Michael, 2026-12-26: "ocean king should grant 1 arcane attack instead of 2". (2026-12-03: "Storm
+ * king should be at navigation reveal, you may change your destination and gain 2 Arcane Attack Dice.")
  * Until 2026-12-03 the class flipped 2 Barriers of every other player at its owner's location at
  * the reveal; that flip is gone (no other player loses Barrier now).
  */
@@ -15,14 +15,14 @@ import type { GameActor, GameCommand, PlayCatalog, PrivatePlayerState, PublicGam
 
 const arcane = (p: PrivatePlayerState) => p.attackDice.filter((d) => d.tier === 'arcane').length;
 
-describe('Ocean King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNavigate)', () => {
-	it('an awakened Ocean King gains 2 Arcane dice and still gets the destination-change card', () => {
-		expect(STORM_KING_ARCANE_DICE).toBe(2);
+describe('Ocean King: 1 Arcane Attack Dice at the Navigation reveal (unit, onNavigate)', () => {
+	it('an awakened Ocean King gains 1 Arcane die and still gets the destination-change card', () => {
+		expect(STORM_KING_ARCANE_DICE).toBe(1);
 		const { player, log } = fire({ 'Ocean King': 1 }, 'onNavigate', {
 			player: { navigationDestination: 'Fire Region' as never }
 		});
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['arcane', 'arcane']);
-		expect(log).toContain('Ocean King: Gained 2 arcane attack dice.');
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['arcane']);
+		expect(log).toContain('Ocean King: Gained 1 arcane attack dice.');
 		expect(player.pendingDecisions.map((d) => d.kind)).toEqual(['deepSeaHunterRedirect']);
 	});
 
@@ -30,10 +30,10 @@ describe('Ocean King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNav
 		const { player } = fire({ 'Ocean King': 1 }, 'onNavigate', {
 			player: { attackDice: [{ instanceId: 'b1', tier: 'basic' }, { instanceId: 'e1', tier: 'enchanted' }] }
 		});
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'enchanted', 'arcane', 'arcane']);
+		expect(player.attackDice.map((d) => d.tier)).toEqual(['basic', 'enchanted', 'arcane']);
 	});
 
-	it('the dice cap applies: one place left gives 1 die, a full pool gives none', () => {
+	it('the dice cap applies: one place left gives the die, a full pool gives none', () => {
 		const basics = (n: number) => Array.from({ length: n }, (_, i) => ({ instanceId: `d${i}`, tier: 'basic' as const }));
 		const nearCap = fire({ 'Ocean King': 1 }, 'onNavigate', { player: { attackDice: basics(MAX_ATTACK_DICE - 1) } });
 		expect(nearCap.player.attackDice).toHaveLength(MAX_ATTACK_DICE);
@@ -58,7 +58,7 @@ describe('Ocean King: 2 Arcane Attack Dice at the Navigation reveal (unit, onNav
 			player: { navigationDestination: 'Fire Region' as never },
 			extra: { Blue: blue }
 		});
-		expect(arcane(player)).toBe(2);
+		expect(arcane(player)).toBe(1);
 		expect([blue.barrier, blue.brokenBarrier, blue.attackDice.length]).toEqual([6, 0, 0]);
 	});
 });
@@ -109,10 +109,10 @@ function revealWithRed(redClasses: Record<string, number>, faceDown = false) {
 }
 
 describe('Ocean King at the real Navigation reveal (reducer)', () => {
-	it('the owner gains 2 Arcane dice; the other player at the location keeps Barrier and dice', () => {
+	it('the owner gains 1 Arcane die; the other player at the location keeps Barrier and dice', () => {
 		const { red, blue, before } = revealWithRed({ 'Ocean King': 1 });
-		expect(red.attackDice.length - before.red).toBe(2);
-		expect(arcane(red) - before.redArcane).toBe(2);
+		expect(red.attackDice.length - before.red).toBe(1);
+		expect(arcane(red) - before.redArcane).toBe(1);
 		expect(red.pendingDecisions.some((d) => d.kind === 'deepSeaHunterRedirect')).toBe(true);
 		expect(blue.barrier).toBe(before.blue.barrier);
 		expect(blue.brokenBarrier).toBe(before.blue.brokenBarrier);

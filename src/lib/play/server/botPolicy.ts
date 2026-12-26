@@ -607,7 +607,7 @@ export const RANDOM_PROFILE: BotProfile = {
 };
 
 /** Classes that always add raw combat power (flat damage and/or arcane dice). */
-const DAMAGE_CLASSES = ['Beast', 'Hero Ivern', 'Dark Loom', 'Tide Huntress', 'The Corruptor'];
+const DAMAGE_CLASSES = ['Beast', 'Hero Ivern', 'Dark Mystic', 'Tide Huntress', 'The Corruptor'];
 
 /**
  * The default strategic bot — a SAFE SCALER tuned for the escalating 8-rung ladder
@@ -1475,7 +1475,7 @@ function classNeedValue(
 			return needDice || needMaxBarrier ? (c < 1 ? 7 : 2) : 1;
 		case 'Forest Queen':
 			return c < 1 ? 7 : 2;
-		case 'Aureate Mage':
+		case 'Star Aligner':
 			// BUILD-COMPRESSOR: trade a Rune → Enchanted die in the Awakening Phase — dice straight from
 			// the rune economy, bypassing the Fighter(add)→Elementalist(upgrade) two-stage grind.
 			// Only while the dice pool is still below cap.

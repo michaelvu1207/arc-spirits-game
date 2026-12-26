@@ -18,7 +18,7 @@ describe('Mountain Goat', () => {
 				spirits: [spirit(1, { 'Mountain Goat': 1 }), spirit(2, {}, { faceDown: true })],
 				spiritAugmentAttachments: [
 					{ runeId: 'a', spiritId: 's1', spiritSlotIndex: 1, className: 'Fighter' },
-					{ runeId: 'b', spiritId: 's2', spiritSlotIndex: 2, className: 'Aureate Mage' }
+					{ runeId: 'b', spiritId: 's2', spiritSlotIndex: 2, className: 'Star Aligner' }
 				],
 				unplacedAugments: [{ id: 'u1' } as never]
 			}

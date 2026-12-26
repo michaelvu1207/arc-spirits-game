@@ -81,7 +81,7 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-02',
 			name: 'Star Binder',
 			cost: 2,
-			classes: { 'Aureate Mage': 2 },
+			classes: { 'Star Aligner': 2 },
 			origins: { Astral: 1 }
 		},
 		{
@@ -109,7 +109,7 @@ const CATALOG: PlayCatalog = {
 			id: 'spirit-06',
 			name: 'Glass Oracle',
 			cost: 1,
-			classes: { 'Aureate Mage': 1 },
+			classes: { 'Star Aligner': 1 },
 			origins: { Fate: 1 }
 		},
 		{
@@ -172,7 +172,7 @@ const CATALOG: PlayCatalog = {
 		{ id: 'spirit-16', name: 'Cinder Imp', cost: 1, classes: { Rogue: 1 }, origins: { Ember: 1 } },
 		{ id: 'spirit-17', name: 'Gale Dancer', cost: 3, classes: { Scout: 1 }, origins: { Wind: 1 } },
 		{ id: 'spirit-18', name: 'Loam Tender', cost: 2, classes: { 'Root Druid': 1 }, origins: { Forest: 1 } },
-		{ id: 'spirit-19', name: 'Spark Wisp', cost: 1, classes: { 'Aureate Mage': 1 }, origins: { Cyber: 1 } },
+		{ id: 'spirit-19', name: 'Spark Wisp', cost: 1, classes: { 'Star Aligner': 1 }, origins: { Cyber: 1 } },
 		{ id: 'spirit-20', name: 'Dawn Piper', cost: 3, classes: { 'Solar Guardian': 1 }, origins: { Dawn: 1 } },
 		{ id: 'spirit-21', name: 'Coral Scout', cost: 2, classes: { Scout: 1 }, origins: { Tide: 1 } },
 		{ id: 'spirit-22', name: 'Fen Warden', cost: 4, classes: { Guardian: 1 }, origins: { Forest: 1 } },

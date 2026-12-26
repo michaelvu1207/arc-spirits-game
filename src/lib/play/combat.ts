@@ -29,7 +29,7 @@ import { ABYSS_SUMMON_ICON } from './locationInteractions';
 import type { EffectCombatInfo } from './effects/context';
 import { AWAKEN_PROGRESS_KEYS, recordCombatAwakenProgress } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
-import { MERCENARY_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
+import { SHADOW_FIGHTER_NO_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
 import { zarekDamage } from './effects/classes/adaptiveFighter';
 import { feralMonsterTieDamage } from './effects/classes/feral';
 import { FIRETAIL_DAMAGE } from './effects/classes/firetail';
@@ -49,7 +49,9 @@ import {
 	PRINCE_DAMAGE,
 	SACRIFICE_MAX,
 	IVERN_INITIATIVE_DAMAGE,
-	BERSERKER_NO_INITIATIVE_DAMAGE
+	BERSERKER_NO_INITIATIVE_DAMAGE,
+	MYSTIC_INITIATIVE,
+	MYSTIC_INITIATIVE_AT
 } from './rules';
 
 /**
@@ -70,6 +72,7 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.combatInitiativeBonus = 0;
 	player.skipInitiativeRoll = false;
 	player.incomingDamageCap = undefined;
+	player.attackRollSum = undefined;
 	player.rerollAttackDice = false;
 	player.combatValueThisFight = undefined;
 	// No class gives initiative: it is the initiative die, rolled at the start of each combat.
@@ -91,6 +94,24 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
  */
 export function hasInitiativeReroll(player: PrivatePlayerState): boolean {
 	return initiativeRerollSource(player) !== null;
+}
+
+/**
+ * Mystic (5) — "In [Combat], gain 1 initiative." (Michael, 2026-12-26.) With 5 or more Mystic
+ * traits awake (spirits and placed Spirit Augments), the player has 1 more initiative in every
+ * combat, monster or players, on top of what the initiative dice give. Like the other Mystic
+ * levels it is done by the engine, here, and not by a class effect.
+ */
+export function mysticInitiative(player: PrivatePlayerState): number {
+	return (awakenedClassCounts(player)['Mystic'] ?? 0) >= MYSTIC_INITIATIVE_AT ? MYSTIC_INITIATIVE : 0;
+}
+
+/** Add the Mystic (5) initiative to a player's combat, after the `inCombat` effects. */
+function applyMysticInitiative(player: PrivatePlayerState, log: string[], who: string): void {
+	const more = mysticInitiative(player);
+	if (more <= 0) return;
+	player.combatInitiativeBonus = (player.combatInitiativeBonus ?? 0) + more;
+	log.push(`Mystic (5): ${who} ${who === 'you' ? 'gain' : 'gains'} ${more} initiative.`);
 }
 
 /** The class that gives this player the initiative reroll, for the log and the players' view. */
@@ -391,6 +412,8 @@ export function rollAttack(
 	// Assassin (Space Invader) rolls the whole attack twice and keeps the higher
 	// total ("roll twice, take the higher roll"). Default ⇒ a single roll.
 	const total = player.attackRollAdvantage ? Math.max(rollOnce(), rollOnce()) : rollOnce();
+	// What the dice alone show (Star Aligner counts whether it is even).
+	player.attackRollSum = total;
 	// Flat bonus (combatBonus / Woundreaver) added to the rolled dice, then the
 	// whole sum scaled by the per-combat multiplier (Paladin's odd-barrier
 	// doubling). Default multiplier is 1 ⇒ no change.
@@ -398,6 +421,28 @@ export function rollAttack(
 	const value = withBonus * (player.combatDamageMultiplier ?? 1);
 	player.combatValueThisFight = value;
 	return value;
+}
+
+/**
+ * Star Aligner — "In [Combat], when your side's rolled attack dice values sum to an even number,
+ * double your side's total damage." (Michael, 2026-12-26.)
+ * `side` are the players of one side of a combat that have rolled: the one player of a monster
+ * fight, or every player of a side in a combat between players. True when a player of the side
+ * has Star Aligner awake and the values all the side's attack dice show add up to an even number.
+ * The caller doubles the side's whole damage: dice, flat bonuses and other multipliers.
+ * READINGS, NOT HIS WORDS: the dice values are what the dice show after rerolls, before any bonus;
+ * 0 is even, so a roll of all blanks (or a side with no attack dice) doubles what the bonuses
+ * give; with two Star Aligners on a side the damage is doubled once.
+ */
+export function starAlignerDoubles(side: PrivatePlayerState[]): boolean {
+	if (!side.some((p) => (awakenedClassCounts(p)['Star Aligner'] ?? 0) > 0)) return false;
+	const sum = side.reduce((total, p) => total + (p.attackRollSum ?? 0), 0);
+	return sum % 2 === 0;
+}
+
+/** The sum of the values the attack dice of `side` show, for the log. */
+function attackDiceSum(side: PrivatePlayerState[]): number {
+	return side.reduce((total, p) => total + (p.attackRollSum ?? 0), 0);
 }
 
 /** One part of a player's average attack: a class or power and what it adds. */
@@ -486,7 +531,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	if (has('Raged Berserker'))
 		situational.push({ source: 'Raged Berserker', amount: BERSERKER_NO_INITIATIVE_DAMAGE, when: 'if you do not roll your initiative dice', short: 'no initiative roll' });
 	if (has('Shadow Fighter'))
-		situational.push({ source: 'Shadow Fighter', amount: MERCENARY_INITIATIVE_DAMAGE, when: 'with at least 1 initiative', short: 'with initiative' });
+		situational.push({ source: 'Shadow Fighter', amount: SHADOW_FIGHTER_NO_INITIATIVE_DAMAGE, when: 'with 0 initiative', short: 'no initiative' });
 
 	const multiplier = power === 'guardians-accord' ? 2 : 1;
 	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
@@ -580,6 +625,7 @@ export function resolveEncounterCombat(
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repGood });
 	for (const { seat } of good)
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repEvil });
+	for (const { seat, player } of [...evil, ...good]) applyMysticInitiative(player, log, seat);
 	// Fire Fox awakens by entering a combat with another player at the location (attacker or attacked).
 	for (const { seat } of [...evil, ...good]) recordCombatAwakenProgress(state, seat);
 
@@ -622,6 +668,17 @@ export function resolveEncounterCombat(
 	const lockedRolls = new Map<SeatColor, number>();
 	for (const { seat, player } of [...evil, ...good]) {
 		lockedRolls.set(seat, rollAttack(state, player, catalog));
+	}
+	// Star Aligner: a side whose attack dice show an even sum deals double damage.
+	for (const [group, label] of [[evil, 'Evil'], [good, 'Good']] as const) {
+		const players = group.map(({ player }) => player);
+		if (!starAlignerDoubles(players)) continue;
+		for (const { seat, player } of group) {
+			const doubled = (lockedRolls.get(seat) ?? 0) * 2;
+			lockedRolls.set(seat, doubled);
+			player.combatValueThisFight = doubled;
+		}
+		log.push(`Star Aligner: the attack dice of the ${label} side show ${attackDiceSum(players)} in all, an even number — its damage is doubled.`);
 	}
 
 	const rollSide = (group: EncounterCombatant[]): number => {
@@ -854,6 +911,7 @@ export function fightMonster(
 	//    THIS combat before any roll happens.
 	resetCombatFlags(player);
 	applyTrigger(state, seat, 'inCombat', log, { catalog });
+	applyMysticInitiative(player, log, 'you');
 	// Fire Fox awakens by entering a combat with another player at the location (a monster fight too).
 	recordCombatAwakenProgress(state, seat);
 	beforeNavigationPowerCombat(state, seat, false);
@@ -875,7 +933,13 @@ export function fightMonster(
 	const attackRoll = rollAttack(state, player, catalog);
 	const monsterInitiative = rollMonsterInitiative(state, monster.name, log);
 	// Feral Beast: 3 more damage when the player and the monster have the same initiative (known only now).
-	const rolledDamage = attackRoll + feralMonsterTieDamage(player, initiative, monsterInitiative, log);
+	let rolledDamage = attackRoll + feralMonsterTieDamage(player, initiative, monsterInitiative, log);
+	// Star Aligner: an even sum on the attack dice doubles the whole damage.
+	if (starAlignerDoubles([player])) {
+		log.push(`Star Aligner: your attack dice show ${attackDiceSum([player])} in all, an even number — your damage is doubled (${rolledDamage} to ${rolledDamage * 2}).`);
+		rolledDamage *= 2;
+		player.combatValueThisFight = rolledDamage;
+	}
 	/** At least as much initiative as the monster: the player's attack lands whatever the monster's hit does. */
 	const hasInitiative = initiative >= monsterInitiative;
 	/** More initiative than the monster: the player attacks before it. */

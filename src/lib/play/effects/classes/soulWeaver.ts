@@ -11,4 +11,6 @@ import type { ClassAbility } from './types';
 //       This is handled beside corruption's full-restore step in combat.ts.
 //   (3) At >=3, your side may attack simultaneously (combat.ts).
 //   (4) At >=4, your spirits can hold a second augment (augments.ts).
+//   (5) At >=5, 1 more initiative in every combat (combat.ts `mysticInitiative`; Michael,
+//       2026-12-26: "create a mystic 5 trait, it should grant +1 initiative in combat").
 export const ability: ClassAbility[] = [];

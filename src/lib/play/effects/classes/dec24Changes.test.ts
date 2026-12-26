@@ -84,7 +84,7 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 	});
 	it('Apothecary Fairy offers the Max Barrier choice at 10 Max Barrier while a Barrier is broken, and it restores 1', () => {
 		const queen = { ...spirit(1, { 'Apothecary Fairy': 1 }, { name: 'Apothecary Fairy', id: AWAKEN_SPIRIT_IDS.fairyQueen }), cost: 9 };
-		const arcane = { ...spirit(2, {}, { name: 'Dark Loom' }), cost: 7 };
+		const arcane = { ...spirit(2, {}, { name: 'Dark Mystic' }), cost: 7 };
 		const cardOf = (barrier: number) => {
 			const p = makePlayer({ maxBarrier: 10, barrier, brokenBarrier: 10 - barrier, spirits: [queen, arcane] });
 			const state = makeState(p);
@@ -281,7 +281,7 @@ describe('Second batch of 24 December 2026: names and written texts', () => {
 		expect(brief).not.toContain('Moon Traitor');
 	});
 	it('the four Fallen Moon cards: "While Fallen, do no actions at the Arcane Abyss." (2026-12-26; from 24 December "Be Fallen and do no location actions.")', () => {
-		for (const name of ['Shadow Fighter', 'Dark Loom', 'World Ender', 'Night Witch'])
+		for (const name of ['Shadow Fighter', 'Dark Mystic', 'World Ender', 'Night Witch'])
 			expect(card(name).awaken).toEqual({ kind: 'text', text: 'While Fallen, do no actions at the Arcane Abyss.' });
 		expect(card('The Corruptor').awaken).toEqual({ kind: 'text', text: 'Go to the Arcane Abyss. Do no location actions.' });
 		expect(brief).toContain('how "While Fallen, do no actions at the Arcane Abyss." is played');
@@ -292,8 +292,8 @@ describe('Second batch of 24 December 2026: names and written texts', () => {
 		expect(brief.toLowerCase()).not.toContain('location interaction');
 		expect(classText('Star Traveler')).toBe('In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.');
 	});
-	it('Dark Loom and Aurelion', () => {
-		expect(classText('Dark Loom')).toBe('Each [Awakening] phase, gain 1 Enchanted Attack Dice.');
+	it('Dark Mystic and Aurelion', () => {
+		expect(classText('Dark Mystic')).toBe('Each [Awakening] phase, gain 1 Enchanted Attack Dice.');
 		expect(classText('Aurelion')).toBe('Each [Awakening] phase, if you are Good, gain 1 VP.');
 	});
 });

@@ -100,10 +100,10 @@ describe('Raged Berserker — in a combat', () => {
 		}
 	});
 
-	it('cards that ask for initiative see 0: no Shadow Fighter or Hero Ivern damage, Hero Ironmane and Hero Ivern reduce the hit', () => {
+	it('cards that ask for initiative see 0: Shadow Fighter adds its 3 (2026-12-26: 3 more damage with 0 initiative), no Hero Ivern damage, Hero Ironmane and Hero Ivern reduce the hit', () => {
 		for (const seed of SEEDS.slice(0, 30)) {
 			const fighter = berserker({ berserkerNoInitiative: true }, { 'Shadow Fighter': 1 });
-			expect(fightMonster(makeState(fighter, {}, seed), 'Red', undefined, 0)!.playerDamage).toBe(3);
+			expect(fightMonster(makeState(fighter, {}, seed), 'Red', undefined, 0)!.playerDamage).toBe(6); // 3 Raged Berserker + 3 Shadow Fighter
 			const heroes = berserker({ berserkerNoInitiative: true, monsterHand: [monster(99, 6)] }, { 'Hero Ivern': 1, 'Hero Ironmane': 1 });
 			const result = fightMonster(makeState(heroes, {}, seed), 'Red', undefined, 0)!;
 			expect(result.playerDamage).toBe(3);

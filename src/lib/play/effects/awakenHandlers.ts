@@ -20,7 +20,7 @@ import { runesAreWild } from './matMatch';
  *   2. cultivate progress — Contessa, Arcane Huntress and the three location
  *      Fairies. `applyCultivate` records the matching progress flags.
  *   3. event progress — Shadowtaker (The Corruptor), Traveling Trader and the Moon rework spirits
- *      (Shadow Fighter, Night Witch, Exiled Princess); Dark Loom checks Fallen. Every Moon awaken except The Corruptor
+ *      (Shadow Fighter, Night Witch, Exiled Princess); Dark Mystic checks Fallen. Every Moon awaken except The Corruptor
  *      needs the owner Fallen at the moment of awakening ({@link fallenToAwaken}).
  *
  * Every spirit listed here is "scripted"; a text spirit NOT keyed here falls to
@@ -96,7 +96,7 @@ function selectionFrom(ctx: AwakenHandlerContext): AwakenDiscardRef[] | undefine
 
 export const AWAKEN_SPIRIT_IDS = {
 	arcaneHuntress: 'cafb6cfb-11f8-476c-a275-a5b8179630d2',
-	/** Dark Loom (Sorcerer): "Be Evil in the Awakening Phase." */
+	/** Dark Mystic (Sorcerer): "Be Evil in the Awakening Phase." */
 	argentLoom: 'e75cb10c-fee4-488b-a213-e663c0fecae7',
 	astrobiologist: '67c591ab-4227-4656-8697-247243975076',
 	/** Archived; retained only as a stable id for old replays/tests. */
@@ -143,7 +143,7 @@ export const AWAKEN_SPIRIT_IDS = {
 export const AWAKEN_PROGRESS_KEYS = {
 	/** World Ender (Contessa id): ended a Location step with no location action while Fallen. */
 	contessa: 'awaken:contessa',
-	/** Dark Loom: ended a Location step with no location action while Fallen. */
+	/** Dark Mystic: ended a Location step with no location action while Fallen. */
 	argentLoom: 'awaken:argentLoom',
 	/** Cosmic Guardian: became corrupted during combat. */
 	cosmicGuardian: 'awaken:cosmicGuardian',
@@ -223,7 +223,7 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
 
 /**
  * The Moon spirits that awaken by a Location step with no location action.
- *  - Shadow Fighter, Dark Loom, World Ender, Night Witch — "While Fallen, do no actions at the
+ *  - Shadow Fighter, Dark Mystic, World Ender, Night Witch — "While Fallen, do no actions at the
  *    Arcane Abyss." (Michael, 2026-12-26, BALANCE thread: "be fallen and do no location actions is
  *    too vague. it should be While Evil, do no actions at the Arcane Abyss.", then "Evil//fallen
  *    whatever the original text said": the text said Fallen, so Fallen stays.) The Arcane Abyss is
@@ -829,7 +829,7 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 
 	// ── Category 2: event progress flags ──────────────────────────────────────
 	// Moon: The Corruptor — "Go to the Arcane Abyss. Do no location actions." (any status,
-	// 2026-11-30). Shadow Fighter, Dark Loom, World Ender, Night Witch — "While Fallen, do no
+	// 2026-11-30). Shadow Fighter, Dark Mystic, World Ender, Night Witch — "While Fallen, do no
 	// actions at the Arcane Abyss." (2026-12-26), and the owner must be Fallen at the moment of
 	// awakening too (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken
 	// them", The Corruptor excepted).

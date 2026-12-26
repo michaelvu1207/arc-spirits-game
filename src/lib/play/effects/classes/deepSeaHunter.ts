@@ -5,12 +5,13 @@ import type { EffectContext } from '../context';
 import type { ClassAbility, ClassDecisions } from './types';
 import { syncJungleGirl } from './wildling';
 
-// Ocean King — "At the Navigation reveal, you may change your destination and gain 2 Arcane Attack
-// Dice." (Michael, 3 December 2026: "Storm king should be at navigation reveal, you may change your
-// destination and gain 2 Arcane Attack Dice.") The dice come at every Navigation reveal, through the
-// normal gain path (the dice cap applies). Until 3 December 2026 the class flipped 2 Barriers of all
+// Ocean King — "At the Navigation reveal, you may change your destination and gain 1 Arcane Attack
+// Dice." (Michael, 26 December 2026, BALANCE thread: "ocean king should grant 1 arcane attack
+// instead of 2". From 3 December 2026 it was 2: "Storm king should be at navigation reveal, you may
+// change your destination and gain 2 Arcane Attack Dice.") The die comes at every Navigation reveal,
+// through the normal gain path (the dice cap applies). Until 3 December 2026 the class flipped 2 Barriers of all
 // other players at the location instead of giving dice; that is gone.
-export const STORM_KING_ARCANE_DICE = 2;
+export const STORM_KING_ARCANE_DICE = 1;
 
 export const ability: ClassAbility[] = [
 	{

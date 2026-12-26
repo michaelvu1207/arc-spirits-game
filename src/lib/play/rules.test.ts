@@ -149,7 +149,7 @@ describe('a summon on a full board replaces a spirit of the player\'s choice', (
 		const setup = () => {
 			const state = fullBoardWithAbyssDraw(now);
 			const red = state.players.Red!;
-			// By id: Moon Cultist, Dark Loom, Night Witch.
+			// By id: Moon Cultist, Dark Mystic, Night Witch.
 			const card = (id: string) => now.spirits.find((s) => s.id === id)!;
 			const put = (slot: number, id: string, isFaceDown: boolean) => {
 				const c = card(id);
