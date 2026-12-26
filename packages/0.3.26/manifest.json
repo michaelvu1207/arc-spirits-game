@@ -1,0 +1,35 @@
+{
+	"version": "0.3.26",
+	"createdAt": "2026-12-26T21:56:02.798Z",
+	"parent": "0.3.25",
+	"notes": "Ash Paladin caps incoming damage at 6. Aureate Mage is Star Aligner: 1 Arcane die, and an even sum on your side's attack dice doubles your side's damage. Shadow Fighter: 3 more damage with 0 initiative. Dark Loom is Dark Mystic. Ocean King gains 1 Arcane die. Mystic (5): 1 initiative in combat.",
+	"sha256": "4da6a04612bd94a4e042b1cb7f0862af5d58716bcea44b843e4051954358811d",
+	"rulesHash": "8f2cb368048ae2f0d4b2b70a0f2da7bcfe38d1ec3fe65886506f515b233cb459",
+	"art": {
+		"id": "0440b106778e008f",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
