@@ -1500,6 +1500,16 @@
 		overscroll-behavior: none;
 	}
 
+	/* In a short desktop window, let the phase bar size its own row. Unlike a
+	   touch phone's vertical rail it sits directly above every stage heading. */
+	@media (orientation: landscape) and (max-height: 520px) and (pointer: fine) {
+		.shell {
+			display: grid;
+			grid-template-rows: auto minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
 	/* Splat background sits behind the frame (and the live world reads through). */
 	.splat-layer {
 		position: absolute;

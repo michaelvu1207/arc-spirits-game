@@ -362,14 +362,18 @@
 		}
 	}
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: fine) {
-		/* A short desktop window still has a horizontal phase bar. Use the
-		   space below it for the cards instead of a full-size heading. */
+		/* The second grid row starts at the measured bottom of the phase bar.
+		   Keep the pager absolute so the content can never enlarge the shell. */
+		.pager {
+			grid-area: 2 / 1;
+			padding-top: 0;
+		}
 		.pager:is([data-focus='choice'], [data-focus='abyss']) {
 			--stage-instruction-top: 0.1rem;
 			--stage-instruction-height: 1.6rem;
 			--stage-title-size: 1.15rem;
 			--stage-view-gap: 0.25rem;
-			padding-block: 3.1rem 0.25rem;
+			padding-bottom: 0.25rem;
 		}
 		.pager:is([data-focus='choice'], [data-focus='abyss']) .stage-cell {
 			padding-block: 0;

@@ -464,6 +464,24 @@
 			min-height: 44px;
 		}
 	}
+	@media (orientation: landscape) and (max-height: 520px) and (pointer: fine) {
+		.nav-bar {
+			position: relative;
+			grid-area: 1 / 1;
+			padding-bottom: 0;
+			min-height: 44px;
+		}
+	}
+	@media (orientation: landscape) and (max-width: 760px) and (pointer: fine) {
+		/* Let the banner and the buttons negotiate width rather than overlap. */
+		.nav-controls {
+			position: static;
+			flex-shrink: 0;
+			gap: 0.3rem;
+		}
+		.nav-full, .nav-mini { justify-content: flex-start; }
+	}
+
 	/* A phone on its side: no middle (PhaseRail shows the round), the controls sit beside the rail. */
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
 		.nav-bar {

@@ -41,7 +41,19 @@ test('printed monster decks show personal kills, remaining cards and the current
 	}
 	await expect(picker.locator('.back-numeral')).toHaveCount(0);
 	await expect(page.getByTestId('monster-permanent').locator('.deck-state')).toHaveCount(0);
-	await page.setViewportSize({ width: 568, height: 320 });
+	// At tablet widths a two-line phase bar replaces the compact round banner.
+	// Neither may cover the deck instruction or the controls in a short window.
+	for (const [width, height] of [[844, 390], [640, 360], [568, 320]]) {
+		await page.setViewportSize({ width, height });
+		await expect.poll(() => page.getByTestId('main-scene-instruction').evaluate((title) => {
+			const header = document.querySelector('.nav-bar')!;
+			const buttons = header.querySelector('.nav-controls')!.getBoundingClientRect();
+			return title.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1 &&
+				Array.from(header.querySelectorAll('.phase-bar, .banner')).every((v) =>
+					v.getBoundingClientRect().right <= buttons.left + 1
+				);
+		})).toBe(true);
+	}
 	for (const card of await picker.getByRole('button').all()) {
 		await expect(card).toBeInViewport({ ratio: 0.99 });
 		await card.click({ trial: true });

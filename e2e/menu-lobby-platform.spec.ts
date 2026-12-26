@@ -18,6 +18,27 @@ async function openLobby(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Custom Lobby' })).toBeVisible();
 }
 
+test('the nine-Guardian picker shows Eclipse’s art, starting choice and ability separately from Illumina', async ({ page }) => {
+	await page.goto('/play');
+	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
+	await page.evaluate(async (file) => (await import(file)).showCurrentGuardians(), '/e2e/stage-fixtures.ts');
+	const picker = page.getByTestId('guardian-picker');
+	await expect(picker.getByRole('option')).toHaveCount(9);
+	await expect(picker.getByRole('option', { name: 'Illumina B' })).toHaveCount(0);
+	await picker.getByRole('option', { name: 'Illumina', exact: true }).click();
+	await expect(picker.getByTestId('guardian-ability')).toContainText('Sun Rune');
+	await picker.getByRole('option', { name: 'Eclipse' }).click();
+	await expect(picker.getByText('Guardian of the Eclipse', { exact: true })).toBeVisible();
+	await expect(picker.getByText('Your choice', { exact: true })).toBeVisible();
+	await expect(picker.getByTestId('guardian-ability')).toContainText('as many Sun spirits as Moon spirits');
+	const portrait = picker.getByRole('img', { name: 'Eclipse', exact: true });
+	await expect.poll(() => portrait.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+	await page.setViewportSize({ width: 844, height: 390 });
+	await expect(portrait).toBeInViewport({ ratio: 0.98 });
+	await picker.getByRole('button', { name: 'Confirm Eclipse' }).click();
+	await expect(page.locator('[data-chosen="Eclipse"]')).toHaveCount(1);
+});
+
 async function enterNavigation(page: Page) {
 	// Both players are entering a new game. The stage can mount just before
 	// Starting Spirits; checking for its absence then would race the opening.

@@ -20,6 +20,28 @@ async function stage(width: number) {
 	return target;
 }
 
+/** The checked-in ML training catalog predates the live roster. Use the same
+ * current artwork registry and playability filter as a new room. */
+export async function showCurrentGuardians() {
+	const { GUARDIAN_NAMES } = await import('../src/lib/play/guardianArt');
+	const { playableGuardians } = await import('../src/lib/play/guardians');
+	const { default: GuardianPicker } = await import('../src/lib/components/play2d/shell/GuardianPicker.svelte');
+	const target = await stage(1440);
+	const view = mount(GuardianPicker, {
+		target,
+		props: {
+			open: true,
+			guardians: playableGuardians([...GUARDIAN_NAMES]),
+			onPick: (name: string) => { target.dataset.chosen = name; },
+			onClose: () => {}
+		}
+	});
+	dispose = () => {
+		void unmount(view);
+		target.remove();
+	};
+}
+
 export async function showFight(combats: CombatState[]) {
 	const target = await stage(560);
 	const view = mount(CombatOverlay, { target, props: { combats, mySeat: 'Red' } });
