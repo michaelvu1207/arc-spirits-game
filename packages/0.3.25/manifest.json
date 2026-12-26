@@ -1,0 +1,35 @@
+{
+	"version": "0.3.25",
+	"createdAt": "2026-12-26T21:27:17.161Z",
+	"parent": "0.3.24",
+	"notes": "Shadow Fighter, Dark Loom, World Ender and Night Witch awaken with: While Fallen, do no actions at the Arcane Abyss.",
+	"sha256": "d192c79961eba809348df50aafd890013f2f19283d3a3a6f193b6d60899eb8c8",
+	"rulesHash": "8b7195ddbfbad950d6bd61ed242d43af7b590d4e26f5032b52c06b3575be3b3b",
+	"art": {
+		"id": "e30d7c4ee94b0c61",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}

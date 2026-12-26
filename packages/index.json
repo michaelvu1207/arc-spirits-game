@@ -1,5 +1,5 @@
 {
-	"live": "0.3.24",
+	"live": "0.3.25",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -1047,6 +1047,35 @@
 			"rulesHash": "5756f2cfb566fea3d6c9c6d41e9d171661f61b31399391b852ac6c170dc8d4a4",
 			"art": {
 				"id": "bc527e3f77c1ce05",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.25",
+			"createdAt": "2026-12-26T21:27:17.161Z",
+			"parent": "0.3.24",
+			"notes": "Shadow Fighter, Dark Loom, World Ender and Night Witch awaken with: While Fallen, do no actions at the Arcane Abyss.",
+			"sha256": "d192c79961eba809348df50aafd890013f2f19283d3a3a6f193b6d60899eb8c8",
+			"rulesHash": "8b7195ddbfbad950d6bd61ed242d43af7b590d4e26f5032b52c06b3575be3b3b",
+			"art": {
+				"id": "e30d7c4ee94b0c61",
 				"files": 495
 			},
 			"counts": {
