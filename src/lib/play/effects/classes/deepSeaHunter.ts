@@ -1,5 +1,5 @@
 import { LOCATIONS, LOCATION_LABEL, locationLabel } from '../../locations';
-import { RETIRED_DESTINATIONS, type NavigationDestination, type SeatColor } from '../../types';
+import { RETIRED_DESTINATIONS, type NavigationDestination, type PrivatePlayerState, type SeatColor } from '../../types';
 import { runAction } from '../actions';
 import { pixiaFollows } from '../../guardians';
 import type { EffectContext } from '../context';
@@ -13,6 +13,15 @@ import { syncJungleGirl } from './wildling';
 // through the normal gain path (the dice cap applies). Until 3 December 2026 the class flipped 2 Barriers of all
 // other players at the location instead of giving dice; that is gone.
 export const STORM_KING_ARCANE_DICE = 1;
+export const OCEAN_KING_REDIRECT = 'deepSeaHunterRedirect';
+
+/** A previous round's unanswered redirect cannot write a public destination (and
+ *  carry a secret Pixia follower there) during the next secret Navigation. */
+export function lapseOceanKingRedirect(player: PrivatePlayerState): void {
+	if (player.pendingDecisions?.some((d) => d.kind === OCEAN_KING_REDIRECT)) {
+		player.pendingDecisions = player.pendingDecisions.filter((d) => d.kind !== OCEAN_KING_REDIRECT);
+	}
+}
 
 export const ability: ClassAbility[] = [
 	{
@@ -29,7 +38,7 @@ export const ability: ClassAbility[] = [
 				actions: [
 					{
 						kind: 'choose',
-						decisionKind: 'deepSeaHunterRedirect',
+						decisionKind: OCEAN_KING_REDIRECT,
 						prompt: 'At the Navigation reveal, you may change your destination.',
 						options: [
 							{ id: 'keep', label: 'Keep my destination' },
@@ -55,7 +64,7 @@ function rebuildOccupancy(ctx: EffectContext): void {
 }
 
 export const decisions: ClassDecisions = {
-	deepSeaHunterRedirect(ctx, optionId) {
+	[OCEAN_KING_REDIRECT](ctx, optionId) {
 		// A decision saved before the Mountain Region left the map may still offer it: the Forest.
 		const target: string = RETIRED_DESTINATIONS[optionId] ?? optionId;
 		if (target === 'keep' || !(target in LOCATIONS)) return;

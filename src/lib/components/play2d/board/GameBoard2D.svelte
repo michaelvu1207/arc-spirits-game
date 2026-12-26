@@ -44,6 +44,7 @@
 	import InfoLegend from '../hud/InfoLegend.svelte';
 	import { infoContextFor } from '../hud/infoContext';
 	import Leaderboard from '../hud/Leaderboard.svelte';
+	import { navigatesWithAPlayer, pixiaNavigateCard, pixiaPartners, PIXIA_GAIN_KIND } from '$lib/play/guardians';
 	import { pendingDiceReplacement } from '$lib/play/diceReplacement';
 	import MainStage, { type ActiveAction, type StageTakeover } from './MainStage.svelte';
 	import CompositionStage from '../seat/CompositionStage.svelte';
@@ -249,11 +250,19 @@
 	// Only legacy saves can have a Power choice in progress. Neither a held
 	// Power nor a spendable rune is an action in the current game.
 	const powerChoice = $derived(replacingDice ? null : navigationPowerChoice(room, mySeat));
-	const canPickDestination = $derived(navOpen && !navExpired && !!mySeat && !powerChoice && !replacingDice && !busy);
+	const playerNavigation = $derived(navOpen && !!mySeat && navigatesWithAPlayer(room, mySeat));
+	const canNavigate = $derived(navOpen && !navExpired && !!mySeat && !powerChoice && !replacingDice && !busy);
+	const canPickDestination = $derived(canNavigate && !playerNavigation);
+	// Show a choice immediately, without editing the store's decision or inventing a
+	// destination. A rejection, new round or replacement card drops this local preview.
+	let choosingPlayer = $state<{ id: string; seat: SeatColor } | null>(null);
+	const following = $derived(playerNavigation
+		? myPlayer?.navigateWith ?? (choosingPlayer && pixiaNavigateCard(myPlayer)?.id === choosingPlayer.id ? choosingPlayer.seat : null)
+		: null);
 	// Re-read time at input, including the gap before the next timer tick or
 	// the first click after the browser has suspended a background tab.
-	function canSubmitDestination() {
-		return canPickDestination && !boardCovered &&
+	function canSubmitNavigation() {
+		return canNavigate && !boardCovered &&
 			(navDeadline == null || playState.serverNow() < navDeadline);
 	}
 	// Show the map immediately while changing a selection. Keep the authoritative
@@ -557,7 +566,7 @@
 	let sidePage = $state<'traits' | 'players' | null>(null);
 	// On a paged phone the centre is its own swipe page: bring it forward when a choice opens there.
 	$effect(() => {
-		if (moment === 'powerChoice') frame?.showStage();
+		if (moment === 'powerChoice' || playerNavigation || needsPixiaGain) frame?.showStage();
 	});
 
 
@@ -580,14 +589,30 @@
 	}
 
 	// ── Navigation ─────────────────────────────────────────────────────────
+	async function choosePlayer(id: string, target: SeatColor) {
+		if (!canSubmitNavigation() || !mySeat || !playerNavigation || following) return;
+		const card = pixiaNavigateCard(myPlayer);
+		const optionId = `with:${target}`;
+		if (card?.id !== id || !pixiaPartners(room, mySeat).includes(target) ||
+			!card.options.some((choice) => choice.id === optionId)) return;
+		playSfx('nav-lock');
+		choosingPlayer = { id, seat: target };
+		try {
+			await send('choose-player', { type: 'resolveDecision', decisionId: id, optionId });
+		} finally {
+			choosingPlayer = null;
+		}
+	}
+
 	function unlockDestination() {
-		if (!canSubmitDestination() || !lockedDestination) return;
+		if (!canSubmitNavigation() || !mySeat || !room.navigation[mySeat]?.locked) return;
+		if (playerNavigation ? !myPlayer?.navigateWith : !lockedDestination) return;
 		playSfx('nav-unlock');
 		void send('unlock', { type: 'unlockNavigation' });
 	}
 
 	function handleSelectDestination(destination: NavigationDestination) {
-		if (!canSubmitDestination()) return;
+		if (!canPickDestination || !canSubmitNavigation()) return;
 		if (lockedDestination === destination) {
 			unlockDestination();
 			return;
@@ -1048,7 +1073,8 @@
 	);
 	// A decision is being staged in the centre (a payment takeover, a Power choice): the pass
 	// control parks until it is finished or cancelled.
-	const stageDeciding = $derived(replacingDice || stageTakeover !== null || moment === 'powerChoice');
+	const needsPixiaGain = $derived(myPlayer?.pendingDecisions?.some((d) => d.kind === PIXIA_GAIN_KIND) ?? false);
+	const stageDeciding = $derived(replacingDice || needsPixiaGain || stageTakeover !== null || moment === 'powerChoice');
 	// The RULES verdict comes from the engine when available (F3: the client no
 	// longer re-derives phase legality and misses cases like a location-phase
 	// corruption discard). Without affordances, keep the legacy client guess.
@@ -1060,7 +1086,7 @@
 	const passBlockedReason = $derived.by(() => {
 		// Monster choices already provide Back / Put it back. Passing stays
 		// blocked, but a second, disabled control would only repeat that decision.
-		if (!passViewGates || replacingDice || stageTakeover === 'monster') return null;
+		if (!passViewGates || replacingDice || needsPixiaGain || stageTakeover === 'monster') return null;
 		if (stageDeciding) return 'Finish or cancel the current action';
 		if (myAffordances && !myAffordances.canPass) {
 			return myAffordances.passBlockedReason ?? myAffordances.pendingWork[0]?.label ?? null;
@@ -1238,7 +1264,7 @@
 			bind:sidePage
 			focus={viewingProfile
 				? 'profile'
-				: replacingDice || stageTakeover === 'monster'
+				: replacingDice || playerNavigation || needsPixiaGain || stageTakeover === 'monster'
 					? 'choice'
 					: room.phase === 'location' && myPlayer?.navigationDestination === 'Arcane Abyss'
 						? 'abyss'
@@ -1258,6 +1284,7 @@
 							mode={room.mode ?? 'casual'}
 							pendingKind={guidePendingKind}
 							{lockedDestination}
+							{playerNavigation}
 							destination={myPlayer?.navigationDestination ?? null}
 						/>
 					</div>
@@ -1288,7 +1315,10 @@
 						{assets}
 						{spiritImages}
 						{activeAction}
-						canPick={canPickDestination}
+						canPick={canNavigate}
+						{playerNavigation}
+						{following}
+						onChoosePlayer={choosePlayer}
 						{navExpired}
 						{lockedDestination}
 						confirmedDestination={myConfirmedDestination}

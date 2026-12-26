@@ -43,6 +43,16 @@ describe('which page of the icon guide fits', () => {
 		expect(infoContextFor(base({ room: nav, navView: 'enter' }))).toBe('realmEntry');
 	});
 
+	test('Pixia follows another seat, except when alone or watching the reveal', () => {
+		const pixia = player({ selectedGuardian: 'Pixia' });
+		const nav = room({ phase: 'navigation', players: { Red: pixia }, activeSeats: ['Red', 'Blue'] });
+		const input = base({ room: nav, navOpen: true, navView: 'browse', myPlayer: pixia });
+		expect(infoContextFor(input)).toBe('playerNavigation');
+		expect(infoContextFor({ ...input, mySeat: null })).toBe('spectator');
+		expect(infoContextFor({ ...input, navView: 'reveal' })).toBe('destinationReveal');
+		expect(infoContextFor({ ...input, room: { ...nav, activeSeats: ['Red'] } })).toBe('navigation');
+	});
+
 	test('a forced discard comes before the location, but not during a fight', () => {
 		const owing = player({ pendingCorruptionDiscard: { count: 1 } });
 		expect(infoContextFor(base({ myPlayer: owing }))).toBe('corruptionDiscard');

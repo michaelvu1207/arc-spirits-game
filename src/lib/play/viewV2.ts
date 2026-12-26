@@ -1,4 +1,4 @@
-import { taronDuelTarget } from './guardians';
+import { pixiaDecisionInPhase, taronDuelTarget } from './guardians';
 import { upgradeRelicRuneSlots } from './baseRunes';
 import { recomputeAwakenEligibility } from './phases';
 /**
@@ -408,9 +408,10 @@ export function computeLegalCommandTypes(
  * client uses `pendingWork` (not this list) to decide whether a prompt actually needs surfacing.
  */
 const CANDIDATE_TYPES_BY_PHASE: Record<GamePhase, GameCommandType[]> = {
-	navigation: ['lockNavigation', 'unlockNavigation', 'chooseNavigationPower'],
-	encounter: ['passEncounter', 'initiatePvp', 'resolveNavigationPower'],
+	navigation: ['lockNavigation', 'unlockNavigation', 'chooseNavigationPower', 'resolveDecision'],
+	encounter: ['passEncounter', 'initiatePvp', 'resolveNavigationPower', 'resolveDecision'],
 	location: [
+		'resolveDecision',
 		'tradeNavigationPower',
 		'chooseNavigationPower',
 		'resolveNavigationPower',
@@ -577,6 +578,16 @@ export function describePendingWork(
 	if (player.pendingNavigationTrade) work.push({ kind: 'power', label: 'Resolve the trade offer' });
 	if (player.pendingPowerDrafts?.length && player.actionsUsedThisRound.includes('gain-power'))
 		work.push({ kind: 'power', label: 'Choose a Power', count: player.pendingPowerDrafts.length });
+
+	const pixia = pixiaDecisionInPhase(state.phase, player);
+	if (pixia) {
+		work.push({
+			kind: 'decision',
+			label: state.phase === 'navigation' ? 'Choose a player to navigate with' : 'Choose Pixia’s gain',
+			count: 1,
+			ids: [pixia.id]
+		});
+	}
 
 	// Phase-independent obligations — mirror seatHasResolutionWork's pre-switch checks
 	// (an in-flight draw/reward or an unplaced augment holds the seat in ANY resolution step).
@@ -919,7 +930,11 @@ function passBlockedReasonFor(
 	player: PrivatePlayerState,
 	pendingWork: PendingWorkDescriptor[]
 ): string {
-	const binding = pendingWork.find((w) => !VOLUNTARY_WORK_KINDS.has(w.kind));
+	// Pixia's gain is optional. Never name it instead of an actual pending payment.
+	const optionalGain = phase === 'location' ? pixiaDecisionInPhase(phase, player) : null;
+	const binding = pendingWork.find((w) =>
+		!VOLUNTARY_WORK_KINDS.has(w.kind) && !(optionalGain && w.ids?.includes(optionalGain.id))
+	);
 	if (binding) return binding.label;
 	if (phase === 'location' && player.pendingMonsterDraw?.cards.length) {
 		return 'Keep the revealed monster card or put it back before ending your turn.';

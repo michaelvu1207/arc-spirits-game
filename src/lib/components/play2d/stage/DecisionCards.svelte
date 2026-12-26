@@ -9,6 +9,7 @@
 	 */
 	import type { PendingDecision, PlayerProjection } from '$lib/play/types';
 	import type { SeatAffordances } from '$lib/play/viewV2';
+	import { PIXIA_GAIN_KIND, PIXIA_BASIC_DICE, PIXIA_MAX_BARRIER } from '$lib/play/guardians';
 	import { decisionPickerSpec } from '$lib/play/decisionPicker';
 	import { pendingDiceReplacement } from '$lib/play/diceReplacement';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
@@ -23,6 +24,8 @@
 		busy?: boolean;
 		/** Prefix of the cards' test ids ("decision", or "ability-choice" in Awakening). */
 		testidPrefix: string;
+		/** Navigation owns Pixia's follow choice separately from any starting rune. */
+		choices?: PendingDecision[];
 		onResolve: (decisionId: string, optionId: string, selectedInstanceIds?: string[]) => void;
 	}
 	let {
@@ -31,10 +34,17 @@
 		seatAffordances = null,
 		busy = false,
 		testidPrefix,
+		choices,
 		onResolve
 	}: Props = $props();
 
-	const decisions = $derived(myPlayer?.pendingDecisions ?? []);
+	const decisions = $derived(choices ?? myPlayer?.pendingDecisions ?? []);
+	const gainLabels: Record<string, string> = {
+		die: `+${PIXIA_BASIC_DICE} Basic Attack Die`,
+		barrier: `+${PIXIA_MAX_BARRIER} Max Barrier`,
+		upgrade: 'Upgrade weakest die',
+		no: 'Skip'
+	};
 	// One offer at a time: replacing a die can change the next offer's eligible pool.
 	const replacement = $derived(pendingDiceReplacement(myPlayer));
 	// Engine picker requirements (§5.4), keyed by decisionId, ship on the 'decision' pendingWork
@@ -79,18 +89,47 @@
 	{/key}
 {:else}
 	{#each decisions as choice (choice.id)}
-		{@const cls = decisionClassName(choice.kind)}
-		<DecisionCard
-			decision={choice}
-			pickerSpec={pickerSpecFor(choice)}
-			attackDice={myPlayer?.attackDice ?? []}
-			dieImage={(tier) => attackDieImageUrl(assets, tier)}
-			classIcon={cls ? classIconByName(assets, cls) : choice.kind === 'runeOfChoice' ? iconPoolUrl(assets.iconPool, RESOURCE_ICON_IDS.rune) : null}
-			optionIcon={(optionId) => (choice.kind === 'runeOfChoice' ? storageUrl(assets.matAssets.get(optionId)?.icon_path ?? null) : null)}
-			sourceLabel={choice.sourceLabel ?? cls}
-			{busy}
-			{testidPrefix}
-			{onResolve}
-		/>
+		{#if choice.kind === PIXIA_GAIN_KIND}
+			<div class="bonus" role="group" aria-label="Pixia’s bonus" data-testid="pixia-gain">
+				{#each choice.options as option (option.id)}
+					<button
+						type="button"
+						class="game-btn ghost"
+						class:skip={option.id === 'no'}
+						disabled={busy}
+						data-testid={`${testidPrefix}-${choice.id}-${option.id}`}
+						onclick={() => onResolve(choice.id, option.id)}
+					>
+						{gainLabels[option.id] ?? option.label}
+					</button>
+				{/each}
+			</div>
+		{:else}
+			{@const cls = decisionClassName(choice.kind)}
+			<DecisionCard
+				decision={choice}
+				pickerSpec={pickerSpecFor(choice)}
+				attackDice={myPlayer?.attackDice ?? []}
+				dieImage={(tier) => attackDieImageUrl(assets, tier)}
+				classIcon={cls ? classIconByName(assets, cls) : choice.kind === 'runeOfChoice' ? iconPoolUrl(assets.iconPool, RESOURCE_ICON_IDS.rune) : null}
+				optionIcon={(optionId) => (choice.kind === 'runeOfChoice' ? storageUrl(assets.matAssets.get(optionId)?.icon_path ?? null) : null)}
+				sourceLabel={choice.sourceLabel ?? cls}
+				{busy}
+				{testidPrefix}
+				{onResolve}
+			/>
+		{/if}
 	{/each}
 {/if}
+
+<style>
+	.bonus {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		width: min(100%, 44rem);
+		gap: 0.65rem;
+	}
+	.bonus button { min-height: 44px; }
+	.bonus .skip { color: var(--color-parchment, #d8d2e8); }
+</style>

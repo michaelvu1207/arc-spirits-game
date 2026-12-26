@@ -12,6 +12,7 @@ import type {
 	SpectatorProjection
 } from '$lib/play/types';
 import { RUNE_CARRY_LIMIT } from '$lib/play/types';
+import { navigatesWithAPlayer } from '$lib/play/guardians';
 import { showsAugmentPlacement } from '../stage/stagePriority';
 import type { InfoContextKey } from './InfoLegend.svelte';
 
@@ -39,6 +40,7 @@ export function infoContextFor(input: {
 	if (input.viewedSeat) return 'composition';
 	if (input.navView === 'reveal') return 'destinationReveal';
 	if (input.navView === 'enter') return 'realmEntry';
+	if (input.navOpen && myPlayer?.selectedGuardian && navigatesWithAPlayer(room, input.mySeat)) return 'playerNavigation';
 	if (input.navOpen) return input.confirmedDestination ? 'destinationLocked' : 'navigation';
 
 	const pendingCorruptionDiscard = (myPlayer?.pendingCorruptionDiscard?.count ?? 0) > 0;

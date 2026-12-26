@@ -40,6 +40,7 @@ import { applyGuardianStart, EMBERS_KIND, navigatesWithAPlayer, offerPixiaNaviga
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
+import { lapseOceanKingRedirect } from './effects/classes/deepSeaHunter';
 import { decisionPickerSpec, diceReplacementError, validateDecisionSelection } from './decisionPicker';
 import { keepPendingDice, pendingDiceReplacement, refreshDiceReplacements, replaceAttackDice } from './diceReplacement';
 import { checkAwakenCondition, payAwakenCondition, needsManualAwaken } from './effects/awaken';
@@ -1219,7 +1220,10 @@ export function ensureStateShape(state: PublicGameState): PublicGameState {
 	state.winnerSeat ??= null;
 	for (const seat of state.activeSeats ?? []) {
 		const player = state.players[seat];
-		if (player) ensurePlayerCollections(player);
+		if (!player) continue;
+		ensurePlayerCollections(player);
+		// Rooms saved before the round-boundary fix may still hold a stale redirect.
+		if (state.phase === 'navigation' && !state.revealedDestinations) lapseOceanKingRedirect(player);
 	}
 	return state;
 }
@@ -2198,6 +2202,9 @@ function reduceCommand(
 			if (!activePlayer) {
 				return failure('seat_required', 'Only seated players can select a destination.');
 			}
+			if (navigatesWithAPlayer(state, activePlayer.seatColor)) {
+				return failure('no_navigator', 'Pixia has no Realm Navigator: choose a player to navigate with.');
+			}
 			if (
 				!SPIRIT_WORLD_LOCATIONS.includes(
 					command.destination as (typeof SPIRIT_WORLD_LOCATIONS)[number]
@@ -2658,6 +2665,11 @@ function reduceCommand(
 			}
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can change a destination.');
+			// A repeated unlock must not replace a still-open partner card (and invalidate
+			// a concurrent choice) or spend more of the game's random stream.
+			if (navigatesWithAPlayer(state, active.seatColor) && !state.navigation[active.seatColor]?.locked) {
+				return failure('navigation_unlocked', 'Choose a player to navigate with first.');
+			}
 			active.player.pendingDestination = null;
 			active.player.pendingNavigationPower = null;
 			state.navigation[active.seatColor] = { locked: false };
@@ -3547,7 +3559,8 @@ function reduceCommand(
 			const active = activePlayerForActor(state, actor);
 			const pending = active?.player.pendingMonsterDraw;
 			if (!active || state.phase !== 'location' || !pending?.cards.length) return failure('monster_draw_missing', 'Draw monster cards first.');
-			if (active.player.navigationDestination !== 'Arcane Abyss' && !monsterFightTradeAt(catalog.locations, active.player.navigationDestination)) return failure('not_in_abyss', 'Keep monster cards at the Abyss.');
+			// The draw already checked the location and paid any rune cost. A subsequent
+			// Ocean King move (including a Pixia follower) must not strand that reveal.
 			if (!Number.isInteger(command.index) || command.index < 0 || command.index >= pending.cards.length) return failure('monster_card_invalid', 'Choose one of the revealed monster cards.');
 			active.player.monsterHand ??= [];
 			const revealed = pending.cards[command.index];

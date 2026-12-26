@@ -10,7 +10,7 @@
 	import { INITIATIVE_DIE_SIDES, initiativeHits } from '$lib/play/rules';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { showsAugmentPlacement } from '../stage/stagePriority';
-	import { NOX, PETRA } from '$lib/play/guardians';
+	import { NOX, PETRA, PIXIA_NAVIGATE_KIND, PIXIA_GAIN_KIND } from '$lib/play/guardians';
 	import { getLocationConfig, LOCATION_ACCENT } from '$lib/play/locations';
 	import { buildLocationInteractions, isMonsterFightRow, plainsFightCredit, type LocationInteraction } from '$lib/play/locationInteractions';
 	import PlainsTrade from '../stage/PlainsTrade.svelte';
@@ -18,6 +18,7 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { attackDieImageUrl, classIconByName, playerRing } from '../helpers';
 	import '../stage/scene.css';
+	import PlayerNavigation from '../stage/PlayerNavigation.svelte';
 	import SpiritWorldBoard from './SpiritWorldBoard.svelte';
 	import ConfirmDestinationCircle from '../stage/ConfirmDestinationCircle.svelte';
 	import DrawTray from '../stage/DrawTray.svelte';
@@ -51,6 +52,9 @@
 		activeAction: ActiveAction;
 		/** Navigation: can this viewer still pick/lock a destination. */
 		canPick: boolean;
+		playerNavigation?: boolean;
+		following?: SeatColor | null;
+		onChoosePlayer?: (id: string, seat: SeatColor) => void;
 		navExpired: boolean;
 		changingDestination?: boolean;
 		lockedDestination: NavigationDestination | null;
@@ -153,6 +157,9 @@
 		spiritImages = new Map(),
 		activeAction,
 		canPick,
+		playerNavigation = false,
+		following = null,
+		onChoosePlayer,
 		navExpired,
 		changingDestination = false,
 		lockedDestination,
@@ -298,7 +305,12 @@
 	const plainsCredit = $derived(plainsFightCredit(myPlayer, room.round));
 	let plainsStep = $state<'decks' | PlainsTarget | null>(null);
 	let submittingPlains = $state(false);
-	const plainsDecks = $derived(!!plainsTrade && (plainsStep === 'decks' || !!myPlayer?.pendingMonsterDraw?.cards.length));
+	// A late Ocean King redirect can move Pixia while her monster is face up.
+	// Keep the existing reveal playable even if the new location has no decks.
+	const revealedMonster = $derived(!!myPlayer?.pendingMonsterDraw?.cards.length);
+	const plainsDecks = $derived(
+		(!!plainsTrade && plainsStep === 'decks') || (revealedMonster && !myLocationConfig?.combatOnly)
+	);
 	const plainsTarget = $derived(plainsStep && plainsStep !== 'decks' ? plainsStep : null);
 	const targetCard = $derived(plainsTarget?.kind === 'fight' ? myPlayer?.monsterHand?.[plainsTarget.index] : null);
 	const targetDifficulty = $derived(plainsTarget?.kind === 'draw'
@@ -384,10 +396,12 @@
 	// Spectators always see the read-only destination board.
 	// A decision card that is open in the Navigation phase (the "rune of your choice" a player
 	// with no mat rune starts with, 2 December 2026) owns the stage before the destination pick.
-	const navDecision = $derived(
-		room.phase === 'navigation' && !!mySeat && (myPlayer?.pendingDecisions?.length ?? 0) > 0
-	);
-	const showNavBoard = $derived((room.phase === 'navigation' || !mySeat) && !navDecision);
+	const otherDecisions = $derived((myPlayer?.pendingDecisions ?? []).filter(
+		(d) => !playerNavigation || d.kind !== PIXIA_NAVIGATE_KIND
+	));
+	const navDecision = $derived(room.phase === 'navigation' && !!mySeat && otherDecisions.length > 0);
+	const showPlayerPick = $derived(playerNavigation && !navDecision);
+	const showNavBoard = $derived((room.phase === 'navigation' || !mySeat) && !navDecision && !playerNavigation);
 	// The play area's real size, so the summon tray can choose the card layout that gives
 	// the biggest cards (one row vs 2 x 2 …) from the space it truly has.
 	let viewWidth = $state(0);
@@ -454,6 +468,11 @@
 	});
 	const mainInstruction = $derived.by(() => {
 		if (holdRealmEntry) return '';
+		if (showPlayerPick) {
+			if (navExpired) return 'Revealing destinations…';
+			if (changingDestination) return 'Changing player…';
+			return following ? 'Following' : 'Choose a player to follow.';
+		}
 		if (showNavBoard) {
 			if (changingDestination) return 'Changing destination…';
 			if (navExpired && mySeat) return 'Revealing destinations…';
@@ -463,7 +482,8 @@
 		if (needsCorruptionDiscard) return 'Discard Spirits.';
 		if (needsAugmentPlacement) return 'Place Augments.';
 		if (needsAbilityDecision) {
-			const onlyRunes = (myPlayer?.pendingDecisions ?? []).every((d) => d.kind === 'runeOfChoice');
+			if (otherDecisions.length === 1 && otherDecisions[0].kind === PIXIA_GAIN_KIND) return 'Choose your bonus.';
+			const onlyRunes = otherDecisions.every((d) => d.kind === 'runeOfChoice');
 			return onlyRunes ? 'Choose a Rune.' : 'Resolve Ability.';
 		}
 		if (room.phase === 'encounter') {
@@ -484,7 +504,8 @@
 				return 'Review Result.';
 			}
 			if (myReady) return 'Waiting for Players.';
-			if (plainsDecks) return myPlayer?.pendingMonsterDraw?.cards.length ? 'Choose a Monster.' : 'Choose a Deck.';
+			if (revealedMonster) return 'Choose a Monster.';
+			if (plainsDecks) return 'Choose a Deck.';
 			if (plainsTarget) return targetPaid ? (plainsTarget.kind === 'fight' ? 'Fight Monster.' : 'Draw Monster.') : 'Choose 2 Runes.';
 			if (myLocationConfig?.combatOnly && !abyssMenuOpen) {
 				if (abyssView === 'reveal') return 'Choose a Monster.';
@@ -524,6 +545,7 @@
 	<div
 		class="view"
 		class:centered={!showNavBoard && !holdRealmEntry}
+		class:follow={showPlayerPick}
 		bind:clientWidth={viewWidth}
 		bind:clientHeight={viewHeight}
 	>
@@ -545,6 +567,16 @@
 			{#if holdRealmEntry}
 				<!-- Reveal → realm-enter choreography is playing over the splat; hold the stage
 		     clear so the location interaction UI doesn't flash in before the zoom. -->
+			{:else if showPlayerPick && mySeat}
+				<PlayerNavigation
+					{room}
+					seat={mySeat}
+					{assets}
+					partner={following}
+					disabled={!canPick || busy || navExpired}
+					onChoose={(id, seat) => onChoosePlayer?.(id, seat)}
+					onChange={() => onExitConfirmed?.()}
+				/>
 			{:else if showNavBoard}
 				{#if confirmedDestination && mySeat}
 					<!-- The navigator clears to an enhanced "Going to {World}" circle hosting the
@@ -599,6 +631,7 @@
 						{assets}
 						{seatAffordances}
 						{busy}
+						choices={otherDecisions}
 						testidPrefix="decision"
 						onResolve={onResolveDecision}
 					/>
@@ -692,7 +725,7 @@
 						onPay={confirmPlains}
 						onBack={() => (plainsStep = plainsTarget?.kind === 'draw' ? 'decks' : null)}
 					/>
-				{:else if (myLocationConfig?.combatOnly && !abyssMenuOpen) || plainsDecks}
+				{:else if (myLocationConfig?.combatOnly && !abyssMenuOpen) || plainsDecks || revealedMonster}
 					<!-- Both locations render directly in the measured stage. A shrink-wrapped
 					     parent collapses the size-contained deck picker to zero height. -->
 					<AbyssStage
@@ -867,8 +900,14 @@
 	}
 	/* At larger text sizes the side columns can take most of a tablet.
 	   Fit the heading to the same cell as the dial, not the whole window. */
+	.view.follow,
 	.view:not(.centered) {
 		container-type: inline-size;
+	}
+	.view.follow > .main-instruction:not(.notice) {
+		font-size: clamp(1rem, 5.5cqw, var(--stage-title-size, clamp(1.8rem, 3.2vw, 2.8rem)));
+		white-space: normal;
+		text-wrap: balance;
 	}
 	.view:not(.centered) > .main-instruction:not(.notice) {
 		font-size: clamp(1rem, 8cqw, var(--stage-title-size, clamp(1.8rem, 3.2vw, 2.8rem)));

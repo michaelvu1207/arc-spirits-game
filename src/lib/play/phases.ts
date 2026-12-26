@@ -33,11 +33,12 @@ import {
 } from './types';
 import { nextInt } from './rng';
 import { getPowerAutoCommand } from './navigationPowerProgress';
+import { lapseOceanKingRedirect } from './effects/classes/deepSeaHunter';
 import { buildEffectContext } from './effects/context';
 import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effects/awaken';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, offerPixiaGain, offerPixiaNavigate, PETRA, resolvePixiaDestination } from './guardians';
+import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, offerPixiaGain, offerPixiaNavigate, PETRA, pixiaDecisionInPhase, resolvePixiaDestination } from './guardians';
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
@@ -73,6 +74,7 @@ export function seatHasResolutionWork(state: PublicGameState, seat: SeatColor): 
 	const player = state.players[seat];
 	if (!player) return false;
 	if (pendingDiceReplacement(player)) return true;
+	if (pixiaDecisionInPhase(state.phase, player)) return true;
 	if (
 		player.navigationPowerOffers?.length ||
 		player.pendingNavigationTrade ||
@@ -160,6 +162,7 @@ function beginNavigation(state: PublicGameState): void {
 		if (player) {
 			player.embersDamageThisRound = 0;
 			lapseEmbersCard(player);
+			lapseOceanKingRedirect(player);
 			player.pendingDestination = null;
 			player.navigateWith = null;
 			player.pendingNavigationPower = null;

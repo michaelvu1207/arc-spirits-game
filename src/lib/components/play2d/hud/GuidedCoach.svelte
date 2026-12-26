@@ -8,6 +8,7 @@
 		mode?: 'casual' | 'ranked';
 		pendingKind?: string | null;
 		lockedDestination?: string | null;
+		playerNavigation?: boolean;
 		/** Where the player is this round (the Arcane Abyss gets its own Location copy). */
 		destination?: string | null;
 	}
@@ -17,6 +18,7 @@
 		mode = 'casual',
 		pendingKind = null,
 		lockedDestination = null,
+		playerNavigation = false,
 		destination = null
 	}: Props = $props();
 	const KEY = 'arc-spirits-guided-journey-v1';
@@ -105,6 +107,13 @@
 			};
 		switch (phase) {
 			case 'navigation':
+				if (playerNavigation) return {
+					title: 'Follow a player',
+					recommendation: 'Choose a player instead of a realm. Use Change player to choose again before the reveal.',
+					why: 'Pixia goes to the same realm as that player.',
+					certain: 'Your choice stays private until the reveal. At Location, only you get the bonus.',
+					uncertain: 'You won’t know their destination until everyone reveals.'
+				};
 				return {
 					title: 'Choose your path',
 					recommendation: lockedDestination

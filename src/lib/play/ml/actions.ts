@@ -30,6 +30,7 @@ import { resetCombatFlags, takeDamage, pvpVpForAttack } from '../combat';
 import { applyTrigger } from '../effects/apply';
 import { augmentClassChoices } from '../augments';
 import { decisionPickerSpec } from '../decisionPicker';
+import { navigatesWithAPlayer, pixiaDecisionInPhase } from '../guardians';
 import { DICE_REPLACEMENT_KIND, pendingDiceReplacement } from '../diceReplacement';
 import { botActorFor, computeKillProbability } from '../server/botPolicy';
 import { canApply } from '../legality';
@@ -152,7 +153,6 @@ export function monsterCardCommands(
 ): GameCommand[] {
 	const me = state.players[seat];
 	if (!me || state.phase !== 'location') return [];
-	if (me.navigationDestination !== 'Arcane Abyss' && !plainsTrade) return [];
 	const reveal = me.pendingMonsterDraw?.cards ?? [];
 	// One card is revealed: keep it, keep it and put a held card back on top
 	// of its deck, or put it back on top. A full hand can only swap or put back.
@@ -165,6 +165,7 @@ export function monsterCardCommands(
 		];
 	}
 	if (reveal.length > 0) return reveal.map((_, index) => ({ type: 'keepMonsterCard', index }));
+	if (me.navigationDestination !== 'Arcane Abyss' && !plainsTrade) return [];
 	// Only the first use charges the chosen runes. A draw never consumes a fight.
 	const payments = plainsTrade && plainsFightCredit(me, state.round).draws === 0
 		? wildcardPayments(plainsTrade, me)
@@ -712,8 +713,19 @@ export function enumerateCandidates(
 		return;
 	}
 
+	// These two decisions never survive to the usual Awakening card menu. Pixia's
+	// partner choice replaces the navigator; her Location gain is optional.
+	const pixia = me && pixiaDecisionInPhase(state.phase, me);
+	if (me && pixia) {
+		for (const cmd of decisionCommands(me, pixia)) tryAdd(cmd);
+	}
+
 	switch (state.phase) {
 		case 'navigation': {
+			if (navigatesWithAPlayer(state, seat)) {
+				if (state.navigation[seat]?.locked) tryAdd({ type: 'unlockNavigation' });
+				break;
+			}
 			for (const d of ALL_DESTINATIONS) tryAdd({ type: 'lockNavigation', destination: d });
 			tryAdd({ type: 'unlockNavigation' }); // allow backing out a lock-in
 			break;
@@ -783,6 +795,11 @@ export function enumerateCandidates(
 				for (const cmd of monsterCardCommands(state, seat, catalog, plains)) tryAdd(cmd);
 				for (const cmd of monsterFightCommands(state, seat, catalog, plains)) tryAdd(cmd);
 			} else {
+				// A follower can leave the Abyss while a card is already face up.
+				// The Abyss autopilot only owns reveals while actually at the Abyss.
+				if (dest !== 'Arcane Abyss' && me?.pendingMonsterDraw?.cards.length) {
+					for (const cmd of monsterCardCommands(state, seat, catalog)) tryAdd(cmd);
+				}
 				(me?.monsterHand ?? []).forEach((card, handIndex) => {
 					if (card.hp > 0) tryAdd({ type: 'startCombat', handIndex });
 				});

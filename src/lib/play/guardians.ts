@@ -26,6 +26,7 @@
 import { runAction } from './effects/actions';
 import type { EffectContext } from './effects/context';
 import { fairyUpgradeTargets } from './effects/classes/fairy';
+import { syncJungleGirl } from './effects/classes/wildling';
 import { isHeroSpirit } from './effects/heroes';
 import { nextId } from './rng';
 import { pvpAllowedAt } from './rules';
@@ -274,14 +275,30 @@ export const PIXIA_GAIN_KIND = 'pixiaGain';
 export const PIXIA_BASIC_DICE = 1;
 export const PIXIA_MAX_BARRIER = 1;
 
+/** The same check runs on the server and on the redacted player view. */
+type GuardianTable = {
+	activeSeats: readonly SeatColor[];
+	players: Partial<Record<SeatColor, Guarded>>;
+};
+
 /** The players Pixia may navigate with: every other player in the game. */
-export function pixiaPartners(state: PublicGameState, seat: SeatColor): SeatColor[] {
+export function pixiaPartners(state: GuardianTable, seat: SeatColor): SeatColor[] {
 	return isGuardian(state.players[seat], PIXIA) ? state.activeSeats.filter((s) => s !== seat) : [];
 }
 /** Pixia in a game with another player: she has no navigator and may not set a destination. */
-export const navigatesWithAPlayer = (state: PublicGameState, seat: SeatColor): boolean => pixiaPartners(state, seat).length > 0;
-export const pixiaNavigateCard = (player: PrivatePlayerState | null | undefined): PendingDecision | undefined =>
+export const navigatesWithAPlayer = (state: GuardianTable, seat: SeatColor): boolean =>
+	isGuardian(state.players[seat], PIXIA) && state.activeSeats.some((s) => s !== seat);
+export const pixiaNavigateCard = (player: Pick<PrivatePlayerState, 'pendingDecisions'> | null | undefined): PendingDecision | undefined =>
 	(player?.pendingDecisions ?? []).find((d) => d.kind === PIXIA_NAVIGATE_KIND);
+/** Match by kind, not position: an opening rune or another class card may precede Pixia's. */
+export function pixiaDecisionInPhase(
+	phase: PublicGameState['phase'],
+	player: Pick<PrivatePlayerState, 'pendingDecisions'>
+): PendingDecision | undefined {
+	if (phase === 'navigation') return pixiaNavigateCard(player);
+	if (phase === 'location') return player.pendingDecisions?.find((d) => d.kind === PIXIA_GAIN_KIND);
+}
+
 const dropCards = (player: PrivatePlayerState, kind: string) => {
 	player.pendingDecisions = (player.pendingDecisions ?? []).filter((d) => d.kind !== kind);
 };
@@ -376,6 +393,8 @@ export function pixiaFollows(state: PublicGameState, moved: SeatColor, log: stri
 		if (player.navigationDestination === dest) continue;
 		player.navigationDestination = dest;
 		player.pendingDestination = dest as NavigationDestination;
+		// The follower's own Abyss-only battle action moves with her, just like the leader's.
+		syncJungleGirl(player, log);
 		log.push(`Pixia (${seat}) navigates with ${moved} and goes along.`);
 	}
 }

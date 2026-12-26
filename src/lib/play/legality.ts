@@ -37,6 +37,7 @@ import type {
 } from './types';
 import { buildLocationInteractions, isAbyssSummonRow, isMonsterFightRow, locationRowAllowance, matchRewardCost, monsterDrawsLeft, monsterFightsLeft, monsterFightTradeAt, plainsFightCredit } from './locationInteractions';
 import { runesAreWild } from './effects/matMatch';
+import { OCEAN_KING_REDIRECT } from './effects/classes/deepSeaHunter';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { navigationPowerBlockers } from './navigationPowerEffects';
@@ -138,6 +139,9 @@ export function canApply(
 			return false;
 
 		// ─── Navigation phase ───────────────────────────────────────────────
+		case 'selectNavigationDestination':
+			// Legacy selection has its own validation in the reducer.
+			return actor.seatColor && navigatesWithAPlayer(state, actor.seatColor) ? false : undefined;
 		case 'lockNavigation': {
 			if (!active || state.phase !== 'navigation' || state.revealedDestinations) return false;
 			const p = seatPlayer(state, actor);
@@ -150,6 +154,7 @@ export function canApply(
 		}
 		case 'unlockNavigation': {
 			if (!active || state.phase !== 'navigation' || state.revealedDestinations) return false;
+			if (actor.seatColor && navigatesWithAPlayer(state, actor.seatColor) && !state.navigation[actor.seatColor]?.locked) return false;
 			return seatPlayer(state, actor) !== null;
 		}
 
@@ -251,7 +256,7 @@ export function canApply(
 		case 'keepMonsterCard': {
 			if (!active || state.phase !== 'location') return false;
 			const me = seatPlayer(state, actor);
-			if (!me || (me.navigationDestination !== 'Arcane Abyss' && !monsterFightTradeAt(catalog?.locations, me.navigationDestination)) || !me.pendingMonsterDraw || !Number.isInteger(command.index) || command.index < 0 || command.index >= me.pendingMonsterDraw.cards.length) return false;
+			if (!me?.pendingMonsterDraw || !Number.isInteger(command.index) || command.index < 0 || command.index >= me.pendingMonsterDraw.cards.length) return false;
 			if (command.returnToDeck) return true;
 			if (command.replaceHandIndex !== undefined) return Number.isInteger(command.replaceHandIndex) && !!me.monsterHand?.[command.replaceHandIndex];
 			return (me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT;
@@ -338,7 +343,9 @@ export function canApply(
 			if (!active) return false;
 			const me = seatPlayer(state, actor);
 			if (!me) return false;
-			return (me.pendingDecisions ?? []).some((e) => e.id === command.decisionId);
+			const decision = me.pendingDecisions?.find((e) => e.id === command.decisionId);
+			if (!decision || (decision.kind === OCEAN_KING_REDIRECT && state.phase === 'navigation' && !state.revealedDestinations)) return false;
+			return decision.options.some((o) => o.id === command.optionId);
 		}
 		case 'placeAugmentOnSpirit': {
 			if (!active) return false;

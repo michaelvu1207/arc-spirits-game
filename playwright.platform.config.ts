@@ -13,6 +13,7 @@ export default defineConfig({
 		'accessibility-platform.spec.ts',
 		'mobile-perf-smoke.spec.ts',
 		'menu-lobby-platform.spec.ts',
+		'pixia-platform.spec.ts',
 		'menu-tools.spec.ts',
 		'low-poly-platform.spec.ts',
 		'dice-replacement-platform.spec.ts',

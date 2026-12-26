@@ -6,6 +6,7 @@
 		| 'composition'
 		| 'spectator'
 		| 'navigation'
+		| 'playerNavigation'
 		| 'destinationLocked'
 		| 'destinationReveal'
 		| 'realmEntry'
@@ -131,6 +132,16 @@
 				'Spirit World realms offer action cards such as Summon, Cultivate and Rest.',
 				'At the Arcane Abyss you draw monster cards into your hand and fight them.',
 				'Locked destinations reveal together when everyone is ready or the timer expires.'
+			]
+		},
+		playerNavigation: {
+			title: 'Follow a player',
+			eyebrow: 'Pixia',
+			summary: 'Pick a player instead of a realm. You’ll go wherever they go.',
+			tips: [
+				'Your pick stays secret until the reveal. Use Change player to choose again.',
+				'If time runs out before you choose, you follow a random player.',
+				'At Location, you may gain a Basic Attack Die, gain Max Barrier or upgrade a die. Only you get the bonus.'
 			]
 		},
 		destinationLocked: {
