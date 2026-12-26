@@ -124,6 +124,7 @@
 	// over both the WS and HTTP transports). Null until the server ships it.
 	const myAffordances = $derived(mySeat ? (playState.affordances[mySeat] ?? null) : null);
 	const guidePendingKind = $derived(myAffordances?.pendingWork?.[0]?.kind ?? null);
+	const needsPixiaGain = $derived(myPlayer?.pendingDecisions?.some((d) => d.kind === PIXIA_GAIN_KIND) ?? false);
 	// A stage takeover (awaken payment / armed trade) is staging a decision — park
 	// the pass control so "I'm done" can't race a half-built selection.
 	let stageTakeover = $state<StageTakeover>(null);
@@ -557,6 +558,11 @@
 		if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
 		flyMode = !flyMode;
 	}
+
+	// Advice for choosing a player or spending runes is premature while a
+	// different decision owns the stage (notably the opening rune and Pixia's gain).
+	const guideHeld = $derived(moment !== null || replacingDice || needsPixiaGain ||
+		stageTakeover === 'monster' || (navOpen && myPlayer?.pendingDecisions?.some((d) => d.kind === 'runeOfChoice')));
 
 	// ── The three columns (BoardFrame) ─────────────────────────────────────────
 	// The frame lays out the trait list, the stage and the players, and owns the paging of a
@@ -1073,7 +1079,6 @@
 	);
 	// A decision is being staged in the centre (a payment takeover, a Power choice): the pass
 	// control parks until it is finished or cancelled.
-	const needsPixiaGain = $derived(myPlayer?.pendingDecisions?.some((d) => d.kind === PIXIA_GAIN_KIND) ?? false);
 	const stageDeciding = $derived(replacingDice || needsPixiaGain || stageTakeover !== null || moment === 'powerChoice');
 	// The RULES verdict comes from the engine when available (F3: the client no
 	// longer re-derives phase legality and misses cases like a location-phase
@@ -1276,8 +1281,8 @@
 					     while a moment owns the centre: on a small screen it would sit on top of it. -->
 					<div
 						class="coach-host"
-						class:held={moment !== null || replacingDice || stageTakeover === 'monster'}
-						inert={moment !== null || replacingDice || stageTakeover === 'monster'}
+						class:held={guideHeld}
+						inert={guideHeld}
 					>
 						<GuidedCoach
 							phase={room.phase}

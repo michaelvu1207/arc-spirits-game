@@ -73,7 +73,7 @@ test('the viewed Guardian ability stays beside status, including on a short phon
 	for (const [seat, name, rule, status] of [
 		['Red', 'Petra', 'Great Plains', 'Pure'],
 		['Blue', 'Nox', 'steal 1 VP', 'Corrupt'],
-		['Orange', 'Pip', 'No special ability', 'Pure']
+		['Orange', 'Pip', '1 more damage for every unique Hero', 'Pure']
 	]) {
 		await page.getByTestId('lb-row-' + seat).click();
 		const ability = page.getByTestId('profile-ability');
