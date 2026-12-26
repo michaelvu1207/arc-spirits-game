@@ -1199,7 +1199,7 @@ export interface PrivatePlayerState {
 	/** Spirit slots a class answer asked the runtime to discard through the normal discard (Hero Nyra's
 	 *  3 spirits); the runtime empties it right after the answer. */
 	queuedSpiritDiscards?: number[];
-	/** Spirit slots a class effect asked the runtime to awaken at no cost (Fairy Queen on a
+	/** Spirit slots a class effect asked the runtime to awaken at no cost (Apothecary Fairy on a
 	 *  Cultivate); the runtime empties it right after the Cultivate. */
 	queuedFreeAwakens?: number[];
 	/** When true, the player ignores Stun effects. */

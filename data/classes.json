@@ -35,12 +35,12 @@
     "position": 13,
     "icon_emoji": "🧚",
     "color": "#8b5cf6",
-    "description": "Gains Enchanted Attack dice or Max Barrier for Fire spirits when awakened.",
+    "description": "Grants 1 Basic Attack Dice to all players in your location when you encounter a player.",
     "footer": "",
     "created_at": "2026-02-20T02:54:31.018972+00:00",
     "updated_at": "2026-10-16T04:45:14.656171+00:00",
     "tags": [
-      "Economic"
+      "Player Interaction"
     ],
     "effect_schema": [
       {
@@ -48,7 +48,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Enchanted Attack Dice or 1 Max [Barrier] for every Fire spirit you have."
+            "description": "When you [Encounter] a player at your location, grant 1 Basic Attack Dice to all players in your location."
           }
         ]
       }
@@ -67,12 +67,12 @@
     "position": 15,
     "icon_emoji": "🧚",
     "color": "#8b5cf6",
-    "description": "Gains Enchanted Attack dice or Max Barrier for Forest spirits when awakened.",
+    "description": "Upgrades 1 attack dice of all players in your location when you encounter a player.",
     "footer": "",
     "created_at": "2026-02-20T02:54:31.018972+00:00",
     "updated_at": "2026-10-16T04:45:14.656171+00:00",
     "tags": [
-      "Economic"
+      "Player Interaction"
     ],
     "effect_schema": [
       {
@@ -80,7 +80,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Enchanted Attack Dice or 1 Max [Barrier] for every Forest spirit you have."
+            "description": "When you [Encounter] a player at your location, upgrade 1 Attack Dice of all players in your location."
           }
         ]
       }
@@ -99,12 +99,12 @@
     "position": 16,
     "icon_emoji": "🧚",
     "color": "#8b5cf6",
-    "description": "Gains Enchanted Attack dice or Max Barrier for Water spirits when awakened.",
+    "description": "Grants 1 Max Barrier to all players in your location when you encounter a player.",
     "footer": "",
     "created_at": "2026-02-20T02:54:31.018972+00:00",
     "updated_at": "2026-10-16T04:45:14.656171+00:00",
     "tags": [
-      "Economic"
+      "Player Interaction"
     ],
     "effect_schema": [
       {
@@ -112,7 +112,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Enchanted Attack Dice or 1 Max [Barrier] for every Water spirit you have."
+            "description": "When you [Encounter] a player at your location, grant 1 Max [Barrier] to all players in your location."
           }
         ]
       }
@@ -1904,7 +1904,7 @@
   },
   {
     "id": "48644b95-eea7-40b8-bba8-b822b5044345",
-    "name": "Fairy Queen",
+    "name": "Apothecary Fairy",
     "position": 68,
     "icon_emoji": "",
     "color": "#8b5cf6",

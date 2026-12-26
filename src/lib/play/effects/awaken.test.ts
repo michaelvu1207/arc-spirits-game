@@ -1081,17 +1081,16 @@ describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () 
 	});
 });
 
-describe('AWAKEN_HANDLERS origin cultivate progress', () => {
+describe('AWAKEN_HANDLERS the three Fairies: a Cultivate no longer awakens them (2026-12-26)', () => {
 	const cases = [
-		[IDS.floralFairy, 'Floral Fairy', 'Forest Region', AWAKEN_PROGRESS_KEYS.floralFairy],
-		[IDS.lanternFairy, 'Lantern Fairy', 'Fire Region', AWAKEN_PROGRESS_KEYS.lanternFairy],
-		[IDS.tidalFairy, 'Tidal Fairy', 'Water Region', AWAKEN_PROGRESS_KEYS.tidalFairy]
+		[IDS.floralFairy, 'Forest Fairy', 'Forest Region', AWAKEN_PROGRESS_KEYS.floralFairy],
+		[IDS.lanternFairy, 'Fire Fairy', 'Fire Region', AWAKEN_PROGRESS_KEYS.lanternFairy],
+		[IDS.tidalFairy, 'Water Fairy', 'Water Region', AWAKEN_PROGRESS_KEYS.tidalFairy]
 	] as const;
 
 	for (const [id, name, origin, progressKey] of cases) {
-		it(`${name}: "Cultivate." — cultivating with ANY count of ${origin} spirits sets the flag`, () => {
+		it(`${name}: a Cultivate sets no flag and does not make it awakenable (it needs a rune and another player in the location; fairy.test.ts)`, () => {
 			const fairy = { ...spirit(1, id, name), origins: { [origin]: 1 } };
-			// Only the Fairy itself: no origin-count gate any more (November 2026).
 			const actor = makePlayer({ playerColor: 'Red', spirits: [fairy] });
 			expect(AWAKEN_HANDLERS[id].check(handlerCtx(actor, fairy)).ok).toBe(false);
 			const state = {
@@ -1101,8 +1100,8 @@ describe('AWAKEN_HANDLERS origin cultivate progress', () => {
 			} as unknown as PublicGameState;
 
 			applyCultivate(state, 'Red', []);
-			expect(actor.awakenProgress[progressKey]).toBe(true);
-			expect(AWAKEN_HANDLERS[id].check(handlerCtx(actor, fairy)).ok).toBe(true);
+			expect(actor.awakenProgress[progressKey]).toBeUndefined();
+			expect(AWAKEN_HANDLERS[id].check(handlerCtx(actor, fairy))).toEqual({ ok: false, reason: 'another_player_at_location_required' });
 		});
 	}
 });

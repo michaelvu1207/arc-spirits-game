@@ -510,10 +510,9 @@ describe('Hero Zarek (onMonsterKill)', () => {
 });
 
 describe('Fairy (awakening)', () => {
-	it('on awakening, grants 1 enchanted die per origin-matching spirit and no initiative number', () => {
+	it('on awakening, Forest Fairy gives nothing any more (text since 2026-12-26: her gain comes when you encounter a player)', () => {
 		const p = makePlayer({
-			maxBarrier: 10,
-			barrier: 10, // nothing to restore, so the Max Barrier side of the choice would give nothing
+			attackDice: ['basic', 'basic'].map((tier, i) => ({ instanceId: `d${i}`, tier })) as never,
 			spirits: [
 				spirit(1, 'F', { 'Forest Fairy': 1 }, { Forest: 1 }),
 				spirit(2, 'B', {}, { Forest: 1 }),
@@ -521,9 +520,7 @@ describe('Fairy (awakening)', () => {
 			]
 		});
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { slotIndex: 1 } });
-		// Forest matches the Fairy (F) + B = 2 spirits → 2 enchanted dice; initiative is the die only.
-		expect(p.attackDice).toHaveLength(2);
-		expect(p.attackDice.every((d) => d.tier === 'enchanted')).toBe(true);
+		expect(p.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic']);
 		expect(p.initiative).toBe(0);
 	});
 

@@ -122,21 +122,19 @@ describe('Rest restores 4 / 3 / 3 / 2 Barrier at Pure / Tainted / Corrupt / Fall
 	});
 });
 
-describe('Fairy: Enchanted dice when it awakens', () => {
-	it('gives 1 Enchanted dice per spirit of its origin, and no initiative', () => {
-		// Max Barrier 10: no choice of Max Barrier (rule of 2026-12-18), the dice come at once.
+describe('Fairy: no dice when it awakens any more (reworked 2026-12-26; until then Enchanted dice for spirits of its origin)', () => {
+	it('the awakening of Forest Fairy gives no dice, no upgrade and no initiative (her gain comes when you encounter a player; fairy.test.ts)', () => {
 		const p = makePlayer({
-			maxBarrier: 10,
-			barrier: 10,
+			attackDice: ['basic', 'basic'].map((tier, i) => ({ instanceId: `d${i}`, tier })) as never,
 			spirits: [
 				spirit(1, { 'Forest Fairy': 1 }, { origins: { Floral: 1 } }),
 				spirit(2, { Fighter: 1 }, { origins: { Floral: 1 } }),
-				spirit(3, { 'Hero Mintyheart': 1 }, { origins: { Floral: 1 } }),
-				spirit(4, { Fighter: 1 }, { origins: { Tidal: 1 } })
+				spirit(3, { 'Hero Mintyheart': 1 }, { origins: { Floral: 1 } })
 			]
 		});
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { slotIndex: 1 } });
-		expect({ tiers: p.attackDice.map((d) => d.tier).join(','), initiative: p.initiative }).toEqual({ tiers: 'enchanted,enchanted,enchanted', initiative: 0 });
+		expect({ tiers: p.attackDice.map((d) => d.tier).join(','), initiative: p.initiative }).toEqual({ tiers: 'basic,basic', initiative: 0 });
+		// the tier of the old Fairy text; a card of that text still open in a running game uses it
 		expect(FAIRY_DICE_TIER).toBe('enchanted');
 	});
 });
@@ -314,17 +312,18 @@ describe('Hero Nyra: on Rest, 1 Spirit Augment or 3 spirits for 1 Exalted die (M
 	});
 });
 
-describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20)', () => {
+describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20), with another player in the location (2026-12-26)', () => {
 	const RUNES: Record<string, string> = {
 		'Fire Fairy': '480cd5f7-adea-481d-8ea9-aad776599d7b',
 		'Forest Fairy': '34b2a963-f8c6-4fc0-8272-ddc50b0036a8',
 		'Water Fairy': '5eba8681-16b8-4563-b017-22c80a84b35b'
 	};
-	it('each Fairy in the game data costs exactly one rune of its type, not Cultivate', () => {
+	it('each Fairy in the game data discards one rune of its type while another player is in the location, not Cultivate', () => {
 		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; awaken_condition: unknown }[];
 		const fairies = spirits.filter((s) => s.name in RUNES);
 		expect(fairies).toHaveLength(3);
-		for (const f of fairies) expect(f.awaken_condition).toEqual({ type: 'rune_cost', rune_ids: [RUNES[f.name]] });
+		for (const f of fairies)
+			expect(f.awaken_condition).toEqual({ type: 'text', text: `Discard 1 ${f.name.split(' ')[0]} Rune while you are in the same location as another player.` });
 	});
 	it('no Arcane spirit but the Fairies awakens for fewer than 2 runes (Michael, 2026-12-21: "increase the min rune cost of all arcane spirits to 2", "except for fairies")', () => {
 		const spirits = JSON.parse(readFileSync(new URL('../../../data/hex_spirits.json', import.meta.url), 'utf8')) as { name: string; cost: number; awaken_condition: { type: string; rune_ids?: string[] } | null }[];

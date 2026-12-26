@@ -82,8 +82,8 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 	it('the rules text says it', () => {
 		expect(brief).toContain('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier instead.');
 	});
-	it('Fairy Queen offers the Max Barrier choice at 10 Max Barrier while a Barrier is broken, and it restores 1', () => {
-		const queen = { ...spirit(1, { 'Fairy Queen': 1 }, { name: 'Fairy Queen', id: AWAKEN_SPIRIT_IDS.fairyQueen }), cost: 9 };
+	it('Apothecary Fairy offers the Max Barrier choice at 10 Max Barrier while a Barrier is broken, and it restores 1', () => {
+		const queen = { ...spirit(1, { 'Apothecary Fairy': 1 }, { name: 'Apothecary Fairy', id: AWAKEN_SPIRIT_IDS.fairyQueen }), cost: 9 };
 		const arcane = { ...spirit(2, {}, { name: 'Dark Loom' }), cost: 7 };
 		const cardOf = (barrier: number) => {
 			const p = makePlayer({ maxBarrier: 10, barrier, brokenBarrier: 10 - barrier, spirits: [queen, arcane] });
@@ -98,22 +98,22 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 		runAction(ctxFor(p, { trigger: 'awakening' }), { kind: 'gainMaxBarrier', amount: 1 });
 		expect([p.maxBarrier, p.barrier]).toEqual([10, 8]);
 	});
-	it('a Fairy at 10 Max Barrier with Broken Barrier offers the split; with 10 Barrier she gives dice only', () => {
+	it('Water Fairy at 10 Max Barrier restores 1 Barrier instead; with 10 Barrier she gives nothing (her text since 2026-12-26)', () => {
 		const board = (barrier: number) =>
 			makePlayer({
+				navigationDestination: 'Fire Region',
 				maxBarrier: 10,
 				barrier,
 				brokenBarrier: 10 - barrier,
-				spirits: [spirit(1, { 'Forest Fairy': 1 }, { origins: { Forest: 1 } }), spirit(2, {}, { origins: { Forest: 1 } })]
+				spirits: [spirit(1, { 'Water Fairy': 1 }, { origins: { Water: 1 } })]
 			});
+		const other = () => makePlayer({ playerColor: 'Blue', navigationDestination: 'Fire Region' });
 		const full = board(10);
-		applyTrigger(makeState(full), 'Red', 'awakening', [], { command: { slotIndex: 1 } });
-		expect(full.attackDice).toHaveLength(2);
-		expect(full.pendingDecisions).toHaveLength(0);
-		const hurt = board(9);
-		applyTrigger(makeState(hurt), 'Red', 'awakening', [], { command: { slotIndex: 1 } });
-		expect(hurt.attackDice).toHaveLength(0);
-		expect(hurt.pendingDecisions[0].options.map((o) => o.id)).toEqual(['split:2:0', 'split:2:1']); // 1 Barrier is missing
+		applyTrigger(makeState(full, { Blue: other() }), 'Red', 'locationPhase', []);
+		expect([full.maxBarrier, full.barrier, full.pendingDecisions.length]).toEqual([10, 10, 0]);
+		const hurt = board(6);
+		applyTrigger(makeState(hurt, { Blue: other() }), 'Red', 'locationPhase', []);
+		expect([hurt.maxBarrier, hurt.barrier, hurt.pendingDecisions.length]).toEqual([10, 7, 0]); // 1 restored
 	});
 });
 

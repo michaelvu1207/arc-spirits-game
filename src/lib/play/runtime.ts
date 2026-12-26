@@ -3771,7 +3771,7 @@ function reduceCommand(
 }
 
 /**
- * Fairy Queen — "When you Cultivate, awaken all your spirits." The class effect names the slots
+ * Apothecary Fairy — "When you Cultivate, awaken all your spirits." The class effect names the slots
  * (`queuedFreeAwakens`); here each of those spirits turns face-up at no cost and its awakening
  * fires, as in the Awakening step. Called right after every Cultivate.
  */

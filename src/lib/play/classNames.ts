@@ -163,7 +163,10 @@ export const LEGACY_CLASS_NAMES: Record<string, string> = {
 	Overseer: 'World Ender',
 
 	// 24 December 2026 (Michael: "rename moon traitor to exiled princess").
-	'Moon Traitor': 'Exiled Princess'
+	'Moon Traitor': 'Exiled Princess',
+
+	// 26 December 2026 (Michael: "rename fairy queen to apothecary fairy").
+	'Fairy Queen': 'Apothecary Fairy'
 };
 
 /** Classes that left the game on 1 December 2026 (Michael: "just remove them"). An old save that

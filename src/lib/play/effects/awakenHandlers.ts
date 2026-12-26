@@ -167,7 +167,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	nightWitch: 'awaken:nightWitch',
 	moonCultist: 'awaken:moonCultist',
 	veiledAcolyte: 'awaken:veiledAcolyte',
-	/** Fairy Queen until 25 December 2026 (a Rest with Arcane spirits of 6 elements). No longer
+	/** Apothecary Fairy until 25 December 2026 (a Rest with Arcane spirits of 6 elements). No longer
 	 *  written: she awakens by a board count now. Kept so old records still read. */
 	fairyQueen: 'awaken:fairyQueen',
 	/** Fire Fox: entered a combat while another player was at the same location. */
@@ -287,12 +287,13 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
 }
 
 /**
- * Fairy Queen — "Have 3 awakened Fairy Spirits."
+ * Apothecary Fairy (named Fairy Queen until 26 December 2026) — "Have 3 awakened Fairy Spirits."
  * Michael, 25 December 2026 (BALANCE thread), after Test 89, where six of six players who built for
  * her won: "Okay instead of having it be such that the Fairy Queen requires three awakened Fairy
  * Spirits and that's referring to the fairy, forest fairy, the fire fairy, and the water fairy".
- * The Fairy spirits are Forest Fairy, Fire Fairy and Water Fairy (Arcane, cost 7, one copy each,
- * 1 rune of their element to awaken). All three must be face-up on the owner's board; then she
+ * The Fairy spirits are Forest Fairy, Fire Fairy and Water Fairy (Arcane, cost 7, one copy each;
+ * since 26 December each awakens by 1 rune of its element paid while another player is at the
+ * location). All three must be face-up on the owner's board; then she
  * can be awakened in an Awakening phase, with no runes and with no Rest (the same model as
  * "Have 6 awakened Fire Spirits." of Fire Queen).
  * Before (23 to 25 December): "Rest while you have Arcane spirits of 6 different elements."
@@ -301,7 +302,7 @@ export function recordTravelingTraderProgress(player: PrivatePlayerState): void 
  */
 export const FAIRY_QUEEN_FAIRIES = 3;
 
-/** The three Fairy spirits Fairy Queen counts: Forest Fairy, Fire Fairy, Water Fairy. */
+/** The three Fairy spirits Apothecary Fairy counts: Forest Fairy, Fire Fairy, Water Fairy. */
 export const FAIRY_SPIRIT_IDS: readonly string[] = [
 	AWAKEN_SPIRIT_IDS.floralFairy,
 	AWAKEN_SPIRIT_IDS.lanternFairy,
@@ -328,12 +329,56 @@ function haveAwakenedFairies(): AwakenHandler {
 }
 
 /**
+ * The three Fairy spirits — "Discard 1 <Forest / Fire / Water> Rune while you are in the same
+ * location as another player." Michael, 26 December 2026 (BALANCE thread): "lets rework all
+ * fairies. fairy awakenign requirement should be discarding a forest/water/fire rune while being in
+ * the same location as another player." Until then each awakened for 1 rune of its element, at
+ * any place.
+ * The other player is counted at the moment of awakening (the Awakening phase): an active player
+ * whose destination this round is the same location. The rune is paid then, too.
+ * READING, NOT HIS WORDS: each Fairy takes the rune of its own element (Forest Fairy a Forest
+ * Rune, Fire Fairy a Fire Rune, Water Fairy a Water Rune), as before.
+ */
+function discardRuneWithAnotherPlayer(runeId: string): AwakenHandler {
+	const held = (ctx: AwakenHandlerContext) =>
+		ctx.player.mats.filter((slot) => slot?.hasRune && baseRuneIdForSlot(slot) === runeId);
+	const options = (ctx: AwakenHandlerContext): AwakenDiscardOption[] =>
+		held(ctx).map((slot) => ({
+			ref: { kind: 'rune', slotIndex: slot.slotIndex },
+			label: slot.name ?? 'Rune',
+			runeId: slot.id
+		}));
+	return {
+		check(ctx) {
+			if (ctx.colocated.length === 0) return { ok: false, reason: 'another_player_at_location_required' };
+			return held(ctx).length >= 1 ? { ok: true } : { ok: false, reason: 'insufficient_runes' };
+		},
+		discardChoice(ctx) {
+			if (ctx.colocated.length === 0) return null;
+			const opts = options(ctx);
+			// The candidates are runes of one type, so there is nothing to choose between.
+			return opts.length >= 1 ? { count: 1, options: opts } : null;
+		},
+		pay(ctx) {
+			const opts = options(ctx);
+			const sel = selectionFrom(ctx);
+			const picked =
+				sel && sel.length === 1 && sel[0].kind === 'rune'
+					? opts.find((o) => refKey(o.ref) === refKey(sel[0]))
+					: undefined;
+			const ref = (picked ?? opts[0])?.ref;
+			if (ref) discardRefs(ctx.player, [ref], ctx.log);
+		}
+	};
+}
+
+/**
  * Fire Fox — "Enter Combat while another player is at your location." Michael, 24 December 2026:
  * "firefox's awakening condition should be entering a combat with another player in the same
  * location" (until then 2 Fire Runes). Called when a combat starts, for every player in it (a
  * monster fight, and both sides of an attack on players): a player who holds Fire Fox face-down
  * and has another player at the same location gets the progress flag, kept until she awakens
- * (the same model as Traveling Trader and Fairy Queen), so she awakens in the Awakening phase of
+ * (the same model as Traveling Trader and Apothecary Fairy), so she awakens in the Awakening phase of
  * that round or a later one, with no runes.
  * Any combat counts, against a monster too, as long as another player is at the location; this is
  * the same condition as her ability. Michael confirmed it the same evening ("2 for any combat");
@@ -608,6 +653,12 @@ function progressFlagHandler(key: string, reason: string): AwakenHandler {
 // ── Combat / PvP event handlers ───────────────────────────────────────────────
 
 const FIRE_RUNE_ID = '480cd5f7-adea-481d-8ea9-aad776599d7b';
+/** The basic rune each Fairy spirit discards to awaken: the rune of its own element. */
+const FAIRY_RUNE_IDS = {
+	forest: '34b2a963-f8c6-4fc0-8272-ddc50b0036a8',
+	fire: FIRE_RUNE_ID,
+	water: '5eba8681-16b8-4563-b017-22c80a84b35b'
+} as const;
 /**
  * "Discard 2 Arcane Abyss Spirits" (Arcane Synthesizer, Astrobiologist). Candidates
  * are the player's OTHER Arcane Abyss spirits — cost 7–9, the abyss-bag range (see
@@ -786,10 +837,6 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	// Moon Cultist — "Discard another Moon spirit." (Michael, 2026-12-23; any status.)
 	[IDS.moonCultist]: discardOtherMoonSpirit(),
 	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),
-	// "Cultivate." (the three Fairies)
-	[IDS.floralFairy]: progressFlagHandler(KEYS.floralFairy, 'cultivate_required'),
-	[IDS.lanternFairy]: progressFlagHandler(KEYS.lanternFairy, 'cultivate_required'),
-	[IDS.tidalFairy]: progressFlagHandler(KEYS.tidalFairy, 'cultivate_required'),
 
 	// ── Category 3: combat / pvp event ────────────────────────────────────────
 	// (Hollow Eyes / The Threefold Watcher, 70ed3fcd, is not in the design data since
@@ -807,14 +854,21 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.travelingTrader]: progressFlagHandler(KEYS.travelingTrader, 'water_region_without_interactions_required'),
 
 	// ── Category 7: a board count of named spirits ────────────────────────────
-	// Fairy Queen — "Have 3 awakened Fairy Spirits." (Forest Fairy, Fire Fairy, Water Fairy)
+	// Apothecary Fairy — "Have 3 awakened Fairy Spirits." (Forest Fairy, Fire Fairy, Water Fairy)
 	[IDS.fairyQueen]: haveAwakenedFairies(),
 
 	// ── Category 8: an event at a location (2026-12-24) ───────────────────────
 	// Fire Fox — "Enter Combat while another player is at your location."
 	[IDS.fireFox]: progressFlagHandler(KEYS.fireFox, 'combat_with_another_player_at_location_required'),
 	// Mountain Monk — "Do a Spirit World Summon while you have no Cursed Spirits."
-	[IDS.mountainMonk]: progressFlagHandler(KEYS.mountainMonk, 'spirit_world_summon_without_cursed_spirits_required')
+	[IDS.mountainMonk]: progressFlagHandler(KEYS.mountainMonk, 'spirit_world_summon_without_cursed_spirits_required'),
+
+	// ── Category 9: a rune, paid while another player is at your location (2026-12-26) ──
+	// Forest Fairy, Fire Fairy, Water Fairy — "Discard 1 <element> Rune while you are in the same
+	// location as another player."
+	[IDS.floralFairy]: discardRuneWithAnotherPlayer(FAIRY_RUNE_IDS.forest),
+	[IDS.lanternFairy]: discardRuneWithAnotherPlayer(FAIRY_RUNE_IDS.fire),
+	[IDS.tidalFairy]: discardRuneWithAnotherPlayer(FAIRY_RUNE_IDS.water)
 };
 
 /**
@@ -843,12 +897,8 @@ export function recordCultivateAwakenProgress(
 	player: PrivatePlayerState,
 	_allPlayers: PrivatePlayerState[]
 ): void {
+	// No spirit of today's game awakens by a Cultivate. The three Fairies did ("Cultivate.",
+	// November 2026); since 26 December 2026 they awaken by a rune paid while another player is at
+	// the location (`discardRuneWithAnotherPlayer`). The call stays for a later text of this kind.
 	player.awakenProgress ??= {};
-	const holds = (spiritId: string) => player.spirits.some((s) => s.id === spiritId && s.isFaceDown);
-
-	// The three Fairies: "Cultivate." (November 2026 — no origin-count gate; the Fairy's
-	// ability scales with the origin count instead.)
-	if (holds(IDS.floralFairy)) player.awakenProgress[KEYS.floralFairy] = true;
-	if (holds(IDS.lanternFairy)) player.awakenProgress[KEYS.lanternFairy] = true;
-	if (holds(IDS.tidalFairy)) player.awakenProgress[KEYS.tidalFairy] = true;
 }

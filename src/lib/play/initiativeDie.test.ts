@@ -130,7 +130,7 @@ describe('initiative: what the players read', () => {
 	it('the changed cards', () => {
 		expect(classText('Fighter', 1)).toBe('No effect at this count.');
 		expect(classText('Fighter', 3)).toBe('When you Rest, gain 2 Basic Attack Dice.');
-		expect(classText('Fire Fairy')).toBe("When I awaken, gain 1 Enchanted Attack Dice or 1 Max [Barrier] for every Fire spirit you have.");
+		expect(classText('Fire Fairy')).toBe("When you [Encounter] a player at your location, grant 1 Basic Attack Dice to all players in your location.");
 		expect(classText('Mountain Monk')).toBe('In [Combat], while you are not Evil and have no Cursed Spirits, take 2 less damage.');
 		expect(classText('Tide Huntress')).toBe("When I awaken, gain 2 Arcane Attack Dice.");
 		expect(classText('Fire Queen')).toBe('In [Combat], deal 2 more damage and take 2 less damage for every awakened Arcane spirit you have.');
