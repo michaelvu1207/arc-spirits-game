@@ -1,5 +1,5 @@
 {
-	"live": "0.3.23",
+	"live": "0.3.24",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -1018,6 +1018,35 @@
 			"rulesHash": "be7212e262f7f77323982ea1de5a578ff94a123e89813f1f36a6f07e0df7eb1c",
 			"art": {
 				"id": "486a0fd16f76bc5c",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.24",
+			"createdAt": "2026-12-26T21:09:17.765Z",
+			"parent": "0.3.23",
+			"notes": "Fairies reworked: Forest Fairy, Fire Fairy and Water Fairy awaken by 1 rune of their element while another player is in your location, and give their gain to all players in your location when you Encounter a player. Fairy Queen is now Apothecary Fairy.",
+			"sha256": "2d19af5280917be77eec2b4e7b79258661919348f625b1bb1ca10c728dfc90a2",
+			"rulesHash": "5756f2cfb566fea3d6c9c6d41e9d171661f61b31399391b852ac6c170dc8d4a4",
+			"art": {
+				"id": "bc527e3f77c1ce05",
 				"files": 495
 			},
 			"counts": {
