@@ -223,11 +223,15 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
 
 /**
  * The Moon spirits that awaken by a Location step with no location action.
- *  - Shadow Fighter, Dark Loom, World Ender, Night Witch — "Be Fallen and do no location actions."
- *    (Michael, 2026-12-24: "have this be Fallen and do no location actions.", on the text "Go to
- *    the Arcane Abyss while Fallen. Do no location interactions."). Any location counts: the
- *    Arcane Abyss is no longer needed. His picture showed the text and no card name; that all four
- *    cards printing it are meant he confirmed the same evening ("1 for yes").
+ *  - Shadow Fighter, Dark Loom, World Ender, Night Witch — "While Fallen, do no actions at the
+ *    Arcane Abyss." (Michael, 2026-12-26, BALANCE thread: "be fallen and do no location actions is
+ *    too vague. it should be While Evil, do no actions at the Arcane Abyss.", then "Evil//fallen
+ *    whatever the original text said": the text said Fallen, so Fallen stays.) The Arcane Abyss is
+ *    needed again. From 24 to 26 December the text was "Be Fallen and do no location actions." and
+ *    any location counted; before that "Go to the Arcane Abyss while Fallen. Do no location
+ *    interactions."
+ *    READING, NOT HIS WORDS: "no actions" are the location actions of the Arcane Abyss (a monster
+ *    draw, a monster fight, the Arcane Abyss Summon), as before; an attack on players is not one.
  *  - The Corruptor — "Go to the Arcane Abyss. Do no location actions." (any status; Michael,
  *    2026-11-30: "you should be able to use nhal from any status.")
  *  - Exiled Princess — "Go to the Arcane Abyss while Good. Do no location actions." (Michael,
@@ -238,10 +242,10 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
  */
 const NO_LOCATION_ACTION_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'good'; abyss: boolean }[] = [
 	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, status: 'any', abyss: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen', abyss: false },
-	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen', abyss: false },
-	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen', abyss: false },
-	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen', abyss: false },
+	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen', abyss: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen', abyss: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen', abyss: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen', abyss: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, status: 'good', abyss: true }
 ];
 
@@ -258,8 +262,8 @@ export function didAnyLocationAction(player: PrivatePlayerState, round?: number)
 /** Called when a player ends the Location step having done no location action (Michael,
  *  2026-12-15: "you cannot do any location interactions in the Arcane Abyss"; until then only a
  *  fight was barred). Each spirit of {@link NO_LOCATION_ACTION_AWAKENS} that the player holds
- *  face-down gets its flag if the player's status fits and, for The Corruptor and Exiled Princess,
- *  the player is at the Arcane Abyss. The flag is kept until the spirit awakens. */
+ *  face-down gets its flag if the player's status fits and the player is at the Arcane Abyss
+ *  (all six cards need the Arcane Abyss since 2026-12-26). The flag is kept until the spirit awakens. */
 export function recordNoLocationActionAwakenProgress(player: PrivatePlayerState, round?: number): void {
 	if (didAnyLocationAction(player, round)) return;
 	const atAbyss = player.navigationDestination === 'Arcane Abyss';
@@ -825,15 +829,15 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 
 	// ── Category 2: event progress flags ──────────────────────────────────────
 	// Moon: The Corruptor — "Go to the Arcane Abyss. Do no location actions." (any status,
-	// 2026-11-30). Shadow Fighter, Dark Loom, World Ender, Night Witch — "Be Fallen and do no
-	// location actions." (2026-12-24; any location), and the owner must be Fallen at the moment of
+	// 2026-11-30). Shadow Fighter, Dark Loom, World Ender, Night Witch — "While Fallen, do no
+	// actions at the Arcane Abyss." (2026-12-26), and the owner must be Fallen at the moment of
 	// awakening too (Michael, 2026-11-12: "For all moon spirits you need to be fallen to awaken
 	// them", The Corruptor excepted).
 	[IDS.shadowtaker]: progressFlagHandler(KEYS.shadowtaker, 'abyss_without_combat_required'),
-	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'fallen_without_location_actions_required')),
-	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'fallen_without_location_actions_required')),
-	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'fallen_without_location_actions_required')),
-	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'fallen_without_location_actions_required')),
+	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'abyss_while_fallen_without_actions_required')),
+	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'abyss_while_fallen_without_actions_required')),
+	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_without_actions_required')),
+	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_without_actions_required')),
 	// Moon Cultist — "Discard another Moon spirit." (Michael, 2026-12-23; any status.)
 	[IDS.moonCultist]: discardOtherMoonSpirit(),
 	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),

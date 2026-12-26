@@ -224,7 +224,7 @@ describe('Exiled Princess (named Moon Traitor until 2026-12-24) — "When an Evi
 	});
 });
 
-describe('Moon awaken conditions — "Be Fallen and do no location actions." (2026-12-24; The Corruptor: the Arcane Abyss, any status; Exiled Princess since 2026-12-22: the Arcane Abyss while Good)', () => {
+describe('Moon awaken conditions — "While Fallen, do no actions at the Arcane Abyss." (2026-12-26; The Corruptor: the Arcane Abyss, any status; Exiled Princess since 2026-12-22: the Arcane Abyss while Good)', () => {
 	// Moon Cultist left this set on 2026-12-23: it awakens by discarding another Moon spirit (below).
 	const SIX = [
 		[IDS.moonrend, KEYS.moonrend],
@@ -287,13 +287,13 @@ describe('Moon awaken conditions — "Be Fallen and do no location actions." (20
 		expect(visit({ spirits: [] }).player.awakenProgress).toEqual({});
 	});
 
-	it('another location (2026-12-24): the four Fallen ones get their flag while Fallen; The Corruptor and Exiled Princess need the Arcane Abyss', () => {
+	it('another location (2026-12-26): no flag for any of them, at any status; all need the Arcane Abyss (from 24 to 26 December the four Fallen ones took any location)', () => {
 		for (const navigationDestination of ['Forest Region', 'Water Region', 'Fire Region'] as const) {
-			const { player, spirits } = visit({ navigationDestination });
-			expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.moonrend, KEYS.argentLoom, KEYS.contessa, KEYS.nightWitch].sort());
-			for (const target of spirits.slice(0, 4)) expect(awakenCheck(player, target)).toEqual({ ok: true });
-			expect(awakenCheck(player, spirits[5]).ok).toBe(false);
-			for (const statusLevel of [0, 1, 2]) expect(visit({ navigationDestination, statusLevel }).player.awakenProgress).toEqual({});
+			for (const statusLevel of [0, 1, 2, 3]) {
+				const { player, spirits } = visit({ navigationDestination, statusLevel });
+				expect(player.awakenProgress).toEqual({});
+				for (const target of spirits) expect(awakenCheck(player, target).ok).toBe(false);
+			}
 		}
 	});
 
@@ -327,7 +327,7 @@ describe('Moon awaken conditions — "Be Fallen and do no location actions." (20
 		for (const [id, key] of SIX.slice(0, 4)) {
 			const target = faceDown(id);
 			const player = makePlayer({ statusLevel: 3, spirits: [target] });
-			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'fallen_without_location_actions_required' });
+			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_fallen_without_actions_required' });
 			recordAwakenProgress(player, id, key);
 			expect(awakenCheck(player, target)).toEqual({ ok: true });
 			player.statusLevel = 2; // no longer Fallen (for example, a cleanse)
@@ -405,8 +405,8 @@ describe('the game data of 23 December 2026: Moon Cultist, World Ender, Fire Sal
 		expect(line('Moon Cultist')).toBe('- Moon Cultist; 7; Moon; Moon Cultist; "Discard another Moon spirit."');
 		expect(brief).toContain('- Moon Cultist: (1) When you become Corrupted, discard 2 fewer spirits.');
 	});
-	it('World Ender is the name of Overseer, with the new text; its awakening since 2026-12-24', () => {
-		expect(line('World Ender')).toBe('- World Ender; 7; Moon; World Ender; "Be Fallen and do no location actions."');
+	it('World Ender is the name of Overseer, with the new text; its awakening since 2026-12-26', () => {
+		expect(line('World Ender')).toBe('- World Ender; 7; Moon; World Ender; "While Fallen, do no actions at the Arcane Abyss."');
 		expect(brief).toContain('- World Ender: (1) When you corrupt another player in [Combat], gain 2 more VP.');
 		expect(brief).not.toContain('Overseer');
 	});

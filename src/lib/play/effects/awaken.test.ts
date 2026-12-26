@@ -973,13 +973,13 @@ describe('AWAKEN_HANDLERS discard choice (let-me-choose)', () => {
 });
 
 describe('AWAKEN_HANDLERS discard-at-location', () => {
-	it('Dark Loom: a Location step with no location action while Fallen, and Fallen at the moment of awakening', () => {
+	it('Dark Loom: a Location step at the Arcane Abyss with no action while Fallen, and Fallen at the moment of awakening', () => {
 		const sp = { ...spirit(1, IDS.argentLoom, 'Dark Loom'), cost: 7 };
 		const handler = AWAKEN_HANDLERS[IDS.argentLoom];
 		// Fallen alone is not enough.
 		expect(handler.check(handlerCtx(makePlayer({ spirits: [sp], statusLevel: 3 }), sp))).toEqual({
 			ok: false,
-			reason: 'fallen_without_location_actions_required'
+			reason: 'abyss_while_fallen_without_actions_required'
 		});
 		const visited = makePlayer({ spirits: [sp], statusLevel: 3 });
 		visited.awakenProgress = { [AWAKEN_PROGRESS_KEYS.argentLoom]: true };
@@ -1020,7 +1020,7 @@ describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () 
 	const cultivateState = (actor: PrivatePlayerState) =>
 		({ rng: createRng(1), players: { Red: actor }, activeSeats: ['Red'] as SeatColor[] }) as unknown as PublicGameState;
 
-	it('World Ender: cultivating while Fallen sets no flag; a Location step with no location action does, at any location', () => {
+	it('World Ender: cultivating while Fallen sets no flag; a Location step at the Arcane Abyss with no action does, and no other location (2026-12-26)', () => {
 		const contessa = spirit(1, IDS.contessa, 'World Ender');
 		const actor = makePlayer({ playerColor: 'Red', statusLevel: 3, spirits: [contessa] });
 
@@ -1028,12 +1028,15 @@ describe('AWAKEN_HANDLERS alignment + cultivate (World Ender, Contessa id)', () 
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
 		expect(AWAKEN_HANDLERS[IDS.contessa].check(handlerCtx(actor, contessa))).toEqual({
 			ok: false,
-			reason: 'fallen_without_location_actions_required'
+			reason: 'abyss_while_fallen_without_actions_required'
 		});
 
-		// "Be Fallen and do no location actions.": any location, here the Great Plains (2026-12-24;
-		// until then the Arcane Abyss was needed).
+		// "While Fallen, do no actions at the Arcane Abyss." (2026-12-26): another location does
+		// nothing (from 24 to 26 December any location counted).
 		actor.navigationDestination = 'Forest Region';
+		recordNoLocationActionAwakenProgress(actor);
+		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBeFalsy();
+		actor.navigationDestination = 'Arcane Abyss';
 		recordNoLocationActionAwakenProgress(actor);
 		expect(actor.awakenProgress[AWAKEN_PROGRESS_KEYS.contessa]).toBe(true);
 
@@ -1421,7 +1424,7 @@ describe('manualAwaken command', () => {
 
 	it('rejects manualAwaken on a SCRIPTED text spirit (must use awakenSpirit)', () => {
 		// A text spirit with a scripted handler (Night Witch since Raged Berserker awakens for runes).
-		const catalog = textCatalog(IDS.nightWitch, 'Night Witch', 'Be Fallen and do no location actions.');
+		const catalog = textCatalog(IDS.nightWitch, 'Night Witch', 'While Fallen, do no actions at the Arcane Abyss.');
 		const state = startedGame(catalog);
 		const red = state.players.Red!;
 		red.spirits = [spirit(1, IDS.nightWitch, 'Night Witch')];

@@ -2015,7 +2015,7 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		expect(busy.players.Red!.awakenProgress['awaken:travelingTrader']).toBeUndefined();
 	});
 
-	test('four Moon spirits awaken: "Be Fallen and do no location actions." at any location (2026-12-24); Exiled Princess: the Arcane Abyss while Good (2026-12-22); Moon Cultist is not one of them (2026-12-23)', () => {
+	test('four Moon spirits awaken: "While Fallen, do no actions at the Arcane Abyss." (2026-12-26); Exiled Princess: the Arcane Abyss while Good (2026-12-22); Moon Cultist is not one of them (2026-12-23)', () => {
 		const MOON: Record<string, string> = {
 			'awaken:moonrend': 'b3068fcf-d197-4030-ba55-29ac1621f9a9',
 			'awaken:argentLoom': 'e75cb10c-fee4-488b-a213-e663c0fecae7',
@@ -2039,9 +2039,9 @@ describe('Mountain Region spirits (November 2026): Falconer and Rider through th
 		const FALLEN_FOUR = Object.keys(MOON).filter((k) => k !== 'awaken:veiledAcolyte').sort();
 		// Fallen, no location action: the four Fallen ones; Exiled Princess needs a Good owner.
 		expect(endAt('Arcane Abyss', 3, [])).toEqual(FALLEN_FOUR);
-		// Any location counts for the four since 2026-12-24.
-		expect(endAt('Forest Region', 3, [])).toEqual(FALLEN_FOUR);
-		expect(endAt('Water Region', 3, [])).toEqual(FALLEN_FOUR);
+		// Only the Arcane Abyss counts (2026-12-26; from 24 to 26 December any location did).
+		expect(endAt('Forest Region', 3, [])).toEqual([]);
+		expect(endAt('Water Region', 3, [])).toEqual([]);
 		// Corrupt is not enough for any of the five (it is for The Corruptor).
 		expect(endAt('Arcane Abyss', 2, [])).toEqual([]);
 		expect(endAt('Forest Region', 2, [])).toEqual([]);
