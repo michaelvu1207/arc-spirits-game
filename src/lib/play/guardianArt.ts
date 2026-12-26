@@ -24,7 +24,7 @@ export const GUARDIAN_IDENTITY: Record<string, { title: string; color: string }>
 
 /** The rune a guardian starts with: the rune of its type, or null for a rune of the player's choice. */
 export const GUARDIAN_START_RUNE: Record<string, string | null> = {
-	Embers: 'Fire', Myrtle: 'Forest', Petra: 'Mountain', Taron: 'Water', Illumina: 'Sun', Nox: 'Moon', Eclipse: null, Pip: null, Pixia: null
+	Embers: 'Fire', Myrtle: 'Forest', Petra: 'Mountain', Taron: 'Water', Illumina: 'Sun', 'Illumina B': 'Sun', Nox: 'Moon', Eclipse: null, Pip: null, Pixia: null
 };
 
 export function guardianArtPaths(name: string) {

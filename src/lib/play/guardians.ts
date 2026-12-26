@@ -21,6 +21,12 @@
  *    Instead, she chooses a player to navigate with. When she navigates with someone, she can grant
  *    herself and her teammate 1 basic attack dice or 1 max barrier, or 1 dice upgrade in the encounter
  *    phase." Three minutes later: "pixia only grants herself stuff actually."
+ *  - Eclipse and Illumina (Figma thread): "change eclipse's ability to illumina's. then transfer all the data
+ *    to eclipse. illumina's ability should be that when you cultivate and gain at least 1 rune, gain 1 sun
+ *    rune (not affected by mystic 3)"; "i'm thinking illumina can have 2 variations, the one i just described,
+ *    and one where if you cultivate with at least 4 spirits of the same origin, you can get 1 additional sun
+ *    rune. so like if you cultivated with 4 plant spirits, then you get a plant and sun. if you just had 3,
+ *    then you just get the plant."; "implement these two variations with the balance agent and run 32 games".
  * A guardian that is not named here has no ability yet.
  */
 import { runAction } from './effects/actions';
@@ -53,21 +59,49 @@ export const PETRA_PLACE = 'Forest Region';
 export const PETRA_PLACE_NAME = 'Great Plains';
 export const PETRA_KIND = 'petraTakeAugment';
 
-export const ILLUMINA = 'Illumina';
-/** Damage Illumina deals more for each of her Sun and Moon spirits, while she has as many Sun as Moon spirits. */
-export const ILLUMINA_DAMAGE_PER_SPIRIT = 1;
-/** Illumina's [Sun, Moon] spirits: every spirit on her board, awake or face-down (as origins are counted). */
-export function illuminaSpirits(player: Pick<PrivatePlayerState, 'spirits'>): [number, number] {
+export const ECLIPSE = 'Eclipse';
+/** Damage Eclipse deals more for each of her Sun and Moon spirits, while she has as many Sun as Moon spirits.
+ *  Illumina's ability from 7 to 26 December 2026; Michael, 26 December: "change eclipse's ability to illumina's". */
+export const ECLIPSE_DAMAGE_PER_SPIRIT = 1;
+/** Eclipse's [Sun, Moon] spirits: every spirit on her board, awake or face-down (as origins are counted). */
+export function eclipseSpirits(player: Pick<PrivatePlayerState, 'spirits'>): [number, number] {
 	const of = (origin: string) => (player.spirits ?? []).filter((s) => ((s.origins?.[origin] ?? 0) as number) > 0).length;
 	return [of('Sun'), of('Moon')];
 }
-/** Illumina's extra damage now: 1 for each Sun and Moon spirit while she has an equal number of each
- *  (Michael, 7 December 2026: "i mean an equal amount of sun and moon spirits"), and at least one of each; else 0. */
-export function illuminaDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
-	if (!isGuardian(player, ILLUMINA)) return 0;
-	const [sun, moon] = illuminaSpirits(player);
-	return sun > 0 && sun === moon ? (sun + moon) * ILLUMINA_DAMAGE_PER_SPIRIT : 0;
+/** Eclipse's extra damage now: 1 for each Sun and Moon spirit while she has an equal number of each
+ *  (Michael, 7 December 2026, then for Illumina: "i mean an equal amount of sun and moon spirits"), and at least one of each; else 0. */
+export function eclipseDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
+	if (!isGuardian(player, ECLIPSE)) return 0;
+	const [sun, moon] = eclipseSpirits(player);
+	return sun > 0 && sun === moon ? (sun + moon) * ECLIPSE_DAMAGE_PER_SPIRIT : 0;
 }
+
+export const ILLUMINA = 'Illumina';
+/**
+ * Illumina's second variation, for the comparison Michael asked for on 26 December 2026. It is a guardian of its
+ * own name so that both variations can be played by the test harness; it is in no released catalog, so nobody can
+ * choose it in the web game. When Michael picks one variation, the other goes.
+ */
+export const ILLUMINA_B = 'Illumina B';
+/** Sun Runes Illumina gains at one Cultivate (never doubled: "not affected by mystic 3"). */
+export const ILLUMINA_SUN_RUNES = 1;
+/** Variation B: the spirits of one element a Cultivate needs for the Sun Rune. */
+export const ILLUMINA_B_SPIRITS = 4;
+/**
+ * Illumina at a Cultivate. `gained` = the runes the Cultivate itself gave (its element rewards and the class
+ * effects of the Cultivate); `most` = her largest number of spirits of one element.
+ *  - Illumina (variation A): "when you cultivate and gain at least 1 rune, gain 1 sun rune (not affected by mystic 3)".
+ *  - Illumina B: "if you cultivate with at least 4 spirits of the same origin, you can get 1 additional sun rune".
+ * READINGS (mine): at most 1 Sun Rune a Cultivate in both; B's Sun Rune is not doubled either; B's rune is taken
+ * without a card; A counts the runes that arrive during the Cultivate (a rune chosen later on a card does not count).
+ */
+export function illuminaSunRunes(player: Pick<PrivatePlayerState, 'selectedGuardian'>, gained: number, most: number): number {
+	if (isGuardian(player, ILLUMINA)) return gained >= 1 ? ILLUMINA_SUN_RUNES : 0;
+	if (isGuardian(player, ILLUMINA_B)) return most >= ILLUMINA_B_SPIRITS ? ILLUMINA_SUN_RUNES : 0;
+	return 0;
+}
+/** The runes a player holds now (no class runes, no augments): counted before and after a Cultivate. */
+export const heldRuneCount = (player: PrivatePlayerState): number => heldRunes(player).length;
 
 export const PIP = 'Pip';
 /** Damage Pip deals more for each different Hero on his board. */
@@ -123,7 +157,7 @@ export const startingBasicDice = (name: string | null | undefined): number =>
  *  26 December 2026 and can be chosen. */
 // Pip was back in the game without an ability from 7 December 2026 (Michael: "also add in pip guardian but just give no
 // ability", "just so i ahve a baseline"); since 26 December 2026 he has one (PIP_DAMAGE_PER_HERO).
-export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set(['Eclipse']);
+export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set<string>(); // Eclipse has an ability since 26 December 2026
 /** The guardians a player may choose, in the given order. */
 export const playableGuardians = (names: readonly string[]): string[] => names.filter((name) => !DISABLED_GUARDIANS.has(name));
 
@@ -239,10 +273,10 @@ export function resolveEmbersBurn(player: PrivatePlayerState, optionId: string, 
 
 /** The guardian's flat damage in a combat (added with the class effects of the combat). */
 export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): void {
-	const light = illuminaDamage(player);
+	const light = eclipseDamage(player);
 	if (light > 0) {
 		player.combatDamageBonus += light;
-		log.push(`Illumina: as many Sun as Moon spirits (${illuminaSpirits(player)[0]} each) — deal ${light} more damage.`);
+		log.push(`Eclipse: as many Sun as Moon spirits (${eclipseSpirits(player)[0]} each) — deal ${light} more damage.`);
 	}
 	const heroes = pipDamage(player);
 	if (heroes > 0) {
@@ -505,7 +539,9 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
-	[ILLUMINA]: `While you have as many Sun spirits as Moon spirits, deal ${ILLUMINA_DAMAGE_PER_SPIRIT} more damage for each of them.`,
+	[ILLUMINA]: `When you Cultivate and gain at least 1 rune, gain ${ILLUMINA_SUN_RUNES} Sun Rune. Mystic (3) does not double it.`,
+	[ILLUMINA_B]: `When you Cultivate with at least ${ILLUMINA_B_SPIRITS} spirits of the same element, gain ${ILLUMINA_SUN_RUNES} Sun Rune. Mystic (3) does not double it.`,
+	[ECLIPSE]: `While you have as many Sun spirits as Moon spirits, deal ${ECLIPSE_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[PIP]: `Deal ${PIP_DAMAGE_PER_HERO} more damage for every unique Hero you have.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`

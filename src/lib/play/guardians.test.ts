@@ -4,6 +4,8 @@ import { gainBaseRune } from './effects/runeChoice';
 import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, offerPetraTake, playableGuardians } from './guardians';
 import { pickGuardians } from './agents/setup';
 import { pixiaBotCommand } from './server/botPolicy';
+import { applyCultivate } from './effects/apply';
+import { makePlayer, makeState, spirit as unitSpirit } from './effects/classes/testHelpers';
 import { attackAverage } from './combat';
 import { applyGameCommand, createLobbyState } from './runtime';
 import { computeEncounter } from './viewV2';
@@ -18,7 +20,7 @@ const G3: GameActor = { memberId: 'm-g3', displayName: 'G3', role: 'player', sea
 const RED: GameActor = { ...HOST, seatColor: 'Red' };
 const BLUE: GameActor = { ...G2, seatColor: 'Blue' };
 const ORANGE: GameActor = { ...G3, seatColor: 'Orange' };
-const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia'];
+const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia', 'Eclipse', 'Illumina B'];
 
 const CATALOG: PlayCatalog = {
 	guardians: NAMES.map((name, i) => ({ id: `g-${i}`, name, originId: null })),
@@ -254,11 +256,11 @@ describe('Embers', () => {
 	});
 });
 
-describe('Illumina', () => {
+describe('Eclipse (Illumina\'s ability until 26 December 2026)', () => {
 	const spirit = (i: number, origin: string, isFaceDown = false) =>
 		({ id: `s-${i}`, name: `Spirit ${i}`, cost: 7, slotIndex: i + 1, classes: {}, origins: { [origin]: 1 }, isFaceDown });
 	const damageWith = (spirits: unknown[]) => {
-		const state = reveal(started('Illumina', 'Taron', 'Myrtle'), (s) => {
+		const state = reveal(started('Eclipse', 'Taron', 'Myrtle'), (s) => {
 			const red = s.players.Red!;
 			red.statusLevel = 3;
 			red.attackDice = [];
@@ -276,15 +278,60 @@ describe('Illumina', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Moon'), spirit(3, 'Moon', true), spirit(4, 'Fire')])).toBe(4);
 	});
 	test('the average attack shown to the player includes it', () => {
-		const state = started('Illumina', 'Taron', 'Myrtle');
+		const state = started('Eclipse', 'Taron', 'Myrtle');
 		const red = state.players.Red!;
 		red.spirits = [spirit(0, 'Sun'), spirit(1, 'Moon')] as never;
-		expect(attackAverage(red).parts).toContainEqual({ source: 'Illumina', amount: 2 });
+		expect(attackAverage(red).parts).toContainEqual({ source: 'Eclipse', amount: 2 });
 	});
 	test('unequal numbers, or none: no extra damage', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun')])).toBe(0);
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Moon'), spirit(2, 'Moon')])).toBe(0);
 		expect(damageWith([spirit(0, 'Fire')])).toBe(0);
+	});
+});
+
+describe('Illumina: a Sun Rune at a Cultivate, two variations', () => {
+	// Michael, 26 December 2026 (Figma thread): "illumina's ability should be that when you cultivate and gain at least
+	// 1 rune, gain 1 sun rune (not affected by mystic 3)"; "one where if you cultivate with at least 4 spirits of the
+	// same origin, you can get 1 additional sun rune. so like if you cultivated with 4 plant spirits, then you get a
+	// plant and sun. if you just had 3, then you just get the plant."
+	const of = (origin: string, n: number, classes: Record<string, number> = {}) =>
+		Array.from({ length: n }, (_, i) => ({ ...unitSpirit(i + 1, classes), origins: { [origin]: 1 } }));
+	const runesAfterCultivate = (guardian: string, spirits: unknown[]) => {
+		const p = makePlayer({ selectedGuardian: guardian, spirits: spirits as never });
+		applyCultivate(makeState(p), 'Red', []);
+		return p.mats.filter((m) => m.hasRune).map((m) => m.name).sort();
+	};
+	test('variation A: a Cultivate that gives a rune gives 1 Sun Rune too', () => {
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 3))).toEqual(['Forest Rune', 'Sun Rune']);
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 4))).toEqual(['Forest Rune', 'Sun Rune']);
+	});
+	test('variation A: a Cultivate that gives no rune gives no Sun Rune', () => {
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 2))).toEqual([]);
+	});
+	test('variation A: Mystic (3) doubles the element rune, not the Sun Rune', () => {
+		expect(runesAfterCultivate('Illumina', of('Forest Region', 3, { Mystic: 1 }))).toEqual(['Forest Rune', 'Forest Rune', 'Sun Rune']);
+	});
+	test('variation B: 4 spirits of one element give the Sun Rune, 3 give only the element rune', () => {
+		expect(runesAfterCultivate('Illumina B', of('Forest Region', 4))).toEqual(['Forest Rune', 'Sun Rune']);
+		expect(runesAfterCultivate('Illumina B', of('Forest Region', 3))).toEqual(['Forest Rune']);
+		expect(runesAfterCultivate('Illumina B', [...of('Forest Region', 4), ...of('Fire Region', 4).map((x, i) => ({ ...x, slotIndex: 5 + i }))])).toEqual(['Fire Rune', 'Forest Rune', 'Sun Rune']);
+	});
+	test('variation B: Mystic (3) does not double the Sun Rune', () => {
+		expect(runesAfterCultivate('Illumina B', of('Forest Region', 4, { Mystic: 1 }))).toEqual(['Forest Rune', 'Forest Rune', 'Sun Rune']);
+	});
+	test('variation B counts elements only: 4 Heroes without an element give nothing', () => {
+		expect(runesAfterCultivate('Illumina B', of('Human Enclave', 4))).toEqual([]);
+	});
+	test('another guardian gets no Sun Rune; Eclipse neither', () => {
+		expect(runesAfterCultivate('Taron', of('Forest Region', 4))).toEqual(['Forest Rune']);
+		expect(runesAfterCultivate('Eclipse', of('Forest Region', 4))).toEqual(['Forest Rune']);
+	});
+	test('the mat texts', () => {
+		expect(guardianAbilityText('Illumina')).toBe('When you Cultivate and gain at least 1 rune, gain 1 Sun Rune. Mystic (3) does not double it.');
+		expect(guardianAbilityText('Illumina B')).toBe('When you Cultivate with at least 4 spirits of the same element, gain 1 Sun Rune. Mystic (3) does not double it.');
+		expect(guardianAbilityText('Eclipse')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
+		expect(playableGuardians(NAMES)).toContain('Eclipse');
 	});
 });
 

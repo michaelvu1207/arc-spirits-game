@@ -1,4 +1,4 @@
-import { EMBERS, illuminaDamage, isGuardian, pipDamage } from './guardians';
+import { EMBERS, eclipseDamage, isGuardian, pipDamage } from './guardians';
 import { beforeNavigationPowerCombat, afterNavigationPowerCombat } from './navigationPowerEffects';
 /**
  * Combat resolution (pure). Currently covers Arcane Abyss monster combat, fought
@@ -518,7 +518,7 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	// Hero Zarek: 2 more damage while the player has all 10 attack dice.
 	if (has('Hero Zarek')) add('Hero Zarek', zarekDamage(player, counts['Hero Zarek'] ?? 0));
 	// The guardian's own damage: Illumina's Sun and Moon spirits, Embers' runes discarded this round.
-	add('Illumina', illuminaDamage(player));
+	add('Eclipse', eclipseDamage(player));
 	add('Pip', pipDamage(player));
 	if (isGuardian(player, EMBERS)) add('Embers', player.embersDamageThisRound ?? 0);
 
