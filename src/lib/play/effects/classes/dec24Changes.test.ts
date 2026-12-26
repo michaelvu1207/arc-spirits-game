@@ -318,6 +318,6 @@ describe('Third batch of 24 December 2026: the [Combat] tag and Ash Paladin for 
 		const FIRE = '480cd5f7-adea-481d-8ea9-aad776599d7b';
 		expect(card('Ash Paladin').awaken).toEqual({ kind: 'rune_cost', mats: [expect.objectContaining({ count: 3, name: 'Fire Rune', runeId: FIRE, wildcard: false })] });
 		expect(card('Ash Paladin').cost).toBe(7);
-		expect(classText('Ash Paladin')).toBe('When I awaken, gain 2 Arcane Attack Dice.');
+		expect(classText('Ash Paladin')).toBe('When I awaken, gain 2 Arcane Attack Dice. In [Combat], after all damage reduction is applied, you may cap incoming damage to 6.'); // the cap: 2026-12-26
 	});
 });

@@ -69,6 +69,7 @@ export function resetCombatFlags(player: PrivatePlayerState): void {
 	player.alwaysAttackFirst = false;
 	player.combatInitiativeBonus = 0;
 	player.skipInitiativeRoll = false;
+	player.incomingDamageCap = undefined;
 	player.rerollAttackDice = false;
 	player.combatValueThisFight = undefined;
 	// No class gives initiative: it is the initiative die, rolled at the start of each combat.
@@ -276,6 +277,10 @@ export function takeDamage(
 		});
 	}
 
+	// A cap on this hit (Ash Paladin) is for this hit only, like the reductions above.
+	const damageCap = unreducible ? undefined : player.incomingDamageCap;
+	player.incomingDamageCap = undefined;
+
 	// Guardian: skip the take-damage step entirely (it would have corrupted).
 	if (!unreducible && player.skipTakeDamage) {
 		player.damageReduction = combatReduction;
@@ -296,6 +301,12 @@ export function takeDamage(
 	amount = Math.max(0, amount - mitigation);
 	// 'Elk Guardian': halve the (post-reduction) incoming damage, rounding up.
 	if (!unreducible && player.halveIncoming) amount = Math.ceil(amount / 2);
+	// Ash Paladin: "after all damage reduction is applied, you may cap incoming damage to 6."
+	// Last of all, so it sees what the reductions, the deflection and the halving left.
+	if (damageCap !== undefined && amount > damageCap) {
+		log?.push(`Incoming damage capped at ${damageCap} (it was ${amount}).`);
+		amount = damageCap;
+	}
 	if (amount <= 0) return { corrupted: false, barrierLost: 0, discarded: 0, deflected };
 	const barrierBefore = player.barrier;
 	const barrierLost = Math.min(barrierBefore, amount);

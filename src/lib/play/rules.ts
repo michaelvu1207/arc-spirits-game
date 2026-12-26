@@ -30,6 +30,8 @@ export const PRINCE_DAMAGE = 5;
 export const IVERN_INITIATIVE_DAMAGE = 2;
 /** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
 export const PALADIN_AWAKEN_ARCANE_DICE = 2;
+/** Ash Paladin: the most damage one hit in combat does to her owner (Michael, 2026-12-26). */
+export const PALADIN_DAMAGE_CAP = 6;
 
 /** Attack dice upgrades for each Cultivate at 2, 3, 4 and 5 Elementalists. */
 export const ELEMENTALIST_UPGRADES: readonly [number, number, number, number] = [1, 2, 3, 5];

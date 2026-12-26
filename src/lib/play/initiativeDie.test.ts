@@ -381,7 +381,7 @@ describe('initiative adds up per side: "have it such that iniative values can ad
 		expect(twoOne).toBeGreaterThan(4); // both Fallen dice hit (1/36) and the Pure one too (2/3): about 11 of 600
 	});
 	it('the cards and the rules text in the words of the sum', () => {
-		expect(classText('Ash Paladin')).toBe('When I awaken, gain 2 Arcane Attack Dice.');
+		expect(classText('Ash Paladin')).toBe('When I awaken, gain 2 Arcane Attack Dice. In [Combat], after all damage reduction is applied, you may cap incoming damage to 6.');
 		expect(classText('Fire Assassin')).toBe('In [Combat], deal 5 more damage. When you defeat the opposing side, discard me.');
 		expect(classText('Elk Guardian')).toBe('In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.');
 		expect(classText('Feral Beast')).toBe('In [Combat], if you have the same initiative as the other side, deal 3 more damage and reduce incoming damage by 3.');

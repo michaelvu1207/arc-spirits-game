@@ -1189,6 +1189,9 @@ export interface PrivatePlayerState {
 	berserkerNoInitiative?: boolean;
 	/** Raged Berserker: this combat's initiative dice are not rolled. Per combat. */
 	skipInitiativeRoll?: boolean;
+	/** Ash Paladin: the hit being taken does at most this much damage, after every reduction.
+	 *  Set by `onTakeDamage` for one hit; `takeDamage` reads and clears it. */
+	incomingDamageCap?: number;
 	/** Witch: attack dice taken from an opponent for the current PvP combat; given back when
 	 *  that combat ends. */
 	witchBorrowedDice?: { fromSeat: SeatColor; die: AttackDie }[];
