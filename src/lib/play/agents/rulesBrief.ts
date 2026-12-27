@@ -26,7 +26,7 @@ import {
 	SPIRIT_WORLD_COST_MIN
 } from '../bags';
 import { DICE_TIER_FACES, PVP_VP_ENGAGE, PVP_VP_ENGAGE_FALLEN, PVP_VP_PER_CORRUPTED } from '../combat';
-import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, TARON_DAMAGE_PER_SPIRIT, MYRTLE_START_BARRIER, NOX_ATTACK_VP, NOX_CORRUPT_VP, NOX_START_BARRIER, NOX_START_BASIC_DICE, PETRA_PLACE_NAME, STARTING_BASIC_DICE, ECLIPSE_CORRUPT_VP } from '../guardians';
+import { EMBERS_DAMAGE_PER_RUNE, EMBERS_MAX_RUNES, TARON_DAMAGE_PER_SPIRIT, ILLUMINA, ILLUMINA_A, ILLUMINA_B, MYRTLE_START_BARRIER, NOX_ATTACK_VP, NOX_CORRUPT_VP, NOX_START_BARRIER, NOX_START_BASIC_DICE, PETRA_PLACE_NAME, STARTING_BASIC_DICE, ECLIPSE_CORRUPT_VP } from '../guardians';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS } from '../effects/originRewards';
 import { monsterDifficulty } from '../runtime';
 import { listedName } from '../classNames';
@@ -112,7 +112,16 @@ function coreRules(catalog: PlayCatalog): string {
 		`- Myrtle: starts with Barrier ${MYRTLE_START_BARRIER}/${MYRTLE_START_BARRIER} (Max Barrier ${MYRTLE_START_BARRIER}) instead of 4/4.`,
 		`- Petra: when Petra is at the ${PETRA_PLACE_NAME} in the Location step and has done no location action there this round, a card lets her take Spirit Augments off her spirits into her hand, as many as she likes (the card comes again after each one). She places an augment from her hand on any of her spirits and chooses its class then, so this is how Petra changes the classes of her augments or moves them to other spirits. If she takes one, she does NO location action at the ${PETRA_PLACE_NAME} that round (no Rest, no trade, no Monster Fight there); if she does a location action first, the card is gone for the round. Petra keeps augments still in her hand from round to round (everyone else loses unplaced augments at the end of the round); they are worth no VP.`,
 		`- Taron: while he has as many Sun spirits as Moon spirits on his board (awake or face-down; at least 1 of each), Taron deals ${TARON_DAMAGE_PER_SPIRIT} more damage in every combat for each of those spirits (1 Sun and 1 Moon: +2; 2 and 2: +4; unequal numbers: nothing).`,
-		`- Illumina: every time Illumina does a Spirit World Summon (the Spirit Sanctuary action, or one given by a reward), she gains 1 Sun Rune, also when she takes no spirit from the draw. An Arcane Abyss Summon gives nothing. Always exactly 1 rune.`,
+		// Illumina A and Illumina B are test-only guardians (27 December 2026): a test that plays one of them shows its line only.
+		...(catalog.guardians.some((g) => g.name === ILLUMINA) || !catalog.guardians.some((g) => g.name === ILLUMINA_A || g.name === ILLUMINA_B)
+			? [`- Illumina: every time Illumina does a Spirit World Summon (the Spirit Sanctuary action, or one given by a reward), she gains 1 Sun Rune, also when she takes no spirit from the draw. An Arcane Abyss Summon gives nothing. Always exactly 1 rune.`]
+			: []),
+		...(catalog.guardians.some((g) => g.name === ILLUMINA_A)
+			? [`- ${ILLUMINA_A}: every time ${ILLUMINA_A} does an Arcane Abyss Summon (the Arcane Abyss action, or one given by a reward), she gains 1 Sun Rune, also when she takes no spirit from the draw. A Spirit World Summon gives nothing. Always exactly 1 rune.`]
+			: []),
+		...(catalog.guardians.some((g) => g.name === ILLUMINA_B)
+			? [`- ${ILLUMINA_B}: when ${ILLUMINA_B} does a Spirit World Summon (the Spirit Sanctuary action, or one given by a reward) and summons NONE of the drawn spirits (she returns them all), she gains 1 Sun Rune. If she summons 1 or 2 of them, she gains no rune. An Arcane Abyss Summon gives nothing. Always exactly 1 rune.`]
+			: []),
 		`- Eclipse: when Eclipse is at a location with exactly one other player and that player has a MORE CORRUPT status than Eclipse (further along Pure, Tainted, Corrupt, Fallen; a Pure Eclipse may fight a Tainted player, a Fallen Eclipse nobody), Eclipse may start a combat with them in the Encounter step (an ordinary player combat: both roll initiative and attack). If that player is corrupted in it, Eclipse gains ${ECLIPSE_CORRUPT_VP} VP; Eclipse gets no other VP for it.`,
 		`- Pip: the "While you are Good" at the start of every Hero's ability does not apply to Pip. His awake Heroes keep their abilities while he is Corrupt or Fallen too. Every other condition of a Hero stays (10 Attack Dice, 0 initiative, a Rest, and so on). This is for Heroes only: other spirits that need a Good player are not changed, and Pip gets nothing else.`,
 		`- Pixia: Pixia has no Realm Navigator and cannot choose a destination. In Navigation she gets a card and chooses one other player to navigate with, in secret; at the reveal she goes to the location that player goes to (if that player changes its destination at the reveal, she goes along). Unanswered, the game picks a player at random. When the Location step begins (after the attacks of the Encounter step), Pixia gets a card: she may gain 1 Basic Attack Dice, 1 Max Barrier or 1 upgrade of her weakest attack die (one step). Only Pixia gains; the other player gets nothing and does not have to agree. She may choose the same player every round.`,

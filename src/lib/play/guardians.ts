@@ -99,6 +99,28 @@ export function illuminaSummonRune(player: PrivatePlayerState, log: string[]): v
 	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
 	log.push(`Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for this Spirit World Summon.`);
 }
+/**
+ * Two more versions of Illumina's ability, for the comparison Michael asked for on 27 December 2026: "have 2
+ * variatns of illumina and test this first. have an illumina that gains 1 sun rune on arcane abyss summon instead
+ * of spirit world. and have an illumina that gains a sun rune when she does a spirit world summon, but summons no
+ * spirits." Each is a guardian of its own name so that the test harness can play it; they are in no released
+ * catalog, so nobody can choose them in the web game. When Michael picks, the others go.
+ */
+export const ILLUMINA_A = 'Illumina A';
+export const ILLUMINA_B = 'Illumina B';
+/** Illumina A: 1 Sun Rune when an Arcane Abyss Summon starts (the location action or one from a reward). */
+export function illuminaAbyssSummonRune(player: PrivatePlayerState, log: string[]): void {
+	if (!isGuardian(player, ILLUMINA_A)) return;
+	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
+	log.push(`Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for this Arcane Abyss Summon.`);
+}
+/** Illumina B: 1 Sun Rune when a Spirit World Summon ends and she summoned none of the drawn spirits. The caller
+ *  knows that the draw was a Spirit World draw with no spirit summoned. Returns the log line, or null. */
+export function illuminaNoSpiritRune(player: PrivatePlayerState): string | null {
+	if (!isGuardian(player, ILLUMINA_B)) return null;
+	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
+	return `Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for a Spirit World Summon with no spirit summoned.`;
+}
 
 export const PIP = 'Pip';
 /**
@@ -532,6 +554,8 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `While you have as many Sun spirits as Moon spirits, deal ${TARON_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[ILLUMINA]: `When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
+	[ILLUMINA_A]: `When you do an Arcane Abyss Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
+	[ILLUMINA_B]: `When you do a Spirit World Summon and summon no spirits, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
 	[ECLIPSE]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
 	[PIP]: `You do not need to be Good to use the abilities of your Heroes.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
