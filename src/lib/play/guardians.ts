@@ -16,7 +16,8 @@
  *  - "Taron's ability should be that If you are alone with a single Evil player, you may initiative
  *    combat on them. If you corrupt them, gain 3 points."
  * Michael, 26 December 2026:
- *  - "pip should have an ability where he gains 1 attack damage for every unique hero he has."
+ *  - "pip should have an ability where he gains 1 attack damage for every unique hero he has." Replaced the same
+ *    evening (Figma thread): "for pip, just have it such that heroes do not need to be good for him to use them".
  *  - Pixia (Figma thread): "ok lets give pixia an ability. pixia no longer has a spirit world navigator.
  *    Instead, she chooses a player to navigate with. When she navigates with someone, she can grant
  *    herself and her teammate 1 basic attack dice or 1 max barrier, or 1 dice upgrade in the encounter
@@ -35,7 +36,6 @@ import { runAction } from './effects/actions';
 import type { EffectContext } from './effects/context';
 import { fairyUpgradeTargets } from './effects/classes/fairy';
 import { syncJungleGirl } from './effects/classes/wildling';
-import { isHeroSpirit } from './effects/heroes';
 import { gainOriginRunes } from './effects/originCultivate';
 import { nextId } from './rng';
 import { pvpAllowedAt } from './rules';
@@ -101,15 +101,14 @@ export function illuminaSummonRune(player: PrivatePlayerState, log: string[]): v
 }
 
 export const PIP = 'Pip';
-/** Damage Pip deals more for each different Hero on his board. */
-export const PIP_DAMAGE_PER_HERO = 1;
-/** The different Heroes on a player's board, by name (two copies of one Hero count once). */
-export function uniqueHeroes(player: Pick<PrivatePlayerState, 'spirits'>): string[] {
-	return [...new Set((player.spirits ?? []).filter((s) => isHeroSpirit(s)).map((s) => s.name))];
-}
-/** Pip's extra damage now: 1 for every unique Hero he has (Michael, 26 December 2026); 0 for every other guardian. */
-export function pipDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
-	return isGuardian(player, PIP) ? uniqueHeroes(player).length * PIP_DAMAGE_PER_HERO : 0;
+/**
+ * Does the "While you are Good" of the Heroes apply to this player? To everyone but Pip: his awake Heroes keep
+ * their abilities while he is Corrupt or Fallen (Michael, 26 December 2026: "for pip, just have it such that
+ * heroes do not need to be good for him to use them"). Every other condition of a Hero stays. From the afternoon
+ * to the evening of that day Pip had "Deal 1 more damage for every unique Hero you have" instead.
+ */
+export function heroesNeedGood(player: Pick<PrivatePlayerState, 'selectedGuardian'> | null | undefined): boolean {
+	return !isGuardian(player, PIP);
 }
 
 export const ECLIPSE = 'Eclipse';
@@ -154,7 +153,7 @@ export const startingBasicDice = (name: string | null | undefined): number =>
  *  exclipse"): they have no ability yet. Their art and data stay. Pixia has an ability since
  *  26 December 2026 and can be chosen. */
 // Pip was back in the game without an ability from 7 December 2026 (Michael: "also add in pip guardian but just give no
-// ability", "just so i ahve a baseline"); since 26 December 2026 he has one (PIP_DAMAGE_PER_HERO).
+// ability", "just so i ahve a baseline"); since 26 December 2026 he has one (heroesNeedGood).
 export const DISABLED_GUARDIANS: ReadonlySet<string> = new Set<string>(); // Eclipse has an ability since 26 December 2026
 /** The guardians a player may choose, in the given order. */
 export const playableGuardians = (names: readonly string[]): string[] => names.filter((name) => !DISABLED_GUARDIANS.has(name));
@@ -275,11 +274,6 @@ export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): 
 	if (light > 0) {
 		player.combatDamageBonus += light;
 		log.push(`Taron: as many Sun as Moon spirits (${taronSpirits(player)[0]} each) — deal ${light} more damage.`);
-	}
-	const heroes = pipDamage(player);
-	if (heroes > 0) {
-		player.combatDamageBonus += heroes;
-		log.push(`Pip: ${uniqueHeroes(player).length} unique ${uniqueHeroes(player).length === 1 ? 'Hero' : 'Heroes'} — deal ${heroes} more damage.`);
 	}
 	const burn = isGuardian(player, EMBERS) ? (player.embersDamageThisRound ?? 0) : 0;
 	if (burn > 0) {
@@ -539,7 +533,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[TARON]: `While you have as many Sun spirits as Moon spirits, deal ${TARON_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[ILLUMINA]: `When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
 	[ECLIPSE]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
-	[PIP]: `Deal ${PIP_DAMAGE_PER_HERO} more damage for every unique Hero you have.`,
+	[PIP]: `You do not need to be Good to use the abilities of your Heroes.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };

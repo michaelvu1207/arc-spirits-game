@@ -4,7 +4,7 @@ import { gainBaseRune } from './effects/runeChoice';
 import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, offerPetraTake, playableGuardians } from './guardians';
 import { pickGuardians } from './agents/setup';
 import { pixiaBotCommand } from './server/botPolicy';
-import { applyCultivate } from './effects/apply';
+import { applyCultivate, awakenedClassCounts } from './effects/apply';
 import { makePlayer, makeState, spirit as unitSpirit } from './effects/classes/testHelpers';
 import { attackAverage } from './combat';
 import { applyGameCommand, createLobbyState } from './runtime';
@@ -326,42 +326,43 @@ describe('Illumina: a Sun Rune at a Spirit World Summon', () => {
 	});
 });
 
-describe('Pip', () => {
-	// Michael, 26 December 2026: "pip should have an ability where he gains 1 attack damage for every unique hero he has."
+describe('Pip: his Heroes do not need him to be Good', () => {
+	// Michael, 26 December 2026 (Figma thread): "for pip, just have it such that heroes do not need to be good for
+	// him to use them". This replaced "Deal 1 more damage for every unique Hero you have" of the same day.
 	const hero = (i: number, name: string) =>
 		({ id: `h-${i}`, name, cost: 1, slotIndex: i + 1, classes: { [name]: 1 }, origins: {}, isFaceDown: false });
-	const other = (i: number) =>
-		({ id: `o-${i}`, name: `Spirit ${i}`, cost: 2, slotIndex: i + 1, classes: {}, origins: { Fire: 1 }, isFaceDown: false });
-	const damageWith = (guardian: string, spirits: unknown[]) => {
-		const state = reveal(started(guardian, 'Taron', 'Myrtle'), (s) => {
-			const red = s.players.Red!;
-			red.statusLevel = 3;
-			red.attackDice = [];
-			red.spirits = spirits as never;
-			for (const seat of ['Blue', 'Orange'] as const) {
-				s.players[seat]!.maxBarrier = 10;
-				s.players[seat]!.barrier = 10;
-				s.players[seat]!.attackDice = [];
-			}
-		});
-		return apply(state, RED, { type: 'initiatePvp' }).combats.at(-1)!.sides.find((x) => x.seat === 'Red')!.damageDealt;
-	};
-	test('1 more damage for every unique Hero', () => {
-		expect(damageWith('Pip', [hero(0, 'Hero Mintyheart')])).toBe(1);
-		expect(damageWith('Pip', [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain'), hero(2, 'Hero Nyra'), other(3)])).toBe(3);
+	const counts = (guardian: string, statusLevel: number) =>
+		awakenedClassCounts(makePlayer({
+			selectedGuardian: guardian,
+			statusLevel,
+			spirits: [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Zarek'), { ...unitSpirit(3, { Fighter: 1 }) }] as never
+		}));
+	test('a Corrupt or Fallen Pip keeps the class counts of his awake Heroes', () => {
+		for (const status of [0, 1, 2, 3])
+			expect(counts('Pip', status)).toMatchObject({ 'Hero Mintyheart': 1, 'Hero Zarek': 1, Fighter: 1 });
 	});
-	test('two copies of the same Hero count once', () => {
-		expect(damageWith('Pip', [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Mintyheart'), hero(2, 'Hero Captain')])).toBe(2);
+	test('every other guardian loses them while Evil, as before', () => {
+		expect(counts('Embers', 1)).toMatchObject({ 'Hero Mintyheart': 1, 'Hero Zarek': 1 });
+		for (const status of [2, 3]) {
+			expect(counts('Embers', status)['Hero Zarek']).toBeUndefined();
+			expect(counts('Embers', status)['Hero Mintyheart']).toBeUndefined();
+			expect(counts('Embers', status).Fighter).toBe(1);
+		}
 	});
-	test('no Hero: nothing; another guardian with Heroes: nothing', () => {
-		expect(damageWith('Pip', [other(0), other(1)])).toBe(0);
-		expect(damageWith('Illumina', [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain')])).toBe(0);
+	test('a Fallen Pip with 10 attack dice deals Hero Zarek\'s 2 more damage; a Fallen Embers does not', () => {
+		const dice = Array.from({ length: 10 }, (_, i) => ({ id: `d-${i}`, tier: 'basic' })) as never;
+		const zarek = (guardian: string) =>
+			attackAverage(makePlayer({ selectedGuardian: guardian, statusLevel: 3, attackDice: dice, spirits: [hero(0, 'Hero Zarek')] as never })).parts
+				.find((p) => p.source === 'Hero Zarek')?.amount ?? 0;
+		expect(zarek('Pip')).toBe(2);
+		expect(zarek('Embers')).toBe(0);
 	});
-	test('the average attack shown to the player includes it', () => {
+	test('Pip has no damage of his own any more', () => {
 		const state = started('Pip', 'Taron', 'Myrtle');
 		const red = state.players.Red!;
 		red.spirits = [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain')] as never;
-		expect(attackAverage(red).parts).toContainEqual({ source: 'Pip', amount: 2 });
+		expect(attackAverage(red).parts.find((p) => p.source === 'Pip')).toBeUndefined();
+		expect(guardianAbilityText('Pip')).toBe('You do not need to be Good to use the abilities of your Heroes.');
 	});
 });
 
