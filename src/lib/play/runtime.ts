@@ -36,7 +36,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, illuminaSummonRune, illuminaAbyssSummonRune, illuminaNoSpiritRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, ECLIPSE_CORRUPT_VP, eclipseDuelTarget } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, illuminaSummonRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, ECLIPSE_CORRUPT_VP, eclipseDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
@@ -445,15 +445,6 @@ function returnHandDrawsToBags(state: PublicGameState, player: PrivatePlayerStat
 	player.pendingDraw = null;
 }
 
-/** Illumina B (test-only guardian): a Spirit World Summon that ends with no spirit summoned gives her 1 Sun Rune.
- *  Call when a draw ends otherwise than by a summon, before the draw goes back to its bag. */
-function illuminaDrawEnds(player: PrivatePlayerState): void {
-	const draw = player.pendingDraw;
-	if (!draw || draw.sourceBag === ARCANE_ABYSS_BAG || draw.summonedCount > 0) return;
-	const line = illuminaNoSpiritRune(player);
-	if (line) player.lastAction = { key: 'guardian', label: 'Illumina', log: [line] };
-}
-
 /**
  * Draw `drawCount` spirits from `sourceBag` into the player's hand and open a
  * pendingDraw (the DrawTray summon flow). Returns false (without mutating) when
@@ -675,7 +666,6 @@ function applyRewardGain(
 			} else if (gain.action === 'abyssSummon') {
 				queueOrBeginDraw(state, player, ARCANE_ABYSS_BAG, false, catalog);
 				log.push(abyssSummonLogLine(catalog));
-				illuminaAbyssSummonRune(player, log); // Illumina A (test-only guardian)
 			} else if (gain.action === 'cultivate') {
 				applyCultivate(state, seat, log, { catalog });
 				awakenQueuedSpirits(state, seat, log, catalog);
@@ -820,7 +810,6 @@ function drainPendingBeforeAdvance(state: PublicGameState, catalog: PlayCatalog)
 				autoClaimReward(state, seat, seatPlayer, catalog);
 			}
 			if (seatPlayer.handDraws.length > 0 || seatPlayer.pendingDraw) {
-				illuminaDrawEnds(seatPlayer);
 				returnHandDrawsToBags(state, seatPlayer);
 			}
 			seatPlayer.pendingDrawQueue = [];
@@ -2132,7 +2121,6 @@ function reduceCommand(
 				return failure('draw_missing', 'No drawn spirits are waiting to be discarded.');
 			}
 
-			illuminaDrawEnds(activePlayer.player);
 			returnHandDrawsToBags(state, activePlayer.player);
 			// Discarding the current draw lets any queued reward draw start.
 			advanceDrawQueue(state, activePlayer.player);
@@ -3405,7 +3393,6 @@ function reduceCommand(
 						} else if (gain.action === 'abyssSummon') {
 							queueOrBeginDraw(state, player, ARCANE_ABYSS_BAG, false, catalog);
 							log.push(abyssSummonLogLine(catalog));
-							illuminaAbyssSummonRune(player, log); // Illumina A (test-only guardian)
 						} else if (gain.action === 'cultivate') {
 							cultivateTokens += 1;
 						} else {

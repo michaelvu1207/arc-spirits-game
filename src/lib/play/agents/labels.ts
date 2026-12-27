@@ -13,7 +13,7 @@ import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, isEncounterAttacker, type DiceTier
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/originRewards';
 import { pvpEngageFor, pvpVpPerCorrupted } from '../combat';
-import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, ECLIPSE, ECLIPSE_CORRUPT_VP, ILLUMINA_B } from '../guardians';
+import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, ECLIPSE, ECLIPSE_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
 import { WORLD_ENDER_VP, worldEnderVp } from '../effects/classes/worldEnder';
@@ -342,13 +342,8 @@ export function labelFor(
 		}
 		case 'redrawHandDraws':
 			return 'Mystic: put the drawn spirits back and draw again';
-		case 'discardHandDraws': {
-			// Illumina B (test-only guardian): a Spirit World Summon with no spirit summoned gives 1 Sun Rune.
-			const draw = me?.pendingDraw;
-			if (isGuardian(me, ILLUMINA_B) && draw && draw.sourceBag !== ARCANE_ABYSS_BAG && draw.summonedCount === 0)
-				return 'Summon none of the drawn spirits (return them): you gain 1 Sun Rune for a Spirit World Summon with no spirit summoned';
+		case 'discardHandDraws':
 			return 'Summon none of the drawn spirits (return them)';
-		}
 		case 'drawMonsterCards': {
 			const here = me?.navigationDestination ?? '';
 			const trade = monsterFightTradeAt(catalog.locations, here);

@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { BASE_RUNES } from './baseRunes';
 import { gainBaseRune } from './effects/runeChoice';
-import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, offerPetraTake, playableGuardians } from './guardians';
+import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, guardianStart, offerPetraTake, playableGuardians } from './guardians';
 import { pickGuardians } from './agents/setup';
 import { pixiaBotCommand } from './server/botPolicy';
 import { applyCultivate, awakenedClassCounts } from './effects/apply';
 import { makePlayer, makeState, spirit as unitSpirit } from './effects/classes/testHelpers';
 import { attackAverage } from './combat';
-import { ABYSS_SUMMON_ICON } from './locationInteractions';
 import { applyGameCommand, createLobbyState } from './runtime';
 import { computeEncounter } from './viewV2';
 import type { AttackDie, GameActor, GameCommand, PlayCatalog, PublicGameState } from './types';
@@ -21,7 +20,7 @@ const G3: GameActor = { memberId: 'm-g3', displayName: 'G3', role: 'player', sea
 const RED: GameActor = { ...HOST, seatColor: 'Red' };
 const BLUE: GameActor = { ...G2, seatColor: 'Blue' };
 const ORANGE: GameActor = { ...G3, seatColor: 'Orange' };
-const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia', 'Eclipse', 'Illumina A', 'Illumina B'];
+const NAMES = ['Embers', 'Myrtle', 'Petra', 'Nox', 'Taron', 'Illumina', 'Pip', 'Pixia', 'Eclipse'];
 
 const CATALOG: PlayCatalog = {
 	guardians: NAMES.map((name, i) => ({ id: `g-${i}`, name, originId: null })),
@@ -85,6 +84,19 @@ describe('the start of the game', () => {
 		expect([state.players.Blue!.statusLevel, state.players.Blue!.statusToken]).toEqual([2, 'Corrupt']);
 		expect(state.players.Red!.statusLevel).toBe(0);
 		expect(state.players.Orange!.statusLevel).toBe(0);
+	});
+	// Michael, 27 December 2026: "decrease her starting barrier to 1, and have her start with 0 attack dice".
+	test('Illumina starts with 1 Barrier of 1 and no Basic attack die, Pure', () => {
+		const s = started('Illumina', 'Taron', 'Petra');
+		const illumina = s.players.Red!;
+		expect(illumina.selectedGuardian).toBe('Illumina');
+		expect([illumina.barrier, illumina.maxBarrier, illumina.brokenBarrier]).toEqual([1, 1, 0]);
+		expect(illumina.attackDice).toEqual([]);
+		expect(illumina.statusLevel).toBe(0);
+		expect([s.players.Blue!.barrier, s.players.Blue!.maxBarrier]).toEqual([4, 4]);
+		expect(s.players.Blue!.attackDice.map((d) => d.tier)).toEqual(['basic']);
+		expect(guardianStart('Illumina')).toEqual({ barrier: 1, status: 'Pure', basicDice: 0 });
+		expect(guardianStart('Taron')).toEqual({ barrier: 4, status: 'Pure', basicDice: 1 });
 	});
 });
 
@@ -319,76 +331,12 @@ describe('Illumina: a Sun Rune at a Spirit World Summon', () => {
 		expect(p.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
 	});
 	test('the mat texts', () => {
-		expect(guardianAbilityText('Illumina')).toBe('When you do a Spirit World Summon, gain 1 Sun Rune.');
+		expect(guardianAbilityText('Illumina')).toBe('Start with 1 Barrier, Max Barrier 1 and no Basic attack dice. When you do a Spirit World Summon, gain 1 Sun Rune.');
+		expect(guardianAbilityText('Illumina A')).toBeNull();
+		expect(guardianAbilityText('Illumina B')).toBeNull();
 		expect(guardianAbilityText('Taron')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
 		expect(guardianAbilityText('Eclipse')).toBe('When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain 1 VP.');
 		expect(playableGuardians(NAMES)).toContain('Eclipse');
-	});
-});
-
-describe('Illumina A and Illumina B (test-only guardians)', () => {
-	// Michael, 27 December 2026: "have an illumina that gains 1 sun rune on arcane abyss summon instead of spirit
-	// world. and have an illumina that gains a sun rune when she does a spirit world summon, but summons no spirits."
-	const sunRunes = (state: PublicGameState) => state.players.Red!.mats.filter((m) => m.hasRune && m.name === 'Sun Rune').length;
-	/** Red (`red`) and Blue at `where`, with spirits in the Spirit World bag (the small test catalog deals its six out). */
-	const at = (red: string, where: string) =>
-		reveal(
-			started(red, 'Taron', 'Myrtle'),
-			(s) => {
-				for (let i = 0; i < 8; i++) s.bags.hexSpirits.contents.push({ guid: `extra-${i}`, id: `s-${i % 6}`, name: `Spirit ${i % 6}`, cost: 2 });
-				s.bags.hexSpirits.count = s.bags.hexSpirits.contents.length;
-			},
-			{ Red: where, Blue: where }
-		);
-	// The small catalog has no location rows; the Arcane Abyss gets its Arcane Abyss Summon action here.
-	const WITH_ABYSS = { ...CATALOG, locations: [{ name: 'Arcane Abyss', rewardRows: [{ type: 'gain', gain_icon_ids: [ABYSS_SUMMON_ICON] }] }] } as unknown as PlayCatalog;
-	/** Red does the Arcane Abyss Summon action; the state after it if its result mentions `text`, else null. */
-	const action = (state: PublicGameState, text: string) => {
-		const r = applyGameCommand(state, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] } as never, WITH_ABYSS);
-		if (!r.ok) throw new Error(r.error.message);
-		return (r.state.players.Red!.lastAction?.log.join(' ') ?? '').includes(text) ? r.state : null;
-	};
-	test('Illumina A: an Arcane Abyss Summon gives her 1 Sun Rune, a Spirit World Summon none', () => {
-		const abyss = at('Illumina A', 'Arcane Abyss');
-		const after = action(abyss, 'Illumina: gained 1 Sun Rune for this Arcane Abyss Summon.');
-		expect(after).not.toBeNull();
-		expect(sunRunes(after!)).toBe(sunRunes(abyss) + 1);
-		const sanctuary = at('Illumina A', 'Water Region');
-		const summoned = apply(sanctuary, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] } as never);
-		expect(summoned.players.Red!.handDraws.length).toBeGreaterThan(0);
-		expect(sunRunes(summoned)).toBe(sunRunes(sanctuary));
-		expect(sunRunes(apply(summoned, RED, { type: 'discardHandDraws' }))).toBe(sunRunes(sanctuary));
-	});
-	test('the other Illuminas get nothing for an Arcane Abyss Summon', () => {
-		for (const name of ['Illumina', 'Illumina B']) {
-			const abyss = at(name, 'Arcane Abyss');
-			expect(action(abyss, 'Illumina: gained')).toBeNull();
-		}
-	});
-	test('Illumina B: 1 Sun Rune when she returns the whole Spirit World draw', () => {
-		const sanctuary = at('Illumina B', 'Water Region');
-		const drawn = apply(sanctuary, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] } as never);
-		expect(sunRunes(drawn)).toBe(sunRunes(sanctuary)); // nothing when the summon starts
-		const none = apply(drawn, RED, { type: 'discardHandDraws' });
-		expect(sunRunes(none)).toBe(sunRunes(sanctuary) + 1);
-		expect(none.players.Red!.lastAction?.log.join(' ')).toContain('Illumina: gained 1 Sun Rune for a Spirit World Summon with no spirit summoned.');
-	});
-	test('Illumina B: no Sun Rune once she summoned a spirit from the draw', () => {
-		const sanctuary = at('Illumina B', 'Water Region');
-		let state = apply(sanctuary, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] } as never);
-		state = apply(state, RED, { type: 'spawnHandSpirit', guid: state.players.Red!.handDraws[0].guid });
-		if (state.players.Red!.handDraws.length > 0) state = apply(state, RED, { type: 'discardHandDraws' });
-		expect(sunRunes(state)).toBe(sunRunes(sanctuary));
-	});
-	test('Illumina herself still gains her rune when the summon starts, and no second one for returning the draw', () => {
-		const sanctuary = at('Illumina', 'Water Region');
-		const drawn = apply(sanctuary, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] } as never);
-		expect(sunRunes(drawn)).toBe(sunRunes(sanctuary) + 1);
-		expect(sunRunes(apply(drawn, RED, { type: 'discardHandDraws' }))).toBe(sunRunes(sanctuary) + 1);
-	});
-	test('the mat texts', () => {
-		expect(guardianAbilityText('Illumina A')).toBe('When you do an Arcane Abyss Summon, gain 1 Sun Rune.');
-		expect(guardianAbilityText('Illumina B')).toBe('When you do a Spirit World Summon and summon no spirits, gain 1 Sun Rune.');
 	});
 });
 

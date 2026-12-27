@@ -83,6 +83,11 @@ export function taronDamage(player: Pick<PrivatePlayerState, 'spirits' | 'select
 export const ILLUMINA = 'Illumina';
 /** Sun Runes Illumina gains for one Spirit World Summon. */
 export const ILLUMINA_SUN_RUNES = 1;
+/** Illumina's Barrier and Max Barrier at the start of the game (4 for everyone else), and her Basic attack dice
+ *  (Michael, 27 December 2026: "the present illumina version is fine, but decrease her starting barrier to 1, and
+ *  have her start with 0 attack dice"). READING (mine): Max Barrier 1 too, as with Myrtle and Nox. */
+export const ILLUMINA_START_BARRIER = 1;
+export const ILLUMINA_START_BASIC_DICE = 0;
 /**
  * Illumina: "gain a sun rune when you do a spirit world summon" (Michael, 26 December 2026, his fourth version of
  * that day). Called when a Spirit World Summon starts, where Mountain Monk's condition is recorded.
@@ -93,33 +98,15 @@ export const ILLUMINA_SUN_RUNES = 1;
  * mystic 3)" (Test 94: 8 wins of 16, 5.2 Sun Runes a game); "if you cultivate with at least 4 spirits of the same
  * origin" (Test 95: 7 of 16, 4.1 a game); "yeah try 5 spirits for the rune now" (Test 96: 8 of 16, 0.9 a game, no
  * rune at all in 11 of 16 games).
+ * 27 December 2026: two more versions were played beside this one on the same 16 deals (Tests 125 to 127): this one
+ * 5 wins of 16, 3.2 Sun Runes a game; "gains 1 sun rune on arcane abyss summon instead of spirit world" 6 of 16,
+ * 4.9 a game; "gains a sun rune when she does a spirit world summon, but summons no spirits" 1 of 16, 0.3 a game.
+ * Michael kept this one ("the present illumina version is fine") with a weaker start.
  */
 export function illuminaSummonRune(player: PrivatePlayerState, log: string[]): void {
 	if (!isGuardian(player, ILLUMINA)) return;
 	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
 	log.push(`Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for this Spirit World Summon.`);
-}
-/**
- * Two more versions of Illumina's ability, for the comparison Michael asked for on 27 December 2026: "have 2
- * variatns of illumina and test this first. have an illumina that gains 1 sun rune on arcane abyss summon instead
- * of spirit world. and have an illumina that gains a sun rune when she does a spirit world summon, but summons no
- * spirits." Each is a guardian of its own name so that the test harness can play it; they are in no released
- * catalog, so nobody can choose them in the web game. When Michael picks, the others go.
- */
-export const ILLUMINA_A = 'Illumina A';
-export const ILLUMINA_B = 'Illumina B';
-/** Illumina A: 1 Sun Rune when an Arcane Abyss Summon starts (the location action or one from a reward). */
-export function illuminaAbyssSummonRune(player: PrivatePlayerState, log: string[]): void {
-	if (!isGuardian(player, ILLUMINA_A)) return;
-	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
-	log.push(`Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for this Arcane Abyss Summon.`);
-}
-/** Illumina B: 1 Sun Rune when a Spirit World Summon ends and she summoned none of the drawn spirits. The caller
- *  knows that the draw was a Spirit World draw with no spirit summoned. Returns the log line, or null. */
-export function illuminaNoSpiritRune(player: PrivatePlayerState): string | null {
-	if (!isGuardian(player, ILLUMINA_B)) return null;
-	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
-	return `Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for a Spirit World Summon with no spirit summoned.`;
 }
 
 export const PIP = 'Pip';
@@ -169,7 +156,7 @@ export const NOX_ATTACK_VP = 1;
 export const NOX_START_BASIC_DICE = 0;
 /** The Basic attack dice a guardian starts the game with. */
 export const startingBasicDice = (name: string | null | undefined): number =>
-	name === NOX ? NOX_START_BASIC_DICE : STARTING_BASIC_DICE;
+	name === NOX ? NOX_START_BASIC_DICE : name === ILLUMINA ? ILLUMINA_START_BASIC_DICE : STARTING_BASIC_DICE;
 
 /** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
  *  exclipse"): they have no ability yet. Their art and data stay. Pixia has an ability since
@@ -184,7 +171,7 @@ type Guarded = Pick<PrivatePlayerState, 'selectedGuardian'>;
 export const isGuardian = (player: Guarded | null | undefined, name: string): boolean =>
 	player?.selectedGuardian === name;
 
-/** The start of the game: the Basic attack dice of every player, Myrtle's Barrier, Nox's status. */
+/** The start of the game: the Basic attack dice of every player, the Barrier of Myrtle, Illumina and Nox, Nox's status. */
 export function applyGuardianStart(_state: PublicGameState, player: PrivatePlayerState): void {
 	// The id is fixed (not drawn from the game's random numbers), so the dice change nothing else in the game's order of draws.
 	for (let i = 0; i < startingBasicDice(player.selectedGuardian); i += 1)
@@ -192,6 +179,10 @@ export function applyGuardianStart(_state: PublicGameState, player: PrivatePlaye
 	if (isGuardian(player, MYRTLE)) {
 		player.maxBarrier = MYRTLE_START_BARRIER;
 		player.barrier = MYRTLE_START_BARRIER;
+	}
+	if (isGuardian(player, ILLUMINA)) {
+		player.maxBarrier = ILLUMINA_START_BARRIER;
+		player.barrier = ILLUMINA_START_BARRIER;
 	}
 	if (isGuardian(player, NOX)) {
 		player.maxBarrier = NOX_START_BARRIER;
@@ -553,9 +544,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `While you have as many Sun spirits as Moon spirits, deal ${TARON_DAMAGE_PER_SPIRIT} more damage for each of them.`,
-	[ILLUMINA]: `When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
-	[ILLUMINA_A]: `When you do an Arcane Abyss Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
-	[ILLUMINA_B]: `When you do a Spirit World Summon and summon no spirits, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
+	[ILLUMINA]: `Start with ${ILLUMINA_START_BARRIER} Barrier, Max Barrier ${ILLUMINA_START_BARRIER} and ${ILLUMINA_START_BASIC_DICE === 0 ? 'no' : ILLUMINA_START_BASIC_DICE} Basic attack dice. When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
 	[ECLIPSE]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
 	[PIP]: `You do not need to be Good to use the abilities of your Heroes.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
@@ -567,6 +556,7 @@ export const guardianAbilityText = (name: string | null | undefined): string | n
 
 /** What a guardian starts the game with, for the screens that introduce it. */
 export function guardianStart(name: string | null | undefined): { barrier: number; status: string; basicDice: number } {
-	const barrier = name === MYRTLE ? MYRTLE_START_BARRIER : name === NOX ? NOX_START_BARRIER : 4;
+	const barrier =
+		name === MYRTLE ? MYRTLE_START_BARRIER : name === NOX ? NOX_START_BARRIER : name === ILLUMINA ? ILLUMINA_START_BARRIER : 4;
 	return { barrier, status: STATUS_LADDER[name === NOX ? NOX_START_STATUS : 0], basicDice: startingBasicDice(name) };
 }
