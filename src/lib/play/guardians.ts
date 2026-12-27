@@ -34,6 +34,7 @@ import type { EffectContext } from './effects/context';
 import { fairyUpgradeTargets } from './effects/classes/fairy';
 import { syncJungleGirl } from './effects/classes/wildling';
 import { isHeroSpirit } from './effects/heroes';
+import { gainOriginRunes } from './effects/originCultivate';
 import { nextId } from './rng';
 import { pvpAllowedAt } from './rules';
 import { DICE_TIER_ORDER, isEvilAlignment, STATUS_LADDER } from './types';
@@ -77,21 +78,23 @@ export function eclipseDamage(player: Pick<PrivatePlayerState, 'spirits' | 'sele
 }
 
 export const ILLUMINA = 'Illumina';
-/** Sun Runes Illumina gains at one Cultivate (never doubled: "not affected by mystic 3"). */
+/** Sun Runes Illumina gains for one Spirit World Summon. */
 export const ILLUMINA_SUN_RUNES = 1;
-/** The spirits of one element a Cultivate needs for Illumina's Sun Rune. */
-export const ILLUMINA_SPIRITS = 5;
 /**
- * Illumina at a Cultivate: 1 Sun Rune when she has at least 5 spirits of one element. `most` = her largest
- * number of spirits of one element (the four regions, Sun, Moon; awake or face-down).
- * History, all 26 December 2026: first "when you cultivate and gain at least 1 rune, gain 1 sun rune (not affected
- * by mystic 3)" (variation A), beside "if you cultivate with at least 4 spirits of the same origin, you can get 1
- * additional sun rune" (variation B, played as the test-only guardian "Illumina B"). Tests 94 and 95: A won 8 of
- * 16, B 7 of 16. Michael then: "yeah try 5 spirits for the rune now."
- * READINGS (mine): at most 1 Sun Rune a Cultivate; never doubled; taken without a card.
+ * Illumina: "gain a sun rune when you do a spirit world summon" (Michael, 26 December 2026, his fourth version of
+ * that day). Called when a Spirit World Summon starts, where Mountain Monk's condition is recorded.
+ * READINGS (mine): every Spirit World Summon counts, the location action and one from a reward; the rune comes
+ * when the summon starts, also when no spirit is taken from the draw; an Arcane Abyss Summon gives nothing; the
+ * rune is never doubled.
+ * History, all 26 December 2026: "when you cultivate and gain at least 1 rune, gain 1 sun rune (not affected by
+ * mystic 3)" (Test 94: 8 wins of 16, 5.2 Sun Runes a game); "if you cultivate with at least 4 spirits of the same
+ * origin" (Test 95: 7 of 16, 4.1 a game); "yeah try 5 spirits for the rune now" (Test 96: 8 of 16, 0.9 a game, no
+ * rune at all in 11 of 16 games).
  */
-export function illuminaSunRunes(player: Pick<PrivatePlayerState, 'selectedGuardian'>, most: number): number {
-	return isGuardian(player, ILLUMINA) && most >= ILLUMINA_SPIRITS ? ILLUMINA_SUN_RUNES : 0;
+export function illuminaSummonRune(player: PrivatePlayerState, log: string[]): void {
+	if (!isGuardian(player, ILLUMINA)) return;
+	gainOriginRunes(player, 'Sun', ILLUMINA_SUN_RUNES, []);
+	log.push(`Illumina: gained ${ILLUMINA_SUN_RUNES} Sun Rune for this Spirit World Summon.`);
 }
 
 export const PIP = 'Pip';
@@ -530,7 +533,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
-	[ILLUMINA]: `When you Cultivate with at least ${ILLUMINA_SPIRITS} spirits of the same element, gain ${ILLUMINA_SUN_RUNES} Sun Rune. Mystic (3) does not double it.`,
+	[ILLUMINA]: `When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
 	[ECLIPSE]: `While you have as many Sun spirits as Moon spirits, deal ${ECLIPSE_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[PIP]: `Deal ${PIP_DAMAGE_PER_HERO} more damage for every unique Hero you have.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,

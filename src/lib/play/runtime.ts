@@ -36,7 +36,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, illuminaSummonRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
@@ -662,6 +662,7 @@ function applyRewardGain(
 			if (gain.action === 'spiritWorldSummon') {
 				queueOrBeginDraw(state, player, SPIRIT_WORLD_BAG, false, catalog);
 				log.push('Summon from the Spirit World — draw 4, summon up to 2.');
+				illuminaSummonRune(player, log); // Illumina (guardian): 1 Sun Rune for a Spirit World Summon
 			} else if (gain.action === 'abyssSummon') {
 				queueOrBeginDraw(state, player, ARCANE_ABYSS_BAG, false, catalog);
 				log.push(abyssSummonLogLine(catalog));
@@ -3388,6 +3389,7 @@ function reduceCommand(
 						if (gain.action === 'spiritWorldSummon') {
 							queueOrBeginDraw(state, player, SPIRIT_WORLD_BAG, false, catalog);
 							log.push('Summon from the Spirit World — draw 4, summon up to 2.');
+							illuminaSummonRune(player, log); // Illumina (guardian): 1 Sun Rune for a Spirit World Summon
 						} else if (gain.action === 'abyssSummon') {
 							queueOrBeginDraw(state, player, ARCANE_ABYSS_BAG, false, catalog);
 							log.push(abyssSummonLogLine(catalog));

@@ -290,39 +290,34 @@ describe('Eclipse (Illumina\'s ability until 26 December 2026)', () => {
 	});
 });
 
-describe('Illumina: a Sun Rune at a Cultivate with 5 spirits of one element', () => {
-	// Michael, 26 December 2026 (Figma thread): "if you cultivate with at least 4 spirits of the same origin, you can
-	// get 1 additional sun rune ... (not affected by mystic 3)"; after Tests 94 and 95: "yeah try 5 spirits for the rune now."
-	const of = (origin: string, n: number, classes: Record<string, number> = {}, from = 1) =>
-		Array.from({ length: n }, (_, i) => ({ ...unitSpirit(from + i, classes), origins: { [origin]: 1 } }));
-	const runesAfterCultivate = (guardian: string, spirits: unknown[]) => {
-		const p = makePlayer({ selectedGuardian: guardian, spirits: spirits as never });
-		applyCultivate(makeState(p), 'Red', []);
-		return p.mats.filter((m) => m.hasRune).map((m) => m.name).sort();
+describe('Illumina: a Sun Rune at a Spirit World Summon', () => {
+	// Michael, 26 December 2026 (Figma thread): "try illumina but her ability is just gain a sun rune when you do a
+	// spirit world summon".
+	const sunRunes = (state: PublicGameState, seat: 'Red' | 'Blue') => state.players[seat]!.mats.filter((m) => m.hasRune && m.name === 'Sun Rune').length;
+	/** Red and Blue go to `where`; then Red does the first location action there. */
+	const afterFirstAction = (red: string, where: string) => {
+		const state = reveal(started(red, 'Taron', 'Myrtle'), () => {}, { Red: where, Blue: where });
+		const before = sunRunes(state, 'Red');
+		const after = apply(state, RED, { type: 'resolveLocationInteraction', rowIndex: 0, choices: [] } as never);
+		return { before, after };
 	};
-	test('5 spirits of one element give the Sun Rune; 4 or 3 give only the element rune', () => {
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 5))).toEqual(['Forest Rune', 'Sun Rune']);
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 4))).toEqual(['Forest Rune']);
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 3))).toEqual(['Forest Rune']);
+	test('the Spirit Sanctuary action gives her 1 Sun Rune', () => {
+		const { before, after } = afterFirstAction('Illumina', 'Water Region');
+		expect(sunRunes(after, 'Red')).toBe(before + 1);
+		expect(after.players.Red!.lastAction?.log.join(' ')).toContain('Illumina: gained 1 Sun Rune for this Spirit World Summon.');
 	});
-	test('3 of one element and 3 of another are not 5 of one', () => {
-		expect(runesAfterCultivate('Illumina', [...of('Forest Region', 3), ...of('Fire Region', 3, {}, 4)])).toEqual(['Fire Rune', 'Forest Rune']);
+	test('another guardian gets nothing for the same summon', () => {
+		const { before, after } = afterFirstAction('Embers', 'Water Region');
+		expect(sunRunes(after, 'Red')).toBe(before);
 	});
-	test('at most 1 Sun Rune a Cultivate, and Mystic (3) does not double it', () => {
-		expect(runesAfterCultivate('Illumina', of('Forest Region', 5, { Mystic: 1 }))).toEqual(['Forest Rune', 'Forest Rune', 'Sun Rune']);
-	});
-	test('5 Sun spirits: the Sun Rune of the element and the Sun Rune of the ability', () => {
-		expect(runesAfterCultivate('Illumina', of('Sun', 5))).toEqual(['Sun Rune', 'Sun Rune']);
-	});
-	test('elements only: 5 Heroes without an element give nothing', () => {
-		expect(runesAfterCultivate('Illumina', of('Human Enclave', 5))).toEqual([]);
-	});
-	test('another guardian gets no Sun Rune; Eclipse neither', () => {
-		expect(runesAfterCultivate('Taron', of('Forest Region', 5))).toEqual(['Forest Rune']);
-		expect(runesAfterCultivate('Eclipse', of('Forest Region', 5))).toEqual(['Forest Rune']);
+	test('a Cultivate gives her no Sun Rune any more', () => {
+		const forest = Array.from({ length: 5 }, (_, i) => ({ ...unitSpirit(i + 1, {}), origins: { 'Forest Region': 1 } }));
+		const p = makePlayer({ selectedGuardian: 'Illumina', spirits: forest as never });
+		applyCultivate(makeState(p), 'Red', []);
+		expect(p.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
 	});
 	test('the mat texts', () => {
-		expect(guardianAbilityText('Illumina')).toBe('When you Cultivate with at least 5 spirits of the same element, gain 1 Sun Rune. Mystic (3) does not double it.');
+		expect(guardianAbilityText('Illumina')).toBe('When you do a Spirit World Summon, gain 1 Sun Rune.');
 		expect(guardianAbilityText('Illumina B')).toBeNull();
 		expect(guardianAbilityText('Eclipse')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
 		expect(playableGuardians(NAMES)).toContain('Eclipse');

@@ -8,7 +8,7 @@
  * context fields rather than re-threading function arguments.
  */
 
-import { applyGuardianCombat, illuminaSunRunes } from '../guardians';
+import { applyGuardianCombat } from '../guardians';
 import type { PlayCatalog, PrivatePlayerState, PublicGameState, SeatColor } from '../types';
 import { CLASS_ABILITIES } from './abilities';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from './registry';
@@ -247,12 +247,4 @@ export function applyCultivate(
 	}
 	// Class-hook dispatch: fire onCultivate class effects for the acting seat.
 	applyTrigger(state, seat, 'onCultivate', log, opts);
-	// Illumina (guardian): 1 Sun Rune at a Cultivate with at least 5 spirits of one element. Never doubled.
-	// Elements only (the four regions, Sun, Moon): a Hero or a spirit without an element counts for nothing here.
-	const most = Math.max(0, ...[...Object.keys(ORIGIN_REWARDS), ...Object.keys(RUNE_ONLY_ORIGINS)].map((origin) => bySpirit[origin] ?? 0));
-	const sun = illuminaSunRunes(player, most);
-	if (sun > 0) {
-		gainOriginRunes(player, 'Sun', sun, log);
-		log.push(`Illumina: gained ${sun} Sun Rune for this Cultivate.`);
-	}
 }
