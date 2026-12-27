@@ -338,7 +338,7 @@ describe('Star Aligner (Aureate Mage until 2026-12-26): 1 Arcane die on its awak
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
 		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
-		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage.");
+		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
 	});
 });
 

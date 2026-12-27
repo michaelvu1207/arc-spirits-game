@@ -305,7 +305,7 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
-		'Star Aligner': "When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage.",
+		'Star Aligner': "When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.",
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier].',
 		'Dawn Knight': 'In [Combat], when you take damage, if your [Barrier] is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.',

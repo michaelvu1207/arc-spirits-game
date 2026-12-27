@@ -30,7 +30,7 @@ describe('Star Aligner: the name and the game data', () => {
 	});
 	it('the card text and the rules text', () => {
 		const brief = buildRulesBrief(now);
-		expect(brief).toContain("- Star Aligner: (1) When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage.");
+		expect(brief).toContain("- Star Aligner: (1) When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
 		expect(brief).toContain('- Star Aligner, how her text is played');
 		expect(brief).not.toContain('Aureate Mage');
 	});
@@ -60,13 +60,13 @@ describe('Star Aligner (on its own awakening: 1 Arcane Attack Dice)', () => {
 	});
 });
 
-describe('Star Aligner: an even sum on the side\'s attack dice doubles the side\'s damage', () => {
+describe('Star Aligner: an even sum on the side\'s attack dice doubles the damage of the dice', () => {
 	const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 	const dice = (...tiers: DiceTier[]) => tiers.map((tier, i) => ({ instanceId: `d${i}`, tier }));
 	/** A card that never dies and deals no damage, so every fight shows the player's whole damage. */
 	const card = () =>
 		({ id: 'm', name: 'Test Monster', hp: 500, maxHp: 500, damage: 0, initiative: 0, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as never;
-	/** Beast 3 adds 3 damage to every attack: a flat bonus, to show that the whole damage is doubled. */
+	/** Beast 3 adds 3 damage to every attack: a flat bonus, to show that only the dice are doubled (Michael, 2026-12-27). */
 	const fighter = (aligner: 'awake' | 'face-down' | 'none', patch: Partial<PrivatePlayerState> = {}) =>
 		makePlayer({
 			barrier: 10,
@@ -90,7 +90,7 @@ describe('Star Aligner: an even sum on the side\'s attack dice doubles the side\
 		expect(starAlignerDoubles([withSum(4), withSum(4)])).toBe(true); // doubled once, see the fights below
 	});
 
-	it('against a monster: dice and flat bonus are doubled on an even sum, unchanged on an odd one', () => {
+	it('against a monster: the dice are doubled on an even sum and the flat bonus is not; unchanged on an odd one', () => {
 		const seen = new Set<string>();
 		for (const seed of SEEDS) {
 			const p = fighter('awake');
@@ -98,7 +98,7 @@ describe('Star Aligner: an even sum on the side\'s attack dice doubles the side\
 			const sum = p.attackRollSum!;
 			const even = sum % 2 === 0;
 			seen.add(even ? 'even' : 'odd');
-			expect(fight.playerDamage).toBe((sum + 3) * (even ? 2 : 1));
+			expect(fight.playerDamage).toBe(sum * (even ? 2 : 1) + 3);
 			expect(fight.log.some((l) => l.startsWith('Star Aligner:'))).toBe(even);
 		}
 		expect([...seen].sort()).toEqual(['even', 'odd']);
@@ -114,7 +114,7 @@ describe('Star Aligner: an even sum on the side\'s attack dice doubles the side\
 		}
 	});
 
-	it('between players: the dice of the whole side are added up, and the whole side deals double', () => {
+	it('between players: the dice of the whole side are added up, and the dice of the whole side count twice', () => {
 		const seen = new Set<string>();
 		for (const seed of SEEDS) {
 			const here = { navigationDestination: 'Forest Region' as const };
@@ -126,7 +126,7 @@ describe('Star Aligner: an even sum on the side\'s attack dice doubles the side\
 			const sum = red.attackRollSum! + orange.attackRollSum!;
 			const even = sum % 2 === 0;
 			seen.add(even ? 'even' : 'odd');
-			expect(500 - blue.barrier).toBe((sum + 6) * (even ? 2 : 1)); // 3 from each attacker's Beast
+			expect(500 - blue.barrier).toBe(sum * (even ? 2 : 1) + 6); // 3 from each attacker's Beast, never doubled
 			expect(combat.log.some((l) => l.startsWith('Star Aligner: the attack dice of the Evil side'))).toBe(even);
 		}
 		expect([...seen].sort()).toEqual(['even', 'odd']);
@@ -140,7 +140,7 @@ describe('Star Aligner: an even sum on the side\'s attack dice doubles the side\
 			resolveEncounterCombat(makeState(red, { Blue: blue }, seed), undefined, ['Red'], ['Blue']);
 			expect(500 - blue.barrier).toBe(red.attackRollSum! + 3); // Red's damage on Blue: never doubled
 			const even = blue.attackRollSum! % 2 === 0;
-			expect(500 - red.barrier).toBe((blue.attackRollSum! + 3) * (even ? 2 : 1)); // Blue's own side is
+			expect(500 - red.barrier).toBe(blue.attackRollSum! * (even ? 2 : 1) + 3); // Blue's own dice are
 		}
 	});
 });

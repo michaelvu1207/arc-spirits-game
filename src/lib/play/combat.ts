@@ -425,19 +425,26 @@ export function rollAttack(
 
 /**
  * Star Aligner — "In [Combat], when your side's rolled attack dice values sum to an even number,
- * double your side's total damage." (Michael, 2026-12-26.)
+ * double your side's dice damage." (Michael, 2026-12-26: "double your side's total damage";
+ * 2026-12-27: "star aligner should only double dice damage".)
  * `side` are the players of one side of a combat that have rolled: the one player of a monster
  * fight, or every player of a side in a combat between players. True when a player of the side
  * has Star Aligner awake and the values all the side's attack dice show add up to an even number.
- * The caller doubles the side's whole damage: dice, flat bonuses and other multipliers.
+ * The caller adds, for each player of the side, what that player's dice showed once more
+ * ({@link starAlignerDiceDamage}): the dice count twice, flat bonuses once.
  * READINGS, NOT HIS WORDS: the dice values are what the dice show after rerolls, before any bonus;
- * 0 is even, so a roll of all blanks (or a side with no attack dice) doubles what the bonuses
- * give; with two Star Aligners on a side the damage is doubled once.
+ * 0 is even (then there is nothing to double); with two Star Aligners on a side the dice are doubled once.
  */
 export function starAlignerDoubles(side: PrivatePlayerState[]): boolean {
 	if (!side.some((p) => (awakenedClassCounts(p)['Star Aligner'] ?? 0) > 0)) return false;
 	const sum = side.reduce((total, p) => total + (p.attackRollSum ?? 0), 0);
 	return sum % 2 === 0;
+}
+
+/** Star Aligner: the damage one player's attack dice add when they are doubled: what the dice showed, times the
+ *  player's damage multiplier of this combat (1 unless a card changed it), as the first count of the dice. */
+function starAlignerDiceDamage(player: PrivatePlayerState): number {
+	return (player.attackRollSum ?? 0) * (player.combatDamageMultiplier ?? 1);
 }
 
 /** The sum of the values the attack dice of `side` show, for the log. */
@@ -669,16 +676,16 @@ export function resolveEncounterCombat(
 	for (const { seat, player } of [...evil, ...good]) {
 		lockedRolls.set(seat, rollAttack(state, player, catalog));
 	}
-	// Star Aligner: a side whose attack dice show an even sum deals double damage.
+	// Star Aligner: a side whose attack dice show an even sum counts its dice twice (not its flat bonuses).
 	for (const [group, label] of [[evil, 'Evil'], [good, 'Good']] as const) {
 		const players = group.map(({ player }) => player);
 		if (!starAlignerDoubles(players)) continue;
 		for (const { seat, player } of group) {
-			const doubled = (lockedRolls.get(seat) ?? 0) * 2;
+			const doubled = (lockedRolls.get(seat) ?? 0) + starAlignerDiceDamage(player);
 			lockedRolls.set(seat, doubled);
 			player.combatValueThisFight = doubled;
 		}
-		log.push(`Star Aligner: the attack dice of the ${label} side show ${attackDiceSum(players)} in all, an even number — its damage is doubled.`);
+		log.push(`Star Aligner: the attack dice of the ${label} side show ${attackDiceSum(players)} in all, an even number — the damage of its dice is doubled.`);
 	}
 
 	const rollSide = (group: EncounterCombatant[]): number => {
@@ -934,10 +941,11 @@ export function fightMonster(
 	const monsterInitiative = rollMonsterInitiative(state, monster.name, log);
 	// Feral Beast: 3 more damage when the player and the monster have the same initiative (known only now).
 	let rolledDamage = attackRoll + feralMonsterTieDamage(player, initiative, monsterInitiative, log);
-	// Star Aligner: an even sum on the attack dice doubles the whole damage.
+	// Star Aligner: an even sum on the attack dice counts the dice twice (not the flat bonuses).
 	if (starAlignerDoubles([player])) {
-		log.push(`Star Aligner: your attack dice show ${attackDiceSum([player])} in all, an even number — your damage is doubled (${rolledDamage} to ${rolledDamage * 2}).`);
-		rolledDamage *= 2;
+		const more = starAlignerDiceDamage(player);
+		log.push(`Star Aligner: your attack dice show ${attackDiceSum([player])} in all, an even number — the damage of your dice is doubled (${rolledDamage} to ${rolledDamage + more}).`);
+		rolledDamage += more;
 		player.combatValueThisFight = rolledDamage;
 	}
 	/** At least as much initiative as the monster: the player's attack lands whatever the monster's hit does. */

@@ -129,7 +129,7 @@ describe('mageArcaneDice: on its awakening Star Aligner (the Mage) gives 1 Arcan
 		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
 		expect(awaken()).toEqual(['arcane']);
 		expect(phaseCards()).toBe(0);
-		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's total damage.");
+		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
 	});
 	it('another spirit awakening gives no dice', () => {
 		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Star Aligner': 1 }), spirit(2, { Fighter: 1 })] });
