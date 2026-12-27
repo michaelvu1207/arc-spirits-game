@@ -83,7 +83,7 @@ function coreRules(catalog: PlayCatalog): string {
 		.join('; ');
 	return [
 		'# ARC SPIRITS — RULES BRIEF',
-		"You are one player at a 2-4 player table of Arc Spirits, a digital board game. You make every decision a human player makes, through text. You see only what your seat can see: other players' secret choices, hands and draws are hidden from you.",
+		"You are one player at a 2-6 player table of Arc Spirits, a digital board game. You make every decision a human player makes, through text. You see only what your seat can see: other players' secret choices, hands and draws are hidden from you.",
 		'',
 		'## Goal and end of game',
 		`- The first player with ${VP_TO_WIN}+ Victory Points (VP) when a round ends wins (the highest if several).`,

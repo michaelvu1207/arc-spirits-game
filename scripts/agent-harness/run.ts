@@ -365,7 +365,7 @@ async function main(): Promise<void> {
 			.split(',')
 			.map((s) => s.trim())
 			.filter(Boolean);
-		if (specs.length < 2 || specs.length > 4) throw new Error('--seats needs 2 to 4 seat specs');
+		if (specs.length < 2 || specs.length > 6) throw new Error('--seats needs 2 to 6 seat specs');
 		if (strategies && strategies.length !== specs.length)
 			throw new Error(`--strategies has ${strategies.length} entries for ${specs.length} seats`);
 		// --rotate: shift seat order every game so no model (or strategy) keeps the first seat.

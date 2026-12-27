@@ -24,7 +24,7 @@ export function agentMemberId(seat: SeatColor): string {
 
 /** Seat colors for `count` players, in the engine's seat order. */
 export function seatsFor(count: number): SeatColor[] {
-	if (count < 2 || count > 4) throw new Error('the harness plays 2-4 seats');
+	if (count < 2 || count > SEAT_COLORS.length) throw new Error(`the harness plays 2-${SEAT_COLORS.length} seats`);
 	return SEAT_COLORS.slice(0, count) as SeatColor[];
 }
 

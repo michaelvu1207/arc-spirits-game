@@ -130,8 +130,9 @@ export function loadLeagueConfig(leagueDir: string): LeagueConfig {
 	positive('gatewayTimeoutSec', 10);
 	if (config.maxGames !== null) positive('maxGames');
 	if (typeof config.benchmark !== 'boolean') throw new Error('league.json: "benchmark" must be true or false');
-	if (config.seatsPerGame < 2 || config.seatsPerGame > 4)
-		throw new Error('league.json: "seatsPerGame" must be 2, 3 or 4');
+	// 2 to 6: the game has six seats (Michael, 26 December 2026: "generate games from 2p-6p").
+	if (!Number.isInteger(config.seatsPerGame) || config.seatsPerGame < 2 || config.seatsPerGame > 6)
+		throw new Error('league.json: "seatsPerGame" must be a whole number from 2 to 6');
 	if (config.tables !== undefined) {
 		const ok =
 			Array.isArray(config.tables) &&
