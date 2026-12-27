@@ -27,6 +27,8 @@
  *    and one where if you cultivate with at least 4 spirits of the same origin, you can get 1 additional sun
  *    rune. so like if you cultivated with 4 plant spirits, then you get a plant and sun. if you just had 3,
  *    then you just get the plant."; "implement these two variations with the balance agent and run 32 games".
+ *  - "swap eclipse's ability with taron": Taron has the Sun-and-Moon damage, Eclipse starts the combat with a
+ *    more corrupt player.
  * A guardian that is not named here has no ability yet.
  */
 import { runAction } from './effects/actions';
@@ -60,21 +62,22 @@ export const PETRA_PLACE = 'Forest Region';
 export const PETRA_PLACE_NAME = 'Great Plains';
 export const PETRA_KIND = 'petraTakeAugment';
 
-export const ECLIPSE = 'Eclipse';
-/** Damage Eclipse deals more for each of her Sun and Moon spirits, while she has as many Sun as Moon spirits.
- *  Illumina's ability from 7 to 26 December 2026; Michael, 26 December: "change eclipse's ability to illumina's". */
-export const ECLIPSE_DAMAGE_PER_SPIRIT = 1;
-/** Eclipse's [Sun, Moon] spirits: every spirit on her board, awake or face-down (as origins are counted). */
-export function eclipseSpirits(player: Pick<PrivatePlayerState, 'spirits'>): [number, number] {
+export const TARON = 'Taron';
+/** Damage Taron deals more for each of his Sun and Moon spirits, while he has as many Sun as Moon spirits.
+ *  Illumina's ability from 7 to 26 December 2026, then Eclipse's for some hours of that day; Michael, 26 December:
+ *  "swap eclipse's ability with taron". */
+export const TARON_DAMAGE_PER_SPIRIT = 1;
+/** Taron's [Sun, Moon] spirits: every spirit on his board, awake or face-down (as origins are counted). */
+export function taronSpirits(player: Pick<PrivatePlayerState, 'spirits'>): [number, number] {
 	const of = (origin: string) => (player.spirits ?? []).filter((s) => ((s.origins?.[origin] ?? 0) as number) > 0).length;
 	return [of('Sun'), of('Moon')];
 }
-/** Eclipse's extra damage now: 1 for each Sun and Moon spirit while she has an equal number of each
+/** Taron's extra damage now: 1 for each Sun and Moon spirit while he has an equal number of each
  *  (Michael, 7 December 2026, then for Illumina: "i mean an equal amount of sun and moon spirits"), and at least one of each; else 0. */
-export function eclipseDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
-	if (!isGuardian(player, ECLIPSE)) return 0;
-	const [sun, moon] = eclipseSpirits(player);
-	return sun > 0 && sun === moon ? (sun + moon) * ECLIPSE_DAMAGE_PER_SPIRIT : 0;
+export function taronDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selectedGuardian'>): number {
+	if (!isGuardian(player, TARON)) return 0;
+	const [sun, moon] = taronSpirits(player);
+	return sun > 0 && sun === moon ? (sun + moon) * TARON_DAMAGE_PER_SPIRIT : 0;
 }
 
 export const ILLUMINA = 'Illumina';
@@ -109,24 +112,25 @@ export function pipDamage(player: Pick<PrivatePlayerState, 'spirits' | 'selected
 	return isGuardian(player, PIP) ? uniqueHeroes(player).length * PIP_DAMAGE_PER_HERO : 0;
 }
 
-export const TARON = 'Taron';
-/** VP Taron gains when the Evil player he started a combat with is corrupted in it. */
-export const TARON_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "taron should get 1 less vp from corrupting"); 3 until 8 December 2026 (Michael: "for taron reduce it by 1")
+export const ECLIPSE = 'Eclipse';
+/** VP Eclipse gains when the more corrupt player she started a combat with is corrupted in it. Taron's ability
+ *  until 26 December 2026 (Michael: "swap eclipse's ability with taron"). */
+export const ECLIPSE_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "taron should get 1 less vp from corrupting"); 3 until 8 December 2026 (Michael: "for taron reduce it by 1"); said of Taron, who had this ability then
 /**
- * The Evil player Taron may start a combat with: the only other player at Taron's location, and
- * Evil (Taron's own status does not matter). Null when there is none.
+ * The player Eclipse may start a combat with: the only other player at Eclipse's location, if that player is
+ * more corrupt than she is. Null when there is none.
  */
-export function taronDuelTarget(state: PublicGameState, seat: SeatColor): SeatColor | null {
+export function eclipseDuelTarget(state: PublicGameState, seat: SeatColor): SeatColor | null {
 	const me = state.players[seat];
-	if (!me || !isGuardian(me, TARON)) return null;
+	if (!me || !isGuardian(me, ECLIPSE)) return null;
 	const dest = me.navigationDestination;
 	if (!pvpAllowedAt(dest)) return null;
 	const others = state.activeSeats.filter((s) => s !== seat && state.players[s]?.navigationDestination === dest);
 	if (others.length !== 1) return null;
-	// Only a player of a lower status than Taron (Michael, 8 December 2026: "Taron should actually be only able
-	// to fight a player who has a lower status than themselves"): further down the ladder Pure, Tainted, Corrupt,
-	// Fallen ("the more corrupt status"). The player need not be Evil: a Pure Taron may fight a Tainted player.
-	// A Fallen Taron can fight nobody this way.
+	// Only a player of a lower status than Eclipse (Michael, 8 December 2026, of Taron, who had this ability then:
+	// "Taron should actually be only able to fight a player who has a lower status than themselves"): further down
+	// the ladder Pure, Tainted, Corrupt, Fallen ("the more corrupt status"). The player need not be Evil: a Pure
+	// Eclipse may fight a Tainted player. A Fallen Eclipse can fight nobody this way.
 	const theirs = state.players[others[0]]?.statusLevel ?? 0;
 	return theirs > (me.statusLevel ?? 0) ? others[0] : null;
 }
@@ -267,10 +271,10 @@ export function resolveEmbersBurn(player: PrivatePlayerState, optionId: string, 
 
 /** The guardian's flat damage in a combat (added with the class effects of the combat). */
 export function applyGuardianCombat(player: PrivatePlayerState, log: string[]): void {
-	const light = eclipseDamage(player);
+	const light = taronDamage(player);
 	if (light > 0) {
 		player.combatDamageBonus += light;
-		log.push(`Eclipse: as many Sun as Moon spirits (${eclipseSpirits(player)[0]} each) — deal ${light} more damage.`);
+		log.push(`Taron: as many Sun as Moon spirits (${taronSpirits(player)[0]} each) — deal ${light} more damage.`);
 	}
 	const heroes = pipDamage(player);
 	if (heroes > 0) {
@@ -532,9 +536,9 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[EMBERS]: `At the reveal, you may discard up to ${EMBERS_MAX_RUNES} runes. For each, deal ${EMBERS_DAMAGE_PER_RUNE} more damage this round.`,
 	[MYRTLE]: `Start with ${MYRTLE_START_BARRIER} Barrier and Max Barrier ${MYRTLE_START_BARRIER}.`,
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
-	[TARON]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${TARON_CORRUPT_VP} VP.`,
+	[TARON]: `While you have as many Sun spirits as Moon spirits, deal ${TARON_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[ILLUMINA]: `When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
-	[ECLIPSE]: `While you have as many Sun spirits as Moon spirits, deal ${ECLIPSE_DAMAGE_PER_SPIRIT} more damage for each of them.`,
+	[ECLIPSE]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
 	[PIP]: `Deal ${PIP_DAMAGE_PER_HERO} more damage for every unique Hero you have.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`

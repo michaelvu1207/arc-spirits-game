@@ -38,7 +38,7 @@ import { buildEffectContext } from './effects/context';
 import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effects/awaken';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { taronDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, offerPixiaGain, offerPixiaNavigate, PETRA, pixiaDecisionInPhase, resolvePixiaDestination } from './guardians';
+import { eclipseDuelTarget, applyGuardianFinalScoring, augmentsKeptAtRoundEnd, embersCard, isGuardian, lapseEmbersCard, offerEmbersBurn, offerPetraTake, offerPixiaGain, offerPixiaNavigate, PETRA, pixiaDecisionInPhase, resolvePixiaDestination } from './guardians';
 import { augmentPlacementEligibility } from './augments';
 import { pvpAllowedAt, VP_TO_WIN } from './rules';
 import { MASTER_CULTIVATE_KIND } from './effects/classes/master';
@@ -278,8 +278,8 @@ export function encounterAggressors(
 			for (const s of evil) actors.add(s);
 		}
 	}
-	// Taron (guardian), alone with a single Evil player, may start a combat with them.
-	for (const seat of state.activeSeats) if (taronDuelTarget(state, seat)) actors.add(seat);
+	// Eclipse (guardian), alone with a more corrupt player, may start a combat with them.
+	for (const seat of state.activeSeats) if (eclipseDuelTarget(state, seat)) actors.add(seat);
 	return actors;
 }
 

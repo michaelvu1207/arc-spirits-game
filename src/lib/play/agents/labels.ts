@@ -13,7 +13,7 @@ import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, isEncounterAttacker, type DiceTier
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
 import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../effects/originRewards';
 import { pvpEngageFor, pvpVpPerCorrupted } from '../combat';
-import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, TARON, TARON_CORRUPT_VP } from '../guardians';
+import { isGuardian, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, ECLIPSE, ECLIPSE_CORRUPT_VP } from '../guardians';
 import { CURSED_SPIRIT_DICE_TIER, difficulty3DamageReduction } from '../rules';
 import { listedName } from '../classNames';
 import { WORLD_ENDER_VP, worldEnderVp } from '../effects/classes/worldEnder';
@@ -272,12 +272,12 @@ export function labelFor(
 			return `Shared Current: offer ${cmd.targetSeat} your ${give} for their ${get} (they must accept)`;
 		}
 		case 'initiatePvp': {
-			// Taron, alone with a single Evil player (the only attack a Good player can make).
+			// Eclipse, alone with a more corrupt player (the only attack a Good player can make).
 			const others = Object.entries(state.players).filter(
 				([s, p]) => s !== seat && !!p && p.navigationDestination === me?.navigationDestination
 			);
-			if (isGuardian(me, TARON) && others.length === 1 && (others[0][1]?.statusLevel ?? 0) >= 2)
-				return `Taron: start a combat with ${others[0][0]}, the more corrupt player you are alone with (you gain ${TARON_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
+			if (isGuardian(me, ECLIPSE) && others.length === 1 && (others[0][1]?.statusLevel ?? 0) >= 2)
+				return `Eclipse: start a combat with ${others[0][0]}, the more corrupt player you are alone with (you gain ${ECLIPSE_CORRUPT_VP} VP if they are corrupted in it; no VP otherwise)`;
 			const pay = isGuardian(state.players[seat], NOX)
 				? `: as Nox you get ${NOX_ATTACK_VP} VP for the attack and steal ${NOX_CORRUPT_VP} VP from each player corrupted`
 				: `: you get ${pvpEngageFor(state.players[seat]?.statusLevel)} VP for the attack and steal ${pvpVpPerCorrupted(catalog)} VP from each player corrupted`;

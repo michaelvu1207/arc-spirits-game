@@ -66,8 +66,8 @@ export function encounterVoters(
 ) {
 	const destination = myPlayer?.navigationDestination ?? null;
 	if (!destination) return [];
-	// Taron's own attack on the single Evil player here: only Taron chooses.
-	if (work?.taronDuel && mySeat)
+	// Eclipse's own attack on the more corrupt player here: only Eclipse chooses.
+	if (work?.eclipseDuel && mySeat)
 		return [
 			{
 				seat: mySeat,

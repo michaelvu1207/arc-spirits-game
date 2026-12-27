@@ -647,7 +647,7 @@
 						voters={encounterVoterList}
 						myVote={myEncounterVote}
 						{busy}
-						taronDuel={!!encounterWork?.taronDuel}
+						eclipseDuel={!!encounterWork?.eclipseDuel}
 						nox={myPlayer?.selectedGuardian === NOX}
 						onAttack={onAttackGroup}
 						onHold={onPass}

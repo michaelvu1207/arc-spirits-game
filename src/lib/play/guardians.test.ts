@@ -256,11 +256,12 @@ describe('Embers', () => {
 	});
 });
 
-describe('Eclipse (Illumina\'s ability until 26 December 2026)', () => {
+describe('Taron: Sun and Moon spirits (Illumina\'s ability until 26 December 2026, then Eclipse\'s)', () => {
+	// Michael, 26 December 2026: "swap eclipse's ability with taron".
 	const spirit = (i: number, origin: string, isFaceDown = false) =>
 		({ id: `s-${i}`, name: `Spirit ${i}`, cost: 7, slotIndex: i + 1, classes: {}, origins: { [origin]: 1 }, isFaceDown });
 	const damageWith = (spirits: unknown[]) => {
-		const state = reveal(started('Eclipse', 'Taron', 'Myrtle'), (s) => {
+		const state = reveal(started('Taron', 'Embers', 'Myrtle'), (s) => {
 			const red = s.players.Red!;
 			red.statusLevel = 3;
 			red.attackDice = [];
@@ -278,10 +279,10 @@ describe('Eclipse (Illumina\'s ability until 26 December 2026)', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun'), spirit(2, 'Moon'), spirit(3, 'Moon', true), spirit(4, 'Fire')])).toBe(4);
 	});
 	test('the average attack shown to the player includes it', () => {
-		const state = started('Eclipse', 'Taron', 'Myrtle');
+		const state = started('Taron', 'Embers', 'Myrtle');
 		const red = state.players.Red!;
 		red.spirits = [spirit(0, 'Sun'), spirit(1, 'Moon')] as never;
-		expect(attackAverage(red).parts).toContainEqual({ source: 'Eclipse', amount: 2 });
+		expect(attackAverage(red).parts).toContainEqual({ source: 'Taron', amount: 2 });
 	});
 	test('unequal numbers, or none: no extra damage', () => {
 		expect(damageWith([spirit(0, 'Sun'), spirit(1, 'Sun')])).toBe(0);
@@ -319,7 +320,8 @@ describe('Illumina: a Sun Rune at a Spirit World Summon', () => {
 	test('the mat texts', () => {
 		expect(guardianAbilityText('Illumina')).toBe('When you do a Spirit World Summon, gain 1 Sun Rune.');
 		expect(guardianAbilityText('Illumina B')).toBeNull();
-		expect(guardianAbilityText('Eclipse')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
+		expect(guardianAbilityText('Taron')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
+		expect(guardianAbilityText('Eclipse')).toBe('When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain 1 VP.');
 		expect(playableGuardians(NAMES)).toContain('Eclipse');
 	});
 });
@@ -467,11 +469,11 @@ describe('Pixia', () => {
 	});
 });
 
-describe('Taron', () => {
-	/** Red is Taron; Blue is Evil with `blueBarrier`; Orange goes elsewhere unless `orangeToo`. */
+describe('Eclipse: a combat with a more corrupt player (Eclipse\'s ability until 26 December 2026)', () => {
+	/** Red is Eclipse; Blue is Evil with `blueBarrier`; Orange goes elsewhere unless `orangeToo`. */
 	const meet = (opts: { blueBarrier: number; redStatus?: number; blueStatus?: number; orangeToo?: boolean; blueDice?: number }) =>
 		reveal(
-			started('Taron', 'Myrtle', 'Embers'),
+			started('Eclipse', 'Myrtle', 'Embers'),
 			(s) => {
 				const red = s.players.Red!;
 				red.statusLevel = opts.redStatus ?? 0;
@@ -488,7 +490,7 @@ describe('Taron', () => {
 			},
 			{ Orange: opts.orangeToo ? 'Fire Region' : 'Forest Region' }
 		);
-	test('alone with a single Evil player, Taron may start a combat; 1 VP when they are corrupted', () => {
+	test('alone with a single Evil player, Eclipse may start a combat; 1 VP when they are corrupted', () => {
 		let state = meet({ blueBarrier: 2 });
 		expect(state.phase).toBe('encounter');
 		expect([state.players.Red!.phaseReady, state.players.Blue!.phaseReady]).toEqual([false, false]);
@@ -516,7 +518,7 @@ describe('Taron', () => {
 		expect(state.combats).toHaveLength(0);
 		expect(state.phase).toBe('location');
 	});
-	test('the Evil player attacks and Taron passes: an ordinary attack, no VP for Taron', () => {
+	test('the Evil player attacks and Eclipse passes: an ordinary attack, no VP for Eclipse', () => {
 		let state = meet({ blueBarrier: 2 });
 		state = apply(state, BLUE, { type: 'initiatePvp' });
 		state = apply(state, RED, { type: 'passEncounter' });
@@ -533,32 +535,32 @@ describe('Taron', () => {
 		expect(state.players.Blue!.victoryPoints).toBe(2); // 3 for the attack (Fallen), less 1 as above
 		expect(state.players.Red!.victoryPoints).toBe(1);
 	});
-	test('the web game offers Taron the Evil player as the target, and only Taron chooses', () => {
+	test('the web game offers Eclipse the Evil player as the target, and only Eclipse chooses', () => {
 		const state = meet({ blueBarrier: 2 });
-		expect(computeEncounter(state, state.players.Red!, 'Red')).toEqual({ eligibleTargets: ['Blue'], votesPending: ['Red'], taronDuel: true });
-		// The Evil player keeps the ordinary attack on Taron.
+		expect(computeEncounter(state, state.players.Red!, 'Red')).toEqual({ eligibleTargets: ['Blue'], votesPending: ['Red'], eclipseDuel: true });
+		// The Evil player keeps the ordinary attack on Eclipse.
 		expect(computeEncounter(state, state.players.Blue!, 'Blue')).toEqual({ eligibleTargets: ['Red'], votesPending: ['Blue'] });
 	});
-	test('with a third player at the location Taron cannot start a combat', () => {
+	test('with a third player at the location Eclipse cannot start a combat', () => {
 		const state = meet({ blueBarrier: 2, orangeToo: true });
 		const result = applyGameCommand(state, RED, { type: 'initiatePvp' }, CATALOG);
 		expect(result.ok).toBe(false);
 	});
-	test('Taron fights only a more corrupt player: not one of his own status or a less corrupt one', () => {
+	test('Eclipse fights only a more corrupt player: not one of her own status or a less corrupt one', () => {
 		for (const redStatus of [3]) expect(meet({ blueBarrier: 2, redStatus }).phase).not.toBe('encounter');
-		// A Pure Taron may fight a Tainted player (not Evil).
+		// A Pure Eclipse may fight a Tainted player (not Evil).
 		const tainted = meet({ blueBarrier: 2, blueStatus: 1 });
 		expect(tainted.phase).toBe('encounter');
 		const after = apply(tainted, RED, { type: 'initiatePvp' });
 		expect(after.combats).toHaveLength(1);
 		expect(after.players.Red!.victoryPoints).toBe(1);
-		// A Tainted Taron cannot fight a Tainted player.
+		// A Tainted Eclipse cannot fight a Tainted player.
 		expect(meet({ blueBarrier: 2, blueStatus: 1, redStatus: 1 }).phase).not.toBe('encounter');
 	});
-	test('a Corrupt Taron may start a combat with the single Fallen player too', () => {
+	test('a Corrupt Eclipse may start a combat with the single Fallen player too', () => {
 		let state = meet({ blueBarrier: 2, redStatus: 2 });
 		expect(state.phase).toBe('encounter');
-		expect(state.players.Blue!.phaseReady).toBe(true); // only Taron chooses
+		expect(state.players.Blue!.phaseReady).toBe(true); // only Eclipse chooses
 		state = apply(state, RED, { type: 'initiatePvp' });
 		expect(state.combats).toHaveLength(1);
 		expect(state.players.Red!.victoryPoints).toBe(1);

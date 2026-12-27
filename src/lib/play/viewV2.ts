@@ -1,4 +1,4 @@
-import { pixiaDecisionInPhase, taronDuelTarget } from './guardians';
+import { pixiaDecisionInPhase, eclipseDuelTarget } from './guardians';
 import { upgradeRelicRuneSlots } from './baseRunes';
 import { recomputeAwakenEligibility } from './phases';
 /**
@@ -230,9 +230,9 @@ export interface EncounterAffordance {
 	/** Co-located Evil aggressors who have not yet voted — the group strike waits on
 	 *  every one of them (unanimous attack; any pass cancels it). */
 	votesPending: SeatColor[];
-	/** Taron (guardian), alone with a single Evil player: the target is that Evil player, the
-	 *  choice is Taron's alone, and the VP is 3 only if the target is corrupted. */
-	taronDuel?: boolean;
+	/** Eclipse (guardian), alone with a more corrupt player: the target is that player, the
+	 *  choice is Eclipse's alone, and she gains VP only if the target is corrupted. */
+	eclipseDuel?: boolean;
 }
 
 /** The seat's Location-phase Infiltrator dice-swap opportunity (§5.4 `infiltratorSwap`).
@@ -859,9 +859,9 @@ export function computeEncounter(
 	catalog?: unknown
 ): EncounterAffordance | undefined {
 	if (state.phase !== 'encounter') return undefined;
-	const duel = taronDuelTarget(state, seat);
+	const duel = eclipseDuelTarget(state, seat);
 	if (duel)
-		return { eligibleTargets: [duel], votesPending: (player.encounterVote ?? null) === null ? [seat] : [], taronDuel: true };
+		return { eligibleTargets: [duel], votesPending: (player.encounterVote ?? null) === null ? [seat] : [], eclipseDuel: true };
 	if (!isEncounterAttacker(state, seat)) return undefined;
 	const eligibleTargets = encounterGoodTargets(state, seat, catalog);
 	if (eligibleTargets.length === 0) return undefined;

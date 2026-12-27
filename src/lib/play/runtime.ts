@@ -36,7 +36,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, illuminaSummonRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, TARON_CORRUPT_VP, taronDuelTarget } from './guardians';
+import { applyGuardianStart, EMBERS_KIND, illuminaSummonRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, ECLIPSE_CORRUPT_VP, eclipseDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
@@ -3745,7 +3745,7 @@ function reduceCommand(
 			if (
 				(isEncounterAttacker(state, active.seatColor) &&
 					encounterGoodTargets(state, active.seatColor, catalog).length > 0) ||
-				taronDuelTarget(state, active.seatColor)
+				eclipseDuelTarget(state, active.seatColor)
 			) {
 				active.player.encounterVote = 'decline';
 			}
@@ -3760,8 +3760,8 @@ function reduceCommand(
 				return failure('wrong_phase', 'PvP only happens in the Encounter phase.');
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can initiate combat.');
-			// Taron (guardian) may start a combat with the single Evil player he is alone with.
-			const duel = taronDuelTarget(state, active.seatColor);
+			// Eclipse (guardian) may start a combat with the more corrupt player she is alone with.
+			const duel = eclipseDuelTarget(state, active.seatColor);
 			if (!isEncounterAttacker(state, active.seatColor) && !duel) {
 				return failure(
 					'not_evil',
@@ -3862,10 +3862,10 @@ function resolveEncounterLocationIfReady(
 	dest: string | null
 ): void {
 	const evilSeats = encounterEvilAggressorsAt(state, dest, catalog);
-	// Taron (guardian), alone here with a single Evil player, may start the combat himself.
-	const taron =
-		state.activeSeats.find((s) => state.players[s]?.navigationDestination === dest && taronDuelTarget(state, s)) ?? null;
-	const voters = taron ? [...evilSeats, taron] : evilSeats;
+	// Eclipse (guardian), alone here with a more corrupt player, may start the combat herself.
+	const eclipse =
+		state.activeSeats.find((s) => state.players[s]?.navigationDestination === dest && eclipseDuelTarget(state, s)) ?? null;
+	const voters = eclipse ? [...evilSeats, eclipse] : evilSeats;
 	if (voters.length === 0) return;
 	// Wait until every aggressor has cast a vote.
 	if (voters.some((s) => (state.players[s]?.encounterVote ?? null) === null)) return;
@@ -3881,17 +3881,17 @@ function resolveEncounterLocationIfReady(
 	if (already) return;
 	// Unanimous attack required; a single decline cancels the strike.
 	const evilAttack = evilSeats.length > 0 && evilSeats.every((s) => state.players[s]?.encounterVote === 'attack');
-	const taronAttack = !!taron && state.players[taron]?.encounterVote === 'attack';
-	if (!evilAttack && !taronAttack) return;
+	const eclipseAttack = !!eclipse && state.players[eclipse]?.encounterVote === 'attack';
+	if (!evilAttack && !eclipseAttack) return;
 	const goodSeats = state.activeSeats.filter(
 		(s) =>
 			state.players[s]?.navigationDestination === dest &&
 			isEncounterDefender(state, s)
 	);
-	// Two Evil players (Taron and the one he attacks): Taron is the attacking side.
-	const taronTarget = taron ? taronDuelTarget(state, taron) : null;
-	const attackers = evilSeats.length > 0 ? evilSeats : taron ? [taron] : [];
-	const defenders = evilSeats.length > 0 ? goodSeats : taronTarget ? [taronTarget] : [];
+	// Eclipse and the player she attacks: Eclipse is the attacking side.
+	const eclipseTarget = eclipse ? eclipseDuelTarget(state, eclipse) : null;
+	const attackers = evilSeats.length > 0 ? evilSeats : eclipse ? [eclipse] : [];
+	const defenders = evilSeats.length > 0 ? goodSeats : eclipseTarget ? [eclipseTarget] : [];
 	if (attackers.length === 0 || defenders.length === 0) return;
 
 	// The status of each Evil attacker when the attack begins: it sets the VP stolen for each player corrupted
@@ -3907,10 +3907,10 @@ function resolveEncounterLocationIfReady(
 	}
 	state.combats.push(combat);
 	const corruptedGood = combat.sides.filter((s) => s.side === 'good' && s.corrupted).length;
-	// Taron: 3 VP when the Evil player he started the combat with is corrupted in it.
-	if (taronAttack && taron && taronTarget && combat.sides.some((s) => s.seat === taronTarget && s.corrupted)) {
-		state.players[taron]!.victoryPoints += TARON_CORRUPT_VP;
-		combat.log.push(`Taron (${taron}): ${taronTarget} is corrupted — ${TARON_CORRUPT_VP} VP.`);
+	// Eclipse: VP when the player she started the combat with is corrupted in it.
+	if (eclipseAttack && eclipse && eclipseTarget && combat.sides.some((s) => s.seat === eclipseTarget && s.corrupted)) {
+		state.players[eclipse]!.victoryPoints += ECLIPSE_CORRUPT_VP;
+		combat.log.push(`Eclipse (${eclipse}): ${eclipseTarget} is corrupted — ${ECLIPSE_CORRUPT_VP} VP.`);
 	}
 	// The Evil players' VP for the attack: only when they chose to attack.
 	for (const s of evilAttack ? evilSeats : []) {
