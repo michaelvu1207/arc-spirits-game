@@ -1,0 +1,35 @@
+{
+	"version": "0.3.28",
+	"createdAt": "2026-12-27T20:42:27.341Z",
+	"parent": "0.3.27",
+	"notes": "Illumina starts with 1 Barrier, Max Barrier 1 and no Basic attack dice; her Sun Rune at a Spirit World Summon stays. All nine Guardian mats are the current ones, with difficulty stars and the current ability texts.",
+	"sha256": "3b1b6afbf2fab1b1cba7ee6379f875d05f6acb60b89d7dfda45acb5331ef14c2",
+	"rulesHash": "334be8b5581b142ed4abe2b6c1fdf00f7bac237d9747cf333cb9ca99d43e03e5",
+	"art": {
+		"id": "625bf1e450e97669",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
