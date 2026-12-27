@@ -36,7 +36,7 @@ import { buildMonsterRewards, rewardChoiceOf, rewardClaimCount } from './monster
 import { applyStatusChange } from './effects/status';
 import { buildEffectContext, EMPTY_CATALOG } from './effects/context';
 import { DECISION_RESOLVERS } from './effects/decisions';
-import { applyGuardianStart, EMBERS_KIND, illuminaSummonRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, ECLIPSE_CORRUPT_VP, eclipseDuelTarget } from './guardians';
+import { applyGuardianStart, startsWithRune, EMBERS_KIND, illuminaSummonRune, navigatesWithAPlayer, offerPixiaNavigate, embersCard, isGuardian, lapseEmbersCard, NOX, NOX_ATTACK_VP, NOX_CORRUPT_VP, offerPetraTake, lapsePetraCard, petraRearranging, PETRA_PLACE_NAME, playableGuardians, ECLIPSE_CORRUPT_VP, eclipseDuelTarget } from './guardians';
 import { awakePrinceSpirits } from './effects/classes/prince';
 import { worldEnderVp } from './effects/classes/worldEnder';
 import { upgradeNyraOptions } from './effects/classes/arcMage';
@@ -174,8 +174,10 @@ function createSeatRecord(guardianPool: string[]): Record<SeatColor, LobbySeatSt
  * type." / "their player mat type"): one rune of the origin of the player's mat (guardian). A mat
  * whose origin has no rune (no origin, or one outside Fire, Forest, Mountain, Water, Sun, Moon)
  * gets one rune of the player's choice instead. Nobody starts with a wild Any Rune any more.
+ * Eclipse starts with no rune at all (27 December 2026).
  */
 function giveStartingRune(state: PublicGameState, player: PrivatePlayerState, catalog: PlayCatalog): void {
+	if (!startsWithRune(player.selectedGuardian)) return;
 	const mat = catalog.guardians.find((g) => g.name === player.selectedGuardian);
 	const runeId = runeIdOfOrigin(mat?.originId);
 	if (runeId) gainBaseRune(player, runeId);

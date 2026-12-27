@@ -110,6 +110,8 @@ export function illuminaSummonRune(player: PrivatePlayerState, log: string[]): v
 }
 
 export const PIP = 'Pip';
+/** Pip's Basic attack dice at the start (Michael, 27 December 2026: "pip can start off with 4 basic attack dice"). */
+export const PIP_START_BASIC_DICE = 4;
 /**
  * Does the "While you are Good" of the Heroes apply to this player? To everyone but Pip: his awake Heroes keep
  * their abilities while he is Corrupt or Fallen (Michael, 26 December 2026: "for pip, just have it such that
@@ -121,6 +123,9 @@ export function heroesNeedGood(player: Pick<PrivatePlayerState, 'selectedGuardia
 }
 
 export const ECLIPSE = 'Eclipse';
+/** Does this guardian get a rune at the start of the game? Everyone but Eclipse (Michael, 27 December 2026:
+ *  "eclipse should not have a starting rune"). Until then Eclipse, whose mat has no rune of its own, chose one. */
+export const startsWithRune = (name: string | null | undefined): boolean => name !== ECLIPSE;
 /** VP Eclipse gains when the more corrupt player she started a combat with is corrupted in it. Taron's ability
  *  until 26 December 2026 (Michael: "swap eclipse's ability with taron"). */
 export const ECLIPSE_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "taron should get 1 less vp from corrupting"); 3 until 8 December 2026 (Michael: "for taron reduce it by 1"); said of Taron, who had this ability then
@@ -156,7 +161,7 @@ export const NOX_ATTACK_VP = 1;
 export const NOX_START_BASIC_DICE = 0;
 /** The Basic attack dice a guardian starts the game with. */
 export const startingBasicDice = (name: string | null | undefined): number =>
-	name === NOX ? NOX_START_BASIC_DICE : name === ILLUMINA ? ILLUMINA_START_BASIC_DICE : STARTING_BASIC_DICE;
+	name === NOX ? NOX_START_BASIC_DICE : name === ILLUMINA ? ILLUMINA_START_BASIC_DICE : name === PIP ? PIP_START_BASIC_DICE : STARTING_BASIC_DICE;
 
 /** Guardians that cannot be chosen for now (Michael, 7 December 2026: "Disable pixia, pip, and
  *  exclipse"): they have no ability yet. Their art and data stay. Pixia has an ability since
@@ -545,8 +550,8 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[PETRA]: `When you go to the ${PETRA_PLACE_NAME} and do no location action there, you may take any number of Spirit Augments off your spirits and place them again, on any spirit and with any class.`,
 	[TARON]: `While you have as many Sun spirits as Moon spirits, deal ${TARON_DAMAGE_PER_SPIRIT} more damage for each of them.`,
 	[ILLUMINA]: `Start with ${ILLUMINA_START_BARRIER} Barrier, Max Barrier ${ILLUMINA_START_BARRIER} and ${ILLUMINA_START_BASIC_DICE === 0 ? 'no' : ILLUMINA_START_BASIC_DICE} Basic attack dice. When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
-	[ECLIPSE]: `When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
-	[PIP]: `You do not need to be Good to use the abilities of your Heroes.`,
+	[ECLIPSE]: `Start with no rune. When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
+	[PIP]: `Start with ${PIP_START_BASIC_DICE} Basic attack dice. You do not need to be Good to use the abilities of your Heroes.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };

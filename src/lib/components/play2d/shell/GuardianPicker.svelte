@@ -72,7 +72,7 @@
 	/** The starting rune: the rune of the guardian's type, or one of the player's choice. */
 	const startRune = $derived.by(() => {
 		const rune = selected ? GUARDIAN_START_RUNE[selected] : null;
-		return rune ? `${rune} Rune` : 'Rune of your choice';
+		return rune === 'None' ? 'None' : rune ? `${rune} Rune` : 'Rune of your choice';
 	});
 
 	function openPicker(node: HTMLDialogElement) {
@@ -229,7 +229,7 @@
 								<b>{start.status}</b>
 								<span>Status</span>
 							</div>
-							<div class="stat">
+							<div class="stat" class:special={start.basicDice !== 1}>
 								<b>{start.basicDice}</b>
 								<span>Basic Attack Dice</span>
 							</div>

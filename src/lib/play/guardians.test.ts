@@ -98,6 +98,26 @@ describe('the start of the game', () => {
 		expect(guardianStart('Illumina')).toEqual({ barrier: 1, status: 'Pure', basicDice: 0 });
 		expect(guardianStart('Taron')).toEqual({ barrier: 4, status: 'Pure', basicDice: 1 });
 	});
+	// Michael, 27 December 2026: "pip can start off with 4 basic attack dice. eclipse should not have a starting rune".
+	test('Pip starts with 4 Basic attack dice', () => {
+		const s = started('Pip', 'Taron', 'Petra');
+		expect(s.players.Red!.attackDice.map((d) => d.tier)).toEqual(['basic', 'basic', 'basic', 'basic']);
+		expect(new Set(s.players.Red!.attackDice.map((d) => d.instanceId)).size).toBe(4);
+		expect([s.players.Red!.barrier, s.players.Red!.maxBarrier]).toEqual([4, 4]);
+		expect(s.players.Blue!.attackDice.map((d) => d.tier)).toEqual(['basic']);
+		expect(guardianStart('Pip')).toEqual({ barrier: 4, status: 'Pure', basicDice: 4 });
+	});
+	test('Eclipse starts with no rune and no rune card; the others get theirs', () => {
+		const s = started('Eclipse', 'Pip', 'Petra');
+		const eclipse = s.players.Red!;
+		expect(eclipse.selectedGuardian).toBe('Eclipse');
+		expect(eclipse.mats.filter((m) => m.hasRune)).toEqual([]);
+		expect(eclipse.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toEqual([]);
+		// These test mats have no rune of their own, so every other guardian chooses its starting rune.
+		expect(s.players.Blue!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
+		expect(s.players.Orange!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
+		expect([eclipse.barrier, eclipse.maxBarrier, eclipse.attackDice.length]).toEqual([4, 4, 1]);
+	});
 });
 
 describe('Petra', () => {
@@ -335,7 +355,7 @@ describe('Illumina: a Sun Rune at a Spirit World Summon', () => {
 		expect(guardianAbilityText('Illumina A')).toBeNull();
 		expect(guardianAbilityText('Illumina B')).toBeNull();
 		expect(guardianAbilityText('Taron')).toBe('While you have as many Sun spirits as Moon spirits, deal 1 more damage for each of them.');
-		expect(guardianAbilityText('Eclipse')).toBe('When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain 1 VP.');
+		expect(guardianAbilityText('Eclipse')).toBe('Start with no rune. When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain 1 VP.');
 		expect(playableGuardians(NAMES)).toContain('Eclipse');
 	});
 });
@@ -376,7 +396,7 @@ describe('Pip: his Heroes do not need him to be Good', () => {
 		const red = state.players.Red!;
 		red.spirits = [hero(0, 'Hero Mintyheart'), hero(1, 'Hero Captain')] as never;
 		expect(attackAverage(red).parts.find((p) => p.source === 'Pip')).toBeUndefined();
-		expect(guardianAbilityText('Pip')).toBe('You do not need to be Good to use the abilities of your Heroes.');
+		expect(guardianAbilityText('Pip')).toBe('Start with 4 Basic attack dice. You do not need to be Good to use the abilities of your Heroes.');
 	});
 });
 
