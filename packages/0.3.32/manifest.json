@@ -1,0 +1,35 @@
+{
+	"version": "0.3.32",
+	"createdAt": "2026-12-28T02:48:03.070Z",
+	"parent": "0.3.31",
+	"notes": "Night Witch awakens while Evil (Corrupt or Fallen). New card pictures: Hero Ivern, Star Aligner, Fire Fox, Ocean Princess, Apothecary Fairy, Night Witch.",
+	"sha256": "0a8bde346b7bbe445f26769c6bd4b5723c91dcb8784bbfc6e40092e7160078ea",
+	"rulesHash": "dc701e1ca1ef63db0a907524a4867a261672ab1b1f846ab6c51ced30ba2818a7",
+	"art": {
+		"id": "7b48ec53dbc04563",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}

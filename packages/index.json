@@ -1,5 +1,5 @@
 {
-	"live": "0.3.31",
+	"live": "0.3.32",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -1250,6 +1250,35 @@
 			"rulesHash": "14c91c854ca6768cd3f433912d65a6045738690fde8489d404a568f2809b26cc",
 			"art": {
 				"id": "4465ecba348c9094",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.32",
+			"createdAt": "2026-12-28T02:48:03.070Z",
+			"parent": "0.3.31",
+			"notes": "Night Witch awakens while Evil (Corrupt or Fallen). New card pictures: Hero Ivern, Star Aligner, Fire Fox, Ocean Princess, Apothecary Fairy, Night Witch.",
+			"sha256": "0a8bde346b7bbe445f26769c6bd4b5723c91dcb8784bbfc6e40092e7160078ea",
+			"rulesHash": "dc701e1ca1ef63db0a907524a4867a261672ab1b1f846ab6c51ced30ba2818a7",
+			"art": {
+				"id": "7b48ec53dbc04563",
 				"files": 495
 			},
 			"counts": {
