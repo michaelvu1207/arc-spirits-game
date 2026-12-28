@@ -40,7 +40,6 @@ import {
 	AWAKEN_HANDLERS,
 	AWAKEN_PROGRESS_KEYS,
 	AWAKEN_SPIRIT_IDS,
-	recordCombatAwakenProgress,
 	recordSpiritWorldSummonAwakenProgress
 } from '../awakenHandlers';
 import { FAIRY_QUEEN_KIND } from './fairyQueen';
@@ -117,56 +116,23 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 	});
 });
 
-describe('Fire Fox: "Enter Combat while another player is at your location." and 3 more damage', () => {
-	const fox = (faceDown: boolean) => ({ ...spirit(1, { 'Fire Fox': 1 }, { name: 'Fire Fox', id: AWAKEN_SPIRIT_IDS.fireFox, faceDown }), cost: 7 });
-	const key = AWAKEN_PROGRESS_KEYS.fireFox;
-	const handler = AWAKEN_HANDLERS[AWAKEN_SPIRIT_IDS.fireFox];
-	const check = (p: PrivatePlayerState) => handler.check({ ...ctxFor(p), spirit: p.spirits[0] } as never);
-	const at = (place: string | null, more: Partial<PrivatePlayerState> = {}) => makePlayer({ navigationDestination: place as never, ...more });
-
+// Michael, 27 December 2026: "firefox should cost 2 fire runes" / "instead of its current awakening requirements".
+// From 24 to 27 December she awakened by entering a combat with another player at her location.
+describe('Fire Fox: 2 Fire Runes to awaken, and 3 more damage', () => {
 	it('the game data', () => {
-		expect(card('Fire Fox').awaken).toEqual({ kind: 'text', text: 'Enter Combat while another player is at your location.' });
+		expect(card('Fire Fox').awaken).toEqual({ kind: 'rune_cost', mats: [expect.objectContaining({ name: 'Fire Rune', kind: 'rune', count: 2, wildcard: false })] });
 		expect(card('Fire Fox').cost).toBe(7);
 		expect(classText('Fire Fox')).toBe('In [Combat], if another player is at your location, deal 3 more damage.');
-		expect(brief).toContain('- Fire Fox; 7; Fire Region; Fire Fox; "Enter Combat while another player is at your location."');
-		expect(brief).toContain('- Fire Fox, how her awakening text is played:');
+		expect(brief).toContain('- Fire Fox; 7; Fire Region; Fire Fox; 2× Fire Rune');
+		expect(brief).not.toContain('Fire Fox, how her awakening text is played');
 	});
-	it('a monster fight with another player at the location: she can be awakened, with no runes', () => {
-		const p = at('Arcane Abyss', { spirits: [fox(true)], monsterHand: [monster(60, 1)] } as never);
-		expect(check(p)).toEqual({ ok: false, reason: 'combat_with_another_player_at_location_required' });
-		fightMonster(makeState(p, { Blue: at('Arcane Abyss', { playerColor: 'Blue' }) }, 3), 'Red', now, 0);
-		expect(p.awakenProgress?.[key]).toBe(true);
-		expect(check(p)).toEqual({ ok: true });
-		handler.pay({ ...ctxFor(p), spirit: p.spirits[0] } as never);
-		expect(p.awakenProgress?.[key]).toBeUndefined();
-	});
-	it('a monster fight alone, or with the other player elsewhere: nothing', () => {
-		for (const blueAt of [null, 'Forest Region']) {
-			const p = at('Arcane Abyss', { spirits: [fox(true)], monsterHand: [monster(60, 1)] } as never);
-			fightMonster(makeState(p, { Blue: at(blueAt, { playerColor: 'Blue' }) }, 3), 'Red', now, 0);
-			expect(p.awakenProgress?.[key]).toBeUndefined();
-		}
-	});
-	it('an attack on players: the attacker and the attacked both count', () => {
-		for (const holder of ['Red', 'Blue'] as const) {
-			const red = at('Fire Region', { statusLevel: 3, statusToken: 'Fallen', spirits: holder === 'Red' ? [fox(true)] : [] });
-			const blue = at('Fire Region', { playerColor: 'Blue', spirits: holder === 'Blue' ? [fox(true)] : [] });
-			resolveEncounterCombat(makeState(red, { Blue: blue }, 11), now, ['Red'], ['Blue']);
-			expect((holder === 'Red' ? red : blue).awakenProgress?.[key]).toBe(true);
-		}
-	});
-	it('no progress without her face-down on the board; the flag stays until she awakens', () => {
-		const other = { Blue: at('Arcane Abyss', { playerColor: 'Blue' }) };
-		const none = at('Arcane Abyss');
-		recordCombatAwakenProgress(makeState(none, other), 'Red');
-		expect(none.awakenProgress?.[key]).toBeUndefined();
-		const awake = at('Arcane Abyss', { spirits: [fox(false)] });
-		recordCombatAwakenProgress(makeState(awake, other), 'Red');
-		expect(awake.awakenProgress?.[key]).toBeUndefined();
-		const held = at('Arcane Abyss', { spirits: [fox(true)] });
-		recordCombatAwakenProgress(makeState(held, other), 'Red');
-		held.navigationDestination = 'Forest Region' as never; // a later round, somewhere else
-		expect(check(held)).toEqual({ ok: true });
+	it('no special awakening any more: no handler, and a combat with another player at the location leaves no mark', () => {
+		expect(AWAKEN_HANDLERS[AWAKEN_SPIRIT_IDS.fireFox]).toBeUndefined();
+		const fox = { ...spirit(1, { 'Fire Fox': 1 }, { name: 'Fire Fox', id: AWAKEN_SPIRIT_IDS.fireFox, faceDown: true }), cost: 7 };
+		const p = makePlayer({ navigationDestination: 'Arcane Abyss' as never, spirits: [fox], monsterHand: [monster(60, 1)] } as never);
+		fightMonster(makeState(p, { Blue: makePlayer({ playerColor: 'Blue', navigationDestination: 'Arcane Abyss' as never }) }, 3), 'Red', now, 0);
+		expect(p.awakenProgress?.[AWAKEN_PROGRESS_KEYS.fireFox]).toBeUndefined();
+		expect(p.spirits[0].isFaceDown).toBe(true);
 	});
 });
 

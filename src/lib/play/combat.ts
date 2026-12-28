@@ -27,7 +27,7 @@ import { applyStatusChange } from './effects/status';
 import { applyCorruptionEffects } from './effects/corruption';
 import { ABYSS_SUMMON_ICON } from './locationInteractions';
 import type { EffectCombatInfo } from './effects/context';
-import { AWAKEN_PROGRESS_KEYS, recordCombatAwakenProgress } from './effects/awakenHandlers';
+import { AWAKEN_PROGRESS_KEYS } from './effects/awakenHandlers';
 import { placedAugmentTotal } from './augments';
 import { SHADOW_FIGHTER_NO_INITIATIVE_DAMAGE } from './effects/classes/darkFighter';
 import { zarekDamage } from './effects/classes/adaptiveFighter';
@@ -633,8 +633,6 @@ export function resolveEncounterCombat(
 	for (const { seat } of good)
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repEvil });
 	for (const { seat, player } of [...evil, ...good]) applyMysticInitiative(player, log, seat);
-	// Fire Fox awakens by entering a combat with another player at the location (attacker or attacked).
-	for (const { seat } of [...evil, ...good]) recordCombatAwakenProgress(state, seat);
 
 	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
@@ -919,8 +917,6 @@ export function fightMonster(
 	resetCombatFlags(player);
 	applyTrigger(state, seat, 'inCombat', log, { catalog });
 	applyMysticInitiative(player, log, 'you');
-	// Fire Fox awakens by entering a combat with another player at the location (a monster fight too).
-	recordCombatAwakenProgress(state, seat);
 	beforeNavigationPowerCombat(state, seat, false);
 	let initiative: number;
 	/** "Gain 1 initiative" from an ability: added to what the dice give (no class gives it against a monster now). */

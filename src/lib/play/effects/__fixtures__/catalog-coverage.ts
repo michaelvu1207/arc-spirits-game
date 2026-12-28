@@ -114,7 +114,7 @@ export const CATALOG_SPIRITS: CatalogSpiritRow[] = [
 	{ id: "78831740-f85c-4100-96d2-460a5eb819e5", name: "Eagle Keeper", awaken_condition: {"type": "rune_cost", "rune_ids": ["356f3ad2-4cac-4b69-a3cc-7559f8891d8e"]} },
 	{ id: "18154c10-1422-4655-a7cd-c637ac947916", name: "Elderhorn, the Living Bastion", awaken_condition: {"type": "rune_cost", "rune_ids": ["34b2a963-f8c6-4fc0-8272-ddc50b0036a8", "34b2a963-f8c6-4fc0-8272-ddc50b0036a8"]} },
 	{ id: "f32acd75-2242-489b-82fe-bbc789de5ba5", name: "Feral Beast", awaken_condition: {"type": "rune_cost", "rune_ids": ["5eba8681-16b8-4563-b017-22c80a84b35b"]} },
-	{ id: "9a69825b-f604-487e-a35b-10c0b7312334", name: "Fire Fox", awaken_condition: {"type": "text", "text": "Enter Combat while another player is at your location."} },
+	{ id: "9a69825b-f604-487e-a35b-10c0b7312334", name: "Fire Fox", awaken_condition: {"type": "rune_cost", "rune_ids": ["480cd5f7-adea-481d-8ea9-aad776599d7b", "480cd5f7-adea-481d-8ea9-aad776599d7b"]} }, // 2 Fire Runes again since 2026-12-27
 	{ id: "d3d2decc-9cf6-4ff1-9b6e-c03cf1f82394", name: "Fire Salamander", awaken_condition: {"type": "rune_cost", "rune_ids": ["7ca279f0-1ca8-484a-a86e-0a87aaa7b312", "7ca279f0-1ca8-484a-a86e-0a87aaa7b312"]} },
 	{ id: "0f4383ca-3ad8-40ea-a74a-3408fa11719d", name: "Fox Wanderer", awaken_condition: {"type": "rune_cost", "rune_ids": ["34b2a963-f8c6-4fc0-8272-ddc50b0036a8"]} },
 	{ id: "6b1cf338-490e-46ee-ae0b-b217c3cb2d3f", name: "Jungle Girl", awaken_condition: {"type": "rune_cost", "rune_ids": ["34b2a963-f8c6-4fc0-8272-ddc50b0036a8"]} },

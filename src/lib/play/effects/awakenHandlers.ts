@@ -129,7 +129,8 @@ export const AWAKEN_SPIRIT_IDS = {
 	// "Have 3 awakened Fairy Spirits." (2026-12-25; from 23 December: "Rest while you have Arcane
 	// spirits of 6 different elements.")
 	fairyQueen: '624e294e-ec84-496c-9d9b-f9db6d0b393d',
-	// "Enter Combat while another player is at your location." (2026-12-24)
+	// Fire Fox costs 2 Fire Runes again since 27 December 2026 (from 24 December: "Enter Combat while another player
+	// is at your location."). The id stays for old records; she has no handler here.
 	fireFox: '9a69825b-f604-487e-a35b-10c0b7312334',
 	// "Do a Spirit World Summon while you have no Cursed Spirits." (2026-12-24)
 	mountainMonk: '9f457095-6b6f-4175-a426-097ee9dd2a64'
@@ -170,7 +171,8 @@ export const AWAKEN_PROGRESS_KEYS = {
 	/** Apothecary Fairy until 25 December 2026 (a Rest with Arcane spirits of 6 elements). No longer
 	 *  written: she awakens by a board count now. Kept so old records still read. */
 	fairyQueen: 'awaken:fairyQueen',
-	/** Fire Fox: entered a combat while another player was at the same location. */
+	/** Fire Fox from 24 to 27 December 2026 (entered a combat while another player was at the same location).
+	 *  No longer written: she costs 2 Fire Runes. Kept so old records still read. */
 	fireFox: 'awaken:fireFox',
 	/** Mountain Monk: did a Spirit World Summon while having no Cursed Spirit. */
 	mountainMonk: 'awaken:mountainMonk'
@@ -374,24 +376,6 @@ function discardRuneWithAnotherPlayer(runeId: string): AwakenHandler {
 			if (ref) discardRefs(ctx.player, [ref], ctx.log);
 		}
 	};
-}
-
-/**
- * Fire Fox — "Enter Combat while another player is at your location." Michael, 24 December 2026:
- * "firefox's awakening condition should be entering a combat with another player in the same
- * location" (until then 2 Fire Runes). Called when a combat starts, for every player in it (a
- * monster fight, and both sides of an attack on players): a player who holds Fire Fox face-down
- * and has another player at the same location gets the progress flag, kept until she awakens
- * (the same model as Traveling Trader and Apothecary Fairy), so she awakens in the Awakening phase of
- * that round or a later one, with no runes.
- * Any combat counts, against a monster too, as long as another player is at the location; this is
- * the same condition as her ability. Michael confirmed it the same evening ("2 for any combat");
- * the narrower reading was "a combat against another player".
- */
-export function recordCombatAwakenProgress(state: PublicGameState, seat: SeatColor): void {
-	const player = state.players[seat];
-	if (!player || colocatedPlayers(state, seat).length === 0) return;
-	recordAwakenProgress(player, AWAKEN_SPIRIT_IDS.fireFox, AWAKEN_PROGRESS_KEYS.fireFox);
 }
 
 /**
@@ -862,8 +846,6 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.fairyQueen]: haveAwakenedFairies(),
 
 	// ── Category 8: an event at a location (2026-12-24) ───────────────────────
-	// Fire Fox — "Enter Combat while another player is at your location."
-	[IDS.fireFox]: progressFlagHandler(KEYS.fireFox, 'combat_with_another_player_at_location_required'),
 	// Mountain Monk — "Do a Spirit World Summon while you have no Cursed Spirits."
 	[IDS.mountainMonk]: progressFlagHandler(KEYS.mountainMonk, 'spirit_world_summon_without_cursed_spirits_required'),
 
