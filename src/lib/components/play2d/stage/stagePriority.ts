@@ -32,7 +32,7 @@ export function showsAugmentPlacement(input: StagePriorityInput): boolean {
  * The moments that take the whole centre of the screen, in the order they are shown.
  * Only ONE owns the centre at a time; a later one waits until the earlier one is done.
  *
- * Michael, 2026-11-29: at game start the "Choose a Power" box was drawn on top of the
+ * Michael, 2026-11-29: at game start another choice box was drawn on top of the
  * starting-spirits show. Each of these was its own floating layer with its own show rule,
  * so nothing decided whose turn it was. Every such moment is listed here, and the board
  * asks this one function which to draw.
@@ -40,8 +40,7 @@ export function showsAugmentPlacement(input: StagePriorityInput): boolean {
 export const STAGE_MOMENTS = [
 	'startCutscene',
 	'destinationReveal',
-	'realmEnter',
-	'powerChoice'
+	'realmEnter'
 ] as const;
 export type StageMoment = (typeof STAGE_MOMENTS)[number];
 

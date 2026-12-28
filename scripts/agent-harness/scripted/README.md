@@ -7,7 +7,7 @@ baseline: when the rules change, play it again and compare.
   upgrades, points from killing monsters. Policy: `src/lib/play/agents/scripted/fePolicy.ts`.
 - `script:beast`, Beast: three spirits of one origin so that Cultivate pays a rune, runes spent on
   Beast Spirit Augments at the Spirit Sanctuary (internally `'Water Region'`), Beast spirits from summons, Max Barrier from
-  Cultivator traits and Powers, points from killing monsters with Beast's flat damage. It never
+  Cultivator traits, points from killing monsters with Beast's flat damage. It never
   attacks a player. Policy: `beastPolicy.ts`; its planning model: `beastPlan.ts`.
 
 Shared:
@@ -100,9 +100,7 @@ off.
 
 - Every rule number comes from the catalog or the engine: dice faces, the Barrier a Rest
   restores, the Cultivator ladder, Beast's damage per trait, monster cards and rewards, deck
-  sizes, the Spirit World bag, the carry limit, the winning score. The amounts of the Navigation
-  Powers are the exception: the engine keeps them as literals in `navigationPowerEffects.ts`,
-  so `beastPolicy.ts` repeats them in one table (`POWER`).
+  sizes, the Spirit World bag, the carry limit, the winning score.
 - It never takes a fight whose hit is as large as its Barrier (monsters strike first).
 - Random things are replaced by their expectation: a draw from a monster deck is the better of
   two cards, a Summon adds the expected number of Beast spirits.

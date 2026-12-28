@@ -230,8 +230,7 @@ export function recordAwakenProgress(player: PrivatePlayerState, spiritId: strin
 }
 
 /** Did the player do a location action this round? A location row (`row:N`: rest, cultivate,
- *  summon, gain and trade rows). Navigation Powers and class cards are not location
- *  actions. (The cards said "location interactions" until 2026-12-24.) */
+ *  summon, gain and trade rows). Class cards are not location actions. (The cards said "location interactions" until 2026-12-24.) */
 export function didLocationInteraction(player: PrivatePlayerState): boolean {
 	return (player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:'));
 }

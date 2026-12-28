@@ -243,20 +243,6 @@ function locationPhase(
 	dest: NavigationDestination = 'Water Region'
 ): PublicGameState {
 	let state = started;
-	// Each player starts with a three-card Navigation Power draft. Resolve the
-	// first offer so this helper can exercise the later location interaction.
-	for (const seatColor of ['Red', 'Blue'] as const) {
-		const draft = state.players[seatColor]?.pendingPowerDrafts?.[0];
-		if (!draft?.length) continue;
-		const chosen = applyGameCommand(
-			state,
-			{ ...(seatColor === 'Red' ? HOST : GUEST), seatColor },
-			{ type: 'chooseNavigationPower', powerId: draft[0]! },
-			CATALOG
-		);
-		if (!chosen.ok) throw new Error(chosen.error.message);
-		state = chosen.state;
-	}
 	for (const actor of [
 		{ ...HOST, seatColor: 'Red' as const },
 		{ ...GUEST, seatColor: 'Blue' as const }

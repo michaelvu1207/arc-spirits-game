@@ -47,7 +47,6 @@ function at(
 	state.phase = 'location';
 	const p = state.players.Red!;
 	p.navigationDestination = destination;
-	p.pendingPowerDrafts = [];
 	p.actionsUsedThisRound = [];
 	p.phaseReady = false;
 	p.pendingDecisions = [];

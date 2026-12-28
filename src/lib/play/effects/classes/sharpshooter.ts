@@ -9,7 +9,7 @@ export const IVERN_REDUCTION = 1;
 // ivern deal +1 additional damage instead of 2".)
 // (Michael, 2026-12-24: "hero ivern should also say if you don't (have 1 initiative), reduce
 // incoming damage by 1". On 2026-12-05: "hero ivern should be that when you have non-zero
-// initiative in combat, gain 2 damage"; Powers leave the game, so "when you use a Power" is gone.)
+// initiative in combat, gain 2 damage".)
 //  - The damage fires after the initiative of the combat is known (`onInitiative`) and before the
 //    attack roll. `player.initiative` is the number the combat uses: your own against a monster,
 //    your side's in a combat between players.

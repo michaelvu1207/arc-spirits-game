@@ -3,7 +3,7 @@
  *
  * The board passes the Location step for a player once nothing is left there (auto-pass).
  * This is the test it uses: any unused interaction row (affordable or NOT), a draw or a
- * reward still to resolve, a trade someone may be composing, or at the Arcane Abyss a card
+ * reward still to resolve, or at the Arcane Abyss a card
  * that can still be drawn or fought. Affordability is deliberately NOT a factor: the menu
  * shows an unaffordable trade as a greyed "Can't afford" card, and hiding the whole location
  * (so the player "couldn't do anything") was the bug this replaced.
@@ -35,20 +35,6 @@ export function locationHasContent(input: {
 	const dest = player?.navigationDestination ?? null;
 	if (room.phase !== 'location' || !player || !dest) return false;
 	if (player.pendingDraw || player.pendingReward) return true; // must resolve these
-	// A prospective trade is a real available action for both players. Keep counterparts at
-	// the location until they explicitly pass, so auto-pass cannot silently reject a proposal
-	// that is still being composed.
-	if (
-		room.activeSeats.some((seat) => {
-			const peer = room.players[seat];
-			return (
-				peer?.navigationDestination === dest &&
-				(peer.navigationPowerTradeEnabled || peer.pendingNavigationTrade)
-			);
-		})
-	) {
-		return true;
-	}
 	const loc = gameLocations.get(dest) ?? null;
 	const used = player.actionsUsedThisRound ?? [];
 	if (getLocationConfig(dest)?.combatOnly) {

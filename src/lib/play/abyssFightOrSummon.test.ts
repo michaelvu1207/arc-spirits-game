@@ -54,10 +54,6 @@ function atAbyss(c: PlayCatalog): PublicGameState {
 	for (const seat of ['Red', 'Blue'] as const) s = ok(s, c, ACTORS[seat], { type: 'lockNavigation', destination: 'Arcane Abyss' });
 	if (s.phase !== 'location') s = ok(s, c, ACTORS.Red, { type: 'forceAdvancePhase' });
 	expect(s.phase).toBe('location');
-	// The opening Power choice blocks location actions: take the first Power offered.
-	for (const seat of ['Red', 'Blue'] as const) {
-		while (s.players[seat]!.pendingPowerDrafts?.length) s = ok(s, c, ACTORS[seat], { type: 'chooseNavigationPower', powerId: s.players[seat]!.pendingPowerDrafts![0][0] });
-	}
 	s = ok(s, c, ACTORS.Red, { type: 'drawMonsterCards', difficulty: 1 });
 	s = ok(s, c, ACTORS.Red, { type: 'keepMonsterCard', index: 0 });
 	expect(s.players.Red!.monsterHand).toHaveLength(1);
@@ -161,8 +157,6 @@ describe('the working tables (lab/data)', () => {
 		expect(brief).toContain('you have 1 battle action each round');
 		expect(brief).toContain('with 1 battle action you either fight or take that action, never both');
 		expect(brief).toContain('a FIGHT uses a battle action, and so does the Arcane Abyss Summon action');
-		// Powers are out of the game (2026-12-05): no Power (Abyssal Execution) uses a battle action.
-		expect(brief).not.toMatch(/Abyssal Execution|uses a Power/);
 		expect(brief).not.toContain('ONLY a monster reward');
 		// Hero Ironmane no longer gives a battle action (Michael, 2026-12-15; since 2026-12-23: 2 less incoming damage with 0 initiative).
 		expect(brief).toContain('If you are Good, in [Combat], if you have 0 initiative, reduce incoming damage by 2.');
@@ -173,8 +167,8 @@ describe('the working tables (lab/data)', () => {
 
 // Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as location
 // interaction ... powers and some spirit abilities may be able to trigger this location
-// interaction twice" (his choice: double both). `extraActions.locationInteraction` is what an
-// active Tidal Tempo grants (Star Traveler no longer does: see the block after this one).
+// interaction twice" (his choice: double both). `extraActions.locationInteraction` is the
+// key of such an effect (nothing gives it now; Star Traveler no longer does: see the block after this one).
 describe('abyssFightOrSummon: one more use of location interactions doubles the Abyss draw and the battle action', () => {
 	const twice = (s: PublicGameState): PublicGameState => {
 		s.players.Red!.extraActions = { ...(s.players.Red!.extraActions ?? {}), locationInteraction: 1 };

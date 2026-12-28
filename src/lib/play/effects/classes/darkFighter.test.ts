@@ -28,12 +28,8 @@ describe('Shadow Fighter', () => {
 		expect(down.player.combatDamageBonus).toBe(0);
 	});
 
-	it('it is the only ability: no Power for a defeated monster or a corrupted player', () => {
+	it('it is the only ability', () => {
 		expect(ability.map((a) => a.on)).toEqual(['onInitiative']);
-		const red = makePlayer({ spirits: [spirit(1, { 'Shadow Fighter': 1 })], barrier: 10, maxBarrier: 10, monsterHand: [monster(1)], attackDice: [{ instanceId: 'd', tier: 'exalted' }] });
-		const result = fightMonster(makeState(red), 'Red', undefined, 0)!;
-		expect(result.killed).toBe(true);
-		expect(red.powerInventory ?? []).toEqual([]);
 	});
 
 	it('against a monster the damage follows the initiative die: 3 with 0 initiative, 0 with 1', () => {

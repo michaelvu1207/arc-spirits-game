@@ -49,15 +49,6 @@ describe('Moon Cultist: no point when corrupted', () => {
 
 // Hero reworks and Healer (Michael, 2026-11-18).
 describe('Captain, Arcane Alchemist and Healer reworks', () => {
-	const kill = (killed: boolean) => {
-		const p = makePlayer({ spirits: [spirit(1, { 'Hero Captain': 1 })] });
-		applyTrigger(makeState(p), 'Red', 'onMonsterKill', [], { combat: { dealt: 5, overkill: 0, killed } });
-		return (p.powerInventory ?? []).length;
-	};
-	it('Hero Captain: no Power after a kill (since 2026-12-05; see captain.test.ts)', () => {
-		expect(kill(true)).toBe(0);
-		expect(kill(false)).toBe(0);
-	});
 	it('Hero Captain: no augment on Cultivate', () => {
 		const hero = () => spirit(1, { 'Hero Captain': 1 }, { origins: { 'Human Enclave': 1 } });
 		const p = makePlayer({ spirits: [hero(), { ...hero(), slotIndex: 2, classes: {} }, { ...hero(), slotIndex: 3, classes: {} }] });

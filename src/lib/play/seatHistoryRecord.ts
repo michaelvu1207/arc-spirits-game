@@ -16,7 +16,6 @@
  */
 import { buildLocationInteractions } from './locationInteractions';
 import { locationLabel } from './locations';
-import { navigationPowerById } from './navigationPowers';
 import { recordSeatHistory, seatLog } from './seatHistory';
 import { pendingDiceReplacement } from './diceReplacement';
 import {
@@ -217,26 +216,8 @@ export function historyLabel(
 	const was = before.players[seat];
 	const changes = publicChanges(was, after.players[seat]);
 	switch (command.type) {
-		case 'lockNavigation': {
-			const power = command.navigationPowerId ? navigationPowerById(command.navigationPowerId) : null;
-			return `Went to ${locationLabel(command.destination)}${power ? `, playing the Power “${power.name}”` : ''}`;
-		}
-		case 'chooseNavigationPower': {
-			const power = navigationPowerById(command.powerId);
-			return `Kept the Power “${power?.name ?? command.powerId}”`;
-		}
-		case 'acquireNavigationPower':
-			return 'Gained a random Navigation Power';
-		case 'resolveNavigationPower': {
-			const offer = was?.navigationPowerOffers?.find((o) => o.id === command.offerId);
-			const option = offer?.options.find((o) => o.id === command.optionId);
-			const power = offer ? navigationPowerById(offer.powerId)?.name : null;
-			return `${power ? `Power “${power}”` : 'A Power'}: ${option?.label ?? 'chose an option'}`;
-		}
-		case 'tradeNavigationPower':
-			return `Offered a trade to ${seatName(before, command.targetSeat)}`;
-		case 'respondNavigationPowerTrade':
-			return `${command.accept ? 'Accepted' : 'Declined'} a trade`;
+		case 'lockNavigation':
+			return `Went to ${locationLabel(command.destination)}`;
 		case 'initiatePvp':
 			return 'Attacked the players at this location';
 		case 'passEncounter':
@@ -387,9 +368,8 @@ export function recordStepHistory(after: PublicGameState, before: PublicGameStat
 					(entry) => entry.round === before.round && entry.kind === 'lockNavigation'
 				);
 				if (has) continue;
-				const power = player.navigationPower ? navigationPowerById(player.navigationPower) : null;
 				recordSeatHistory(after, before, seat, {
-					label: `Went to ${locationLabel(player.navigationDestination)}${power ? `, playing the Power “${power.name}”` : ''}`,
+					label: `Went to ${locationLabel(player.navigationDestination)}`,
 					gains: gainLines(publicChanges(before.players[seat], player)),
 					commandType: 'lockNavigation',
 					phase: 'navigation'

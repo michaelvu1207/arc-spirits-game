@@ -47,8 +47,8 @@ export function augmentCapacityForSpirit(_spirit: Pick<PlaySpirit, 'classes'>): 
 	return 1;
 }
 
-/** The augments `spirit` may hold for this owner: 1, or 2 with Herder (Arcane spirits), Mystic IV
- *  or the Power Forest Bounty. */
+/** The augments `spirit` may hold for this owner: 1, or 2 with Herder (Arcane spirits) or
+ *  Mystic IV. */
 export function ownerAugmentCapacity(
 	player: PrivatePlayerState,
 	spirit: Pick<PlaySpirit, 'classes'> & { cost?: number },
@@ -70,7 +70,6 @@ export function ownerAugmentCapacity(
 		const host = player.spirits.find((s) => s.slotIndex === attachment.spiritSlotIndex);
 		if (!host?.isFaceDown && attachment.className === 'Mystic') soulWeavers += 1;
 	}
-	// (The Power Forest Bounty gave every spirit a second augment for the round until 2026-11-30.)
 	return soulWeavers >= 4 ? Math.max(base, 2) : base;
 }
 

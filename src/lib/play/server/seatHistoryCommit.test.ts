@@ -74,18 +74,6 @@ beforeEach(() => {
 describe('AI seat answer → history entry in the same commit', () => {
 	test('one commit, one revision, the entry carries a plain label and the cleaned reason; hidden until the reveal', async () => {
 		const ai = seats[1];
-		// Clear any opening Power drafts first (listed as private choices), so the answer below
-		// is the secret destination itself.
-		for (let i = 0; i < 6; i++) {
-			const offered = buildAiDecision(state(), ai, catalog, ROOM).built.request.actions;
-			if (offered.some((a) => a.command.type === 'lockNavigation')) break;
-			await runRoomCommand({
-				roomCode: ROOM,
-				trustedMemberId: agentMemberId(ai),
-				expectedRevision: null,
-				command: offered[0].command
-			});
-		}
 		const before = state();
 		expect(before.phase).toBe('navigation');
 		const had = (before.seatHistory?.[ai] ?? []).length;
@@ -176,16 +164,13 @@ describe('AI seat answer → history entry in the same commit', () => {
 
 	test('a wire command can never attach a reason', async () => {
 		const human = seats[0];
-		// A player's own move is listed (here a Power draft, when one is open; else the lock, which
-		// is listed at the reveal), but never with a reason: only the server's bot driver has one.
-		const draft = state().players[human]?.pendingPowerDrafts?.[0]?.[0];
+		// A player's own move is listed (the lock is listed at the reveal), but never with a
+		// reason: only the server's bot driver has one.
 		await runRoomCommand({
 			roomCode: ROOM,
 			userId: HUMAN_UID,
 			expectedRevision: null,
-			command: draft
-				? { type: 'chooseNavigationPower', powerId: draft }
-				: { type: 'lockNavigation', destination: 'Arcane Abyss' },
+			command: { type: 'lockNavigation', destination: 'Arcane Abyss' },
 			reasoning: { reason: 'forged' }
 		});
 		expect(JSON.stringify(state().seatHistory ?? {})).not.toContain('forged');

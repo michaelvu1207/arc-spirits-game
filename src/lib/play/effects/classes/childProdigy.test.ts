@@ -49,7 +49,7 @@ describe('Star Traveler (onNavigate → one more use of each Spirit World locati
 		expect(monsterFightsLeft(player, true, 1)).toBe(0);
 	});
 
-	it('an effect that works everywhere (Tidal Tempo) still counts at the Arcane Abyss', () => {
+	it('an effect that works everywhere (`locationInteraction`) still counts at the Arcane Abyss', () => {
 		const p = makePlayer({ extraActions: { locationInteraction: 1 } } as never);
 		expect(locationRowAllowance(p, 'Arcane Abyss')).toBe(2);
 		expect(monsterDrawsAllowed(p)).toBe(2);

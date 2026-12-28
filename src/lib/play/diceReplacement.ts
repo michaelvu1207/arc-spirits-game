@@ -8,25 +8,20 @@ import {
 } from './types';
 
 export const DICE_REPLACEMENT_KIND = 'replaceAttackDice';
-type Pool = Pick<PrivatePlayerState, 'attackDice' | 'navigationPowerTemporaryDice'>;
+type Pool = Pick<PrivatePlayerState, 'attackDice'>;
 type Pending = Pick<PrivatePlayerState, 'pendingDecisions'>;
 
 export function pendingDiceReplacement(player?: Pending | null): PendingDecision | undefined {
 	return player?.pendingDecisions?.find((d) => d.kind === DICE_REPLACEMENT_KIND && d.incomingDice);
 }
 
-/** Borrowed combat bonuses never occupy a permanent slot. Identical dice are interchangeable. */
+/** Identical dice are interchangeable. */
 export function replaceableDice(player: Pool, tier: DiceTier) {
-	return player.attackDice.filter(
-		(d) => d.tier !== tier && !player.navigationPowerTemporaryDice?.includes(d.instanceId)
-	);
+	return player.attackDice.filter((d) => d.tier !== tier);
 }
 
 export function permanentDiceCount(player: Pool): number {
-	if (!player.navigationPowerTemporaryDice?.length) return player.attackDice.length;
-	return player.attackDice.filter(
-		(d) => !player.navigationPowerTemporaryDice?.includes(d.instanceId)
-	).length;
+	return player.attackDice.length;
 }
 
 function describe(offer: PendingDecision) {

@@ -6,8 +6,7 @@ import {
 	getRoomView,
 	runRoomCommand,
 	ensureGuestIdentity,
-	drawMonsterCardViaApi,
-	clearPowerDraftsViaApi
+	drawMonsterCardViaApi
 } from './helpers';
 
 /**
@@ -471,7 +470,6 @@ test.describe('capture parity fixtures + web goldens', () => {
 			await runRoomCommand(guest, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 			await runRoomCommand(host, { type: 'forceAdvancePhase' });
 			await drawMonsterCardViaApi(host, 1);
-			await clearPowerDraftsViaApi(host);
 			await refreshRoomPage(host);
 			await host.getByTestId('monster-hand-0').click({ force: true });
 			await expect(host.getByTestId('combat-overlay')).toBeVisible({ timeout: 30_000 });

@@ -262,7 +262,6 @@ describe('bot policy — full simultaneous round loop', () => {
 	test('navigation plan always locks a valid destination', () => {
 		const state = startedFourBotGame(99);
 		for (const seat of state.activeSeats) {
-			// No opening Power draft since 2026-12-05: the first plan is the lock itself.
 			const commands = planBotPhaseActions(state, seat, CATALOG);
 			expect(commands).toHaveLength(1);
 			expect(commands[0]?.type).toBe('lockNavigation');

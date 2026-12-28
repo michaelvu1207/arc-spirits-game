@@ -83,12 +83,7 @@ describe('phase machine', () => {
 
 	test("a player's pending destination is hidden from other viewers until reveal", () => {
 		let state = startedGame();
-		state.players.Red!.powerInventory = ['thorn-ward'];
-		state = apply(state, RED, {
-			type: 'lockNavigation',
-			destination: 'Forest Region',
-			navigationPowerId: 'thorn-ward'
-		});
+		state = apply(state, RED, { type: 'lockNavigation', destination: 'Forest Region' });
 
 		const blueView = buildSessionProjection(state, {
 			role: 'player',
@@ -104,23 +99,6 @@ describe('phase machine', () => {
 			displayName: 'Host'
 		});
 		expect(redView.players.Red?.pendingDestination).toBe('Forest Region');
-		expect(redView.players.Red?.pendingNavigationPower).toBe('thorn-ward');
-		expect(blueView.players.Red?.pendingNavigationPower).toBeNull();
-	});
-
-	test('navigation power is consumed into the revealed round state', () => {
-		let state = startedGame();
-		state.players.Red!.powerInventory = ['thorn-ward'];
-		state = apply(state, RED, {
-			type: 'lockNavigation',
-			destination: 'Forest Region',
-			navigationPowerId: 'thorn-ward'
-		});
-		state = apply(state, BLUE, { type: 'lockNavigation', destination: 'Water Region' });
-		state = apply(state, RED, { type: 'forceAdvancePhase' });
-		expect(state.players.Red?.pendingNavigationPower).toBeNull();
-		expect(state.players.Red?.powerInventory).toEqual([]);
-		expect(state.players.Red?.navigationPower).toBe('thorn-ward');
 	});
 
 	test('full round: with no resolution work, ending location collapses straight to the next round', () => {

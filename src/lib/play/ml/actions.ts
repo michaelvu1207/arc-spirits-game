@@ -1,4 +1,3 @@
-import { getPowerAutoCommand } from '../navigationPowerProgress';
 /**
  * legalActions — the COMPLETE legal move set for the ML policy at one decision point.
  *
@@ -705,11 +704,6 @@ export function enumerateCandidates(
 	const replacement = pendingDiceReplacement(me);
 	if (me && replacement) {
 		for (const command of decisionCommands(me, replacement)) tryAdd(command);
-		return;
-	}
-	const powerCommand = getPowerAutoCommand(state, seat);
-	if (powerCommand) {
-		tryAdd(powerCommand);
 		return;
 	}
 

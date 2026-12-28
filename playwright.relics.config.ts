@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import base from './playwright.navigation.config';
+import base from './playwright.emulator.config';
 import { normalizeAwaken } from './src/lib/play/awakenConditions';
 const fixture = JSON.parse(
 	readFileSync('src/lib/play/__fixtures__/relic-awakening-audit.json', 'utf8')

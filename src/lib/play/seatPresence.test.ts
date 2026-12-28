@@ -83,7 +83,6 @@ describe('taking back a seat', () => {
 		expect(seatOfMember(asked.state, 'watcher')).toBeNull();
 		const watcherView = buildSessionProjection(asked.state, { role: 'spectator', seatColor: null, displayName: 'Kai' });
 		expect(watcherView.players[a]?.pendingDestination ?? null).toBeNull();
-		expect(watcherView.players[a]?.powerInventory ?? []).toEqual([]);
 
 		// The asker cannot allow their own request; a present seated player can.
 		expect(answerSeatRequest(asked.state, members, 'watcher', a, true, NOW)).toEqual({ ok: false, reason: 'cannot_answer' });

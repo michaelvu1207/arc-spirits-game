@@ -137,6 +137,7 @@ export function sanitizeReplaySnapshot(row: Record<string, unknown>): PublicRepl
 const FORBIDDEN_FRAME_KEYS = new Set([
 	'roomCode', 'stateHash', 'viewer', 'memberId', 'handDraws', 'pendingDraw', 'pendingReward',
 	'pendingAwakenReward', 'pendingCorruptionDiscard', 'pendingDestination', 'manualPrompts',
+	// Private fields of old stored frames (Navigation Powers were removed, 28 December 2026).
 	'powerInventory', 'pendingPowerDrafts', 'pendingNavigationPower', 'navigationPowerOffers', 'pendingNavigationTrade',
 	'pendingDecisions', 'lastAction', 'unplacedAugments', 'scenario', 'rng'
 ]);

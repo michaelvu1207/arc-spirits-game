@@ -17,7 +17,6 @@ import { fightMonster, initiativeDiceOf, resolveEncounterCombat, rollInitiativeD
 import { applyTrigger } from './effects/apply';
 import { INITIATIVE_DIE_SIDES, INITIATIVE_HITS, initiativeHits } from './rules';
 import { buildRulesBrief } from './agents/rulesBrief';
-import { navigationPowerById, navigationPowerPool } from './navigationPowers';
 import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { loadFrozenCatalog } from './agents/catalog';
 import type { DiceTier, PlayCatalog, PrivatePlayerState, SeatColor } from './types';
@@ -138,8 +137,6 @@ describe('initiative: what the players read', () => {
 		expect(classText('The Corruptor')).toBe('When I awaken, set your status to Fallen. Replace all Spirit World spirits with a random Arcane Abyss spirit.');
 		expect(classText('Ocean King')).toBe('At the [Navigation] reveal, you may change your destination and gain 1 Arcane Attack Dice.');
 		expect(classText('Shadow Fighter')).toBe('In [Combat], if you have 0 initiative, deal 3 more damage.');
-		expect(navigationPowerById('sudden-strike')?.text).toBe('In Combat this round, your side has at least 1 initiative.');
-		expect(navigationPowerPool().find((p) => p.id === 'sudden-strike')?.text).toContain('at least 1 initiative');
 	});
 	it('the rules text explains the die and the chances by status', () => {
 		const brief = buildRulesBrief(frozen);

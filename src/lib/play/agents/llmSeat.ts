@@ -91,9 +91,8 @@ export function safeFallback(actions: OfferedAction[]): { action: OfferedAction;
 	if (yieldAction) return { action: yieldAction, why: 'yield' };
 	const decline = actions.find((a) => {
 		const cmd = a.command;
-		if (cmd.type === 'resolveDecision' || cmd.type === 'resolveNavigationPower')
+		if (cmd.type === 'resolveDecision')
 			return DECLINE_IDS.test(cmd.optionId);
-		if (cmd.type === 'respondNavigationPowerTrade') return !cmd.accept;
 		return false;
 	});
 	if (decline) return { action: decline, why: 'decline' };

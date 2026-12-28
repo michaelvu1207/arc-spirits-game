@@ -32,11 +32,6 @@ export function decisionKind(
 ): DecisionKind {
 	const me = view.players[seat];
 	const types = new Set(surface.commands.map((c) => c.type));
-	if (surface.powerPrompt) {
-		if (types.has('resolveNavigationPower')) return 'power-offer';
-		if (types.has('respondNavigationPowerTrade')) return 'power-trade-response';
-		return 'power-draft';
-	}
 	if (types.has('resolveDecision')) return 'decision-card';
 	switch (view.phase) {
 		case 'navigation':
@@ -61,9 +56,6 @@ export function decisionKind(
 }
 
 const SITUATION: Record<DecisionKind, string> = {
-	'power-draft': 'Choose one Navigation Power card to keep (the others are discarded).',
-	'power-offer': 'A Navigation Power asks you to choose.',
-	'power-trade-response': 'Another player proposes a Shared Current trade. Accept or decline.',
 	navigation:
 		'Choose your destination for this round. It stays secret until every player has locked.',
 	encounter: 'Encounter: decide whether to attack (only Evil players can) or pass.',

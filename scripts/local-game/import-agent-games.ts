@@ -12,8 +12,7 @@
 // An AI game is replayed through the real engine from its record (no AI call) and must reach
 // the recorded final state hash. Files without a result (still playing) and files set aside
 // (`.abandoned-`, `.failed-`) are skipped. Each seat's result row also carries what the Trends
-// page counts: the final spirits, classes and origins, the runes held and the
-// Navigation Powers used, each origin's peak count, the monster fights and
+// page counts: the final spirits, classes and origins, the runes held, each origin's peak count, the monster fights and
 // each round's Max Barrier, average attack and initiative (`stat_rounds`). Everything is keyed
 // by game id, so a pass can run again at any time; a file that changed is imported again, a
 // file that is gone is removed.
@@ -27,7 +26,6 @@ import { modelName } from '../../src/lib/play/agents/league/agents';
 import { expectedAttack, resetCombatFlags } from '../../src/lib/play/combat';
 import { applyTrigger } from '../../src/lib/play/effects/apply';
 import { spiritsByOrigin } from '../../src/lib/play/effects/originRewards';
-import { NAVIGATION_POWERS } from '../../src/lib/play/navigationPowers';
 import { loadRunCatalog } from '../../src/lib/play/agents/runCatalog';
 import type { GameSummary } from '../../src/lib/play/agents/runner';
 import { createAgentLobby } from '../../src/lib/play/agents/setup';
@@ -202,7 +200,6 @@ function sources(): Source[] {
 // ---------------------------------------------------------------------------------------------
 // One AI game
 
-const powerName = new Map<string, string>(NAVIGATION_POWERS.map((p) => [p.id, p.name]));
 const catalogs = new Map<string, PlayCatalog>();
 
 /** The card data the game played: the run's saved copy with the same hash, else the design folder. */
@@ -404,7 +401,7 @@ function trackStats(state: PublicGameState, catalog: PlayCatalog | undefined, in
 const statRoundsOf = (stats: Map<string, Map<number, StatRound>> | undefined, seat: string): StatRound[] | null =>
 	stats?.has(seat) ? [...stats.get(seat)!.values()].sort((a, b) => a.round - b.round) : null;
 
-/** One monster fight of a seat (startCombat; a kill by a Navigation Power is `fought: false`). */
+/** One monster fight of a seat (startCombat). */
 interface MonsterFight {
 	round: number;
 	name: string;
@@ -431,9 +428,8 @@ interface GameWrite {
 	endedAt: string;
 	byRound: Map<number, Row[]>;
 	winnerSeat: string | null;
-	/** Per seat: the Trends strategy row and the Navigation Powers used. */
+	/** Per seat: the Trends strategy row. */
 	strategies: Map<string, string | null>;
-	powers: Map<string, string[]>;
 	/** Per seat: how many times the engine logged each class's ability ("<Class>: ..."). */
 	classUses?: Map<string, Record<string, number>>;
 	origins?: Map<string, OriginCounts>;
@@ -477,7 +473,6 @@ async function writeGame(g: GameWrite): Promise<void> {
 			stat_rounds: statRoundsOf(g.stats, r.seat),
 			final_origins: r.origins,
 			items: r.items,
-			powers: g.powers.get(r.seat) ?? [],
 			verified: g.finished,
 			started_at: g.startedAt,
 			ended_at: g.endedAt,
@@ -553,7 +548,6 @@ async function importAgentGame(src: Source): Promise<boolean> {
 	const startMs = Date.parse(header.startedAt);
 	const durationMs = Math.max(0, Number(result.summary.durationMs) || 0);
 	const roundJson = new Map<number, { json: string; step: number; dice: Record<string, { tier?: string }[]>; hand: Record<string, Row> }>();
-	const powers = new Map<string, Set<string>>();
 	// Ability uses: the engine writes "<Class>: <what happened>" into the acting seat's action
 	// log and into a combat's log. Each such line is one use. A combat line counts for the
 	// seat only when it is the combat's single player (a monster fight).
@@ -631,18 +625,11 @@ async function importAgentGame(src: Source): Promise<boolean> {
 		const dice: Record<string, { tier?: string }[]> = {};
 		for (const [seat, player] of Object.entries(state.players)) {
 			dice[seat] = (player?.attackDice ?? []).map((d) => ({ tier: d.tier }));
-			if (player?.navigationPower) powers.set(seat, (powers.get(seat) ?? new Set()).add(`${state.round}:${player.navigationPower}`));
 		}
-		// What the viewer shows next to the board: the Navigation Powers held (and the one used
-		// this round) and the monster cards in hand.
+		// What the viewer shows next to the board: the monster cards in hand.
 		const hand: Record<string, Row> = {};
 		for (const [seat, player] of Object.entries(state.players)) {
-			const used = [...(powers.get(seat) ?? [])].filter((u) => u.startsWith(`${state.round}:`)).map((u) => powerName.get(u.slice(u.indexOf(':') + 1)) ?? u);
 			hand[seat] = {
-				held_powers: [
-					...used.map((name) => ({ name, used: true })),
-					...(player?.powerInventory ?? []).map((id) => ({ name: powerName.get(id) ?? id, used: false }))
-				],
 				monsters: (player?.monsterHand ?? []).map((m) => ({ name: m.name, difficulty: m.difficulty ?? null, hp: m.hp, maxHp: m.maxHp }))
 			};
 		}
@@ -713,8 +700,7 @@ async function importAgentGame(src: Source): Promise<boolean> {
 		monsterFights,
 		monstersKept,
 		stats,
-		strategies: new Map(seats.map((s) => [s.seat, s.strategy])),
-		powers: new Map([...powers].map(([seat, used]) => [seat, [...used].map((u) => powerName.get(u.slice(u.indexOf(':') + 1)) ?? u)]))
+		strategies: new Map(seats.map((s) => [s.seat, s.strategy]))
 	});
 	return true;
 }
@@ -788,8 +774,7 @@ async function importPlayedGames(known: Map<string, Row>): Promise<number> {
 				winnerSeat: (final.state.winnerSeat as string | null) ?? null,
 				origins,
 				stats,
-				strategies: new Map(),
-				powers: new Map()
+				strategies: new Map()
 			});
 			done++;
 		} catch (error) {

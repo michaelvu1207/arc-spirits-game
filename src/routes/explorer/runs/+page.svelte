@@ -160,7 +160,7 @@
 										<thead>
 											<tr class="thead-row">
 												<th class="th">Seat</th><th class="th num">Points</th><th class="th">End<br />status</th><th class="th num">Fallen<br />(round)</th><th class="th num">Kills</th>
-												<th class="th num">From<br />monsters</th><th class="th num">From<br />attacks</th><th class="th num">From<br />spirits</th><th class="th num">From<br />Powers</th>
+												<th class="th num">From<br />monsters</th><th class="th num">From<br />attacks</th><th class="th num">From<br />spirits</th>
 												<th class="th num">Attacks<br />made</th><th class="th num">Attacked<br />(corrupted)</th><th class="th num">Spirits<br />lost</th><th class="th">Spirits<br />awakened</th>
 											</tr>
 										</thead>
@@ -175,7 +175,6 @@
 													<td class="td num">{s.from_monsters}</td>
 													<td class="td num" class:hot={s.from_attacks > 0}>{s.from_attacks}</td>
 													<td class="td num">{s.from_spirits}</td>
-													<td class="td num">{s.from_powers}</td>
 													<td class="td num">{dash(s.attacks_made)}</td>
 													<td class="td num">{dash(s.times_attacked)}{#if s.times_attacked} ({dash(s.times_corrupted)}){/if}</td>
 													<td class="td num">{dash(s.spirits_lost)}</td>
@@ -197,7 +196,7 @@
 						</article>
 					{/each}
 				</div>
-				<div class="foot">Spirits awakened: the count, with The Corruptor, Aurelion and Ocean Princess named. Attacked (corrupted): attacks on this seat, and how many corrupted it. From spirits: every point not from monsters, attacks or Powers, as in the points split. The chart is each seat's points by round.</div>
+				<div class="foot">Spirits awakened: the count, with The Corruptor, Aurelion and Ocean Princess named. Attacked (corrupted): attacks on this seat, and how many corrupted it. From spirits: every point not from monsters or attacks, as in the points split. The chart is each seat's points by round.</div>
 			{/if}
 		</section>
 	{/if}

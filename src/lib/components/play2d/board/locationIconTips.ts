@@ -1,12 +1,11 @@
 /**
  * What each icon on a Spirit World location means, in plain words, for the hover box
  * (LocationIconTip.svelte). Names and effects come from the engine wherever it has them
- * (locationInteractions.ts `meaningFor`, baseRunes.ts, rules.ts, navigationPowers.ts), so the
+ * (locationInteractions.ts `meaningFor`, baseRunes.ts, rules.ts), so the
  * box says what the game does. The sentences below are the only new wording; keep them here.
  */
 import { BASE_RUNES } from '$lib/play/baseRunes';
 import { meaningFor, originRuneOptions, type RewardIconMeaning } from '$lib/play/locationInteractions';
-import { navigationPowerPool } from '$lib/play/navigationPowers';
 import { MONSTER_HAND_LIMIT, restBarrier } from '$lib/play/rules';
 import type { GameLocationRewardRow, IconPoolEntry, RewardIconToken } from '$lib/types';
 import { MONSTER_FIGHT_ICON } from '$lib/play/regionRules';
@@ -15,7 +14,7 @@ import { PLAINS_DRAW_MARK } from '../helpers';
 export interface IconTip {
 	/** Location the icon sits on (shown as the eyebrow). */
 	place: string;
-	/** The icon's name ("Fire Rune", "Rest", "Navigation Power", …). */
+	/** The icon's name ("Fire Rune", "Rest", …). */
 	name: string;
 	/** One or two sentences on what it is for. */
 	about: string;
@@ -94,8 +93,6 @@ const ACTION_ABOUT: Record<string, string> = {
 function nameOf(m: RewardIconMeaning | null, id: string, iconPool: Map<string, IconPoolEntry>): string {
 	if (!m) return iconPool.get(id)?.name ?? 'Unknown icon';
 	switch (m.kind) {
-		case 'navigationPower':
-			return m.replace ? 'Replace a Power' : 'Navigation Power';
 		case 'action':
 			return m.label;
 		case 'originRune':
@@ -121,10 +118,6 @@ function nameOf(m: RewardIconMeaning | null, id: string, iconPool: Map<string, I
 function aboutOf(m: RewardIconMeaning | null, side: 'gain' | 'cost'): string {
 	if (!m) return 'A reward of this location.';
 	switch (m.kind) {
-		case 'navigationPower':
-			return m.replace
-				? 'Reveal 3 Powers, then swap one of the Powers you hold for one of them. You need to hold a Power to do this.'
-				: `A one-use card you may play when you lock in your destination, for a bonus that round. You get 1 of the ${navigationPowerPool().length} Powers at random.`;
 		case 'action':
 			return ACTION_ABOUT[m.action] ?? m.label;
 		case 'originRune':
@@ -165,8 +158,6 @@ function gainPhrase(token: RewardIconToken, iconPool: Map<string, IconPoolEntry>
 	const m = meaningFor(id);
 	if (!m) return `gain ${nameOf(null, id, iconPool)}`;
 	switch (m.kind) {
-		case 'navigationPower':
-			return m.replace ? 'replace one of your Powers' : 'gain 1 random Power';
 		case 'action':
 			return `take the ${m.label} action`;
 		case 'anyRune':

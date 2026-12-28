@@ -37,7 +37,7 @@ export interface DecisionPickerSpec {
  */
 export function decisionPickerSpec(
 	decision: PendingDecision,
-	player: Pick<PrivatePlayerState, 'attackDice' | 'navigationPowerTemporaryDice'>
+	player: Pick<PrivatePlayerState, 'attackDice'>
 ): DecisionPickerSpec | null {
 	if (decision.kind === DICE_REPLACEMENT_KIND && decision.incomingDice) {
 		const eligible = replaceableDice(player, decision.incomingDice.tier);
@@ -78,7 +78,7 @@ export function validateDecisionSelection(
  * The reducer and cheap legality probe use this same strict check. */
 export function diceReplacementError(
 	decision: PendingDecision,
-	player: Pick<PrivatePlayerState, 'attackDice' | 'navigationPowerTemporaryDice'>,
+	player: Pick<PrivatePlayerState, 'attackDice'>,
 	optionId: string,
 	ids?: string[]
 ): 'invalid_option' | 'invalid_selection' | null {

@@ -2,13 +2,13 @@
  * Engine-computed facts for a seat's prompt (no advice, nothing hand-written about the rules):
  *
  *  - DESTINATION PREVIEW (navigation): for each destination, the seat is put there in a COPY of
- *    the state (Location phase, its own committed Power only) and every location action is
+ *    the state (Location phase) and every location action is
  *    tried through the real reducer. Legal → the action's effect on the seat's own Barrier,
- *    Max Barrier, VP, dice, items and Powers (from a dry run). Illegal → the reducer's own error
+ *    Max Barrier, VP, dice and items (from a dry run). Illegal → the reducer's own error
  *    message. At the Arcane Abyss: monster draw and the fight facts below.
  *  - MONSTER FACTS: each card in the seat's hand is fought in copies of the state with
  *    `fightMonster` (the engine's combat): does its hit corrupt the seat before it can strike,
- *    and how often does the seat kill it, with and without each held Power committed.
+ *    and how often does the seat kill it.
  *  - PACE: round, VP and the VP per round still needed.
  *
  * Hidden information: dry runs read only the seat's own state and public bag/deck sizes.
@@ -19,7 +19,6 @@
 
 import { DICE_REPLACEMENT_KIND, keepPendingDice } from '../diceReplacement';
 import { applyTrigger } from '../effects/apply';
-import { resolveNavigationPowerReveal } from '../navigationPowerEffects';
 import { fightMonster } from '../combat';
 import { canApply } from '../legality';
 import {
@@ -31,7 +30,6 @@ import {
 	monsterFightTradeAt,
 	type LocationInteraction
 } from '../locationInteractions';
-import { navigationPowerById } from '../navigationPowers';
 import { locationLabel } from '../locations';
 import { hashString } from '../rng';
 import { applyGameCommand, monsterCardFromCatalog, monsterDifficulty } from '../runtime';
@@ -60,14 +58,13 @@ function trialSeed(state: PublicGameState, seat: SeatColor, salt: string, trial:
 
 /**
  * A copy of the state with `seat` at `destination` in the Location phase. Only this seat is
- * placed (no other seat's secret choice is used); `power` is its committed Navigation Power.
+ * placed (no other seat's secret choice is used).
  */
 export function hypotheticalAt(
 	state: PublicGameState,
 	seat: SeatColor,
 	destination: string,
-	catalog: PlayCatalog,
-	power: string | null = null
+	catalog: PlayCatalog
 ): PublicGameState {
 	const s = structuredClone(state);
 	const p = s.players[seat]!;
@@ -76,24 +73,7 @@ export function hypotheticalAt(
 	s.locationOccupancy = { [destination]: [seat] } as PublicGameState['locationOccupancy'];
 	p.navigationDestination = destination as PrivatePlayerState['navigationDestination'];
 	p.pendingDestination = null;
-	p.pendingNavigationPower = null;
 	p.phaseReady = false;
-	const held = p.powerInventory ?? [];
-	p.navigationPower = null;
-	p.navigationPowerCombatEnabled = false;
-	if (power && held.includes(power as never)) {
-		held.splice(held.indexOf(power as never), 1);
-		p.navigationPower = power as PrivatePlayerState['navigationPower'];
-		p.navigationPowerUsed = false;
-		// The real reveal decides what the Power does when the seat is alone there (e.g. Guardian's
-		// Accord needs company); a "combat" offer is accepted, other offers are dropped.
-		resolveNavigationPowerReveal(s, catalog);
-		// Reworked Powers switch their battle effect on at the reveal, without an offer.
-		const switchedOn = (p as { navigationPowerCombatEnabled?: boolean }).navigationPowerCombatEnabled;
-		p.navigationPowerCombatEnabled =
-			switchedOn === true || (p.navigationPowerOffers ?? []).some((o) => o.kind === 'combat');
-		p.navigationPowerOffers = [];
-	}
 	try {
 		applyTrigger(s, seat, 'onNavigate', [], { catalog });
 	} catch {
@@ -112,8 +92,6 @@ interface OwnSnapshot {
 	dice: Record<string, number>;
 	diceOffers: string[];
 	items: string[];
-	powers: number;
-	powerChoices: number;
 	draws: number;
 	spirits: number;
 	augments: string[];
@@ -141,8 +119,6 @@ function snapshot(p: PrivatePlayerState): OwnSnapshot {
 			.filter((m) => m.hasRune)
 			.map((m) => itemName({ name: m.name ?? 'rune', type: m.type }))
 			.sort(),
-		powers: p.powerInventory?.length ?? 0,
-		powerChoices: p.pendingPowerDrafts?.[0]?.length ?? 0,
 		draws: (p.handDraws?.length ?? 0) + (p.pendingDraw ? 1 : 0),
 		spirits: p.spirits?.length ?? 0,
 		augments: (p.unplacedAugments ?? [])
@@ -185,8 +161,6 @@ function changes(a: OwnSnapshot, b: OwnSnapshot): string[] {
 	if (items.plus.length) out.push(`gain ${items.plus.join(', ')}`);
 	const aug = multisetDiff(a.augments, b.augments);
 	if (aug.plus.length) out.push(`gain ${aug.plus.join(', ')} (unplaced augment)`);
-	if (b.powers !== a.powers) out.push(`Powers held ${a.powers}→${b.powers}`);
-	if (b.powerChoices > a.powerChoices) out.push(`then choose 1 of ${b.powerChoices} Power cards`);
 	if (b.draws > a.draws) out.push('then a spirit draw (you choose what to summon)');
 	if (b.spirits !== a.spirits) out.push(`spirits ${a.spirits}→${b.spirits}`);
 	return out;
@@ -369,7 +343,7 @@ export function monsterFactLines(
 	s: PublicGameState,
 	seat: SeatColor,
 	catalog: PlayCatalog,
-	opts: { destination?: string; heldPowers?: boolean } = {}
+	opts: { destination?: string } = {}
 ): string[] {
 	const me = s.players[seat];
 	const hand = me?.monsterHand ?? [];
@@ -388,18 +362,6 @@ export function monsterFactLines(
 		lines.push(
 			`${card.name} (Barrier ${card.hp}/${card.maxHp}, hit ${card.damage}): ${without.text}${reductionNote(base, seat, card)}`
 		);
-		if (opts.heldPowers) {
-			for (const power of new Set(me.powerInventory ?? [])) {
-				const committed = hypotheticalAt(s, seat, destination, catalog, power);
-				const withPower = fightStats(committed, seat, index, catalog, TRIALS, (k) =>
-					trialSeed(s, seat, `fight${index}`, k)
-				);
-				if (withPower && withPower.text !== without.text)
-					lines.push(
-						`  with your Power "${navigationPowerById(power)?.name ?? power}" committed: ${withPower.text}`
-					);
-			}
-		}
 	});
 	return lines;
 }
@@ -484,7 +446,7 @@ export function destinationPreviewLines(
 					? `    monster draw: possible from Difficulty ${open.join('/')} (your hand ${me.monsterHand?.length ?? 0}/${MONSTER_HAND_LIMIT})`
 					: `    monster draw: NOT POSSIBLE now — ${[...new Set(draws.map((d) => d.error))].join('; ')}`
 			);
-			const facts = monsterFactLines(state, seat, catalog, { destination, heldPowers: true });
+			const facts = monsterFactLines(state, seat, catalog, { destination });
 			out.push(
 				facts.length
 					? `    monster fights (engine trial fights, ${TRIALS} rolls each):`
@@ -500,7 +462,7 @@ export function destinationPreviewLines(
 			}
 		} else if (rows.some(isMonsterFightRow) && (me.monsterHand?.length ?? 0) > 0) {
 			// The Monster Fight trade: the same trial fights as at the Arcane Abyss, for the held cards.
-			const facts = monsterFactLines(state, seat, catalog, { destination, heldPowers: true });
+			const facts = monsterFactLines(state, seat, catalog, { destination });
 			if (facts.length) out.push(`    monster fights here (engine trial fights, ${TRIALS} rolls each; the runes are paid first):`);
 			for (const line of facts) out.push(`      ${line}`);
 		} else if (rows.length === 0) out.push('    no location actions');

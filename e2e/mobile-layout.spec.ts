@@ -4,8 +4,7 @@ import {
 	expectPhase,
 	getRoomView,
 	runRoomCommand,
-	drawMonsterCardViaApi,
-	clearPowerDraftsViaApi
+	drawMonsterCardViaApi
 } from './helpers';
 
 const PHONE_LANDSCAPE = { width: 932, height: 430 };
@@ -105,12 +104,6 @@ async function refreshRoomPage(page: Page): Promise<void> {
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	await expect(async () => {
 		await getRoomView(page);
-		// One thing owns the centre at a time (docs/play-stage-rules.md, rule 1): while a
-		// Navigation Power is still to be chosen, that choice has the stage and the board is
-		// hidden under it. Keep the first Power, as a player would, and the board comes back.
-		if (await hasVisibleTestId(page, 'navigation-power-draft')) {
-			await page.getByTestId('navigation-power-draft').locator('button').first().click({ force: true });
-		}
 		if (!(await hasVisibleTestId(page, 'main-stage'))) {
 			throw new Error('Main stage is not visible yet.');
 		}
@@ -431,8 +424,6 @@ test.describe('2D play — iPhone landscape layout integrity', () => {
 		await runRoomCommand(guest, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 		await runRoomCommand(host, { type: 'forceAdvancePhase' });
 		await drawMonsterCardViaApi(host, 1);
-		// An open Navigation Power draft is a full-screen dialog over the stage.
-		await clearPowerDraftsViaApi(host);
 		await refreshRoomPage(host);
 
 		await expectMobileLayoutClear(

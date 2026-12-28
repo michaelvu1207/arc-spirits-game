@@ -53,14 +53,10 @@ export interface FeParams {
 	/** Value of one Max Barrier below / above what the hardest monster hit still to come needs. */
 	maxBarrierLow: number;
 	maxBarrierHigh: number;
-	/** Weight of the chance to find a Max Barrier power with a Mountain replace while Max Barrier is below what the hardest monster hit needs. */
-	mbHunt: number;
 	/** Value of being able to take a monster's hit (Barrier readiness, 0..1). */
 	ready: number;
 	/** Value of one held basic rune. */
 	rune: number;
-	/** Value of one Navigation Power drawn at random. */
-	randomPower: number;
 	/** Multiplier on the value of Fighter / Elementalist class steps. */
 	classScale: number;
 	/** Value of a spare spirit that can host an augment the build still needs. */
@@ -76,8 +72,6 @@ export interface FeParams {
 	minFight: number;
 	/** Value per point of Barrier lost in a fight (the Rest it costs later). */
 	hitCost: number;
-	/** Multiplier on the value of keeping a held power for later. */
-	powerKeep: number;
 	/** Multiplier on the value of Cultivator traits (Max Barrier on Cultivate). */
 	cultivator: number;
 	/** Multiplier on the dice value of a Train while Fighter is below 5 (a Train pays more once the
@@ -101,10 +95,8 @@ export const DEFAULT_FE_PARAMS: FeParams = {
 	bloodMaxVp: 14,
 	maxBarrierLow: 1.5,
 	maxBarrierHigh: 0.4,
-	mbHunt: 0,
 	ready: 1.5,
 	rune: 0.6,
-	randomPower: 0.9,
 	classScale: 1,
 	host: 0.5,
 	corruption: 5,
@@ -112,7 +104,6 @@ export const DEFAULT_FE_PARAMS: FeParams = {
 	minFight: 1.3,
 	hold: 1,
 	hitCost: 0.1,
-	powerKeep: 0.6,
 	cultivator: 1,
 	restBuilding: 1,
 	lookahead: 1,
@@ -481,7 +472,6 @@ export interface FightSetup {
 	barrier: number;
 	reduction: number;
 	strikeFirst: boolean;
-	extraArcane: number;
 }
 
 export interface FightOutcome {
@@ -501,7 +491,7 @@ function lessDamage(pmf: number[], less: number): number[] {
 }
 
 export function fightOutcome(s: Situation, card: MonsterState, setup: FightSetup): FightOutcome {
-	const tiers = [...setup.tiers, ...new Array(setup.extraArcane).fill('arcane' as DiceTier)];
+	const tiers = setup.tiers;
 	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: the damage it takes is the roll less that.
 	const pmf = lessDamage(damagePmf(tiers, s.faces), difficulty3DamageReduction(s.me.statusLevel, card));
 	const left = Math.max(0, card.hp);
@@ -591,8 +581,7 @@ function baseSetup(s: Situation): FightSetup {
 		// fight until the next one starts (combat.ts, `resetCombatFlags`): they say nothing about
 		// the next fight, so they are not read here.
 		reduction: 0,
-		strikeFirst: false,
-		extraArcane: 0
+		strikeFirst: false
 	};
 }
 
@@ -808,76 +797,13 @@ function runeSpendValue(s: Situation, dest: string, runes = s.runes): number {
 	if (runes <= 0) return 0;
 	const row = augmentRow(s, dest);
 	if (row.length) return Math.max(0, augmentValue(s, runes, row) - runes * s.params.rune);
-	// The Forest Region has no Power trade since 2026-12-05: its runes buy nothing there.
+	// Nothing in the Forest Region sells an augment: runes buy nothing there.
 	return 0;
-}
-
-// ───────────────────────────── powers ─────────────────────────────
-
-/** How much a power is worth holding (the value it usually gives this build). Powers that
- *  raise Max Barrier have a low hold value while it is low, so they are used at once. */
-export function powerHoldValue(id: string, s?: Situation): number {
-	const mb = s?.me.maxBarrier ?? MB_CAP;
-	const target = s ? mbTarget(s) : MB_CAP;
-	if (id === 'mountain-bastion-2' || id === 'unbroken-assault-2')
-		return mb < target ? 0.8 : mb < MB_CAP ? 1.2 : 0.5;
-	const map: Record<string, number> = {
-		'sudden-strike': 4,
-		'battle-guard': 3.5,
-		'twin-rhythm': 3,
-		'tempered-dice': 3,
-		'abyssal-execution-2': 2.5,
-		'battle-fury': 2.5,
-		'underdogs-oath': 2,
-		'forest-bounty-2': 2.5,
-		'ember-charge-2': 1.5,
-		'duelists-prize-2': 1.5,
-		'mountains-wealth': 1.2,
-		'watchful-eye-2': 0.8,
-		'tidal-calling': 1,
-		'dark-bargain': 0.5,
-		'soul-ward': 0.5,
-		'abyssal-reckoning-2': 0.3,
-		'cinder-awakening-2': 0.1,
-		'thorn-ward': 0.3,
-		'tidal-tempo': 0.3,
-		'stone-shelter': 0.3
-	};
-	return map[id] ?? 0.3;
-}
-
-/** Value of a power when choosing which to keep (draft, replace). */
-export function powerDraftValue(id: string, s: Situation): number {
-	const mb = s.me.maxBarrier;
-	const target = mbTarget(s);
-	if (id === 'mountain-bastion-2') return mb < target ? 4 : mb < MB_CAP ? 2 : 1;
-	if (id === 'unbroken-assault-2') return mb < target ? 4.2 : mb < MB_CAP ? 2.2 : 0.8;
-	return powerHoldValue(id, s);
-}
-
-/** Value of one Mountain replace (draw 3, keep 1) for the weakest held power. */
-function replaceValue(s: Situation): number {
-	const held = s.me.powerInventory ?? [];
-	if (!held.length) return 0;
-	const weakest = Math.min(...held.map((id) => powerDraftValue(id, s)));
-	const low = s.me.maxBarrier < mbTarget(s);
-	const best3 = low ? 3.6 : 3;
-	let v = Math.max(0, best3 - weakest) * 0.5;
-	// Below Max Barrier 7 Difficulty 3 hits cannot be taken: hunt Mountain Bastion / Unbroken
-	// Assault (2 of the 22 powers; about 1 chance in 4 among 3 drawn).
-	if (low && weakest < 3) v += 0.25 * maxBarrierValue(s, 3) * s.params.mbHunt;
-	return v;
 }
 
 interface Plan {
 	value: number;
 	why: string;
-}
-
-function playersAhead(s: Situation): number {
-	return s.view.activeSeats.filter(
-		(seat) => seat !== s.seat && (s.view.players[seat]?.victoryPoints ?? 0) > s.me.victoryPoints
-	).length;
 }
 
 function maxBarrierValue(s: Situation, gain: number): number {
@@ -890,74 +816,27 @@ function maxBarrierValue(s: Situation, gain: number): number {
 	return v;
 }
 
-/** Value of going to `dest` with `power` committed (null = none). */
-export function destinationValue(s: Situation, dest: string, power: string | null): Plan {
+/** Value of going to `dest`. */
+export function destinationValue(s: Situation, dest: string): Plan {
 	let value = 0;
 	const why: string[] = [];
-	// Effects at the reveal, before the location.
-	let barrier = s.me.barrier;
-	let tiers = s.tiers;
-	if (power === 'ember-charge-2') {
-		const heal = Math.min(5, s.me.maxBarrier - barrier);
-		value += healValue(s, barrier, heal);
-		barrier += heal;
-	}
-	if (power === 'twin-rhythm') {
-		// "Train once and Cultivate once", wherever you are.
-		value += trainValue(s, tiers) + cultivateValue(s);
-		tiers = tiersAfterTrain(s, tiers);
-	}
-	if (power === 'tempered-dice') {
-		const after = diceAfter(tiers, 0, 5);
-		value += diceValueDelta(s, tiers, after);
-		tiers = after;
-	}
-	if (power === 'underdogs-oath') value += playersAhead(s);
-	if (power === 'watchful-eye-2') value += s.params.rune;
-
 	switch (dest) {
 		case ABYSS: {
-			const setup: FightSetup = {
-				tiers,
-				barrier,
-				reduction: power === 'battle-guard' ? 4 : 0,
-				strikeFirst: power === 'sudden-strike',
-				extraArcane: power === 'battle-fury' ? 2 : 0
-			};
-			const best = bestAbyssFight(s, setup, true);
-			let fight = Math.max(0, best.value);
-			if (power === 'abyssal-execution-2') {
-				const exec = (s.me.monsterHand ?? []).filter((c) => c.hp > 0 && c.hp * 2 <= c.maxHp);
-				const ev = Math.max(0, ...exec.map((c) => killValue(s, c)));
-				// The execution is the round's battle.
-				fight = Math.max(fight, ev);
-			}
-			if (power === 'duelists-prize-2' || power === 'unbroken-assault-2') {
-				// Pays when the battle does not kill (a corrupting hit too).
-				let bonus = 0;
-				const cards = s.me.monsterHand ?? [];
-				for (const card of cards) {
-					const o = fightOutcome(s, card, setup);
-					const pay = power === 'duelists-prize-2' ? 2 : maxBarrierValue(s, 4);
-					const cost = o.corrupted ? s.params.corruption : 0;
-					bonus = Math.max(bonus, (1 - o.pKill) * pay - cost + o.pKill * killValue(s, card));
-				}
-				fight = Math.max(fight, bonus);
-			}
+			const best = bestAbyssFight(s, baseSetup(s), true);
+			const fight = Math.max(0, best.value);
 			value += fight;
 			why.push(`fight ${best.target} (${best.value.toFixed(2)})`);
 			break;
 		}
 		case 'Forest Region': {
 			// Rest: the Barrier it restores, then the Fighter dice (Train and Rest merged 2026-12-05).
-			value += restValue(s, barrier) + trainValue(s, tiers);
+			value += restValue(s) + trainValue(s);
 			value += runeSpendValue(s, dest);
-			if (power === 'forest-bounty-2') value += augmentValue(s, 2);
 			why.push('rest');
 			break;
 		}
 		case 'Water Region': {
-			value += summonValue(s, power === 'tidal-calling' ? 8 : 4);
+			value += summonValue(s, 4);
 			value += runeSpendValue(s, dest);
 			why.push('summon');
 			break;
@@ -968,10 +847,6 @@ export function destinationValue(s: Situation, dest: string, power: string | nul
 			why.push('cultivate');
 			break;
 		}
-	}
-	if (power) {
-		value -= powerHoldValue(power, s) * s.params.powerKeep;
-		why.push(`with ${power}`);
 	}
 	return { value, why: why.join(', ') };
 }
@@ -1004,10 +879,7 @@ export function chooseFeAction(
 			actions.find((a) => a.group === 'yield') ??
 			actions.find((a) => {
 				const c = a.command;
-				return (
-					(c.type === 'resolveDecision' || c.type === 'resolveNavigationPower') &&
-					DECLINE.test(c.optionId)
-				);
+				return c.type === 'resolveDecision' && DECLINE.test(c.optionId);
 			}) ??
 			actions[0];
 		return { id: fallback.id, reason: 'default: nothing in the plan applies' };
@@ -1038,7 +910,7 @@ function scoreAction(
 			return { score: -100, why: 'no player attacks' };
 
 		case 'lockNavigation': {
-			const plan = destinationValue(s, c.destination, c.navigationPowerId ?? null);
+			const plan = destinationValue(s, c.destination);
 			return {
 				score: plan.value,
 				why: `go to ${locationLabel(c.destination)}: ${plan.why} (${plan.value.toFixed(2)})`
@@ -1047,28 +919,12 @@ function scoreAction(
 		case 'unlockNavigation':
 			return null;
 
-		case 'chooseNavigationPower': {
-			let v = powerDraftValue(c.powerId, s);
-			if (c.replacePowerId) v -= powerDraftValue(c.replacePowerId, s) + 0.01;
-			return {
-				score: 10 + v,
-				why: `keep power ${c.powerId}${c.replacePowerId ? ` for ${c.replacePowerId}` : ''}`
-			};
-		}
-		case 'resolveNavigationPower':
-			return scorePowerOffer(s, c, action.label);
-		case 'respondNavigationPowerTrade':
-			return { score: c.accept ? -1 : 1, why: 'decline trades' };
-		case 'tradeNavigationPower':
-		case 'acquireNavigationPower':
-			return null;
-
 		case 'resolveLocationInteraction':
 			return scoreLocationRow(s, action.label);
 
 		case 'drawMonsterCards': {
 			if ((s.me.monsterHand?.length ?? 0) >= 3) return null;
-			const setup = currentFightSetup(s);
+			const setup = baseSetup(s);
 			// The best fight with a card already in hand (the draw does not block it).
 			const inHand = Math.max(
 				0,
@@ -1096,7 +952,7 @@ function scoreAction(
 		case 'keepMonsterCard': {
 			const card = s.me.pendingMonsterDraw?.cards?.[c.index];
 			if (!card) return { score: 1, why: 'keep' };
-			const setup = currentFightSetup(s);
+			const setup = baseSetup(s);
 			const worth = (m: MonsterState) => Math.max(fightValue(s, m, setup), holdValue(s, m));
 			const v = worth(card);
 			// The hand holds 1 card (rules.ts MONSTER_HAND_LIMIT): with a held card the drawn card
@@ -1117,7 +973,7 @@ function scoreAction(
 		case 'startCombat': {
 			const card = s.me.monsterHand?.[c.handIndex];
 			if (!card) return null;
-			const setup = currentFightSetup(s);
+			const setup = baseSetup(s);
 			const v = fightValue(s, card, setup);
 			if (v < p.minFight) return { score: -1, why: `do not fight ${card.name} (${v.toFixed(2)})` };
 			return { score: 3 + v, why: `fight ${card.name} (${v.toFixed(2)})` };
@@ -1194,21 +1050,6 @@ function holdValue(s: Situation, card: MonsterState): number {
 	return s.params.hold * Math.max(0, fightValue(s, card, laterSetup(s)));
 }
 
-/** The setup of a fight started now (the committed power is already applied by the engine,
- *  except the per-battle ones, which apply when the battle starts). */
-function currentFightSetup(s: Situation): FightSetup {
-	const power = s.me.navigationPower ?? null;
-	// The committed battle power applies to the first battle (its "use" offer is answered first).
-	const enabled = !!power && !s.me.navigationPowerBattleTriggered;
-	return {
-		tiers: s.tiers,
-		barrier: s.me.barrier,
-		reduction: enabled && power === 'battle-guard' ? 4 : 0,
-		strikeFirst: enabled && power === 'sudden-strike',
-		extraArcane: enabled && power === 'battle-fury' ? 2 : 0
-	};
-}
-
 function matKeepValue(
 	m: { name?: string; special?: boolean } | undefined
 ): number {
@@ -1232,41 +1073,7 @@ function scoreLocationRow(s: Situation, label: string): { score: number; why: st
 		const cost = p.rune;
 		return v > cost ? { score: v - cost + 0.1, why: `buy a ${aug} augment` } : null;
 	}
-	if (/random Power/i.test(label)) {
-		const v = p.randomPower - p.rune;
-		return v > 0 || s.runes > 3 ? { score: Math.max(0.05, v), why: 'buy a random power' } : null;
-	}
-	if (/replace/i.test(label)) {
-		// Replace a weak held power with a choice of 3.
-		const held = s.me.powerInventory ?? [];
-		if (!held.length) return null;
-		const v = replaceValue(s) - p.rune * 0.5;
-		return v > 0 ? { score: v, why: 'replace a weak power (keep 1 of 3)' } : null;
-	}
 	return null;
-}
-
-function scorePowerOffer(
-	s: Situation,
-	c: Extract<GameCommand, { type: 'resolveNavigationPower' }>,
-	label: string
-): { score: number; why: string } {
-	const offer = s.me.navigationPowerOffers?.find((o) => o.id === c.offerId);
-	const opt = offer?.options.find((o) => o.id === c.optionId);
-	const text = `${opt?.label ?? ''} ${label}`;
-	const decline = DECLINE.test(c.optionId) || /decline|do not|don't/i.test(opt?.label ?? '');
-	// Stone Shelter (another player's power) takes one of our runes: give the least useful.
-	if (offer?.powerId === 'stone-shelter' || /steal/i.test(offer?.prompt ?? '')) {
-		return { score: decline ? 0 : 1, why: 'answer Stone Shelter' };
-	}
-	// Augment choices: the class the build needs.
-	const want = nextAugmentClass(s);
-	if (/augment/i.test(text) && want && new RegExp(want, 'i').test(opt?.label ?? ''))
-		return { score: 21, why: `take a ${want} augment` };
-	// Rune choices: any rune pays for this build.
-	if (decline) return { score: 0.5, why: 'decline' };
-	// Answer power offers before anything else at the location (a battle power must be on first).
-	return { score: 20, why: `use ${offer?.powerId ?? 'power'}` };
 }
 
 function scoreMonsterReward(
@@ -1300,7 +1107,6 @@ function scoreSummon(
 		const l = draw.rewardLabel ?? '';
 		let v = 0.3;
 		if (/rune/i.test(l)) v = s.params.rune;
-		else if (/power/i.test(l)) v = s.params.randomPower + 0.2;
 		else if (/barrier/i.test(l))
 			v = healValue(s, s.me.barrier, Math.min(2, s.me.maxBarrier - s.me.barrier)) + 0.05;
 		return { score: v, why: `take ${l || 'the reward'}` };

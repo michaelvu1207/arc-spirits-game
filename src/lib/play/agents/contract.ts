@@ -23,9 +23,6 @@ export const HARNESS_VERSION = 'agent-harness-0.3.0';
 
 /** What the decision is about, for prompts, summaries and metrics. */
 export type DecisionKind =
-	| 'power-draft'
-	| 'power-offer'
-	| 'power-trade-response'
 	| 'navigation'
 	| 'encounter'
 	| 'location'

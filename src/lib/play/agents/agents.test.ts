@@ -54,16 +54,6 @@ function apply(state: PublicGameState, seat: SeatColor, cmd: GameCommand): Publi
 	return result.state;
 }
 
-/** Answer the opening power draft for every seat (first card). */
-function draftPowers(state: PublicGameState): PublicGameState {
-	for (const seat of state.activeSeats) {
-		const draft = state.players[seat]?.pendingPowerDrafts?.[0];
-		if (draft?.length)
-			state = apply(state, seat, { type: 'chooseNavigationPower', powerId: draft[0] });
-	}
-	return state;
-}
-
 /** Lock destinations and reveal; returns the state in the Location phase (or later). */
 /** Answer every seat's starting "rune of your choice" card with its first rune (Fire). */
 function answerStartingRuneCards(state: PublicGameState): PublicGameState {
@@ -162,18 +152,9 @@ describe('full games (mock provider)', () => {
 });
 
 describe('hidden information', () => {
-	it("another seat's secret destination and committed power do not change my prompt", () => {
-		let base = draftPowers(newGame(2, 21));
-		// Give Blue a power to commit so the power can differ too.
-		base = apply(base, 'Blue', {
-			type: 'debugGrant',
-			grant: { kind: 'navigationPower', powerId: 'battle-fury' }
-		});
-		const a = apply(base, 'Blue', {
-			type: 'lockNavigation',
-			destination: 'Arcane Abyss',
-			navigationPowerId: 'battle-fury'
-		});
+	it("another seat's secret destination does not change my prompt", () => {
+		const base = newGame(2, 21);
+		const a = apply(base, 'Blue', { type: 'lockNavigation', destination: 'Arcane Abyss' });
 		const b = apply(base, 'Blue', { type: 'lockNavigation', destination: 'Fire Region' });
 		const red = (s: PublicGameState) => {
 			const r = request(s, 'Red');
@@ -185,7 +166,7 @@ describe('hidden information', () => {
 	});
 
 	it("canaries in another seat's private fields never reach my prompt", () => {
-		let state = draftPowers(newGame(2, 22));
+		let state = newGame(2, 22);
 		state = goTo(state, { Red: 'Arcane Abyss', Blue: 'Arcane Abyss' });
 		expect(state.phase).toBe('location');
 		const blue = state.players.Blue!;
@@ -222,8 +203,6 @@ describe('hidden information', () => {
 			chooseAmount: 0
 		};
 		blue.unplacedAugments = [{ runeId: 'aug', name: 'CANARY_AUGMENT' }];
-		blue.powerInventory = ['thorn-ward'];
-		state.players.Red!.powerInventory = [];
 		blue.lastAction = { key: 'x', label: 'CANARY_LAST', log: ['CANARY_LOG'] } as never;
 		const redPrompt = renderDecisionMessage(request(state, 'Red'));
 		for (const canary of [
@@ -235,8 +214,7 @@ describe('hidden information', () => {
 			'CANARY_REWARD',
 			'CANARY_AUGMENT',
 			'CANARY_LAST',
-			'CANARY_LOG',
-			'Thorn Ward'
+			'CANARY_LOG'
 		]) {
 			expect(redPrompt).not.toContain(canary);
 		}
@@ -245,8 +223,7 @@ describe('hidden information', () => {
 			'CANARY_HAND',
 			'CANARY_REVEAL',
 			'CANARY_DECISION',
-			'CANARY_REWARD',
-			'Thorn Ward'
+			'CANARY_REWARD'
 		]) {
 			expect(bluePrompt).toContain(canary);
 		}
@@ -310,7 +287,7 @@ describe('answers: repair and fallback', () => {
 		});
 		return { controller, provider };
 	}
-	const state = draftPowers(newGame(2, 31));
+	const state = newGame(2, 31);
 	const req = request(state, 'Red');
 
 	it('parses ids, canonical ids, fenced JSON and bare ids', () => {
@@ -348,7 +325,7 @@ describe('answers: repair and fallback', () => {
 	});
 
 	it('the fallback yields when it can, else declines, else takes the first action', () => {
-		const loc = goTo(draftPowers(newGame(2, 32)), { Red: 'Forest Region', Blue: 'Forest Region' });
+		const loc = goTo(newGame(2, 32), { Red: 'Forest Region', Blue: 'Forest Region' });
 		const locReq = request(loc, 'Red');
 		expect(safeFallback(locReq.actions).action.command.type).toBe('endLocationActions');
 		expect(safeFallback(req.actions).why).toBe('first-legal');
@@ -444,33 +421,8 @@ describe('decision points the bots skip reach the agent', () => {
 	const kinds = (state: PublicGameState, seat: SeatColor) =>
 		agentLegalCommands(state, seat, catalog).commands;
 
-	it('a new game opens with no Navigation Power draft (Powers are out of the game)', () => {
-		const state = newGame(2, 41);
-		const offered = kinds(state, 'Red');
-		expect(offered.filter((c) => c.type === 'chooseNavigationPower')).toEqual([]);
-		expect(offered.some((c) => c.type === 'lockNavigation' && !!c.navigationPowerId)).toBe(false);
-		expect(request(state, 'Red').kind).not.toBe('power-draft');
-	});
-
-	it('a held power can be committed with the destination', () => {
-		// No game deals a Power any more; the dormant Power code is tested with one put in the hand.
-		let state = newGame(2, 42);
-		state.players.Red!.powerInventory = ['thorn-ward'];
-		const held = state.players.Red!.powerInventory![0];
-		const offered = kinds(state, 'Red').filter((c) => c.type === 'lockNavigation');
-		expect(offered.some((c) => c.type === 'lockNavigation' && c.navigationPowerId === held)).toBe(
-			true
-		);
-		state = apply(
-			state,
-			'Red',
-			offered.find((c) => c.type === 'lockNavigation' && c.navigationPowerId === held)!
-		);
-		expect(state.players.Red!.pendingNavigationPower).toBe(held);
-	});
-
 	it('Abyss monster cards: choose the deck, then keep the one revealed card or put it back', () => {
-		let state = goTo(draftPowers(newGame(2, 43)), { Red: 'Arcane Abyss', Blue: 'Forest Region' });
+		let state = goTo(newGame(2, 43), { Red: 'Arcane Abyss', Blue: 'Forest Region' });
 		// An open Embers reveal card would be the only thing offered: answer it "No" first.
 		const embers = kinds(state, 'Red').find((c) => c.type === 'resolveDecision' && c.optionId === 'no');
 		if (state.players.Red!.selectedGuardian === 'Embers' && embers) state = apply(state, 'Red', embers);
@@ -488,7 +440,7 @@ describe('decision points the bots skip reach the agent', () => {
 	});
 
 	it('a Location-phase decision card (Wolf Rider, from a Rest) is answerable in the Location phase', () => {
-		let state = goTo(draftPowers(newGame(2, 44)), {
+		let state = goTo(newGame(2, 44), {
 			Red: 'Forest Region',
 			Blue: 'Water Region'
 		});
@@ -522,7 +474,7 @@ describe('decision points the bots skip reach the agent', () => {
 	it('every offered command is accepted by the reducer', () => {
 		// None of the three mats (Lumina, Fjorn, Pixia) has a rune of its own type: answer their starting
 		// "rune of your choice" cards so the summon below is Red's only open choice.
-		let state = goTo(answerStartingRuneCards(draftPowers(newGame(3, 47))), {
+		let state = goTo(answerStartingRuneCards(newGame(3, 47)), {
 			Red: 'Water Region',
 			Blue: 'Fire Region',
 			Orange: 'Arcane Abyss'
@@ -558,17 +510,12 @@ describe('rules brief', () => {
 		expect(red.pendingDecisions.map((d) => [d.kind, d.options.length])).toEqual([['runeOfChoice', 4]]);
 		// …and the brief must say so: it may not promise a wild Any Rune nobody holds.
 		expect(brief).not.toContain('one Any Rune');
-		// No Navigation Powers (2026-12-05): no opening draft, and the brief lists none.
-		expect(red.pendingPowerDrafts ?? []).toEqual([]);
-		expect(red.powerInventory ?? []).toEqual([]);
-		expect(brief).toContain('There are no Navigation Powers in this game.');
-		for (const power of ['Thorn Ward', 'Battle Fury', 'Mountain’s Wealth'])
-			expect(brief).not.toContain(power);
+		expect(brief).not.toMatch(/\bPowers?\b/);
 		for (const spirit of catalog.spirits) expect(brief).toContain(spirit.name);
 	});
 
 	it('states the summon sizes the engine uses', () => {
-		let state = goTo(draftPowers(newGame(2, 52)), { Red: 'Water Region', Blue: 'Forest Region' });
+		let state = goTo(newGame(2, 52), { Red: 'Water Region', Blue: 'Forest Region' });
 		state = apply(state, 'Red', { type: 'resolveLocationInteraction', rowIndex: 0 });
 		const red = state.players.Red!;
 		expect(red.handDraws.length).toBe(4);
@@ -578,21 +525,12 @@ describe('rules brief', () => {
 });
 
 describe('review regressions', () => {
-	it('other seats get no event line for private moves (monster cards, power cards, trades)', () => {
+	it('other seats get no event line for private moves (monster cards)', () => {
 		const state = newGame(2, 61);
 		const view = seatProjection(state, 'Red');
 		const privateMoves: GameCommand[] = [
 			{ type: 'drawMonsterCards', difficulty: 2 },
-			{ type: 'keepMonsterCard', index: 0 },
-			{ type: 'chooseNavigationPower', powerId: 'thorn-ward' },
-			{ type: 'resolveNavigationPower', offerId: 'o', optionId: 'decline' },
-			{ type: 'respondNavigationPowerTrade', tradeId: 't', accept: true },
-			{
-				type: 'tradeNavigationPower',
-				targetSeat: 'Blue',
-				giveSpiritSlots: [1],
-				receiveSpiritSlots: [1]
-			}
+			{ type: 'keepMonsterCard', index: 0 }
 		];
 		for (const cmd of privateMoves) expect(publicLabelFor(cmd, 'Red', view), cmd.type).toBeNull();
 		expect(
@@ -619,7 +557,7 @@ describe('review regressions', () => {
 			}
 		};
 		const controller = new LlmSeatController({ provider: failing, model: 'x', budget });
-		const answer = await controller.decide(request(draftPowers(newGame(2, 62)), 'Red'), {
+		const answer = await controller.decide(request(newGame(2, 62), 'Red'), {
 			rulesBrief: brief
 		});
 		expect(answer.fallback).toBe(true);
@@ -630,7 +568,7 @@ describe('review regressions', () => {
 	});
 
 	it('identical unplaced augments are offered once; a long list keeps every kind of move', () => {
-		let state = goTo(draftPowers(newGame(2, 63)), { Red: 'Forest Region', Blue: 'Forest Region' });
+		let state = goTo(newGame(2, 63), { Red: 'Forest Region', Blue: 'Forest Region' });
 		state = apply(state, 'Red', { type: 'debugGrant', grant: { kind: 'augment', amount: 3 } });
 		const placements = agentLegalCommands(state, 'Red', catalog).commands.filter(
 			(c) => c.type === 'placeAugmentOnSpirit'
@@ -676,7 +614,7 @@ describe('review regressions', () => {
 			pricePerMillionOut: 100
 		};
 		const probe = new MockProvider(priced);
-		const firstRequest = request(draftPowers(newGame(2, 64)), 'Red');
+		const firstRequest = request(newGame(2, 64), 'Red');
 		const estimate = await probe.estimateCostUsd({
 			model: 'm',
 			messages: [

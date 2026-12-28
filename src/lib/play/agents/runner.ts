@@ -2,10 +2,9 @@
  * Headless agent game runner: one full game, every decision answered by a SeatController.
  *
  * Loop (mirrors `sim/selfPlay.ts` and the room server's tick):
- *   - pick the next seat that must act (`botSeatNeedsToAct`); seats with a Navigation Power
- *     prompt go first, because such a prompt blocks every other command at the table;
- *     otherwise seats take turns one decision at a time (location turns are simultaneous in the
- *     live game, so no seat finishes its whole turn before the others start);
+ *   - pick the next seat that must act (`botSeatNeedsToAct`); seats take turns one
+ *     decision at a time (location turns are simultaneous in the live game, so no
+ *     seat finishes its whole turn before the others start);
  *   - in the navigation phase (secret destination choice) the seats are asked in PARALLEL from
  *     the same state and the answers applied in seat order; an answer that another seat's move
  *     made out of date is recorded as `stale` and that seat is asked again;
@@ -269,16 +268,12 @@ function addAttemptStats(sum: SeatSummary, attempts: AnswerAttempt[]) {
 
 /**
  * Seats whose decisions are truly simultaneous: secret destination choice in the navigation
- * phase (before the reveal), when no seat has a Power prompt or a trade waiting. Their options
+ * phase (before the reveal). Their options
  * depend on their own state only, so they may think at the same time. Empty otherwise.
  */
 export function simultaneousSeats(state: PublicGameState, candidates: SeatColor[]): SeatColor[] {
 	if (state.phase !== 'navigation' || state.revealedDestinations) return [];
-	const blocked = state.activeSeats.some((seat) => {
-		const p = state.players[seat];
-		return (p?.navigationPowerOffers?.length ?? 0) > 0 || !!p?.pendingNavigationTrade;
-	});
-	return blocked ? [] : state.activeSeats.filter((seat) => candidates.includes(seat));
+	return state.activeSeats.filter((seat) => candidates.includes(seat));
 }
 
 export async function runAgentGame(opts: RunGameOptions): Promise<GameSummary> {

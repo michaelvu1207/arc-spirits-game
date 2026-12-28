@@ -30,17 +30,11 @@ const catalogInfo = { source: 'frozen', path: 'ml/catalog.json', hash: 'test' };
 function newGame(seed = 5): PublicGameState {
 	const colors = seatsFor(2);
 	const guardians = pickGuardians(catalog, seed, 2);
-	let state = createAgentLobby(
+	return createAgentLobby(
 		catalog,
 		seed,
 		colors.map((seat, i) => ({ seat, guardian: guardians[i] }))
 	);
-	for (const seat of state.activeSeats) {
-		const draft = state.players[seat]?.pendingPowerDrafts?.[0];
-		if (draft?.length)
-			state = apply(state, seat, { type: 'chooseNavigationPower', powerId: draft[0] });
-	}
-	return state;
 }
 
 function apply(state: PublicGameState, seat: SeatColor, cmd: GameCommand): PublicGameState {
@@ -110,26 +104,20 @@ describe('destination preview (navigation)', () => {
 		expect(full).not.toMatch(/Barrier \d+→/);
 	});
 
-	it('the Forest Region shows Rest and the Monster Fight trade, no Power trade; the Mountain Region is gone', () => {
-		// Powers are out of the game since 2026-12-05, and Train and Rest merged into the Forest's
-		// Rest (the Mountain Region left the map), also for a seat that holds a Power. The same day the
-		// Forest (Great Plains) got its Monster Fight trade (2 basic runes).
-		const state = newGame();
-		for (const held of [[], ['battle-guard' as const]]) {
-			state.players.Red!.powerInventory = held;
-			const lines = facts(state).facts!;
-			expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest', '(2) pay ']);
-			expect(section(lines, 'Great Plains')[1].trim()).toMatch(/^\(2\) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand \(the fight uses a battle action\): (possible; you hold no monster card, so draw one here first|NOT POSSIBLE now — you hold no monster card and cannot pay for a draw here)/);
-			expect(lines.join('\n')).not.toMatch(/Mountain Region/);
-			expect(lines.join('\n')).not.toMatch(/held Power to replace|random Power/);
-		}
+	it('the Forest Region shows Rest and the Monster Fight trade; the Mountain Region is gone', () => {
+		// Since 2026-12-05 Train and Rest are one Rest at the Forest (the Mountain Region left the map).
+		// The same day the Forest (Great Plains) got its Monster Fight trade (2 basic runes).
+		const lines = facts(newGame()).facts!;
+		expect(section(lines, 'Great Plains').map((l) => l.trim().slice(0, 8))).toEqual(['(1) Rest', '(2) pay ']);
+		expect(section(lines, 'Great Plains')[1].trim()).toMatch(/^\(2\) pay 2 basic runes → draw one monster card from any Difficulty deck and fight one monster card from your hand \(the fight uses a battle action\): (possible; you hold no monster card, so draw one here first|NOT POSSIBLE now — you hold no monster card and cannot pay for a draw here)/);
+		expect(lines.join('\n')).not.toMatch(/Mountain Region/);
 	});
 
 	it('the starting rune (the mat\'s own) pays "Any basic rune"; without a rune the reason and holdings show', () => {
 		const state = newGame();
 		// Red's mat (Myrtle) is Forest: it starts with a Forest Rune (no wild Any Rune since 2 December 2026).
 		expect(state.players.Red!.mats.filter((m) => m.hasRune).map((m) => m.name)).toEqual(['Forest Rune']);
-		// The Water Region augment trade costs "Any basic rune" (the Forest Power trade is gone).
+		// The Water Region augment trade costs "Any basic rune".
 		expect(rowAt(facts(state).facts!, 'Spirit Sanctuary', 2)).toMatch(
 			/possible; effect now: pay Forest Rune/
 		);
@@ -152,47 +140,22 @@ describe('destination preview (navigation)', () => {
 		};
 		reverseArrays(other.bags);
 		const blue = other.players.Blue!;
-		blue.powerInventory = ['thorn-ward', 'battle-fury'];
 		blue.pendingDestination = 'Forest Region' as never;
 		expect(red(other)).toBe(red(base));
 	});
 });
 
 describe('monster facts', () => {
-	it('a hit at least as large as your Barrier corrupts you (you attack only with at least 1 initiative); a guard Power changes it', () => {
+	it('a hit at least as large as your Barrier corrupts you (you attack only with at least 1 initiative)', () => {
 		const state = redWithMonster(4);
 		const red = state.players.Red!;
 		red.barrier = 4;
 		red.maxBarrier = 4;
-		red.powerInventory = ['battle-guard'];
 		const lines = monsterFactLines(state, 'Red', catalog);
 		// The monster always has the initiative; a player whose initiative die hits attacks at the same time.
 		expect(lines[0]).toMatch(
 			/hit 4\): its hit vs your Barrier 4: you are corrupted in 12\/12 trials \(still attacking in \d+ of them\)/
 		);
-		// In navigation (before the reveal) the held Power is tried as committed.
-		const nav = structuredClone(state);
-		nav.phase = 'navigation';
-		nav.revealedDestinations = false;
-		nav.players.Red!.navigationDestination = null;
-		const withPower = monsterFactLines(nav, 'Red', catalog, { heldPowers: true });
-		expect(withPower.join('\n')).toMatch(
-			/with your Power "Battle Guard" committed: its hit vs your Barrier 4: you survive/
-		);
-	});
-
-	it("a Power that needs company (Guardian's Accord) adds nothing when the seat is alone", () => {
-		const state = redWithMonster(4);
-		const nav = structuredClone(state);
-		nav.phase = 'navigation';
-		nav.revealedDestinations = false;
-		nav.players.Red!.navigationDestination = null;
-		nav.players.Red!.barrier = 9;
-		nav.players.Red!.maxBarrier = 9;
-		nav.players.Red!.powerInventory = ['guardians-accord', 'battle-fury'];
-		const text = monsterFactLines(nav, 'Red', catalog, { heldPowers: true }).join('\n');
-		expect(text).not.toContain("Guardian's Accord");
-		expect(text).toContain('Battle Fury');
 	});
 
 	it('the Abyss preview lists every monster deck a draw is possible from', () => {

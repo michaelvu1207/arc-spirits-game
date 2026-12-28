@@ -118,7 +118,6 @@ describe('scripted Fighter + Elementalist: fight model', () => {
 		barrier: 4,
 		reduction: 0,
 		strikeFirst: false,
-		extraArcane: 0,
 		...over
 	});
 
@@ -135,7 +134,7 @@ describe('scripted Fighter + Elementalist: fight model', () => {
 		expect(o.hit).toBe(4);
 	});
 
-	it('Battle Guard reduction and strike-first are applied', () => {
+	it('a hit reduction and strike-first are applied', () => {
 		expect(fightOutcome(s, card, setup({ barrier: 4, reduction: 4 })).corrupted).toBe(false);
 		const first = fightOutcome(s, card, setup({ barrier: 4, strikeFirst: true }));
 		expect(first.pKill).toBeCloseTo(1, 6);

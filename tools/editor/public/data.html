@@ -274,7 +274,7 @@ const post = (p, b) => fetch(p, { method: 'POST', headers: { 'content-type': 'ap
 const uuid = () => crypto.randomUUID();
 
 let table = 'monsters_v2', stage = 0, rows = [], saved = '', pool = [], poolById = {}, poolIcon = {};
-const TITLE = { bal_lines: 'Game explorer', bal_spirits: 'Spirit tiers', bal_powers: 'Power stats', bal_guardians: 'Guardian stats', bal_agents: 'Agent ratings', bal_monsters: 'Monsters in the tests', bal_attack: 'Attack over time', monsters_v2: 'Monsters', classes: 'Classes', origins: 'Origins', runes: 'Runes', augments: 'Augments', reward_sets: 'Sets', rewards: 'Rewards' };
+const TITLE = { bal_lines: 'Game explorer', bal_spirits: 'Spirit tiers', bal_guardians: 'Guardian stats', bal_agents: 'Agent ratings', bal_monsters: 'Monsters in the tests', bal_attack: 'Attack over time', monsters_v2: 'Monsters', classes: 'Classes', origins: 'Origins', runes: 'Runes', augments: 'Augments', reward_sets: 'Sets', rewards: 'Rewards' };
 let RV = { curve: { a: 1, b: 0.4 }, bands: { jackpot: .5, strong: .2, weak: -.2, trap: -.5 }, values: {}, used: {} };
 const BANDS = ['jackpot', 'strong', 'average', 'weak', 'trap'];
 const THEMES = ['Fire', 'Forest', 'Mountain', 'Water', 'Arcane'];
@@ -288,7 +288,7 @@ const isBal = () => table.startsWith('bal_');
 const SIMS = document.documentElement.dataset.mode === 'sims';
 // Michael, 2026-11-27: "put the attack over time and spirit stats to be separate tabs within the game explorer". The two
 // pages are tabs of the explorer's top bar (GE_PAGES), next to Points, Builds, Attack and Monsters; the menu holds the explorer only.
-const GE_PAGES = { bal_attack: 'Attack over time', bal_spirits: 'Spirit stats', bal_powers: 'Power stats', bal_guardians: 'Guardian stats', bal_agents: 'Agent ratings' };
+const GE_PAGES = { bal_attack: 'Attack over time', bal_spirits: 'Spirit stats', bal_guardians: 'Guardian stats', bal_agents: 'Agent ratings' };
 const gePage = () => SIMS && table in GE_PAGES;
 const geShell = () => table === 'bal_lines' || gePage();
 const SIMS_MENU = `<button data-t="bal_lines">Game explorer</button>`;
@@ -464,7 +464,6 @@ const SP_COLS = { tier: (s) => s.score, name: (s) => s.spirit, des: (s) => s.z, 
   atier: (s) => s.agent_score, want: (s) => s.agent_want, impact: (s) => s.agent_impact, trouble: (s) => s.agent_trouble };
 const OG_COLS = { name: (e) => e.origin, n: (e) => e.n, offers: (e) => e.offers, summoned: (e) => e.summoned, srate: (e) => e.offers ? e.summoned / e.offers : null, awakened: (e) => e.awakened, pick: (e) => e.offers ? e.awakened / e.offers : null,
   players: (e) => e.players, win: (e) => e.players ? e.wins / e.players : null, points: (e) => e.holders ? e.pts / e.holders : null };
-const PW_COLS = { tier: (s) => s.score, name: (s) => s.power, des: (s) => s.z, pow: (s) => s.power_lift, offers: (s) => s.offers, kept: (s) => s.kept, pick: (s) => s.pick_rate, held: (s) => s.held, used: (s) => s.used, players: (s) => s.players, win: (s) => s.win_rate, points: (s) => s.avg_points };
 const ORIGIN_ORDER = ['Forest Region', 'Mountain Region', 'Water Region', 'Fire Region', 'Sun', 'Moon', 'no origin'];
 async function loadBalance() {
   BALERR = '';
@@ -543,7 +542,6 @@ function paintBalAgents() {
     + ((agent.patterns ?? []).length ? `<div class="divider">What the reviewers found across spirits</div><div class="note" style="margin-top:0"><ul style="margin:0 0 0 18px">${agent.patterns.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')
     + pools.map((p) => `${stage ? '' : `<div class="divider">${p}</div>`}<table><thead><tr><th></th>${head}</tr></thead><tbody>${body(p)}</tbody></table>`).join('');
 }
-// Power stats (read only): every Navigation Power with the same columns as the spirits (BAL.powers, written by balance/tools/powers.py).
 // Guardian stats: the guardians (player mats) of the chosen test, like the explorer's graphs (BAL.guardian_tests, one entry for
 // each test, tools/guardians.py --all). The chosen test is the explorer's (GE.setup); without one, the latest.
 const gdTest = () => { const t = BAL?.guardian_tests ?? []; return t.find((x) => x.setup === GE.setup) ?? t[t.length - 1] ?? null; };
@@ -567,26 +565,6 @@ function paintBalGuardians() {
   return `<div class="summary"><span><span class="key" style="background:color-mix(in srgb, var(--ok) 55%, transparent)"></span>Wins 35 % or more</span><span><span class="key" style="background:color-mix(in srgb, var(--bad) 55%, transparent)"></span>Wins 15 % or less</span><span>An average guardian wins 25 % (the line on the bar)</span></div>`
     + `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
     + `<div class="note">${base ? `${esc(base.test)}: ${base.games} finished games, four players each. ` : ''}A win is the most Victory Points in the game.${base?.before ? ` Before: ${esc(base.before)}, ${base.before_games} games, played before the guardians had abilities.` : ''} ${base.abilities ? 'Pixia, Pip and Eclipse are turned off and not in the games.' : 'This test was played before the guardians had abilities, so differences between them are chance.'}</div>`;
-}
-function paintBalPowers() {
-  if (!BAL) return `<div class="note">${esc(BALERR || 'Loading…')}</div>`;
-  const list = BAL.powers ?? [], base = BAL.powerbase?.[0];
-  if (!list.length) return `<div class="note">The latest test has no Power data yet.</div>`;
-  const th = (k, label, title, cls) => balTh('powers', k, label, title, cls);
-  const head = th('tier', 'Tier', 'Desirability and Powerful together', '') + th('name', 'Power', '', '') + '<th>What it does</th>'
-    + th('des', 'Desirability', 'The pick rate against the other Powers', '') + th('pow', 'Powerful', 'How much more often than an average player the players who used it won', '')
-    + th('offers', 'Offered', 'Keep-one choices in which a player was shown this Power (the start of the game, the Mountain Region)') + th('kept', 'Kept', 'Times a player kept it from such a choice')
-    + th('pick', 'Pick rate', 'Kept, as a share of the times it was offered. Desirability ranks this number against the other Powers') + th('held', 'Held', 'Players who had it at some time; Powers also come at random (Forest Region, a reward, Assassin)')
-    + th('used', 'Used', 'Times it was committed with a destination') + th('players', 'Players', 'Players who used it at least once')
-    + th('win', 'Win rate', `Share of those players who won their game${base ? `. All players: ${base.baseline_win_rate} %` : ''}. Grey: fewer than 5 players, so Powerful is not rated`) + th('points', 'Points', 'Average points at the end of the players who used it');
-  const body = balSorted('powers', list, PW_COLS).map((s) => `<tr class="bal ${s.flag === 'Too powerful' ? 'hot' : s.flag === 'Danger zone' ? 'watch' : ''}">
-    <td><span class="tier tier-${/^[SABCD]$/.test(s.tier) ? s.tier : 'none'}">${esc(s.tier)}</span></td><td><b>${esc(s.power)}</b></td><td style="max-width:46ch">${esc(s.text)}</td>
-    <td>${meter(s.desirability, s.desirability_level)}</td><td>${meter(s.powerful, s.power_level)}</td>
-    <td class="sn">${s.offers}</td><td class="sn">${s.kept}</td><td class="sn"><b>${s.pick_rate == null ? '–' : Math.round(s.pick_rate) + ' %'}</b></td><td class="sn">${s.held}</td><td class="sn">${s.used}</td>
-    <td class="sn">${s.players}</td><td class="sn${s.players < 5 ? ' was' : ''}">${s.win_rate == null ? '–' : Math.round(s.win_rate) + ' %'}</td><td class="sn">${balPts(s.avg_points, s.players > 1 ? s.avg_points_sd : null)}</td></tr>`).join('');
-  return `<div class="summary"><span><span class="key" style="background:color-mix(in srgb, var(--bad) 55%, transparent)"></span>Too powerful: desirability and power both High or better</span><span><span class="key" style="background:color-mix(in srgb, #e2b23c 55%, transparent)"></span>Danger zone: its users win far more than average but it is not kept much</span><span>Tier combines desirability (kept when offered) and power (players who used it win more than an average player)</span></div>`
-    + `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
-    + `<div class="note">From the AI test games${base ? ` (${base.games} games, ${base.seat_games} players; ${base.baseline_win_rate} % of all players won; ${base.used} Powers used)` : ''}. Pick rate = kept, of the times the Power was one of the choices; win rate and Powerful count only players who used the Power. A player who wins uses more Powers, so a high win rate alone does not show that a Power is strong.</div>`;
 }
 // Attack over time (read only): the average damage of one attack of the Fighter + Elementalist players of the latest
 // test at the end of each round, and how much it grew in that round (BAL.attack_growth, written by balance/tools/dashboard.py).
@@ -770,11 +748,11 @@ function paintLines() {
 // The explorer's tabs: four graphs of the chosen test, and two tables from the latest test (GE_PAGES).
 function geTabsHtml() {
   const g = table === 'bal_lines', on = (x) => x ? 'on' : '';
-  return `<span class="seg2" id="geMetric" role="group" aria-label="What the explorer shows"><button data-metric="vp" class="${on(g && !GE.builds && !GE.mons && GE.metric === 'vp')}" title="Each player's points by round">Points</button><button data-metric="builds" class="${on(g && GE.builds)}" title="The average points by round of each build">Builds</button><button data-metric="atk" class="${on(g && !GE.builds && !GE.mons && GE.metric === 'atk')}" title="The average damage of one attack with the dice held, for the players of one finishing place">Attack</button><button data-metric="mons" class="${on(g && GE.mons)}" title="Monsters killed and the pools draining, by round">Monsters</button><button data-page="bal_attack" class="${on(table === 'bal_attack')}" title="A table: the attack of the Fighter with Elementalist players of the latest test, round by round">Attack over time</button><button data-page="bal_spirits" class="${on(table === 'bal_spirits')}" title="A table: every spirit with its tier, how much it is wanted and how strong it is in the test games">Spirit stats</button><button data-page="bal_powers" class="${on(table === 'bal_powers')}" title="A table: every Power with how often it is kept and used and how the players who used it did">Power stats</button><button data-page="bal_guardians" class="${on(table === 'bal_guardians')}" title="A table: every guardian with how often its player won, its points and place, and how its ability was used">Guardian stats</button><button data-page="bal_agents" class="${on(table === 'bal_agents')}" title="A table: what AI reviewers made of the reasons the players wrote about each spirit">Agent ratings</button></span>`;
+  return `<span class="seg2" id="geMetric" role="group" aria-label="What the explorer shows"><button data-metric="vp" class="${on(g && !GE.builds && !GE.mons && GE.metric === 'vp')}" title="Each player's points by round">Points</button><button data-metric="builds" class="${on(g && GE.builds)}" title="The average points by round of each build">Builds</button><button data-metric="atk" class="${on(g && !GE.builds && !GE.mons && GE.metric === 'atk')}" title="The average damage of one attack with the dice held, for the players of one finishing place">Attack</button><button data-metric="mons" class="${on(g && GE.mons)}" title="Monsters killed and the pools draining, by round">Monsters</button><button data-page="bal_attack" class="${on(table === 'bal_attack')}" title="A table: the attack of the Fighter with Elementalist players of the latest test, round by round">Attack over time</button><button data-page="bal_spirits" class="${on(table === 'bal_spirits')}" title="A table: every spirit with its tier, how much it is wanted and how strong it is in the test games">Spirit stats</button><button data-page="bal_guardians" class="${on(table === 'bal_guardians')}" title="A table: every guardian with how often its player won, its points and place, and how its ability was used">Guardian stats</button><button data-page="bal_agents" class="${on(table === 'bal_agents')}" title="A table: what AI reviewers made of the reasons the players wrote about each spirit">Agent ratings</button></span>`;
 }
 function geTabClick(e) {
   const b = e.target.closest('[data-metric], [data-page]'); if (!b) return;
-  if (b.dataset.page) { if (table === b.dataset.page) return; table = b.dataset.page; stage = 0; history.replaceState(null, '', { bal_attack: '#attack', bal_powers: '#powers', bal_guardians: '#guardians', bal_agents: '#agents' }[table] ?? '#spirits'); load(); return; }
+  if (b.dataset.page) { if (table === b.dataset.page) return; table = b.dataset.page; stage = 0; history.replaceState(null, '', { bal_attack: '#attack', bal_guardians: '#guardians', bal_agents: '#agents' }[table] ?? '#spirits'); load(); return; }
   GE.builds = b.dataset.metric === 'builds'; GE.mons = b.dataset.metric === 'mons'; GE.metric = GE.builds || GE.mons ? 'vp' : b.dataset.metric; if (GE.builds || GE.mons) GE.sel = null;
   if (table !== 'bal_lines') { table = 'bal_lines'; stage = 0; history.replaceState(null, '', '#explorer'); load(); return; }
   for (const x of $('geMetric').children) x.classList.toggle('on', x === b); geHover(null); bdLeave(); drawLines();
@@ -1366,7 +1344,7 @@ function paintSide() {
       <div><h3>Drew and picked</h3>${p.draws.length ? p.draws.map((d) => `<div class="ge-draw"><span class="k">${esc(d.k)}</span>${d.o.map((o) => { const yes = d.p.some((x) => x === o || x.startsWith(o + ' (replaced')); const full = d.p.find((x) => x.startsWith(o + ' (replaced')) ?? o; return `<span class="${yes ? 'yes' : 'no'}">${yes ? '✓ ' : ''}${esc(full)}</span>`; }).join('<span class="no">, </span>')}${d.again ? ' <span class="no">· drew again</span>' : !d.p.length ? ' <span class="no">· took none</span>' : ''}</div>`).join('') : '<span class="was">–</span>'}</div></div>`;
   side.innerHTML = head + `<div id="geRest" class="${geView}">${rest}</div>`;
 }
-function paint() { const m = document.querySelector('main'); m.classList.toggle('ge-mode', geShell()); m.classList.toggle('ge-table', gePage()); $('gePop')?.remove(); $('scroll').innerHTML = table === 'bal_lines' ? paintLines() : table === 'bal_spirits' ? paintBalSpirits() : table === 'bal_powers' ? paintBalPowers() : table === 'bal_guardians' ? paintBalGuardians() : table === 'bal_agents' ? paintBalAgents() : table === 'bal_monsters' ? paintBalMonsters() : table === 'bal_attack' ? paintBalAttack() : table === 'monsters_v2' ? paintMonsters() : table === 'classes' ? paintClasses() : table === 'origins' ? paintOrigins() : table === 'rewards' ? paintRewards() : table === 'reward_sets' ? paintSets() : paintRunes(); if (table === 'bal_lines') mountLines(); else if (gePage()) mountGePage(); }
+function paint() { const m = document.querySelector('main'); m.classList.toggle('ge-mode', geShell()); m.classList.toggle('ge-table', gePage()); $('gePop')?.remove(); $('scroll').innerHTML = table === 'bal_lines' ? paintLines() : table === 'bal_spirits' ? paintBalSpirits() : table === 'bal_guardians' ? paintBalGuardians() : table === 'bal_agents' ? paintBalAgents() : table === 'bal_monsters' ? paintBalMonsters() : table === 'bal_attack' ? paintBalAttack() : table === 'monsters_v2' ? paintMonsters() : table === 'classes' ? paintClasses() : table === 'origins' ? paintOrigins() : table === 'rewards' ? paintRewards() : table === 'reward_sets' ? paintSets() : paintRunes(); if (table === 'bal_lines') mountLines(); else if (gePage()) mountGePage(); }
 
 $('scroll').addEventListener('input', (e) => {
   const el = e.target;
@@ -1446,7 +1424,7 @@ $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t
 addEventListener('beforeunload', (e) => { if (dirty()) e.preventDefault(); });
 if (SIMS && location.hash === '#kills') GE.mons = true; // a link to the monsters graph (#monsters is the old monster table)
 if (SIMS && location.hash === '#builds') GE.builds = true; // an old link to the builds graph: the explorer with "Builds" chosen
-if (SIMS) table = { '#attack': 'bal_attack', '#spirits': 'bal_spirits', '#powers': 'bal_powers', '#guardians': 'bal_guardians', '#agents': 'bal_agents', '#monsters': 'bal_monsters' }[location.hash] ?? 'bal_lines';
+if (SIMS) table = { '#attack': 'bal_attack', '#spirits': 'bal_spirits', '#guardians': 'bal_guardians', '#agents': 'bal_agents', '#monsters': 'bal_monsters' }[location.hash] ?? 'bal_lines';
 init();
 window.__dbg = () => ({ rows, composeIcon, post }); // for tests
 </script>

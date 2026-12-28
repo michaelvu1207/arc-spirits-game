@@ -1,7 +1,6 @@
-import { isWildRune } from './awakenConditions';
-import { BASE_RUNES } from './baseRunes';
-import { isNavigationPowerRune } from './navigationPowers';
-import { ABYSS_SUMMON_ICON, CULTIVATE_ICON, SUMMON_ICON, MONSTER_FIGHT_ICON, POWER_ICON, REPLACE_POWER_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
+import { isWildRune, WILDCARD_MAT_IDS } from './awakenConditions';
+import { BASE_RUNES, REMOVED_ANY_RELIC_ID } from './baseRunes';
+import { ABYSS_SUMMON_ICON, CULTIVATE_ICON, SUMMON_ICON, MONSTER_FIGHT_ICON, REST_ICON, TRAIN_ICON, regionRewardRows } from './regionRules';
 /**
  * Location interactions — derived from each Spirit World location's DB reward
  * rows (`game_locations.reward_rows`). A location's available actions ARE its
@@ -47,9 +46,9 @@ export const ABYSS_SUMMON_USED = 'abyssSummonAction';
 /**
  * The Arcane Abyss has two location interactions: drawing a monster card, and the battle action
  * (a fight or the Arcane Abyss Summon). An effect that lets a player do location interactions
- * one more time everywhere (`extraActions.locationInteraction`: an active Tidal Tempo) gives one
+ * one more time everywhere (`extraActions.locationInteraction`; nothing gives it now) gives one
  * more of each (Michael, 2026-11-28: "the monster draw/attack or arcane abyss location counts as
- * location interaction ... powers and some spirit abilities may be able to trigger this location
+ * location interaction ... some spirit abilities may be able to trigger this location
  * interaction twice"; his choice: double both).
  *
  * Star Traveler is not such an effect any more (Michael, 2026-12-05: "star traveler cannot double
@@ -73,7 +72,7 @@ export const SPIRIT_WORLD_REPEAT = 'spiritWorldLocationInteraction';
 const extraLocationUses = (player: AbyssActor): number => Math.max(0, player.extraActions?.locationInteraction ?? 0);
 /**
  * Times the player may use each location action ("gain" row) at `destination` this round: 1, plus
- * the extra use of an effect that works everywhere (Tidal Tempo), plus Star Traveler's extra use
+ * the extra use of an effect that works everywhere, plus Star Traveler's extra use
  * at a Spirit World location (never at the Arcane Abyss). Trades repeat while the player can pay.
  */
 export function locationRowAllowance(player: AbyssActor | null | undefined, destination: string | null | undefined): number {
@@ -94,7 +93,7 @@ const drawsBecomeBattleActions = (player: AbyssActor): boolean =>
 	(player.navigationDestination == null || player.navigationDestination === 'Arcane Abyss');
 
 /** Battle actions a player has each round: 1, plus a class's extra ones (`extraActions.combat`:
- *  Jungle Girl), plus one for each extra use of location interactions everywhere (Tidal Tempo; not
+ *  Jungle Girl), plus one for each extra use of location interactions everywhere (not
  *  Star Traveler). Hero Ironmane's draws used as battle actions are not in this number: see
  *  {@link monsterFightsLeft}. */
 export function battleActionsOf(player: AbyssActor): number {
@@ -126,7 +125,7 @@ export function battleActionsThisRound(player: AbyssActor, round: number): numbe
 	return battleActionsUsed(player) + Math.max(0, monsterFightsLeft(player, true, round));
 }
 /** Monster draws a player may make in one visit to the Arcane Abyss: 1, plus the extra uses of an
- *  effect that works everywhere (Tidal Tempo; not Star Traveler). */
+ *  effect that works everywhere (not Star Traveler). */
 export function monsterDrawsAllowed(player: AbyssActor): number {
 	return 1 + extraLocationUses(player);
 }
@@ -144,7 +143,6 @@ export function countMonsterDraw(player: AbyssActor, round: number): void {
 
 /** What a single reward-row icon means, once resolved against the catalog. */
 export type RewardIconMeaning =
-	| { kind: 'navigationPower'; replace: boolean; label: string }
 	| { kind: 'action'; action: RewardActionKind; label: string }
 	| { kind: 'gainMaxBarrier'; label: string }
 	| { kind: 'restoreBarrier'; label: string }
@@ -200,8 +198,6 @@ export const ANY_AUGMENT_ICON = 'c3f7dc4c-b7ba-5788-b325-a203ceac02de';
  * Generated from icon_pool + runes + origins/classes joins.
  */
 export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
-	[POWER_ICON]: { kind: 'navigationPower', replace: false, label: 'Gain 1 random Power' },
-	[REPLACE_POWER_ICON]: { kind: 'navigationPower', replace: true, label: 'Replace a Power' },
 	// Action tokens (uploaded icons; resolving the row performs the action).
 	[SUMMON_ICON]: { kind: 'action', action: 'spiritWorldSummon', label: 'Spirit World Summon' },
 	[ABYSS_SUMMON_ICON]: { kind: 'action', action: 'abyssSummon', label: 'Arcane Abyss Summon' },
@@ -397,7 +393,6 @@ export const ANY_AUGMENT_RUNE: ResolvedRune = {
 };
 
 export type GainEffect =
-	| { type: 'navigationPower'; replace: boolean }
 	| { type: 'action'; action: RewardActionKind }
 	| { type: 'gainMaxBarrier'; amount: number }
 	| { type: 'restoreBarrier'; amount: number }
@@ -465,8 +460,6 @@ function gainEffectFor(token: RewardIconToken): GainEffect | null {
 	const m = meaningFor(token);
 	if (!m) return null;
 	switch (m.kind) {
-		case 'navigationPower':
-			return { type: 'navigationPower', replace: m.replace };
 		case 'action':
 			return { type: 'action', action: m.action };
 		case 'gainMaxBarrier':
@@ -552,18 +545,33 @@ export interface CostOptions {
 	runesWild?: boolean;
 }
 
+/** A held basic rune (an origin rune, or the wild rune), also in older saves without the explicit kind. */
+export function isBasicRune(rune: {
+	hasRune: boolean;
+	id?: string;
+	type?: string;
+	originId?: string;
+	classId?: string;
+}): boolean {
+	if (!rune.hasRune || rune.classId || rune.type === 'augment') return false;
+	if (isWildRune(rune)) return true;
+	// The cost marker itself, and the marker of the removed "Any Relic" cost, are never held runes.
+	if (rune.id === REMOVED_ANY_RELIC_ID || rune.id === WILDCARD_MAT_IDS.anyRune) return false;
+	return rune.type === 'rune' || (!rune.type && !!rune.originId);
+}
+
 export function slotSatisfies(slot: MatSlotSnapshot, req: CostRequirement, opts?: CostOptions): boolean {
 	switch (req.match) {
 		case 'origin':
 			if (slot.originId === req.originId || slot.name === `${req.originName} Rune`) return true;
 			// A held Any Rune no longer stands in for a rune of a named origin (2 December 2026).
-			return opts?.runesWild === true && isNavigationPowerRune(slot);
+			return opts?.runesWild === true && isBasicRune(slot);
 		case 'specialRune':
 			return slot.id === req.runeId || slot.name === req.runeName;
 		case 'anyBasic':
 			// A basic rune is an origin rune (Cyber / Forest / Lantern / Tidal) — it
 			// carries an origin.
-			return isNavigationPowerRune(slot);
+			return isBasicRune(slot);
 	}
 }
 

@@ -184,16 +184,13 @@ describe('attack-dice overflow', () => {
 		expect(final.players.Red!.attackDice.filter((d) => d.tier === 'exalted')).toHaveLength(2);
 		expect(final.players.Red!.attackDice[2].tier).toBe('arcane');
 	});
-	it('honors marks on dice that stay and never offers a temporary combat die', () => {
+	it('honors marks on dice that stay', () => {
 		const s = table(9);
 		const p = s.players.Red!;
-		p.attackDice.push({ tier: 'arcane', instanceId: 'temporary' });
-		p.navigationPowerTemporaryDice = ['temporary'];
 		p.sentinelDiscardIds = ['Red1', 'Red2'];
 		gain(s, 'enchanted', 2);
-		expect(p.attackDice).toHaveLength(11);
+		expect(p.attackDice).toHaveLength(10);
 		expect(pendingDiceReplacement(p)?.incomingDice?.count).toBe(1);
-		wrong(s, choice(s, ['temporary']));
 		const result = move(s, choice(s, ['Red1']));
 		expect(result.players.Red!.sentinelDiscardIds).toEqual(['Red2']);
 	});

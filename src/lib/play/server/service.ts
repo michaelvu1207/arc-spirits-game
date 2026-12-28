@@ -2344,7 +2344,7 @@ export async function loadRoomView(
 /**
  * One seat's history as the viewer may read it now (members and, for a public room,
  * spectators). Read-only and light: no deadline or close hooks (the room view poll runs
- * those). Secret Navigation entries and private Power choices are withheld here, on the
+ * those). Secret Navigation entries (and the private entries of old games) are withheld here, on the
  * server, from everyone but the seat itself.
  */
 export async function loadSeatHistory(

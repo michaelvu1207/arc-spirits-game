@@ -118,7 +118,6 @@ export interface BalanceRunSeat {
 	from_monsters: number;
 	from_attacks: number;
 	from_spirits: number;
-	from_powers: number;
 	attacks_made: number | null;
 	times_attacked: number | null;
 	times_corrupted: number | null;

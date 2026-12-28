@@ -460,7 +460,7 @@ export function augmentsKeptAtRoundEnd(player: PrivatePlayerState) {
 
 /** Whether `player` has done a location interaction (a row of the location) this round. */
 const usedLocationRow = (player: PrivatePlayerState): boolean =>
-	(player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:') || a === 'gain-power');
+	(player.actionsUsedThisRound ?? []).some((a) => a.startsWith('row:'));
 
 /** Petra took augments off at the Great Plains this round: she does no location interaction there. */
 export const petraRearranging = (state: PublicGameState, player: PrivatePlayerState | null | undefined): boolean =>

@@ -65,16 +65,16 @@ Seat specs: `gw` (= `gw:openai-codex/gpt-6.1-sol`, local gateway), `codex` (= `c
 1. **Rules brief** (first system message, the same bytes for the whole run, so providers can
    cache it). `rulesBrief.ts` builds it: a short core-rules part written from the engine and
    the docs, plus card text generated from the catalog and the engine's own tables (locations
-   and their actions, monster decks, Navigation Powers, origin rewards, every
+   and their actions, monster decks, origin rewards, every
    class breakpoint text, every spirit). No strategy advice. Its sha256 goes in each header.
    The "rules brief" tests in `agents.test.ts` and `preview.test.ts` compare the hand-written
-   statements (start Barrier, starting items, power draft, summon sizes, Rest capped at Max
+   statements (start Barrier, starting items, summon sizes, Rest capped at Max
    Barrier, which items pay "Any basic rune", a hit equal to your Barrier corrupts) with a real
    game, so an engine change fails a test. The "When you Rest" class list is generated from the
    catalog.
 2. **Its own view** (`view.ts`), rendered only from `buildSessionProjection(state, viewer)` —
    the same per-viewer redaction the server sends a human client. Other seats' secret
-   destinations, committed powers, monster hands and reveals, hand draws, power cards, decision
+   destinations, monster hands and reveals, hand draws, decision
    cards, rewards, unplaced augments and all bag orders are not in it.
 3. **Recent events** (`events.ts`), each with an audience: public lines come from diffs of
    spectator projections (VP, status, Barrier, dice, spirits, revealed destinations, combat
@@ -86,14 +86,13 @@ Seat specs: `gw` (= `gw:openai-codex/gpt-6.1-sol`, local gateway), `codex` (= `c
    hand-written rules:
    - navigation: a DESTINATION PREVIEW. For each destination the seat alone is placed there in
      the Location phase and every location action is tried with `applyGameCommand`: legal →
-     its effect on the seat's own Barrier, Max Barrier, VP, dice, items and Powers (dry run,
-     e.g. "Rest: no change", "pay Any Rune; Powers held 0→1"); illegal → the reducer's own error
-     ("You need a held Power to replace") and the items the seat holds that pay the cost. At
+     its effect on the seat's own Barrier, Max Barrier, VP, dice and items (dry run,
+     e.g. "Rest: no change"); illegal → the reducer's own error and the items the seat holds that pay the cost. At
      the Abyss: whether a monster draw is possible, and the monster facts below;
    - monster facts (navigation, Abyss location turns, and revealed cards): each card is fought
      12 times with the engine's `fightMonster` on copies: "its hit vs your Barrier 4: you are
      corrupted before you strike (you deal 0 damage) in all 12 trials", or how often the seat
-     survives and kills it; in navigation also with each held Power committed.
+     survives and kills it.
      Hidden information: dry runs use fixed practice seeds made from public data (round, seat,
      trial), never the real RNG; anything from a bag, a deck or the RNG is shown only as a count
      or "random". A test changes the other seat's secrets, every bag order and the real RNG and
@@ -111,9 +110,6 @@ recorded.
 It reuses `ml/actions.ts` `enumerateCandidates` and filters every candidate through the reducer
 (`canApply`, then a dry-run `applyGameCommand`). It adds what the bots leave to autopilots:
 
-- Navigation Powers: the opening and bought power drafts (all 3 cards; with replacement), every
-  option of every power offer (including the mandatory Stone Shelter answer), trade answers,
-  one-for-one Shared Current proposals, and a held power committed with the destination;
 - Abyss monster cards: which deck to draw from, which revealed card to keep;
 - decision cards in every phase (Rider and Falconer cards come in the Location phase; the ML
   surface offers them only in Awakening), with dice pickers expanded per distinct tier set
@@ -524,20 +520,16 @@ An LLM seat attaches there, as follows (not built):
 
 - Engine-side optional effects that are applied automatically, so no agent can decline them:
   Druid's extra Exalted die; Smith's extra augment (it can only be thrown away together with
-  all unplaced augments); Abyssal Execution defeats the toughest card in hand (no choice of
-  card). Combat itself has no mid-fight choices (by design: Sentinel and Relic Sentinel are set
+  all unplaced augments). Combat itself has no mid-fight choices (by design: Sentinel and Relic Sentinel are set
   in advance by decision cards).
 - Not offered by the harness surface (engine supports them): the slot for a summoned spirit
-  (first open slot), which copy of a rune pays an awaken cost (fungible), Shared Current trades
-  with more than one item per side. A long list is cut at 96 actions (`truncated` in the
+  (first open slot), which copy of a rune pays an awaken cost (fungible). A long list is cut at 96 actions (`truncated` in the
   record); the cut keeps every yield and at least one action of each kind (each decision-card
   option separately). Identical unplaced augments are offered once.
-- While a Navigation Power prompt is open, only its options are offered (the engine also blocks
-  other commands at the table while any power offer is open).
 - The harness has no clock: an agent has unlimited time per decision. A decision card that
   arrives after a seat has finished its phase is not asked and expires as the engine decides.
-- The destination preview places only the acting seat: what other seats do there (PvP, their
-  Powers, shared occupancy effects) is secret and not in it. For a row with several ways to
+- The destination preview places only the acting seat: what other seats do there (PvP,
+  shared occupancy effects) is secret and not in it. For a row with several ways to
   pay or choose, the effect of the first legal way is shown. Monster trial fights use 12
   practice rolls each: "corrupted before you strike" is exact (no dice involved), kill counts
   are estimates.

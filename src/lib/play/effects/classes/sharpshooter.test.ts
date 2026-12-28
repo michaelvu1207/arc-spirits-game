@@ -26,11 +26,11 @@ describe('Hero Ivern', () => {
 		expect(fire({ 'Hero Ivern': 1 }, 'onInitiative', { player: { initiative: 3 } }).player.combatDamageBonus).toBe(1);
 	});
 
-	it('with 0 initiative: nothing; a Power does not matter any more', () => {
-		const { player, log } = fire({ 'Hero Ivern': 1 }, 'onInitiative', { player: { initiative: 0, navigationPower: 'dark-bargain' } as never });
+	it('with 0 initiative: nothing; the damage waits for the initiative', () => {
+		const { player, log } = fire({ 'Hero Ivern': 1 }, 'onInitiative', { player: { initiative: 0 } });
 		expect(player.combatDamageBonus).toBe(0);
 		expect(log.some((l) => l.includes('Hero Ivern'))).toBe(false);
-		expect(fire({ 'Hero Ivern': 1 }, 'inCombat', { player: { initiative: 1, navigationPower: 'dark-bargain' } as never }).player.combatDamageBonus).toBe(0);
+		expect(fire({ 'Hero Ivern': 1 }, 'inCombat', { player: { initiative: 1 } }).player.combatDamageBonus).toBe(0);
 	});
 
 	it('in a fight the damage follows the initiative die', () => {

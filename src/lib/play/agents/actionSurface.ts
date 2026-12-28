@@ -5,9 +5,6 @@
  * legality oracle (`canApply`, then a dry-run `applyGameCommand`), and adds the choices the
  * bots leave to autopilots or skip:
  *
- *   - Navigation Powers: the starting / bought power draft, every option of a power offer, a
- *     trade answer, a power committed with the destination lock, one-for-one trade proposals
- *     (the bots take the first draft card and decline everything — `getPowerAutoCommand`);
  *   - Abyss monster cards: which deck to draw from and which revealed card to keep (the bots use
  *     `bots/monsterCardAutopilot.ts`);
  *   - decision cards in EVERY phase (Rider and Falconer cards appear in the Location phase; the
@@ -36,13 +33,10 @@ import {
 import { decisionCommands, enumerateCandidates, monsterCardCommands, wildcardPayments } from '../ml/actions';
 export { monsterFightCommands } from '../ml/actions';
 import { buildMonsterRewards } from '../monsterRewards';
-import { isNavigationPowerRune } from '../navigationPowers';
-import { getPowerAutoCommand } from '../navigationPowerProgress';
 import { applyGameCommand } from '../runtime';
 import { embersCard } from '../guardians';
 import { botActorFor } from '../server/botPolicy';
 import {
-	ALL_DESTINATIONS,
 	MAX_SPIRITS,
 	type GameCommand,
 	type PlayCatalog,
@@ -53,7 +47,6 @@ import {
 
 /** Upper bound of offered actions for one decision (a dice picker can be large). */
 export const MAX_OFFERED_ACTIONS = 96;
-const MAX_TRADE_PROPOSALS = 40;
 const MAX_CHOICE_VECTORS = 24;
 
 /** Types the agent surface regenerates itself; the ML candidates of these types are dropped. */
@@ -71,8 +64,6 @@ export interface SurfaceResult {
 	commands: GameCommand[];
 	/** True when the list was cut at {@link MAX_OFFERED_ACTIONS}. */
 	truncated: boolean;
-	/** True while a Navigation Power prompt blocks every other action of this seat. */
-	powerPrompt: boolean;
 }
 
 function product<T>(lists: T[][], limit: number): T[][] {
@@ -103,83 +94,6 @@ function multisets(n: number, count: number, limit = MAX_CHOICE_VECTORS): number
 		for (let i = start; i < n; i++) walk(i, [...acc, i]);
 	};
 	walk(0, []);
-	return out;
-}
-
-// ── Navigation Powers ─────────────────────────────────────────────────────────
-
-function powerPromptCommands(state: PublicGameState, seat: SeatColor): GameCommand[] {
-	const me = state.players[seat];
-	if (!me) return [];
-	const out: GameCommand[] = [];
-	const mandatory = (me.navigationPowerOffers ?? []).filter((offer) => offer.mandatory);
-	const offers = mandatory.length ? mandatory : (me.navigationPowerOffers ?? []);
-	for (const offer of offers) {
-		for (const option of offer.options) {
-			out.push({ type: 'resolveNavigationPower', offerId: offer.id, optionId: option.id });
-		}
-	}
-	if (out.length) return out;
-	const trade = me.pendingNavigationTrade;
-	if (trade?.toSeat === seat) {
-		out.push({ type: 'respondNavigationPowerTrade', tradeId: trade.id, accept: true });
-		out.push({ type: 'respondNavigationPowerTrade', tradeId: trade.id, accept: false });
-		return out;
-	}
-	const draft = me.pendingPowerDrafts?.[0] ?? [];
-	for (const powerId of draft) {
-		if (me.pendingPowerReplacement) {
-			for (const replacePowerId of me.powerInventory ?? []) {
-				if (replacePowerId !== powerId)
-					out.push({ type: 'chooseNavigationPower', powerId, replacePowerId });
-			}
-		} else {
-			out.push({ type: 'chooseNavigationPower', powerId });
-		}
-	}
-	return out;
-}
-
-/** One-for-one Shared Current proposals to each co-located player (spirit or rune each side). */
-function tradeProposals(state: PublicGameState, seat: SeatColor): GameCommand[] {
-	const me = state.players[seat];
-	if (!me?.navigationPowerTradeEnabled || state.phase !== 'location' || me.pendingNavigationTrade)
-		return [];
-	const out: GameCommand[] = [];
-	const mySpirits = me.spirits.map((s) => s.slotIndex);
-	const myRunes = me.mats.filter((m) => isNavigationPowerRune(m)).map((m) => m.slotIndex);
-	for (const target of state.activeSeats) {
-		if (target === seat) continue;
-		const them = state.players[target];
-		if (
-			!them ||
-			them.navigationDestination !== me.navigationDestination ||
-			them.pendingNavigationTrade
-		)
-			continue;
-		const theirSpirits = them.spirits.map((s) => s.slotIndex);
-		const theirRunes = them.mats.filter((m) => isNavigationPowerRune(m)).map((m) => m.slotIndex);
-		const gives = [
-			...mySpirits.map((slot) => ({ giveSpiritSlots: [slot], giveRuneSlots: [] as number[] })),
-			...myRunes.map((slot) => ({ giveSpiritSlots: [] as number[], giveRuneSlots: [slot] }))
-		];
-		const receives = [
-			...theirSpirits.map((slot) => ({
-				receiveSpiritSlots: [slot],
-				receiveRuneSlots: [] as number[]
-			})),
-			...theirRunes.map((slot) => ({
-				receiveSpiritSlots: [] as number[],
-				receiveRuneSlots: [slot]
-			}))
-		];
-		for (const give of gives) {
-			for (const receive of receives) {
-				out.push({ type: 'tradeNavigationPower', targetSeat: target, ...give, ...receive });
-				if (out.length >= MAX_TRADE_PROPOSALS) return out;
-			}
-		}
-	}
 	return out;
 }
 
@@ -341,15 +255,11 @@ export function agentCandidates(
 	state: PublicGameState,
 	seat: SeatColor,
 	catalog: PlayCatalog
-): { candidates: GameCommand[]; powerPrompt: boolean } {
+): GameCommand[] {
 	const me = state.players[seat];
-	if (!me || state.status !== 'active') return { candidates: [], powerPrompt: false };
+	if (!me || state.status !== 'active') return [];
 	const replacement = pendingDiceReplacement(me);
-	if (replacement) return { candidates: decisionCommands(me, replacement), powerPrompt: false };
-	if (getPowerAutoCommand(state, seat)) {
-		const prompt = powerPromptCommands(state, seat);
-		if (prompt.length > 0) return { candidates: prompt, powerPrompt: true };
-	}
+	if (replacement) return decisionCommands(me, replacement);
 	const out: GameCommand[] = [];
 	// Decision cards first: they are the "answer this card" prompts. Augment placements (which
 	// can be many) come after the other actions.
@@ -370,16 +280,8 @@ export function agentCandidates(
 	}
 	out.push(...awakenRewardCommands(me, state), ...ordinary);
 	out.push(...replaceSummonCommands(me));
-	if (state.phase === 'navigation') {
-		for (const powerId of me.powerInventory ?? []) {
-			for (const destination of ALL_DESTINATIONS) {
-				out.push({ type: 'lockNavigation', destination, navigationPowerId: powerId });
-			}
-		}
-	}
-	out.push(...tradeProposals(state, seat));
 	out.push(...augmentCommands(me, catalog));
-	return { candidates: out, powerPrompt: false };
+	return out;
 }
 
 /** The legal, de-duplicated commands this seat may send now. */
@@ -389,15 +291,14 @@ export function agentLegalCommands(
 	catalog: PlayCatalog
 ): SurfaceResult {
 	const all = agentCandidates(state, seat, catalog);
-	const powerPrompt = all.powerPrompt;
 	// The dice choice takes precedence without skipping Embers' reveal card. Once the
 	// dice are settled, offer Embers before other actions (which would skip it).
 	const me = state.players[seat];
 	const embers = !pendingDiceReplacement(me) && embersCard(me);
 	const candidates =
 		embers && (state.phase === 'encounter' || state.phase === 'location')
-			? all.candidates.filter((c) => c.type === 'resolveDecision' && c.decisionId === embers.id)
-			: all.candidates;
+			? all.filter((c) => c.type === 'resolveDecision' && c.decisionId === embers.id)
+			: all;
 	const actor = botActorFor(state, seat);
 	const seen = new Set<string>();
 	const legal: GameCommand[] = [];
@@ -411,8 +312,8 @@ export function agentLegalCommands(
 		legal.push(cmd);
 	}
 	if (legal.length <= MAX_OFFERED_ACTIONS)
-		return { commands: legal, truncated: false, powerPrompt };
-	return { commands: fairCut(legal, MAX_OFFERED_ACTIONS), truncated: true, powerPrompt };
+		return { commands: legal, truncated: false };
+	return { commands: fairCut(legal, MAX_OFFERED_ACTIONS), truncated: true };
 }
 
 /**

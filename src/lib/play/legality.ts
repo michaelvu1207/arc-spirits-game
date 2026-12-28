@@ -40,7 +40,6 @@ import { runesAreWild } from './effects/matMatch';
 import { OCEAN_KING_REDIRECT } from './effects/classes/deepSeaHunter';
 import { MONSTER_HAND_LIMIT, permanentMonsterHolder } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
-import { navigationPowerBlockers } from './navigationPowerEffects';
 import { pendingDiceReplacement } from './diceReplacement';
 import { diceReplacementError } from './decisionPicker';
 
@@ -73,59 +72,7 @@ export function canApply(
 			!diceReplacementError(replacement, owner, command.optionId, command.selectedInstanceIds);
 	}
 
-	// Same rule as the reducer (navigationPowerBlockers): another seat's owner-only choice
-	// does not hold this seat.
-	const powerPending = navigationPowerBlockers(state, actor.seatColor).length > 0;
-	if (
-		powerPending &&
-		![
-			'resolveNavigationPower',
-			'chooseNavigationPower',
-			'forceAdvancePhase',
-			'debugGrant'
-		].includes(command.type)
-	)
-		return false;
-	const mandatory = owner?.navigationPowerOffers?.filter((o) => o.mandatory) ?? [];
-	if (
-		mandatory.length &&
-		command.type !== 'forceAdvancePhase' &&
-		!(command.type === 'resolveNavigationPower' && mandatory.some((o) => o.id === command.offerId))
-	)
-		return false;
-	if (
-		owner &&
-		['endLocationActions', 'commitBenefits', 'commitAwakening', 'commitCleanup'].includes(
-			command.type
-		) &&
-		(owner.pendingNavigationTrade ||
-			(owner.pendingPowerDrafts?.length && owner.actionsUsedThisRound.includes('gain-power')))
-	)
-		return false;
 	switch (command.type) {
-		case 'chooseNavigationPower': {
-			const me = seatPlayer(state, actor);
-			return active && !!me?.pendingPowerDrafts?.[0]?.includes(command.powerId) && (!me.pendingPowerReplacement || (!!command.replacePowerId && command.replacePowerId !== command.powerId && !!me.powerInventory?.includes(command.replacePowerId)));
-		}
-		case 'resolveNavigationPower': {
-			const me = seatPlayer(state, actor);
-			const offer = me?.navigationPowerOffers?.find((o) => o.id === command.offerId);
-			if (!active || !offer || !offer.options.some((x) => x.id === command.optionId)) return false;
-			// A rune-payment option (Watchful Eye "slot:rune", Stone Shelter "slot") is built when
-			// the offer is made; a rune given away since then (e.g. to a Stone Shelter holder in the
-			// same reveal) leaves the option stale, and the reducer rejects it.
-			if (command.optionId !== 'decline' && (offer.kind === 'exchange' || offer.kind === 'give-rune')) {
-				const slot = Number(command.optionId.split(':')[0]);
-				if (!(me?.mats ?? []).some((m) => m.slotIndex === slot && m.hasRune)) return false;
-			}
-			return true;
-		}
-		case 'acquireNavigationPower':
-			return false; // Retired. Old clients may still send this command.
-		case 'tradeNavigationPower':
-		case 'respondNavigationPowerTrade':
-			return undefined;
-
 		// ─── No reducer case exists → switch `default` always returns failure('unsupported_command').
 		//     These are enumerated (× spirits / × mats) but rejected 100% of the time — pure free win.
 		case 'absorbSpirit':
@@ -146,8 +93,6 @@ export function canApply(
 			if (!active || state.phase !== 'navigation' || state.revealedDestinations) return false;
 			const p = seatPlayer(state, actor);
 			if (!p) return false;
-			if (command.navigationPowerId && !p.powerInventory?.includes(command.navigationPowerId))
-				return false;
 			// Pixia has no Realm Navigator: she chooses a player on her card instead.
 			if (actor.seatColor && navigatesWithAPlayer(state, actor.seatColor)) return false;
 			return ALL_DESTINATIONS.includes(command.destination as (typeof ALL_DESTINATIONS)[number]);
@@ -216,7 +161,7 @@ export function canApply(
 			const fightTrade = me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
 			if (me.navigationDestination !== 'Arcane Abyss' && !fightTrade) return false;
 			if (fightTrade && petraRearranging(state, me)) return false;
-			if (fightTrade && (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0)) return false;
+			if (fightTrade && (me.phaseReady || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0)) return false;
 			if (fightTrade && plainsFightCredit(me, state.round).fights <= 0 && !matchRewardCost(fightTrade.cost, me.mats, command.costChoices, { runesWild: runesAreWild(me) }).ok) return false;
 			const card = me.monsterHand?.[command.handIndex];
 			if (!Number.isInteger(command.handIndex) || !card || card.hp <= 0) return false;
@@ -231,7 +176,7 @@ export function canApply(
 			const plainsTrade = !me || me.navigationDestination === 'Arcane Abyss' ? null : monsterFightTradeAt(catalog?.locations, me.navigationDestination);
 			if (me && plainsTrade) {
 				if (me.pendingMonsterDraw?.cards.length) return false;
-				if (me.phaseReady || me.pendingPowerDrafts?.length || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0) return false;
+				if (me.phaseReady || me.pendingDraw != null || (me.handDraws?.length ?? 0) > 0) return false;
 				if (command.permanent) {
 					if (!(catalog?.monsters ?? []).some((m) => m.permanent) || permanentMonsterHolder(state)) return false;
 					if ((me.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT) return false;
@@ -298,7 +243,7 @@ export function canApply(
 				(catalog.locations ?? []).find((l) => l.name === me.navigationDestination)?.rewardRows, me.navigationDestination
 			);
 			const interaction = rows.find((i) => i.rowIndex === command.rowIndex);
-			if (!interaction || me.phaseReady || me.pendingPowerDrafts?.length) return false;
+			if (!interaction || me.phaseReady) return false;
 			// The Monster Fight trade is resolved by startCombat (it needs the card to fight).
 			if (isMonsterFightRow(interaction)) return false;
 			// The Arcane Abyss Summon action takes the place of a fight, so it needs one left.
@@ -308,7 +253,6 @@ export function canApply(
 				monsterFightsLeft(me, true, state.round) <= 0
 			)
 				return false;
-			if (interaction.gains.some(g => g.type === 'navigationPower' && g.replace) && !me.powerInventory?.length) return false;
 			const usedForRow = (me.actionsUsedThisRound ?? []).filter(
 				(a) => a === `row:${command.rowIndex}`
 			).length;

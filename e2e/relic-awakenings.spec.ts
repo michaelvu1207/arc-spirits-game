@@ -36,9 +36,7 @@ for (const sample of [
 		await page.goto('/play?e2e=1&ws=off');
 		await page.getByTestId('solo-play').click();
 		await page.waitForURL(/\/play\/[A-Z0-9]+/);
-		await expect(page.getByTestId('navigation-power-draft')).toBeVisible();
-		await page.getByTestId('navigation-power-draft').locator('button').first().click();
-		await expect(page.getByTestId('navigation-power-draft')).toHaveCount(0);
+		await expect(page.getByTestId('main-stage')).toBeVisible();
 		await runRoomCommand(page, {
 			type: 'debugGrant',
 			grant: { kind: 'spirit', spiritId: sample.id, faceDown: true }

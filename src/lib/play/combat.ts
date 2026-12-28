@@ -1,5 +1,4 @@
 import { EMBERS, taronDamage, isGuardian } from './guardians';
-import { beforeNavigationPowerCombat, afterNavigationPowerCombat } from './navigationPowerEffects';
 /**
  * Combat resolution (pure). Currently covers Arcane Abyss monster combat, fought
  * by each player independently. PvP reuses the same damage/corruption primitives
@@ -452,9 +451,9 @@ function attackDiceSum(side: PrivatePlayerState[]): number {
 	return side.reduce((total, p) => total + (p.attackRollSum ?? 0), 0);
 }
 
-/** One part of a player's average attack: a class or power and what it adds. */
+/** One part of a player's average attack: a class or guardian and what it adds. */
 export interface AttackPart {
-	/** The class or power that gives it. */
+	/** The class or guardian that gives it. */
 	source: string;
 	amount: number;
 	/** Only for a part that is not in the total: when it applies. */
@@ -467,11 +466,9 @@ export interface AttackPart {
 export interface AttackAverage {
 	/** Mean of the attack dice alone. */
 	dice: number;
-	/** What classes and powers add in every combat; all of it is in `total`. */
+	/** What classes and the guardian add in every combat; all of it is in `total`. */
 	parts: AttackPart[];
-	/** 2 while Guardians' Accord is in use this round, else 1. */
-	multiplier: number;
-	/** Average damage of one attack in any combat: (dice + parts) x multiplier. */
+	/** Average damage of one attack in any combat: dice + parts. */
 	total: number;
 	/** More damage that needs a condition (a monster, the initiative, …); not in `total`. */
 	situational: AttackPart[];
@@ -484,8 +481,7 @@ export interface AttackAverage {
  * handlers:
  *  - the mean of each attack die;
  *  - Fire Salamander: a die that shows less than its average is rolled again once ({@link rerollGain});
- *  - Fire Queen +2 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment;
- *  - a power in use this round: Battle Fury's 2 Arcane dice, Guardians' Accord's doubling.
+ *  - Fire Queen +2 for each awakened Arcane spirit; Beast +1 for each Beast trait; Mountain Goat +1 for each placed Spirit Augment.
  * Damage that needs a condition is listed in `situational` and is not in the total: Hunter
  * (a monster), Firetail (another player at the location), Hero Ivern and Shadow Fighter (at least
  * 1 initiative). Sentinel's discard is a choice and is not listed.
@@ -494,9 +490,6 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	const counts = awakenedClassCounts(player);
 	const has = (cls: string) => (counts[cls] ?? 0) >= 1;
 	const tiers: DiceTier[] = (player.attackDice ?? []).map((die) => die.tier);
-	const power = player.navigationPowerCombatEnabled ? player.navigationPower : undefined;
-	// Battle Fury adds its two Arcane dice when the fight starts; count them before that.
-	const furyDice = power === 'battle-fury' && !player.navigationPowerTemporaryDice?.length ? 2 : 0;
 	let dice = 0;
 	let reroll = 0;
 	for (const tier of tiers) {
@@ -505,15 +498,11 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 		dice += mean;
 		reroll += rerollGain(faces);
 	}
-	const arcane = DICE_TIER_FACES.arcane;
-	const arcaneMean = arcane.reduce((a, b) => a + b, 0) / arcane.length;
-	const arcaneReroll = rerollGain(arcane);
-
 	const parts: AttackPart[] = [];
 	const add = (source: string, amount: number) => {
 		if (amount > 0) parts.push({ source, amount });
 	};
-	if (has('Fire Salamander')) add('Fire Salamander', reroll + furyDice * arcaneReroll);
+	if (has('Fire Salamander')) add('Fire Salamander', reroll);
 	// Fire Queen: 2 more damage for every awakened Arcane spirit (herself too), in every combat.
 	if (has('Fire Queen')) add('Fire Queen', awakenedArcaneCount(player) * FIRE_QUEEN_PER_ARCANE);
 	if (has('Fire Assassin')) add('Fire Assassin', PRINCE_DAMAGE);
@@ -521,7 +510,6 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	if (has('Mountain Goat')) add('Mountain Goat', placedAugmentTotal(player));
 	// Solar Guardian: 1 more damage for every awake Sun spirit, in every combat.
 	if (has('Solar Guardian')) add('Solar Guardian', sunSpiritCount(player) * SOLAR_GUARDIAN_PER_SUN_SPIRIT);
-	add('Battle Fury', furyDice * arcaneMean);
 	// Hero Zarek: 2 more damage while the player has all 10 attack dice.
 	if (has('Hero Zarek')) add('Hero Zarek', zarekDamage(player, counts['Hero Zarek'] ?? 0));
 	// The guardian's own damage: Taron's Sun and Moon spirits, Embers' runes discarded this round.
@@ -540,19 +528,15 @@ export function attackAverage(player: PrivatePlayerState): AttackAverage {
 	if (has('Shadow Fighter'))
 		situational.push({ source: 'Shadow Fighter', amount: SHADOW_FIGHTER_NO_INITIATIVE_DAMAGE, when: 'with 0 initiative', short: 'no initiative' });
 
-	const multiplier = power === 'guardians-accord' ? 2 : 1;
-	const total = (dice + parts.reduce((sum, part) => sum + part.amount, 0)) * multiplier;
-	return { dice, parts, multiplier, total, situational };
+	const total = dice + parts.reduce((sum, part) => sum + part.amount, 0);
+	return { dice, parts, total, situational };
 }
 
 /** {@link attackAverage} as "Titan +6, Beast +1" and "Hunter +4 against a monster" for a tooltip. */
 export function attackAverageText(average: AttackAverage): { included: string; situational: string } {
 	const amount = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 	return {
-		included: [
-			...average.parts.map((part) => `${part.source} +${amount(part.amount)}`),
-			...(average.multiplier !== 1 ? [`Guardians' Accord x${average.multiplier}`] : [])
-		].join(', '),
+		included: average.parts.map((part) => `${part.source} +${amount(part.amount)}`).join(', '),
 		situational: average.situational
 			.map((part) => `${part.source} +${amount(part.amount)} ${part.when}`)
 			.join(', ')
@@ -634,11 +618,10 @@ export function resolveEncounterCombat(
 		applyTrigger(state, seat, 'inCombat', log, { catalog, opponent: repEvil });
 	for (const { seat, player } of [...evil, ...good]) applyMysticInitiative(player, log, seat);
 
-	for (const { seat } of [...evil, ...good]) beforeNavigationPowerCombat(state, seat, true);
 	// Every player rolls its initiative dice (one, more with a Paladin awakened); every die that hits is 1 initiative and a side's
 	// initiative is the number of its dice that hit (Michael, 2026-11-27: "in 1 evil vs 2 good, then if
 	// 2 good roll 1 initiative, then they will have 2"). "Gain the initiative if your side doesn't"
-	// (Sudden Strike: the `alwaysAttackFirst` flag) makes a side with
+	// (the `alwaysAttackFirst` flag; nothing sets it now) makes a side with
 	// none have 1. The side with more attacks first.
 	const diceHit = new Map<SeatColor, number>();
 	const sideInitiative = (group: EncounterCombatant[], label: string): number => {
@@ -807,20 +790,6 @@ export function resolveEncounterCombat(
 		}
 	}
 
-	for (const { seat } of evil)
-		afterNavigationPowerCombat(
-			state,
-			seat,
-			good.some((x) => corruptedSeats.has(x.seat)),
-			true
-		);
-	for (const { seat } of good)
-		afterNavigationPowerCombat(
-			state,
-			seat,
-			evil.some((x) => corruptedSeats.has(x.seat)),
-			true
-		);
 	const sideFor = (group: EncounterCombatant[], side: 'evil' | 'good'): CombatSide[] =>
 		group.map(({ seat, player }) => ({
 			seat,
@@ -917,7 +886,6 @@ export function fightMonster(
 	resetCombatFlags(player);
 	applyTrigger(state, seat, 'inCombat', log, { catalog });
 	applyMysticInitiative(player, log, 'you');
-	beforeNavigationPowerCombat(state, seat, false);
 	let initiative: number;
 	/** "Gain 1 initiative" from an ability: added to what the dice give (no class gives it against a monster now). */
 	const moreInitiative = player.combatInitiativeBonus ?? 0;
@@ -1074,7 +1042,6 @@ export function fightMonster(
 		log.push(`The ${monster.name} card leaves the game.`);
 	}
 
-	afterNavigationPowerCombat(state, seat, killed, false);
 	return {
 		playerDamage,
 		attacked,

@@ -12,7 +12,7 @@
 		bar: Snippet;
 		/** Escape backs out (same as the bar's Cancel). */
 		onEscape?: (() => void) | null;
-		/** What this choice is, for a screen reader ("Navigation Power"). */
+		/** What this choice is, for a screen reader ("Choose a rune"). */
 		label?: string;
 	}
 
@@ -28,8 +28,8 @@
 
 	let root: HTMLDivElement;
 
-	// Several takeovers can be mounted at once (the stage under a Power choice stays mounted,
-	// hidden and inert). Escape belongs to the one the player can see, and to it alone.
+	// A takeover can be mounted under a moment that owns the centre (hidden and inert).
+	// Escape belongs to the one the player can see, and to it alone.
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key !== 'Escape' || !onEscape || root?.closest('[inert]')) return;
 		e.stopImmediatePropagation();

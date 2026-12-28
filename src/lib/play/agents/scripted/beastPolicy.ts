@@ -1,7 +1,7 @@
 /**
  * Scripted Beast player (no model). Its plan: hold three spirits of one origin so that Cultivate
  * pays a rune, spend the runes on Beast Spirit Augments at the Water Region, summon Beast spirits,
- * raise Max Barrier (Cultivator traits, Powers), and score by killing monsters with Beast's flat
+ * raise Max Barrier (Cultivator traits), and score by killing monsters with Beast's flat
  * damage. It never attacks a player.
  *
  * Like the Fighter + Elementalist player it reads only the seat's own projection and the catalog,
@@ -10,7 +10,7 @@
  * How it decides: `beastPlan.ts` holds a small model of the seat's own board. For every option
  * the model says how many points the board would have by the expected end of the game if the
  * option were taken, and the option with the most points wins. Decisions outside the plan
- * (decision cards of other classes, trades) get a safe default.
+ * (decision cards of other classes) get a safe default.
  */
 
 import { CLASS_ABILITIES } from '../../effects/abilities';
@@ -46,7 +46,6 @@ import {
 	damageTo,
 	drawOutcomes,
 	valueAfterRound,
-	type FightMods,
 	type PlanCard,
 	type PlanRules,
 	type PlanState
@@ -76,10 +75,6 @@ export interface BeastParams {
 	horizon: number;
 	/** Deck cards each other player is assumed to take per round. */
 	rival: number;
-	/** Value of one Navigation Power drawn at random. */
-	powerDraw: number;
-	/** Share of a Power's usual value that holding it for later is worth. */
-	powerHold: number;
 	/** Value of a second spirit of an origin (half of a trio), in points. */
 	trio: number;
 	/** Value of an Arcane Abyss Summon on a monster card. */
@@ -105,8 +100,6 @@ export const DEFAULT_BEAST_PARAMS: BeastParams = {
 	pace: 1.5,
 	horizon: 18,
 	rival: 0.3,
-	powerDraw: 0.8,
-	powerHold: 0.6,
 	trio: 0.5,
 	abyssSummon: 0.3,
 	awaken: 0,
@@ -124,23 +117,6 @@ const MAX_BARRIER_CAP = 10;
 const MONSTER_HAND_LIMIT = 3;
 const ABYSS = 'Arcane Abyss';
 const DECLINE = /^(no|decline|skip|pass|keep|none|cancel)/i;
-
-/**
- * Amounts of the Navigation Powers the plan uses. The engine keeps them as literals in
- * navigationPowerEffects.ts (no helper to read them from), so they are repeated here.
- */
-const POWER = {
-	emberRestore: 5,
-	battleGuardReduce: 4,
-	battleFuryDice: 2,
-	unbrokenMaxBarrier: 4,
-	duelistVp: 2,
-	bastionMaxBarrier: 3,
-	wealthRunes: 2,
-	bountyAugments: 2,
-	temperedUpgrades: 5,
-	reckoningVp: [0, 1, 2, 4]
-};
 
 type Me = PlayerProjection & PrivatePlayerState;
 
@@ -389,10 +365,10 @@ export function beastSituation(
 	const spirits = spiritsOf(me);
 	const counts = awakenedClassCounts(me as PrivatePlayerState);
 	// `me.damageReduction` is not read: it is a per-combat value that stays set after a fight
-	// (Battle Guard's 4) until the next fight starts, so between fights it is stale.
+	// until the next fight starts, so between fights it is stale.
 	const reduction = 0;
 	const dice = (me.attackDice ?? []).reduce((n, d) => n + (mean[d.tier] ?? 0), 0);
-	const sizes = summonDrawSizes(SPIRIT_WORLD_BAG, catalog, null);
+	const sizes = summonDrawSizes(SPIRIT_WORLD_BAG, catalog);
 
 	const deckTypes: PlanRules['deckTypes'] = [[], [], [], []];
 	for (const m of catalog.monsters ?? []) {
@@ -533,44 +509,12 @@ function baseValue(s: BeastSituation): number {
 	return s.base;
 }
 
-function playersAhead(s: BeastSituation): number {
-	return s.view.activeSeats.filter(
-		(seat) => seat !== s.seat && (s.view.players[seat]?.victoryPoints ?? 0) > s.me.victoryPoints
-	).length;
-}
-
-/** Expected dice damage after `times` upgrades (the lowest Basic or Enchanted die first). */
-function diceAfterUpgrades(s: BeastSituation, times: number): number {
-	const tiers = (s.me.attackDice ?? []).map((d) => d.tier);
-	for (let u = 0; u < times; u++) {
-		const b = tiers.indexOf('basic');
-		if (b >= 0) tiers[b] = 'enchanted';
-		else {
-			const e = tiers.indexOf('enchanted');
-			if (e < 0) break;
-			tiers[e] = 'exalted';
-		}
-	}
-	return tiers.reduce((n, t) => n + (s.mean[t] ?? 0), 0);
-}
-
-/** What a committed Power changes in the fights of the round. */
-function fightMods(s: BeastSituation, power: string | null, triggered = false): FightMods {
-	const mods: FightMods = {};
-	if (power === 'battle-guard') mods.reduce = POWER.battleGuardReduce;
-	if (power === 'battle-fury') mods.extraDamage = POWER.battleFuryDice * (s.mean.arcane ?? 0);
-	if (power === 'sudden-strike') mods.strikeFirst = true;
-	if (power === 'unbroken-assault-2' && !triggered) mods.failMaxBarrier = POWER.unbrokenMaxBarrier;
-	if (power === 'duelists-prize-2' && !triggered) mods.failVp = POWER.duelistVp;
-	return mods;
-}
-
 /** Best value of a visit to the Arcane Abyss over the possible draws. */
-function abyssValue(s: BeastSituation, st: PlanState, mods: FightMods, depth: number): number {
+function abyssValue(s: BeastSituation, st: PlanState, depth: number): number {
 	let best = -Infinity;
 	for (const draw of [-1, 1, 2, 3, 0]) {
 		const n = cloneState(st);
-		applyAbyss(n, s.rules, draw, mods);
+		applyAbyss(n, s.rules, draw);
 		best = Math.max(best, after(s, n, s.rules, depth));
 	}
 	return best;
@@ -601,98 +545,27 @@ function buyValue(
 	return best;
 }
 
-/** How much a Power is usually worth to this player (for drafts, and for holding it back). */
-export function powerWorth(id: string, s: BeastSituation): number {
-	const mb = s.me.maxBarrier;
-	switch (id) {
-		case 'mountain-bastion-2':
-			return mb <= 7 ? 5 : 2.5;
-		case 'unbroken-assault-2':
-			return mb <= 6 ? 5.5 : mb < MAX_BARRIER_CAP ? 2.5 : 0.3;
-		case 'forest-bounty-2':
-			return 4;
-		case 'battle-guard':
-			return 3;
-		case 'abyssal-execution-2':
-			return 3;
-		case 'sudden-strike':
-			return 2.8;
-		case 'ember-charge-2':
-			return 2.5;
-		case 'twin-rhythm':
-			return 2.5;
-		case 'battle-fury':
-			return 2.2;
-		case 'mountains-wealth':
-			return 2.2;
-		case 'duelists-prize-2':
-			return 2;
-		case 'underdogs-oath':
-			return 1.5;
-		case 'watchful-eye-2':
-			return 1.3;
-		case 'tidal-calling':
-			return 1.2;
-		default:
-			return 0.2;
-	}
-}
-
-/** Value of going to `dest` with `power` committed (null: none). */
-export function destinationValue(s: BeastSituation, dest: string, power: string | null): number {
+/** Value of going to `dest`. */
+export function destinationValue(s: BeastSituation, dest: string): number {
 	const st = cloneState(s.state);
 	const r = s.rules;
 	const depth = s.params.depth - 1;
-	// Effects at the reveal, before the location.
-	if (power === 'ember-charge-2')
-		st.barrier = Math.min(st.maxBarrier, st.barrier + POWER.emberRestore);
-	if (power === 'twin-rhythm') {
-		// "Train once and Cultivate once": the Beast plan has no Fighter dice, so only the Cultivate counts.
-		applyCultivate(st, r);
-	}
-	if (power === 'watchful-eye-2') st.runes += 1;
-	if (power === 'underdogs-oath') st.vp += playersAhead(s);
-	if (power === 'abyssal-reckoning-2')
-		st.vp += POWER.reckoningVp[Math.max(0, Math.min(3, s.me.statusLevel ?? 0))];
-	if (power === 'tempered-dice') st.dice = diceAfterUpgrades(s, POWER.temperedUpgrades);
 
 	let value: number;
 	switch (dest) {
 		case ABYSS: {
-			const mods = fightMods(s, power);
-			value = abyssValue(s, st, mods, depth);
-			if (power === 'abyssal-execution-2') {
-				// Defeat a card at half its Barrier or less without a battle (the round's battle).
-				st.hand.forEach((card, i) => {
-					if (!(card.hp > 0 && card.hp * 2 <= card.maxHp)) return;
-					const n = cloneState(st);
-					n.vp += card.vp;
-					n.bonus += card.extra;
-					n.runes += card.runes;
-					n.hand.splice(i, 1);
-					for (const draw of [-1, 1, 2, 3]) {
-						const m = cloneState(n);
-						applyAbyss(m, r, draw, { noFight: true });
-						value = Math.max(value, after(s, m, r, depth));
-					}
-				});
-			}
+			value = abyssValue(s, st, depth);
 			break;
 		}
 		case 'Forest Region': {
 			// Rest: restores Barrier by status. Its class benefits (Fighter dice) add nothing to the
 			// Beast plan's board. (Train and Rest merged here on 2026-12-05.)
-			if (power === 'forest-bounty-2' && s.spirits.some((sp) => !sp.faceDown))
-				st.flat += POWER.bountyAugments * r.beastDamage;
 			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
 		case 'Water Region': {
-			const sizes = summonDrawSizes(SPIRIT_WORLD_BAG, s.catalog, {
-				navigationPower: power as Me['navigationPower'],
-				navigationDestination: dest
-			});
+			const sizes = summonDrawSizes(SPIRIT_WORLD_BAG, s.catalog);
 			applySummon(st, r, summonBeast(s.view, s.catalog, sizes.draw - 1, sizes.pick));
 			value = buyValue(s, st, depth).value;
 			break;
@@ -705,7 +578,6 @@ export function destinationValue(s: BeastSituation, dest: string, power: string 
 		default:
 			value = after(s, st, r, depth);
 	}
-	if (power) value -= powerWorth(power, s) * s.params.powerHold;
 	return value;
 }
 
@@ -737,10 +609,7 @@ export function chooseBeastAction(
 			actions.find((a) => a.group === 'yield') ??
 			actions.find((a) => {
 				const c = a.command;
-				return (
-					(c.type === 'resolveDecision' || c.type === 'resolveNavigationPower') &&
-					DECLINE.test(c.optionId)
-				);
+				return c.type === 'resolveDecision' && DECLINE.test(c.optionId);
 			}) ??
 			actions[0];
 		return { id: fallback.id, reason: 'default: nothing in the plan applies' };
@@ -770,29 +639,14 @@ function scoreAction(
 			return { score: -100, why: 'this player attacks no one' };
 
 		case 'lockNavigation': {
-			const value = destinationValue(s, c.destination, c.navigationPowerId ?? null);
+			const value = destinationValue(s, c.destination);
 			return {
 				score: value,
-				why: `go to ${locationLabel(c.destination)}${c.navigationPowerId ? ` with ${c.navigationPowerId}` : ''} (plan ${value.toFixed(2)}, ${s.left} rounds)`
+				why: `go to ${locationLabel(c.destination)} (plan ${value.toFixed(2)}, ${s.left} rounds)`
 			};
 		}
 		case 'unlockNavigation':
-		case 'tradeNavigationPower':
-		case 'acquireNavigationPower':
 			return null;
-		case 'respondNavigationPowerTrade':
-			return { score: c.accept ? -1 : 1, why: 'decline trades' };
-
-		case 'chooseNavigationPower': {
-			let v = powerWorth(c.powerId, s);
-			if (c.replacePowerId) v -= powerWorth(c.replacePowerId, s) + 0.01;
-			return {
-				score: 10 + v,
-				why: `keep power ${c.powerId}${c.replacePowerId ? ` for ${c.replacePowerId}` : ''}`
-			};
-		}
-		case 'resolveNavigationPower':
-			return scorePowerOffer(s, c, action.label);
 
 		case 'resolveLocationInteraction':
 			return scoreLocationRow(s, action.label);
@@ -806,7 +660,7 @@ function scoreAction(
 			for (const o of outcomes) {
 				const st = cloneState(s.state);
 				if (!c.permanent) st.pools[c.difficulty] -= 1;
-				applyAbyss(st, s.rules, o.card, currentMods(s));
+				applyAbyss(st, s.rules, o.card);
 				value += o.chance * after(s, st);
 			}
 			const v = value - baseValue(s);
@@ -821,7 +675,7 @@ function scoreAction(
 			if (!card) return { score: 1, why: 'keep' };
 			const worth = (m: MonsterState) => {
 				const st = cloneState(s.state);
-				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me }), currentMods(s));
+				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me }));
 				return after(s, st);
 			};
 			const v = worth(card);
@@ -912,11 +766,6 @@ function scoreAction(
 	}
 }
 
-/** The fight changes of the Power committed this round (it is applied at the reveal). */
-function currentMods(s: BeastSituation): FightMods {
-	return fightMods(s, s.me.navigationPower ?? null, s.me.navigationPowerBattleTriggered === true);
-}
-
 /**
  * Fight the card at `handIndex` now, against not fighting. The fight is judged with the plan's
  * own damage (Beast traits plus the dice's average), the same as the plan's later fights, so a
@@ -926,22 +775,21 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 	const card = s.me.monsterHand?.[handIndex];
 	const index = s.state.hand.findIndex((c) => c.handIndex === handIndex);
 	if (!card || index < 0) return null;
-	const mods = currentMods(s);
 	const plan = s.state.hand[index];
-	const hit = Math.max(0, plan.hit - (mods.reduce ?? 0));
-	// The real chance of a kill: for the safety of a strike-first fight, and for the record.
+	const hit = plan.hit;
+	// The real chance of a kill, for the record.
 	const pmf = damagePmf(
 		(s.me.attackDice ?? []).map((d) => d.tier),
 		s.faces
 	);
-	const flat = Math.round(s.state.flat) + (mods.extraDamage ?? 0);
+	const flat = Math.round(s.state.flat);
 	let pKill = 0;
 	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player (plan.statusReduction).
 	for (let roll = 0; roll < pmf.length; roll++) if (damageTo(plan, roll + flat) >= plan.hp) pKill += pmf[roll];
-	if (!(s.me.barrier > hit) && !(mods.strikeFirst && pKill >= 1))
+	if (!(s.me.barrier > hit))
 		return { score: -100, why: `${card.name} would corrupt` };
 	const n = cloneState(s.state);
-	applyAbyss(n, { ...s.rules, fightsPerRound: 1 }, -1, { ...mods, first: index });
+	applyAbyss(n, { ...s.rules, fightsPerRound: 1 }, -1, { first: index });
 	const gain = after(s, n) - baseValue(s);
 	// A round at the Abyss without a fight is a round lost: fight unless it is clearly worse.
 	return gain >= -s.params.fightBias
@@ -969,50 +817,7 @@ function scoreLocationRow(s: BeastSituation, label: string): { score: number; wh
 			? { score: 1 + gain, why: `buy a ${augment} augment (plan +${gain.toFixed(2)})` }
 			: null;
 	}
-	if (/random Power/i.test(label)) {
-		if (s.state.runes < 1) return null;
-		const n = cloneState(s.state);
-		n.runes -= 1;
-		const gain = s.params.powerDraw + after(s, n) - baseValue(s);
-		return gain >= s.params.margin ? { score: gain, why: 'buy a random power' } : null;
-	}
-	if (/replace/i.test(label)) {
-		// Replace the weakest held Power with a choice of three, when it is of little use.
-		const held = s.me.powerInventory ?? [];
-		if (!held.length || s.state.runes < 1) return null;
-		const weakest = Math.min(...held.map((id) => powerWorth(id, s)));
-		const n = cloneState(s.state);
-		n.runes -= 1;
-		const gain = Math.max(0, 2.5 - weakest) * 0.6 + after(s, n) - baseValue(s);
-		return weakest < 1 && gain >= s.params.margin
-			? { score: gain, why: 'replace a weak power' }
-			: null;
-	}
 	return null;
-}
-
-function scorePowerOffer(
-	s: BeastSituation,
-	c: Extract<GameCommand, { type: 'resolveNavigationPower' }>,
-	label: string
-): { score: number; why: string } {
-	const offer = s.me.navigationPowerOffers?.find((o) => o.id === c.offerId);
-	const opt = offer?.options.find((o) => o.id === c.optionId);
-	const text = `${opt?.label ?? ''} ${label}`;
-	const decline = DECLINE.test(c.optionId) || /decline|do not|don't/i.test(opt?.label ?? '');
-	// Stone Shelter (another player's power) takes one of our runes: any will do.
-	if (offer?.powerId === 'stone-shelter' || /steal/i.test(offer?.prompt ?? ''))
-		return { score: decline ? 0 : 1, why: 'answer Stone Shelter' };
-	if (/augment/i.test(text) && /Beast/i.test(opt?.label ?? ''))
-		return { score: 21, why: 'take a Beast augment' };
-	// Abyssal Execution: the card worth most.
-	if (offer?.powerId === 'abyssal-execution-2' && !decline) {
-		const card = s.state.hand.find((x) => x.handIndex === Number(c.optionId));
-		return { score: 20 + (card?.vp ?? 0), why: 'defeat the card without a battle' };
-	}
-	if (decline) return { score: 0.5, why: 'decline' };
-	// Answer power offers before anything else at the location (a battle power must be on first).
-	return { score: 20, why: `use ${offer?.powerId ?? 'power'}` };
 }
 
 /** Spirits after summoning `add` into a free slot, or in place of the spirit in `replace`. */
@@ -1043,7 +848,7 @@ function scoreSummon(
 		} else if (/barrier/i.test(id) || /barrier/i.test(draw.rewardLabel ?? '')) {
 			st.barrier = Math.min(st.maxBarrier, st.barrier + 2);
 			gain = worth(st, s.rules) + trioShape(s, s.spirits) - now;
-		} else gain = s.params.powerDraw;
+		} else gain = 0;
 		return {
 			score: gain,
 			why: `take ${draw.rewardLabel ?? 'the reward'} (plan +${gain.toFixed(2)})`

@@ -80,9 +80,6 @@ function atLocation(dest: NavigationDestination): PublicGameState {
 	s = apply(s, RED, { type: 'forceAdvancePhase' });
 	if (s.phase !== 'location') throw new Error(`expected location phase, got ${s.phase}`);
 	if (s.players.Red?.navigationDestination !== dest) throw new Error('Red not at the expected location');
-	// Every player gets a Power draft at the start of the game, and a pending draft blocks the
-	// location interactions; these tests are about the interactions, so the drafts are put aside.
-	for (const seat of s.activeSeats) s.players[seat]!.pendingPowerDrafts = [];
 	return s;
 }
 

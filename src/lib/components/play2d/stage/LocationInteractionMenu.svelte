@@ -76,7 +76,7 @@
 	const interactions = $derived(buildLocationInteractions(location?.reward_rows, location?.name));
 	const usedRows = $derived(player?.actionsUsedThisRound ?? []);
 	// Per-row use allowance: 1, or 2 with Star Traveler at a Spirit World location (never at the
-	// Arcane Abyss) or an active Tidal Tempo. When >1 we render one card per allowed use, each
+	// Arcane Abyss). When >1 we render one card per allowed use, each
 	// spent left-to-right as the player resolves the row.
 	const rowAllowance = $derived(locationRowAllowance(player, location?.name));
 
@@ -113,7 +113,7 @@
 	// Icon sizing: a consistent set size for every icon, larger when an icon stands
 	// alone, and much larger for game-action tokens (Summon / Cultivate / Rest).
 	function iconSize(token: string, soloRow: boolean): 'act' | 'solo' | 'base' {
-		if (['action', 'navigationPower'].includes(meaningFor(token)?.kind ?? '')) return 'act';
+		if (meaningFor(token)?.kind === 'action') return 'act';
 		return soloRow ? 'solo' : 'base';
 	}
 
@@ -140,7 +140,7 @@
 	function affordable(interaction: LocationInteraction): boolean {
 		const aff = rowAffordances.get(interaction.rowIndex);
 		if (aff) return aff.affordable;
-		return canAfford(interaction, player?.mats ?? []) && (!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player?.powerInventory?.length);
+		return canAfford(interaction, player?.mats ?? []);
 	}
 	function noEffectNow(interaction: LocationInteraction): boolean {
 		return rowAffordances.get(interaction.rowIndex)?.noEffectNow ?? false;
@@ -395,7 +395,6 @@
 	});
 	function gainSummary(interaction: LocationInteraction): string {
 		const parts = interaction.gains.map((g) => {
-			if (g.type === 'navigationPower') return g.replace ? 'Replace a Power' : 'Gain 1 random Power';
 			if (g.type === 'rune') return g.rune.name;
 			if (g.type === 'restoreBarrier') return 'Restore Barrier';
 			if (g.type === 'vp') return `${g.amount} VP`;

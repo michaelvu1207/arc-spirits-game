@@ -80,19 +80,18 @@ export async function fetchPlayerRuns(): Promise<Map<string, string>> {
 
 /** What a player holds at the end of a round, beside the board (local explorer only). */
 export interface RoundHand {
-	held_powers: { name: string; used: boolean }[];
 	monsters: { name: string; difficulty: number | null; hp: number; maxHp: number }[];
 }
 
-/** Powers and monster hands of a game, keyed by `<round>:<seat>`. */
+/** Monster hands of a game, keyed by `<round>:<seat>`. */
 export async function fetchRoundHands(gameId: string): Promise<Map<string, RoundHand>> {
 	if (!LOCAL_EXPLORER) return new Map();
 	const { data } = await supabase
 		.from('game_state_snapshots')
-		.select('navigation_count, player_color, held_powers, monsters')
+		.select('navigation_count, player_color, monsters')
 		.eq('game_id', gameId);
 	const rows = (data as ({ navigation_count: number; player_color: string } & Partial<RoundHand>)[] | null) ?? [];
-	return new Map(rows.map((r) => [`${r.navigation_count}:${r.player_color}`, { held_powers: r.held_powers ?? [], monsters: r.monsters ?? [] }]));
+	return new Map(rows.map((r) => [`${r.navigation_count}:${r.player_color}`, { monsters: r.monsters ?? [] }]));
 }
 
 /** The winner's story of a game (local explorer only). */

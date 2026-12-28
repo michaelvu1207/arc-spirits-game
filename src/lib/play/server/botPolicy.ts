@@ -1,4 +1,3 @@
-import { getPowerAutoCommand } from '../navigationPowerProgress';
 /**
  * Pure, unit-testable bot policy for the dev "fill the empty seats" feature.
  *
@@ -161,13 +160,13 @@ function playMonsterCards(
 /**
  * Does this seat still need to act this phase? A seat is "done" when its
  * phaseReady flag is set (encounter / location / cleanup) or — for navigation —
- * once its destination is locked. Outstanding dice and power choices take priority.
+ * once its destination is locked. An outstanding dice choice takes priority.
  */
 export function botSeatNeedsToAct(state: PublicGameState, seat: SeatColor): boolean {
 	if (state.status !== 'active') return false;
 	const player = state.players[seat];
 	if (!player) return false;
-	if (pendingDiceReplacement(player) || getPowerAutoCommand(state, seat)) return true;
+	if (pendingDiceReplacement(player)) return true;
 
 	switch (state.phase) {
 		case 'navigation':
@@ -186,7 +185,7 @@ export function botSeatNeedsToAct(state: PublicGameState, seat: SeatColor): bool
 /** Offline and scripted seats take the strongest pool they can, replacing weakest dice first.
  * Live model seats make their own choice from the full list of offered actions. */
 export function preferredDiceReplacement(
-	player: Pick<PrivatePlayerState, 'attackDice' | 'pendingDecisions' | 'navigationPowerTemporaryDice'>
+	player: Pick<PrivatePlayerState, 'attackDice' | 'pendingDecisions'>
 ): Extract<GameCommand, { type: 'resolveDecision' }> | null {
 	const decision = pendingDiceReplacement(player);
 	if (!decision) return null;
@@ -230,7 +229,7 @@ export function pixiaBotCommand(state: PublicGameState, seat: SeatColor): Extrac
 /** Resolve just the first blocking prompt. Later offers must use the resulting dice pool. */
 function pendingBotCommand(state: PublicGameState, seat: SeatColor): GameCommand | null {
 	const player = state.players[seat];
-	return (player && preferredDiceReplacement(player)) ?? pixiaBotCommand(state, seat) ?? getPowerAutoCommand(state, seat);
+	return (player && preferredDiceReplacement(player)) ?? pixiaBotCommand(state, seat);
 }
 
 /** Whether this Evil seat may launch a group attack on the Good players it shares a location with. */

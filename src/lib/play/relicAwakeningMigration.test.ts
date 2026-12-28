@@ -52,7 +52,6 @@ function game(id: string, mats: MatSlotSnapshot[]) {
 	const target = catalog.spirits.find((x) => x.id === id)!;
 	s.players.Red!.spirits = [{ ...target, slotIndex: 1, isFaceDown: true }];
 	s.players.Red!.mats = mats;
-	s.players.Red!.pendingPowerDrafts = [];
 	return s;
 }
 const ids = Object.keys(BASE_RUNES);

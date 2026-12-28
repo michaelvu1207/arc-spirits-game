@@ -17,9 +17,7 @@ test('Solo Play has one human, no bot controls, and advances through a round', a
 	expect(Object.values(view.projection.seats).some((seat: any) => seat.isBot)).toBe(false);
 	await expect(page.getByTestId('add-bot')).toHaveCount(0);
 	const roomCode = new URL(page.url()).pathname.split('/').pop();
-	await expect(page.getByTestId('navigation-power-draft')).toBeVisible();
-	await page.getByTestId('navigation-power-draft').locator('button').first().click();
-	await expect(page.getByTestId('navigation-power-draft')).toHaveCount(0);
+	await expect(page.getByTestId('main-stage')).toBeVisible();
 	await runRoomCommand(page, { type: 'lockNavigation', destination: 'Water Region' });
 	await expect.poll(async () => (await getRoomView(page)).projection.phase).not.toBe('navigation');
 	for (let step = 0; step < 10; step++) {

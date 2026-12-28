@@ -4,14 +4,11 @@ import { REGION_ACTIONS_VERSION, upgradeRegionActionUses } from './regionRules';
 import { regionText } from './regions';
 import { WILDCARD_MAT_IDS } from './awakenConditions';
 import { currentClassCounts, currentClassName } from './classNames';
-import { isNavigationPowerId, navigationPowerPool, type NavigationPowerId } from './navigationPowers';
-import { resolveNavigationPowerChoice, refreshNavigationPowerOffers, navigationPowerBlockers } from './navigationPowerEffects';
-import { proposePowerTrade, respondPowerTrade } from './navigationPowerTrades';
 import type { BagsData } from '$lib/types';
 import type { CommandResult, GameActor, GameCommand, HistorySnapshotRow, BagSpiritSummary, LobbySeatState, MonsterPoolRow, PlayCatalog, PlayCatalogDie, PlayCatalogRune, PlayCatalogSpirit, PlayCatalogMonster, PlayerProjection, PlaySpirit, PrivatePlayerState, PublicGameState, RuntimeBagEntry, RuntimeBagsState, SeatColor, SpiritSourceBag, SpectatorProjection, MonsterDeckSummary, MonsterState } from './types';
 import { SEAT_COLORS, SPIRIT_WORLD_LOCATIONS, ALL_DESTINATIONS, RUNE_CARRY_LIMIT, DEFAULT_NAVIGATION_DURATION_MS, DEADLINE_EXTENSION_MS, DEADLINE_MAX_EXTENSIONS, phaseDurationMs } from './types';
 import { createRng, hashString, nextId, nextInt, type RngState } from './rng';
-import { applySpiritWorldReward, type SpiritWorldRewardId } from './spiritWorldRewards';
+import { applySpiritWorldReward } from './spiritWorldRewards';
 import { hashGameState } from './stateHash';
 import {
 	CURSED_SPIRIT_DICE_TIER,
@@ -27,7 +24,7 @@ import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
 import { initRoundLoop, tryAdvanceFromLocation, tryAdvanceFromBenefits, tryAdvanceFromAwakening, tryAdvanceFromCleanup, tryAdvanceFromEncounter, encounterAggressors, recomputeAwakenEligibility, autoAdvanceResolution, seatHasResolutionWork, forceAdvancePhase as forceAdvancePhaseMachine } from './phases';
 import { gainBaseRune, offerRuneOfChoice, runeIdOfOrigin } from './effects/runeChoice';
-import { resetCombatFlags, takeDamage, fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
+import { fightMonster, pvpVpForAttack, pvpVpPerCorrupted, resolveEncounterCombat } from './combat';
 import { applyTrigger, applyCultivate, applyRest, awakenedClassCounts } from './effects/apply';
 import { gainSpiritAugments, runAction, GENERIC_AUGMENT_RUNE_ID } from './effects/actions';
 import { ownerAugmentCapacity, isSpiritAugmentClass } from './augments';
@@ -214,8 +211,6 @@ function buildPlayerState(seatColor: SeatColor, seat: LobbySeatState): PrivatePl
 		spawnedItems: [],
 		spiritAugmentAttachments: [],
 		pendingDestination: null,
-		pendingNavigationPower: null,
-		navigationPower: null,
 		attackDice: [],
 		initiative: 0,
 		actionsUsedThisRound: [],
@@ -454,19 +449,11 @@ function returnHandDrawsToBags(state: PublicGameState, player: PrivatePlayerStat
  * gains, and the draw queue.
  */
 /** Draw size and summon limit of a summon from `sourceBag`: draw 4, summon 2 (Spirit World and
- *  Arcane Abyss). The Power Tidal Calling at the Water Region: draw 8. */
+ *  Arcane Abyss). */
 export function summonDrawSizes(
-	sourceBag: SpiritSourceBag,
-	catalog?: unknown,
-	player?: Pick<PrivatePlayerState, 'navigationPower' | 'navigationDestination'> | null
+	_sourceBag: SpiritSourceBag,
+	_catalog?: unknown
 ): { draw: number; pick: number } {
-	if (sourceBag !== ARCANE_ABYSS_BAG) {
-		// Power "Tidal Calling", committed at the Water Region: draw 8.
-		const tidalCalling =
-			player?.navigationPower === 'tidal-calling' &&
-			player.navigationDestination === 'Water Region';
-		return { draw: tidalCalling ? 8 : 4, pick: 2 };
-	}
 	return { draw: 4, pick: 2 };
 }
 
@@ -524,7 +511,7 @@ function queueOrBeginDraw(
 	autoAwaken = false,
 	catalog?: unknown
 ) {
-	const sizes = summonDrawSizes(sourceBag, catalog, player);
+	const sizes = summonDrawSizes(sourceBag, catalog);
 	// Mountain Monk awakens by a Spirit World Summon done with no Cursed Spirit.
 	if (sourceBag === SPIRIT_WORLD_BAG) recordSpiritWorldSummonAwakenProgress(player);
 	if (player.pendingDraw || player.handDraws.length > 0) {
@@ -930,7 +917,7 @@ function locationDeadlineBlockingSeats(state: PublicGameState): SeatColor[] {
 		const p = state.players[seat];
 		if (!p) return false;
 		if (pendingDiceReplacement(p)) return true;
-		if (p.pendingReward || p.navigationPowerOffers?.length || p.pendingNavigationTrade) return true;
+		if (p.pendingReward) return true;
 		if (inUnresolvedCombat.has(seat)) return true;
 		if (p.pendingDraw || (p.handDraws?.length ?? 0) > 0 || (p.pendingDrawQueue?.length ?? 0) > 0)
 			return true;
@@ -1112,7 +1099,32 @@ function refillEmptyMarketSlots(state: PublicGameState) {
 	}
 }
 
+/**
+ * For old stored games: Navigation Powers were removed (28 December 2026). A stored player may
+ * still carry their fields (held Powers, an open choice, a trade): drop them, so that an unfinished
+ * Power choice holds nobody and no private field reaches another seat's projection.
+ */
+const NAVIGATION_POWER_FIELDS = [
+	'powerInventory',
+	'pendingPowerDrafts',
+	'pendingPowerReplacement',
+	'pendingNavigationPower',
+	'pendingNavigationTrade',
+	'navigationPower',
+	'navigationPowerOffers',
+	'navigationPowerUsed',
+	'navigationPowerTradeEnabled',
+	'navigationPowerCombatEnabled',
+	'navigationPowerBattleTriggered',
+	'navigationPowerTemporaryDice'
+];
+function dropNavigationPowers(player: PrivatePlayerState): void {
+	const stored = player as unknown as Record<string, unknown>;
+	for (const field of NAVIGATION_POWER_FIELDS) delete stored[field];
+}
+
 function ensurePlayerCollections(player: PrivatePlayerState) {
+	dropNavigationPowers(player);
 	// Migrate saved spirit traits and bound augments without changing their IDs.
 	for (const spirit of player.spirits ?? [])
 		spirit.classes = currentClassCounts(spirit.classes ?? {}, spirit);
@@ -1152,12 +1164,6 @@ function ensurePlayerCollections(player: PrivatePlayerState) {
 	player.initiative ??= 0;
 	player.phaseReady ??= false;
 	player.pendingDestination ??= null;
-	player.powerInventory ??= [];
-	player.pendingPowerDrafts ??= [];
-	player.navigationPowerOffers ??= [];
-	player.pendingNavigationTrade ??= null;
-	player.pendingNavigationPower ??= null;
-	player.navigationPower ??= null;
 	player.lastAction ??= null;
 	// Effect-framework fields (tolerate snapshots persisted before these existed).
 	player.damageReduction ??= 0;
@@ -1580,7 +1586,6 @@ export function applyGameCommand(
 	if (result.ok) {
 		const owner = actor.seatColor && result.state.players[actor.seatColor];
 		if (owner) refreshDiceReplacements(owner);
-		refreshNavigationPowerOffers(result.state);
 		autoAdvanceResolution(result.state, catalog);
 	}
 	return result;
@@ -1630,102 +1635,7 @@ function reduceCommand(
 		}
 		return success(state);
 	}
-	const powerBlockers = navigationPowerBlockers(state, actor.seatColor);
-	if (
-		powerBlockers.length &&
-		![
-			'resolveNavigationPower',
-			'chooseNavigationPower',
-			'forceAdvancePhase',
-			'debugGrant'
-		].includes(command.type)
-	) {
-		// Say whose choice it is: "resolve first" read as the actor's own Power even when the
-		// table was waiting on another seat.
-		const others = powerBlockers.filter((s) => s !== actor.seatColor);
-		return failure(
-			'power_pending',
-			others.length === powerBlockers.length
-				? `Waiting for ${others.join(' and ')} to resolve a Navigation Power choice.`
-				: 'Resolve your Navigation Power choice first.'
-		);
-	}
-	const mandatory = actorPlayer?.navigationPowerOffers?.filter((o) => o.mandatory) ?? [];
-	if (
-		mandatory.length &&
-		command.type !== 'forceAdvancePhase' &&
-		!(command.type === 'resolveNavigationPower' && mandatory.some((o) => o.id === command.offerId))
-	)
-		return failure('power_pending', 'Choose which Rune to give first.');
-	if (
-		actorPlayer &&
-		['endLocationActions', 'commitBenefits', 'commitAwakening', 'commitCleanup'].includes(
-			command.type
-		) &&
-		((actorPlayer.pendingPowerDrafts?.length &&
-			actorPlayer.actionsUsedThisRound.includes('gain-power')) ||
-			actorPlayer.pendingNavigationTrade)
-	)
-		return failure('power_pending', 'Finish your power choice or trade first.');
 	switch (command.type) {
-		case 'chooseNavigationPower': {
-			const a = activePlayerForActor(state, actor);
-			if (state.status !== 'active' || !a)
-				return failure('seat_required', 'Only active players may choose a power.');
-			const choices = a.player.pendingPowerDrafts?.[0];
-			if (!choices?.includes(command.powerId))
-				return failure('power_not_offered', 'Choose one of the revealed powers.');
-			if (a.player.pendingPowerReplacement) {
-				const oldIndex = a.player.powerInventory?.indexOf(command.replacePowerId!) ?? -1;
-				if (oldIndex < 0 || command.replacePowerId === command.powerId)
-					return failure('power_replacement_required', 'Choose a held Power to replace.');
-				a.player.powerInventory!.splice(oldIndex, 1);
-				a.player.pendingPowerReplacement = false;
-			}
-			(a.player.powerInventory ??= []).push(command.powerId);
-			a.player.pendingPowerDrafts!.shift();
-			a.player.phaseReady = false;
-			return success(state);
-		}
-		case 'acquireNavigationPower':
-			// A stale client must not revive the retired shortcut or spend a rune.
-			return failure('no_interaction', 'Power trades have been removed.');
-		case 'resolveNavigationPower': {
-			const a = activePlayerForActor(state, actor);
-			if (state.status !== 'active' || !a)
-				return failure('seat_required', 'Only active players may resolve powers.');
-			const resolved = resolveNavigationPowerChoice(
-				state,
-				a.seatColor,
-				command,
-				catalog,
-				navigationPowerHooks
-			);
-			if (!resolved.ok)
-				return failure('power_invalid', resolved.error ?? 'That power effect is unavailable.');
-			if (
-				!state.activeSeats.some(
-					(s) => (state.players[s]?.navigationPowerOffers?.length ?? 0) > 0
-				) &&
-				state.phase === 'encounter'
-			)
-				tryAdvanceFromEncounter(state, catalog);
-			return success(state);
-		}
-		case 'tradeNavigationPower': {
-			const a = activePlayerForActor(state, actor);
-			if (state.status !== 'active' || !a)
-				return failure('seat_required', 'Only active players may trade.');
-			const trade = proposePowerTrade(state, a.seatColor, command);
-			return trade.ok ? success(state) : failure('trade_invalid', trade.error!);
-		}
-		case 'respondNavigationPowerTrade': {
-			const a = activePlayerForActor(state, actor);
-			if (state.status !== 'active' || !a)
-				return failure('seat_required', 'Only active players may trade.');
-			const trade = respondPowerTrade(state, a.seatColor, command.tradeId, command.accept);
-			return trade.ok ? success(state) : failure('trade_invalid', trade.error!);
-		}
 		case 'claimSeat': {
 			if (state.status !== 'lobby') {
 				return failure('seat_locked', 'Seats can only be claimed before the game starts.');
@@ -1932,8 +1842,6 @@ function reduceCommand(
 			refillEmptyMarketSlots(state);
 			// Initialize the simultaneous round loop (round 1, navigation phase).
 			initRoundLoop(state);
-			// No starting Power: Powers are out of the game since 2026-12-05 (Michael: "completely get
-			// rid of power cards"). The Power code stays so that older saved games load and finish.
 			return success(state);
 		}
 
@@ -1957,7 +1865,7 @@ function reduceCommand(
 				return failure('slot_mismatch', 'A reward hex does not take a spirit slot.');
 			}
 			if (draw?.rewardId) {
-				applySpiritWorldReward(state, activePlayer.player, draw.rewardId as SpiritWorldRewardId, (s, exclude) => drawPowerChoices(s, exclude, catalog));
+				applySpiritWorldReward(activePlayer.player, draw.rewardId);
 				// Reward hexes are reusable one-shot tokens: resolve the effect, then
 				// immediately return this token to its own bag for a later draw.
 				state.bags.rewardHexes ??= { count: 0, contents: [] };
@@ -2153,7 +2061,7 @@ function reduceCommand(
 			// it does not refund summons. Cap the kept summon limit at the new draw size.
 			const { sourceBag, summonLimit, summonedCount, autoAwaken } = pendingDraw;
 			returnHandDrawsToBags(state, player);
-			if (!startDraw(state, player, sourceBag, autoAwaken, summonDrawSizes(sourceBag, catalog, player))) {
+			if (!startDraw(state, player, sourceBag, autoAwaken, summonDrawSizes(sourceBag, catalog))) {
 				// Bag emptied out (the returned spirits should still be there, so this is
 				// only reachable if the bag is otherwise empty) — leave the player draw-less.
 				player.redrawAvailable = false;
@@ -2642,17 +2550,7 @@ function reduceCommand(
 			if (!(ALL_DESTINATIONS as readonly string[]).includes(command.destination)) {
 				return failure('destination_invalid', `${command.destination} is not a valid destination.`);
 			}
-			if (command.navigationPowerId != null && !isNavigationPowerId(command.navigationPowerId)) {
-				return failure('navigation_power_invalid', 'That Navigation Power is not available.');
-			}
-			if (
-				command.navigationPowerId &&
-				!(active.player.powerInventory ?? []).includes(command.navigationPowerId)
-			) {
-				return failure('power_not_owned', 'You do not hold that Navigation Power.');
-			}
 			active.player.pendingDestination = command.destination;
-			active.player.pendingNavigationPower = command.navigationPowerId ?? null;
 			state.navigation[active.seatColor] = { locked: true };
 			// NOTE: locking no longer reveals immediately, even when all seats are locked.
 			// The reveal now happens when the navigation deadline expires (forceAdvance /
@@ -2674,7 +2572,6 @@ function reduceCommand(
 				return failure('navigation_unlocked', 'Choose a player to navigate with first.');
 			}
 			active.player.pendingDestination = null;
-			active.player.pendingNavigationPower = null;
 			state.navigation[active.seatColor] = { locked: false };
 			// Pixia takes her choice of a player back: the card comes again.
 			offerPixiaNavigate(state, active.seatColor);
@@ -3197,11 +3094,6 @@ function reduceCommand(
 			});
 
 			switch (grant.kind) {
-				case 'navigationPower':
-					if (!isNavigationPowerId(grant.powerId))
-						return failure('navigation_power_invalid', 'Unknown power.');
-					(player.powerInventory ??= []).push(grant.powerId);
-					break;
 				case 'attackDice':
 					runAction(ctx, { kind: 'gainAttackDice', tier: grant.tier, amount: grant.amount });
 					break;
@@ -3290,7 +3182,7 @@ function reduceCommand(
 			const active = activePlayerForActor(state, actor);
 			if (!active) return failure('seat_required', 'Only seated players can act at a location.');
 			const player = active.player;
-			if (player.phaseReady || player.pendingPowerDrafts?.length) return failure('power_pending', 'Finish your Power choice first.');
+			if (player.phaseReady) return failure('already_ready', 'You have ended your location actions this round.');
 			if (player.pendingDraw || player.handDraws.length > 0) {
 				return failure('draw_pending', 'Resolve your drawn spirits first.');
 			}
@@ -3308,9 +3200,6 @@ function reduceCommand(
 				return failure('no_interaction', 'That location has no such action.');
 			}
 
-			if (interaction.gains.some(g => g.type === 'navigationPower' && g.replace) && !player.powerInventory?.length) {
-				return failure('power_missing', 'You need a held Power to replace.');
-			}
 			// The Monster Fight trade needs the card to fight: it is resolved by startCombat.
 			if (isMonsterFightRow(interaction)) {
 				return failure('fight_card_required', 'Choose the monster card to fight: the Monster Fight is a fight (startCombat with the card from your hand).');
@@ -3322,7 +3211,7 @@ function reduceCommand(
 			}
 
 			// Gain rows are normally once per round. Star Traveler ("each location interaction up to
-			// two times, except at the Arcane Abyss") and an active Tidal Tempo raise the per-row
+			// two times, except at the Arcane Abyss") raises the per-row
 			// allowance (`locationRowAllowance`) — count how many times THIS row has
 			// already run and reject only once the allowance is spent. TRADE rows are REPEATABLE:
 			// the cost is the limiter (each use consumes the paid runes), so they never spend the
@@ -3373,20 +3262,6 @@ function reduceCommand(
 			let restTokens = 0;
 			for (const gain of interaction.gains) {
 				switch (gain.type) {
-					case 'navigationPower': {
-						if (gain.replace) {
-							player.pendingPowerDrafts = [drawPowerChoices(state, player.powerInventory, catalog)];
-							player.pendingPowerReplacement = true;
-							log.push('Choose a held Power to replace, then choose its replacement.');
-						} else {
-							const powers = navigationPowerPool(catalog);
-							const power = powers[nextInt(state.rng, powers.length)];
-							(player.powerInventory ??= []).push(power.id);
-							log.push(`Gained 1 random Power: ${power.name}.`);
-						}
-						player.actionsUsedThisRound.push('gain-power');
-						break;
-					}
 					case 'action': {
 						if (gain.action === 'spiritWorldSummon') {
 							queueOrBeginDraw(state, player, SPIRIT_WORLD_BAG, false, catalog);
@@ -3505,7 +3380,7 @@ function reduceCommand(
 			if (!active || (active.player.navigationDestination !== 'Arcane Abyss' && !plainsTrade)) return failure('not_in_abyss', 'You must be at the Arcane Abyss to draw monster cards (or pay at the Great Plains).');
 			if (active.player.pendingMonsterDraw?.cards.length) return failure('monster_draw_pending', 'Keep one of the revealed monster cards first.');
 			if (plainsTrade) {
-				if (active.player.phaseReady || active.player.pendingPowerDrafts?.length) return failure('power_pending', 'Finish your Power choice first.');
+				if (active.player.phaseReady) return failure('already_ready', 'You have ended your location actions this round.');
 				if (active.player.pendingDraw || active.player.handDraws.length > 0) return failure('draw_pending', 'Resolve your drawn spirits first.');
 				// Any monster may be taken here: a card of a deck, or the permanent monster (Michael, 2026-12-15).
 				const plainsPermanent = command.permanent ? permanentMonsterOf(catalog) : null;
@@ -3603,8 +3478,8 @@ function reduceCommand(
 			if (active.player.navigationDestination !== 'Arcane Abyss' && !fightTrade) {
 				return failure('not_in_abyss', 'You must be at the Arcane Abyss to fight the monster (or pay at the Great Plains).');
 			}
-			if (fightTrade && (active.player.phaseReady || active.player.pendingPowerDrafts?.length))
-				return failure('power_pending', 'Finish your Power choice first.');
+			if (fightTrade && active.player.phaseReady)
+				return failure('already_ready', 'You have ended your location actions this round.');
 			if (fightTrade && (active.player.pendingDraw || active.player.handDraws.length > 0))
 				return failure('draw_pending', 'Resolve your drawn spirits first.');
 			const hand = active.player.monsterHand ?? [];
@@ -4046,12 +3921,6 @@ export function buildSessionProjection(
 			pendingDestination: isOwner ? player.pendingDestination : null,
 			// Pixia's choice of a player is secret until the reveal, like a destination.
 			navigateWith: isOwner || state.revealedDestinations ? (player.navigateWith ?? null) : null,
-			pendingNavigationPower: isOwner ? player.pendingNavigationPower : null,
-			powerInventory: isOwner ? player.powerInventory : [],
-			pendingPowerDrafts: isOwner ? player.pendingPowerDrafts : [],
-			pendingPowerReplacement: isOwner ? player.pendingPowerReplacement : false,
-			navigationPowerOffers: isOwner ? player.navigationPowerOffers : [],
-			pendingNavigationTrade: isOwner ? player.pendingNavigationTrade : null,
 			manualPrompts: isOwner ? player.manualPrompts : [],
 			pendingDecisions: isOwner ? player.pendingDecisions : [],
 			lastAction: isOwner ? player.lastAction : null,
@@ -4147,83 +4016,3 @@ export function buildHistorySnapshotRows(
 			};
 		});
 }
-
-/** Three distinct seeded offers; neither the deck nor another player's hand is public. */
-function drawPowerChoices(
-	state: PublicGameState,
-	exclude: NavigationPowerId[] = [],
-	catalog?: unknown
-): NavigationPowerId[] {
-	const all = navigationPowerPool(catalog).map((p) => p.id);
-	const remaining = all.filter(id => !exclude.includes(id));
-	const pool = remaining.length >= 3 ? remaining : [...all];
-	const choices: NavigationPowerId[] = [];
-	for (let n = 0; n < 3; n++) choices.push(pool.splice(nextInt(state.rng, pool.length), 1)[0]);
-	return choices;
-}
-
-const navigationPowerHooks = {
-	damage(state: PublicGameState, seat: SeatColor, amount: number, log: string[], catalog?: PlayCatalog) {
-		const p = state.players[seat];
-		if (!p) return 0;
-		resetCombatFlags(p);
-		return takeDamage(p, amount, { state, seat }, log, catalog).barrierLost;
-	},
-	// Dormant Powers that say "Train" (Twin Rhythm, the Fire Region Train twice): Train merged
-	// into Rest on 2026-12-05, so their Train is a Rest.
-	train(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
-		applyRest(state, seat, [], { catalog });
-	},
-	cultivate(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog) {
-		const log: string[] = [];
-		applyCultivate(state, seat, log, { catalog });
-		awakenQueuedSpirits(state, seat, log, catalog);
-	},
-	awaken(state: PublicGameState, seat: SeatColor, slot: number, catalog: PlayCatalog) {
-		const player = state.players[seat];
-		const spirit = player?.spirits.find((s) => s.slotIndex === slot);
-		if (!player || !spirit?.isFaceDown) return;
-		spirit.isFaceDown = false;
-		applyTrigger(state, seat, 'awakening', [], {
-			catalog,
-			command: { type: 'awakenSpirit', slotIndex: slot }
-		});
-	},
-	defeatMonster(state: PublicGameState, seat: SeatColor, catalog: PlayCatalog, handIndex?: number) {
-		const player = state.players[seat];
-		const hand = player?.monsterHand ?? [];
-		// Execute the chosen card (reworked Abyssal Execution) or, without one, the toughest card in
-		// hand: the one the player would least like to fight.
-		const index =
-			handIndex ?? hand.reduce((best, card, i) => (card.hp > (hand[best]?.hp ?? -1) ? i : best), -1);
-		const monster = hand[index];
-		if (!player || !monster || monster.hp <= 0) return;
-		const fought = { ...monster, hp: 0 };
-		player.monsterHand = hand.filter((_, i) => i !== index);
-		player.actionsUsedThisRound.push('combat');
-		applyTrigger(state, seat, 'onMonsterKill', [], {
-			catalog,
-			combat: { dealt: monster.maxHp, overkill: 0, killed: true, monsterDifficulty: monster.difficulty, monsterPermanent: monster.permanent === true }
-		});
-		const claim = rewardClaimCount(fought.rewardTrack);
-		if (claim > 0) {
-			player.pendingReward = {
-				monsterId: fought.id,
-				monsterName: fought.name,
-				rewardTrack: [...fought.rewardTrack],
-				chooseAmount: rewardChoiceOf(fought, catalog) ? 1 : claim,
-				...(rewardChoiceOf(fought, catalog) ? { chooseOne: true } : {})
-			};
-		}
-		const killLog = ['Abyssal Execution: defeated the monster without battle.'];
-		state.combats.push({
-			id: nextId(state.rng, 'power-kill'),
-			kind: 'monster',
-			step: 'resolved',
-			killed: true,
-			sides: [{ seat, initiative: 0, rolled: false, damageDealt: 0 }],
-			monster: fought,
-			log: killLog
-		});
-	}
-};

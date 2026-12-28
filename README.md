@@ -15,7 +15,6 @@ Everything is in this repo; the raw art (about 20 GB) is the only part that stay
 | `src/` | The web site and the game engine. A push to `main` deploys it. |
 | `data/` | The working game tables (JSON). `npm run package:release` turns them into a package for the site. |
 | `tools/editor/` | The data editor and image tools (port 8787). See its README. |
-| `tools/replay-check/` | Recorded games that must still replay the same way: `npm run replay-check`. |
 | `scripts/local-game/` | The local game: `npm run local` (port 5317). |
 
 `arc.local.json` (not in git) holds the settings of one computer. On the art host: `{ "artHost": true, "artDir": "~/ArcSpiritsArt" }`.

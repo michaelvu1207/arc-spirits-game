@@ -336,8 +336,6 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 	red.navigationDestination = LOC;
 	red.mats = mats;
 	red.actionsUsedThisRound = [];
-	red.pendingPowerDrafts = [];
-	red.powerInventory = ['thorn-ward'];
 	red.phaseReady = false;
 	red.extraActions = {};
 	red.brokenBarrier = 0;
@@ -352,7 +350,7 @@ function locationState(mats: MatSlotSnapshot[], patch: Partial<PrivatePlayerStat
 }
 
 describe('computeAffordances — location interactions (§5.2)', () => {
-	test('the Great Plains offers no Power trade and no monster action when all cards are gone', () => {
+	test('the Great Plains offers no monster action when all cards are gone', () => {
 		const state = locationState([
 			mat(1, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
 			mat(2, { id: CYBER_RUNE, originId: CYBER_ORIGIN, name: 'Mountain Region Rune' }),
@@ -674,8 +672,6 @@ describe('encounter + infiltrator affordances (§5.4)', () => {
 		const blue = state.players.Blue!;
 		red.navigationDestination = 'Fire Region';
 		red.actionsUsedThisRound = [];
-	red.pendingPowerDrafts = [];
-	red.powerInventory = ['thorn-ward'];
 	red.phaseReady = false;
 		red.spirits = [
 			{ slotIndex: 1, id: 'inf', name: 'Infil', cost: 2, classes: { 'Mountain Goat': 1 }, origins: {}, isFaceDown: false }

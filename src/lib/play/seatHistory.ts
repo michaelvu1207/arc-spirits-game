@@ -37,16 +37,9 @@ export const BOT_REASON_MAX = 400;
 /** Longest stored label, in characters. */
 export const HISTORY_LABEL_MAX = 200;
 
-/** Commands about a seat's private Navigation Powers (the cards, offers and trade proposals are
- *  private in the projection; publicLabelFor tells nothing of them either). */
-const PRIVATE_COMMANDS: ReadonlySet<string> = new Set([
-	'chooseNavigationPower',
-	'resolveNavigationPower',
-	'tradeNavigationPower',
-	'respondNavigationPowerTrade'
-]);
-/** What a redacted private entry says while the game runs. */
-export const PRIVATE_ENTRY_LABEL = 'A private Navigation Power choice (shown when the game ends)';
+/** What a redacted private entry says while the game runs. Only an old stored game has such entries
+ *  (`entry.private`: a private Power choice; Navigation Powers were removed, 28 December 2026). */
+export const PRIVATE_ENTRY_LABEL = 'A private choice (shown when the game ends)';
 
 /** Plain text, at most `max` characters: control characters removed (line breaks kept, at most
  *  one blank line in a row), spaces collapsed, trimmed. Empty → undefined. */
@@ -108,7 +101,6 @@ export function recordSeatHistory(
 	const reason = cleanBotText(input.reason, BOT_REASON_MAX);
 	if (reason) entry.reason = reason;
 	if (navigationIsSecret(before)) entry.secret = true;
-	if (input.commandType && PRIVATE_COMMANDS.has(input.commandType)) entry.private = true;
 	if (input.auto) entry.auto = true;
 	const log = { ...(state.seatHistory ?? state.botReasoning ?? {}) };
 	log[seat] = [...(log[seat] ?? []), entry].slice(-SEAT_HISTORY_CAP);
@@ -135,7 +127,7 @@ export interface SeatHistory {
 /**
  * What `viewerSeat` may read of `seat`'s log in `state` now (the server-side secrecy rule).
  * The seat itself reads everything it did; anyone else (another seat, a spectator) does not
- * see a secret Navigation choice before the reveal, nor a private Power choice before the end.
+ * see a secret Navigation choice before the reveal, nor a private entry of an old game before the end.
  */
 export function visibleHistory(
 	state: PublicGameState,

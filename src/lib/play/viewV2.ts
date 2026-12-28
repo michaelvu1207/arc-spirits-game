@@ -79,7 +79,6 @@ export interface RoomViewMember {
  *  conditions seatHasResolutionWork checks (phases.ts:49). */
 export interface PendingWorkDescriptor {
 	kind:
-		| 'power'
 		| 'draw' // pendingDraw / pendingDrawQueue / handDraws — a summon in flight
 		| 'reward' // pendingReward — an unclaimed monster/location reward
 		| 'claim' // pendingAwakenReward — Benefits class grants to claim
@@ -184,7 +183,6 @@ export interface ResolvedRewardOption {
 	iconToken: string;
 	/** The claimable effect's discriminant. */
 	effect:
-		| 'navigationPower'
 		| 'vp'
 		| 'rune'
 		| 'chooseRune'
@@ -408,14 +406,10 @@ export function computeLegalCommandTypes(
  * client uses `pendingWork` (not this list) to decide whether a prompt actually needs surfacing.
  */
 const CANDIDATE_TYPES_BY_PHASE: Record<GamePhase, GameCommandType[]> = {
-	navigation: ['lockNavigation', 'unlockNavigation', 'chooseNavigationPower', 'resolveDecision'],
-	encounter: ['passEncounter', 'initiatePvp', 'resolveNavigationPower', 'resolveDecision'],
+	navigation: ['lockNavigation', 'unlockNavigation', 'resolveDecision'],
+	encounter: ['passEncounter', 'initiatePvp', 'resolveDecision'],
 	location: [
 		'resolveDecision',
-		'tradeNavigationPower',
-		'chooseNavigationPower',
-		'resolveNavigationPower',
-		'respondNavigationPowerTrade',
 		'spawnHandSpirit',
 		'discardHandDraws',
 		'redrawHandDraws',
@@ -427,17 +421,11 @@ const CANDIDATE_TYPES_BY_PHASE: Record<GamePhase, GameCommandType[]> = {
 		'endLocationActions'
 	],
 	benefits: [
-		'chooseNavigationPower',
-		'resolveNavigationPower',
-		'respondNavigationPowerTrade',
 		'resolveAwakenReward',
 		'placeAugmentOnSpirit',
 		'commitBenefits'
 	],
 	awakening: [
-		'chooseNavigationPower',
-		'resolveNavigationPower',
-		'respondNavigationPowerTrade',
 		'awakenSpirit',
 		'manualAwaken',
 		'resolveDecision',
@@ -446,9 +434,6 @@ const CANDIDATE_TYPES_BY_PHASE: Record<GamePhase, GameCommandType[]> = {
 		'commitAwakening'
 	],
 	cleanup: [
-		'chooseNavigationPower',
-		'resolveNavigationPower',
-		'respondNavigationPowerTrade',
 		'discardSpirit',
 		'discardRune',
 		'commitCleanup'
@@ -471,20 +456,6 @@ function representativeCommand(
 	player: PrivatePlayerState
 ): GameCommand | null {
 	switch (type) {
-		case 'chooseNavigationPower':
-			return player.pendingPowerDrafts?.[0]?.[0]
-				? { type, powerId: player.pendingPowerDrafts[0][0], ...(player.pendingPowerReplacement ? { replacePowerId: player.powerInventory?.find(id => id !== player.pendingPowerDrafts?.[0]?.[0]) } : {}) }
-				: null;
-		case 'resolveNavigationPower': {
-			const offer = player.navigationPowerOffers?.[0];
-			return offer?.options[0] ? { type, offerId: offer.id, optionId: offer.options[0].id } : null;
-		}
-		case 'respondNavigationPowerTrade':
-			return player.pendingNavigationTrade
-				? { type, tradeId: player.pendingNavigationTrade.id, accept: false }
-				: null;
-		case 'tradeNavigationPower':
-			return player.navigationPowerTradeEnabled ? { type, targetSeat: 'Red' } : null;
 		case 'lockNavigation':
 			return { type, destination: ALL_DESTINATIONS[0] };
 		case 'unlockNavigation':
@@ -569,15 +540,6 @@ export function describePendingWork(
 			pickerSpecs: picker ? [picker] : []
 		}];
 	}
-	if (player.navigationPowerOffers?.length)
-		work.push({
-			kind: 'power',
-			label: 'Resolve Navigation Power',
-			count: player.navigationPowerOffers.length
-		});
-	if (player.pendingNavigationTrade) work.push({ kind: 'power', label: 'Resolve the trade offer' });
-	if (player.pendingPowerDrafts?.length && player.actionsUsedThisRound.includes('gain-power'))
-		work.push({ kind: 'power', label: 'Choose a Power', count: player.pendingPowerDrafts.length });
 
 	const pixia = pixiaDecisionInPhase(state.phase, player);
 	if (pixia) {
@@ -782,9 +744,7 @@ export function computeLocationInteractions(
 		}
 		const affordable = plains
 			? plains.draw || plains.fight
-			: !noBattleAction && !player.phaseReady && !player.pendingPowerDrafts?.length &&
-				canAfford(interaction, mats, costOpts) &&
-				(!interaction.gains.some(g => g.type === 'navigationPower' && g.replace) || !!player.powerInventory?.length);
+			: !noBattleAction && !player.phaseReady && canAfford(interaction, mats, costOpts);
 		const noEffectNow = interactionHasNoEffect(interaction, player);
 
 		const repeatable = interaction.kind === 'trade';

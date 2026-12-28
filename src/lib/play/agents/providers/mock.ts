@@ -28,7 +28,6 @@ export interface MockOptions {
 const GREEDY_ORDER = [
 	'reward',
 	'decision',
-	'power',
 	'awaken',
 	'augment',
 	'fight',

@@ -284,7 +284,7 @@ describe('heuristic planners at the Abyss', () => {
 		expect(plan[0]).toEqual({ type: 'startCombat', handIndex: 1 });
 	});
 
-	/** Run the medium planner (through any navigation-power prompt) until it locks a destination. */
+	/** Run the medium planner until it locks a destination. */
 	function lockedDestination(state: PublicGameState): NavigationDestination | null {
 		for (let tick = 0; tick < 8; tick++) {
 			const plan = planBotPhaseActions(state, 'Red', CATALOG, firstChoice, profileFor('medium'));

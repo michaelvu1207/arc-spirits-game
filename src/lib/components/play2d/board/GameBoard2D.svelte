@@ -29,9 +29,7 @@
 	import { monsterFightsLeft } from '$lib/play/locationInteractions';
 	import { abyssAffordance } from '$lib/play/abyssAffordance';
 	import { buildMonsterRewards } from '$lib/play/monsterRewards';
-	import { navigationPowerChoice } from '$lib/play/navigationPowerView';
 	import SeatColumn from '../seat/SeatColumn.svelte';
-	import NavigationPowerStage from '../stage/NavigationPowerStage.svelte';
 	import { LOCATION_ACCENT, splatFor } from '$lib/play/locations';
 	import { fixedGainLabel, spiritImageMap, playerRing, storageUrl } from '../helpers';
 	import BoardTopBar from './BoardTopBar.svelte';
@@ -235,8 +233,7 @@
 			myPlayer?.pendingDraw ||
 			myPlayer?.pendingReward ||
 			(room.phase === 'cleanup' && myPlayer?.pendingCorruptionDiscard) ||
-			activeAction !== null ||
-			powerChoice !== null
+			activeAction !== null
 		) {
 			viewedSeat = null;
 		}
@@ -248,11 +245,8 @@
 	// pendingCorruptionDiscard / unplacedAugments state.
 
 	// Picking a realm locks it immediately. Change selection reopens the dial.
-	// Only legacy saves can have a Power choice in progress. Neither a held
-	// Power nor a spendable rune is an action in the current game.
-	const powerChoice = $derived(replacingDice ? null : navigationPowerChoice(room, mySeat));
 	const playerNavigation = $derived(navOpen && !!mySeat && navigatesWithAPlayer(room, mySeat));
-	const canNavigate = $derived(navOpen && !navExpired && !!mySeat && !powerChoice && !replacingDice && !busy);
+	const canNavigate = $derived(navOpen && !navExpired && !!mySeat && !replacingDice && !busy);
 	const canPickDestination = $derived(canNavigate && !playerNavigation);
 	// Show a choice immediately, without editing the store's decision or inventing a
 	// destination. A rejection, new round or replacement card drops this local preview.
@@ -459,22 +453,20 @@
 	});
 
 	// ── Who owns the centre of the screen ───────────────────────────────────────
-	// The starting-spirits show, the destination reveal, the dive into the realm and a Power
-	// choice each take the whole centre. ONE owns it at a time and the others wait their turn
+	// The starting-spirits show, the destination reveal and the dive into the realm
+	// each take the whole centre. ONE owns it at a time and the others wait their turn
 	// (stagePriority.ts) — none is drawn on top of another.
 	const moment = $derived(
 		stageMoment({
 			startCutscene: showStartCutscene && !!myPlayer,
 			destinationReveal: revealSeq === 'reveal' || forceDestinationReveal,
-			realmEnter: revealSeq === 'enter' && !!enteredRealm,
-			powerChoice: powerChoice !== null
+			realmEnter: revealSeq === 'enter' && !!enteredRealm
 		})
 	);
 	// These animations are siblings of the HUD. In particular the portal is
 	// transparent to pointer events: without inert, a tap during the dive can
-	// pass the turn before any of the location choices have appeared. The
-	// in-stage Power picker, unlike the cinematic overlays, lives IN the HUD.
-	const boardCovered = $derived(moment !== null && moment !== 'powerChoice');
+	// pass the turn before any of the location choices have appeared.
+	const boardCovered = $derived(moment !== null);
 
 	// ── State-change sound effects (boardSounds.svelte.ts) ──────────────────────
 	watchBoardSounds(
@@ -572,7 +564,7 @@
 	let sidePage = $state<'traits' | 'players' | null>(null);
 	// On a paged phone the centre is its own swipe page: bring it forward when a choice opens there.
 	$effect(() => {
-		if (moment === 'powerChoice' || playerNavigation || needsPixiaGain) frame?.showStage();
+		if (playerNavigation || needsPixiaGain) frame?.showStage();
 	});
 
 
@@ -627,10 +619,7 @@
 		playSfx('nav-lock');
 		applyOptimistic((r) => {
 			const p = seat ? r.players[seat] : null;
-			if (p) {
-				p.pendingDestination = destination;
-				p.pendingNavigationPower = null;
-			}
+			if (p) p.pendingDestination = destination;
 			if (seat && r.navigation[seat]) r.navigation[seat].locked = true;
 		});
 		void send('lock', { type: 'lockNavigation', destination });
@@ -790,7 +779,7 @@
 			rewardAutoClaimed ||
 			busy ||
 			rewardNeedsChoice ||
-			// Not while something else owns the centre (a reveal, a Power choice) or a forced
+			// Not while something else owns the centre (a reveal) or a forced
 			// discard is owed: the rewards are taken where the player can see them arrive.
 			moment !== null ||
 			!!myPlayer?.pendingCorruptionDiscard ||
@@ -1077,9 +1066,9 @@
 				room.phase === 'cleanup' ||
 				room.phase === 'encounter')
 	);
-	// A decision is being staged in the centre (a payment takeover, a Power choice): the pass
+	// A decision is being staged in the centre (a payment takeover): the pass
 	// control parks until it is finished or cancelled.
-	const stageDeciding = $derived(replacingDice || needsPixiaGain || stageTakeover !== null || moment === 'powerChoice');
+	const stageDeciding = $derived(replacingDice || needsPixiaGain || stageTakeover !== null);
 	// The RULES verdict comes from the engine when available (F3: the client no
 	// longer re-derives phase legality and misses cases like a location-phase
 	// corruption discard). Without affordances, keep the legacy client guess.
@@ -1172,9 +1161,7 @@
 			canPassTurn &&
 			!busy &&
 			!hasLocationContent &&
-			!hasManualPrompts &&
-			!powerChoice &&
-			!myPlayer?.pendingNavigationTrade
+			!hasManualPrompts
 	);
 	// Pass for the player after a short beat (so a just-flipped result card is read).
 	let locationPassTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1331,7 +1318,6 @@
 						onExitConfirmed={unlockDestination}
 						{inRealm}
 						holdRealmEntry={navView === 'reveal' || navView === 'enter'}
-						covered={moment === 'powerChoice'}
 						focusedDestination={browseFocus}
 						onHoverDestination={(d) => {
 							if (d && d !== hoveredDestination) playSfx('nav-hover', { volume: 0.4 });
@@ -1366,20 +1352,6 @@
 						seatAffordances={myAffordances}
 						onTakeoverChange={(view) => (stageTakeover = view)}
 					/>
-				{/if}
-				{#if moment === 'powerChoice' && powerChoice}
-					<!-- A Power choice owns the centre: the stage under it stays mounted (its
-					     staged picks survive) but is not drawn until the choice is answered. -->
-					<div class="stage-moment" data-testid="stage-moment-power">
-						<NavigationPowerStage
-							kind={powerChoice}
-							{room}
-							{mySeat}
-							{busy}
-							error={actionError}
-							onCommand={(command) => send('power', command)}
-						/>
-					</div>
 				{/if}
 			{/snippet}
 			{#snippet foot()}
@@ -1446,8 +1418,7 @@
 		<BagViewer {room} {spiritImages} onClose={() => (bagOpen = false)} />
 	{/if}
 
-	<!-- A Power choice shows its own error, in the stage. -->
-	{#if actionError && moment !== 'powerChoice'}<div class="error">{actionError}</div>{/if}
+	{#if actionError}<div class="error">{actionError}</div>{/if}
 	{#if room.status === 'finished'}
 		<PostGameView {room} {mySeat} {assets} {spiritImages} />
 	{/if}
@@ -1542,19 +1513,6 @@
 	.coach-host.held {
 		visibility: hidden;
 	}
-	/* A moment that owns the centre (a Power choice): it fills the stage area and nothing
-	   else — never the whole screen. */
-	.stage-moment {
-		position: absolute;
-		inset: 0;
-		z-index: 4;
-		display: flex;
-		justify-content: center;
-		box-sizing: border-box;
-		padding-top: var(--stage-instruction-top, 0.75rem);
-		pointer-events: auto;
-	}
-
 	.error {
 		position: absolute;
 		top: 56px;

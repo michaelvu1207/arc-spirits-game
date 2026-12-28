@@ -115,22 +115,11 @@ describe('attack-dice replacement for bots', () => {
 		}
 	);
 
-	it('keeps the answer actionable even when a mandatory power is also open', () => {
+	it('keeps the answer actionable and is the only thing offered', () => {
 		const state = fullPool();
 		const me = state.players.Red!;
-		me.navigationPowerOffers = [
-			{
-				id: 'power',
-				kind: 'give-rune',
-				mandatory: true,
-				powerId: 'stone-shelter',
-				prompt: 'Pick a rune',
-				options: [{ id: '0', label: 'First rune' }]
-			}
-		];
 		offerDiceReplacement(state, me, 'arcane', 1);
 		const surface = agentLegalCommands(state, 'Red', catalog);
-		expect(surface.powerPrompt).toBe(false);
 		expect(surface.commands).toHaveLength(4);
 		expect(legalActionsWithNext(state, 'Red', catalog).map((o) => o.cmd)).toEqual(surface.commands);
 		expect(surface.commands).toContainEqual(planBotPhaseActions(state, 'Red', catalog)[0]);
@@ -180,11 +169,9 @@ describe('attack-dice replacement for bots', () => {
 		expect(features()[0].slice(p, p + 2)).toEqual([0.5, 0.1]);
 	});
 
-	it('matches the exact selection, not an omitted pick or a temporary die', () => {
-		const state = fullPool(['basic', 'enchanted', 'basic']);
+	it('matches the exact selection, not an omitted pick', () => {
+		const state = fullPool(['arcane', 'enchanted', 'basic']);
 		const me = state.players.Red!;
-		me.attackDice.push({ instanceId: 'arcane-die', tier: 'arcane' });
-		me.navigationPowerTemporaryDice = ['die-private-0'];
 		offerDiceReplacement(state, me, 'arcane', 2);
 		const [cmd] = planBotPhaseActions(state, 'Red', catalog);
 		if (cmd.type !== 'resolveDecision') throw new Error(cmd.type);

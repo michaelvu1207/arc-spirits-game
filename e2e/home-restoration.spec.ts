@@ -30,7 +30,7 @@ for (const viewport of [
 		await page.screenshot({ path: testInfo.outputPath('restored-home.png'), fullPage: true });
 		await page.getByTestId('solo-play').click();
 		await page.waitForURL(/\/play\/[A-Z0-9]+/);
-		await expect(page.getByTestId('navigation-power-draft')).toBeVisible();
+		await expect(page.getByTestId('main-stage')).toBeVisible();
 		const view: any = await getRoomView(page);
 		expect(view.projection.activeSeats).toHaveLength(1);
 	});

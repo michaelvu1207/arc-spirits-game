@@ -31,10 +31,7 @@
 	const spec = $derived(decisionPickerSpec(decision, player));
 	const eligible = $derived(new Set(spec?.eligibleInstanceIds));
 	const limit = $derived(spec?.count ?? 0);
-	// Temporary combat bonuses aren't one of the ten slots being offered.
-	const pool = $derived(
-		player.attackDice.filter((d) => !player.navigationPowerTemporaryDice?.includes(d.instanceId))
-	);
+	const pool = $derived(player.attackDice);
 	let picks = $state<AttackDie[]>([]);
 
 	// An upgrade can change the value of a die without changing its id. Never commit

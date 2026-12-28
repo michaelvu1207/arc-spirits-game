@@ -29,7 +29,7 @@ if (art?.id === artId) {
 				value,
 				value.startsWith('hex_spirits/')
 					? ['static/monster-cards/difficulty-1-back.webp', 'image/webp']
-					: ['static/icons/navigation-power.svg', 'image/svg+xml']
+					: ['static/icons/rest.svg', 'image/svg+xml']
 			);
 		}
 		return value;

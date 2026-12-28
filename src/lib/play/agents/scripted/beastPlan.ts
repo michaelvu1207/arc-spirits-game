@@ -114,20 +114,12 @@ export interface PlanRules {
 	cache: Map<string, PlanCard | null>;
 }
 
-/** What a committed Navigation Power changes in this round's fights. */
+/** What may differ in this round's fights. */
 export interface FightMods {
-	/** Damage taken off every monster hit. */
-	reduce?: number;
 	/** The player strikes first: a kill is not answered. */
 	strikeFirst?: boolean;
-	extraDamage?: number;
-	/** After the first battle that does not kill: Max Barrier and Barrier gained, points gained. */
-	failMaxBarrier?: number;
-	failVp?: number;
 	/** Fight this card first (index in `hand`), whatever the habit would pick. */
 	first?: number;
-	/** Fight no card. */
-	noFight?: boolean;
 }
 
 /** A draw of the visit: a deck (1-3), the permanent monster (0), no draw (-1), or a known card. */
@@ -250,7 +242,7 @@ function fight(
 	const card = s.hand[index];
 	damage = damageTo(card, damage);
 	const kills = damage >= card.hp - 1e-9;
-	if (!(mods.strikeFirst && kills)) s.barrier -= Math.max(0, card.hit - (mods.reduce ?? 0));
+	if (!(mods.strikeFirst && kills)) s.barrier -= card.hit;
 	const spare = damage - card.hp;
 	card.hp -= damage;
 	if (!kills) return false;
@@ -268,10 +260,9 @@ function bestTarget(s: PlanState, r: PlanRules, damage: number, mods: FightMods)
 	let best = -1;
 	let bestPace = 0;
 	s.hand.forEach((card, i) => {
-		const hit = Math.max(0, card.hit - (mods.reduce ?? 0));
-		const safe = s.barrier > hit || (mods.strikeFirst === true && damageTo(card, damage) >= card.hp - 1e-9);
+		const safe = s.barrier > card.hit || (mods.strikeFirst === true && damageTo(card, damage) >= card.hp - 1e-9);
 		if (!safe) return;
-		const pace = cardPace(card, damage, r, mods.reduce ?? 0);
+		const pace = cardPace(card, damage, r);
 		if (pace > bestPace) {
 			best = i;
 			bestPace = pace;
@@ -283,25 +274,15 @@ function bestTarget(s: PlanState, r: PlanRules, damage: number, mods: FightMods)
 /** A visit to the Arcane Abyss: the draw, then as many fights as the round allows. */
 export function applyAbyss(s: PlanState, r: PlanRules, draw: Draw, mods: FightMods = {}): void {
 	addDraw(s, r, draw);
-	if (mods.noFight) return;
-	const damage = planDamage(s) + (mods.extraDamage ?? 0);
+	const damage = planDamage(s);
 	if (damage <= 0) return;
-	let failPaid = false;
 	for (let n = 0; n < r.fightsPerRound; n++) {
 		const index =
 			n === 0 && mods.first !== undefined && mods.first < s.hand.length
 				? mods.first
 				: bestTarget(s, r, damage, mods);
 		if (index < 0) break;
-		const killed = fight(s, r, index, damage, mods);
-		if (!killed && !failPaid) {
-			failPaid = true;
-			if (mods.failMaxBarrier) {
-				s.maxBarrier = Math.min(r.maxBarrierCap, s.maxBarrier + mods.failMaxBarrier);
-				s.barrier = Math.min(s.maxBarrier, s.barrier + mods.failMaxBarrier);
-			}
-			if (mods.failVp) s.vp += mods.failVp;
-		}
+		fight(s, r, index, damage, mods);
 	}
 }
 

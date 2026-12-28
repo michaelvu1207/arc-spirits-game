@@ -110,7 +110,7 @@ describe('recordStepHistory', () => {
 	test('a player gets a destination line at the reveal, not before; nothing is listed for a lock', () => {
 		let state = newGame();
 		const seats = [...state.activeSeats];
-		// Everybody clears their opening Power drafts and locks.
+		// Everybody locks.
 		for (let i = 0; i < 60 && !state.revealedDestinations && state.phase === 'navigation'; i++) {
 			const before = state;
 			const taken = step(state);

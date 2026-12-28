@@ -7,7 +7,6 @@ import type {
 	SpiritAugmentAttachment
 } from '$lib/types';
 import type { RngState } from './rng';
-import type { NavigationPowerOffer } from './navigationPowerEffects';
 
 export const SEAT_COLORS = ['Red', 'Blue', 'Orange', 'Green', 'Purple', 'Yellow'] as const;
 // The three Spirit World locations plus the Arcane Abyss. NOTE: historically this
@@ -149,7 +148,6 @@ export const RUNE_CARRY_LIMIT = 4;
 export type SeatColor = (typeof SEAT_COLORS)[number];
 export type SpiritWorldLocation = (typeof SPIRIT_WORLD_LOCATIONS)[number];
 export type NavigationDestination = (typeof ALL_DESTINATIONS)[number];
-import type { NavigationPowerId } from './navigationPowers';
 // `closed` is a terminal state for a lobby that was abandoned or aged out before
 // the game ever started, or an active game everyone abandoned (see roomLifecycle.ts)
 // — distinct from `finished`, which means a real game ran to completion. Closed rooms
@@ -305,17 +303,6 @@ export function setCorruptionDiscardObligation(
 	const cultist = (player.spirits ?? []).some(
 		(spirit) => !spirit.isFaceDown && (spirit.classes?.['Moon Cultist'] ?? 0) > 0
 	);
-	// Powers of the 2026-11-13 set, first corruption of the round:
-	// Dark Bargain pays 3 VP; Soul Ward cancels this corruption's sacrifice (and its VP debt).
-	if (!player.navigationPowerBattleTriggered) {
-		if (player.navigationPower === 'dark-bargain') {
-			player.navigationPowerBattleTriggered = true;
-			player.victoryPoints = (player.victoryPoints ?? 0) + 3;
-		} else if (player.navigationPower === 'soul-ward') {
-			player.navigationPowerBattleTriggered = true;
-			return 0;
-		}
-	}
 	const counted = Math.min(player.corruptionCount ?? 0, opts?.maxCount ?? Infinity);
 	let owed = Math.max(0, counted - (cultist ? MOON_CULTIST_FEWER_SACRIFICES : 0));
 	// This corruption owes at most `maxOwed`.
@@ -1001,29 +988,7 @@ export interface PendingAugment {
 	hostCapacity?: number;
 }
 
-export interface NavigationPowerTrade {
-	id: string;
-	fromSeat: SeatColor;
-	toSeat: SeatColor;
-	giveSpiritSlots: number[];
-	receiveSpiritSlots: number[];
-	giveRuneSlots: number[];
-	receiveRuneSlots: number[];
-}
-
 export interface PrivatePlayerState {
-	powerInventory?: NavigationPowerId[];
-	pendingPowerDrafts?: NavigationPowerId[][];
-	/** The current paid draft replaces one owned power when confirmed. */
-	pendingPowerReplacement?: boolean;
-	navigationPowerOffers?: NavigationPowerOffer[];
-	navigationPowerUsed?: boolean;
-	navigationPowerTradeEnabled?: boolean;
-	pendingNavigationTrade?: NavigationPowerTrade | null;
-	navigationPowerCombatEnabled?: boolean;
-	navigationPowerBattleTriggered?: boolean;
-	navigationPowerTemporaryDice?: string[];
-
 	playerColor: SeatColor;
 	displayName: string | null;
 	selectedGuardian: string;
@@ -1065,7 +1030,7 @@ export interface PrivatePlayerState {
 	difficulty1Kills?: number;
 	/** Difficulty 3 deck kills for the player readout. Its debuff depends on status, not kills. */
 	difficulty3Kills?: number;
-	/** Draws made in `monsterDrawRound` (one a visit; two with an active Tidal Tempo, never with Star Traveler). */
+	/** Draws made in `monsterDrawRound` (one a visit, also with Star Traveler). */
 	monsterDrawCount?: number;
 	mats: MatSlotSnapshot[];
 	handDraws: HandDrawSnapshot[];
@@ -1114,10 +1079,6 @@ export interface PrivatePlayerState {
 	pendingDestination: NavigationDestination | null;
 	/** Pixia (guardian): the player she navigates with this round; secret until the reveal. */
 	navigateWith?: SeatColor | null;
-	/** Consumable Navigation Power committed with the pending destination. */
-	pendingNavigationPower?: NavigationPowerId | null;
-	/** Consumable Navigation Power committed for the revealed round. */
-	navigationPower?: NavigationPowerId | null;
 	/** Combat dice pool, with tiers (separate from the free-form spawnedDice tool). */
 	attackDice: AttackDie[];
 	/** Combat initiative accumulated this combat. */
@@ -1391,8 +1352,8 @@ export interface SeatHistoryEntry {
 	revision: number;
 	/** Made during a secret Navigation choice: hidden until that round's reveal. */
 	secret?: true;
-	/** A choice about the seat's private Navigation Powers (kept, offered, traded): its label
-	 *  and reason are withheld until the game ends (the cards are private in the projection). */
+	/** Only in old stored games, on a choice about a private Navigation Power (Navigation Powers
+	 *  were removed, 28 December 2026): label and reason are withheld until that game ends. */
 	private?: true;
 	/** Set only in what is served: this entry's label and reason are withheld for now. */
 	redacted?: true;
@@ -1530,7 +1491,6 @@ export interface HistorySnapshotRow {
  * `debugGrant` reducer case.
  */
 export type DebugGrant =
-	| { kind: 'navigationPower'; powerId: NavigationPowerId }
 	| { kind: 'attackDice'; tier: DiceTier; amount: number }
 	| { kind: 'maxBarrier'; amount: number }
 	| { kind: 'vp'; amount: number }
@@ -1559,24 +1519,8 @@ export type GameCommand =
 	| { type: 'startGame'; seed?: number; openingSpirits?: Partial<Record<SeatColor, string[]>> }
 	| { type: 'selectNavigationDestination'; destination: string }
 	// ── Phase machine (2D play mode) ──────────────────────────────────────
-	| {
-			type: 'lockNavigation';
-			destination: NavigationDestination;
-			navigationPowerId?: NavigationPowerId | null;
-	  }
+	| { type: 'lockNavigation'; destination: NavigationDestination }
 	| { type: 'unlockNavigation' }
-	| { type: 'chooseNavigationPower'; powerId: NavigationPowerId; replacePowerId?: NavigationPowerId }
-	| { type: 'acquireNavigationPower'; runeSlot: number }
-	| { type: 'resolveNavigationPower'; offerId: string; optionId: string }
-	| {
-			type: 'tradeNavigationPower';
-			targetSeat: SeatColor;
-			giveSpiritSlots?: number[];
-			receiveSpiritSlots?: number[];
-			giveRuneSlots?: number[];
-			receiveRuneSlots?: number[];
-	  }
-	| { type: 'respondNavigationPowerTrade'; tradeId: string; accept: boolean }
 	| { type: 'endLocationActions' }
 	/** Confirm the Benefits step (rewards claimed) → advance to the Awakening step. */
 	| { type: 'commitBenefits' }

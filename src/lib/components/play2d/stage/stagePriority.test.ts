@@ -19,20 +19,17 @@ describe('showsAugmentPlacement', () => {
 });
 
 describe('stageMoment', () => {
-	const none = { startCutscene: false, destinationReveal: false, realmEnter: false, powerChoice: false };
+	const none = { startCutscene: false, destinationReveal: false, realmEnter: false };
 	it('nothing wants the centre: the normal stage shows', () => {
 		expect(stageMoment(none)).toBeNull();
 	});
-	it('game start: the Power choice waits for the starting-spirits show', () => {
-		expect(stageMoment({ ...none, startCutscene: true, powerChoice: true })).toBe('startCutscene');
-		expect(stageMoment({ ...none, powerChoice: true })).toBe('powerChoice'); // the show is over
-	});
-	it('a Power choice waits for the reveal and the dive into the realm', () => {
-		expect(stageMoment({ ...none, destinationReveal: true, powerChoice: true })).toBe('destinationReveal');
-		expect(stageMoment({ ...none, realmEnter: true, powerChoice: true })).toBe('realmEnter');
+	it('the dive into the realm waits for the show and the reveal', () => {
+		expect(stageMoment({ ...none, startCutscene: true, realmEnter: true })).toBe('startCutscene');
+		expect(stageMoment({ ...none, destinationReveal: true, realmEnter: true })).toBe('destinationReveal');
+		expect(stageMoment({ ...none, realmEnter: true })).toBe('realmEnter'); // the others are over
 	});
 	it('only one moment at a time, whatever asks', () => {
-		const all = { startCutscene: true, destinationReveal: true, realmEnter: true, powerChoice: true };
+		const all = { startCutscene: true, destinationReveal: true, realmEnter: true };
 		expect(stageMoment(all)).toBe(STAGE_MOMENTS[0]);
 	});
 });

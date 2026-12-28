@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// The shared base of the home and relics configs.
 // An isolated local auth/store emulator is mandatory: no production writes.
 export default defineConfig({
 	testDir: 'e2e',
-	testMatch: 'navigation-powers.spec.ts',
 	timeout: 600_000,
 	expect: { timeout: 15_000 },
 	workers: 1,

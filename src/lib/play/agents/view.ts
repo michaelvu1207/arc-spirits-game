@@ -1,7 +1,7 @@
 /**
  * A seat's view of the table, as text. Built ONLY from `buildSessionProjection(state, viewer)` —
  * the same per-viewer redaction the live server sends a human client — so a prompt cannot show
- * another seat's secret destination, monster hand, reveal, hand draws, power cards, decision
+ * another seat's secret destination, monster hand, reveal, hand draws, decision
  * cards, rewards or unplaced augments, nor any bag order.
  */
 
@@ -10,7 +10,6 @@ import { attackDiceLabel, classCountsLine, monsterLine, spiritLine, type SeatPla
 import { buildSessionProjection } from '../runtime';
 import { listedName } from '../classNames';
 import { locationLabel } from '../locations';
-import { navigationPowerById } from '../navigationPowers';
 import { monsterFightsLeft, plainsFightCredit } from '../locationInteractions';
 import { spiritsByOrigin } from '../effects/originRewards';
 import { difficulty2Enraged, enragedKills, difficulty3DamageReduction, DIFFICULTY_2_ENRAGED_KILLS, monsterFightContext, INITIATIVE_DIE_SIDES, initiativeHits, MONSTER_HAND_LIMIT, VP_TO_WIN } from '../rules';
@@ -137,14 +136,6 @@ function ownSection(
 	lines.push(
 		`  Runes held (${items.length}, carry limit ${RUNE_CARRY_LIMIT} at Cleanup): ${items.join(', ') || 'none'}`
 	);
-	const powers = (me.powerInventory ?? []).map((id) => navigationPowerById(id)?.name ?? id);
-	// There are no Powers on a current table. Keep only actual legacy holdings
-	// for historical saves, never a suggestion to buy or draft a Power.
-	if (powers.length || me.pendingNavigationPower || me.navigationPower) {
-		lines.push(
-			`  Navigation Powers held: ${powers.join(', ') || 'none'}${me.pendingNavigationPower ? `; committed this round: ${navigationPowerById(me.pendingNavigationPower)?.name}` : ''}${me.navigationPower ? `; active this round: ${navigationPowerById(me.navigationPower)?.name}` : ''}`
-		);
-	}
 	if (view.phase === 'location' && me.navigationDestination === 'Forest Region') {
 		const credit = plainsFightCredit(me, view.round);
 		lines.push(`  Great Plains: already paid and unused this round — draws: ${credit.draws}, fights: ${credit.fights}. Battle actions left: ${Math.max(0, monsterFightsLeft(me, true, view.round))}.`);
@@ -223,7 +214,7 @@ function ownSection(
 		`  Destination this round: ${destination}; previous: ${locationLabel(me.previousDestination ?? 'none')}`
 	);
 	const used = (me.actionsUsedThisRound ?? []).filter(
-		(k) => k.startsWith('row:') || k === 'combat' || k === 'gain-power'
+		(k) => k.startsWith('row:') || k === 'combat'
 	);
 	if (view.phase === 'location' && used.length) lines.push(`  Used this round: ${used.join(', ')}`);
 	return lines;

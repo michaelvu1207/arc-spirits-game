@@ -79,7 +79,8 @@ export function monsterReport(combat: CombatState | null) {
 		: combat.killed
 			? 'Defeated!'
 			: 'Still standing';
-	// A power can defeat a monster outright, without rolling any dice.
+	// Only in old stored games: a Power defeated the monster without any dice (Navigation Powers
+	// were removed, 28 December 2026).
 	if (!hit && !attacked && combat.killed && !order) {
 		return { verdict, initiative, barrier, damage: 'Defeated without combat', detail: '' };
 	}

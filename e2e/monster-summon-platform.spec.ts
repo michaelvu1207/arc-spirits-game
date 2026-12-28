@@ -339,8 +339,6 @@ test('Great Plains shows one price for separate actions and asks for the chosen 
 	await expect(t('plains-draw')).toBeEnabled();
 	await expect(t('plains-fight')).toBeDisabled();
 	await expect(t('plains-fight')).toContainText('Draw a monster first');
-	await expect(t('navigation-power-status')).toHaveCount(0);
-	await expect(t('gain-navigation-power')).toHaveCount(0);
 	await expect(t('interaction-0')).toBeVisible();
 	await t('plains-draw').click();
 	await expect(t('abyss-draw-stack')).toHaveCount(0);

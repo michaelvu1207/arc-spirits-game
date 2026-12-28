@@ -32,7 +32,6 @@ import {
 	isEncounterDefender
 } from './types';
 import { nextInt } from './rng';
-import { getPowerAutoCommand } from './navigationPowerProgress';
 import { lapseOceanKingRedirect } from './effects/classes/deepSeaHunter';
 import { buildEffectContext } from './effects/context';
 import { buildAwakenLockedOffer, buildAwakenOffer, canAutoAwaken } from './effects/awaken';
@@ -47,10 +46,6 @@ import { TRADER_KIND } from './effects/classes/trader';
 import { FAIRY_QUEEN_KIND } from './effects/classes/fairyQueen';
 import { recordTravelingTraderProgress } from './effects/awakenHandlers';
 import { advanceMonsterIfDefeated } from './combat';
-import {
-	resolveNavigationPowerReveal,
-	resolveNavigationPowerChoice
-} from './navigationPowerEffects';
 
 /** Reset the per-phase "ready" flag for every active seat. */
 function clearPhaseReady(state: PublicGameState): void {
@@ -75,12 +70,6 @@ export function seatHasResolutionWork(state: PublicGameState, seat: SeatColor): 
 	if (!player) return false;
 	if (pendingDiceReplacement(player)) return true;
 	if (pixiaDecisionInPhase(state.phase, player)) return true;
-	if (
-		player.navigationPowerOffers?.length ||
-		player.pendingNavigationTrade ||
-		(player.pendingPowerDrafts?.length && player.actionsUsedThisRound.includes('gain-power'))
-	)
-		return true;
 	// An in-flight draw/reward or an unplaced Spirit Augment holds the seat in ANY
 	// resolution step (advancing would abandon/forfeit it).
 	if (player.pendingDraw || player.pendingReward) return true;
@@ -165,15 +154,6 @@ function beginNavigation(state: PublicGameState): void {
 			lapseOceanKingRedirect(player);
 			player.pendingDestination = null;
 			player.navigateWith = null;
-			player.pendingNavigationPower = null;
-			player.navigationPower = null;
-			player.navigationPowerUsed = false;
-			player.navigationPowerOffers = [];
-			player.navigationPowerTradeEnabled = false;
-			player.pendingNavigationTrade = null;
-			player.navigationPowerCombatEnabled = false;
-			player.navigationPowerBattleTriggered = false;
-			player.navigationPowerTemporaryDice = [];
 			// Wanderer reads where the player was last round.
 			player.previousDestination = player.navigationDestination ?? null;
 			player.navigationDestination = null;
@@ -237,11 +217,6 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 		const destination = player?.pendingDestination ?? null;
 		if (!player || !destination) continue;
 		player.navigationDestination = destination; // now public
-		const selected = player.pendingNavigationPower;
-		const index = selected ? (player.powerInventory ?? []).indexOf(selected) : -1;
-		player.navigationPower = index >= 0 ? selected : null;
-		if (index >= 0) player.powerInventory!.splice(index, 1);
-		player.pendingNavigationPower = null;
 		(occupancy[destination] ??= []).push(seat);
 	}
 	state.locationOccupancy = occupancy;
@@ -258,7 +233,6 @@ export function tryRevealNavigation(state: PublicGameState, catalog?: PlayCatalo
 	// Embers (guardian): at the reveal, may discard runes for more damage this round.
 	for (const seat of state.activeSeats) offerEmbersBurn(state, seat);
 
-	resolveNavigationPowerReveal(state, catalog!);
 	enterEncounter(state, catalog);
 }
 
@@ -744,38 +718,6 @@ function highestVpSeat(state: PublicGameState): SeatColor | null {
  * Host override: shove the current phase forward without waiting on stragglers.
  */
 export function forceAdvancePhase(state: PublicGameState, catalog?: PlayCatalog): void {
-	// Only deadlines force optional choices; normal play never auto-accepts a benefit.
-	if (state.phase !== 'navigation' && catalog) {
-		for (let count = 0; count < 200; count++) {
-			let progressed = false;
-			for (const seat of state.activeSeats) {
-				const cmd = getPowerAutoCommand(state, seat);
-				if (cmd?.type === 'resolveNavigationPower') {
-					const outcome = resolveNavigationPowerChoice(state, seat, cmd, catalog);
-					if (outcome.ok) progressed = true;
-				} else if (cmd?.type === 'respondNavigationPowerTrade') {
-					const trade = state.players[seat]?.pendingNavigationTrade;
-					if (trade) {
-						state.players[trade.fromSeat]!.pendingNavigationTrade = null;
-						state.players[trade.toSeat]!.pendingNavigationTrade = null;
-						progressed = true;
-					}
-				} else if (cmd?.type === 'chooseNavigationPower') {
-					const p = state.players[seat]!;
-					if (p.pendingPowerReplacement && cmd.replacePowerId) {
-						const index = p.powerInventory?.indexOf(cmd.replacePowerId) ?? -1;
-						if (index < 0) continue;
-						p.powerInventory!.splice(index, 1);
-						p.pendingPowerReplacement = false;
-					}
-					(p.powerInventory ??= []).push(cmd.powerId);
-					p.pendingPowerDrafts!.shift();
-					progressed = true;
-				}
-			}
-			if (!progressed) break;
-		}
-	}
 	// The outgoing step can itself grant dice (e.g. an auto-claimed reward).
 	// Keep the owner's current pool. New offers from the NEXT step must survive.
 	for (const seat of state.activeSeats) {

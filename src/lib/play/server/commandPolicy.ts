@@ -67,11 +67,6 @@ export type CommandAdmission = { ok: true } | CommandRejection;
 export const PLAYER_COMMANDS: ReadonlySet<string> = new Set([
 	'selectNavigationDestination',
 	'lockNavigation',
-	'chooseNavigationPower',
-	'acquireNavigationPower',
-	'resolveNavigationPower',
-	'tradeNavigationPower',
-	'respondNavigationPowerTrade',
 	'unlockNavigation',
 	'passEncounter',
 	'startCombat',

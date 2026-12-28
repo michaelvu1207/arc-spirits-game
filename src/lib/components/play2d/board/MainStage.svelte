@@ -67,9 +67,6 @@
 		/** While the reveal → realm-enter choreography is playing, keep the stage clear
 		 *  so the location interaction UI doesn't flash in before the zoom completes. */
 		holdRealmEntry?: boolean;
-		/** Another moment owns the centre (stagePriority.ts `stageMoment`): this stage stays
-		 *  mounted, so staged picks survive, but is not drawn or clickable. */
-		covered?: boolean;
 		/** Highlighted sector (hover, keyboard focus or locked pick). */
 		focusedDestination?: NavigationDestination | null;
 		onHoverDestination?: (destination: NavigationDestination | null) => void;
@@ -167,7 +164,6 @@
 		onExitConfirmed,
 		inRealm = false,
 		holdRealmEntry = false,
-		covered = false,
 		focusedDestination = null,
 		onHoverDestination,
 		onSelectDestination,
@@ -257,7 +253,7 @@
 	const abyssDraw = $derived({
 		reveals: abyss?.drawReveals ?? 2,
 		canReturn: abyss?.canReturnDraw ?? false,
-		// Draws of this visit: 1, or 2 with an active Tidal Tempo (Star Traveler gives none here).
+		// Draws of this visit: 1 (Star Traveler gives none here).
 		total: abyss?.draws ?? 1,
 		left: abyss?.drawsLeft ?? 0,
 		waitsOn: abyss?.drawWaitsOn
@@ -536,8 +532,6 @@
 <div
 	class="stage"
 	class:realm={inRealm}
-	class:covered
-	inert={covered}
 	data-testid="main-stage"
 	data-phase={room.phase}
 >
@@ -875,13 +869,6 @@
 		place-items: center;
 		min-height: 0;
 		overflow: hidden;
-	}
-	/* Hidden under a moment: its looping animations rest too. */
-	.stage.covered :global(*) {
-		animation-play-state: paused !important;
-	}
-	.stage.covered {
-		visibility: hidden;
 	}
 	/* A stable top row and the full remaining stage for the dial or interaction. */
 	.view {

@@ -997,8 +997,8 @@ describe('AWAKEN_HANDLERS discard-at-location', () => {
 			recordTravelingTraderProgress(player);
 			return player;
 		};
-		// Eligible: Water Region, nothing done (a navigation Power use is not a location interaction).
-		const ok = endLocation('Water Region', ['gain-power']);
+		// Eligible: Water Region, nothing done (a fight is not a location row).
+		const ok = endLocation('Water Region', ['combat']);
 		expect(handler.check(handlerCtx(ok, sp)).ok).toBe(true);
 		// Interacted: a location row.
 		expect(handler.check(handlerCtx(endLocation('Water Region', ['row:0']), sp)).ok).toBe(false);

@@ -427,8 +427,7 @@ describe('outcome-blind snapshot row', () => {
 		const fixture = startedFixture(2);
 		let state = fixture.state;
 		const events = fixture.events;
-		// The game opens with a forced single-option step (the navigation-power pick). Play
-		// forced singletons through the trace so the row lands on the first real choice.
+		// Play forced singletons through the trace so the row lands on the first real choice.
 		for (let guard = 0; guard < 8; guard += 1) {
 			const only = legalActionsWithNext(state, 'Red', CATALOG);
 			if (only.length !== 1 || only[0].hasHiddenOutcome) break;

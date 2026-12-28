@@ -5,7 +5,6 @@
  * (`lastAction.log`, which the server shows only to its owner) and its own action label.
  */
 
-import { navigationPowerById } from '../navigationPowers';
 import {
 	STATUS_LADDER,
 	type GameCommand,
@@ -72,10 +71,7 @@ export function publicDiff(before: SpectatorProjection, after: SpectatorProjecti
 		const where = after.activeSeats
 			.map((seat) => {
 				const p = after.players[seat];
-				const power = p?.navigationPower
-					? ` with Power "${navigationPowerById(p.navigationPower)?.name}"`
-					: '';
-				return `${seat} → ${locationLabel(p?.navigationDestination ?? '?')}${power}`;
+				return `${seat} → ${locationLabel(p?.navigationDestination ?? '?')}`;
 			})
 			.join('; ');
 		lines.push(`Destinations revealed: ${where}`);

@@ -40,8 +40,7 @@ for (let g = 0; g < games; g++) {
 	try {
 		while (state.status === 'active' && decisions < 4000) {
 			const needing = SEATS.filter((s) => botSeatNeedsToAct(state, s));
-			const prompted = needing.filter((s) => (state.players[s]?.navigationPowerOffers?.length ?? 0) > 0);
-			const seat = (prompted.length ? prompted : needing)[0];
+			const seat = needing[0];
 			let acted = false;
 			if (seat) {
 				const { commands } = agentLegalCommands(state, seat, catalog);

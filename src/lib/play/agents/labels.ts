@@ -7,7 +7,6 @@ import { buildLocationInteractions, originRuneOptions, type GainEffect, type Loc
 import { DICE_REPLACEMENT_KIND } from '../diceReplacement';
 import { buildMonsterRewards } from '../monsterRewards';
 import { ARCANE_ABYSS_BAG } from '../bags';
-import { navigationPowerById } from '../navigationPowers';
 import { MONSTER_DECK_NAMES } from '../runtime';
 import { RUNE_CARRY_LIMIT, SPIRIT_WORLD_ONLY, isEncounterAttacker, type DiceTier, type GameCommand, type MonsterDeckSummary, type MonsterState, type PlayCatalog, type PlayerProjection, type PlaySpirit, type PrivatePlayerState, type SeatColor } from '../types';
 import { awakenedClassCounts, cultivateRuneMultiplier } from '../effects/apply';
@@ -41,8 +40,6 @@ export function itemName(item: { name: string; type?: string }): string {
 
 export function gainLabel(gain: GainEffect, choice?: number): string {
 	switch (gain.type) {
-		case 'navigationPower':
-			return gain.replace ? 'replace one of your Powers (draw 3, keep 1)' : 'gain 1 random Power';
 		case 'action':
 			return (
 				{
@@ -232,44 +229,7 @@ export function labelFor(
 				cmd.destination === 'Arcane Abyss'
 					? 'Arcane Abyss (monsters; Evil players hunt here too)'
 					: locationLabel(cmd.destination);
-			const power = cmd.navigationPowerId ? navigationPowerById(cmd.navigationPowerId) : null;
-			return `Go to ${where}${power ? ` and commit your Power "${power.name}"` : ''}`;
-		}
-		case 'chooseNavigationPower': {
-			const power = navigationPowerById(cmd.powerId, catalog);
-			const replaced = cmd.replacePowerId ? navigationPowerById(cmd.replacePowerId) : null;
-			return `Keep Power "${power?.name ?? cmd.powerId}": ${power?.text ?? ''}${replaced ? ` (replaces your "${replaced.name}")` : ''}`;
-		}
-		case 'resolveNavigationPower': {
-			const offer = me?.navigationPowerOffers?.find((o) => o.id === cmd.offerId);
-			const option = offer?.options.find((o) => o.id === cmd.optionId);
-			const power = offer ? navigationPowerById(offer.powerId)?.name : null;
-			return `${power ? `Power "${power}": ` : ''}${offer?.prompt ?? 'Power'} → ${option?.label ?? cmd.optionId}`;
-		}
-		case 'respondNavigationPowerTrade': {
-			const t = me?.pendingNavigationTrade;
-			const from = t ? state.players[t.fromSeat] : undefined;
-			const theirs = [
-				...(t?.giveSpiritSlots ?? []).map((s) => spiritBySlot(from, s)?.name ?? `spirit ${s}`),
-				...(t?.giveRuneSlots ?? []).map((s) => runeName(from, s))
-			].join(', ');
-			const mine = [
-				...(t?.receiveSpiritSlots ?? []).map((s) => spiritBySlot(me, s)?.name ?? `spirit ${s}`),
-				...(t?.receiveRuneSlots ?? []).map((s) => runeName(me, s))
-			].join(', ');
-			return `${cmd.accept ? 'Accept' : 'Decline'} the trade from ${t?.fromSeat ?? '?'}: you get ${theirs || 'nothing'}, you give ${mine || 'nothing'}`;
-		}
-		case 'tradeNavigationPower': {
-			const them = state.players[cmd.targetSeat];
-			const give = [
-				...(cmd.giveSpiritSlots ?? []).map((s) => spiritBySlot(me, s)?.name ?? `spirit ${s}`),
-				...(cmd.giveRuneSlots ?? []).map((s) => runeName(me, s))
-			].join(', ');
-			const get = [
-				...(cmd.receiveSpiritSlots ?? []).map((s) => spiritBySlot(them, s)?.name ?? `spirit ${s}`),
-				...(cmd.receiveRuneSlots ?? []).map((s) => runeName(them, s))
-			].join(', ');
-			return `Shared Current: offer ${cmd.targetSeat} your ${give} for their ${get} (they must accept)`;
+			return `Go to ${where}`;
 		}
 		case 'initiatePvp': {
 			// Eclipse, alone with a more corrupt player (the only attack a Good player can make).
@@ -539,11 +499,6 @@ export function groupFor(cmd: GameCommand): string {
 	switch (cmd.type) {
 		case 'lockNavigation':
 			return 'move';
-		case 'chooseNavigationPower':
-		case 'resolveNavigationPower':
-		case 'respondNavigationPowerTrade':
-		case 'tradeNavigationPower':
-			return 'power';
 		case 'initiatePvp':
 			return 'attack';
 		case 'resolveLocationInteraction':
@@ -604,12 +559,6 @@ export function publicLabelFor(cmd: GameCommand, seat: SeatColor, before: ViewLi
 	switch (cmd.type) {
 		case 'lockNavigation':
 			return `${seat} locked a destination.`;
-		// Power cards, offers and trade proposals are private in the projection.
-		case 'chooseNavigationPower':
-		case 'resolveNavigationPower':
-		case 'respondNavigationPowerTrade':
-		case 'tradeNavigationPower':
-			return null;
 		case 'initiatePvp':
 			return `${seat} declared a PvP attack.`;
 		// A pass is seen at the table, like an attack (it is why an attack of several players does not happen).

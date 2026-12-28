@@ -10,7 +10,7 @@ import type { ClassAbility } from './types';
 // Awakened Arcane Forest spirits = your face-up spirits of the Arcane Abyss bag (cost 7 to 9, see
 // bags.ts) with the Forest Region origin; the Forest Queen herself is one of them (she is awake
 // when this fires). There is no minimum number. It pays on every Cultivate, also a second one in
-// a round (Twin Rhythm, Tidal Tempo, Star Traveler).
+// a round (Star Traveler).
 // Until 2 December 2026: "In the Awakening Phase, gain 5 VP." (2026-11-30). Before that: "When you
 // Cultivate with at least 7 Forest spirits, gain 2 points."
 

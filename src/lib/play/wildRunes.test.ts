@@ -5,12 +5,12 @@ import { WILDCARD_MAT_IDS } from './awakenConditions';
 import { REMOVED_ANY_RELIC_ID } from './baseRunes';
 import { matchMatCost, spendableMats } from './effects/matMatch';
 import {
+	isBasicRune,
 	autoPickCostSlots,
 	matchRewardCost,
 	slotSatisfies,
 	type CostRequirement
 } from './locationInteractions';
-import { isNavigationPowerRune } from './navigationPowers';
 
 const wild: MatSlotSnapshot = {
 	slotIndex: 1,
@@ -88,9 +88,9 @@ describe('held wild runes', () => {
 		expect(matchRewardCost([forestCost, tidalCost], [wild]).ok).toBe(false);
 	});
 
-	it('can be spent for rune powers, while empty slots and the removed Any Relic marker cannot', () => {
-		expect(isNavigationPowerRune(wild)).toBe(true);
-		expect(isNavigationPowerRune({ ...wild, hasRune: false })).toBe(false);
-		expect(isNavigationPowerRune({ ...wild, id: REMOVED_ANY_RELIC_ID })).toBe(false);
+	it('counts as a held basic rune, while empty slots and the removed Any Relic marker cannot', () => {
+		expect(isBasicRune(wild)).toBe(true);
+		expect(isBasicRune({ ...wild, hasRune: false })).toBe(false);
+		expect(isBasicRune({ ...wild, id: REMOVED_ANY_RELIC_ID })).toBe(false);
 	});
 });

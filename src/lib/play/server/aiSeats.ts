@@ -23,8 +23,7 @@ import {
 	runRoomCommand
 } from './service';
 
-/** Seats that must act now (the harness rule: a pending Navigation Power prompt blocks the
- *  others), restricted to the server-owned AI memberships. */
+/** Seats that must act now (the harness rule), restricted to the server-owned AI memberships. */
 export function aiSeatsThatMustAct(state: PublicGameState, aiSeats: SeatColor[]): SeatColor[] {
 	if (state.status !== 'active') return [];
 	return seatsToAct(state).filter((seat) => aiSeats.includes(seat));

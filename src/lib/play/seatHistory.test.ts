@@ -104,16 +104,16 @@ describe('the history log', () => {
 		expect(visibleHistory(state, 'Blue').entries[0]).not.toHaveProperty('reason');
 	});
 
-	test('a seat reads its own secret and private choices; nobody else does', () => {
+	test('a seat reads its own secret choices; nobody else does', () => {
 		let state = newGame();
 		const [red, blue] = state.activeSeats;
 		const before = state;
 		state = apply(state, red, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 		recordSeatHistory(state, before, red, { label: 'Went to Arcane Abyss', commandType: 'lockNavigation' });
-		recordSeatHistory(state, before, red, { label: 'Kept the Power', commandType: 'chooseNavigationPower' });
+		recordSeatHistory(state, before, red, { label: 'Changed the destination', commandType: 'unlockNavigation' });
 		const own = visibleHistory(state, red, red);
 		expect(own.hiddenCount).toBe(0);
-		expect(own.entries.map((e) => e.label)).toEqual(['Kept the Power', 'Went to Arcane Abyss']);
+		expect(own.entries.map((e) => e.label)).toEqual(['Changed the destination', 'Went to Arcane Abyss']);
 		for (const viewer of [blue, null]) {
 			const other = visibleHistory(state, red, viewer);
 			expect(other.entries).toEqual([]);
@@ -156,13 +156,22 @@ describe('the history log', () => {
 		expect(read.entries[0]).toMatchObject({ phase: 'navigation', round: 1, reason: 'I go to the Abyss because…' });
 	});
 
-	test('a private Navigation Power choice is redacted until the game ends', () => {
+	test('a private Power choice in an old stored game is redacted until that game ends', () => {
+		// Navigation Powers were removed (28 December 2026): nothing records such an entry any more.
 		const state = newGame();
-		recordSeatHistory(state, { ...state, phase: 'location' }, 'Red', {
-			label: 'Keep Power "Cinder Awakening"',
-			reason: 'Cinder Awakening fits my runes.',
-			commandType: 'chooseNavigationPower'
-		});
+		state.seatHistory = {
+			Red: [
+				{
+					round: 1,
+					phase: 'location',
+					label: 'Keep Power "Cinder Awakening"',
+					reason: 'Cinder Awakening fits my runes.',
+					kind: 'chooseNavigationPower',
+					revision: 1,
+					private: true
+				}
+			]
+		};
 		const read = visibleHistory(state, 'Red');
 		expect(read.entries[0]).toMatchObject({ redacted: true, label: PRIVATE_ENTRY_LABEL });
 		expect(JSON.stringify(read)).not.toContain('Cinder');

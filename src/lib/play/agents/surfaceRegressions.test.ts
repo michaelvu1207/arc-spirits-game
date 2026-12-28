@@ -36,15 +36,6 @@ function apply(state: PublicGameState, seat: SeatColor, cmd: GameCommand): Publi
 	return result.state;
 }
 
-function draftPowers(state: PublicGameState): PublicGameState {
-	for (const seat of state.activeSeats) {
-		const draft = state.players[seat]?.pendingPowerDrafts?.[0];
-		if (draft?.length)
-			state = apply(state, seat, { type: 'chooseNavigationPower', powerId: draft[0] });
-	}
-	return state;
-}
-
 /** Every offered command must be accepted by the reducer. */
 function expectAllOfferedApply(state: PublicGameState, seat: SeatColor): GameCommand[] {
 	const offered = agentLegalCommands(state, seat, catalog).commands;
@@ -58,64 +49,11 @@ function expectAllOfferedApply(state: PublicGameState, seat: SeatColor): GameCom
 }
 
 describe('action surface regressions', () => {
-	// league g27 / benchmark g62 (2026-11-13): a Watchful Eye holder gave its only rune to a
-	// Stone Shelter holder in the same reveal; its Watchful Eye "pay that rune" options stayed
-	// on the offer, were offered, and the reducer refused them ("The payment rune is no longer
-	// available."), which stopped the game.
-	it('does not offer a Watchful Eye payment with a rune given away to Stone Shelter', () => {
-		let state = draftPowers(newGame(2, 7));
-		// A mat with no rune of its own type (Blue's) starts with a "rune of your choice" card;
-		// answer it so Blue holds the one rune the regression gives away.
-		for (const seat of state.activeSeats)
-			for (const card of (state.players[seat]?.pendingDecisions ?? []).filter((d) => d.kind === 'runeOfChoice'))
-				state = apply(state, seat, { type: 'resolveDecision', decisionId: card.id, optionId: card.options[0].id });
-		state.players.Red!.powerInventory = ['stone-shelter'];
-		state.players.Blue!.powerInventory = ['watchful-eye'];
-		state = apply(state, 'Red', {
-			type: 'lockNavigation',
-			destination: 'Water Region',
-			navigationPowerId: 'stone-shelter'
-		});
-		state = apply(state, 'Blue', {
-			type: 'lockNavigation',
-			destination: 'Water Region',
-			navigationPowerId: 'watchful-eye'
-		});
-		applyDeadlineAdvance(state, catalog);
-
-		const blueRunesBefore = state.players.Blue!.mats.filter((m) => m.hasRune).length;
-		expect(blueRunesBefore).toBe(1);
-		const shelter = state.players.Red!.navigationPowerOffers!.find(
-			(o) => o.powerId === 'stone-shelter'
-		)!;
-		state = apply(state, 'Red', {
-			type: 'resolveNavigationPower',
-			offerId: shelter.id,
-			optionId: 'accept'
-		});
-		const give = state.players.Blue!.navigationPowerOffers!.find((o) => o.kind === 'give-rune')!;
-		state = apply(state, 'Blue', {
-			type: 'resolveNavigationPower',
-			offerId: give.id,
-			optionId: give.options[0].id
-		});
-
-		const eye = state.players.Blue!.navigationPowerOffers!.find((o) => o.kind === 'exchange');
-		expect(eye?.options.length).toBeGreaterThan(1); // the stale payment options are still on it
-		const offered = expectAllOfferedApply(state, 'Blue');
-		const eyeOptions = offered.filter(
-			(c) => c.type === 'resolveNavigationPower' && c.offerId === eye!.id
-		);
-		expect(eyeOptions).toEqual([
-			{ type: 'resolveNavigationPower', offerId: eye!.id, optionId: 'decline' }
-		]);
-	});
-
 	// 2026-12-24 (Michael: "i would remove the random runes/barriers/non-spirit stuff from spirit
 	// world summon"): a Spirit World Summon draws 4 spirits. From 2026-11-13 to that day one of the
 	// four was a reward hex.
 	it('a Spirit World Summon draws 4 spirits and no reward hex; every offered pick is accepted', () => {
-		let state = draftPowers(newGame(2, 5));
+		let state = newGame(2, 5);
 		expect(state.bags.rewardHexes?.contents ?? []).toEqual([]);
 		for (const seat of state.activeSeats)
 			state = apply(state, seat, { type: 'lockNavigation', destination: 'Water Region' });
@@ -157,7 +95,7 @@ describe('action surface regressions', () => {
 	});
 
 	it('the turn view shows 7 spirit slots at every status', () => {
-		const state = draftPowers(newGame(2, 5));
+		const state = newGame(2, 5);
 		state.players.Red!.statusLevel = 3;
 		state.players.Red!.statusToken = 'Fallen';
 		const text = renderSeatView(seatProjection(state, 'Red'), 'Red', catalog);
@@ -165,7 +103,7 @@ describe('action surface regressions', () => {
 	});
 
 	it('location labels warn when a rune gain goes over the carry limit, and say what Cultivate gives', () => {
-		let state = draftPowers(newGame(2, 5));
+		let state = newGame(2, 5);
 		for (const seat of state.activeSeats)
 			state = apply(state, seat, { type: 'lockNavigation', destination: 'Fire Region' });
 		applyDeadlineAdvance(state, catalog);

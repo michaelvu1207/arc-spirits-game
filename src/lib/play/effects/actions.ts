@@ -25,7 +25,7 @@ export const GENERIC_AUGMENT_RUNE_ID = 'generic-spirit-augment';
 
 /**
  * The ONE path for gaining Spirit Augments (class abilities, location and Falconer trades,
- * monster/claim rewards, navigation Powers): the augments go to the to-place pouch.
+ * monster/claim rewards): the augments go to the to-place pouch.
  *
  * Smith — "When you gain a Spirit Augment, you may gain 1 more of the same type." (Michael,
  * 15 December 2026: "rune smith should give you one more of the same type"; until then the extra

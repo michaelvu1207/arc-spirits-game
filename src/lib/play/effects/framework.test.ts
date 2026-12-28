@@ -522,8 +522,6 @@ function startedLocationGame(): PublicGameState {
 		SMOKE_CATALOG
 	);
 	if (!started.ok) throw new Error(started.error.message);
-	// No opening Power choice since 2026-12-05 (Powers are out of the game).
-	expect(started.state.players.Red!.pendingPowerDrafts ?? []).toEqual([]);
 	// Lock RED onto Forest Region (free Rest at row 0) so the later force-advance reveal
 	// stands RED there rather than at a random destination.
 	const locked = applyGameCommand(

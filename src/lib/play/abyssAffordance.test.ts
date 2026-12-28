@@ -49,9 +49,6 @@ function atAbyss(c: PlayCatalog): PublicGameState {
 	for (const seat of ['Red', 'Blue'] as const) s = ok(s, c, ACTORS[seat], { type: 'lockNavigation', destination: 'Arcane Abyss' });
 	if (s.phase !== 'location') s = ok(s, c, ACTORS.Red, { type: 'forceAdvancePhase' });
 	expect(s.phase).toBe('location');
-	for (const seat of ['Red', 'Blue'] as const) {
-		while (s.players[seat]!.pendingPowerDrafts?.length) s = ok(s, c, ACTORS[seat], { type: 'chooseNavigationPower', powerId: s.players[seat]!.pendingPowerDrafts![0][0] });
-	}
 	return s;
 }
 const SUMMON: GameCommand = { type: 'resolveLocationInteraction', rowIndex: 0 };

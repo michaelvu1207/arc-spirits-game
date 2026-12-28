@@ -39,8 +39,8 @@
 		sideExtra?: Snippet;
 		/** The game explorer's plain look: the dice pool is a line of counts per tier. */
 		plain?: boolean;
-		/** The explorer: a player's Navigation Powers and monster hand this round. */
-		handOf?: (playerColor: string) => { held_powers: { name: string; used: boolean }[]; monsters: { name: string; difficulty: number | null; hp: number; maxHp: number }[] } | null;
+		/** The explorer: a player's monster hand this round. */
+		handOf?: (playerColor: string) => { monsters: { name: string; difficulty: number | null; hp: number; maxHp: number }[] } | null;
 	}
 
 	let {
@@ -494,12 +494,6 @@
 			<div class="strip" class:two={!!handOf}>
 				{#if handOf}
 					<div class="pane-col">
-						<header class="pane-head"><span class="section-eyebrow">Powers</span></header>
-						<div class="pane-line">
-							{#each hand?.held_powers ?? [] as p, i (i)}<span class:used={p.used}>{p.name}{p.used ? ' (used)' : ''}</span>{:else}<span class="used">None</span>{/each}
-						</div>
-					</div>
-					<div class="pane-col">
 						<header class="pane-head"><span class="section-eyebrow">Monsters</span></header>
 						<div class="pane-line">
 							{#each hand?.monsters ?? [] as m, i (i)}<span>{m.name}{m.difficulty ? ` · D${m.difficulty}` : ''}{m.hp < m.maxHp ? ` · ${m.hp}/${m.maxHp} barrier` : ''}</span>{:else}<span class="used">None</span>{/each}
@@ -596,7 +590,7 @@
 		   site topbar + the round/summary bar that sit above us. */
 		height: calc(100vh - var(--viewer-offset, 140px));
 	}
-	/* Local explorer: powers, monsters, augments and dice share one strip under the board. */
+	/* Local explorer: monsters, augments and dice share one strip under the board. */
 	.strip { display: contents; }
 	.strip.two {
 		display: grid;

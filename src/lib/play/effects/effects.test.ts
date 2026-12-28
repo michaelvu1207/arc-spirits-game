@@ -7,8 +7,7 @@ import { createRng } from '../rng';
 import type { PlaySpirit, PrivatePlayerState, PublicGameState } from '../types';
 import { matchMatCost, spendableMats } from './matMatch';
 import { WILDCARD_MAT_IDS } from '../awakenConditions';
-import { isNavigationPowerRune } from '../navigationPowers';
-import { originRuneForName, originRuneOptions } from '../locationInteractions';
+import { isBasicRune, originRuneForName, originRuneOptions } from '../locationInteractions';
 
 function makePlayer(overrides: Partial<PrivatePlayerState> = {}): PrivatePlayerState {
 	return {
@@ -332,8 +331,8 @@ describe('Cultivate action (origin rewards: 3+ spirits of an origin → 1 rune o
 		applyCultivate(makeState(p), 'Red', []);
 		const anyRune = { runeId: WILDCARD_MAT_IDS.anyRune, name: 'Any Rune', count: 1, kind: 'rune' as const, wildcard: true };
 		expect(matchMatCost([anyRune], spendableMats(p.mats)).ok).toBe(true);
-		// A location trade ("Any basic rune" → a Power) takes it as well.
-		expect(isNavigationPowerRune(p.mats[0])).toBe(true);
+		// A location trade ("Any basic rune") takes it as well.
+		expect(isBasicRune(p.mats[0])).toBe(true);
 		// It never pays a named land rune.
 		const fire = { runeId: '480cd5f7-adea-481d-8ea9-aad776599d7b', name: 'Fire Rune', count: 1, kind: 'rune' as const, wildcard: false };
 		expect(matchMatCost([fire], spendableMats(p.mats)).ok).toBe(false);

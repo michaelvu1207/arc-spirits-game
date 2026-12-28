@@ -3,8 +3,6 @@ import type { GameLocationRewardRow } from '../types';
 import { RETIRED_DESTINATIONS, type PublicGameState, type NormalizedAwaken, type NavigationDestination, type SeatColor } from './types';
 import { normalizeRegionContent, regionText } from './regions';
 
-export const POWER_ICON = 'navigation-power';
-export const REPLACE_POWER_ICON = 'replace-navigation-power';
 /**
  * Retired Train icon (icon pool `rare_search_artifact`). Train was a Forest action from
  * 2026-12-01 to 2026-12-05; it merged back into Rest. Old data that still names this icon
@@ -25,9 +23,8 @@ export const CULTIVATE_ICON = '60e40dd5-c3cc-4f26-9aa3-2043b4106ade';
 export const ABYSS_SUMMON_ICON = '12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e';
 const CURSED_SPIRIT = 'faa39f61-98ec-4f63-a873-766dc4e111f3';
 
-/** The actions of each region, independent of legacy DB rows. Since 2026-12-05 no action gives or
- *  replaces a Power (Michael: "completely get rid of power cards"), and the Mountain Region is off
- *  the map: Train and Rest merged into one Rest at the Forest (shown as the Great Plains). The same
+/** The actions of each region, independent of legacy DB rows (an old row that names a removed
+ *  icon is never read). Since 2026-12-05 the Mountain Region is off the map: Train and Rest merged into one Rest at the Forest (shown as the Great Plains). The same
  *  day the Great Plains got a second action (Michael: "can you add a monster fight location to the
  *  rest region if you use trade one rune", then "monster fight should be two runes actually"): pay 2
  *  basic runes to fight one monster card from your hand; it uses a battle action. */
@@ -113,8 +110,6 @@ export function powerIconUrl(id: string): string | null {
 		case SUMMON_ICON: return ACTION_ART.spiritSummon;
 		case ABYSS_SUMMON_ICON: return ACTION_ART.abyssSummon;
 		case CULTIVATE_ICON: return ACTION_ART.cultivate;
-		case POWER_ICON: return '/icons/navigation-power.svg';
-		case REPLACE_POWER_ICON: return '/icons/replace-navigation-power.svg';
 		default: return null;
 	}
 }

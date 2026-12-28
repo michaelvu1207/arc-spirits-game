@@ -70,13 +70,11 @@ describe('Great Plains monster choices for Opus and ML', () => {
 		expect(fairCut(draws, 4)).toEqual([draws[0], draws[3], draws[6], draws[9]]);
 	});
 
-	it('offers each distinct payment for both actions, not a selectable Power or a generic trade', () => {
+	it('offers each distinct payment for both actions, not a generic trade', () => {
 		const state = plains(['Water', 'Water', 'Fire'], true);
 		const commands = menu(state);
 		expect(commands).toHaveLength(8); // 3 decks and 1 held card × 2 distinct pairs; no Lurker into a full hand
 		const labels = ask(state);
-		expect(labels.viewText).not.toContain('Navigation Powers');
-		expect(labels.actions.map((a) => a.label).join('\n')).not.toMatch(/Power/);
 		expect(labels.actions.some(({ command }) => command.type === 'resolveLocationInteraction' && command.rowIndex === 1)).toBe(false);
 		for (const type of ['drawMonsterCards', 'startCombat']) {
 			const [first, second] = commands.filter(({ cmd }) => cmd.type === type);

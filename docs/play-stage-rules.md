@@ -8,7 +8,7 @@ player sees during a game. They came from Michael's review on 2026-11-29.
 The centre of the screen (the stage) shows one thing. Nothing is drawn on top of it.
 
 - A moment that takes the whole centre (the starting-spirits show, the destination reveal,
-  the dive into the realm, a Navigation Power choice) is listed in `STAGE_MOMENTS`
+  the dive into the realm) is listed in `STAGE_MOMENTS`
   in `src/lib/components/play2d/stage/stagePriority.ts`. The board asks `stageMoment()` which one
   owns the centre; the others wait. A new moment is added to that list, never given its own
   `position: fixed` layer or `z-index`.
@@ -23,9 +23,9 @@ The centre of the screen (the stage) shows one thing. Nothing is drawn on top of
 
 ## 2. A choice is shown in the stage, never in a box over the screen
 
-Every game choice (a Power, a reward, a payment, a trade) is drawn in the stage, the way
+Every game choice (a reward, a payment, a trade) is drawn in the stage, the way
 picking a drawn spirit and drawing a monster are. No modal dialogs, no dimmed full-screen
-layer. Example: `NavigationPowerStage.svelte`.
+layer. Example: `AwakeningStage.svelte`.
 
 ## 3. No screen for a choice that does not exist
 
@@ -143,9 +143,9 @@ Everything a player sees during a game is under `src/lib/components/play2d/`:
 | Folder | What is in it |
 | --- | --- |
 | `board/` | The frame of the game screen: `GameBoard2D` (the whole screen: what is sent to the server, who owns the centre, the walk into a realm), `BoardFrame` (the three columns), `BoardTopBar` and `PhaseRail` (round, phase, controls and menu), `MainStage` (the centre: it picks what owns the stage and draws the title line), `PassTurn`, `RealmEnter`, the realm map. |
-| `stage/` | Each thing that can own the centre: a fight, the Abyss, a Power choice, the destination reveal, rewards, the awakening offers (`AwakeningStage`), a forced discard (`CorruptionDiscard`, `RuneDiscard`), augment placement. `stagePriority.ts` decides which one shows. `scene.css` holds the few layout classes these pieces share (`scene-flow`, `scene-panel`, `scene-prompt`, `board-decision`). |
+| `stage/` | Each thing that can own the centre: a fight, the Abyss, the destination reveal, rewards, the awakening offers (`AwakeningStage`), a forced discard (`CorruptionDiscard`, `RuneDiscard`), augment placement. `stagePriority.ts` decides which one shows. `scene.css` holds the few layout classes these pieces share (`scene-flow`, `scene-panel`, `scene-prompt`, `board-decision`). |
 | `stage/frame/` | The shared parts every stage moment is built from: `StageFrame`, `CommitBar`, `CandidateRack`, `SourcePanel`. |
-| `seat/` | One player's own things: their board and History tab, runes, traits, held Powers, bags; `SeatColumn` puts the last three in the board's left column. |
+| `seat/` | One player's own things: their board and History tab, runes, traits, bags; `SeatColumn` puts the last three in the board's left column. |
 | `pieces/` | Printed game pieces drawn the same everywhere: a monster card, a die. |
 | `hud/` | What sits around the edges: the leaderboard, chat, the guide, the legend, the end-of-game view. |
 | `shell/` | Outside a game: menus, the lobby, loading, the background. |
