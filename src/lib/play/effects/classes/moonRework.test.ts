@@ -256,11 +256,12 @@ describe('Moon awaken conditions — "While Fallen, do no actions at the Arcane 
 		expect(player.awakenProgress[KEYS.veiledAcolyte]).toBeUndefined();
 	});
 
-	it('Corrupt (not Fallen): only The Corruptor', () => {
+	it('Corrupt (not Fallen): The Corruptor, and Night Witch, who needs Evil only (2026-12-27)', () => {
 		const { player, spirits } = visit({ statusLevel: 2 });
-		expect(Object.keys(player.awakenProgress)).toEqual([KEYS.shadowtaker]);
+		expect(Object.keys(player.awakenProgress).sort()).toEqual([KEYS.shadowtaker, KEYS.nightWitch].sort());
 		expect(awakenCheck(player, spirits[5])).toEqual({ ok: true });
-		for (const target of spirits.slice(0, 5)) expect(awakenCheck(player, target).ok).toBe(false);
+		expect(awakenCheck(player, spirits[3])).toEqual({ ok: true }); // Night Witch
+		for (const target of [...spirits.slice(0, 3), spirits[4]]) expect(awakenCheck(player, target).ok).toBe(false);
 	});
 
 	it('Good (Pure or Tainted): only The Corruptor and Exiled Princess', () => {
@@ -323,8 +324,25 @@ describe('Moon awaken conditions — "While Fallen, do no actions at the Arcane 
 		}
 	});
 
+	// Michael, 27 December 2026: "for night witch, you just have to go to the arcane abyss while evil and do no location actions."
+	it('Night Witch: Corrupt or Fallen at the visit and when she awakens; a Good owner never', () => {
+		const target = faceDown(IDS.nightWitch);
+		for (const statusLevel of [2, 3]) {
+			const player = makePlayer({ statusLevel, spirits: [target] });
+			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_evil_without_actions_required' });
+			recordAwakenProgress(player, IDS.nightWitch, KEYS.nightWitch);
+			expect(awakenCheck(player, target)).toEqual({ ok: true });
+		}
+		for (const statusLevel of [0, 1]) {
+			const good = makePlayer({ statusLevel, navigationDestination: 'Arcane Abyss', spirits: [target] });
+			recordNoLocationActionAwakenProgress(good);
+			expect(good.awakenProgress ?? {}).toEqual({});
+			expect(awakenCheck(good, target)).toEqual({ ok: false, reason: 'evil_required' });
+		}
+	});
+
 	it('the owner must be Fallen at the moment of awakening (the flag alone is not enough)', () => {
-		for (const [id, key] of SIX.slice(0, 4)) {
+		for (const [id, key] of SIX.slice(0, 3)) {
 			const target = faceDown(id);
 			const player = makePlayer({ statusLevel: 3, spirits: [target] });
 			expect(awakenCheck(player, target)).toEqual({ ok: false, reason: 'abyss_while_fallen_without_actions_required' });

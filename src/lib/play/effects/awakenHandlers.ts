@@ -161,7 +161,7 @@ export const AWAKEN_PROGRESS_KEYS = {
 	tidalFairy: 'awaken:tidalFairy',
 	/** Traveling Trader: ended a Location step at the Water Region with no location interaction. */
 	travelingTrader: 'awaken:travelingTrader',
-	/** Shadow Fighter, Night Witch: ended a Location step with no location action while Fallen.
+	/** Shadow Fighter: ended a Location step with no location action while Fallen (Night Witch: while Evil, since 2026-12-27).
 	 *  Exiled Princess (veiledAcolyte): the Arcane Abyss with no location action while Good.
 	 *  (moonCultist: no longer written; Moon Cultist awakens by a Moon discard.) */
 	moonrend: 'awaken:moonrend',
@@ -196,6 +196,19 @@ function fallenToAwaken(inner: AwakenHandler): AwakenHandler {
 	};
 }
 
+/** Night Witch (Michael, 2026-12-27): "for night witch, you just have to go to the arcane abyss while evil and do no
+ *  location actions." Evil is Corrupt or Fallen. The owner must be Evil at the Abyss visit and at the moment of awakening
+ *  (the same model as {@link fallenToAwaken}; no status moves back toward Good, so the second check never bites). */
+function evilToAwaken(inner: AwakenHandler): AwakenHandler {
+	return {
+		...inner,
+		check(ctx) {
+			if (!isEvilAlignment(ctx.player.statusLevel ?? 0)) return { ok: false, reason: 'evil_required' };
+			return inner.check(ctx);
+		}
+	};
+}
+
 /** Exiled Princess (named Moon Traitor then; Michael, 2026-12-22): "moon traitor can only be awakened by good players, put that
  *  in the awakening requirements." Good is Pure or Tainted. The owner must be Good at the Abyss
  *  visit and at the moment of awakening (the same model as {@link fallenToAwaken}). */
@@ -225,7 +238,10 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
 
 /**
  * The Moon spirits that awaken by a Location step with no location action.
- *  - Shadow Fighter, Dark Mystic, World Ender, Night Witch — "While Fallen, do no actions at the
+ *  - Night Witch — "While Evil, do no actions at the Arcane Abyss." (Michael, 2026-12-27: "for night witch, you
+ *    just have to go to the arcane abyss while evil and do no location actions.") Evil is Corrupt or Fallen.
+ *    Until then she was one of the Fallen cards of the next line.
+ *  - Shadow Fighter, Dark Mystic, World Ender — "While Fallen, do no actions at the
  *    Arcane Abyss." (Michael, 2026-12-26, BALANCE thread: "be fallen and do no location actions is
  *    too vague. it should be While Evil, do no actions at the Arcane Abyss.", then "Evil//fallen
  *    whatever the original text said": the text said Fallen, so Fallen stays.) The Arcane Abyss is
@@ -242,12 +258,12 @@ export function didLocationInteraction(player: PrivatePlayerState): boolean {
  * History: 2026-11-29, "the awakening requirements for all moon spirits should be the same as nhal,
  * but they must be fallen": "Navigate to the Arcane Abyss while Fallen, but don't fight the monster."
  */
-const NO_LOCATION_ACTION_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'good'; abyss: boolean }[] = [
+const NO_LOCATION_ACTION_AWAKENS: { spiritId: string; key: string; status: 'any' | 'fallen' | 'evil' | 'good'; abyss: boolean }[] = [
 	{ spiritId: AWAKEN_SPIRIT_IDS.shadowtaker, key: AWAKEN_PROGRESS_KEYS.shadowtaker, status: 'any', abyss: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.moonrend, key: AWAKEN_PROGRESS_KEYS.moonrend, status: 'fallen', abyss: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.argentLoom, key: AWAKEN_PROGRESS_KEYS.argentLoom, status: 'fallen', abyss: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.contessa, key: AWAKEN_PROGRESS_KEYS.contessa, status: 'fallen', abyss: true },
-	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'fallen', abyss: true },
+	{ spiritId: AWAKEN_SPIRIT_IDS.nightWitch, key: AWAKEN_PROGRESS_KEYS.nightWitch, status: 'evil', abyss: true },
 	{ spiritId: AWAKEN_SPIRIT_IDS.veiledAcolyte, key: AWAKEN_PROGRESS_KEYS.veiledAcolyte, status: 'good', abyss: true }
 ];
 
@@ -271,8 +287,9 @@ export function recordNoLocationActionAwakenProgress(player: PrivatePlayerState,
 	const atAbyss = player.navigationDestination === 'Arcane Abyss';
 	for (const { spiritId, key, status, abyss } of NO_LOCATION_ACTION_AWAKENS) {
 		if (abyss && !atAbyss) continue;
-		// The Corruptor: any status. Exiled Princess: Good (Pure or Tainted). The others: Fallen.
+		// The Corruptor: any status. Exiled Princess: Good (Pure or Tainted). Night Witch: Evil (Corrupt or Fallen). The others: Fallen.
 		if (status === 'fallen' && !isFallen(player)) continue;
+		if (status === 'evil' && !isEvilAlignment(player.statusLevel ?? 0)) continue;
 		if (status === 'good' && isEvilAlignment(player.statusLevel ?? 0)) continue;
 		recordAwakenProgress(player, spiritId, key);
 	}
@@ -821,7 +838,8 @@ export const AWAKEN_HANDLERS: Record<string, AwakenHandler> = {
 	[IDS.moonrend]: fallenToAwaken(progressFlagHandler(KEYS.moonrend, 'abyss_while_fallen_without_actions_required')),
 	[IDS.argentLoom]: fallenToAwaken(progressFlagHandler(KEYS.argentLoom, 'abyss_while_fallen_without_actions_required')),
 	[IDS.contessa]: fallenToAwaken(progressFlagHandler(KEYS.contessa, 'abyss_while_fallen_without_actions_required')),
-	[IDS.nightWitch]: fallenToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_fallen_without_actions_required')),
+	// Night Witch — "While Evil, do no actions at the Arcane Abyss." (2026-12-27): Corrupt or Fallen, at the visit and when she awakens.
+	[IDS.nightWitch]: evilToAwaken(progressFlagHandler(KEYS.nightWitch, 'abyss_while_evil_without_actions_required')),
 	// Moon Cultist — "Discard another Moon spirit." (Michael, 2026-12-23; any status.)
 	[IDS.moonCultist]: discardOtherMoonSpirit(),
 	[IDS.veiledAcolyte]: goodToAwaken(progressFlagHandler(KEYS.veiledAcolyte, 'abyss_while_good_required')),

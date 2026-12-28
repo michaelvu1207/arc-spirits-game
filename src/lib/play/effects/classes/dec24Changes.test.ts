@@ -239,9 +239,11 @@ describe('Second batch of 24 December 2026: names and written texts', () => {
 		expect(raw).not.toContain('Moon Traitor');
 		expect(brief).not.toContain('Moon Traitor');
 	});
-	it('the four Fallen Moon cards: "While Fallen, do no actions at the Arcane Abyss." (2026-12-26; from 24 December "Be Fallen and do no location actions.")', () => {
-		for (const name of ['Shadow Fighter', 'Dark Mystic', 'World Ender', 'Night Witch'])
+	it('the three Fallen Moon cards: "While Fallen, do no actions at the Arcane Abyss." (2026-12-26; from 24 December "Be Fallen and do no location actions."); Night Witch: "While Evil, ..." (2026-12-27)', () => {
+		for (const name of ['Shadow Fighter', 'Dark Mystic', 'World Ender'])
 			expect(card(name).awaken).toEqual({ kind: 'text', text: 'While Fallen, do no actions at the Arcane Abyss.' });
+		expect(card('Night Witch').awaken).toEqual({ kind: 'text', text: 'While Evil, do no actions at the Arcane Abyss.' });
+		expect(brief).toContain('Night Witch ("While Evil, do no actions at the Arcane Abyss.") while you are Evil, that is Corrupt or Fallen');
 		expect(card('The Corruptor').awaken).toEqual({ kind: 'text', text: 'Go to the Arcane Abyss. Do no location actions.' });
 		expect(brief).toContain('how "While Fallen, do no actions at the Arcane Abyss." is played');
 		expect(raw).not.toContain('Be Fallen and do no location actions.');
