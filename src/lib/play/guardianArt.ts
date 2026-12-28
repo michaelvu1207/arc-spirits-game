@@ -1,10 +1,12 @@
 /**
- * The pictures of the nine guardians: files of the site in static/guardians/<name>/, made on
- * 7 December 2026 from the artworks Michael picked for the player mats (2 December) and their
- * chibis (5 December).
- *   icon.webp      256 x 256, the chibi's head, transparent outside it
- *   chibi.webp     the whole chibi, transparent outside it
- *   portrait.webp  the mat artwork, 1344 x 896
+ * The pictures of the nine guardians: files of the site in static/guardians/<name>/.
+ *   icon-v2.webp   256 x 256, the chibi's head on a light tint of the guardian's colour (no transparency)
+ *   chibi-v2.webp  the whole chibi, transparent outside the figure (no painted scene behind it)
+ *   portrait.webp  the mat artwork, 1344 x 896 (7 December 2026, from the artworks Michael picked on 2 December)
+ * The chibis are the official set of 28 December 2026 (Michael: "ok the new ones are good, make all these new
+ * chibis the official one"); until then the chibis of 5 December, as icon.webp and chibi.webp.
+ * A new set gets NEW FILE NAMES (-v3, ...): browsers keep these files for a week, and the service worker serves
+ * its saved copy by path, so a changed picture under an old name would not reach returning players.
  */
 export const GUARDIAN_NAMES = ['Embers', 'Myrtle', 'Petra', 'Taron', 'Illumina', 'Nox', 'Eclipse', 'Pip', 'Pixia'] as const;
 
@@ -30,5 +32,5 @@ export const GUARDIAN_START_RUNE: Record<string, string | null> = {
 
 export function guardianArtPaths(name: string) {
 	const dir = `/guardians/${name.toLowerCase()}`;
-	return { icon_image_path: `${dir}/icon.webp`, chibi_image_path: `${dir}/chibi.webp`, image_mat_path: `${dir}/portrait.webp` };
+	return { icon_image_path: `${dir}/icon-v2.webp`, chibi_image_path: `${dir}/chibi-v2.webp`, image_mat_path: `${dir}/portrait.webp` };
 }
