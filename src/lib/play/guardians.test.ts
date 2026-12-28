@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { BASE_RUNES } from './baseRunes';
 import { gainBaseRune } from './effects/runeChoice';
-import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, guardianStart, offerPetraTake, playableGuardians } from './guardians';
+import { EMBERS_KIND, PETRA_KIND, PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND, embersCard, guardianAbilityText, guardianStart, offerPetraTake, playableGuardians, startsWithRune } from './guardians';
 import { pickGuardians } from './agents/setup';
 import { pixiaBotCommand } from './server/botPolicy';
 import { applyCultivate, awakenedClassCounts } from './effects/apply';
@@ -117,6 +117,22 @@ describe('the start of the game', () => {
 		expect(s.players.Blue!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
 		expect(s.players.Orange!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
 		expect([eclipse.barrier, eclipse.maxBarrier, eclipse.attackDice.length]).toEqual([4, 4, 1]);
+	});
+	// Michael, 28 December 2026: "remove the starting rune from nox".
+	test('Nox starts with no rune and no rune card; the others get theirs', () => {
+		const s = started('Nox', 'Pip', 'Petra');
+		const nox = s.players.Red!;
+		expect(nox.selectedGuardian).toBe('Nox');
+		expect(nox.mats.filter((m) => m.hasRune)).toEqual([]);
+		expect(nox.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toEqual([]);
+		expect(s.players.Blue!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
+		expect(s.players.Orange!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
+		// The rest of Nox's start is as before: Corrupt, Barrier 2 of 2, no dice.
+		expect([nox.barrier, nox.maxBarrier, nox.attackDice.length, nox.statusToken]).toEqual([2, 2, 0, 'Corrupt']);
+		expect(startsWithRune('Nox')).toBe(false);
+		expect(startsWithRune('Eclipse')).toBe(false);
+		expect(['Embers', 'Myrtle', 'Petra', 'Taron', 'Illumina', 'Pip', 'Pixia'].filter((n) => !startsWithRune(n))).toEqual([]);
+		expect(guardianAbilityText('Nox')).toBe('Start Corrupt with 2 Barrier, Max Barrier 2, no Basic attack dice and no rune. Gain 1 VP when you attack and steal 1 VP from each player you corrupt, in place of the usual VP for attacks.');
 	});
 });
 

@@ -174,7 +174,7 @@ function createSeatRecord(guardianPool: string[]): Record<SeatColor, LobbySeatSt
  * type." / "their player mat type"): one rune of the origin of the player's mat (guardian). A mat
  * whose origin has no rune (no origin, or one outside Fire, Forest, Mountain, Water, Sun, Moon)
  * gets one rune of the player's choice instead. Nobody starts with a wild Any Rune any more.
- * Eclipse starts with no rune at all (27 December 2026).
+ * Eclipse (27 December 2026) and Nox (28 December 2026) start with no rune at all.
  */
 function giveStartingRune(state: PublicGameState, player: PrivatePlayerState, catalog: PlayCatalog): void {
 	if (!startsWithRune(player.selectedGuardian)) return;

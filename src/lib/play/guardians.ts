@@ -124,8 +124,9 @@ export function heroesNeedGood(player: Pick<PrivatePlayerState, 'selectedGuardia
 
 export const ECLIPSE = 'Eclipse';
 /** Does this guardian get a rune at the start of the game? Everyone but Eclipse (Michael, 27 December 2026:
- *  "eclipse should not have a starting rune"). Until then Eclipse, whose mat has no rune of its own, chose one. */
-export const startsWithRune = (name: string | null | undefined): boolean => name !== ECLIPSE;
+ *  "eclipse should not have a starting rune"; until then Eclipse, whose mat has no rune of its own, chose one)
+ *  and Nox (Michael, 28 December 2026: "remove the starting rune from nox"; a Moon Rune until then). */
+export const startsWithRune = (name: string | null | undefined): boolean => name !== ECLIPSE && name !== NOX;
 /** VP Eclipse gains when the more corrupt player she started a combat with is corrupted in it. Taron's ability
  *  until 26 December 2026 (Michael: "swap eclipse's ability with taron"). */
 export const ECLIPSE_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "taron should get 1 less vp from corrupting"); 3 until 8 December 2026 (Michael: "for taron reduce it by 1"); said of Taron, who had this ability then
@@ -553,7 +554,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[ECLIPSE]: `Start with no rune. When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
 	[PIP]: `Start with ${PIP_START_BASIC_DICE} Basic attack dice. You do not need to be Good to use the abilities of your Heroes.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${barrierTokens(PIXIA_MAX_BARRIER)} or 1 dice upgrade.`,
-	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
+	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER}, ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice and no rune. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */
 export const guardianAbilityText = (name: string | null | undefined): string | null =>

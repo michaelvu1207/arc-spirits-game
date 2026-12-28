@@ -23,9 +23,9 @@ export const GUARDIAN_IDENTITY: Record<string, { title: string; color: string }>
 };
 
 /** The rune a guardian starts with: the rune of its type, null for a rune of the player's choice, 'None' for no rune
- *  (Eclipse, 27 December 2026; the engine's rule is startsWithRune in guardians.ts). */
+ *  (Eclipse, 27 December 2026; Nox, 28 December 2026; the engine's rule is startsWithRune in guardians.ts). */
 export const GUARDIAN_START_RUNE: Record<string, string | null> = {
-	Embers: 'Fire', Myrtle: 'Forest', Petra: 'Mountain', Taron: 'Water', Illumina: 'Sun', Nox: 'Moon', Eclipse: 'None', Pip: null, Pixia: null
+	Embers: 'Fire', Myrtle: 'Forest', Petra: 'Mountain', Taron: 'Water', Illumina: 'Sun', Nox: 'None', Eclipse: 'None', Pip: null, Pixia: null
 };
 
 export function guardianArtPaths(name: string) {
