@@ -1,5 +1,5 @@
 {
-	"live": "0.3.29",
+	"live": "0.3.30",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -1192,6 +1192,35 @@
 			"rulesHash": "334be8b5581b142ed4abe2b6c1fdf00f7bac237d9747cf333cb9ca99d43e03e5",
 			"art": {
 				"id": "b867fce4e4fab7fe",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.30",
+			"createdAt": "2026-12-28T00:17:59.444Z",
+			"parent": "0.3.29",
+			"notes": "Illumina has a new picture on her mat and as her portrait.",
+			"sha256": "3b1b6afbf2fab1b1cba7ee6379f875d05f6acb60b89d7dfda45acb5331ef14c2",
+			"rulesHash": "334be8b5581b142ed4abe2b6c1fdf00f7bac237d9747cf333cb9ca99d43e03e5",
+			"art": {
+				"id": "4465ecba348c9094",
 				"files": 495
 			},
 			"counts": {
