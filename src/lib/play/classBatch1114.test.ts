@@ -125,11 +125,11 @@ describe('mageArcaneDice: on its awakening Star Aligner (the Mage) gives 1 Arcan
 		applyTrigger(makeState(p), 'Red', 'awakeningPhase', [], { catalog: frozen });
 		return p.pendingDecisions.filter((d) => d.kind === 'runeMageTrade').length;
 	};
-	it('1 Arcane die and no rune trade card', () => {
-		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
-		expect(awaken()).toEqual(['arcane']);
+	it('no die (since 27 December 2026) and no rune trade card', () => {
+		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(0);
+		expect(awaken()).toEqual([]);
 		expect(phaseCards()).toBe(0);
-		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
+		expect(classText('Star Aligner', 1)).toBe("In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
 	});
 	it('another spirit awakening gives no dice', () => {
 		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Star Aligner': 1 }), spirit(2, { Fighter: 1 })] });

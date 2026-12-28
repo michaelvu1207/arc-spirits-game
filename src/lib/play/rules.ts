@@ -46,7 +46,7 @@ export const BERSERKER_NO_INITIATIVE_DAMAGE = 3;
 /** Star Aligner (named Aureate Mage until 2026-12-26): Arcane attack dice gained on its awakening.
  *  1 since 2026-12-26 (Michael: "on awaken gain 1 arcane attack"); 2 from 2026-12-03 ("remove 1 dice
  *  from aureate mage"); 3 before. */
-export const MAGE_AWAKEN_ARCANE_DICE = 1;
+export const MAGE_AWAKEN_ARCANE_DICE = 0; // none since 2026-12-27 (Michael: "remove the arcane attack dice that it gives")
 
 /** Initiative is one die for each player, with this many sides. */
 export const INITIATIVE_DIE_SIDES = 12;

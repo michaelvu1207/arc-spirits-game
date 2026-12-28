@@ -1596,11 +1596,12 @@ describe('Phase 6 coverage closure', () => {
 	});
 
 	it('the Phase-6 interaction classes are all accounted for', () => {
-		// Monster Hunter is a handler (extraAction only with the fewest VP); Mage gains its dice on its own awakening.
+		// Monster Hunter is a handler (extraAction only with the fewest VP). Star Aligner (the Mage) has no effect of her own since
+		// 27 December 2026 (no die on her awakening): her doubling is in combat.ts, so she is engine-handled below.
 		expect(HANDLER_CLASSES.has('Hero Ironmane')).toBe(true);
 		expect(CLASS_EFFECTS['Star Traveler']).toBeDefined();
 		expect(MANUAL_CLASSES.has('Star Traveler')).toBe(false);
-		expect(HANDLER_CLASSES.has('Star Aligner')).toBe(true);
+		expect(HANDLER_CLASSES.has('Star Aligner')).toBe(false);
 		expect(MANUAL_CLASSES.has('Mountain Goat')).toBe(false);
 		expect(HANDLER_CLASSES.has('Mountain Goat')).toBe(true);
 		// Herder is the augment capacity of Arcane spirits (augments.ts): no trigger, no manual prompt.
@@ -1633,7 +1634,9 @@ describe('Phase 6 coverage closure', () => {
 			// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 			'Young Shepherd',
 			// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).
-			'Eagle Keeper'
+			'Eagle Keeper',
+			// Star Aligner: the doubled dice damage on an even sum (combat.ts, `starAlignerDoubles`).
+			'Star Aligner'
 		]);
 		for (const cls of allClasses) {
 			const handled =

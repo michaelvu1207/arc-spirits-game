@@ -81,21 +81,14 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 	it('the rules text says it', () => {
 		expect(brief).toContain('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier instead.');
 	});
-	it('Apothecary Fairy offers the Max Barrier choice at 10 Max Barrier while a Barrier is broken, and it restores 1', () => {
+	// Until 27 December 2026 she offered a card with a Max Barrier choice here. Now: 1 VP, nothing else.
+	it('Apothecary Fairy at 10 Max Barrier with a broken Barrier: 1 VP, no card, the Barrier stays', () => {
 		const queen = { ...spirit(1, { 'Apothecary Fairy': 1 }, { name: 'Apothecary Fairy', id: AWAKEN_SPIRIT_IDS.fairyQueen }), cost: 9 };
 		const arcane = { ...spirit(2, {}, { name: 'Dark Mystic' }), cost: 7 };
-		const cardOf = (barrier: number) => {
-			const p = makePlayer({ maxBarrier: 10, barrier, brokenBarrier: 10 - barrier, spirits: [queen, arcane] });
-			const state = makeState(p);
-			applyTrigger(state, 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 2 } as never });
-			return { p, state, card: p.pendingDecisions.find((d) => d.kind === FAIRY_QUEEN_KIND)! };
-		};
-		expect(cardOf(10).card.options.map((o) => o.id)).toEqual(['vp', 'die']);
-		const { p, card: offer } = cardOf(7);
-		expect(offer.options.map((o) => o.id)).toEqual(['vp', 'barrier', 'die']);
-		expect(offer.options[1].label).toBe('Gain 1 Max Barrier (at 10: restore 1 Barrier instead)');
-		runAction(ctxFor(p, { trigger: 'awakening' }), { kind: 'gainMaxBarrier', amount: 1 });
-		expect([p.maxBarrier, p.barrier]).toEqual([10, 8]);
+		const p = makePlayer({ maxBarrier: 10, barrier: 7, brokenBarrier: 3, spirits: [queen, arcane] });
+		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 2 } as never });
+		expect(p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]);
+		expect([p.victoryPoints, p.maxBarrier, p.barrier]).toEqual([1, 10, 7]);
 	});
 	it('Water Fairy at 10 Max Barrier restores 1 Barrier instead; with 10 Barrier she gives nothing (her text since 2026-12-26)', () => {
 		const board = (barrier: number) =>

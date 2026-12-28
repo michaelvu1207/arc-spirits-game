@@ -184,7 +184,9 @@ const ENGINE_HANDLED_CLASSES = new Set<string>([
 	// Herder: the augment capacity of Arcane spirits (augments.ts `ownerAugmentCapacity`).
 	'Young Shepherd',
 	// Falconer: the doubled rewards of the next kill (runtime.ts, `offerFalconerDouble`).
-	'Eagle Keeper'
+	'Eagle Keeper',
+	// Star Aligner: the doubled dice damage on an even sum (combat.ts, `starAlignerDoubles`); no die on her awakening since 2026-12-27.
+	'Star Aligner'
 ]);
 
 const ALL_SPIRITS = CATALOG_SPIRITS;

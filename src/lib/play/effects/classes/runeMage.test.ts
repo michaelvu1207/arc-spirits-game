@@ -30,18 +30,19 @@ describe('Star Aligner: the name and the game data', () => {
 	});
 	it('the card text and the rules text', () => {
 		const brief = buildRulesBrief(now);
-		expect(brief).toContain("- Star Aligner: (1) When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
+		expect(brief).toContain("- Star Aligner: (1) In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
+		expect(brief).not.toContain('Star Aligner: (1) When I awaken');
 		expect(brief).toContain('- Star Aligner, how her text is played');
 		expect(brief).not.toContain('Aureate Mage');
 	});
 });
 
-describe('Star Aligner (on its own awakening: 1 Arcane Attack Dice)', () => {
-	it('its own awakening gives 1 Arcane Attack Dice', () => {
+describe('Star Aligner (no Arcane Attack Dice on its awakening since 27 December 2026; 1 before)', () => {
+	it('its own awakening gives no die', () => {
 		const { player, log } = fire({ 'Star Aligner': 1 }, 'awakening', { command: { slotIndex: 1 } });
-		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
-		expect(player.attackDice.map((d) => d.tier)).toEqual(['arcane']);
-		expect(log.some((l) => l.includes('Gained 1 arcane attack dice.'))).toBe(true);
+		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(0);
+		expect(player.attackDice).toEqual([]);
+		expect(log.some((l) => l.includes('attack dice'))).toBe(false);
 	});
 
 	it('another spirit awakening gives nothing', () => {

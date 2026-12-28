@@ -1,7 +1,8 @@
 /**
  * Apothecary Fairy — an Arcane spirit with no element, cost 9, one copy. To awaken, since 2026-12-25:
- * "Have 3 awakened Fairy Spirits." (Forest Fairy, Fire Fairy, Water Fairy). Card text: "When you [Cultivate], awaken all your
- * spirits. When you awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
+ * "Have 3 awakened Fairy Spirits." (Forest Fairy, Fire Fairy, Water Fairy). Card text since 2026-12-27: "When you [Cultivate],
+ * unconditionally awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP." (Before: a choice of 1 VP, 1 Max
+ * [Barrier] or 1 Arcane Attack Dice.)
  * (Michael, 2026-12-23, evening; see fairyQueen.ts and awakenHandlers.ts for his words and for the
  * readings. The un-corrupting of the first two versions is gone.)
  *
@@ -49,10 +50,11 @@ describe('Apothecary Fairy: the game data', () => {
 		);
 	});
 	it('the card text, and the rules text says how it is played', () => {
-		expect(brief).toContain('- Apothecary Fairy: (1) When you [Cultivate], awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice.');
+		expect(brief).toContain('- Apothecary Fairy: (1) When you [Cultivate], unconditionally awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP.');
+		expect(brief).not.toMatch(/Apothecary Fairy: \(1\).*(Max \[Barrier\]|Arcane Attack Dice)/);
 		expect(brief).toContain('To awaken her: have all 3 Fairy spirits awake on your board: Forest Fairy, Fire Fairy and Water Fairy');
 		expect(brief).not.toMatch(/different elements/);
-		expect(brief).toContain('each time another Arcane spirit of yours awakens, in any way (runes, a written condition, or her own Cultivate), you choose 1 VP, 1 Max Barrier or 1 Arcane Attack Dice, once for each spirit. Her own awakening gives nothing.');
+		expect(brief).toContain('each time another Arcane spirit of yours awakens, in any way (runes, a written condition, or her own Cultivate), you gain 1 VP, once for each spirit (no choice, and nothing else). Her own awakening gives nothing.');
 		expect(brief).not.toMatch(/un-corrupt/i);
 	});
 });
@@ -135,69 +137,64 @@ describe('Apothecary Fairy: to awaken, have 3 awakened Fairy spirits', () => {
 	});
 });
 
-describe('Apothecary Fairy: when you awaken an Arcane spirit, gain 1 VP, 1 Max Barrier, or 1 Arcane Attack Dice', () => {
+// Michael, 27 December 2026: "for apothecary fairy, have it such that they only gain 1 vp, no barrier or arcane attack dice."
+describe('Apothecary Fairy: when you awaken an Arcane spirit, gain 1 VP', () => {
 	const awaken = (p: PrivatePlayerState, slotIndex: number) => {
 		const log: string[] = [];
 		p.spirits.find((x) => x.slotIndex === slotIndex)!.isFaceDown = false;
 		applyTrigger(makeState(p), 'Red', 'awakening', log, { command: { type: 'awakenSpirit', slotIndex } });
-		return p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND);
+		return log;
 	};
-	const answer = (p: PrivatePlayerState, optionId: string) => decisions[FAIRY_QUEEN_KIND](ctxFor(p), optionId);
+	const cards = (p: PrivatePlayerState) => p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND);
 
-	it('one card for an Arcane spirit that awakens while she is awake; an unanswered card gives the VP', () => {
+	it('1 VP at once for an Arcane spirit that awakens while she is awake: no card, no Max Barrier, no die', () => {
 		const p = makePlayer({ spirits: [queen(), arcane(2, 'Fire Region', true, 'Ash Paladin')] });
-		const cards = awaken(p, 2);
-		expect(cards).toHaveLength(1);
-		expect(cards[0].options).toEqual([
-			{ id: 'vp', label: 'Gain 1 VP' },
-			{ id: 'barrier', label: 'Gain 1 Max Barrier' },
-			{ id: 'die', label: 'Gain 1 Arcane Attack Dice' }
-		]);
-		expect(cards[0].prompt).toBe('Apothecary Fairy: you awakened Ash Paladin, an Arcane spirit. Gain 1 VP, 1 Max Barrier, or 1 Arcane Attack Dice.');
-		expect(cards[0].expiryOptionId).toBe('vp');
+		const log = awaken(p, 2);
+		expect([p.victoryPoints, p.maxBarrier, p.attackDice.length]).toEqual([1, 4, 0]);
+		expect(cards(p)).toEqual([]);
+		expect(log).toContain('Apothecary Fairy: you awakened Ash Paladin, an Arcane spirit — gain 1 VP.');
 	});
 
-	it('each answer gives its gain, and only that', () => {
-		const vp = makePlayer();
-		answer(vp, 'vp');
-		expect([vp.victoryPoints, vp.maxBarrier, vp.attackDice.length]).toEqual([1, 4, 0]);
-		const barrier = makePlayer({ barrier: 2 });
-		answer(barrier, 'barrier');
-		expect([barrier.victoryPoints, barrier.maxBarrier, barrier.barrier, barrier.attackDice.length]).toEqual([0, 5, 3, 0]);
-		const die = makePlayer();
-		answer(die, 'die');
-		expect([die.victoryPoints, die.maxBarrier, die.attackDice.map((d) => d.tier)]).toEqual([0, 4, ['arcane']]);
-	});
-
-	it('with Max Barrier at 10 the card has no Max Barrier answer', () => {
-		const p = makePlayer({ maxBarrier: 10, barrier: 10, spirits: [queen(), arcane(2, 'Moon', true)] });
-		expect(awaken(p, 2)[0].options.map((o) => o.id)).toEqual(['vp', 'die']);
+	it('1 VP for each Arcane spirit, also with Max Barrier at 10', () => {
+		const p = makePlayer({ maxBarrier: 10, barrier: 7, spirits: [queen(), arcane(2, 'Fire Region', true), arcane(3, 'Moon', true)] });
+		awaken(p, 2);
+		awaken(p, 3);
+		expect([p.victoryPoints, p.maxBarrier, p.barrier, p.attackDice.length]).toEqual([2, 10, 7, 0]);
+		expect(cards(p)).toEqual([]);
 	});
 
 	it('nothing for a Spirit World spirit or a Hero that awakens', () => {
 		const p = makePlayer({ spirits: [queen(), spirit(2, { Beast: 1 }, { faceDown: true }), { ...spirit(3, { 'Hero Ivern': 1 }, { faceDown: true }), cost: 1 }] });
-		expect(awaken(p, 2)).toEqual([]);
-		expect(awaken(p, 3)).toEqual([]);
+		awaken(p, 2);
+		awaken(p, 3);
+		expect(p.victoryPoints).toBe(0);
 	});
 
 	it('nothing for her own awakening, also with other Arcane spirits already awake', () => {
 		const p = makePlayer({ spirits: [queen(1, true), arcane(2, 'Fire Region')] });
-		expect(awaken(p, 1)).toEqual([]);
+		awaken(p, 1);
+		expect(p.victoryPoints).toBe(0);
 	});
 
 	it('nothing while she is face-down or not on the board', () => {
-		expect(awaken(makePlayer({ spirits: [queen(1, true), arcane(2, 'Sun', true)] }), 2)).toEqual([]);
-		expect(awaken(makePlayer({ spirits: [arcane(2, 'Sun', true)] }), 2)).toEqual([]);
+		const asleep = makePlayer({ spirits: [queen(1, true), arcane(2, 'Sun', true)] });
+		awaken(asleep, 2);
+		const none = makePlayer({ spirits: [arcane(2, 'Sun', true)] });
+		awaken(none, 2);
+		expect([asleep.victoryPoints, none.victoryPoints]).toEqual([0, 0]);
 	});
 
-	it('cards still open at Cleanup give 1 VP each', () => {
-		const p = makePlayer({ spirits: [queen(), arcane(2, 'Fire Region', true), arcane(3, 'Moon', true)] });
-		awaken(p, 2);
-		awaken(p, 3);
-		const state = makeState(p);
-		enterCleanup(state);
-		expect(p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]);
-		expect(p.victoryPoints).toBe(2);
+	it('a card left open by an older version of the game gives 1 VP, whatever the answer, and at Cleanup', () => {
+		for (const optionId of ['vp', 'barrier', 'die']) {
+			const p = makePlayer({ barrier: 2 });
+			decisions[FAIRY_QUEEN_KIND](ctxFor(p), optionId);
+			expect([p.victoryPoints, p.maxBarrier, p.barrier, p.attackDice.length]).toEqual([1, 4, 2, 0]);
+		}
+		const p = makePlayer({ spirits: [queen()] });
+		p.pendingDecisions.push({ id: 'old-card', source: 'class', kind: FAIRY_QUEEN_KIND, sourceLabel: 'Apothecary Fairy', prompt: 'old', options: [{ id: 'vp', label: 'Gain 1 VP' }, { id: 'die', label: 'Gain 1 Arcane Attack Dice' }], expiryOptionId: 'vp' } as never);
+		enterCleanup(makeState(p));
+		expect(cards(p)).toEqual([]);
+		expect(p.victoryPoints).toBe(1);
 	});
 });
 
@@ -284,34 +281,28 @@ describe('Apothecary Fairy through the game', () => {
 		red.spirits = spirits as never;
 		red.attackDice = [];
 		const runesBefore = red.mats.filter((m) => m.hasRune).length;
-		return { runesBefore, done: ok(after, ACTORS.Red, { type: 'resolveLocationInteraction', rowIndex: row.rowIndex, choices: [] }, now) };
+		return { runesBefore, vpBefore: red.victoryPoints, done: ok(after, ACTORS.Red, { type: 'resolveLocationInteraction', rowIndex: row.rowIndex, choices: [] }, now) };
 	};
 
 	it('a Cultivate awakens every face-down spirit at no cost, and each "When I awaken" text works', () => {
-		const { done, runesBefore } = cultivateWith([put('Apothecary Fairy', 1, false), put('Ash Paladin', 2, true), put('Forest Queen', 4, true), put('Dark Mystic', 5, true)]);
+		const { done, runesBefore, vpBefore } = cultivateWith([put('Apothecary Fairy', 1, false), put('Ash Paladin', 2, true), put('Forest Queen', 4, true), put('Dark Mystic', 5, true)]);
 		const p = done.players.Red!;
 		expect(p.spirits.map((s) => s.isFaceDown)).toEqual([false, false, false, false]);
 		expect(p.extraInitiativeDice ?? 0).toBe(0); // Ash Paladin gives no Initiative Die (since 24 December 2026)
 		expect(p.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(2); // Ash Paladin: 2 Arcane Attack Dice
 		expect(p.mats.filter((m) => m.hasRune).length).toBeGreaterThanOrEqual(runesBefore); // no rune spent
 		expect(p.queuedFreeAwakens ?? []).toEqual([]);
-		// One reward card for each of the three Arcane spirits she awakened.
-		const cards = p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND);
-		expect(cards.map((d) => d.prompt.replace(/^Apothecary Fairy: you awakened (.*), an Arcane.*$/, '$1'))).toEqual(['Ash Paladin', 'Forest Queen', 'Dark Mystic']);
-		let next = ok(done, ACTORS.Red, { type: 'resolveDecision', decisionId: cards[0].id, optionId: 'die' }, now);
-		next = ok(next, ACTORS.Red, { type: 'resolveDecision', decisionId: cards[1].id, optionId: 'vp' }, now);
-		next = ok(next, ACTORS.Red, { type: 'resolveDecision', decisionId: cards[2].id, optionId: 'vp' }, now);
-		const q = next.players.Red!;
-		expect(q.attackDice.filter((d) => d.tier === 'arcane')).toHaveLength(3);
-		expect(q.victoryPoints - p.victoryPoints).toBe(2);
-		expect(q.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]);
+		// 1 VP at once for each of the three Arcane spirits she awakened; no card, no extra die.
+		expect(p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]);
+		expect(p.victoryPoints - vpBefore).toBe(3);
 	});
 
-	it('a Spirit World spirit she awakens by Cultivate gives no card', () => {
-		const { done } = cultivateWith([put('Apothecary Fairy', 1, false), put('Reef Otter', 2, true)]);
+	it('a Spirit World spirit she awakens by Cultivate gives no VP and no card', () => {
+		const { done, vpBefore } = cultivateWith([put('Apothecary Fairy', 1, false), put('Reef Otter', 2, true)]);
 		const p = done.players.Red!;
 		expect(p.spirits.map((s) => s.isFaceDown)).toEqual([false, false]);
 		expect(p.pendingDecisions.filter((d) => d.kind === FAIRY_QUEEN_KIND)).toEqual([]);
+		expect(p.victoryPoints - vpBefore).toBe(0);
 	});
 
 	it('three awake Fairy spirits, then the Awakening phase: she awakens with no runes and without a Rest', () => {

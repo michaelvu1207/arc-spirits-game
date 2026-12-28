@@ -1009,7 +1009,7 @@
     "position": 14,
     "icon_emoji": "🛡️",
     "color": "#8b5cf6",
-    "description": "Gains 1 Arcane Attack Dice when awakened, and doubles your side's dice damage when the rolled attack dice sum to an even number.",
+    "description": "Doubles your side's dice damage when the rolled attack dice sum to an even number.",
     "footer": "",
     "created_at": "2026-03-19T20:05:36.221445+00:00",
     "updated_at": "2026-10-16T04:45:14.728682+00:00",
@@ -1023,7 +1023,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage."
+            "description": "In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage."
           }
         ]
       }
@@ -1918,7 +1918,7 @@
     "position": 68,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Awakens all your spirits when you Cultivate, and gives 1 VP, 1 Max Barrier or 1 Arcane Attack Dice for every Arcane spirit you awaken.",
+    "description": "Awakens all your spirits when you Cultivate, whatever they need, and gives 1 VP for every Arcane spirit you awaken.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1927,7 +1927,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you [Cultivate], awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP, 1 Max [Barrier], or 1 Arcane Attack Dice."
+            "description": "When you [Cultivate], unconditionally awaken all your spirits. When you awaken an Arcane spirit, gain 1 VP."
           }
         ]
       }

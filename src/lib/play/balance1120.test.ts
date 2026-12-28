@@ -333,12 +333,12 @@ describe('Fairy awakening cost: 1 rune of its own type (Michael, 2026-12-20), wi
 });
 
 describe('Star Aligner (Aureate Mage until 2026-12-26): 1 Arcane die on its awakening (Michael, 2026-12-26: "on awaken gain 1 arcane attack"; 2 from 2026-12-03: "remove 1 dice from aureate mage"; 3 since 2026-11-22)', () => {
-	it('gives 1 Arcane die; the class text in the game data names the number', () => {
+	it('gives no die since 27 December 2026 ("remove the arcane attack dice that it gives"); the class text has no such sentence', () => {
 		const p = makePlayer({ attackDice: [], spirits: [spirit(1, { 'Star Aligner': 1 })] });
 		applyTrigger(makeState(p), 'Red', 'awakening', [], { command: { type: 'awakenSpirit', slotIndex: 1 } as never });
-		expect(p.attackDice.map((d) => d.tier)).toEqual(['arcane']);
-		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(1);
-		expect(classText('Star Aligner', 1)).toBe("When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
+		expect(p.attackDice).toEqual([]);
+		expect(MAGE_AWAKEN_ARCANE_DICE).toBe(0);
+		expect(classText('Star Aligner', 1)).toBe("In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.");
 	});
 });
 

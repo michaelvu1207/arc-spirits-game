@@ -71,9 +71,9 @@ describe('Star Aligner', () => {
 			mats: [{ slotIndex: 1, hasRune: true, id: 'r1', name: 'Mountain Rune', type: 'rune' }]
 		});
 
-	it("1 Arcane die on this spirit's own awakening only (2026-12-26; 2 before), and no Awakening Phase card", () => {
+	it("no die on this spirit's own awakening (2026-12-27; 1 before), and no Awakening Phase card", () => {
 		const own = fire(mage(), 'awakening', { slotIndex: 1 }).player;
-		expect(own.attackDice.map((d) => d.tier)).toEqual(['arcane']);
+		expect(own.attackDice).toEqual([]);
 		const other = fire(mage(), 'awakening', { slotIndex: 2 }).player;
 		expect(other.attackDice).toHaveLength(0);
 		const phase = fire(mage(), 'awakeningPhase').player;
@@ -305,7 +305,7 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
-		'Star Aligner': "When I awaken, gain 1 Arcane Attack Dice. In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.",
+		'Star Aligner': "In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.",
 		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier].',
 		'Dawn Knight': 'In [Combat], when you take damage, if your [Barrier] is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.',

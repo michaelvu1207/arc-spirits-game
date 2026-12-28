@@ -315,17 +315,17 @@ describe('Fairies through the game: the awakening', () => {
 		for (const seat of SEATS) expect(done.players[seat]!.attackDice).toEqual([]);
 	});
 	it('alone in the location she does not awaken, and the player is told what she needs', () => {
-		// Ocean Princess (2 Water Runes) can be awakened, so the game stops in the Awakening phase.
-		const state = advanceTo(locked(APART, [put('Fire Fairy', 1, true), put('Ocean Princess', 2, true)], ['Fire', 'Fire', 'Water', 'Water']), 'awakening');
+		// Ocean Princess (3 Water Runes since 27 December 2026) can be awakened, so the game stops in the Awakening phase.
+		const state = advanceTo(locked(APART, [put('Fire Fairy', 1, true), put('Ocean Princess', 2, true)], ['Fire', 'Fire', 'Water', 'Water', 'Water']), 'awakening');
 		const red = state.players.Red!;
 		expect(red.awakenEligible).toEqual([2]);
 		expect(red.awakenLocked).toEqual([{ slotIndex: 1, spiritName: 'Fire Fairy', requirement: 'Discard 1 Fire Rune while you are in the same location as another player.' }]);
 		expect(applyGameCommand(state, ACTORS.Red as never, { type: 'awakenSpirit', slotIndex: 1 } as never, now).ok).toBe(false);
 		expect(red.spirits[0].isFaceDown).toBe(true);
-		expect(red.mats.filter((m) => m.hasRune)).toHaveLength(4);
+		expect(red.mats.filter((m) => m.hasRune)).toHaveLength(5);
 	});
 	it('with another player in the location and no rune of her element she does not awaken', () => {
-		const state = advanceTo(locked(TOGETHER, [put('Fire Fairy', 1, true), put('Ocean Princess', 2, true)], ['Water', 'Water', 'Forest']), 'awakening');
+		const state = advanceTo(locked(TOGETHER, [put('Fire Fairy', 1, true), put('Ocean Princess', 2, true)], ['Water', 'Water', 'Water', 'Forest']), 'awakening');
 		expect(state.players.Red!.awakenEligible).toEqual([2]);
 		expect(applyGameCommand(state, ACTORS.Red as never, { type: 'awakenSpirit', slotIndex: 1 } as never, now).ok).toBe(false);
 	});
