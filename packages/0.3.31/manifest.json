@@ -1,0 +1,35 @@
+{
+	"version": "0.3.31",
+	"createdAt": "2026-12-28T00:43:54.442Z",
+	"parent": "0.3.30",
+	"notes": "Hero Ivern deals 1 more damage, not 2. Fire Fox awakens for 2 Fire Runes. Apothecary Fairy gives 1 VP for each Arcane spirit you awaken, nothing else. Star Aligner gives no Arcane Attack Dice. Ocean Princess costs 3 Water Runes.",
+	"sha256": "d8d5e5a1c674d40b8662eb90b6684e21e9bacd6cbab969d84fda558903b49965",
+	"rulesHash": "14c91c854ca6768cd3f433912d65a6045738690fde8489d404a568f2809b26cc",
+	"art": {
+		"id": "4465ecba348c9094",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
