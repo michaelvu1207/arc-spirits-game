@@ -5,7 +5,8 @@ import type { ClassAbility } from './types';
 export const IVERN_REDUCTION = 1;
 
 // Sharpshooter (Hero Ivern) — "If you are Good, in Combat, if you have at least 1 initiative, deal
-// 2 more damage. If you don't, reduce incoming damage by 1."
+// 1 more damage. If you don't, reduce incoming damage by 1." (1 since 2026-12-27, Michael: "have hero
+// ivern deal +1 additional damage instead of 2".)
 // (Michael, 2026-12-24: "hero ivern should also say if you don't (have 1 initiative), reduce
 // incoming damage by 1". On 2026-12-05: "hero ivern should be that when you have non-zero
 // initiative in combat, gain 2 damage"; Powers leave the game, so "when you use a Power" is gone.)

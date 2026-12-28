@@ -26,8 +26,9 @@ export function restBarrier(statusLevel: number): number {
 
 /** Prince (Fire Assassin): extra damage in every combat. */
 export const PRINCE_DAMAGE = 5;
-/** Sharpshooter: more damage in a round when its owner uses a Power (Michael, 2026-11-29). */
-export const IVERN_INITIATIVE_DAMAGE = 2;
+/** Hero Ivern: more damage in a combat in which his owner has at least 1 initiative. 2 until 27 December 2026
+ *  (Michael: "have hero ivern deal +1 additional damage instead of 2"). */
+export const IVERN_INITIATIVE_DAMAGE = 1;
 /** Paladin: Arcane attack dice gained on its awakening (Michael, 2026-11-29: "the paladin should also grant 2 arcane attack dice"). */
 export const PALADIN_AWAKEN_ARCANE_DICE = 2;
 /** Mystic (5): "In [Combat], gain 1 initiative." (Michael, 2026-12-26: "create a mystic 5 trait, it

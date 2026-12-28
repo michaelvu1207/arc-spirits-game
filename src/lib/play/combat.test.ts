@@ -614,7 +614,8 @@ describe('fightMonster', () => {
 		expect(silenced).toBeGreaterThan(10);
 	});
 
-	it('Hero Ivern: 2 more damage in a fight with at least 1 initiative, none with 0', () => {
+	// 1 more damage since 27 December 2026 (Michael: "have hero ivern deal +1 additional damage instead of 2").
+	it('Hero Ivern: 1 more damage in a fight with at least 1 initiative, none with 0', () => {
 		const damage = (seed: number, cls = 'Hero Ivern') => {
 			const p = makePlayer({ barrier: 9, attackDice: [], spirits: [spirit(1, { [cls]: 1 })] } as never);
 			const result = fightMonster(makeState(p, makeMonster({ hp: 30, maxHp: 30, damage: 1 }), seed), 'Red')!;
@@ -623,12 +624,12 @@ describe('fightMonster', () => {
 		const seen = new Set<number>();
 		for (let seed = 1; seed <= 40; seed += 1) {
 			const fight = damage(seed);
-			expect(fight.dealt).toBe(fight.initiative >= 1 ? 2 : 0);
-			expect(fight.log.includes('Hero Ivern: you have at least 1 initiative — 2 more damage.')).toBe(fight.initiative >= 1);
+			expect(fight.dealt).toBe(fight.initiative >= 1 ? 1 : 0);
+			expect(fight.log.includes('Hero Ivern: you have at least 1 initiative — 1 more damage.')).toBe(fight.initiative >= 1);
 			seen.add(fight.dealt);
 			expect(damage(seed, 'Fighter').dealt).toBe(0);
 		}
-		expect([...seen].sort()).toEqual([0, 2]);
+		expect([...seen].sort()).toEqual([0, 1]);
 	});
 
 	it('Mystic ≥3 also grants simultaneous attack through corruption', () => {

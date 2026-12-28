@@ -267,7 +267,7 @@ describe('The written texts of the cards changed on 24 December 2026', () => {
 	it('Ocean Princess, World Ender and Hero Ivern', () => {
 		expect(classText('Ocean Princess')).toBe('Each [Awakening] phase, if you are Good, gain 1 Water Rune.');
 		expect(classText('World Ender')).toBe('When you corrupt another player in [Combat], gain 2 more VP.');
-		expect(classText('Hero Ivern')).toBe("If you are Good, in [Combat], if you have at least 1 initiative, deal 2 more damage. If you don't, reduce incoming damage by 1.");
+		expect(classText('Hero Ivern')).toBe("If you are Good, in [Combat], if you have at least 1 initiative, deal 1 more damage. If you don't, reduce incoming damage by 1."); // 2 until 27 December 2026
 		for (const name of ['Ocean Princess', 'World Ender', 'Hero Ivern']) expect(brief).toContain(`- ${name}: (1) ${classText(name)}`);
 	});
 });
