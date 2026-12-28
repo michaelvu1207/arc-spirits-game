@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyGameCommand, createLobbyState } from '../runtime';
 import {
+	MAX_ROUNDS,
 	SEAT_COLORS,
+	VP_TO_WIN,
 	type GameActor,
 	type GameCommand,
 	type PlayCatalog,
@@ -640,7 +642,7 @@ describe('neural value action scoring', () => {
 			0, // post-15 progress
 			0, // no completed-round pace yet
 			0, // no current-round VP yet
-			1 / 5, // 30 VP / 30 inclusive remaining rounds / 5
+			VP_TO_WIN / MAX_ROUNDS / 5, // round one: the entire game is still available
 			1, // seven free spirit slots
 			0, // no awakened spirits
 			0, // no material overflow
@@ -686,7 +688,8 @@ describe('neural value action scoring', () => {
 		expect(tail[1]).toBe(0);
 		expect(tail[2]).toBeCloseTo(10 / 3 / 5); // gains 3, 4, 3 across rounds 2..4
 		expect(tail[3]).toBeCloseTo(3 / 10);
-		expect(tail[4]).toBeCloseTo(15 / 26 / 5);
+		const roundsLeft = MAX_ROUNDS - 4; // round five is still in progress
+		expect(tail[4]).toBeCloseTo((VP_TO_WIN - 15) / roundsLeft / 5);
 		expect(tail[5]).toBe(0);
 		expect(tail[6]).toBeCloseTo(4 / 7);
 		expect(tail[7]).toBeCloseTo(1 / 4);
@@ -700,8 +703,12 @@ describe('neural value action scoring', () => {
 			2 / 5,
 			tail[2],
 			9 / 10,
-			9 / 26 / 5
+			(VP_TO_WIN - 21) / roundsLeft / 5
 		]);
+
+		late.round = MAX_ROUNDS;
+		me.victoryPoints = VP_TO_WIN - 1;
+		expect(encodeObs(late, 'Red', CATALOG)[192]).toBe(1 / 5);
 	});
 
 	it('credits a monster kill for the VP pending in its reward claim', () => {
