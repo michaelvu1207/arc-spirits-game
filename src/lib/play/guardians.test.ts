@@ -419,7 +419,7 @@ describe('Pixia', () => {
 	test('she can be chosen and has her mat text', () => {
 		expect(playableGuardians(NAMES)).toContain('Pixia');
 		expect(guardianAbilityText('Pixia')).toBe(
-			'Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain 1 Basic Attack Dice, 1 Max Barrier or 1 dice upgrade.'
+			'Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain 1 Basic Attack Dice, 1 Barrier token or 1 dice upgrade.'
 		);
 	});
 	test('Navigation: a card with every other player; she cannot set a destination', () => {
@@ -454,7 +454,7 @@ describe('Pixia', () => {
 		expect(state.players.Red!.navigationDestination).toBe(state.players[partner]!.navigationDestination);
 		expect(card(state, PIXIA_NAVIGATE_KIND)).toBeUndefined();
 	});
-	test('when the Location step begins she may gain 1 Basic Attack Dice, 1 Max Barrier or 1 dice upgrade; only she gains', () => {
+	test('when the Location step begins she may gain 1 Basic Attack Dice, 1 Barrier token or 1 dice upgrade; only she gains', () => {
 		const state = revealed('Blue');
 		expect(state.phase).toBe('location');
 		expect(card(state, PIXIA_GAIN_KIND)!.options.map((o) => o.id)).toEqual(['die', 'barrier', 'upgrade', 'no']);

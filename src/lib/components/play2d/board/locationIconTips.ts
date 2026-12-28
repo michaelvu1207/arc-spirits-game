@@ -111,7 +111,7 @@ function nameOf(m: RewardIconMeaning | null, id: string, iconPool: Map<string, I
 		case 'restoreBarrier':
 			return 'Restore Barrier';
 		case 'gainMaxBarrier':
-			return 'Max Barrier';
+			return 'Barrier token';
 		case 'anyAugment':
 			return 'Spirit Augment';
 	}
@@ -144,7 +144,7 @@ function aboutOf(m: RewardIconMeaning | null, side: 'gain' | 'cost'): string {
 		case 'restoreBarrier':
 			return 'Turn 1 Broken Barrier back to Barrier.';
 		case 'gainMaxBarrier':
-			return 'Gain 1 more Max Barrier (health that absorbs combat damage).';
+			return 'Gain 1 Barrier token (1 more health that absorbs combat damage).';
 		case 'anyAugment':
 			return 'A Spirit Augment whose class you choose when you place it on one of your spirits.';
 	}
@@ -176,7 +176,7 @@ function gainPhrase(token: RewardIconToken, iconPool: Map<string, IconPoolEntry>
 		case 'restoreBarrier':
 			return 'restore 1 Barrier';
 		case 'gainMaxBarrier':
-			return 'gain 1 Max Barrier';
+			return 'gain 1 Barrier token';
 		default:
 			return `gain 1 ${nameOf(m, id, iconPool)}`;
 	}

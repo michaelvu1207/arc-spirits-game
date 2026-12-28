@@ -99,7 +99,7 @@
     "position": 16,
     "icon_emoji": "🧚",
     "color": "#8b5cf6",
-    "description": "Grants 1 Max Barrier to all players in your location when you encounter a player.",
+    "description": "Grants 1 Barrier token to all players in your location when you encounter a player.",
     "footer": "",
     "created_at": "2026-02-20T02:54:31.018972+00:00",
     "updated_at": "2026-10-16T04:45:14.656171+00:00",
@@ -112,7 +112,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you [Encounter] a player at your location, grant 1 Max [Barrier] to all players in your location."
+            "description": "When you [Encounter] a player at your location, grant 1 [Barrier] token to all players in your location."
           }
         ]
       }
@@ -615,7 +615,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Awakening] phase, if you became Tainted this round, gain 1 Max [Barrier] or 1 Basic Attack Dice for every Cursed Spirit."
+            "description": "In the [Awakening] phase, if you became Tainted this round, gain 1 [Barrier] token or 1 Basic Attack Dice for every Cursed Spirit."
           }
         ]
       },
@@ -624,7 +624,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Awakening] phase, if you became Corrupt this round, gain 1 Max [Barrier] or 1 of any [Rune] for every Cursed Spirit."
+            "description": "In the [Awakening] phase, if you became Corrupt this round, gain 1 [Barrier] token or 1 of any [Rune] for every Cursed Spirit."
           }
         ]
       },
@@ -633,7 +633,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "In the [Awakening] phase, if you became Fallen this round, gain 1 Max [Barrier] or 1 [Spirit Augment] for every Cursed Spirit."
+            "description": "In the [Awakening] phase, if you became Fallen this round, gain 1 [Barrier] token or 1 [Spirit Augment] for every Cursed Spirit."
           }
         ]
       }
@@ -780,7 +780,7 @@
     "position": 5,
     "icon_emoji": "🤝",
     "color": "#6b7280",
-    "description": "Gains Max Barrier when you Rest, more with more Cultivators. 5 Cultivators also gain 1 rune of your choice.",
+    "description": "Gains Barrier tokens when you Rest, more with more Cultivators. 5 Cultivators also gain 1 rune of your choice.",
     "footer": "",
     "created_at": "2025-07-18T23:11:34.463082+00:00",
     "updated_at": "2026-10-16T04:45:13.784449+00:00",
@@ -791,7 +791,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 1 Max [Barrier]."
+            "description": "When you Rest, gain 1 [Barrier] token."
           }
         ]
       },
@@ -800,7 +800,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 2 Max [Barrier]."
+            "description": "When you Rest, gain 2 [Barrier] tokens."
           }
         ]
       },
@@ -809,7 +809,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 3 Max [Barrier]."
+            "description": "When you Rest, gain 3 [Barrier] tokens."
           }
         ]
       },
@@ -818,7 +818,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you Rest, gain 5 Max [Barrier] and 1 [Rune] of your choice."
+            "description": "When you Rest, gain 5 [Barrier] tokens and 1 [Rune] of your choice."
           }
         ]
       }
@@ -1493,7 +1493,7 @@
     "position": 51,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Trades a rune for Max Barrier, Basic Attack Dice or restored Barrier.",
+    "description": "Trades a rune for Barrier tokens, Basic Attack Dice or restored Barrier.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1502,7 +1502,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice, or restore 4 [Barrier]."
+            "description": "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 [Barrier] tokens or 3 Basic Attack Dice, or restore 4 [Barrier]."
           }
         ]
       }
@@ -1521,7 +1521,7 @@
     "position": 52,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Gains Max Barrier or restores Barrier when you Cultivate, and takes 1 less damage.",
+    "description": "Gains Barrier tokens or restores Barrier when you Cultivate, and takes 1 less damage.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1530,7 +1530,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you [Cultivate], gain 2 Max [Barrier] or restore 2 [Barrier]. In [Combat], when you take damage, take 1 less."
+            "description": "When you [Cultivate], gain 2 [Barrier] tokens or restore 2 [Barrier]. In [Combat], when you take damage, take 1 less."
           }
         ]
       }
@@ -1745,7 +1745,7 @@
     "position": 60,
     "icon_emoji": "",
     "color": "#8b5cf6",
-    "description": "Restores Barrier and gains Max Barrier when you awaken a spirit.",
+    "description": "Restores Barrier and gains Barrier tokens when you awaken a spirit.",
     "footer": "",
     "tags": [],
     "effect_schema": [
@@ -1754,7 +1754,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier]."
+            "description": "When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 [Barrier] tokens."
           }
         ]
       }
@@ -1898,7 +1898,7 @@
         "effects": [
           {
             "type": "benefit",
-            "description": "Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 Max [Barrier]."
+            "description": "Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 [Barrier] token."
           }
         ]
       }

@@ -194,7 +194,7 @@ describe('powerRework: niche Powers', () => {
 		const { state, p } = setup('mountain-bastion-2', 'Mountain Region');
 		resolveNavigationPowerReveal(state, catalog);
 		expect([p.maxBarrier, p.barrier, p.victoryPoints]).toEqual([10, 10, 0]);
-		expect(navigationPowerById('mountain-bastion-2')?.text).toBe('If you go to the Mountain Region, at the Navigation reveal gain 3 Max Barrier and restore all your Barrier.');
+		expect(navigationPowerById('mountain-bastion-2')?.text).toBe('If you go to the Mountain Region, at the Navigation reveal gain 3 Barrier tokens and restore all your Barrier.');
 		const low = setup('mountain-bastion-2', 'Mountain Region', { maxBarrier: 4, barrier: 1, brokenBarrier: 3 });
 		resolveNavigationPowerReveal(low.state, catalog);
 		expect([low.p.maxBarrier, low.p.barrier, low.p.victoryPoints]).toEqual([7, 7, 0]);

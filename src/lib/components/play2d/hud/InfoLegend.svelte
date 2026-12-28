@@ -141,7 +141,7 @@
 			tips: [
 				'Your pick stays secret until the reveal. Use Change player to choose again.',
 				'If time runs out before you choose, you follow a random player.',
-				'At Location, you may gain a Basic Attack Die, gain Max Barrier or upgrade a die. Only you get the bonus.'
+				'At Location, you may gain a Basic Attack Die, gain a Barrier token or upgrade a die. Only you get the bonus.'
 			]
 		},
 		destinationLocked: {
@@ -231,7 +231,7 @@
 			summary:
 				'A monster kill gives every reward on its card at once; the fight screen shows what you gained.',
 			tips: [
-				'Some rewards grant direct VP, runes, Max Barrier or dice.',
+				'Some rewards grant direct VP, runes, Barrier tokens or dice.',
 				'Some rewards branch into another summon draw.',
 				'A rune reward asks which rune you take: tap it.',
 				'The permanent monster gives one reward of its card: tap the one you want.'
@@ -462,7 +462,7 @@
 			{
 				id: REST_ICON,
 				label: 'Rest',
-				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice and Cultivator gains Max Barrier at 2/3/4/5 traits).`
+				desc: `${restText}, never above your Max Barrier. Then trigger all of your Rest class abilities (Fighter gains Basic Attack Dice and Cultivator gains Barrier tokens at 2/3/4/5 traits).`
 			},
 			{
 				id: PLAINS_DRAW_MARK,

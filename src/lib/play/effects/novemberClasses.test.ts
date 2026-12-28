@@ -177,7 +177,7 @@ describe('Ocean Princess — "Each [Awakening] phase, if you are Good, gain 1 Wa
 	});
 });
 
-describe('Traveling Trader — "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice, or restore 4 [Barrier]."', () => {
+describe('Traveling Trader — "Each [Awakening] phase, you may discard 1 [Rune] to gain 2 [Barrier] tokens or 3 Basic Attack Dice, or restore 4 [Barrier]."', () => {
 	const catalog: PlayCatalog = {
 		guardians: [],
 		classes: [],
@@ -227,10 +227,10 @@ describe('Traveling Trader — "Each [Awakening] phase, you may discard 1 [Rune]
 		expect(card.kind).toBe('traderExchange');
 		expect(card.options).toEqual([
 			{ id: 'keep', label: 'Keep my runes' },
-			{ id: 'barrier|Fire Rune', label: 'Discard 1 Fire Rune: gain 2 Max Barrier' },
+			{ id: 'barrier|Fire Rune', label: 'Discard 1 Fire Rune: gain 2 Barrier tokens' },
 			{ id: 'dice|Fire Rune', label: 'Discard 1 Fire Rune: gain 3 Basic Attack Dice' },
 			{ id: 'restore|Fire Rune', label: 'Discard 1 Fire Rune: restore 4 Barrier' },
-			{ id: 'barrier|Water Rune', label: 'Discard 1 Water Rune: gain 2 Max Barrier' },
+			{ id: 'barrier|Water Rune', label: 'Discard 1 Water Rune: gain 2 Barrier tokens' },
 			{ id: 'dice|Water Rune', label: 'Discard 1 Water Rune: gain 3 Basic Attack Dice' },
 			{ id: 'restore|Water Rune', label: 'Discard 1 Water Rune: restore 4 Barrier' }
 		]);
@@ -278,7 +278,7 @@ describe('Traveling Trader — "Each [Awakening] phase, you may discard 1 [Rune]
 	});
 });
 
-describe('Old Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier."', () => {
+describe('Old Master — "On Cultivate, gain 2 Barrier tokens or restore 2 Barrier."', () => {
 	it('gains 2 max barrier on Cultivate at full Barrier (restoring would give nothing, so no choice)', () => {
 		const player = makePlayer({ maxBarrier: 4, barrier: 4, spirits: [spirit(1, { 'Old Master': 1 })] });
 		applyCultivate(makeState(player), 'Red', []);
@@ -454,7 +454,7 @@ describe('Fire Fox — "In combat, if another player is at your location, deal 3
 	});
 });
 
-describe('Sun Chorus — "When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier]."', () => {
+describe('Sun Chorus — "When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 [Barrier] tokens."', () => {
 	it('restores all Barrier and adds 2 max barrier on an awakening', () => {
 		const { player } = fire({ 'Sun Chorus': 1 }, 'awakening', {
 			command: { slotIndex: 1 },

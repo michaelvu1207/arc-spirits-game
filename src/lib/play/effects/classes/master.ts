@@ -1,6 +1,6 @@
 import { nextId } from '../../rng';
 import type { PrivatePlayerState } from '../../types';
-import { runAction } from '../actions';
+import { barrierTokens, runAction } from '../actions';
 import type { ClassAbility, ClassDecisions } from './types';
 
 // Master — "On Cultivate, gain 2 Max Barrier or restore 2 Barrier." (New Max Barrier arrives
@@ -65,7 +65,7 @@ export const ability: ClassAbility[] = [
 				kind: MASTER_CULTIVATE_KIND,
 				prompt: 'Old Master: you Cultivated. Choose one.',
 				options: [
-					{ id: 'maxBarrier', label: `Gain ${MASTER_AMOUNT} Max Barrier` },
+					{ id: 'maxBarrier', label: `Gain ${barrierTokens(MASTER_AMOUNT)}` },
 					{ id: 'restore', label: `Restore ${MASTER_AMOUNT} Barrier` }
 				],
 				expiresAt: 'benefits',

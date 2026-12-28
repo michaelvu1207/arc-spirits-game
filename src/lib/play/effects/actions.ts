@@ -101,6 +101,9 @@ export function upgradeDice(
 
 /** Max Barrier never goes above this. */
 export const MAX_BARRIER = 10;
+/** "1 Barrier token", "2 Barrier tokens": how every text names Max Barrier that is gained (Michael, 27 December 2026:
+ *  "reword to gaining 1 barrier token"). Max Barrier itself stays the name of the value. */
+export const barrierTokens = (n: number): string => `${n} Barrier token${n === 1 ? '' : 's'}`;
 
 /** Restore one player's barrier (capped at max barrier); keeps broken barrier consistent. */
 function restoreOne(
@@ -199,7 +202,7 @@ export function runAction(ctx: EffectContext, action: EffectAction, multiplier =
 			const restored = Math.min(amount - grew, player.maxBarrier - player.barrier);
 			player.barrier += restored;
 			player.brokenBarrier = Math.max(0, player.maxBarrier - player.barrier);
-			if (grew > 0 || restored === 0) log.push(`Gained ${grew} max barrier.`);
+			if (grew > 0 || restored === 0) log.push(`Gained ${barrierTokens(grew)}.`);
 			if (restored > 0) log.push(`Max Barrier is at ${MAX_BARRIER}: restored ${restored} barrier instead.`);
 			break;
 		}

@@ -66,7 +66,7 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'mountain-bastion',
 		name: 'Mountain Bastion',
-		text: 'If an Evil player enters the Mountain region with you this round, you may gain 3 Max Barrier or restore 6 Barrier.'
+		text: 'If an Evil player enters the Mountain region with you this round, you may gain 3 Barrier tokens or restore 6 Barrier.'
 	},
 	{
 		id: 'tidal-arsenal',
@@ -91,7 +91,7 @@ export const NAVIGATION_POWERS = [
 	{
 		id: 'unbroken-assault',
 		name: 'Unbroken Assault',
-		text: 'If you fail to Corrupt or defeat an opponent this turn, you may gain 4 Max Barrier and restore 4 Barrier.'
+		text: 'If you fail to Corrupt or defeat an opponent this turn, you may gain 4 Barrier tokens and restore 4 Barrier.'
 	},
 	{
 		id: 'duelists-prize',
@@ -131,7 +131,7 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'unbroken-assault-2',
 		group: 'general',
 		name: 'Unbroken Assault',
-		text: 'If you are in Combat this round and your side does not defeat the opponent’s side, after that fight you may gain 4 Max Barrier and restore 4 Barrier.'
+		text: 'If you are in Combat this round and your side does not defeat the opponent’s side, after that fight you may gain 4 Barrier tokens and restore 4 Barrier.'
 	},
 	{
 		id: 'duelists-prize-2',
@@ -178,7 +178,7 @@ export const NAVIGATION_POWERS_V2 = [
 		id: 'mountain-bastion-2',
 		group: 'niche',
 		name: 'Mountain Bastion',
-		text: 'If you go to the Mountain Region, at the Navigation reveal gain 3 Max Barrier and restore all your Barrier.'
+		text: 'If you go to the Mountain Region, at the Navigation reveal gain 3 Barrier tokens and restore all your Barrier.'
 	},
 	{
 		id: 'tidal-calling',

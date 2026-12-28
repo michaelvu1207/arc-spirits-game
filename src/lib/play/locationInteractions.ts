@@ -218,7 +218,7 @@ export const REWARD_ICON_SEMANTICS: Record<string, RewardIconMeaning> = {
 	// restoring it. Plain and arcane barrier tokens restore existing capacity.
 	[BARRIER_ICON]: { kind: 'restoreBarrier', label: 'Restore Barrier' },
 	[ARCANE_BARRIER_ICON]: { kind: 'restoreBarrier', label: 'Restore Barrier' },
-	[AVATAR_BARRIER_ICON]: { kind: 'gainMaxBarrier', label: 'Gain Max Barrier' },
+	[AVATAR_BARRIER_ICON]: { kind: 'gainMaxBarrier', label: 'Gain a Barrier token' },
 
 	// Victory-point reward tokens (monster reward tracks).
 	[VP_RAW_ICON]: { kind: 'victoryPoints', amount: 1, label: '1 Victory Point' },

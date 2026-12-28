@@ -20,7 +20,7 @@ describe('Cultivator', () => {
 		expect(player.maxBarrier).toBe(5);
 		expect(player.barrier).toBe(3);
 		expect(player.brokenBarrier).toBe(2);
-		expect(log.join("\n")).toContain('Gained 1 max barrier.');
+		expect(log.join("\n")).toContain('Gained 1 Barrier token.');
 	});
 
 	it('count 3 grants +2 potential on Rest', () => {
@@ -28,7 +28,7 @@ describe('Cultivator', () => {
 			player: { maxBarrier: 0, barrier: 0, brokenBarrier: 0 }
 		});
 		expect(player.maxBarrier).toBe(2);
-		expect(log.join("\n")).toContain('Gained 2 max barrier.');
+		expect(log.join("\n")).toContain('Gained 2 Barrier tokens.');
 	});
 
 	it('count 4 grants +3 potential on Rest', () => {
@@ -36,7 +36,7 @@ describe('Cultivator', () => {
 			player: { maxBarrier: 0, barrier: 0, brokenBarrier: 0 }
 		});
 		expect(player.maxBarrier).toBe(3);
-		expect(log.join("\n")).toContain('Gained 3 max barrier.');
+		expect(log.join("\n")).toContain('Gained 3 Barrier tokens.');
 	});
 
 	it('count 5 grants +5 potential on Rest', () => {
@@ -44,7 +44,7 @@ describe('Cultivator', () => {
 			player: { maxBarrier: 0, barrier: 0, brokenBarrier: 0 }
 		});
 		expect(player.maxBarrier).toBe(5);
-		expect(log.join("\n")).toContain('Gained 5 max barrier.');
+		expect(log.join("\n")).toContain('Gained 5 Barrier tokens.');
 	});
 
 	it('count 5 also offers 1 rune of your choice on each Rest; count 4 does not (Michael, 2026-12-21)', () => {
@@ -64,7 +64,7 @@ describe('Cultivator', () => {
 			player: { maxBarrier: 7, barrier: 7, brokenBarrier: 0 }
 		});
 		expect(player.maxBarrier).toBe(10);
-		expect(log.join("\n")).toContain('Gained 3 max barrier.');
+		expect(log.join("\n")).toContain('Gained 3 Barrier tokens.');
 	});
 
 	it('a lone Cultivator (count 1) grants nothing — below the lowest breakpoint', () => {
@@ -93,6 +93,6 @@ describe('Cultivator', () => {
 		const { log } = fire({ Cultivator: 4 }, 'onRest', {
 			player: { maxBarrier: 0, barrier: 0, brokenBarrier: 0 }
 		});
-		expect(log.some((l) => /Gained \d+ max barrier\./.test(l))).toBe(true);
+		expect(log.some((l) => /Gained \d+ Barrier tokens?\./.test(l))).toBe(true);
 	});
 });

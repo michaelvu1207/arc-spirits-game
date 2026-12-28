@@ -54,7 +54,7 @@ export function gainLabel(gain: GainEffect, choice?: number): string {
 				} as const
 			)[gain.action];
 		case 'gainMaxBarrier':
-			return `gain ${gain.amount} Max Barrier`;
+			return `gain ${gain.amount} Barrier token${gain.amount === 1 ? '' : 's'}`;
 		case 'restoreBarrier':
 			return `restore ${gain.amount} Barrier`;
 		case 'rune':
@@ -456,16 +456,16 @@ export function labelFor(
 			for (const g of grants) {
 				if (g.kind === 'taintedChoice')
 					parts.push(
-						`Tainted ${g.amount}: ${cmd.taintedMaxBarrier ?? 0} Max Barrier + ${g.amount - (cmd.taintedMaxBarrier ?? 0)} ${CURSED_SPIRIT_DICE_TIER === 'basic' ? 'Basic' : 'Enchanted'} dice`
+						`Tainted ${g.amount}: ${cmd.taintedMaxBarrier ?? 0} Barrier tokens + ${g.amount - (cmd.taintedMaxBarrier ?? 0)} ${CURSED_SPIRIT_DICE_TIER === 'basic' ? 'Basic' : 'Enchanted'} dice`
 					);
 				else if (g.kind === 'corruptChoice') {
 					const runes = (cmd.corruptRunePicks ?? []).map((i) => runeOptionName(i));
 					parts.push(
-						`Corrupt ${g.amount}: ${cmd.corruptMaxBarrier ?? 0} Max Barrier + runes [${runes.join(', ') || 'none'}]`
+						`Corrupt ${g.amount}: ${cmd.corruptMaxBarrier ?? 0} Barrier tokens + runes [${runes.join(', ') || 'none'}]`
 					);
 				} else if (g.kind === 'fallenChoice')
 					parts.push(
-						`Fallen ${g.amount}: ${cmd.fallenMaxBarrier ?? 0} Max Barrier + ${g.amount - (cmd.fallenMaxBarrier ?? 0)} Spirit Augments`
+						`Fallen ${g.amount}: ${cmd.fallenMaxBarrier ?? 0} Barrier tokens + ${g.amount - (cmd.fallenMaxBarrier ?? 0)} Spirit Augments`
 					);
 				else if (g.kind === 'vp') parts.push(`${g.amount} VP (${g.source})`);
 				else if (g.kind === 'attackDice') parts.push(`${g.amount} ${g.tier} dice (${g.source})`);

@@ -326,7 +326,7 @@ export function resolveNavigationPowerReveal(
 			case 'mountain-bastion':
 				if (evilPresent && region(destination) === 'mountain')
 					offer(state, seat, id, 'bastion', [
-						{ id: 'potential', label: 'Gain 3 Max Barrier' },
+						{ id: 'potential', label: 'Gain 3 Barrier tokens' },
 						{ id: 'barrier', label: 'Restore 6 Barrier' }
 					]);
 				break;
@@ -386,7 +386,7 @@ export function resolveNavigationPowerReveal(
 					const before = p.maxBarrier;
 					effect(state, seat, catalog, { kind: 'gainMaxBarrier', amount: 3 });
 					effect(state, seat, catalog, { kind: 'restoreBarrier', amount: p.maxBarrier });
-					logEffect(p, id, `gained ${p.maxBarrier - before} Max Barrier, restored all Barrier.`);
+					logEffect(p, id, `gained ${p.maxBarrier - before} Barrier tokens, restored all Barrier.`);
 				}
 				break;
 			case 'tempered-dice': {

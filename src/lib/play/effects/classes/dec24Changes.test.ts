@@ -56,7 +56,7 @@ const brief = buildRulesBrief(now);
 const monster = (hp: number, damage: number) =>
 	({ id: 'm', name: 'Test Monster', hp, maxHp: hp, damage, initiative: 100, rewardTrack: [], chooseAmount: 0, livesRemaining: 1, livesTotal: 1, ladderIndex: 0, ladderMax: 1 }) as never;
 
-describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier instead', () => {
+describe('At 10 Max Barrier, each Barrier token you would gain restores 1 Barrier instead', () => {
 	const gain = (maxBarrier: number, barrier: number, amount: number) => {
 		const p = makePlayer({ maxBarrier, barrier, brokenBarrier: maxBarrier - barrier });
 		const ctx = ctxFor(p, { trigger: 'onRest' });
@@ -64,7 +64,7 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 		return { max: p.maxBarrier, barrier: p.barrier, broken: p.brokenBarrier, log: ctx.log.join(' / ') };
 	};
 	it('below the limit nothing changes: a new Max Barrier arrives intact', () => {
-		expect(gain(4, 2, 2)).toMatchObject({ max: 6, barrier: 4, broken: 2, log: 'Gained 2 max barrier.' });
+		expect(gain(4, 2, 2)).toMatchObject({ max: 6, barrier: 4, broken: 2, log: 'Gained 2 Barrier tokens.' });
 	});
 	it('at 10 with Broken Barrier: 1 Barrier restored for each Max Barrier', () => {
 		expect(gain(10, 6, 1)).toMatchObject({ max: 10, barrier: 7, broken: 3, log: 'Max Barrier is at 10: restored 1 barrier instead.' });
@@ -72,14 +72,14 @@ describe('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier 
 		expect(gain(10, 9, 3)).toMatchObject({ max: 10, barrier: 10, broken: 0 }); // no more than is broken
 	});
 	it('at 10 with nothing broken: nothing happens', () => {
-		expect(gain(10, 10, 2)).toMatchObject({ max: 10, barrier: 10, broken: 0, log: 'Gained 0 max barrier.' });
+		expect(gain(10, 10, 2)).toMatchObject({ max: 10, barrier: 10, broken: 0, log: 'Gained 0 Barrier tokens.' });
 	});
 	it('a gain that passes 10 is split: at 9, a gain of 3 is 1 Max Barrier and 2 restores', () => {
 		expect(gain(9, 5, 3)).toMatchObject({ max: 10, barrier: 8, broken: 2 });
-		expect(gain(9, 5, 3).log).toBe('Gained 1 max barrier. / Max Barrier is at 10: restored 2 barrier instead.');
+		expect(gain(9, 5, 3).log).toBe('Gained 1 Barrier token. / Max Barrier is at 10: restored 2 barrier instead.');
 	});
 	it('the rules text says it', () => {
-		expect(brief).toContain('At 10 Max Barrier, each Max Barrier you would gain restores 1 Barrier instead.');
+		expect(brief).toContain('At 10 Max Barrier, each Barrier token you would gain restores 1 Barrier instead.');
 	});
 	// Until 27 December 2026 she offered a card with a Max Barrier choice here. Now: 1 VP, nothing else.
 	it('Apothecary Fairy at 10 Max Barrier with a broken Barrier: 1 VP, no card, the Barrier stays', () => {
@@ -193,7 +193,7 @@ describe('Traveling Trader: "... or restore 4 [Barrier]."', () => {
 		makePlayer({ spirits: [spirit(1, { 'Traveling Trader': 1 })], mats: [rune(1, 'Fire Rune')], ...more });
 
 	it('the game data', () => {
-		expect(classText('Traveling Trader')).toBe('Each [Awakening] phase, you may discard 1 [Rune] to gain 2 Max [Barrier] or 3 Basic Attack Dice, or restore 4 [Barrier].');
+		expect(classText('Traveling Trader')).toBe('Each [Awakening] phase, you may discard 1 [Rune] to gain 2 [Barrier] tokens or 3 Basic Attack Dice, or restore 4 [Barrier].');
 	});
 	it('the card has the third choice for each kind of rune held', () => {
 		const p = trader({ mats: [rune(1, 'Fire Rune'), rune(2, 'Water Rune')] });
@@ -205,7 +205,7 @@ describe('Traveling Trader: "... or restore 4 [Barrier]."', () => {
 			'barrier|Water Rune', 'dice|Water Rune', 'restore|Water Rune'
 		]);
 		expect(offer.options[3].label).toBe('Discard 1 Fire Rune: restore 4 Barrier');
-		expect(offer.prompt).toBe('In the Awakening Phase, you may discard 1 Rune to gain 2 Max Barrier or 3 Basic Attack Dice, or restore 4 Barrier.');
+		expect(offer.prompt).toBe('In the Awakening Phase, you may discard 1 Rune to gain 2 Barrier tokens or 3 Basic Attack Dice, or restore 4 Barrier.');
 	});
 	it('restore: 1 rune discarded, up to 4 Barrier back, Max Barrier unchanged', () => {
 		const p = trader({ maxBarrier: 8, barrier: 2, brokenBarrier: 6 });
@@ -265,7 +265,7 @@ describe('Third batch of 24 December 2026: the [Combat] tag and Ash Paladin for 
 		'Solar Guardian': 'In [Combat], for every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
 		Shorekeeper: 'In [Combat], when you take damage, take 1 less for every Water spirit.',
 		'Dawn Knight': 'In [Combat], when you take damage, if your [Barrier] is full, take 5 less.',
-		'Old Master': 'When you [Cultivate], gain 2 Max [Barrier] or restore 2 [Barrier]. In [Combat], when you take damage, take 1 less.',
+		'Old Master': 'When you [Cultivate], gain 2 [Barrier] tokens or restore 2 [Barrier]. In [Combat], when you take damage, take 1 less.',
 		'World Ender': 'When you corrupt another player in [Combat], gain 2 more VP.',
 		'Hero Captain': 'If you are Good, when you defeat a monster other than Abyss Lurker in [Combat], you may gain 1 [Spirit Augment] or 1 [Rune] of your choice.'
 	};

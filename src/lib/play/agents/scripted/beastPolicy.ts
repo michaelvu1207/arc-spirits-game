@@ -1156,7 +1156,7 @@ function scoreDecision(
 	const lowBarrier = s.me.barrier <= Math.max(0, s.me.maxBarrier - s.rules.heal);
 	// Choices of other classes: Max Barrier while it is below the cap, a Beast augment.
 	const optLabel = opt?.label ?? '';
-	if (/max barrier/i.test(optLabel) && s.me.maxBarrier < MAX_BARRIER_CAP)
+	if (/max barrier|barrier token/i.test(optLabel) && s.me.maxBarrier < MAX_BARRIER_CAP)
 		return { score: 3, why: 'choose Max Barrier' };
 	if (/\bBeast\b/i.test(optLabel)) return { score: 2.5, why: 'choose Beast' };
 	if (/spirit augment/i.test(optLabel) && s.state.hosts > 0)

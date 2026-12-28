@@ -1,6 +1,6 @@
 import { nextId } from '../../rng';
 import type { PrivatePlayerState } from '../../types';
-import { runAction } from '../actions';
+import { barrierTokens, runAction } from '../actions';
 import type { ClassAbility, ClassDecisions } from './types';
 
 // Trader (was Wayfinder; same class id) — "In the Awakening Phase, you may discard 1 Rune to gain
@@ -38,11 +38,11 @@ export const ability: ClassAbility[] = [
 				source: 'class',
 				kind: TRADER_KIND,
 				sourceLabel: 'Traveling Trader',
-				prompt: `In the Awakening Phase, you may discard 1 Rune to gain ${TRADER_MAX_BARRIER} Max Barrier or ${TRADER_BASIC_DICE} Basic Attack Dice, or restore ${TRADER_RESTORE} Barrier.`,
+				prompt: `In the Awakening Phase, you may discard 1 Rune to gain ${barrierTokens(TRADER_MAX_BARRIER)} or ${TRADER_BASIC_DICE} Basic Attack Dice, or restore ${TRADER_RESTORE} Barrier.`,
 				options: [
 					{ id: 'keep', label: 'Keep my runes' },
 					...names.flatMap((name) => [
-						{ id: `barrier|${name}`, label: `Discard 1 ${name}: gain ${TRADER_MAX_BARRIER} Max Barrier` },
+						{ id: `barrier|${name}`, label: `Discard 1 ${name}: gain ${barrierTokens(TRADER_MAX_BARRIER)}` },
 						{ id: `dice|${name}`, label: `Discard 1 ${name}: gain ${TRADER_BASIC_DICE} Basic Attack Dice` },
 						{ id: `restore|${name}`, label: `Discard 1 ${name}: restore ${TRADER_RESTORE} Barrier` }
 					])

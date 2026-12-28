@@ -32,7 +32,7 @@
  *    more corrupt player.
  * A guardian that is not named here has no ability yet.
  */
-import { runAction } from './effects/actions';
+import { barrierTokens, runAction } from './effects/actions';
 import type { EffectContext } from './effects/context';
 import { fairyUpgradeTargets } from './effects/classes/fairy';
 import { syncJungleGirl } from './effects/classes/wildling';
@@ -403,10 +403,10 @@ export function offerPixiaGain(state: PublicGameState, seat: SeatColor): void {
 		source: 'class',
 		kind: PIXIA_GAIN_KIND,
 		sourceLabel: 'Guardian: Pixia',
-		prompt: `Pixia: you navigated with ${seatLabel(state, partner)}. You may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
+		prompt: `Pixia: you navigated with ${seatLabel(state, partner)}. You may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${barrierTokens(PIXIA_MAX_BARRIER)} or 1 dice upgrade.`,
 		options: [
 			{ id: 'die', label: `Gain ${PIXIA_BASIC_DICE} Basic Attack Dice` },
-			{ id: 'barrier', label: `Gain ${PIXIA_MAX_BARRIER} Max Barrier` },
+			{ id: 'barrier', label: `Gain ${barrierTokens(PIXIA_MAX_BARRIER)}` },
 			...(canUpgrade ? [{ id: 'upgrade', label: 'Upgrade my weakest attack die by one step' }] : []),
 			{ id: 'no', label: 'No: gain nothing' }
 		],
@@ -552,7 +552,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[ILLUMINA]: `Start with ${ILLUMINA_START_BARRIER} Barrier, Max Barrier ${ILLUMINA_START_BARRIER} and ${ILLUMINA_START_BASIC_DICE === 0 ? 'no' : ILLUMINA_START_BASIC_DICE} Basic attack dice. When you do a Spirit World Summon, gain ${ILLUMINA_SUN_RUNES} Sun Rune.`,
 	[ECLIPSE]: `Start with no rune. When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
 	[PIP]: `Start with ${PIP_START_BASIC_DICE} Basic attack dice. You do not need to be Good to use the abilities of your Heroes.`,
-	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${PIXIA_MAX_BARRIER} Max Barrier or 1 dice upgrade.`,
+	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${barrierTokens(PIXIA_MAX_BARRIER)} or 1 dice upgrade.`,
 	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER} and ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */

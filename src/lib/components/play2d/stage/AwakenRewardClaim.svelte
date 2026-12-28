@@ -71,7 +71,7 @@
 		return null;
 	}
 	function optionsOf(kind: ChoiceKind): Option[] {
-		const barrier = { key: BARRIER, label: 'Max Barrier', icon: barrierIcon };
+		const barrier = { key: BARRIER, label: 'Barrier token', icon: barrierIcon };
 		if (kind === 'taintedChoice') {
 			// The dice of the Tainted reward are Basic.
 			return [barrier, { key: 'attack', label: 'Basic Attack', icon: attackDieImageUrl(assets, 'basic') }];

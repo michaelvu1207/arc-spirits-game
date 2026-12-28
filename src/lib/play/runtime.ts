@@ -1380,7 +1380,7 @@ function rewardKind(effect: ReturnType<typeof buildMonsterRewards>[number]['effe
 		case 'restoreBarrier':
 			return 'Restore Barrier';
 		case 'gainMaxBarrier':
-			return 'Max Barrier';
+			return 'Barrier token';
 		case 'attackDice':
 			return 'Attack Dice';
 		default:
@@ -1451,7 +1451,7 @@ function buildMonsterDecks(
 			vpValues: [...new Set(vps)].sort((a, b) => a - b),
 			summonMin,
 			summonMax,
-			extraRewards: ['Attack Dice', 'Rune', 'Restore Barrier', 'Max Barrier', 'Action', 'Reward'].filter((k) =>
+			extraRewards: ['Attack Dice', 'Rune', 'Restore Barrier', 'Barrier token', 'Action', 'Reward'].filter((k) =>
 				extras.has(k)
 			)
 		};

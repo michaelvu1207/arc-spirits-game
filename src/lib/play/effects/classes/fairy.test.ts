@@ -82,7 +82,7 @@ describe('Fairies: the game data', () => {
 	it('the card texts: no "you may"', () => {
 		expect(brief).toContain('- Forest Fairy: (1) When you [Encounter] a player at your location, upgrade 1 Attack Dice of all players in your location.');
 		expect(brief).toContain('- Fire Fairy: (1) When you [Encounter] a player at your location, grant 1 Basic Attack Dice to all players in your location.');
-		expect(brief).toContain('- Water Fairy: (1) When you [Encounter] a player at your location, grant 1 Max [Barrier] to all players in your location.');
+		expect(brief).toContain('- Water Fairy: (1) When you [Encounter] a player at your location, grant 1 [Barrier] token to all players in your location.');
 		expect(brief).not.toMatch(/for every (Fire|Forest|Water) spirit you have/);
 		expect([FOREST_FAIRY_UPGRADES, FIRE_FAIRY_DICE, WATER_FAIRY_MAX_BARRIER]).toEqual([1, 1, 1]);
 	});
@@ -145,7 +145,7 @@ describe('Fire Fairy: when you encounter a player at your location, grant 1 Basi
 	});
 });
 
-describe('Water Fairy: when you encounter a player at your location, grant 1 Max Barrier to all players in your location', () => {
+describe('Water Fairy: when you encounter a player at your location, grant 1 Barrier token to all players in your location', () => {
 	it('the owner and the player in the same location; not a player somewhere else', () => {
 		const { red, blue, orange } = encounter('Water', { blue: { maxBarrier: 6, barrier: 2, brokenBarrier: 4 } });
 		expect([red.maxBarrier, red.barrier]).toEqual([5, 5]);

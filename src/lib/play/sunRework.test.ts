@@ -84,7 +84,7 @@ describe('Star Aligner', () => {
 
 describe('Sun Chorus', () => {
 	const chorus = () => makePlayer({ barrier: 1, maxBarrier: 6, brokenBarrier: 5, spirits: [spirit(1, { 'Sun Chorus': 1 })] });
-	it('restore all and gain 2 Max Barrier', () => {
+	it('restore all and gain 2 Barrier tokens', () => {
 		const p = fire(chorus(), 'awakening', { slotIndex: 1 }).player;
 		expect([p.barrier, p.maxBarrier, p.brokenBarrier]).toEqual([8, 8, 0]);
 	});
@@ -115,7 +115,7 @@ describe('Star Traveler', () => {
 describe('Sunflower Maiden', () => {
 	const gardener = (statusLevel = 0) =>
 		makePlayer({ barrier: 2, maxBarrier: 6, brokenBarrier: 4, statusLevel, spirits: [spirit(1, { 'Sunflower Maiden': 1 })] });
-	it('restore 3 and gain 1 Max Barrier; nothing while Evil', () => {
+	it('restore 3 and gain 1 Barrier token; nothing while Evil', () => {
 		const p = fire(gardener(), 'awakeningPhase').player;
 		expect([p.barrier, p.maxBarrier]).toEqual([6, 7]);
 		const evil = fire(gardener(3), 'awakeningPhase').player;
@@ -306,10 +306,10 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 describe('class texts in the game data (data/classes.json)', () => {
 	const FINAL: Record<string, string> = {
 		'Star Aligner': "In [Combat], when your side's rolled attack dice values sum to an even number, double your side's dice damage.",
-		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 Max [Barrier].',
+		'Sun Chorus': 'When you awaken a spirit (this one included), restore all your [Barrier] and gain 2 [Barrier] tokens.',
 		'Dawn Knight': 'In [Combat], when you take damage, if your [Barrier] is full, take 5 less.',
 		'Star Traveler': 'In the [Location] phase, you may do each location action up to two times, except at the Arcane Abyss.',
-		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 Max [Barrier].',
+		'Sunflower Maiden': 'Each [Awakening] phase, if you are not Evil, restore 3 [Barrier] and gain 1 [Barrier] token.',
 		'Solar Guardian': 'In [Combat], for every Sun spirit you have, reduce incoming damage by 1 and deal 1 more damage.',
 		'Elk Guardian': 'In [Combat], if you have at least 1 initiative, reduce incoming damage by 2.'
 	};

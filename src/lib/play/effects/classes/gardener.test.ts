@@ -6,7 +6,7 @@ import { fire, spirit } from './testHelpers';
  *  The engine fires `awakeningPhase` at the start of its Benefits step, like every other
  *  "In the Awakening Phase" class text. */
 describe('Sunflower Maiden', () => {
-	it('not Evil: restores 3 Barrier and gains 1 Max Barrier', () => {
+	it('not Evil: restores 3 Barrier and gains 1 Barrier token', () => {
 		for (const statusLevel of [0, 1]) {
 			const { player } = fire({ 'Sunflower Maiden': 1 }, 'awakeningPhase', { player: { statusLevel, barrier: 3, maxBarrier: 8 } });
 			expect(player.maxBarrier).toBe(9);
