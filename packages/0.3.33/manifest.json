@@ -1,0 +1,35 @@
+{
+	"version": "0.3.33",
+	"createdAt": "2026-12-28T06:07:08.248Z",
+	"parent": "0.3.32",
+	"notes": "Wording: texts say \"gain 1 Barrier token\" in place of \"gain 1 Max Barrier\" (Water Fairy, Cursed Spirit, Cultivator, Traveling Trader, Old Master, Sun Chorus, Sunflower Maiden, Pixia). No rule changes.",
+	"sha256": "85dd5dc2ad2782b801998f9b5000f22b1d3db24ff93ab84929a3c40cf5610d44",
+	"rulesHash": "de2f1ed2b01ab668e32bfde24e7b8ae96c8d60b8396742e8026045339bcabc1f",
+	"art": {
+		"id": "7b48ec53dbc04563",
+		"files": 495,
+		"fromExports": 389,
+		"fromOldBucket": 106,
+		"missing": [
+			"misc_assets/spirit_world_map/spirit_world_board_1771649177953.png"
+		]
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}

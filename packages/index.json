@@ -1,5 +1,5 @@
 {
-	"live": "0.3.32",
+	"live": "0.3.33",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -1277,6 +1277,35 @@
 			"notes": "Night Witch awakens while Evil (Corrupt or Fallen). New card pictures: Hero Ivern, Star Aligner, Fire Fox, Ocean Princess, Apothecary Fairy, Night Witch.",
 			"sha256": "0a8bde346b7bbe445f26769c6bd4b5723c91dcb8784bbfc6e40092e7160078ea",
 			"rulesHash": "dc701e1ca1ef63db0a907524a4867a261672ab1b1f846ab6c51ced30ba2818a7",
+			"art": {
+				"id": "7b48ec53dbc04563",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.33",
+			"createdAt": "2026-12-28T06:07:08.248Z",
+			"parent": "0.3.32",
+			"notes": "Wording: texts say \"gain 1 Barrier token\" in place of \"gain 1 Max Barrier\" (Water Fairy, Cursed Spirit, Cultivator, Traveling Trader, Old Master, Sun Chorus, Sunflower Maiden, Pixia). No rule changes.",
+			"sha256": "85dd5dc2ad2782b801998f9b5000f22b1d3db24ff93ab84929a3c40cf5610d44",
+			"rulesHash": "de2f1ed2b01ab668e32bfde24e7b8ae96c8d60b8396742e8026045339bcabc1f",
 			"art": {
 				"id": "7b48ec53dbc04563",
 				"files": 495
