@@ -1,3 +1,4 @@
+import { ACTION_ART } from './boardArt';
 import { BASE_RUNES, migrateNormalizedAwaken } from './baseRunes';
 import type { GameLocationRewardRow } from '../types';
 import { RETIRED_DESTINATIONS, type PublicGameState, type NormalizedAwaken, type NavigationDestination, type SeatColor } from './types';
@@ -90,16 +91,7 @@ export function regionCatalog<
 	return normalized;
 }
 
-// Active Figma components on the Icons page (24 Dec 2026). Use a versioned
-// URL so an installed service worker/browser won't show the old hot spring.
-export const ACTION_ART = {
-	rest: '/icons/rest.svg?v=3',
-	cultivate: '/icons/cultivate.svg?v=3',
-	spiritSummon: '/icons/spirit-world-summon.svg?v=3',
-	abyssSummon: '/icons/arcane-abyss-summon.svg?v=3',
-	draw: '/icons/draw-monster-card.svg?v=3',
-	fight: '/icons/fight-monster.svg?v=3'
-} as const;
+export { ACTION_ART };
 
 /** Use the same action art in the dial, confirmation, location menu and rewards. */
 export function powerIconUrl(id: string): string | null {

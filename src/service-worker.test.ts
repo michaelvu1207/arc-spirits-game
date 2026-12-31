@@ -1,14 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACTION_ART, MONSTER_BACK_ART } from './lib/play/boardArt';
 
+const boardArt = [...Object.values(ACTION_ART), ...Object.values(MONSTER_BACK_ART)];
 vi.mock('$service-worker', () => ({
 	build: ['/app.js'],
-	files: ['/icon.png', '/splats/portal.spz', '/video/trailer.mp4'],
+	files: [
+		'/icon.png',
+		'/splats/portal.spz',
+		'/video/trailer.mp4',
+		'/monster-cards/cards/face.webp',
+		...boardArt.map((url) => url.split('?')[0])
+	],
 	version: 'new'
 }));
 
 const origin = 'https://game.invalid';
 const cache = {
-	match: vi.fn<() => Promise<Response | undefined>>(),
+	match: vi.fn<(key: Request | string) => Promise<Response | undefined>>(),
 	put: vi.fn<() => Promise<void>>(),
 	addAll: vi.fn<() => Promise<void>>()
 };
@@ -141,6 +149,39 @@ describe('service worker cache failures', () => {
 		expect(await (await intercepted('/play'))?.text()).toBe('offline shell');
 	});
 
+	it.each(boardArt)('installs and reads the same version of %s offline', async (url) => {
+		const bare = url.split('?')[0];
+		cache.match.mockImplementation(async (key) => {
+			if (key === bare) return new Response('stale');
+			if (key === url) return new Response('current');
+		});
+		network.mockRejectedValueOnce(new Error('offline'));
+		expect(await (await intercepted(url))?.text()).toBe('current');
+		expect(network).not.toHaveBeenCalled();
+	});
+
+	it('does not substitute old shell art for a newer version requested by another tab', async () => {
+		const bare = ACTION_ART.rest.split('?')[0];
+		cache.match.mockImplementation(async (key) => {
+			if (key === bare || key === ACTION_ART.rest) return new Response('stale');
+		});
+		const next = bare + '?v=next';
+		expect(await (await intercepted(next))?.text()).toBe('online');
+		await Promise.all(pending);
+		expect(cache.put).toHaveBeenCalledWith(
+			expect.objectContaining({ url: origin + next }),
+			expect.any(Response)
+		);
+		network.mockRejectedValueOnce(new Error('offline'));
+		await expect(intercepted(bare + '?v=unknown')).rejects.toThrow('offline');
+	});
+
+	it('retains the hashed build cache with deployment query parameters', async () => {
+		cache.match.mockResolvedValueOnce(new Response('cached chunk'));
+		expect(await (await intercepted('/app.js?dpl=deployment'))?.text()).toBe('cached chunk');
+		expect(cache.match).toHaveBeenCalledWith('/app.js');
+	});
+
 	it('still loads shell chunks when the browser denies or loses cache access', async () => {
 		storage.open.mockRejectedValueOnce(new DOMException('Blocked', 'SecurityError'));
 		expect(await (await intercepted('/app.js'))?.text()).toBe('online');
@@ -195,7 +236,7 @@ describe('service worker cache failures', () => {
 	it('precaches only the shell and trims only superseded Arc shell caches', async () => {
 		handlers.install({ waitUntil });
 		await Promise.all(pending);
-		expect(cache.addAll).toHaveBeenCalledWith(['/app.js', '/icon.png']);
+		expect(cache.addAll).toHaveBeenCalledWith(['/app.js', '/icon.png', ...boardArt]);
 		handlers.activate({ waitUntil });
 		await Promise.all(pending);
 		expect(storage.delete).toHaveBeenCalledExactlyOnceWith('arc-spirits-shell-old');

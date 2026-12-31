@@ -1,3 +1,4 @@
+import { MONSTER_BACK_ART } from '$lib/play/boardArt';
 import { ACTION_ART, MONSTER_FIGHT_ICON, powerIconUrl, regionRewardRows } from '$lib/play/regionRules';
 import type { GameLocationRewardRow } from '$lib/types';
 import { meaningFor } from '$lib/play/locationInteractions';
@@ -216,7 +217,7 @@ export function monsterDifficulty(card: { difficulty?: MonsterDifficulty } | nul
 
 /** Printed backs, including the numeral. Keep older cached, blank-backed art out of the flip. */
 export function monsterBackUrl(difficulty: MonsterDifficulty): string {
-	return `/monster-cards/difficulty-${difficulty}-back.webp?v=3`;
+	return MONSTER_BACK_ART[difficulty];
 }
 
 /**

@@ -5,6 +5,7 @@
 
 import { build, files, version } from '$service-worker';
 import { isAccountRoute } from './lib/auth/accountRoute';
+import { ACTION_ART, MONSTER_BACK_ART } from './lib/play/boardArt';
 
 // `self` is the ServiceWorkerGlobalScope in this context.
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -17,9 +18,18 @@ const CACHE = `${CACHE_PREFIX}${version}`;
 // monster cards (~7 MB, 108 files) load one card at a time when a card is dealt.
 const HEAVY = /^\/(music|splats|sfx|video|monster-cards\/cards)\//;
 
-// App shell: hashed build chunks + small static files (icons, fonts, favicon…),
-// excluding the heavy media folders above.
-const SHELL = [...build, ...files.filter((path) => !HEAVY.test(path))];
+// SvelteKit supplies bare paths. Install the exact URLs used on the board:
+// the browser may still have last week's images under the unversioned paths.
+const boardArt = new Map(
+	[...Object.values(ACTION_ART), ...Object.values(MONSTER_BACK_ART)].map((url) => [
+		url.split('?')[0],
+		url
+	])
+);
+const SHELL = [
+	...build,
+	...files.filter((path) => !HEAVY.test(path)).map((path) => boardArt.get(path) ?? path)
+];
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(
@@ -99,9 +109,11 @@ sw.addEventListener('fetch', (event) => {
 
 	event.respondWith(
 		(async () => {
-			// Content-hashed shell assets are immutable → cache-first.
-			if (!privateRequest && PRECACHED.has(url.pathname)) {
-				const cached = await cachedResponse(url.pathname);
+			// A new tab may request a different art version before its worker takes
+			// control. Never match that request to an earlier drawing by path alone.
+			const key = url.searchParams.has('v') ? url.pathname + url.search : url.pathname;
+			if (!privateRequest && PRECACHED.has(key)) {
+				const cached = await cachedResponse(key);
 				if (cached) return cached;
 			}
 
