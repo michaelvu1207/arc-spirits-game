@@ -1,0 +1,30 @@
+{
+	"version": "0.3.40",
+	"createdAt": "2026-12-31T07:46:00.732Z",
+	"parent": "0.3.39",
+	"notes": "Twelve different Difficulty 3 bosses: new paintings for Arcane Synthesizer, Star Demon, Arcane Dragon, Abyss Raven, Moon Reaper and Black Phoenix, and six new bosses (Fan Assassin, Night Kraken, Void Knight, Spirit Stag, Eclipse Moth, Abyss Ferryman), each with the numbers and rewards of its pair. The Difficulty 3 deck is dealt from all twelve, 2 for each player.",
+	"sha256": "5acbfc62f3d5a590143a058901380964da33d9cbe11e1ee421ddc11d687f7b60",
+	"rulesHash": "7f7f6a327f3ea098971847f1fd5eda369f87ee661a6a51232bec053597803020",
+	"art": {
+		"id": "c6f3a1874df6bc80",
+		"files": 495
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 37,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}

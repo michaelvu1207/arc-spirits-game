@@ -294,7 +294,7 @@
 			]
 		},
 		"5edc8362-223c-5947-9c87-0d4f347e1580": {
-			"v": "3a0d6f8e09",
+			"v": "1ca5007809",
 			"name": "Black Phoenix",
 			"dbName": "Black Phoenix",
 			"barrier": 30,
@@ -306,7 +306,7 @@
 			]
 		},
 		"c6b63cec-879e-5653-87b1-8dd472940c96": {
-			"v": "59c6b050e6",
+			"v": "4571f23057",
 			"name": "Moon Reaper",
 			"dbName": "Moon Reaper",
 			"barrier": 30,
@@ -319,7 +319,7 @@
 			]
 		},
 		"d403f942-c55b-5ea1-9ae8-540955596813": {
-			"v": "ab288c95b0",
+			"v": "7abd9daf80",
 			"name": "Abyss Raven",
 			"dbName": "Abyss Raven",
 			"barrier": 30,
@@ -331,7 +331,7 @@
 			]
 		},
 		"486af189-731a-5e3d-bbc6-a1b5803f3b36": {
-			"v": "ebadbd9fa2",
+			"v": "4d156c2187",
 			"name": "Star Demon",
 			"dbName": "Star Demon",
 			"barrier": 30,
@@ -343,7 +343,7 @@
 			]
 		},
 		"ba8901d2-a0fa-5beb-8637-9cf51ff35225": {
-			"v": "a82254ffdc",
+			"v": "ed5e7cee4f",
 			"name": "Arcane Dragon",
 			"dbName": "Arcane Dragon",
 			"barrier": 30,
@@ -355,9 +355,83 @@
 			]
 		},
 		"9582adb2-56ae-5be3-9868-5e471ebb1088": {
-			"v": "e3e81b9935",
+			"v": "dfa1ec73a6",
 			"name": "Arcane Synthesizer",
 			"dbName": "Arcane Synthesizer",
+			"barrier": 30,
+			"damage": 8,
+			"stage": 3,
+			"rewards": [
+				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
+				"54a61c34-6e05-44df-a4d1-115e004af31e",
+				"12ff8ffe-20cb-4a86-a493-5e4ff8b9dc3e"
+			]
+		},
+		"f8fbd17e-e489-544e-8bd6-b18985c66138": {
+			"v": "5d52e20b20",
+			"name": "Abyss Ferryman",
+			"dbName": "Abyss Ferryman",
+			"barrier": 30,
+			"damage": 7,
+			"stage": 3,
+			"rewards": [
+				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
+				"8254dc80-329c-4fc8-872b-b0b765c7b888"
+			]
+		},
+		"6c4ae34b-caab-5372-b50c-033a2c34eebd": {
+			"v": "cf06386bdf",
+			"name": "Eclipse Moth",
+			"dbName": "Eclipse Moth",
+			"barrier": 30,
+			"damage": 7,
+			"stage": 3,
+			"rewards": [
+				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
+				"54a61c34-6e05-44df-a4d1-115e004af31e",
+				"36aab6c9-b98c-4e84-b097-e743f45dde82"
+			]
+		},
+		"c1e4d410-bac2-5218-bd57-51695651d389": {
+			"v": "7eb62bcd58",
+			"name": "Spirit Stag",
+			"dbName": "Spirit Stag",
+			"barrier": 30,
+			"damage": 7,
+			"stage": 3,
+			"rewards": [
+				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
+				"8254dc80-329c-4fc8-872b-b0b765c7b888"
+			]
+		},
+		"4eda7b21-4830-5298-bcea-71edd8074797": {
+			"v": "1fc356d2ae",
+			"name": "Night Kraken",
+			"dbName": "Night Kraken",
+			"barrier": 30,
+			"damage": 8,
+			"stage": 3,
+			"rewards": [
+				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
+				"8254dc80-329c-4fc8-872b-b0b765c7b888"
+			]
+		},
+		"28c9dd37-04e1-56fe-8809-fd5728b28cee": {
+			"v": "3066ee0f41",
+			"name": "Void Knight",
+			"dbName": "Void Knight",
+			"barrier": 30,
+			"damage": 8,
+			"stage": 3,
+			"rewards": [
+				"9cf8e1dd-55e0-4926-8dc8-2fb5b7b96bd4",
+				"8254dc80-329c-4fc8-872b-b0b765c7b888"
+			]
+		},
+		"2bcd4a7c-05fb-5e89-a66d-557d82d0f28b": {
+			"v": "837b668b71",
+			"name": "Fan Assassin",
+			"dbName": "Fan Assassin",
 			"barrier": 30,
 			"damage": 8,
 			"stage": 3,
