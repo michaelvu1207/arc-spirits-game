@@ -5,7 +5,11 @@ import { RUNE_CHOICES, RUNE_CHOICE_KIND } from '../../effects/runeChoice';
 import { MAX_BARRIER } from '../../effects/actions';
 import { fairyUpgradeTargets } from '../../effects/classes/fairy';
 import { PIXIA_GAIN_KIND, PIXIA_NAVIGATE_KIND } from '../../guardians';
-import { monsterFightTradeAt, plainsFightCredit } from '../../locationInteractions';
+import {
+	monsterFightsLeft,
+	monsterFightTradeAt,
+	plainsFightCredit
+} from '../../locationInteractions';
 import { locationLabel } from '../../locations';
 import {
 	ALL_DESTINATIONS,
@@ -51,8 +55,11 @@ export function locationChoice(
 export function deferPaidDraw(s: Board, actions: OfferedAction[]): boolean {
 	if (!monsterFightTradeAt(s.catalog.locations, s.me.navigationDestination)) return false;
 	const credit = plainsFightCredit(s.me, s.view.round);
+	// A fight-first payment leaves a free draw, even with no battle actions.
+	// Buying a new pair then would waste the fight, which expires this round.
 	if (credit.draws > 0) return false;
 	return (
+		monsterFightsLeft(s.me, true, s.view.round) <= 0 ||
 		credit.fights > 0 ||
 		actions.some(
 			({ command }) =>

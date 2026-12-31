@@ -165,6 +165,23 @@ describe('scripted seats with current rules', () => {
 		);
 	});
 
+	it('uses the included draw after fighting but saves the next two runes without another battle action', () => {
+		const view = seatProjection(position(), 'Red');
+		const me = view.players.Red!;
+		me.navigationDestination = 'Forest Region';
+		me.actionsUsedThisRound = ['combat'];
+		me.plainsFight = { round: view.round, draws: 1, fights: 0 };
+		const board = { view, me, catalog };
+		expect(deferPaidDraw(board, [])).toBe(false);
+		me.plainsFight.draws = 0;
+		expect(deferPaidDraw(board, [])).toBe(true);
+		me.extraActions = { combat: 1 };
+		expect(deferPaidDraw(board, [])).toBe(false);
+		me.navigationDestination = 'Arcane Abyss';
+		me.extraActions = {};
+		expect(deferPaidDraw(board, [])).toBe(false);
+	});
+
 	it('funds a missing class with a third origin spirit, counting face-down origins and only useful trades', () => {
 		const state = position(),
 			p = state.players.Red!;
