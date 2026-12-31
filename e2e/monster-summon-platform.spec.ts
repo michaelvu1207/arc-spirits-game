@@ -174,7 +174,7 @@ test('only a dismissed encounter stays closed on reload, scoped to its game and 
 });
 
 test('a failed Mystic reroll does not turn a first strike into a tie', async ({ page }, info) => {
-	const [id, face] = Object.entries(faces.cards).find(([, card]) => card.name === 'Moon Eater')!;
+	const [id, face] = Object.entries(faces.cards).find(([, card]) => card.name === 'Arcane Synthesizer')!;
 	const fight: CombatState = {
 		id: 'stopped',
 		kind: 'monster',
@@ -252,9 +252,9 @@ test('a failed Mystic reroll does not turn a first strike into a tie', async ({ 
 	Object.assign(fight.monsterOutcome!, { barrierLost: 9, reduction: 5, statusBefore: 'Fallen' });
 	fight.monster!.hp = 5;
 	fight.log = [
-		'You and Moon Eater have the same initiative (0 against 0) — you attack at the same time.',
+		'You and Arcane Synthesizer have the same initiative (0 against 0) — you attack at the same time.',
 		'You roll 7 attack dice for 14 damage.',
-		'Moon Eater: you are Fallen — you deal 5 less damage to it (14 becomes 9).'
+		'Arcane Synthesizer: you are Fallen — you deal 5 less damage to it (14 becomes 9).'
 	];
 	await render();
 	await expect(order).toContainText('Initiative 0–0 · Both attacked at the same time');

@@ -42,13 +42,13 @@ function battle(
 
 describe('monster damage report', () => {
 	// Synthetic seeds reproduce the initiative rolls and damage of the reported
-	// Moon Eater sequence. The middle fight is a real tie, not a free Mystic hit.
+	// Arcane Synthesizer sequence. The middle fight is a real tie, not a free Mystic hit.
 	it.each([
 		{ seed: 22170, reroll: 12, status: 2, hp: 14, barrier: 2, after: 14, attacked: false },
 		{ seed: 13856, reroll: 8, status: 3, hp: 14, barrier: 10, after: 5, attacked: true },
 		{ seed: 12297, reroll: 11, status: 3, hp: 5, barrier: 2, after: 5, attacked: false }
 	])(
-		'Mystic reroll $reroll: Moon Eater $hp → $after',
+		'Mystic reroll $reroll: Arcane Synthesizer $hp → $after',
 		({ seed, reroll, status, hp, barrier, after, attacked }) => {
 			const { combat, red, report } = battle(
 				seed,
@@ -63,7 +63,7 @@ describe('monster damage report', () => {
 						tier: 'exalted'
 					}))
 				},
-				{ name: 'Moon Eater', difficulty: 3, hp, maxHp: 30, damage: 8, statusDamageReduction: true }
+				{ name: 'Arcane Synthesizer', difficulty: 3, hp, maxHp: 30, damage: 8, statusDamageReduction: true }
 			);
 			expect(combat.log.join(' ')).toContain(`You reroll the initiative die: ${reroll} `);
 			expect(red.monsterHand?.[0].hp).toBe(after);

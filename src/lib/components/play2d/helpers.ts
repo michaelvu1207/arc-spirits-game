@@ -216,7 +216,7 @@ export function monsterDifficulty(card: { difficulty?: MonsterDifficulty } | nul
 
 /** Printed backs, including the numeral. Keep older cached, blank-backed art out of the flip. */
 export function monsterBackUrl(difficulty: MonsterDifficulty): string {
-	return `/monster-cards/difficulty-${difficulty}-back.webp?v=2`;
+	return `/monster-cards/difficulty-${difficulty}-back.webp?v=3`;
 }
 
 /**
