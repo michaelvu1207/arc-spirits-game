@@ -13,6 +13,7 @@ import {
 	applyAbyss,
 	applyCultivate,
 	applyRest,
+	applySummon,
 	buyAugments,
 	cardPace,
 	cloneState,
@@ -56,12 +57,10 @@ function rules(over: Partial<PlanRules> = {}): PlanRules {
 		heal: 7,
 		maxBarrierCap: 10,
 		carry: 4,
-		handLimit: 3,
+		handLimit: 1,
 		beastDamage: 1,
-		cultivateMaxBarrier: (c) => (c >= 3 ? 2 : c >= 2 ? 1 : 0),
+		restTokens: (c) => (c >= 3 ? 2 : c >= 2 ? 1 : 0),
 		fightsPerRound: 1,
-		overkillMaxBarrier: 0,
-		overkillAt: 2,
 		deckTypes: [
 			[],
 			[
@@ -76,7 +75,9 @@ function rules(over: Partial<PlanRules> = {}): PlanRules {
 		],
 		lurker: card(1, 3, 1, 0),
 		summonBeast: 0.5,
-		hexRune: 0.5,
+		summonPicks: 2,
+		summonRunes: 0,
+		restRuneAt: 5,
 		rivalDraws: 0,
 		tuning: {
 			depth: 3,
@@ -143,11 +144,12 @@ describe('scripted Beast: planning model', () => {
 		expect(t.barrier).toBe(3);
 	});
 
-	it('rests up to Max Barrier, cultivates runes and Max Barrier, buys augments for runes', () => {
+	it('Rest grants intact Barrier tokens; Cultivate gives runes, not extra capacity', () => {
 		const s = board({ barrier: 2, maxBarrier: 7, cultivator: 2, runesPerCultivate: 2 });
 		applyRest(s, rules());
-		expect(s.barrier).toBe(7);
-		applyCultivate(s, rules());
+		expect(s.barrier).toBe(8);
+		expect(s.maxBarrier).toBe(8);
+		applyCultivate(s);
 		expect(s.runes).toBe(2);
 		expect(s.maxBarrier).toBe(8);
 		const t = board({ runes: 3, hosts: 2, flat: 1 });
@@ -157,11 +159,39 @@ describe('scripted Beast: planning model', () => {
 		expect(t.hosts).toBe(0);
 	});
 
-	it('a draw keeps the better of two cards: chances add to 1 and favour the better kind', () => {
+	it('splits Rest tokens across the Barrier cap and credits the fifth Cultivator rune', () => {
+		const s = board({ barrier: 2, maxBarrier: 9, cultivator: 5 });
+		applyRest(s, rules({ heal: 1, restTokens: () => 5 }));
+		expect(s).toMatchObject({ barrier: 8, maxBarrier: 10, runes: 1 });
+		applyRest(s, rules({ heal: 1, restTokens: () => 5 }));
+		expect(s).toMatchObject({ barrier: 10, maxBarrier: 10, runes: 2 });
+	});
+
+	it('uses both summon slots for spirits and never invents a random rune', () => {
+		const s = board({ free: 3, flat: 0 });
+		applySummon(s, rules(), 1);
+		expect(s).toMatchObject({ free: 1, hosts: 2, plain: 1, flat: 1, runes: 0 });
+		applySummon(s, rules({ summonPicks: 1, summonRunes: 1 }), 1);
+		expect(s).toMatchObject({ free: 0, hosts: 3, flat: 2, runes: 1 });
+	});
+
+	it('does not add a second card to a full hand in a simulated visit', () => {
+		const held = card(3, 6, 3, 1);
+		const s = board({ hand: [held], barrier: 4 });
+		applyAbyss(s, rules(), 1);
+		expect(s.hand).toEqual([held]);
+		expect(s.pools[1]).toBe(5);
+		expect(s.vp).toBe(0);
+	});
+
+	it('a one-card draw weights each kind by its number of copies', () => {
 		const outcomes = drawOutcomes(2, board(), rules());
 		expect(outcomes.reduce((n, o) => n + o.chance, 0)).toBeCloseTo(1, 10);
 		expect(outcomes[0].card.hp).toBe(5);
-		expect(outcomes[0].chance).toBeCloseTo(0.75, 10);
+		expect(outcomes[0].chance).toBeCloseTo(0.5, 10);
+		const weighted = rules();
+		weighted.deckTypes[2][0].weight = 3;
+		expect(drawOutcomes(2, board(), weighted)[0].chance).toBeCloseTo(0.75, 10);
 		// The typical card pays no more than its median kind does.
 		const typical = typicalCard(2, board(), rules())!;
 		expect(typical.vp).toBeLessThanOrEqual(5);
@@ -209,7 +239,7 @@ describe('scripted Beast: full games', () => {
 			for (const seat of g.seats) {
 				expect(seat.scripted).toBeDefined();
 				expect(seat.scripted!.byRound.length).toBeGreaterThan(0);
-				// Monsters always strike first: it never takes a hit as large as its Barrier.
+				// Plan for the monster striking first: never risk a lethal hit.
 				expect(seat.corruptions).toBe(0);
 				// It builds what it says it builds.
 				expect(Math.max(...seat.scripted!.byRound.map((b) => b.beast))).toBeGreaterThanOrEqual(3);

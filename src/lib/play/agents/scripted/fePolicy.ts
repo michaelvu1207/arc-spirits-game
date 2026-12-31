@@ -13,29 +13,42 @@
  * seeded games (scripts/agent-harness/scripted/run-fe.ts).
  */
 
-import { awakenedClassCounts } from '../../effects/apply';
-import { DICE_TIER_FACES } from '../../combat';
+import { awakenedClassCounts, cultivateRuneMultiplier } from '../../effects/apply';
+import { attackAverage, DICE_TIER_FACES } from '../../combat';
 import { elementalistRestUpgrades } from '../../effects/classes/elementalist';
 import { CLASS_EFFECTS, selectBreakpoint, type EffectTrigger } from '../../effects/registry';
-import { ORIGIN_REWARDS, spiritsByOrigin } from '../../effects/originRewards';
-import { meaningFor } from '../../locationInteractions';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS, spiritsByOrigin } from '../../effects/originRewards';
+import { buildLocationInteractions, isBasicRune } from '../../locationInteractions';
+import { ownerAugmentCapacity } from '../../augments';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { difficulty3DamageReduction, MONSTER_HAND_LIMIT, restBarrier } from '../../rules';
-import { monsterCardFromCatalog } from '../../runtime';
+import {
+	difficulty2Enraged,
+	difficulty3DamageReduction,
+	monsterFightContext,
+	MONSTER_HAND_LIMIT,
+	restBarrier
+} from '../../rules';
+import { MAX_BARRIER as MB_CAP } from '../../effects/actions';
+import { ILLUMINA, ILLUMINA_SUN_RUNES } from '../../guardians';
+import { monsterCardFromCatalog, summonDrawSizes } from '../../runtime';
+import { SPIRIT_WORLD_BAG } from '../../bags';
+import { CULTIVATOR_RUNE_COUNT } from '../../effects/classes/cultivator';
 import type {
 	AttackDie,
 	DiceTier,
 	GameCommand,
 	MonsterState,
 	PlayCatalog,
+	PlayCatalogSpirit,
 	PlayerProjection,
 	PrivatePlayerState,
 	SeatColor,
 	SpectatorProjection
 } from '../../types';
-import { MAX_ATTACK_DICE } from '../../types';
+import { MAX_ATTACK_DICE, MAX_SPIRITS, RUNE_CARRY_LIMIT } from '../../types';
 import type { OfferedAction } from '../contract';
+import { deferPaidDraw, locationChoice, bonusChoice } from './scriptedChoices';
 
 export interface FeParams {
 	/** Points per +1 expected damage of one roll (dice gained or upgraded). */
@@ -72,7 +85,7 @@ export interface FeParams {
 	minFight: number;
 	/** Value per point of Barrier lost in a fight (the Rest it costs later). */
 	hitCost: number;
-	/** Multiplier on the value of Cultivator traits (Max Barrier on Cultivate). */
+	/** Multiplier on the value of Cultivator traits (Max Barrier on Rest). */
 	cultivator: number;
 	/** Multiplier on the dice value of a Train while Fighter is below 5 (a Train pays more once the
 	 *  build is done; below 1 builds first). The name is kept from when the dice came on Rest. */
@@ -118,9 +131,8 @@ export interface FeChoice {
 
 const TARGET = 5;
 const MAX_DICE = MAX_ATTACK_DICE;
-/** The engine's Max Barrier cap (effects/actions.ts `gainMaxBarrier`). */
-const MB_CAP = 10;
-const MAX_SLOTS = 7;
+const RUNE_ORIGINS = { ...ORIGIN_REWARDS, ...RUNE_ONLY_ORIGINS };
+const DECLINE_SUMMON = 0.05;
 const ABYSS = 'Arcane Abyss';
 const DECLINE = /^(no|decline|skip|pass|keep|none|cancel)/i;
 
@@ -140,6 +152,10 @@ export interface Situation {
 	runes: number;
 	faces: Record<DiceTier, number[]>;
 	mean: Record<DiceTier, number>;
+	/** Fixed combat damage, excluding conditional bonuses and rerolls. */
+	flat: number;
+	/** Reused across candidate spirit swaps in this decision only. */
+	hits?: number[];
 }
 
 export function situationOf(
@@ -163,11 +179,15 @@ export function situationOf(
 		me,
 		catalog,
 		params,
+		flat: attackAverage(me).parts.reduce(
+			(n, part) => (part.source === 'Fire Salamander' ? n : n + part.amount),
+			0
+		),
 		fighter: counts.Fighter ?? 0,
 		elementalist: counts.Elementalist ?? 0,
 		cultivator: counts.Cultivator ?? 0,
 		tiers: (me.attackDice ?? []).map((d: AttackDie) => d.tier),
-		runes: basicRuneCount(me),
+		runes: (me.mats ?? []).filter(isBasicRune).length,
 		faces,
 		mean
 	};
@@ -214,10 +234,7 @@ function trainAugments(s: Situation, fighter = s.fighter): number {
 }
 
 /** Max Barrier a Rest gives at this Cultivator count (on Cultivate until 2026-12-17). */
-export function cultivateMaxBarrier(
-	cultivator: number,
-	catalog?: unknown
-): number {
+export function cultivateMaxBarrier(cultivator: number, catalog?: unknown): number {
 	return classAmount(catalog, 'Cultivator', 'onRest', cultivator, 'gainMaxBarrier');
 }
 
@@ -235,11 +252,6 @@ export function elementalistUpgrades(
 ): number {
 	if (action !== 'cultivate') return 0;
 	return elementalistRestUpgrades(catalog, count);
-}
-
-/** Summed tier level of dice (Basic 0, Enchanted 1, Exalted 2). */
-function upgradeLevel(tiers: DiceTier[]): number {
-	return tiers.reduce((n, t) => n + (t === 'enchanted' ? 1 : t === 'exalted' ? 2 : 0), 0);
 }
 
 // ───────────────────────────── build model ─────────────────────────────
@@ -272,7 +284,7 @@ function elementalistStep(s: Situation, e: number): number {
 }
 
 /**
- * Value of one more Cultivator (+1) at this count: the Max Barrier its Cultivates add (the engine's
+ * Value of one more Cultivator (+1) at this count: the Max Barrier its Rests add (the engine's
  * Cultivator ladder) while Max Barrier is below what the strongest monsters need. Worth nothing once
  * Max Barrier is there.
  */
@@ -280,8 +292,8 @@ function cultivatorStep(s: Situation, c: number): number {
 	if (s.params.cultivator <= 0) return 0;
 	const room = Math.max(0, mbTarget(s) - s.me.maxBarrier);
 	if (room <= 0) return 0;
-	// The Max Barrier of the next two Cultivates with one more trait, against without it (capped
-	// at what is still needed); each Cultivate costs a round, so half value.
+	// The Max Barrier of the next two Rests with one more trait, against without it (capped
+	// at what is still needed); each Rest costs a round, so half value.
 	const k = 2;
 	const gain =
 		Math.min(room, k * cultivateMaxBarrier(c + 1, s.catalog)) -
@@ -310,16 +322,6 @@ function stepOf(s: Situation, cls: string, at: number): number {
 	return 0;
 }
 
-/** Value of adding these class traits (Fighter, Elementalist, Cultivator; others count nothing). */
-function classGain(s: Situation, classes: Record<string, number> | undefined): number {
-	let v = 0;
-	for (const cls of BUILD_CLASSES) {
-		const n = classes?.[cls] ?? 0;
-		for (let i = 0; i < n; i++) v += stepOf(s, cls, countOf(s, cls) + i);
-	}
-	return v;
-}
-
 /** The best class for the next augment (null when none adds anything). */
 export function nextAugmentClass(s: Situation): BuildClass | null {
 	let best: BuildClass | null = null;
@@ -338,24 +340,16 @@ function isFeSpirit(classes: Record<string, number> | undefined): boolean {
 	return !!classes && BUILD_CLASSES.some((c) => (classes[c] ?? 0) > 0);
 }
 
-function basicRuneCount(me: Me): number {
-	return (me.mats ?? []).filter(
-		(m) =>
-			m?.hasRune &&
-			!m.special &&
-			/rune/i.test(m.name ?? '') &&
-			!/augment/i.test(m.name ?? '')
-	).length;
-}
-
-function augmentedSlots(me: Me): Set<number> {
-	return new Set((me.spiritAugmentAttachments ?? []).map((a) => a.spiritSlotIndex));
-}
-
-/** Face-up spirits that can still take an augment (one per spirit). */
 function augmentHosts(me: Me): number {
-	const used = augmentedSlots(me);
-	return (me.spirits ?? []).filter((sp) => !sp.isFaceDown && !used.has(sp.slotIndex)).length;
+	let room = 0;
+	for (const sp of me.spirits) {
+		if (sp.isFaceDown) continue;
+		const used = (me.spiritAugmentAttachments ?? []).filter(
+			(a) => a.spiritSlotIndex === sp.slotIndex
+		);
+		room += Math.max(0, ownerAugmentCapacity(me, sp) - used.length);
+	}
+	return room;
 }
 
 /** Class points the build still needs. */
@@ -363,27 +357,45 @@ function classNeed(s: Situation): number {
 	return Math.max(0, TARGET - s.fighter) + Math.max(0, TARGET - s.elementalist);
 }
 
-/** How much a spirit in play is worth keeping (low = first to replace or sacrifice). */
-function keepValue(s: Situation, slot: number): number {
-	const sp = s.me.spirits.find((x) => x.slotIndex === slot);
-	if (!sp) return 0;
-	const aug = (s.me.spiritAugmentAttachments ?? []).find((a) => a.spiritSlotIndex === slot);
-	let v = 0;
-	// What the build loses without it.
-	for (const cls of BUILD_CLASSES) {
-		const n = sp.isFaceDown ? 0 : (sp.classes?.[cls] ?? 0);
-		for (let i = 0; i < n; i++)
-			v += stepOf(s, cls, Math.max(0, Math.min(4, countOf(s, cls) - 1 - i)));
+/** A trio pays a rune on every Cultivate. Value partial sets while the build still needs
+ *  augments, even if there are no more Fighters or Elementalists in the bag. */
+function originValue(s: Situation, counts: Record<string, number>): number {
+	let value = 0;
+	for (const [origin, { runeAt }] of Object.entries(RUNE_ORIGINS)) {
+		const n = counts[origin] ?? 0;
+		if (n >= runeAt) value += 3;
+		else if (n === runeAt - 1) value += 1;
 	}
-	if (aug && BUILD_CLASSES.includes(aug.className as BuildClass))
-		v += stepOf(
-			s,
-			aug.className!,
-			Math.max(0, Math.min(4, countOf(s, aug.className as BuildClass) - 1))
-		);
-	else if (aug) v += 0.2;
-	else if (!sp.isFaceDown && classNeed(s) > 0) v += s.params.host * 0.5; // a free host
-	return v + 0.01 * sp.cost;
+	return value * s.params.rune;
+}
+
+/** Price the *net* change. A replaced spirit takes its augments with it; surplus
+ *  traits above the last breakpoint are free to replace. */
+function spiritDelta(s: Situation, add?: PlayCatalogSpirit, replace?: number): number {
+	const old =
+		replace === undefined ? undefined : s.me.spirits.find((sp) => sp.slotIndex === replace);
+	const attached = old
+		? (s.me.spiritAugmentAttachments ?? []).filter((a) => a.spiritSlotIndex === replace)
+		: [];
+	let value = 0;
+	for (const cls of BUILD_CLASSES) {
+		const before = countOf(s, cls);
+		const lost =
+			!old || old.isFaceDown
+				? 0
+				: (old.classes?.[cls] ?? 0) + attached.filter((a) => a.className === cls).length;
+		const after = before - lost + (add?.classes?.[cls] ?? 0);
+		for (let i = before; i < after; i++) value += stepOf(s, cls, i);
+		for (let i = after; i < before; i++) value -= stepOf(s, cls, i);
+	}
+	if (classNeed(s)) {
+		const others = old ? s.me.spirits.filter((sp) => sp !== old) : s.me.spirits;
+		const next = spiritsByOrigin(add ? [...others, add] : others);
+		value += originValue(s, next) - originValue(s, spiritsByOrigin(s.me.spirits));
+		if (add && (!old || old.isFaceDown || attached.length) && augmentHosts(s.me) < classNeed(s))
+			value += s.params.host;
+	}
+	return value;
 }
 
 // ───────────────────────────── dice and fights ─────────────────────────────
@@ -482,18 +494,23 @@ export interface FightOutcome {
 	expectedDamage: number;
 }
 
-/** `pmf` of a damage total, each total `less` lower (never below 0). */
-function lessDamage(pmf: number[], less: number): number[] {
-	if (less <= 0) return pmf;
-	const out = new Array<number>(Math.max(1, pmf.length - less)).fill(0);
-	pmf.forEach((p, total) => (out[Math.max(0, total - less)] += p));
+/** Apply guaranteed combat bonuses and the boss reduction before flooring at zero. */
+function shiftDamage(pmf: number[], delta: number): number[] {
+	if (delta === 0) return pmf;
+	const out = new Array<number>(Math.max(1, pmf.length + delta)).fill(0);
+	pmf.forEach((p, total) => (out[Math.max(0, total + delta)] += p));
 	return out;
 }
 
 export function fightOutcome(s: Situation, card: MonsterState, setup: FightSetup): FightOutcome {
 	const tiers = setup.tiers;
 	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player: the damage it takes is the roll less that.
-	const pmf = lessDamage(damagePmf(tiers, s.faces), difficulty3DamageReduction(s.me.statusLevel, card));
+	const reduction = difficulty3DamageReduction(
+		s.me.statusLevel,
+		card,
+		monsterFightContext(s.view, s.seat)
+	);
+	const pmf = shiftDamage(damagePmf(tiers, s.faces), s.flat - reduction);
 	const left = Math.max(0, card.hp);
 	const hit = Math.max(0, card.damage - setup.reduction);
 	const lethal = hit > 0 && hit >= setup.barrier;
@@ -518,6 +535,8 @@ export function fightOutcome(s: Situation, card: MonsterState, setup: FightSetup
 /** Points value of a kill of this card for this seat: its points and the value of its other
  *  rewards (a kill upgrades no dice). */
 export function killValue(s: Situation, card: MonsterState): number {
+	// This build does not value summons. After two kills there is no VP or rune.
+	if (difficulty2Enraged(card, monsterFightContext(s.view, s.seat))) return 0;
 	return cardVp(card) + cardExtras(s, card);
 }
 
@@ -526,8 +545,7 @@ export function fightValue(s: Situation, card: MonsterState, setup: FightSetup):
 	const o = fightOutcome(s, card, setup);
 	if (o.corrupted && !setup.strikeFirst) return -s.params.corruption;
 	const kv = killValue(s, card);
-	const chip =
-		(1 - o.pKill) * (o.expectedDamage / Math.max(1, card.maxHp)) * cardVp(card) * s.params.chip;
+	const chip = (1 - o.pKill) * (o.expectedDamage / Math.max(1, card.maxHp)) * kv * s.params.chip;
 	const corrupt = o.corrupted ? (1 - o.pKill) * s.params.corruption : 0;
 	return o.pKill * kv + chip - o.hit * s.params.hitCost - corrupt;
 }
@@ -536,37 +554,16 @@ export function fightValue(s: Situation, card: MonsterState, setup: FightSetup):
 function deckCards(s: Situation, difficulty: 1 | 2 | 3): MonsterState[] {
 	return (s.catalog.monsters ?? [])
 		.filter((m) => !m.permanent && m.stage === difficulty)
-		.map((m) => ({
-			id: m.id,
-			name: m.name,
-			hp: m.barrier,
-			maxHp: m.barrier,
-			difficulty,
-			damage: m.damage,
-			initiative: m.initiative,
-			rewardTrack: m.rewardTrack,
-			chooseAmount: m.chooseAmount,
-			livesRemaining: 1,
-			livesTotal: 1,
-			ladderIndex: 0,
-			ladderMax: 1,
-			...(monsterCardFromCatalog(m, s.catalog).statusDamageReduction ? { statusDamageReduction: true as const } : {})
-		}));
+		.map((m) => monsterCardFromCatalog(m, s.catalog));
 }
 
-/** Expected value of the better of two cards drawn from a deck, fought with this setup. */
+/** A draw shows exactly one card. A bad reveal may go back on top. */
 function drawFightValue(s: Situation, difficulty: 1 | 2 | 3, setup: FightSetup): number {
 	const cards = deckCards(s, difficulty);
-	if (cards.length < 2) return 0;
-	const vals = cards.map((c) => fightValue(s, c, setup));
-	let sum = 0;
-	let n = 0;
-	for (let i = 0; i < vals.length; i++)
-		for (let j = i + 1; j < vals.length; j++) {
-			sum += Math.max(vals[i], vals[j]);
-			n++;
-		}
-	return sum / n;
+	if (!cards.length) return 0;
+	return (
+		cards.reduce((total, card) => total + Math.max(0, fightValue(s, card, setup)), 0) / cards.length
+	);
 }
 
 function deckLeft(s: Situation, difficulty: 1 | 2 | 3): number {
@@ -598,13 +595,17 @@ export function bestAbyssFight(
 		const v = worth(fightValue(s, card, setup));
 		if (v > best.value) best = { value: v, target: card.name };
 	}
-	if (canDraw && (s.me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT) {
+	if (canDraw) {
 		for (const d of [1, 2, 3] as const) {
 			if (deckLeft(s, d) < 1) continue;
 			const v = worth(drawFightValue(s, d, setup));
 			if (v > best.value) best = { value: v, target: `new Difficulty ${d} card` };
 		}
-		if (s.view.permanentMonster && !s.view.permanentMonsterHeldBy) {
+		if (
+			(s.me.monsterHand?.length ?? 0) < MONSTER_HAND_LIMIT &&
+			s.view.permanentMonster &&
+			!s.view.permanentMonsterHeldBy
+		) {
 			const v = worth(
 				fightValue(s, { ...s.view.permanentMonster, hp: s.view.permanentMonster.maxHp }, setup)
 			);
@@ -638,12 +639,14 @@ function diceValueDelta(s: Situation, before: DiceTier[], after: DiceTier[]): nu
 
 /** Monster hits still to come: the damage of every card in the decks that are not empty and in hand. */
 function hitsAhead(s: Situation): number[] {
+	if (s.hits) return s.hits;
 	const out: number[] = [];
 	for (const d of [1, 2, 3] as const)
 		if (deckLeft(s, d) > 0) for (const c of deckCards(s, d)) out.push(c.damage);
 	for (const c of s.me.monsterHand ?? []) out.push(c.damage);
 	if (!out.length)
 		for (const d of [1, 2, 3] as const) for (const c of deckCards(s, d)) out.push(c.damage);
+	s.hits = out;
 	return out;
 }
 
@@ -669,7 +672,25 @@ function healValue(s: Situation, from: number, heal: number): number {
 
 /** Value of the Barrier a Rest restores. */
 function restValue(s: Situation, barrier = s.me.barrier): number {
-	return healValue(s, barrier, restHeal(s, barrier));
+	const tokens = cultivateMaxBarrier(s.cultivator, s.catalog);
+	const growth = Math.min(tokens, Math.max(0, MB_CAP - s.me.maxBarrier));
+	const restored = Math.min(s.me.maxBarrier - barrier, restHeal(s, barrier) + tokens - growth);
+	const rune =
+		s.cultivator >= CULTIVATOR_RUNE_COUNT && s.runes < RUNE_CARRY_LIMIT ? s.params.rune : 0;
+	// Price a fight that this Rest unlocks. Otherwise a blocked card
+	// can keep beating a safe replacement on its future value alone.
+	const now = baseSetup(s);
+	const later = { ...now, barrier: barrier + growth + restored };
+	const unlocked = Math.max(
+		0,
+		...(s.me.monsterHand ?? []).map((card) => {
+			const after = fightValue(s, card, later);
+			return after >= s.params.minFight && fightValue(s, card, now) < s.params.minFight ? after : 0;
+		})
+	);
+	return (
+		maxBarrierValue(s, growth) + healValue(s, barrier, restored + growth) + rune + unlocked / 2
+	);
 }
 
 /** Value of the class side of a Rest: the Fighter dice (and the augment at 5). */
@@ -684,7 +705,7 @@ function trainValue(s: Situation, tiers = s.tiers): number {
 
 /** Value of `n` augments of the class the build needs most (each needs a free host); `only`
  *  limits the classes to choose from. */
-function augmentValue(s: Situation, n: number, only?: BuildClass[]): number {
+function augmentValue(s: Situation, n: number, only?: BuildClass[], cost = 0): number {
 	const hosts = augmentHosts(s.me);
 	const at: Record<BuildClass, number> = {
 		Fighter: s.fighter,
@@ -702,103 +723,83 @@ function augmentValue(s: Situation, n: number, only?: BuildClass[]): number {
 				bestV = x;
 			}
 		}
-		if (!best) break;
-		v += bestV;
+		if (!best || bestV <= cost) break;
+		v += bestV - cost;
 		at[best]++;
 	}
 	return v;
 }
 
-/** Chance that a Spirit World Summon (3 spirits) shows a Fighter or Elementalist spirit the build needs. */
-function pBuildSpirit(s: Situation, spirits = 3): number {
+/** Expected best improvement in a draw without replacement, using only public
+ *  bag counts. A bad draw may be declined; no reward hex occupies a draw slot. */
+function summonValue(s: Situation): number {
 	const bag = s.view.bagSpirits?.spiritWorld ?? [];
+	const draws = summonDrawSizes(SPIRIT_WORLD_BAG, s.catalog).draw;
+	const slots =
+		s.me.spirits.length < MAX_SPIRITS ? [undefined] : s.me.spirits.map((sp) => sp.slotIndex);
 	let total = 0;
-	let good = 0;
-	for (const row of bag) {
-		total += row.count;
-		const sp = s.catalog.spirits.find((x) => x.id === row.id || x.name === row.name);
-		if (sp && classGain(s, sp.classes) > 0) good += row.count;
+	const offers: { value: number; count: number }[] = [];
+	if (classNeed(s) || s.params.summonCultivator) {
+		for (const row of bag) {
+			total += row.count;
+			const sp = s.catalog.spirits.find((x) => x.id === row.id || x.name === row.name);
+			if (!sp) continue;
+			const value = Math.max(0, ...slots.map((slot) => spiritDelta(s, sp, slot)));
+			if (value > DECLINE_SUMMON) offers.push({ value, count: row.count });
+		}
 	}
-	if (total <= 0 || good <= 0) return 0;
-	let pNone = 1;
-	for (let i = 0; i < spirits && total - i > 0; i++)
-		pNone *= Math.max(0, total - good - i) / (total - i);
-	return 1 - pNone;
-}
-
-function summonValue(s: Situation, drawSize = 4): number {
 	let v = 0;
-	// A spirit of a class the build still gains from (Cultivator too, after Fighter and
-	// Elementalist are done: Max Barrier).
-	const step = Math.max(...BUILD_CLASSES.map((c) => stepOf(s, c, countOf(s, c))));
-	if (classNeed(s) > 0 || s.params.summonCultivator) v += pBuildSpirit(s, drawSize - 1) * step;
-	if (classNeed(s) > 0) {
-		// A spare spirit as a host for the augments still needed.
-		const free = MAX_SLOTS - (s.me.spirits?.length ?? 0);
-		if (free > 0 && augmentHosts(s.me) < classNeed(s)) v += s.params.host;
+	let unseen = total;
+	let miss = 1;
+	for (const offer of offers.sort((a, b) => b.value - a.value)) {
+		unseen -= offer.count;
+		let missNext = 1;
+		for (let i = 0; i < Math.min(draws, total); i++)
+			missNext *= Math.max(0, unseen - i) / (total - i);
+		v += (miss - missNext) * offer.value;
+		miss = missNext;
 	}
-	v += s.params.rune * 0.8; // the reward hex
-	const up = elementalistUpgrades(s.catalog, 'summon', s.elementalist);
-	if (up > 0) v += diceValueDelta(s, s.tiers, diceAfter(s.tiers, 0, up));
+	if (s.me.selectedGuardian === ILLUMINA && s.runes < RUNE_CARRY_LIMIT)
+		v += s.params.rune * ILLUMINA_SUN_RUNES;
 	return v;
-}
-
-/** Spirits per origin (the engine's count: every spirit, awake or not). */
-function originCounts(s: Situation): Record<string, number> {
-	return spiritsByOrigin(s.me.spirits ?? []);
 }
 
 function cultivateValue(s: Situation): number {
 	let v = 0;
 	const up = elementalistUpgrades(s.catalog, 'cultivate', s.elementalist);
 	if (up > 0) v += diceValueDelta(s, s.tiers, diceAfter(s.tiers, 0, up)) * s.params.upgradeScale;
-	// Cultivator: Max Barrier (capped).
-	const mb = Math.min(cultivateMaxBarrier(s.cultivator, s.catalog), MB_CAP - s.me.maxBarrier);
-	if (mb > 0) v += maxBarrierValue(s, mb) + healValue(s, s.me.barrier, mb);
-	// Origin rewards: 3+ spirits of an origin give its rune.
-	for (const [origin, n] of Object.entries(originCounts(s))) {
-		const reward = ORIGIN_REWARDS[origin];
+	// Do not value a fifth rune that must be discarded at cleanup.
+	let room = RUNE_CARRY_LIMIT - s.runes;
+	const mult = cultivateRuneMultiplier(s.me, s.catalog);
+	for (const [origin, n] of Object.entries(spiritsByOrigin(s.me.spirits))) {
+		if (room <= 0) break;
+		const reward = RUNE_ORIGINS[origin];
 		if (!reward || n < reward.runeAt) continue;
-		v += s.params.rune;
+		v += Math.min(room, mult) * s.params.rune;
+		room -= mult;
 	}
 	return v;
 }
 
-const augmentRowCache = new WeakMap<PlayCatalog, Map<string, BuildClass[]>>();
-
-/** The build classes whose Spirit Augment a location's trade rows sell (from the catalog). */
-function augmentRow(s: Situation, dest: string): BuildClass[] {
-	let byDest = augmentRowCache.get(s.catalog);
-	if (!byDest) {
-		byDest = new Map();
-		for (const loc of s.catalog.locations ?? []) {
-			const out = new Set<BuildClass>();
-			for (const row of loc.rewardRows ?? []) {
-				if (row.type !== 'trade') continue;
-				const ids = (row.gain_icon_ids ?? []).flatMap((g: unknown) =>
-					typeof g === 'string' ? [g] : ((g as { icon_ids?: string[] })?.icon_ids ?? [])
-				);
-				for (const id of ids) {
-					const m = meaningFor(id);
-					if (!m || !/augment/i.test(m.label)) continue;
-					const name = 'runeName' in m ? m.runeName : '';
-					if (BUILD_CLASSES.includes(name as BuildClass)) out.add(name as BuildClass);
-				}
-			}
-			byDest.set(loc.name, [...out]);
+/** Trades repeat while we can pay. Charge only for augments that improve the
+ *  board and have a host, not for every rune in the pouch. */
+function runeSpendValue(s: Situation, dest: string): number {
+	if (!s.runes) return 0;
+	const rows = s.catalog.locations?.find((l) => l.name === dest)?.rewardRows;
+	let best = 0;
+	for (const row of buildLocationInteractions(rows, dest)) {
+		if (!row.cost.length || row.cost.some((c) => c.match !== 'anyBasic')) continue;
+		for (const gain of row.gains) {
+			const options =
+				gain.type === 'chooseRune' ? gain.options : gain.type === 'rune' ? [gain.rune] : [];
+			const classes = BUILD_CLASSES.filter((cls) =>
+				options.some((rune) => rune.type === 'augment' && rune.name === cls)
+			);
+			const count = Math.floor(s.runes / row.cost.length);
+			best = Math.max(best, augmentValue(s, count, classes, row.cost.length * s.params.rune));
 		}
-		augmentRowCache.set(s.catalog, byDest);
 	}
-	return byDest.get(dest) ?? [];
-}
-
-/** Value of spending runes at a location's trade row. */
-function runeSpendValue(s: Situation, dest: string, runes = s.runes): number {
-	if (runes <= 0) return 0;
-	const row = augmentRow(s, dest);
-	if (row.length) return Math.max(0, augmentValue(s, runes, row) - runes * s.params.rune);
-	// Nothing in the Forest Region sells an augment: runes buy nothing there.
-	return 0;
+	return best;
 }
 
 interface Plan {
@@ -811,7 +812,7 @@ function maxBarrierValue(s: Situation, gain: number): number {
 	const target = mbTarget(s);
 	for (let i = 0; i < gain; i++) {
 		const at = s.me.maxBarrier + i;
-		v += at >= MB_CAP ? 1 : at < target ? s.params.maxBarrierLow : s.params.maxBarrierHigh;
+		v += at < target ? s.params.maxBarrierLow : s.params.maxBarrierHigh;
 	}
 	return v;
 }
@@ -836,7 +837,7 @@ export function destinationValue(s: Situation, dest: string): Plan {
 			break;
 		}
 		case 'Water Region': {
-			value += summonValue(s, 4);
+			value += summonValue(s);
 			value += runeSpendValue(s, dest);
 			why.push('summon');
 			break;
@@ -920,29 +921,33 @@ function scoreAction(
 			return null;
 
 		case 'resolveLocationInteraction':
-			return scoreLocationRow(s, action.label);
+			return scoreLocationRow(s, c);
 
 		case 'drawMonsterCards': {
-			if ((s.me.monsterHand?.length ?? 0) >= 3) return null;
+			if (deferPaidDraw(s, all)) return null;
+			if (c.permanent && (s.me.monsterHand?.length ?? 0) >= MONSTER_HAND_LIMIT) return null;
 			const setup = baseSetup(s);
 			// The best fight with a card already in hand (the draw does not block it).
 			const inHand = Math.max(
 				0,
 				...(s.me.monsterHand ?? []).map((card) => fightValue(s, card, setup))
 			);
-			const fightNow = (v: number) => (v >= p.minFight && v > inHand ? v - inHand : 0);
+			// Do not spend runes or throw back a card repeatedly when the
+			// monster in hand can already be fought for points.
+			if (inHand >= p.minFight) return null;
+			const fightNow = (v: number) => (v >= p.minFight ? v : 0);
 			let v: number;
 			if (c.permanent) {
 				const lurker = s.view.permanentMonster;
 				const f = lurker ? fightNow(fightValue(s, { ...lurker, hp: lurker.maxHp }, setup)) : 0;
 				// Only a fight makes the Lurker worth taking (it is the visit's draw).
-				v = f > 0 ? f : -0.5;
+				if (f <= 0) return null;
+				v = f;
 			} else {
 				// A card held for later is worth something even when it cannot be fought now.
-				v = Math.max(
-					fightNow(drawFightValue(s, c.difficulty, setup)),
-					holdValueOfDeck(s, c.difficulty)
-				);
+				const now = fightNow(drawFightValue(s, c.difficulty, setup));
+				v = now > 0 ? now : Math.min(p.minFight / 2, holdValueOfDeck(s, c.difficulty) / 2);
+				if (v <= 0) return null;
 			}
 			return {
 				score: 5 + v,
@@ -953,20 +958,29 @@ function scoreAction(
 			const card = s.me.pendingMonsterDraw?.cards?.[c.index];
 			if (!card) return { score: 1, why: 'keep' };
 			const setup = baseSetup(s);
-			const worth = (m: MonsterState) => Math.max(fightValue(s, m, setup), holdValue(s, m));
+			const worth = (m: MonsterState) => {
+				const now = fightValue(s, m, setup);
+				return now >= p.minFight ? now : Math.min(p.minFight / 2, holdValue(s, m) / 2);
+			};
 			const v = worth(card);
 			// The hand holds 1 card (rules.ts MONSTER_HAND_LIMIT): with a held card the drawn card
 			// either takes its place (the held card and the damage on it are lost) or goes back.
 			const held = s.me.monsterHand ?? [];
 			if (c.returnToDeck) {
 				const keepHand = Math.max(0, ...held.map(worth));
-				return { score: 5 + keepHand + 0.001, why: `put ${card.name} back (${keepHand.toFixed(2)} in hand)` };
+				return {
+					score: 5 + keepHand + 0.001,
+					why: `put ${card.name} back (${keepHand.toFixed(2)} in hand)`
+				};
 			}
 			if (c.replaceHandIndex !== undefined) {
 				const old = held[c.replaceHandIndex];
 				const others = Math.max(0, ...held.filter((m) => m !== old).map(worth));
 				const swapped = Math.max(v, others);
-				return { score: 5 + swapped, why: `swap ${old?.name ?? 'a card'} for ${card.name} (${swapped.toFixed(2)})` };
+				return {
+					score: 5 + swapped,
+					why: `swap ${old?.name ?? 'a card'} for ${card.name} (${swapped.toFixed(2)})`
+				};
 			}
 			return { score: 5 + v + 0.002, why: `keep ${card.name} (${v.toFixed(2)})` };
 		}
@@ -984,7 +998,7 @@ function scoreAction(
 		case 'spawnHandSpirit':
 			return scoreSummon(s, c);
 		case 'discardHandDraws':
-			return { score: 0.05, why: 'summon none' };
+			return { score: DECLINE_SUMMON, why: 'summon none' };
 		case 'redrawHandDraws':
 			return { score: -1, why: 'keep the draw' };
 
@@ -1002,7 +1016,7 @@ function scoreAction(
 		}
 
 		case 'resolveDecision':
-			return scoreDecision(s, c, action.label);
+			return scoreDecision(s, c);
 		case 'resolveAwakenReward': {
 			// Cursed Spirit grants: Max Barrier while it is low, else dice.
 			const mb =
@@ -1014,13 +1028,13 @@ function scoreAction(
 		case 'discardSpirit': {
 			// Only to pay a corruption: the spirit the build needs least.
 			if (!((s.me.pendingCorruptionDiscard?.count ?? 0) > 0)) return null;
-			const v = keepValue(s, c.slotIndex);
+			const v = -spiritDelta(s, undefined, c.slotIndex);
 			return { score: 10 - v, why: `sacrifice slot ${c.slotIndex}` };
 		}
 		case 'discardRune': {
 			// Only down to the carry limit of 4: the least useful item.
 			const held = (s.me.mats ?? []).filter((m) => m?.hasRune).length;
-			if (held <= 4) return null;
+			if (held <= RUNE_CARRY_LIMIT) return null;
 			const m = s.me.mats?.find((x) => x.slotIndex === c.slotIndex);
 			const keep = matKeepValue(m);
 			return { score: 10 - keep, why: `discard ${m?.name ?? 'item'}` };
@@ -1050,27 +1064,29 @@ function holdValue(s: Situation, card: MonsterState): number {
 	return s.params.hold * Math.max(0, fightValue(s, card, laterSetup(s)));
 }
 
-function matKeepValue(
-	m: { name?: string; special?: boolean } | undefined
-): number {
+function matKeepValue(m: { name?: string; special?: boolean } | undefined): number {
 	if (!m) return 0;
 	if (m.special) return 0.2;
 	return 0.7;
 }
 
-function scoreLocationRow(s: Situation, label: string): { score: number; why: string } | null {
-	const p = s.params;
-	if (/Rest\b/.test(label)) {
+function scoreLocationRow(
+	s: Situation,
+	c: Extract<GameCommand, { type: 'resolveLocationInteraction' }>
+): { score: number; why: string } | null {
+	const row = locationChoice(s, c);
+	if (!row) return null;
+	if (row.action === 'rest') {
 		const v = restValue(s) + trainValue(s);
 		return { score: v + 0.05, why: `rest (${v.toFixed(2)})` };
 	}
-	if (/Spirit World Summon/.test(label)) return { score: 1, why: 'summon' };
-	if (/Cultivate/.test(label)) return { score: 0.5 + cultivateValue(s), why: 'cultivate' };
-	const aug = /gain (\w+) Spirit Augment/.exec(label)?.[1];
+	if (row.action === 'spiritWorldSummon') return { score: 1, why: 'summon' };
+	if (row.action === 'cultivate') return { score: 0.5 + cultivateValue(s), why: 'cultivate' };
+	const aug = row.augment;
 	if (aug) {
 		if (!BUILD_CLASSES.includes(aug as BuildClass)) return null;
 		const v = augmentValue(s, 1, [aug as BuildClass]);
-		const cost = p.rune;
+		const cost = row.cost * s.params.rune;
 		return v > cost ? { score: v - cost + 0.1, why: `buy a ${aug} augment` } : null;
 	}
 	return null;
@@ -1114,20 +1130,8 @@ function scoreSummon(
 	const spirit = s.catalog.spirits.find((x) => x.id === draw.id || x.name === draw.name);
 	if (s.me.pendingDraw?.sourceBag === 'Arcane Abyss Bag')
 		return { score: -0.2, why: 'arcane spirit' };
-	if (!spirit || !isFeSpirit(spirit.classes)) {
-		// Another class: only into a free slot, as a host for augments the build still needs.
-		const free = MAX_SLOTS - (s.me.spirits?.length ?? 0);
-		if (c.replaceSlotIndex === undefined && free > 0 && augmentHosts(s.me) < classNeed(s))
-			return {
-				score: s.params.host,
-				why: `summon ${draw.name ?? 'a spirit'} as an augment host`
-			};
-		return { score: -0.2, why: 'not a build spirit' };
-	}
-	const gain = classGain(s, spirit.classes);
-	let v = gain + 0.3;
-	if (c.replaceSlotIndex !== undefined) v -= keepValue(s, c.replaceSlotIndex) + 0.1;
-	if (gain <= 0) v = c.replaceSlotIndex !== undefined ? -1 : 0.1;
+	if (!spirit) return null;
+	const v = spiritDelta(s, spirit, c.replaceSlotIndex);
 	return { score: v, why: `summon ${spirit.name}` };
 }
 
@@ -1149,13 +1153,19 @@ function scoreAugmentPlacement(
 
 function scoreDecision(
 	s: Situation,
-	c: Extract<GameCommand, { type: 'resolveDecision' }>,
-	label: string
+	c: Extract<GameCommand, { type: 'resolveDecision' }>
 ): { score: number; why: string } {
 	const card = s.me.pendingDecisions?.find((d) => d.id === c.decisionId);
 	const opt = card?.options.find((o) => o.id === c.optionId);
-	const text = `${card?.prompt ?? ''} ${opt?.label ?? ''} ${label}`;
 	const id = c.optionId;
+	const bonus = bonusChoice(
+		s,
+		c,
+		() => augmentHosts(s.me) > (s.me.unplacedAugments?.length ?? 0) && nextAugmentClass(s) !== null,
+		(partner) => situationOf(s.view, partner, s.catalog, s.params),
+		(board, dest) => destinationValue(board, dest).value
+	);
+	if (bonus) return bonus;
 	// Augment class choices (Fighter (5) "1 of any spirit augment" and similar).
 	const want = nextAugmentClass(s);
 	if (want && new RegExp(`\\b${want}\\b`, 'i').test(opt?.label ?? ''))

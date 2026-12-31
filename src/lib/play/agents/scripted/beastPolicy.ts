@@ -13,16 +13,23 @@
  * (decision cards of other classes) get a safe default.
  */
 
-import { CLASS_ABILITIES } from '../../effects/abilities';
-import { awakenedClassCounts, cultivateRuneMultiplier } from '../../effects/apply';
-import { selectBreakpoint, type EffectBreakpoint } from '../../effects/registry';
+import { cultivateRuneMultiplier } from '../../effects/apply';
 import { DICE_TIER_FACES, expectedAttack } from '../../combat';
 import { SPIRIT_WORLD_BAG } from '../../bags';
 import { locationLabel } from '../../locations';
 import { buildMonsterRewards } from '../../monsterRewards';
-import { difficulty3DamageReduction, restBarrier, VP_TO_WIN } from '../../rules';
+import {
+	difficulty2Enraged,
+	difficulty3DamageReduction,
+	monsterFightContext,
+	MONSTER_HAND_LIMIT,
+	restBarrier,
+	VP_TO_WIN
+} from '../../rules';
+import { MAX_BARRIER as MAX_BARRIER_CAP } from '../../effects/actions';
+import { ILLUMINA, ILLUMINA_SUN_RUNES } from '../../guardians';
 import { monsterCardFromCatalog, summonDrawSizes } from '../../runtime';
-import { SPIRIT_WORLD_REWARD_IDS } from '../../spiritWorldRewards';
+import { CULTIVATOR_RUNE_COUNT } from '../../effects/classes/cultivator';
 import {
 	MAX_SPIRITS,
 	RUNE_CARRY_LIMIT,
@@ -36,6 +43,9 @@ import {
 	type SpectatorProjection
 } from '../../types';
 import type { OfferedAction } from '../contract';
+import { deferPaidDraw, locationChoice, bonusChoice } from './scriptedChoices';
+import { battleActionsOf, isBasicRune } from '../../locationInteractions';
+import { ORIGIN_REWARDS, RUNE_ONLY_ORIGINS } from '../../effects/originRewards';
 import {
 	applyAbyss,
 	applyCultivate,
@@ -43,6 +53,8 @@ import {
 	applySummon,
 	buyAugments,
 	cloneState,
+	cardPace,
+	planDamage,
 	damageTo,
 	drawOutcomes,
 	valueAfterRound,
@@ -50,7 +62,7 @@ import {
 	type PlanRules,
 	type PlanState
 } from './beastPlan';
-import { damagePmf } from './fePolicy';
+import { classAmount, cultivateMaxBarrier, damagePmf } from './fePolicy';
 
 export interface BeastParams {
 	/** Rounds the plan looks ahead over every choice when choosing a destination. */
@@ -112,9 +124,6 @@ export interface BeastChoice {
 	reason: string;
 }
 
-/** The engine's limits that have no exported name (effects/actions.ts, runtime.ts). */
-const MAX_BARRIER_CAP = 10;
-const MONSTER_HAND_LIMIT = 3;
 const ABYSS = 'Arcane Abyss';
 const DECLINE = /^(no|decline|skip|pass|keep|none|cancel)/i;
 
@@ -150,46 +159,6 @@ export interface BeastSituation {
 
 // ───────────────────────────── rule numbers from the engine ─────────────────────────────
 
-type Action = {
-	kind: string;
-	amount?: number;
-	then?: Action[];
-	when?: { kind: string; amount?: number };
-};
-
-function breakpointsOf(className: string, trigger: string): EffectBreakpoint[] {
-	return (CLASS_ABILITIES[className] ?? []).flatMap((a) =>
-		a.on === trigger && a.breakpoints ? a.breakpoints : []
-	);
-}
-
-/** Sum of the amounts of the actions of `kind` that `count` traits of a class fire on `trigger`. */
-function classAmount(
-	className: string,
-	trigger: string,
-	kind: string,
-	count: number
-): number {
-	const selected = selectBreakpoint(breakpointsOf(className, trigger), count);
-	if (!selected) return 0;
-	const actions = selected.bp.actions as Action[];
-	return actions.reduce(
-		(n, a) => n + (a.kind === kind ? (a.amount ?? 0) * selected.multiplier : 0),
-		0
-	);
-}
-
-/** Battle Adept: Max Barrier per trait for a kill with `at` or more damage to spare. */
-function overkillRule(): { at: number; amount: number } {
-	for (const bp of breakpointsOf('Hero Zarek', 'onMonsterKill'))
-		for (const a of bp.actions as Action[])
-			if (a.kind === 'conditional' && a.when?.kind === 'overkillAtLeast') {
-				const gain = (a.then ?? []).find((t) => t.kind === 'gainMaxBarrier');
-				if (gain) return { at: a.when.amount ?? 2, amount: gain.amount ?? 1 };
-			}
-	return { at: 2, amount: 0 };
-}
-
 interface CardRewards {
 	vp: number;
 	runes: number;
@@ -209,15 +178,28 @@ function rewardsOf(card: Pick<MonsterState, 'rewardTrack' | 'permanent'>): CardR
 }
 
 function planCard(
-	card: Pick<MonsterState, 'hp' | 'maxHp' | 'damage' | 'rewardTrack' | 'permanent' | 'difficulty' | 'statusDamageReduction'>,
+	card: Pick<
+		MonsterState,
+		| 'hp'
+		| 'maxHp'
+		| 'damage'
+		| 'rewardTrack'
+		| 'permanent'
+		| 'difficulty'
+		| 'statusDamageReduction'
+		| 'enragedAfterKills'
+	>,
 	reduction: number,
 	params: BeastParams,
 	/** The player: a Difficulty 3 card takes less damage from a Corrupt or Fallen player. */
-	fighter: { me: { statusLevel?: number } },
+	fighter: { me: Me; view: SpectatorProjection; seat: SeatColor },
 	handIndex = -1
 ): PlanCard {
-	const rewards = rewardsOf(card);
-	const statusReduction = difficulty3DamageReduction(fighter.me.statusLevel, card);
+	const context = monsterFightContext(fighter.view, fighter.seat);
+	const rewards = difficulty2Enraged(card, context)
+		? { vp: 0, runes: 0, summons: 1 }
+		: rewardsOf(card);
+	const statusReduction = difficulty3DamageReduction(fighter.me.statusLevel, card, context);
 	return {
 		...(statusReduction > 0 ? { statusReduction } : {}),
 		hp: Math.max(0, card.hp),
@@ -295,21 +277,15 @@ function originCounts(spirits: SpiritLite[]): Map<string, number> {
 	return counts;
 }
 
-function basicRunes(me: Me): number {
-	return (me.mats ?? []).filter(
-		(m) =>
-			m?.hasRune &&
-			!m.special &&
-			/rune/i.test(m.name ?? '') &&
-			!/augment/i.test(m.name ?? '')
-	).length;
-}
+const RUNE_ORIGINS = { ...ORIGIN_REWARDS, ...RUNE_ONLY_ORIGINS };
 
 /** The plan's numbers for a set of spirits (the seat's own, or the set after a change). */
 function boardState(s: BeastSituation, spirits: SpiritLite[], from: PlanState): PlanState {
 	const per = s.rules.beastDamage;
 	const hosts = spirits.filter((sp) => !sp.faceDown && !sp.augment);
-	const trios = [...originCounts(spirits).values()].filter((n) => n >= 3).length;
+	const trios = [...originCounts(spirits)].filter(
+		([origin, n]) => RUNE_ORIGINS[origin] && n >= RUNE_ORIGINS[origin].runeAt
+	).length;
 	return {
 		...from,
 		hand: from.hand.map((c) => ({ ...c })),
@@ -323,27 +299,13 @@ function boardState(s: BeastSituation, spirits: SpiritLite[], from: PlanState): 
 	};
 }
 
-/** The plan's rules for a set of spirits (two fights with a Monster Hunter, Battle Adept). */
-function boardRules(s: BeastSituation, spirits: SpiritLite[]): PlanRules {
-	const extraFights = classAmount(
-		'Hero Ironmane',
-		'onNavigate',
-		'extraAction',
-		traitCount(spirits, 'Hero Ironmane')
-	);
-	const fightsPerRound = 1 + extraFights;
-	const overkillMaxBarrier = traitCount(spirits, 'Hero Zarek') * overkillRule().amount;
-	if (
-		fightsPerRound === s.rules.fightsPerRound &&
-		overkillMaxBarrier === s.rules.overkillMaxBarrier
-	)
-		return s.rules;
-	return { ...s.rules, fightsPerRound, overkillMaxBarrier };
-}
-
 /** Half-built trios: a small value for a second spirit of an origin (the two best origins). */
 function trioShape(s: BeastSituation, spirits: SpiritLite[]): number {
-	const best = [...originCounts(spirits).values()].sort((a, b) => b - a).slice(0, 2);
+	const best = [...originCounts(spirits)]
+		.filter(([origin]) => RUNE_ORIGINS[origin])
+		.map(([, count]) => count)
+		.sort((a, b) => b - a)
+		.slice(0, 2);
 	return best.reduce((n, c) => n + (c >= 2 ? 1 : c === 1 ? 0.25 : 0), 0) * s.params.trio;
 }
 
@@ -354,7 +316,7 @@ export function beastSituation(
 	params: BeastParams = DEFAULT_BEAST_PARAMS
 ): BeastSituation {
 	const me = view.players[seat] as Me;
-	const fighter = { me };
+	const fighter = { me, seat, view };
 	const faces = DICE_TIER_FACES;
 	const mean = Object.fromEntries(
 		(Object.keys(faces) as DiceTier[]).map((t) => [
@@ -363,29 +325,17 @@ export function beastSituation(
 		])
 	) as Record<DiceTier, number>;
 	const spirits = spiritsOf(me);
-	const counts = awakenedClassCounts(me as PrivatePlayerState);
 	// `me.damageReduction` is not read: it is a per-combat value that stays set after a fight
 	// until the next fight starts, so between fights it is stale.
 	const reduction = 0;
 	const dice = (me.attackDice ?? []).reduce((n, d) => n + (mean[d.tier] ?? 0), 0);
 	const sizes = summonDrawSizes(SPIRIT_WORLD_BAG, catalog);
+	const remaining = (view.bagSpirits?.spiritWorld ?? []).reduce((n, row) => n + row.count, 0);
 
 	const deckTypes: PlanRules['deckTypes'] = [[], [], [], []];
 	for (const m of catalog.monsters ?? []) {
 		if (m.permanent || !(m.stage >= 1 && m.stage <= 3)) continue;
-		const card = planCard(
-			{
-				hp: m.barrier,
-				maxHp: m.barrier,
-				damage: m.damage,
-				rewardTrack: m.rewardTrack,
-				difficulty: m.stage as 1 | 2 | 3,
-				statusDamageReduction: monsterCardFromCatalog(m, catalog).statusDamageReduction
-			},
-			reduction,
-			params,
-			fighter
-		);
+		const card = planCard(monsterCardFromCatalog(m, catalog), reduction, params, fighter);
 		const same = deckTypes[m.stage].find(
 			(t) =>
 				t.card.hp === card.hp &&
@@ -397,34 +347,29 @@ export function beastSituation(
 		if (same) same.weight += 1;
 		else deckTypes[m.stage].push({ card, weight: 1 });
 	}
-	const overkill = overkillRule();
 	const rules: PlanRules = {
 		target: VP_TO_WIN,
 		heal: restBarrier(me.statusLevel ?? 0),
 		maxBarrierCap: MAX_BARRIER_CAP,
 		carry: RUNE_CARRY_LIMIT,
 		handLimit: MONSTER_HAND_LIMIT,
-		beastDamage: classAmount('Beast', 'inCombat', 'combatBonus', 1) || 1,
-		cultivateMaxBarrier: (c) =>
-			classAmount('Cultivator', 'onCultivate', 'gainMaxBarrier', c),
-		fightsPerRound:
-			1 +
-			classAmount(
-				'Hero Ironmane',
-				'onNavigate',
-				'extraAction',
-				counts['Hero Ironmane'] ?? 0
-			),
-		overkillMaxBarrier: (counts['Hero Zarek'] ?? 0) * overkill.amount,
-		overkillAt: overkill.at,
+		beastDamage: classAmount(catalog, 'Beast', 'inCombat', 1, 'combatBonus') || 1,
+		restTokens: (c) => cultivateMaxBarrier(c, catalog),
+		fightsPerRound: battleActionsOf(me),
 		deckTypes,
-		lurker: view.permanentMonster && !view.permanentMonsterHeldBy
-			? planCard({ ...view.permanentMonster, hp: view.permanentMonster.maxHp }, reduction, params, fighter)
-			: null,
-		summonBeast: summonBeast(view, catalog, sizes.draw - 1, sizes.pick),
-		hexRune:
-			SPIRIT_WORLD_REWARD_IDS.filter((id) => id.endsWith('-rune')).length /
-			Math.max(1, SPIRIT_WORLD_REWARD_IDS.length),
+		lurker:
+			view.permanentMonster && !view.permanentMonsterHeldBy
+				? planCard(
+						{ ...view.permanentMonster, hp: view.permanentMonster.maxHp },
+						reduction,
+						params,
+						fighter
+					)
+				: null,
+		summonBeast: summonBeast(view, catalog, sizes.draw, sizes.pick),
+		summonPicks: Math.min(remaining, sizes.pick),
+		summonRunes: me.selectedGuardian === ILLUMINA ? ILLUMINA_SUN_RUNES : 0,
+		restRuneAt: CULTIVATOR_RUNE_COUNT,
 		rivalDraws: params.rival * Math.max(0, view.activeSeats.length - 1),
 		tuning: {
 			depth: params.depth,
@@ -462,7 +407,7 @@ export function beastSituation(
 		cultivator: 0,
 		maxBarrier: me.maxBarrier,
 		barrier: me.barrier,
-		runes: basicRunes(me),
+		runes: (me.mats ?? []).filter(isBasicRune).length,
 		hosts: 0,
 		free: 0,
 		plain: 0,
@@ -531,10 +476,7 @@ function buyValue(
 		if (cultivator > Math.min(st.runes, st.hosts)) break;
 		if (
 			cultivator > 0 &&
-			!(
-				s.rules.cultivateMaxBarrier(st.cultivator + cultivator) >
-				s.rules.cultivateMaxBarrier(st.cultivator)
-			)
+			!(s.rules.restTokens(st.cultivator + cultivator) > s.rules.restTokens(st.cultivator))
 		)
 			continue;
 		const n = cloneState(st);
@@ -543,6 +485,13 @@ function buyValue(
 		if (value > best.value) best = { value, cultivator };
 	}
 	return best;
+}
+
+/** When no fight is safe yet a short plan sees almost no difference between
+ *  staying put and building enough flat damage to kill any first-deck card. */
+function openingDamageGap(s: BeastSituation): number {
+	const hp = Math.max(0, ...s.rules.deckTypes[1].map(({ card }) => card.maxHp));
+	return Math.max(0, hp - s.state.flat);
 }
 
 /** Value of going to `dest`. */
@@ -558,20 +507,20 @@ export function destinationValue(s: BeastSituation, dest: string): number {
 			break;
 		}
 		case 'Forest Region': {
-			// Rest: restores Barrier by status. Its class benefits (Fighter dice) add nothing to the
-			// Beast plan's board. (Train and Rest merged here on 2026-12-05.)
+			// Rest restores Barrier and triggers Cultivator. The Beast plan ignores Fighter dice.
 			applyRest(st, r);
 			value = after(s, st, r, depth);
 			break;
 		}
 		case 'Water Region': {
-			const sizes = summonDrawSizes(SPIRIT_WORLD_BAG, s.catalog);
-			applySummon(st, r, summonBeast(s.view, s.catalog, sizes.draw - 1, sizes.pick));
+			applySummon(st, r);
 			value = buyValue(s, st, depth).value;
+			const growth = st.flat - s.state.flat + Math.min(st.runes, st.hosts) * r.beastDamage;
+			value += Math.min(openingDamageGap(s), growth);
 			break;
 		}
 		case 'Fire Region': {
-			applyCultivate(st, r);
+			applyCultivate(st);
 			value = after(s, st, r, depth);
 			break;
 		}
@@ -649,16 +598,26 @@ function scoreAction(
 			return null;
 
 		case 'resolveLocationInteraction':
-			return scoreLocationRow(s, action.label);
+			return scoreLocationRow(s, c);
 
 		case 'drawMonsterCards': {
-			// The average over the cards the draw may add (the better of two revealed).
+			if (deferPaidDraw(s, all)) return null;
+			if (c.permanent && (!s.rules.lurker || s.state.hand.length >= s.rules.handLimit)) return null;
+			const old = s.state.hand.length >= s.rules.handLimit ? s.state.hand[0] : null;
+			if (old && s.state.barrier > old.hit && cardPace(old, planDamage(s.state), s.rules) > 0)
+				return null;
+			// The average over the single card the draw may reveal.
 			const outcomes = c.permanent
 				? [{ card: s.rules.lurker!, chance: 1 }]
 				: drawOutcomes(c.difficulty, s.state, s.rules);
 			let value = 0;
 			for (const o of outcomes) {
 				const st = cloneState(s.state);
+				// Keeping the reveal with a full hand is a swap, never a second card.
+				if (old) {
+					st.hand.shift();
+					if (old.difficulty) st.pools[old.difficulty]++;
+				}
 				if (!c.permanent) st.pools[c.difficulty] -= 1;
 				applyAbyss(st, s.rules, o.card);
 				value += o.chance * after(s, st);
@@ -675,7 +634,9 @@ function scoreAction(
 			if (!card) return { score: 1, why: 'keep' };
 			const worth = (m: MonsterState) => {
 				const st = cloneState(s.state);
-				applyAbyss(st, s.rules, planCard(m, 0, s.params, { me: s.me }));
+				// Evaluate keeping this specific card, not adding a second card to a full hand.
+				st.hand = [planCard(m, 0, s.params, s)];
+				applyAbyss(st, s.rules, -1);
 				return after(s, st);
 			};
 			const v = worth(card);
@@ -684,15 +645,24 @@ function scoreAction(
 			const held = s.me.monsterHand ?? [];
 			if (c.returnToDeck) {
 				const keepHand = held.length > 0 ? Math.max(...held.map(worth)) : baseValue(s);
-				return { score: 1000 + keepHand + 0.001, why: `put ${card.name} back (${(keepHand - baseValue(s)).toFixed(2)} in hand)` };
+				return {
+					score: 1000 + keepHand + 0.001,
+					why: `put ${card.name} back (${(keepHand - baseValue(s)).toFixed(2)} in hand)`
+				};
 			}
 			if (c.replaceHandIndex !== undefined) {
 				const old = held[c.replaceHandIndex];
 				const others = held.filter((m) => m !== old).map(worth);
 				const swapped = Math.max(v, ...others);
-				return { score: 1000 + swapped, why: `swap ${old?.name ?? 'a card'} for ${card.name} (${(swapped - baseValue(s)).toFixed(2)})` };
+				return {
+					score: 1000 + swapped,
+					why: `swap ${old?.name ?? 'a card'} for ${card.name} (${(swapped - baseValue(s)).toFixed(2)})`
+				};
 			}
-			return { score: 1000 + v + 0.002, why: `keep ${card.name} (${(v - baseValue(s)).toFixed(2)})` };
+			return {
+				score: 1000 + v + 0.002,
+				why: `keep ${card.name} (${(v - baseValue(s)).toFixed(2)})`
+			};
 		}
 		case 'startCombat':
 			return scoreFight(s, c.handIndex);
@@ -739,7 +709,7 @@ function scoreAction(
 		}
 
 		case 'resolveDecision':
-			return scoreDecision(s, c, action.label);
+			return scoreDecision(s, c);
 		case 'resolveAwakenReward': {
 			// Cursed Spirit grants: Max Barrier while it is below the cap.
 			const mb =
@@ -785,9 +755,9 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 	const flat = Math.round(s.state.flat);
 	let pKill = 0;
 	// A Difficulty 3 card takes less damage from a Corrupt or Fallen player (plan.statusReduction).
-	for (let roll = 0; roll < pmf.length; roll++) if (damageTo(plan, roll + flat) >= plan.hp) pKill += pmf[roll];
-	if (!(s.me.barrier > hit))
-		return { score: -100, why: `${card.name} would corrupt` };
+	for (let roll = 0; roll < pmf.length; roll++)
+		if (damageTo(plan, roll + flat) >= plan.hp) pKill += pmf[roll];
+	if (!(s.me.barrier > hit)) return { score: -100, why: `${card.name} would corrupt` };
 	const n = cloneState(s.state);
 	applyAbyss(n, { ...s.rules, fightsPerRound: 1 }, -1, { first: index });
 	const gain = after(s, n) - baseValue(s);
@@ -800,19 +770,25 @@ function scoreFight(s: BeastSituation, handIndex: number): { score: number; why:
 		: { score: -1, why: `do not fight ${card.name} (${gain.toFixed(2)})` };
 }
 
-function scoreLocationRow(s: BeastSituation, label: string): { score: number; why: string } | null {
+function scoreLocationRow(
+	s: BeastSituation,
+	c: Extract<GameCommand, { type: 'resolveLocationInteraction' }>
+): { score: number; why: string } | null {
+	const row = locationChoice(s, c);
+	if (!row) return null;
 	// Rest is free: it restores Barrier and fires the class benefits (Fighter dice), never hurts.
-	if (/Rest\b/.test(label)) return { score: 50, why: 'rest' };
-	if (/Spirit World Summon/.test(label)) return { score: 50, why: 'summon' };
-	if (/Cultivate/.test(label)) return { score: 50, why: 'cultivate' };
-	const augment = /gain (.+?) Spirit Augment/.exec(label)?.[1];
+	if (row.action === 'rest') return { score: 50, why: 'rest' };
+	if (row.action === 'spiritWorldSummon') return { score: 50, why: 'summon' };
+	if (row.action === 'cultivate') return { score: 50, why: 'cultivate' };
+	const augment = row.augment;
 	if (augment) {
 		if (augment !== 'Beast' && augment !== 'Cultivator') return null;
-		if (s.state.hosts < 1 || s.state.runes < 1) return null;
+		if (s.state.hosts < 1 || s.state.runes < row.cost) return null;
 		const best = buyValue(s, s.state, s.params.smallDepth);
 		const gain = best.value - baseValue(s);
-		if (gain < s.params.margin) return null;
-		const want = best.cultivator > 0 ? 'Cultivator' : 'Beast';
+		const building = openingDamageGap(s) > 0;
+		if (gain < s.params.margin && !building) return null;
+		const want = building ? 'Beast' : best.cultivator > 0 ? 'Cultivator' : 'Beast';
 		return augment === want
 			? { score: 1 + gain, why: `buy a ${augment} augment (plan +${gain.toFixed(2)})` }
 			: null;
@@ -870,8 +846,7 @@ function scoreSummon(
 	};
 	const spirits = spiritsWith(s, add, c.replaceSlotIndex);
 	const st = boardState(s, spirits, s.state);
-	const gain =
-		worth(st, boardRules(s, spirits)) + trioShape(s, spirits) - now + 0.001 * spirit.cost;
+	const gain = worth(st, s.rules) + trioShape(s, spirits) - now + 0.001 * spirit.cost;
 	return {
 		score: gain,
 		why: `summon ${spirit.name}${c.replaceSlotIndex !== undefined ? ` over slot ${c.replaceSlotIndex}` : ''} (plan +${gain.toFixed(2)})`
@@ -909,9 +884,7 @@ function scoreAugmentPlacement(
 	else if (sp && sp.classes.Beast > 0) host = 0.3;
 	else if (
 		sp &&
-		(sp.classes.Cultivator > 0 ||
-			sp.classes['Hero Ironmane'] > 0 ||
-			sp.classes['Hero Zarek'] > 0)
+		(sp.classes.Cultivator > 0 || sp.classes['Hero Ironmane'] > 0 || sp.classes['Hero Zarek'] > 0)
 	)
 		host = 0.2;
 	else if (sp) host = 0.01 * sp.cost;
@@ -933,17 +906,11 @@ function spiritWorth(s: BeastSituation, slot: number): number {
 	const rest = s.spirits.filter((x) => x.slot !== slot);
 	const st = boardState(s, rest, s.state);
 	return (
-		baseValue(s) +
-		trioShape(s, s.spirits) -
-		after(s, st, boardRules(s, rest)) -
-		trioShape(s, rest) +
-		0.01 * sp.cost
+		baseValue(s) + trioShape(s, s.spirits) - after(s, st) - trioShape(s, rest) + 0.01 * sp.cost
 	);
 }
 
-function matWorth(
-	m: { name?: string; special?: boolean; type?: string } | undefined
-): number {
+function matWorth(m: { name?: string; special?: boolean; type?: string } | undefined): number {
 	if (!m) return 0;
 	if (m.special) return 0.2;
 	return 1;
@@ -951,14 +918,19 @@ function matWorth(
 
 function scoreDecision(
 	s: BeastSituation,
-	c: Extract<GameCommand, { type: 'resolveDecision' }>,
-	label: string
+	c: Extract<GameCommand, { type: 'resolveDecision' }>
 ): { score: number; why: string } {
 	const card = s.me.pendingDecisions?.find((d) => d.id === c.decisionId);
 	const opt = card?.options.find((o) => o.id === c.optionId);
-	const text = `${card?.prompt ?? ''} ${opt?.label ?? ''} ${label}`;
 	const id = c.optionId;
-	const lowBarrier = s.me.barrier <= Math.max(0, s.me.maxBarrier - s.rules.heal);
+	const bonus = bonusChoice(
+		s,
+		c,
+		() => s.state.hosts > 0,
+		(partner) => beastSituation(s.view, partner, s.catalog, s.params),
+		destinationValue
+	);
+	if (bonus) return bonus;
 	// Choices of other classes: Max Barrier while it is below the cap, a Beast augment.
 	const optLabel = opt?.label ?? '';
 	if (/max barrier|barrier token/i.test(optLabel) && s.me.maxBarrier < MAX_BARRIER_CAP)

@@ -9,8 +9,8 @@
  * expected end of the game (not capped at the winning score, so a faster board always counts for
  * more). The policy compares that number for every option it is offered.
  *
- * Everything random is replaced by its expectation (a drawn monster card is the typical better
- * card of two, a Summon adds the expected number of Beast spirits), so the model is deterministic.
+ * The model uses the distribution of a single monster reveal and the expected number of
+ * Beast spirits per Summon, so its choices are deterministic.
  * Every rule number comes in through `PlanRules`, which the policy fills from the catalog.
  */
 
@@ -92,21 +92,22 @@ export interface PlanRules {
 	handLimit: number;
 	/** Damage one Beast trait gives. */
 	beastDamage: number;
-	/** Max Barrier one Cultivate gives at this Cultivator count. */
-	cultivateMaxBarrier: (cultivator: number) => number;
+	/** Barrier tokens one Rest gives at this Cultivator count. */
+	restTokens: (cultivator: number) => number;
 	/** Monster fights allowed in one round. */
 	fightsPerRound: number;
-	/** Max Barrier gained by a kill with `overkillAt` or more damage to spare (Battle Adept). */
-	overkillMaxBarrier: number;
-	overkillAt: number;
 	/** Card kinds of each deck (index 1-3) with their number of copies. */
 	deckTypes: { card: PlanCard; weight: number }[][];
 	/** The permanent monster (always available), or null. */
 	lurker: PlanCard | null;
 	/** Beast spirits one Spirit World Summon is expected to add (at most two picks). */
 	summonBeast: number;
-	/** Chance that the Summon's reward hex is a rune. */
-	hexRune: number;
+	/** Maximum spirits kept on one Summon (fewer if the bag is nearly empty). */
+	summonPicks: number;
+	/** Illumina's guaranteed Sun Rune, not a random reward hex. */
+	summonRunes: number;
+	/** Cultivator threshold for a rune on Rest. */
+	restRuneAt: number;
 	/** Deck cards the other players are expected to take per round. */
 	rivalDraws: number;
 	tuning: PlanTuning;
@@ -148,8 +149,8 @@ export function cardPace(card: PlanCard, damage: number, r: PlanRules, reduce = 
 }
 
 /**
- * What a draw from a deck can add: two cards are revealed and the better one is kept. Returns
- * every card kind of the deck with the chance that it is the one kept (best first).
+ * One reveal per draw. Sort for the median below; a kind's probability is
+ * its share of the physical cards, not the best of two independent draws.
  */
 export function drawOutcomes(
 	deck: number,
@@ -165,18 +166,13 @@ export function drawOutcomes(
 		(a, b) => pace(b.card) - pace(a.card) || a.card.hit - b.card.hit || a.card.hp - b.card.hp
 	);
 	const total = sorted.reduce((n, t) => n + t.weight, 0);
-	let worse = 1; // share of the deck that is this kind or worse
-	return sorted.map((t) => {
-		const next = Math.max(0, worse - t.weight / total);
-		const chance = worse * worse - next * next;
-		worse = next;
-		return { card: t.card, chance };
-	});
+	if (total <= 0) return [];
+	return sorted.map(({ card, weight }) => ({ card, chance: weight / total }));
 }
 
 /**
  * The card a draw from a deck is expected to add, as one card: the Barrier and hit of the median
- * of "the better of two", with its rewards scaled so that it pays per round what the card kept
+ * of the single reveal, with its rewards scaled so that it pays per round what the card kept
  * pays on average (a deck whose cards often need one more fight is worth less than its median).
  */
 export function typicalCard(deck: number, s: PlanState, r: PlanRules): PlanCard | null {
@@ -243,14 +239,11 @@ function fight(
 	damage = damageTo(card, damage);
 	const kills = damage >= card.hp - 1e-9;
 	if (!(mods.strikeFirst && kills)) s.barrier -= card.hit;
-	const spare = damage - card.hp;
 	card.hp -= damage;
 	if (!kills) return false;
 	s.vp += card.vp;
 	s.bonus += card.extra;
 	s.runes += card.runes;
-	if (r.overkillMaxBarrier > 0 && spare >= r.overkillAt)
-		s.maxBarrier = Math.min(r.maxBarrierCap, s.maxBarrier + r.overkillMaxBarrier);
 	s.hand.splice(index, 1);
 	return true;
 }
@@ -260,7 +253,9 @@ function bestTarget(s: PlanState, r: PlanRules, damage: number, mods: FightMods)
 	let best = -1;
 	let bestPace = 0;
 	s.hand.forEach((card, i) => {
-		const safe = s.barrier > card.hit || (mods.strikeFirst === true && damageTo(card, damage) >= card.hp - 1e-9);
+		const safe =
+			s.barrier > card.hit ||
+			(mods.strikeFirst === true && damageTo(card, damage) >= card.hp - 1e-9);
 		if (!safe) return;
 		const pace = cardPace(card, damage, r);
 		if (pace > bestPace) {
@@ -287,12 +282,14 @@ export function applyAbyss(s: PlanState, r: PlanRules, draw: Draw, mods: FightMo
 }
 
 export function applyRest(s: PlanState, r: PlanRules): void {
-	s.barrier = Math.min(s.maxBarrier, s.barrier + r.heal);
+	const tokens = r.restTokens(s.cultivator);
+	s.maxBarrier = Math.min(r.maxBarrierCap, s.maxBarrier + tokens);
+	s.barrier = Math.min(s.maxBarrier, s.barrier + r.heal + tokens);
+	if (s.cultivator >= r.restRuneAt) s.runes++;
 }
 
-export function applyCultivate(s: PlanState, r: PlanRules): void {
+export function applyCultivate(s: PlanState): void {
 	s.runes += s.runesPerCultivate;
-	s.maxBarrier = Math.min(r.maxBarrierCap, s.maxBarrier + r.cultivateMaxBarrier(s.cultivator));
 }
 
 /** Spend runes on augments: `cultivator` of them Cultivator, the rest Beast. */
@@ -309,20 +306,17 @@ export function buyAugments(s: PlanState, r: PlanRules, cultivator: number): voi
 	s.hosts -= n;
 }
 
-/** A Spirit World Summon in expectation: Beast spirits first, then the rune hex, then any host. */
+/** A Spirit World Summon in expectation: Beast spirits first, then any host. */
 export function applySummon(s: PlanState, r: PlanRules, beast = r.summonBeast): void {
-	let picks = 2;
+	const picks = r.summonPicks;
+	s.runes += r.summonRunes;
 	const taken = Math.max(0, Math.min(beast, picks, s.free + s.plain));
 	s.flat += taken * r.beastDamage;
 	const intoFree = Math.min(s.free, taken);
 	s.free -= intoFree;
 	s.hosts += intoFree;
 	s.plain -= taken - intoFree; // a replaced spirit: one host for another
-	picks -= taken;
-	const hex = Math.min(1, picks) * r.hexRune;
-	s.runes += hex;
-	picks -= hex;
-	const fill = Math.min(s.free, picks);
+	const fill = Math.min(s.free, picks - taken);
 	s.free -= fill;
 	s.hosts += fill;
 	s.plain += fill;
@@ -462,27 +456,28 @@ function successors(s: PlanState, r: PlanRules): PlanState[] {
 		}
 		if (!drew && s.hand.some((c) => fightable(c.hit))) next((n) => applyAbyss(n, r, -1));
 	}
-	if (s.barrier < s.maxBarrier) next((n) => applyRest(n, r));
+	if (
+		s.barrier < s.maxBarrier ||
+		(s.maxBarrier < r.maxBarrierCap && r.restTokens(s.cultivator) > 0) ||
+		(s.cultivator >= r.restRuneAt && s.runes < r.carry)
+	)
+		next((n) => applyRest(n, r));
 	const canBuy = s.runes >= 1 && s.hosts >= 1;
 	if (canBuy || s.free > 0 || (s.plain > 0 && r.summonBeast > 0)) {
 		next((n) => applyWater(n, r, 0));
-		// Cultivator augments: up to the next step that raises Max Barrier on Cultivate.
+		// Cultivator augments: up to the next step that raises Max Barrier on Rest.
 		if (s.maxBarrier < r.maxBarrierCap) {
-			const now = r.cultivateMaxBarrier(s.cultivator);
+			const now = r.restTokens(s.cultivator);
 			for (let k = 1; k <= 2; k++) {
-				if (r.cultivateMaxBarrier(s.cultivator + k) > now) {
-					// The summon may add the host and the rune this needs: let `buyAugments` cap it.
+				if (r.restTokens(s.cultivator + k) > now) {
+					// The summon may add a host: let `buyAugments` cap it.
 					next((n) => applyWater(n, r, k));
 					break;
 				}
 			}
 		}
 	}
-	if (
-		s.runesPerCultivate > 0 ||
-		(s.maxBarrier < r.maxBarrierCap && r.cultivateMaxBarrier(s.cultivator) > 0)
-	)
-		next((n) => applyCultivate(n, r));
+	if (s.runesPerCultivate > 0 && s.runes < r.carry) next((n) => applyCultivate(n));
 	return out;
 }
 

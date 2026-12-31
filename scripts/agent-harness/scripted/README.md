@@ -15,13 +15,17 @@ Shared:
 - Seat: `src/lib/play/agents/scripted/scriptedSeat.ts` (`ScriptedSeatController`, a
   `SeatController` like the mock and LLM seats). It reads the seat's own projection
   (`DecideContext.view`, the same data the LLM seats get as text): no hidden information.
+- Both scripts use current trade rows and Great Plains draw/fight credit. As Pixia, they estimate
+  which location each partner will choose from public boards only, then take a useful bonus.
+  Fighter + Elementalist values origin sets for rune income and the cost of displaced augments.
+  Neither script controls live Solo or the downloadable neural bot.
 - Games and numbers: `feGames.ts` (one table, one seed), `feSummary.ts` (averages).
 - Tests: `npx vitest run src/lib/play/agents/scripted`.
 
 ## Run it
 
 ```bash
-DATA=../balance/scripted/rules-2026-11-22a/game     # a design data folder
+DATA=data     # design data of this checkout
 
 # Four Beast players at one table, 100 seeds
 npx tsx scripts/agent-harness/scripted/run-scripted.ts --data $DATA --table beast4 \
@@ -60,8 +64,8 @@ Options: `--data` (a design data folder, `local`, `frozen`, or a catalog JSON); 
 overrides for every scripted seat, JSON); `--variants` (named overrides: for `ab`, or for seats
 written `script:beast#name`); `--out` (JSON file); `--quiet` (print the summary only).
 
-A game depends only on its seed, the seats and the parameters: the same command gives the same
-games. A four-player game takes 2 to 5 seconds of processor time (the Beast player plans ahead,
+Pin the engine, data and script revision as well as the seed, seats and parameters. Newer
+script versions need not reproduce historical results. A four-player game takes 2 to 5 seconds of processor time (the Beast player plans ahead,
 so it is the slower one); 100 games take about 40 seconds with 11 workers.
 
 ## The JSON result
@@ -101,14 +105,14 @@ off.
 - Every rule number comes from the catalog or the engine: dice faces, the Barrier a Rest
   restores, the Cultivator ladder, Beast's damage per trait, monster cards and rewards, deck
   sizes, the Spirit World bag, the carry limit, the winning score.
-- It never takes a fight whose hit is as large as its Barrier (monsters strike first).
-- Random things are replaced by their expectation: a draw from a monster deck is the better of
-  two cards, a Summon adds the expected number of Beast spirits.
-- Outside the plan it takes a safe default: it declines trades, passes encounters, and answers other classes' decision cards with Max Barrier, a Beast
-  augment or "no". It leaves Arcane spirits face-down (parameter `awaken`; awakening them made
-  no measurable difference).
-- Limits: it knows only Beast, Cultivator, Monster Hunter and Battle Adept among the classes;
-  it looks three rounds ahead, so a build that pays only after four or more rounds is not
-  found; it never attacks a player and never chooses a corruption.
+- It assumes the monster could strike first and avoids a potentially lethal hit. Actual
+  fights use the game's initiative rolls.
+- A monster draw reveals one card. A full hand can swap or return it. Spirit World Summon
+  draws up to four spirits and keeps up to two, with no random reward hex. Illumina's Sun
+  Rune is a separate benefit. Cultivator grants intact Barrier tokens on Rest; over the cap
+  those repair broken tokens. Cultivate earns runes from qualifying origins.
+- Limits: the planner approximates future draws and damage, not every triggered ability or
+  opponent choice. It normally looks three rounds ahead, leaves Arcane spirits face-down
+  (parameter `awaken`), passes encounters and never chooses a corruption.
 
 The tunable numbers are `DEFAULT_BEAST_PARAMS` in `beastPolicy.ts` (each has a comment).
