@@ -93,12 +93,12 @@ export function regionCatalog<
 // Active Figma components on the Icons page (24 Dec 2026). Use a versioned
 // URL so an installed service worker/browser won't show the old hot spring.
 export const ACTION_ART = {
-	rest: '/icons/rest.svg?v=2',
-	cultivate: '/icons/cultivate.svg?v=2',
-	spiritSummon: '/icons/spirit-world-summon.svg?v=2',
-	abyssSummon: '/icons/arcane-abyss-summon.svg?v=2',
-	draw: '/icons/draw-monster-card.svg?v=2',
-	fight: '/icons/fight-monster.svg?v=2'
+	rest: '/icons/rest.svg?v=3',
+	cultivate: '/icons/cultivate.svg?v=3',
+	spiritSummon: '/icons/spirit-world-summon.svg?v=3',
+	abyssSummon: '/icons/arcane-abyss-summon.svg?v=3',
+	draw: '/icons/draw-monster-card.svg?v=3',
+	fight: '/icons/fight-monster.svg?v=3'
 } as const;
 
 /** Use the same action art in the dial, confirmation, location menu and rewards. */

@@ -81,7 +81,7 @@ async function checkDial(page: Page) {
 		'spirit-world-summon',
 		'arcane-abyss-summon'
 	]) {
-		expect(icons).toContain('/icons/' + art + '.svg?v=2');
+		expect(icons).toContain('/icons/' + art + '.svg?v=3');
 	}
 	await expect(wheel.locator('[data-tip*="|arrow|"]')).toHaveCount(3);
 	expect(
