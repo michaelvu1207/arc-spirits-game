@@ -73,6 +73,8 @@
 	import { MONSTER_DECK_NAMES } from '$lib/play/runtime';
 	import { buildMonsterRewards, rewardChoiceOf } from '$lib/play/monsterRewards';
 	import StageFrame from './frame/StageFrame.svelte';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import type { monsterDeckProgress } from './abyssSurface';
 	import {
@@ -503,6 +505,7 @@
 	<span class="deck-state progress" data-testid="deck-progress-{d}" in:label|global={{ intro: true }} out:label|global>
 		<span><b>{progress.kills} {progress.kills === 1 ? 'kill' : 'kills'}</b> · {left === 0 ? 'Empty' : `${left} left`}</span>
 		<span class="effect" class:active={!!progress.debuff}>
+			<InitiativeBolt kind={statusBolt(progress.debuff?.split(':')[0])} />
 			{progress.debuff ?? 'No debuff'}
 		</span>
 	</span>

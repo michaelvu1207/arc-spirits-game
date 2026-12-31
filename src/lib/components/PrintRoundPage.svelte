@@ -1,4 +1,6 @@
 <script lang="ts">
+	import InitiativeBolt from '$lib/components/play2d/pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import type { BagsData, PlayerSnapshot, Spirit } from '$lib/types';
 
 	interface Props {
@@ -64,7 +66,7 @@
 						</div>
 						<div class="stat">
 							<span class="label">Status</span>
-							<span class="value">{p.statusToken ?? '—'} ({p.statusLevel})</span>
+							<span class="value">{p.statusToken ?? '—'} <InitiativeBolt kind={statusBolt(p.statusToken)} /> ({p.statusLevel})</span>
 						</div>
 						<div class="stat">
 							<span class="label">VP</span><span class="value">{p.victoryPoints}</span>

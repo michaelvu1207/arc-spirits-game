@@ -3,24 +3,40 @@
 	import { playSfx } from '$lib/stores/gameAudio.svelte';
 	import { mergeCombatLog } from '$lib/play/combatLog';
 	import { latestSeatCombat, monsterReport } from './combatReport';
+	import {
+		dieFaceLabel,
+		displayCombatLine,
+		parseInitiativeRoll,
+		rolledDieFace,
+		statusBolt,
+		type StatusBoltKind
+	} from '$lib/play/initiativeDieFace';
 	import type { CombatState, SeatColor } from '$lib/play/types';
 	import { displayName } from '../helpers';
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 	import { pulseHaptic } from '$lib/stores/accessibilitySettings.svelte';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 
 	interface Props {
 		combats: CombatState[];
 		mySeat: SeatColor | null;
+		/** The seats' status now: only for a stored roll whose log line does not name it. */
+		players?: Partial<Record<SeatColor, { statusToken?: string | null } | undefined>>;
 	}
 
-	let { combats, mySeat }: Props = $props();
+	let { combats, mySeat, players }: Props = $props();
 
 	const myCombat = $derived(latestSeatCombat(combats, mySeat));
 	const report = $derived(monsterReport(myCombat));
 	const combatId = $derived(myCombat?.id ?? null);
 	// Collapse consecutive same-source buff lines into one summed sentence (cosmetic).
-	const lines = $derived(mergeCombatLog(myCombat?.log ?? []));
+	// `line` is the engine's own line (classified for colour and sound), `text` what the player reads.
+	const lines = $derived(
+		mergeCombatLog(myCombat?.log ?? []).map((line) => ({ line, text: displayCombatLine(line, mySeat) }))
+	);
+	// "14 attack − 5 (Fallen)": the status in the report gets its bolt.
+	const detailStatus = $derived(/^(.*\((Pure|Tainted|Corrupt|Fallen))(\).*)$/.exec(report?.detail ?? ''));
 	// Was this player corrupted in the fight? The fight records it on the player's side. Never
 	// search the log for the word: "Corrupt" is also a status name, so the initiative line of a
 	// Corrupt player ("Corrupt needs 7 or less of 12") made every fight read as a corruption
@@ -35,39 +51,62 @@
 		);
 	});
 
-	// Each player in the fight rolled the one 12-sided initiative die.
-	// A player fight carries each roll on its side (`initiativeRoll`; the side's `initiative` is the
-	// number of its dice that hit). A monster fight records the roll in its log only ("You roll the
-	// initiative die: 4 (Tainted needs 6 or less of 12) — gains the initiative."), so it is read there.
+	// Each player in the fight, and the monster, rolled its 12-sided initiative die. The log has one
+	// line for each die ("You roll another initiative die: …" for a Paladin's extra die) with the
+	// roller's status, so the printed side can be drawn. A die rolled again (Mystic (2): "You
+	// reroll the initiative die: …") replaces that seat's first die that did not show its status,
+	// so each die is drawn once, with its last side.
+	type DieRoll = {
+		key: string;
+		who: string;
+		mine: boolean;
+		monster: boolean;
+		roll: number;
+		status: StatusBoltKind | null;
+		hit: boolean;
+		again: boolean;
+	};
 	const dieRolls = $derived.by(() => {
 		if (!myCombat) return [];
-		// The log has one line for each die ("Red rolls the initiative die: 4 … — gains the initiative.",
-		// "You roll another initiative die: …" for a Paladin's extra die): each die with its own result.
-		// A die rolled again (Mystic (2): "You reroll the initiative die: …") replaces that seat's
-		// first die that did not show its status, so each die is drawn once, with its last side.
-		const fromLog: { key: string; seat: string; roll: number; mine: boolean; hit: boolean; again?: boolean }[] = [];
+		const dice: DieRoll[] = [];
 		for (const line of myCombat.log ?? []) {
-			const m = /^(\w+) (rolls?|rerolls?) (?:the|another) initiative die: (\d+) .*— (gains the initiative|no initiative|hit, 1 initiative|miss|shows \w+, 1 initiative|does not show \w+)/.exec(line);
-			if (!m) continue;
-			const seat = m[1] === 'You' ? (mySeat as string) : m[1];
-			const hit = m[4] === 'gains the initiative' || m[4] === 'hit, 1 initiative' || m[4].startsWith('shows ');
-			const roll = Number(m[3]);
-			if (m[2].startsWith('reroll')) {
-				const first = fromLog.find((d) => d.seat === seat && !d.hit && !d.again);
+			const parsed = parseInitiativeRoll(line);
+			if (!parsed) continue;
+			const { monster, roll, hit } = parsed;
+			const who = parsed.who === 'You' && mySeat ? mySeat : parsed.who;
+			const status = monster ? null : (parsed.status ?? currentStatus(who));
+			if (parsed.verb.startsWith('reroll')) {
+				const first = dice.find((d) => !d.monster && d.who === who && !d.hit && !d.again);
 				if (first) {
-					first.roll = roll;
-					first.hit = hit;
-					first.again = true;
+					Object.assign(first, { roll, status, hit, again: true });
 					continue;
 				}
 			}
-			fromLog.push({ key: `${seat}-${fromLog.length}`, seat, roll, mine: seat === mySeat, hit });
+			const mine = !monster && who === mySeat;
+			dice.push({ key: `${who}-${dice.length}`, who, mine, monster, roll, status, hit, again: false });
 		}
-		if (fromLog.length > 0) return fromLog;
-		return myCombat.sides
-			.filter((s) => typeof s.initiativeRoll === 'number')
-			.map((s) => ({ key: s.seat as string, seat: s.seat as string, roll: s.initiativeRoll as number, mine: s.seat === mySeat, again: false, hit: (s.initiative ?? 0) > 0 }));
+		if (dice.length === 0) {
+			// No line to read: a player fight also carries each roll on its side.
+			for (const side of myCombat.sides) {
+				if (typeof side.initiativeRoll !== 'number') continue;
+				dice.push({
+					key: side.seat,
+					who: side.seat,
+					mine: side.seat === mySeat,
+					monster: false,
+					roll: side.initiativeRoll,
+					// Corrupted in this fight: the status of now is not the one that rolled.
+					status: side.corrupted ? null : currentStatus(side.seat),
+					hit: (side.initiative ?? 0) > 0,
+					again: false
+				});
+			}
+		}
+		return dice.map((die) => ({ ...die, face: rolledDieFace(die) }));
 	});
+	function currentStatus(seat: string): StatusBoltKind | null {
+		return statusBolt(players?.[seat as SeatColor]?.statusToken);
+	}
 	// A reroll is context, not proof of initiative. Several dice may have different outcomes.
 	const rerollSource = $derived(myCombat?.log.find((line) =>
 		/^(Mystic \(2\)|Fire Salamander): the initiative dice that do not show the status are rolled again/.test(line)
@@ -135,7 +174,7 @@
 		if (!id) return;
 		pulseHaptic('impact');
 		// Walk the SAME merged lines the template renders, so the reveal stays aligned.
-		const log = untrack(() => mergeCombatLog(myCombat?.log ?? []));
+		const log = untrack(() => lines);
 		lineIdx = 0;
 		charIdx = 0;
 		if (typeof window === 'undefined' || reducedMotion()) {
@@ -149,13 +188,13 @@
 		const LINE_PAUSE_MS = 280;
 		function step() {
 			if (cancelled || lineIdx >= log.length) return;
-			const cur = log[lineIdx] ?? '';
+			const { line, text } = log[lineIdx];
 			// Fire this line's impact sound the instant it begins revealing.
-			if (charIdx === 0 && cur) {
-				const sfx = sfxForLine(cur);
+			if (charIdx === 0 && line) {
+				const sfx = sfxForLine(line);
 				if (sfx) playSfx(sfx);
 			}
-			if (charIdx < cur.length) {
+			if (charIdx < text.length) {
 				charIdx += 1;
 				timer = setTimeout(step, CHAR_MS);
 			} else {
@@ -193,7 +232,7 @@
 			<div class="outcome" data-testid="combat-damage" role="status">
 				<strong>{report.damage}</strong>
 				<span>Monster Barrier <b>{report.barrier}</b></span>
-				{#if report.detail}<span class="detail">{report.detail}</span>{/if}
+				{#if report.detail}<span class="detail">{#if detailStatus}{detailStatus[1]} <InitiativeBolt kind={statusBolt(detailStatus[2])} />{detailStatus[3]}{:else}{report.detail}{/if}</span>{/if}
 			</div>
 		{/if}
 		{#if dieRolls.length || report?.initiative}
@@ -203,9 +242,17 @@
 				{/if}
 				{#each dieRolls as die (die.key)}
 					<span class="init-die" class:hit={die.hit} title="Initiative die (12 sides)">
-						<span class="die-face" aria-hidden="true">{die.roll}</span>
+						{#if die.face}
+							<span class="die-face" role="img" aria-label={dieFaceLabel(die.face)}>
+								{#each die.face.bolts as kind (kind)}
+									<InitiativeBolt {kind} size={die.face.bolts.length > 1 ? '1rem' : '1.35rem'} />
+								{/each}
+							</span>
+						{:else}
+							<span class="die-face" aria-hidden="true">{die.hit ? '✓' : '✕'}</span>
+						{/if}
 						<span class="die-text">
-							{die.mine ? 'Your' : `${die.seat}'s`} {die.again ? `${rerollSource ?? 'initiative'} reroll` : 'initiative die'}: {die.roll} · {die.hit ? 'hit' : 'miss'}
+							{die.mine ? 'Your' : `${die.monster ? displayName(die.who) : die.who}'s`} {die.again ? `${rerollSource ?? 'initiative'} reroll` : 'initiative die'} · {die.hit ? 'hit' : 'miss'}
 						</span>
 					</span>
 				{/each}
@@ -219,14 +266,14 @@
 				</div>
 			{/if}
 			<ol class="log">
-				{#each lines as line, i (i)}
+				{#each lines as { line, text }, i (i)}
 					<li class={lineKind(line)} class:done={i < lineIdx} class:typing={i === lineIdx} class:pending={i > lineIdx}>
 						{#if i < lineIdx}
-							{line}
+							{text}
 						{:else if i === lineIdx}
-							{line.slice(0, charIdx)}<span class="cursor" aria-hidden="true"></span><span class="ghost" aria-hidden="true">{line.slice(charIdx)}</span>
+							{text.slice(0, charIdx)}<span class="cursor" aria-hidden="true"></span><span class="ghost" aria-hidden="true">{text.slice(charIdx)}</span>
 						{:else}
-							<span class="ghost">{line}</span>
+							<span class="ghost">{text}</span>
 						{/if}
 					</li>
 				{/each}
@@ -308,22 +355,35 @@
 		gap: 0.4rem;
 	}
 	.die-face {
-		display: grid;
-		place-items: center;
-		width: 1.9rem;
-		height: 1.9rem;
+		position: relative;
+		z-index: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		width: 2.6rem;
+		height: 2.6rem;
 		/* A 12-sided die seen from above reads as a pentagon. */
 		clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
-		background: rgba(235, 230, 247, 0.22);
+		/* The rim; the dark side itself is ::before, so every bolt colour stays readable. */
+		background: rgba(235, 230, 247, 0.4);
 		font-weight: 800;
 		font-size: 0.85rem;
-		padding-top: 0.2rem;
+		/* The pentagon is widest below its middle: the bolts sit there. */
+		padding-top: 0.36rem;
 		box-sizing: border-box;
 		color: #fff;
 	}
 	.init-die.hit .die-face {
 		background: var(--brand-cyan, #5cdfff);
-		color: #06121a;
+	}
+	.die-face::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 2px;
+		clip-path: inherit;
+		background: #211a2e;
 	}
 	.order {
 		color: var(--color-parchment, #ebe6f7);

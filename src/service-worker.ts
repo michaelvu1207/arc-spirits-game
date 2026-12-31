@@ -5,7 +5,7 @@
 
 import { build, files, version } from '$service-worker';
 import { isAccountRoute } from './lib/auth/accountRoute';
-import { ACTION_ART, MONSTER_BACK_ART } from './lib/play/boardArt';
+import { ACTION_ART, INITIATIVE_ART, MONSTER_BACK_ART } from './lib/play/boardArt';
 
 // `self` is the ServiceWorkerGlobalScope in this context.
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -21,10 +21,11 @@ const HEAVY = /^\/(music|splats|sfx|video|monster-cards\/cards)\//;
 // SvelteKit supplies bare paths. Install the exact URLs used on the board:
 // the browser may still have last week's images under the unversioned paths.
 const boardArt = new Map(
-	[...Object.values(ACTION_ART), ...Object.values(MONSTER_BACK_ART)].map((url) => [
-		url.split('?')[0],
-		url
-	])
+	[
+		...Object.values(ACTION_ART),
+		...Object.values(INITIATIVE_ART),
+		...Object.values(MONSTER_BACK_ART)
+	].map((url) => [url.split('?')[0], url])
 );
 const SHELL = [
 	...build,

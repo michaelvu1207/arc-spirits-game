@@ -14,6 +14,8 @@
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { originRuneOptions } from '$lib/play/locationInteractions';
 	import { attackDieImageUrl, fixedGainLabel, iconPoolUrl, RESOURCE_ICON_IDS, storageUrl } from '../helpers';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import CommitBar from './frame/CommitBar.svelte';
 
 	interface Props {
@@ -144,7 +146,7 @@
 				<span class="who">
 					{#if icon}<img src={icon} alt="" />{/if}
 					{unit.title}
-					<small>{STATUS[unit.kind]}</small>
+					<small>{STATUS[unit.kind]} <InitiativeBolt kind={statusBolt(STATUS[unit.kind])} /></small>
 				</span>
 				<span class="options" role="group" aria-label={`${unit.title}: choose one`}>
 					{#each unit.options as option (option.key)}

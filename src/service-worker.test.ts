@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACTION_ART, MONSTER_BACK_ART } from './lib/play/boardArt';
+import { ACTION_ART, INITIATIVE_ART, MONSTER_BACK_ART } from './lib/play/boardArt';
 
-const boardArt = [...Object.values(ACTION_ART), ...Object.values(MONSTER_BACK_ART)];
+const boardArt = [
+	...Object.values(ACTION_ART),
+	...Object.values(INITIATIVE_ART),
+	...Object.values(MONSTER_BACK_ART)
+];
 vi.mock('$service-worker', () => ({
 	build: ['/app.js'],
 	files: [

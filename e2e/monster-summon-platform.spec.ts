@@ -234,7 +234,7 @@ test('a failed Mystic reroll does not turn a first strike into a tie', async ({ 
 	const order = page.getByTestId('combat-initiative-dice');
 	const damage = page.getByTestId('combat-damage');
 	await expect(order).toContainText('Initiative 0–1 · Monster attacked first');
-	await expect(order).toContainText('Mystic (2) reroll: 12 · miss');
+	await expect(order).toContainText('Mystic (2) reroll · miss');
 	await expect(damage).toContainText('No attack');
 	await expect(damage).toContainText('Monster Barrier 14 → 14');
 	await expect(page.getByTestId('combat-overlay')).not.toContainText('at the same time');

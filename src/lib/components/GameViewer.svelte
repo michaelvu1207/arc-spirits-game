@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import HexGrid from '$lib/components/HexGrid.svelte';
+	import InitiativeBolt from '$lib/components/play2d/pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import { buildSpiritAugmentRow } from '$lib/gameViewer/spiritAugments';
 	import { gameImageUrl } from '$lib/storageImages';
 	import { LOCAL_EXPLORER } from '$lib/explorer';
@@ -388,6 +390,7 @@
 												<img src={sIcon} alt="" loading="lazy" decoding="async" />
 											{/if}
 											<span class="status-label">{player.statusToken}</span>
+											<InitiativeBolt kind={statusBolt(player.statusToken)} />
 											<span class="status-level">{player.statusLevel}</span>
 										</span>
 									{/if}

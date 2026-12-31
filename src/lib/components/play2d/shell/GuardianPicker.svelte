@@ -3,6 +3,8 @@
 	import { getGuardianAsset } from '$lib/stores/assetStore.svelte';
 	import { playMenuSfx } from '$lib/stores/menuAudio.svelte';
 	import { guardianAbilityText, guardianStart } from '$lib/play/guardians';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import { GUARDIAN_IDENTITY, GUARDIAN_START_RUNE } from '$lib/play/guardianArt';
 
 	interface Props {
@@ -226,7 +228,7 @@
 								<span>Barrier</span>
 							</div>
 							<div class="stat" class:special={start.status !== 'Pure'}>
-								<b>{start.status}</b>
+								<b>{start.status} <InitiativeBolt kind={statusBolt(start.status)} /></b>
 								<span>Status</span>
 							</div>
 							<div class="stat" class:special={start.basicDice !== 1}>

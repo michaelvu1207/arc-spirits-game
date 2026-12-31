@@ -9,6 +9,15 @@ export const ACTION_ART = {
 	fight: '/icons/fight-monster.svg?v=3'
 } as const;
 
+/** The lightning bolts of the initiative die: one for each player status, and the monsters'. */
+export const INITIATIVE_ART = {
+	pure: '/icons/initiative-pure.svg?v=1',
+	tainted: '/icons/initiative-tainted.svg?v=1',
+	corrupt: '/icons/initiative-corrupt.svg?v=1',
+	fallen: '/icons/initiative-fallen.svg?v=1',
+	monster: '/icons/initiative-monster.svg?v=1'
+} as const;
+
 export const MONSTER_BACK_ART = {
 	1: '/monster-cards/difficulty-1-back.webp?v=3',
 	2: '/monster-cards/difficulty-2-back.webp?v=3',

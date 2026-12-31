@@ -1,5 +1,7 @@
 <script lang="ts">
 	import HexGrid from '$lib/components/HexGrid.svelte';
+	import InitiativeBolt from '$lib/components/play2d/pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import type { HandDrawSnapshot, MatSlotSnapshot, Spirit } from '$lib/types';
 
 	interface Props {
@@ -197,6 +199,7 @@
 							<span style="color: var(--brand-magenta-soft)">✦</span>
 						{/if}
 						<span class="truncate" style="color: var(--color-parchment)">{statusDisplay()}</span>
+						<InitiativeBolt kind={statusBolt(statusToken)} />
 					</div>
 				</div>
 			</div>

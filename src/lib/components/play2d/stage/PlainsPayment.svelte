@@ -13,6 +13,8 @@
 	import type { MonsterState, PlayerProjection } from '$lib/play/types';
 	import type { getAssetState } from '$lib/stores/assetStore.svelte';
 	import { MONSTER_NUMERAL, runeIconUrl } from '../helpers';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import StageFrame from './frame/StageFrame.svelte';
 
@@ -94,7 +96,7 @@
 					<MonsterCard difficulty={target.difficulty} faceUp={false} />
 				{/if}
 			</div>
-			{#if debuff}<span class="debuff">{debuff}</span>{/if}
+			{#if debuff}<span class="debuff"><InitiativeBolt kind={statusBolt(debuff.split(':')[0])} /> {debuff}</span>{/if}
 		</div>
 		<div class="cost">
 			<h3>{name}</h3>

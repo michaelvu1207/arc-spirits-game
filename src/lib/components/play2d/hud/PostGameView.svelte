@@ -13,6 +13,8 @@
 	import LowPolySpiritStage from '$lib/components/LowPolySpiritStage.svelte';
 	import { augmentContributions } from '$lib/play/augments';
 	import { storageUrl, spiritBackImageUrl, iconPoolUrl, RESOURCE_ICON_IDS } from '../helpers';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 
 	interface Props {
 		room: SpectatorProjection;
@@ -426,7 +428,7 @@
 							</span>
 							<div class="who">
 								<span class="who-name" title={s.name}>{s.name}</span>
-								<span class="who-status" style="color: {s.statusColor}">{s.statusLabel}</span>
+								<span class="who-status" style="color: {s.statusColor}">{s.statusLabel} <InitiativeBolt kind={statusBolt(s.statusLabel)} size="1.2em" /></span>
 								<div class="row-stats">
 									<span class="num pts">{#if vpIcon}<img class="num-ic" src={vpIcon} alt="" />{/if}{s.vp}</span>
 									<span class="num atk"><span class="num-glyph">⚔</span>{s.attack.toFixed(1)}</span>
@@ -487,7 +489,7 @@
 				<span class="hero-verdict">{myAuthoritative?.abandoned
 					? `Conceded · rated ${ordinal(myAuthoritative.ratedPlacement)}`
 					: myWon ? 'Victory' : `Finished ${ordinal(me.placement)}`}</span>
-				<span class="hero-status" style="--sc: {me.statusColor}">{me.statusLabel}</span>
+				<span class="hero-status" style="--sc: {me.statusColor}">{me.statusLabel} <InitiativeBolt kind={statusBolt(me.statusLabel)} size="1.2em" /></span>
 
 				{#if rank.kind === 'ranked'}
 					<span class="hero-rank" class:up={rank.delta >= 0} class:down={rank.delta < 0}>
@@ -690,6 +692,7 @@
 		white-space: nowrap;
 	}
 	.who-status {
+		white-space: nowrap;
 		font-size: 0.62rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -845,6 +848,7 @@
 		color: var(--place);
 	}
 	.hero-status {
+		white-space: nowrap;
 		font-size: 0.64rem;
 		letter-spacing: 0.16em;
 		text-transform: uppercase;

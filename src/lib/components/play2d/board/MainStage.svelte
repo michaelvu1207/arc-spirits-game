@@ -669,7 +669,7 @@
 					</div>
 				{:else if activeAction === 'combat'}
 					<div class="combat-stage">
-						<CombatOverlay combats={room.combats} {mySeat} />
+						<CombatOverlay combats={room.combats} {mySeat} players={room.players} />
 						<!-- The kill's rewards, inline on the fight screen: gained at once when there is
 						     nothing to choose, one tap when there is (MonsterRewards). -->
 						<MonsterRewards

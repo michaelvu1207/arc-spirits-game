@@ -36,6 +36,8 @@
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS, MAX_ATTACK_DICE } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, PVP_VP_ENGAGE_FALLEN, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
 	import { iconPoolUrl, PLAINS_DRAW_MARK, storageUrl, statusAccent } from '../helpers';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, VP_TO_WIN } from '$lib/play/rules';
 	import { MONSTER_FIGHT_ICON, REST_ICON } from '$lib/play/regionRules';
 
@@ -589,7 +591,7 @@
 					spirits of your choice: {sacrificeText}. Your spirit board stays at {MAX_SPIRITS} slots,
 					so you may refill it afterwards.
 						Your initiative die shows your status less often the further you fall ({dieHits.join(' / ')} of
-						{INITIATIVE_DIE_SIDES} sides show Pure / Tainted / Corrupt / Fallen).
+						{INITIATIVE_DIE_SIDES} sides show {#each statusLevels as s, i (s.name)}{i ? ' / ' : ''}{s.name}&nbsp;<InitiativeBolt kind={statusBolt(s.name)} />{/each}).
 				</p>
 				<div class="status-list">
 					{#each statusLevels as s (s.name)}
@@ -597,7 +599,7 @@
 							<span class="status-dot" aria-hidden="true"></span>
 							<div class="icon-text">
 								<span class="entry-label"
-									>{s.name} <span class="status-slots">· {s.slots} spirit slots</span></span
+									>{s.name} <InitiativeBolt kind={statusBolt(s.name)} /> <span class="status-slots">· {s.slots} spirit slots</span></span
 								>
 								<p class="entry-desc">{s.note}</p>
 							</div>

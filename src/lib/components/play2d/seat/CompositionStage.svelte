@@ -19,6 +19,8 @@
 	import { INITIATIVE_DIE_SIDES, MONSTER_HAND_LIMIT, initiativeHits } from '$lib/play/rules';
 	import { TIER_COLOR } from '../pieces/DieGem.svelte';
 	import HexGrid from '$lib/components/HexGrid.svelte';
+	import InitiativeBolt from '../pieces/InitiativeBolt.svelte';
+	import { statusBolt } from '$lib/play/initiativeDieFace';
 	import MonsterCard from '../pieces/MonsterCard.svelte';
 	import SeatHistoryPanel from './SeatHistoryPanel.svelte';
 
@@ -421,7 +423,7 @@
 						{/each}
 					</span>
 					<span class="dp-stat">
-						<span class="dp-stat-val" data-testid="profile-initiative">{initiative}</span>
+						<span class="dp-stat-val" data-testid="profile-initiative">{initiative} <InitiativeBolt kind={statusBolt(statusLabel)} /></span>
 						<span class="dp-stat-label">{initiativeDice > 1 ? 'initiative dice' : 'initiative die'}</span>
 					</span>
 					{#if rest}
@@ -435,7 +437,7 @@
 				</div>
 				<div class="dp-character">
 					<span class="dp-stat status" style="--s: {statusColor}">
-						<span class="dp-stat-val" data-testid="profile-status">{statusLabel}</span>
+						<span class="dp-stat-val" data-testid="profile-status">{statusLabel} <InitiativeBolt kind={statusBolt(statusLabel)} /></span>
 						<span class="dp-stat-label">status</span>
 					</span>
 					{#if guardian}
@@ -565,6 +567,7 @@
 		font-size: clamp(1.1rem, 3.6vh, 1.5rem);
 		font-weight: 700;
 		line-height: 1;
+		white-space: nowrap;
 		color: #fff;
 		text-transform: uppercase;
 	}
