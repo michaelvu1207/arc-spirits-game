@@ -188,6 +188,8 @@ export interface BalanceGuardian {
 	before_seat_games: number;
 }
 export interface BalanceData {
+	/** Class text from the engine that played these games, if the report recorded it. */
+	class_texts?: { setup: string | null; classes: Record<string, BalanceClassLine[]> };
 	guardians?: BalanceGuardian[];
 	guardianbase?: { test: string; games: number; before: string | null; before_games: number }[];
 	/** The rules the spirit lists describe (the latest tested setup). */

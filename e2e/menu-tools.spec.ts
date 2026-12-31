@@ -175,3 +175,66 @@ test.describe('menu tools remain useful without live season data', () => {
 		);
 	}
 });
+
+test.describe('local explorer card previews', () => {
+	test.skip(process.env.PUBLIC_ARC_LOCAL_EXPLORER !== '1', 'The hosted game has no explorer.');
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+	test.beforeEach(async ({ page }) => {
+		await page.route('**/explorer/balance.json', (route) =>
+			route.fulfill({
+				json: {
+					class_texts: {
+						classes: { 'Hero Captain': [{ count: '1', text: 'Recorded test ability' }] }
+					},
+					spirits: [
+						{ spirit: 'Hero Captain', cls: 'Hero Captain', pool: 'Heroes', tier: 'A' },
+						{ spirit: 'Ash Paladin', cls: 'Paladin', pool: 'Arcane Abyss', tier: 'B' }
+					]
+				}
+			})
+		);
+	});
+
+	test('one tap opens a Hero or class, a second tap or outside press closes it', async ({
+		page
+	}) => {
+		await page.goto('/explorer/spirits/heroes');
+		const hero = page.getByRole('button', { name: 'Show Hero Captain' });
+		const ability = page.getByRole('button', { name: 'About Hero Captain' });
+		const card = page.locator('.pop img');
+		await hero.tap();
+		await expect(card).toBeVisible({ timeout: 2000 });
+		await expect(card).toHaveAttribute('src', /\/front\.png$/);
+		await expect(hero).toHaveAttribute('aria-expanded', 'true');
+		await hero.tap();
+		await expect(card).toHaveCount(0);
+		await hero.tap();
+		await ability.tap();
+		await expect(hero).toHaveAttribute('aria-expanded', 'false');
+		await expect(ability).toHaveAttribute('aria-expanded', 'true');
+		await expect(page.locator('.pop')).toContainText('Recorded test ability');
+		await expect(page.locator('.pop')).toHaveCount(1);
+		await page.getByRole('columnheader', { name: 'Spirit', exact: true }).tap();
+		await expect(page.locator('.pop')).toHaveCount(0);
+	});
+
+	test('card preview supports focus, Escape, hover and both faces on a narrow screen', async ({
+		page
+	}) => {
+		await page.goto('/explorer/spirits/arcane');
+		const button = page.getByRole('button', { name: 'Show Ash Paladin' });
+		await button.focus();
+		const images = page.locator('.pop img');
+		await expect(images).toHaveCount(2);
+		for (const img of await images.all())
+			await expect(img).toBeInViewport({ ratio: 0.99, timeout: 2000 });
+		await page.keyboard.press('Escape');
+		await expect(images).toHaveCount(0);
+		await expect(button).toBeFocused();
+		await button.hover();
+		await expect(images).toHaveCount(2);
+		await page.mouse.move(1, 1);
+		await expect(images).toHaveCount(0);
+	});
+});

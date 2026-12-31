@@ -2,48 +2,24 @@
 	// Game explorer: a small "i" after a name, or the name itself when `label` is given. Hover,
 	// focus or tap shows a short text box: a title (with an optional icon) and its lines. The box
 	// stays inside the window.
+	import { createInfoPreview } from './infoPreview.svelte';
 	import type { Snippet } from 'svelte';
 
 	let { name, icon = null, label = null, children }: { name: string; icon?: string | null; label?: string | null; children: Snippet } = $props();
 
-	const WIDTH = 340;
-	let open = $state(false);
-	let pos = $state({ left: 0, top: 0 });
-	let button: HTMLButtonElement;
-	let pop = $state<HTMLElement | null>(null);
-
-	function show() {
-		const r = button.getBoundingClientRect();
-		const left = r.right + 8 + WIDTH > window.innerWidth ? Math.max(8, r.left - 8 - WIDTH) : r.right + 8;
-		pos = { left, top: Math.max(8, r.top - 12) };
-		open = true;
-	}
-	// Once its height is known, keep it inside the window.
-	$effect(() => {
-		if (!pop) return;
-		const over = pop.getBoundingClientRect().bottom - (window.innerHeight - 8);
-		if (over > 0) pos = { left: pos.left, top: Math.max(8, pos.top - over) };
-	});
+	const preview = createInfoPreview();
+	const { position } = preview;
 </script>
 
 <button
-	bind:this={button}
 	type="button"
 	class={label ? 'word' : 'info'}
 	aria-label={`About ${name}`}
-	onmouseenter={show}
-	onmouseleave={() => (open = false)}
-	onfocus={show}
-	onblur={() => (open = false)}
-	onclick={(e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		if (open) open = false;
-		else show();
-	}}>{label ?? 'i'}</button
+	aria-expanded={preview.open}
+	{...preview.trigger}>{label ?? 'i'}</button
 >
-{#if open}
-	<span class="pop" bind:this={pop} style={`left:${pos.left}px; top:${pos.top}px; width:${WIDTH}px`}>
+{#if preview.open}
+	<span class="pop" use:position>
 		<span class="head">
 			{#if icon}<img src={icon} alt="" width="28" height="28" />{/if}
 			<b>{name}</b>
@@ -94,6 +70,8 @@
 		outline: none;
 	}
 	.pop {
+		box-sizing: border-box;
+		width: min(340px, 100vw - 16px);
 		position: fixed;
 		z-index: 50;
 		display: grid;

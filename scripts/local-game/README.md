@@ -44,7 +44,14 @@ frame): the balance of the AI test games, each page on one screen.
 - **Spirit World**, **Arcane Abyss**, **Heroes**: one list each, with a tier from desirability
   and power together, the cost to awaken, and the two levels. Rows are marked when a spirit is
   too powerful or in the danger zone. The "i" after a spirit shows its card; after a class, its
-  text (from the local game data).
+  text (from the recorded engine when available, otherwise from local game data).
+
+The explorer's info buttons use the last published card artwork downloaded with
+`npm run art:fetch` (or `npm run art:fetch -- --id <art id>` for a specific release).
+The next preview request revalidates the image, without a server restart. If no
+release copy is available, it falls back to the local editor image. The game board
+and editor still use their own working art. Tap once to open, then tap again or
+outside to close; keyboard focus, Escape, and mouse hover work too.
 
 The pages read `/explorer/balance.json`, which serves one file written by the balance tools from
 the finished test games: `ARC_BALANCE_FILE`, default `../balance/dashboard.json` beside this

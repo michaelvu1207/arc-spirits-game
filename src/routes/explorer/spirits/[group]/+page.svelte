@@ -76,7 +76,7 @@
 						<tr class:hot={r.flag === 'Too powerful'} class:watch={r.flag === 'Danger zone'}>
 							<td class="td"><span class={`tier tier-${/^[SABCD]$/.test(r.tier) ? r.tier : 'none'}`}>{r.tier}</span></td>
 							<td class="td name">{r.spirit}{#if id}<SpiritInfo {id} name={r.spirit} />{/if}</td>
-							<td class="td cls">{#each classesOf(r.cls) as c (c.text)}<span class="nowrap"><ClassInfo name={c.name} label={c.text} />{#if changedClasses.has(c.name)}<span class="changed">changed</span>{/if}</span>{/each}</td>
+							<td class="td cls">{#each classesOf(r.cls) as c (c.text)}<span class="nowrap"><ClassInfo name={c.name} label={c.text} recorded={data?.class_texts?.classes[c.name]} />{#if changedClasses.has(c.name)}<span class="changed">changed</span>{/if}</span>{/each}</td>
 							<td class="td">{r.awaken_cost}{#if liveCost.has(r.spirit)}<span class="was">live: {liveCost.get(r.spirit)}</span>{/if}</td>
 							<td class="td">{@render level(r.desirability, r.desirability_level)}</td>
 							<td class="td">{@render level(r.power, r.power_level)}</td>

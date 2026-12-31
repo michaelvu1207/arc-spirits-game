@@ -2,6 +2,9 @@
 	// Game explorer: a small "i" after a spirit's name. Hover, focus or tap shows the spirit's
 	// front and back side by side. The images load only when it opens. The pictures are the live
 	// game's cards: where the tested rules awaken the spirit another way, a line under them says so.
+	import { LOCAL_EXPLORER } from '$lib/explorer';
+	import { SUPABASE_SAME_ORIGIN } from '$lib/supabaseOrigin';
+	import { createInfoPreview } from './infoPreview.svelte';
 	import { spiritBackImageUrl } from '$lib/components/play2d/helpers';
 	import { testRules } from '$lib/explorerBalance';
 	import { usableImage } from '$lib/explorerImages.svelte';
@@ -12,10 +15,8 @@
 
 	const assets = getAssetState();
 	const SIZE = 190; // one image
-	const WIDTH = SIZE * 2 + 30;
-	let open = $state(false);
-	let pos = $state({ left: 0, top: 0 });
-	let button: HTMLButtonElement;
+	const preview = createInfoPreview();
+	const { position } = preview;
 	// What the tested rules change on this card: its awakening, and the ability of a class it has
 	// (the back of a card prints the class text).
 	const testedAwaken = $derived($testRules?.spirits.find((s) => s.name === name) ?? null);
@@ -25,52 +26,47 @@
 	});
 	const tested = $derived(testedAwaken != null || testedClasses.length > 0);
 
-	function show() {
-		const r = button.getBoundingClientRect();
-		// To the right of the icon and below it; flipped where the window ends.
-		const left = r.right + 8 + WIDTH > window.innerWidth ? Math.max(8, r.left - 8 - WIDTH) : r.right + 8;
-		const top = Math.min(Math.max(8, r.top - 20), window.innerHeight - SIZE - 28 - (tested ? 70 + 50 * ((testedAwaken ? 1 : 0) + testedClasses.length) : 0));
-		pos = { left, top };
-		open = true;
+	// Only the local explorer has a separate, editable art source. Hosted
+	// package URLs are already versioned and go straight to storage.
+	function cardImage(path: string | null | undefined, fallback: string | null) {
+		if (LOCAL_EXPLORER && SUPABASE_SAME_ORIGIN && path?.startsWith('hex_spirits/')) {
+			if (/\/(front|back)\.png$/.test(path)) return usableImage('/explorer/card/' + path);
+		}
+		return usableImage(fallback);
 	}
+
 	const sides = $derived.by(() => {
-		if (!open) return [];
+		if (!preview.open) return [];
 		const asset = assets.spiritAssets.get(id);
-		const front = usableImage(gameImageUrl(asset?.game_print_image_path || asset?.art_raw_image_path || null));
+		const front = cardImage(
+			asset?.game_print_image_path,
+			gameImageUrl(asset?.game_print_image_path || asset?.art_raw_image_path)
+		);
 		// Only a spirit that must be awakened has a back side.
-		return asset?.awaken_condition ? [front, usableImage(spiritBackImageUrl(id))] : [front];
+		return asset?.awaken_condition ? [front, cardImage(asset.back_side_export, spiritBackImageUrl(id))] : [front];
 	});
 </script>
 
 <button
-	bind:this={button}
 	type="button"
 	class="info"
 	aria-label={`Show ${name}`}
-	onmouseenter={show}
-	onmouseleave={() => (open = false)}
-	onfocus={show}
-	onblur={() => (open = false)}
-	onclick={(e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		if (open) open = false;
-		else show();
-	}}>i</button
+	aria-expanded={preview.open}
+	{...preview.trigger}>i</button
 >
-{#if open}
-	<span class="pop" style={`left:${pos.left}px; top:${pos.top}px`}>
+{#if preview.open}
+	<span class="pop" use:position style:--faces={sides.length} style:--size={SIZE + 'px'}>
 		<span class="sides">
 			{#each sides as url, i (i)}
 				{#if url}
 					<img src={url} alt="" width={SIZE} height={SIZE} />
 				{:else}
-					<span class="none" style={`width:${SIZE}px; height:${SIZE}px`}>{name}</span>
+					<span class="none">{name}</span>
 				{/if}
 			{/each}
 		</span>
 		{#if tested}
-			<span class="note" style={`width:${Math.max(sides.length, 1) * SIZE + (Math.max(sides.length, 1) - 1) * 10}px`}>
+			<span class="note">
 				<span class="tag">In the tested rules</span>
 				{#if testedAwaken}<span><b>To awaken:</b> {testedAwaken.test}</span>{/if}
 				{#each testedClasses as c (c.name)}
@@ -107,6 +103,8 @@
 		outline: none;
 	}
 	.pop {
+		box-sizing: border-box;
+		width: min(calc((var(--size) + 10px) * var(--faces) + 12px), 100vw - 16px);
 		position: fixed;
 		z-index: 50;
 		display: grid;
@@ -118,10 +116,15 @@
 		pointer-events: none;
 	}
 	.sides {
-		display: flex;
+		display: grid;
+		grid-template-columns: repeat(var(--faces), minmax(0, 1fr));
 		gap: 10px;
 	}
-	.pop img {
+	.pop img,
+	.pop .none {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
 		object-fit: contain;
 	}
 	.note {
