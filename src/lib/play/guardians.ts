@@ -153,7 +153,7 @@ export function eclipseDuelTarget(state: PublicGameState, seat: SeatColor): Seat
 export const NOX = 'Nox';
 /** Nox's status at the start of the game: Corrupt. */
 export const NOX_START_STATUS = 2;
-/** Nox's Barrier and Max Barrier at the start of the game: 4, as for everyone else (Michael, 30 December 2026:
+/** Nox's Barrier and Max Barrier at the start of the game: the usual 4 (only Myrtle and Illumina start with another number; Michael, 30 December 2026:
  *  "put Nox's max barrier back to 4"; 2 until then). READING (mine): Nox also starts with
  *  all 4 Barrier, as before the 2. The mat text no longer names the Barrier, since it is the usual one. */
 export const NOX_START_BARRIER = 4;

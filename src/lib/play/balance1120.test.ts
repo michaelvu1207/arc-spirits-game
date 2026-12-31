@@ -376,6 +376,9 @@ describe('the sacrifice of a corruption is read from the status token: Pure 1, T
 		const brief = buildRulesBrief(frozen);
 		expect(brief).toContain('1 if you were Pure, 2 if Tainted, 3 if Corrupt, 4 if Fallen (it is not a count of your corruptions)');
 		expect(brief).toContain("Nox's first corruption happens while Corrupt, so it costs 3 spirits, and every later one (Fallen) costs 4.");
+		// Nox's Barrier is the usual 4/4; the line must not say "every other player" (Myrtle starts 6/6, Illumina 1/1).
+		expect(brief).toContain('with Barrier 4/4 (Max Barrier 4), the usual start,');
+		expect(brief).not.toContain('like every other player');
 	});
 });
 
