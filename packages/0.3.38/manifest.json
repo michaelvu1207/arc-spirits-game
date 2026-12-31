@@ -1,0 +1,30 @@
+{
+	"version": "0.3.38",
+	"createdAt": "2026-12-31T03:24:13.032Z",
+	"parent": "0.3.37",
+	"notes": "The six location action icons are the new drawings (Rest, Cultivate, Spirit World Summon, Arcane Abyss Summon, draw a monster card, fight a monster). Eight spirits show them on their cards: Eagle Keeper, Wolf Rider, Hero Mintyheart, Hero Nyra, Apothecary Fairy, Forest Queen, Night Witch, Old Master. No data or rule changes.",
+	"sha256": "cc68226ca20e7beade8cd038f7bd6eb16f3bd64d4ba73723f0a47d431002d801",
+	"rulesHash": "f858fb93f889c40f62f49edb15f20a43481f38c7653745ded5d62776dbee3c32",
+	"art": {
+		"id": "a41135f18b869155",
+		"files": 495
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}
