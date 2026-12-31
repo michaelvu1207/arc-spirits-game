@@ -20,6 +20,7 @@ import {
 	RUNE_CARRY_LIMIT,
 	MAX_SPIRITS,
 	STATUS_LADDER,
+	corruptionSacrifice,
 	isEvilAlignment,
 	type PlayCatalog,
 	type PublicGameState,
@@ -93,7 +94,7 @@ function ownSection(
 		`  Barrier: ${me.barrier} of ${me.maxBarrier} Max Barrier (${me.brokenBarrier} broken)`
 	);
 	lines.push(
-		`  Status: ${statusLine(me.statusLevel)}; corruptions so far: ${me.corruptionCount ?? 0}`
+		`  Status: ${statusLine(me.statusLevel)}; a corruption now would cost you ${corruptionSacrifice(me, me.statusLevel ?? 0)} spirit(s)`
 	);
 	lines.push(`  Attack dice: ${diceLine(me)}`);
 	lines.push(`  ${attackLine(me, catalog)}`);

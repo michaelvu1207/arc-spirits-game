@@ -6,7 +6,7 @@ import { pickGuardians } from './agents/setup';
 import { pixiaBotCommand } from './server/botPolicy';
 import { applyCultivate, awakenedClassCounts } from './effects/apply';
 import { makePlayer, makeState, spirit as unitSpirit } from './effects/classes/testHelpers';
-import { attackAverage } from './combat';
+import { attackAverage, takeDamage } from './combat';
 import { applyGameCommand, createLobbyState } from './runtime';
 import { computeEncounter } from './viewV2';
 import type { AttackDie, GameActor, GameCommand, PlayCatalog, PublicGameState } from './types';
@@ -551,8 +551,8 @@ describe('Eclipse: a combat with a more corrupt player (Eclipse\'s ability until
 		expect(state.combats).toHaveLength(1);
 		expect(state.combats[0].sides.find((x) => x.seat === 'Blue')!.corrupted).toBe(true);
 		expect(state.players.Red!.victoryPoints).toBe(1);
-		// Blue gets nothing for it (and, with no spirit to sacrifice here, pays 1 VP for its corruption).
-		expect(state.players.Blue!.victoryPoints).toBe(-1);
+		// Blue gets nothing for it (and, Fallen with no spirit to sacrifice here, pays 4 VP for its corruption).
+		expect(state.players.Blue!.victoryPoints).toBe(-4);
 		expect(state.phase).toBe('location');
 	});
 	test('no VP when the Evil player is not corrupted', () => {
@@ -574,8 +574,8 @@ describe('Eclipse: a combat with a more corrupt player (Eclipse\'s ability until
 		state = apply(state, BLUE, { type: 'initiatePvp' });
 		state = apply(state, RED, { type: 'passEncounter' });
 		expect(state.combats).toHaveLength(1);
-		// 3 VP for the attack (Blue is Fallen; 2026-12-23, evening), less the 1 VP Blue pays for a corruption with no spirit to sacrifice.
-		expect(state.players.Blue!.victoryPoints).toBe(2);
+		// 3 VP for the attack (Blue is Fallen; 2026-12-23, evening), less the 4 VP a Fallen Blue pays for a corruption with no spirit to sacrifice.
+		expect(state.players.Blue!.victoryPoints).toBe(-1);
 		expect(state.players.Red!.victoryPoints).toBe(0);
 	});
 	test('both choose combat: one combat, each gets its own VP', () => {
@@ -583,7 +583,7 @@ describe('Eclipse: a combat with a more corrupt player (Eclipse\'s ability until
 		state = apply(state, BLUE, { type: 'initiatePvp' });
 		state = apply(state, RED, { type: 'initiatePvp' });
 		expect(state.combats).toHaveLength(1);
-		expect(state.players.Blue!.victoryPoints).toBe(2); // 3 for the attack (Fallen), less 1 as above
+		expect(state.players.Blue!.victoryPoints).toBe(-1); // 3 for the attack (Fallen), less 4 as above
 		expect(state.players.Red!.victoryPoints).toBe(1);
 	});
 	test('the web game offers Eclipse the Evil player as the target, and only Eclipse chooses', () => {
@@ -615,6 +615,27 @@ describe('Eclipse: a combat with a more corrupt player (Eclipse\'s ability until
 		state = apply(state, RED, { type: 'initiatePvp' });
 		expect(state.combats).toHaveLength(1);
 		expect(state.players.Red!.victoryPoints).toBe(1);
+	});
+});
+
+// Michael, 30 December 2026, on his Input page ("Nox's first corruption: discard 1 spirit or 3?"):
+// "3 spirits, as on the token". The discard is read from the status token, not from a count.
+describe('Nox pays what its status token says: 3 spirits at its first corruption, 4 after that', () => {
+	test('a started Nox: 3 owed the first time (Corrupt), then Fallen and 4; a Pure player 1', () => {
+		const s = started('Nox', 'Pip', 'Petra');
+		const nox = s.players.Red!;
+		expect([nox.statusToken, nox.corruptionCount ?? 0, nox.spirits.length]).toEqual(['Corrupt', 0, 4]);
+		expect(takeDamage(nox, nox.barrier).corrupted).toBe(true);
+		expect([nox.statusToken, nox.corruptionCount, nox.pendingCorruptionDiscard?.count]).toEqual(['Fallen', 1, 3]);
+		// The next one, Fallen: 4 owed. It holds 4 spirits here, so all 4 are paid in spirits and no VP is lost.
+		nox.pendingCorruptionDiscard = null;
+		nox.victoryPoints = 10;
+		expect(takeDamage(nox, nox.barrier).corrupted).toBe(true);
+		const owed = (nox.pendingCorruptionDiscard as { count: number } | null)?.count;
+		expect([nox.statusToken, nox.corruptionCount, owed, nox.victoryPoints]).toEqual(['Fallen', 2, 4, 10]);
+		const pip = s.players.Blue!;
+		expect(takeDamage(pip, pip.barrier).corrupted).toBe(true);
+		expect([pip.statusToken, pip.pendingCorruptionDiscard?.count]).toEqual(['Tainted', 1]);
 	});
 });
 

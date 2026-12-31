@@ -148,19 +148,19 @@ describe('Moon Cultist — "When you become Corrupted, discard 2 fewer spirits."
 		expect(player.victoryPoints).toBe(0);
 		expect(player.pendingCorruptionDiscard ?? null).toBeNull();
 		expect(log).toContain('Moon Cultist: corrupted — 2 fewer spirits are discarded.');
-		for (const [count, owed] of [[2, 0], [3, 1], [4, 2]] as const) {
-			player.corruptionCount = count;
+		// Tainted, Corrupt, Fallen: 2, 3, 4 owed, 2 fewer each.
+		for (const [statusBefore, owed] of [[1, 0], [2, 1], [3, 2]] as const) {
 			player.pendingCorruptionDiscard = null;
-			setCorruptionDiscardObligation(player);
+			setCorruptionDiscardObligation(player, undefined, { statusBefore });
 			const pending = player.pendingCorruptionDiscard as { count: number } | null | undefined;
 			expect(pending?.count ?? 0).toBe(owed);
 		}
 		expect(player.spirits).toHaveLength(4);
 	});
-	it('with the cap of 4, a later corruption still costs 2', () => {
+	it('a Fallen player with many corruptions behind it still owes 2', () => {
 		const player = makePlayer({ spirits: [spirit(1, { 'Moon Cultist': 1 }), spirit(2, {}), spirit(3, {}), spirit(4, {})] });
 		player.corruptionCount = 6;
-		setCorruptionDiscardObligation(player, undefined, { maxCount: 4 });
+		setCorruptionDiscardObligation(player, undefined, { statusBefore: 3 });
 		expect(player.pendingCorruptionDiscard?.count).toBe(2);
 	});
 	it('face-down Cultist: no VP and the full sacrifice', () => {

@@ -17,8 +17,7 @@ import {
 	permanentMonsterHolder,
 	DIFFICULTY_2_ENRAGED_KILLS,
 	permanentMonsterHolders,
-	pvpAllowedAt,
-	SACRIFICE_MAX
+	pvpAllowedAt
 } from './rules';
 import { abyssDrawBlockedBy } from './abyssDrawOrder';
 import { bagForSpiritCost, deckCopiesForCost, shuffleBag, SPIRIT_WORLD_BAG, ARCANE_ABYSS_BAG } from './bags';
@@ -2300,8 +2299,8 @@ function reduceCommand(
 			// onStatusChange: record crossed thresholds + fire the trigger when the
 			// level actually moved (manual adjustments can also corrupt a player).
 			if (activePlayer.player.statusLevel !== oldStatus) {
-				// An UPWARD status move is a corruption: instant full barrier restore + the escalating
-				// spirit sacrifice, exactly like the damage paths. A
+				// An UPWARD status move is a corruption: instant full barrier restore + the spirit
+				// sacrifice of the status token the player had, exactly like the damage paths. A
 				// DOWNWARD move (purification) owes nothing.
 				if (activePlayer.player.statusLevel > oldStatus) {
 					activePlayer.player.barrier = activePlayer.player.maxBarrier;
@@ -2315,10 +2314,7 @@ function reduceCommand(
 					// wasFallen is structurally false here (an upward move FROM Fallen is
 					// impossible — the ladder clamps), but pass the real check for parity
 					// with the combat site.
-					setCorruptionDiscardObligation(activePlayer.player, undefined, {
-						wasFallen: oldStatus === STATUS_LADDER.length - 1,
-						maxCount: SACRIFICE_MAX
-					});
+					setCorruptionDiscardObligation(activePlayer.player, undefined, { statusBefore: oldStatus });
 				}
 				applyStatusChange(
 					state,
@@ -2598,7 +2594,7 @@ function reduceCommand(
 			if (active.player.pendingMonsterDraw?.cards.length) {
 				return failure('monster_draw_pending', 'Keep the revealed monster card or put it back before ending your turn.');
 			}
-			// A corruption this turn forces its escalating spirit sacrifice IMMEDIATELY: you
+			// A corruption this turn forces its spirit sacrifice IMMEDIATELY: you
 			// can't end your location actions until you've shed the owed spirit(s). (Corruption
 			// already restored your barrier instantly — this is the cost.) With zero spirits
 			// left the debt is unpayable — settle it as VP loss (1 VP each) so the seat can

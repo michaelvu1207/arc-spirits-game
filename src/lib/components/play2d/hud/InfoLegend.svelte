@@ -36,7 +36,7 @@
 	import { DICE_TIER_ORDER, STATUS_LADDER, MAX_SPIRITS, MAX_ATTACK_DICE } from '$lib/play/types';
 	import { DICE_TIER_FACES, PVP_VP_ENGAGE, PVP_VP_ENGAGE_FALLEN, PVP_VP_PER_CORRUPTED } from '$lib/play/combat';
 	import { iconPoolUrl, PLAINS_DRAW_MARK, storageUrl, statusAccent } from '../helpers';
-	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, SACRIFICE_MAX, VP_TO_WIN } from '$lib/play/rules';
+	import { INITIATIVE_DIE_SIDES, difficulty3Restore, initiativeHits, restBarrier, VP_TO_WIN } from '$lib/play/rules';
 	import { MONSTER_FIGHT_ICON, REST_ICON } from '$lib/play/regionRules';
 
 	interface Props {
@@ -56,8 +56,8 @@
 	const restText = restByLevel.every((n) => n === restByLevel[0])
 		? `Restore ${restByLevel[0]} barrier`
 		: `Restore Barrier by your status (Pure ${restByLevel[0]}, Tainted ${restByLevel[1]}, Corrupt ${restByLevel[2]}, Fallen ${restByLevel[3]})`;
-	/** "1 the first time, 2 the second, …": what a corruption costs; it stops growing at SACRIFICE_MAX (4). */
-	const sacrificeText = `${['1 the first time', '2 the second', '3 the third', '4 the fourth'].join(', ')}, and ${SACRIFICE_MAX} each time after that`;
+	/** What a corruption costs: read from the status token you had (types.ts corruptionSacrifice). */
+	const sacrificeText = STATUS_LADDER.map((status, level) => `${level + 1} if you were ${status}`).join(', ');
 	const d3Restore = difficulty3Restore(3);
 
 	interface ScreenInfo {
@@ -421,7 +421,7 @@
 
 	// ── Player status / corruption ladder (grounded in the engine) ───────────────
 	// STATUS_LADDER; the spirit board is MAX_SPIRITS (7) at every status. Each corruption costs a
-	// one-time sacrifice (Nth corruption → N spirits; types.ts setCorruptionDiscardObligation).
+	// one-time sacrifice (the status token you had: Pure 1 … Fallen 4; types.ts setCorruptionDiscardObligation).
 	// Corrupt and Fallen are Evil (isEvilAlignment).
 	const pvpText = `for ${PVP_VP_ENGAGE} VP (${PVP_VP_ENGAGE_FALLEN} VP if you are Fallen), and you steal ${PVP_VP_PER_CORRUPTED} VP from each one you corrupt`;
 	const STATUS_NOTE: Record<string, string> = $derived({

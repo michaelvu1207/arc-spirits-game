@@ -1198,7 +1198,7 @@ function killProbabilityAfterTrigger(
 	if (!player.skipTakeDamage && incoming >= player.barrier) {
 		// Would corrupt at the CURRENT barrier. If a FULL barrier (maxBarrier) WOULD survive this hit,
 		// don't corrupt — return 0 so the bot restores barrier first and fights cleanly. Corruption is NOT free:
-		// it decays status and costs an escalating spirit sacrifice (Nth corruption → N spirits), costing
+		// it decays status and costs a spirit sacrifice (the status token you had: Pure 1 … Fallen 4), costing
 		// flat-damage spirits (Spirit Animals) — the very firepower the hp-rich rungs need. So only
 		// punch through when corruption is UNAVOIDABLE (incoming > maxBarrier, i.e. even a full barrier
 		// dies), the caller opts in (pursueCorruption), we have a simultaneous-attack class

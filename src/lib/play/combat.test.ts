@@ -255,11 +255,13 @@ describe('takeDamage', () => {
 		expect(r.discarded).toBe(0);
 		expect(p.spirits).toHaveLength(3);
 		expect(p.corruptionCount).toBe(1);
-		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
+		// The Fallen token: 4 owed. It holds 3 spirits, so 3 are owed in spirits (the 4th costs 1 VP).
+		expect(p.pendingCorruptionDiscard).toEqual({ count: 3, reason: undefined });
+		expect(p.victoryPoints).toBe(-1);
 	});
 
-	it('the owed discard scales with corruptionCount — the Nth corruption owes N spirits', () => {
-		// Start as if this is the player's SECOND corruption (corruptionCount already 1).
+	it('the owed discard is read from the status token — a Tainted player owes 2 spirits', () => {
+		// A Tainted player (its second corruption, when it started Pure).
 		const spirits = Array.from({ length: 5 }, (_, i) => ({
 			slotIndex: i + 1,
 			id: `s${i}`,
@@ -310,7 +312,8 @@ describe('takeDamage', () => {
 		expect(p.spirits).toHaveLength(6); // tableau untouched until the player discards
 		expect(p.barrier).toBe(4); // instant heal to full
 		expect(p.corruptionCount).toBe(1);
-		expect(p.pendingCorruptionDiscard).toEqual({ count: 1, reason: undefined });
+		// It was Tainted: 2 owed (the token), also at its first corruption.
+		expect(p.pendingCorruptionDiscard).toEqual({ count: 2, reason: undefined });
 	});
 
 	it('accumulates the owed count when two corruptions land in one exchange', () => {

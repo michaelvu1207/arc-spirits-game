@@ -281,7 +281,7 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 			s.players.Blue!.attackDice = arcaneDice(1); // ≥1 damage, simultaneous (initiative tie)
 			s.players.Orange!.attackDice = arcaneDice(1);
 		};
-	it('the 4th corruption owes 4', () => {
+	it('a Fallen attacker owes 4', () => {
 		const red = pvpExchange(attackerCorrupted(6)).players.Red!;
 		expect(red.corruptionCount).toBe(4);
 		expect(red.pendingCorruptionDiscard?.count).toBe(4);
@@ -292,12 +292,15 @@ describe('a corrupted Evil attacker pays the full sacrifice', () => {
 	it('a Good player corrupted in the same kind of exchange pays the same way', () => {
 		const goodCorrupted = (s: PublicGameState) => {
 			oneCorrupted(s);
-			s.players.Blue!.corruptionCount = 2;
+			// Tainted (still Good): the Tainted token says 2.
+			s.players.Blue!.statusLevel = 1;
+			s.players.Blue!.statusToken = 'Tainted';
+			s.players.Blue!.corruptionCount = 1;
 			s.players.Blue!.spirits = Array.from({ length: 5 }, (_, i) => spirit(i + 1, {}));
 		};
 		const blue = pvpExchange(goodCorrupted).players.Blue!;
-		expect(blue.corruptionCount).toBe(3);
-		expect(blue.pendingCorruptionDiscard?.count).toBe(3);
+		expect(blue.corruptionCount).toBe(2);
+		expect(blue.pendingCorruptionDiscard?.count).toBe(2);
 	});
 });
 

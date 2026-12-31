@@ -15,7 +15,6 @@ import {
 	FAIRY_DICE_TIER,
 	MAGE_AWAKEN_ARCANE_DICE,
 	REST_BARRIER_BY_STATUS,
-	SACRIFICE_MAX,
 	DIFFICULTY_3_STATUS_REDUCTION,
 	difficulty3DamageReduction,
 	difficulty3Restore,
@@ -31,7 +30,7 @@ import { makePlayer, makeState, spirit } from './effects/classes/testHelpers';
 import { loadFrozenCatalog } from './agents/catalog';
 import { attackLine, renderSeatView } from './agents/view';
 import { computeKillProbability } from './server/botPolicy';
-import type { DiceTier, GameActor, GameCommand, PlayCatalog } from './types';
+import { STATUS_LADDER, type DiceTier, type GameActor, type GameCommand, type PlayCatalog } from './types';
 
 const frozen: PlayCatalog = loadFrozenCatalog();
 const dice = (...tiers: DiceTier[]) => tiers.map((tier, i) => ({ instanceId: `d${i}`, tier }));
@@ -342,29 +341,41 @@ describe('Star Aligner (Aureate Mage until 2026-12-26): 1 Arcane die on its awak
 	});
 });
 
-describe('the sacrifice of a corruption stops growing at 4 (Michael, 2026-11-26: "after the last sacriface, it stops at 4")', () => {
-	/** A Fallen player with `spirits` spirits and `count` corruptions so far takes a hit that corrupts: points lost and spirits owed. */
-	const corruptAgain = (count: number, spirits: number) => {
+describe('the sacrifice of a corruption is read from the status token: Pure 1, Tainted 2, Corrupt 3, Fallen 4 (Michael, 2026-12-30, on Nox: "3 spirits, as on the token"; 2026-11-26: "after the last sacriface, it stops at 4")', () => {
+	/** A player at `statusLevel` with `spirits` spirits and `count` corruptions so far takes a hit that corrupts: points lost and spirits owed. */
+	const corruptAgain = (count: number, spirits: number, statusLevel = 3) => {
 		const p = makePlayer({
-			statusLevel: 3, statusToken: 'Fallen', barrier: 2, maxBarrier: 6, victoryPoints: 20, corruptionCount: count,
+			statusLevel, statusToken: STATUS_LADDER[statusLevel], barrier: 2, maxBarrier: 6, victoryPoints: 20, corruptionCount: count,
 			spirits: Array.from({ length: spirits }, (_, i) => spirit(i + 1, { 'Hero Mintyheart': 1 }))
 		} as never);
 		const log: string[] = [];
 		const r = takeDamage(p, 9, undefined, log);
 		return { corrupted: r.corrupted, lost: 20 - p.victoryPoints, owed: p.pendingCorruptionDiscard?.count ?? 0, count: p.corruptionCount };
 	};
-	it('the 5th and 6th corruption cost 4, like the 4th', () => {
-		expect(SACRIFICE_MAX).toBe(4);
+	it('a Fallen player owes 4 every time, whatever the number of corruptions before', () => {
 		expect(corruptAgain(3, 0)).toEqual({ corrupted: true, lost: 4, owed: 0, count: 4 });
 		expect(corruptAgain(4, 0)).toEqual({ corrupted: true, lost: 4, owed: 0, count: 5 });
 		expect(corruptAgain(5, 0)).toEqual({ corrupted: true, lost: 4, owed: 0, count: 6 });
 		// Spirits are paid first: 3 spirits and 4 owed leave 1 point to lose.
 		expect(corruptAgain(5, 3)).toEqual({ corrupted: true, lost: 1, owed: 3, count: 6 });
-		// The first corruptions cost 1, 2, 3.
-		expect(corruptAgain(1, 7)).toEqual({ corrupted: true, lost: 0, owed: 2, count: 2 });
+		expect(corruptAgain(1, 7)).toEqual({ corrupted: true, lost: 0, owed: 4, count: 2 });
 	});
-	it('the rules text says where it stops', () => {
-		expect(buildRulesBrief(frozen)).toContain('4 for the 4th (and 4 for every corruption after your 4th: it stops growing there)');
+	it('before Fallen the token of the status decides, not the count: Pure 1, Tainted 2, Corrupt 3', () => {
+		expect(corruptAgain(0, 7, 0)).toEqual({ corrupted: true, lost: 0, owed: 1, count: 1 });
+		expect(corruptAgain(1, 7, 1)).toEqual({ corrupted: true, lost: 0, owed: 2, count: 2 });
+		expect(corruptAgain(2, 7, 2)).toEqual({ corrupted: true, lost: 0, owed: 3, count: 3 });
+		// Nox starts Corrupt with no corruption behind it: 3 at the first one, and 4 from then on.
+		expect(corruptAgain(0, 7, 2)).toEqual({ corrupted: true, lost: 0, owed: 3, count: 1 });
+		expect(corruptAgain(1, 7, 3)).toEqual({ corrupted: true, lost: 0, owed: 4, count: 2 });
+		// A status that was lowered again (a count of 3, but Pure): the Pure token, 1.
+		expect(corruptAgain(3, 7, 0)).toEqual({ corrupted: true, lost: 0, owed: 1, count: 4 });
+		// Before Fallen, a part that cannot be paid is forgiven: no points lost.
+		expect(corruptAgain(0, 1, 2)).toEqual({ corrupted: true, lost: 0, owed: 1, count: 1 });
+	});
+	it('the rules text says so', () => {
+		const brief = buildRulesBrief(frozen);
+		expect(brief).toContain('1 if you were Pure, 2 if Tainted, 3 if Corrupt, 4 if Fallen (it is not a count of your corruptions)');
+		expect(brief).toContain("Nox's first corruption happens while Corrupt, so it costs 3 spirits, and every later one (Fallen) costs 4.");
 	});
 });
 

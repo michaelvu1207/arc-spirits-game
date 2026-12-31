@@ -120,9 +120,9 @@ describe('Wolf Rider', () => {
 
 	it('an older rule stays gone: a Rider does not lower the corruption sacrifice', () => {
 		const { player } = fire({ 'Wolf Rider': 1 }, 'onRest', {
-			player: { corruptionCount: 1, spirits: [spirit(1, { 'Wolf Rider': 1 }), spirit(2, {})] }
+			player: { spirits: [spirit(1, { 'Wolf Rider': 1 }), spirit(2, {})] }
 		});
-		setCorruptionDiscardObligation(player);
+		setCorruptionDiscardObligation(player, undefined, { statusBefore: 0 });
 		expect(player.pendingCorruptionDiscard?.count).toBe(1);
 	});
 });

@@ -80,7 +80,7 @@ describe('action surface regressions', () => {
 		expect(brief).not.toMatch(/Tainted 6(?! of 12)|slots by status/);
 		expect(brief).toContain('Spirit slots: 7 at every status');
 		expect(brief).toContain(
-			'1 for your 1st corruption, 2 for the 2nd, 3 for the 3rd, 4 for the 4th (and 4 for every corruption after your 4th: it stops growing there).'
+			'1 if you were Pure, 2 if Tainted, 3 if Corrupt, 4 if Fallen (it is not a count of your corruptions).'
 		);
 		expect(brief).toMatch(/it never adds spirits/);
 		expect(brief).toContain('Spirit World Summon: draw 4 from the Spirit World bag, summon up to 2. All 4 are spirits.');
@@ -140,7 +140,7 @@ describe('action surface regressions', () => {
 // Michael 2026-11-13: "When you drop in status you just discard spirits": 1 on the first drop, 2 on
 // the second, 3 on the third, 4 on the fourth; the board stays at 7 slots (no cap by status).
 describe('corruption sacrifice rule', () => {
-	it('the Nth corruption owes N spirits (1/2/3/4), the player picks them, and the cap stays 7', () => {
+	it('a player that starts Pure owes 1, 2, 3, 4 spirits as it falls (the token of each status), picks them, and the cap stays 7', () => {
 		const state = newGame(2, 5);
 		const red = state.players.Red!;
 		const template = red.spirits[0];

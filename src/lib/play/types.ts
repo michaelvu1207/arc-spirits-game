@@ -261,52 +261,62 @@ export function isEncounterDefender(state: Parameters<typeof allPlayersEvil>[0],
 }
 
 /** The spirit-board cap — flat now. Corruption no longer shrinks your slots by status; instead
- *  each corruption forces an escalating sacrifice (see setCorruptionDiscardObligation). */
+ *  each corruption forces a sacrifice read from your status token (see setCorruptionDiscardObligation). */
 export const MAX_SPIRITS = 7;
 export function spiritLimitFor(_statusLevel?: number): number {
 	return MAX_SPIRITS;
 }
 
 /**
- * Records the forced corruption discard a player owes — the escalating SACRIFICE cost of
- * corrupting. Corruption itself heals you instantly (in takeDamage); the cost is paid in
- * spirits. Call this AFTER `player.corruptionCount` has been incremented for THIS corruption.
- * The Nth corruption owes N forced discards (1st → 1 spirit, 2nd → 2, 3rd → 3, …); when two
- * corruptions land in one exchange the owed counts ACCUMULATE so none are dropped. The owner
- * chooses which spirits to shed via `discardSpirit`; the deadline drain auto-resolves any
- * remainder. There is no status slot-cap any more.
+ * Records the forced corruption discard a player owes — the SACRIFICE cost of corrupting.
+ * Corruption itself heals you instantly (in takeDamage); the cost is paid in spirits.
  *
- * Rules v1.2: corrupting while ALREADY Fallen (`opts.wasFallen` — the caller passes the
- * status BEFORE this corruption, so the 2→3 crossing itself is exempt) converts the
- * unpayable part of the sacrifice into VP loss: 1 VP per owed spirit the player cannot
- * discard, clamped at 0 VP (the adjustVictoryPoints convention). Pre-Fallen corruptions
- * keep the old forgiveness — the descent stays cheap; the Fallen treadmill no longer is.
+ * The number is read from the STATUS TOKEN the player had when it was corrupted
+ * (`opts.statusBefore`, the status level BEFORE this corruption; {@link corruptionSacrifice}):
+ * Pure 1, Tainted 2, Corrupt 3, Fallen 4, as the tokens say. (Michael, 2026-12-30, on Nox, who
+ * starts Corrupt: "3 spirits, as on the token". Until then the game counted corruptions: the Nth
+ * cost N, so Nox paid 1 the first time.) `player.corruptionCount` still counts corruptions for
+ * everything else. When two corruptions land in one exchange the owed counts ACCUMULATE so none
+ * are dropped. The owner chooses which spirits to shed via `discardSpirit`; the deadline drain
+ * auto-resolves any remainder. There is no status slot-cap any more.
+ *
+ * Rules v1.2: corrupting while ALREADY Fallen (the status BEFORE this corruption, so the 2→3
+ * crossing itself is exempt) converts the unpayable part of the sacrifice into VP loss: 1 VP per
+ * owed spirit the player cannot discard. Pre-Fallen corruptions keep the old forgiveness — the
+ * descent stays cheap; the Fallen treadmill no longer is.
  * Returns the VP charged (0 when the rule did not fire) so combat callers can log it.
  *
  * `opts.vpBelowZero` (the game always passes true): that VP loss is not clamped at 0, so VP may go
  * negative (a seat at 0 VP pays too).
  * `opts.maxOwed`: caps what THIS corruption owes.
- * `opts.maxCount` (`SACRIFICE_MAX`, 4): the cost stops growing there, so the 5th and later
- * corruptions cost 4 like the 4th (an awakened Moon Cultist owes 2 fewer each time).
  */
 /** Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." */
 export const MOON_CULTIST_FEWER_SACRIFICES = 2;
 
-export function setCorruptionDiscardObligation(
-	player: PrivatePlayerState,
-	reason?: string,
-	opts?: { wasFallen?: boolean; vpBelowZero?: boolean; maxOwed?: number; maxCount?: number }
-): number {
+/**
+ * How many spirits a corruption costs a player whose status token is `statusBefore` when it
+ * happens: Pure 1, Tainted 2, Corrupt 3, Fallen 4 (an awakened Moon Cultist: 2 fewer).
+ */
+export function corruptionSacrifice(player: PrivatePlayerState, statusBefore: number): number {
 	// Moon Cultist: "When you become Corrupted, discard 2 fewer spirits." (awakened Cultist only;
 	// Michael, 2026-12-22: "it should be discard 2 less spirits when corrupted". It was no
 	// sacrifice at all since 2026-11-28. Fewer owed also means fewer points lost for missing spirits.)
 	const cultist = (player.spirits ?? []).some(
 		(spirit) => !spirit.isFaceDown && (spirit.classes?.['Moon Cultist'] ?? 0) > 0
 	);
-	const counted = Math.min(player.corruptionCount ?? 0, opts?.maxCount ?? Infinity);
-	let owed = Math.max(0, counted - (cultist ? MOON_CULTIST_FEWER_SACRIFICES : 0));
+	const level = Math.max(0, Math.min(STATUS_LADDER.length - 1, statusBefore));
+	return Math.max(0, level + 1 - (cultist ? MOON_CULTIST_FEWER_SACRIFICES : 0));
+}
+
+export function setCorruptionDiscardObligation(
+	player: PrivatePlayerState,
+	reason: string | undefined,
+	opts: { statusBefore: number; vpBelowZero?: boolean; maxOwed?: number }
+): number {
+	const wasFallen = opts.statusBefore >= STATUS_LADDER.length - 1;
+	let owed = corruptionSacrifice(player, opts.statusBefore);
 	// This corruption owes at most `maxOwed`.
-	if (opts?.maxOwed != null) owed = Math.min(owed, opts.maxOwed);
+	if (opts.maxOwed != null) owed = Math.min(owed, opts.maxOwed);
 	if (owed <= 0) return 0;
 	const existing = player.pendingCorruptionDiscard;
 	// You can only ever sacrifice spirits you actually have. Cap the obligation at the
@@ -317,7 +327,7 @@ export function setCorruptionDiscardObligation(
 	const desired = (existing?.count ?? 0) + owed;
 	const count = Math.min(desired, available);
 	let vpCharged = 0;
-	if (opts?.wasFallen && desired > count) {
+	if (wasFallen && desired > count) {
 		vpCharged = desired - count;
 		const vp = (player.victoryPoints ?? 0) - vpCharged;
 		player.victoryPoints = opts.vpBelowZero ? vp : Math.max(0, vp);
@@ -452,10 +462,10 @@ export interface PendingRewardState {
 }
 
 /**
- * A forced corruption discard owed by the player — the escalating SACRIFICE cost of
+ * A forced corruption discard owed by the player — the SACRIFICE cost of
  * corrupting. Created whenever corruption lowers a player's status (combat or PvP damage).
  * Corruption heals the player to full INSTANTLY (in takeDamage); this obligation is the cost,
- * paid in spirits: the owner must shed `count` spirits (the Nth corruption owes N). They
+ * paid in spirits: the owner must shed `count` spirits (as many as the status token it had says: Pure 1 … Fallen 4). They
  * choose which via the existing `discardSpirit` command until `count` reaches 0. Owner-only in
  * the projection; blocks ending the round until resolved. The deadline/host-force-advance
  * drain auto-discards the highest slots so the round can never deadlock.
@@ -1010,8 +1020,8 @@ export interface PrivatePlayerState {
 	maxBarrier: number;
 	statusLevel: number;
 	statusToken: string | null;
-	/** How many times this player has corrupted — drives the escalating forced discard
-	 *  (1st corruption sheds 1 spirit, 2nd sheds 2, …). Optional/defaults to 0. */
+	/** How many times this player has corrupted. Optional/defaults to 0. It no longer sets the forced
+	 *  discard (that is read from the status token since 2026-12-30: corruptionSacrifice). */
 	corruptionCount?: number;
 	spirits: PlaySpirit[];
 	/** Private saved Abyss cards; omitted from other players' projections. */

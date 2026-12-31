@@ -63,9 +63,6 @@ export function initiativeHits(statusLevel: number): number {
 	return INITIATIVE_HITS[Math.min(3, Math.max(0, statusLevel))];
 }
 
-/** The most spirits one corruption costs: the 1st costs 1, the 2nd 2, the 3rd 3, and from the 4th on every corruption costs 4. */
-export const SACRIFICE_MAX = 4;
-
 /** Barrier a Difficulty 3 monster restores after a fight it survives. 0 since 20 December 2026: no restore
  *  (Michael: "i just want less reading, i could just increase the hp of the monster"); the Difficulty 3 cards have
  *  Barrier 30 in place of 24 (data/monsters_v2.json). It was 5. */

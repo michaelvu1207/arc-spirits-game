@@ -429,8 +429,9 @@ describe('while Fallen, an owed sacrifice that cannot be paid in spirits costs 1
 		makePlayer({ statusLevel: 3, statusToken: 'Fallen', victoryPoints: vp, corruptionCount, spirits: [] });
 	it('setCorruptionDiscardObligation goes below 0', () => {
 		const p = fallen(1, 3);
-		expect(setCorruptionDiscardObligation(p, undefined, { wasFallen: true, vpBelowZero: true })).toBe(3);
-		expect(p.victoryPoints).toBe(-2);
+		// Fallen: 4 owed (the token), whatever the number of corruptions before.
+		expect(setCorruptionDiscardObligation(p, undefined, { statusBefore: 3, vpBelowZero: true })).toBe(4);
+		expect(p.victoryPoints).toBe(-3);
 	});
 	it('settleUnpayableCorruptionDebt: below 0 only while Fallen', () => {
 		const withDebt = (statusLevel: number) => {
@@ -450,7 +451,7 @@ describe('while Fallen, an owed sacrifice that cannot be paid in spirits costs 1
 		const p = fallen(0, 1);
 		p.barrier = 2;
 		takeDamage(p, 5, { state: makeState(p), seat: 'Red' }, []);
-		expect(p.victoryPoints).toBe(-2); // the 2nd corruption owes 2
+		expect(p.victoryPoints).toBe(-4); // a Fallen player owes 4 (its token), whatever the count
 	});
 });
 

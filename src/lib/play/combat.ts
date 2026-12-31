@@ -19,7 +19,7 @@ import type {
 	DiceTier,
 	SeatColor
 } from './types';
-import { STATUS_LADDER, setCorruptionDiscardObligation } from './types';
+import { STATUS_LADDER, corruptionSacrifice, setCorruptionDiscardObligation } from './types';
 import { nextInt, nextId } from './rng';
 import { applyTrigger, awakenedClassCounts } from './effects/apply';
 import { applyStatusChange } from './effects/status';
@@ -46,7 +46,6 @@ import {
 	initiativeHits,
 	MONSTER_HAND_LIMIT,
 	PRINCE_DAMAGE,
-	SACRIFICE_MAX,
 	IVERN_INITIATIVE_DAMAGE,
 	BERSERKER_NO_INITIATIVE_DAMAGE,
 	MYSTIC_INITIATIVE,
@@ -343,10 +342,10 @@ export function takeDamage(
 		player.statusLevel = Math.min(STATUS_LADDER.length - 1, player.statusLevel + 1);
 		player.statusToken = STATUS_LADDER[player.statusLevel];
 		// Corruption INSTANTLY restores all barrier (flip broken barrier back to barrier side) — then
-		// bills the escalating SACRIFICE: bump the corruption counter and owe that many forced
-		// spirit discards (1st corruption sheds 1, 2nd 2, 3rd 3, …; accumulates across one
-		// exchange). The owner picks which spirits to shed; the deadline drain auto-resolves any
-		// remainder. This is the single corruption site for combat.
+		// bills the SACRIFICE: forced spirit discards, as many as the status token the player had
+		// says (Pure 1, Tainted 2, Corrupt 3, Fallen 4; accumulates across one exchange). The owner
+		// picks which spirits to shed; the deadline drain auto-resolves any remainder. This is the
+		// single corruption site for combat.
 		player.barrier = player.maxBarrier;
 		player.brokenBarrier = 0;
 		player.corruptionCount = (player.corruptionCount ?? 0) + 1;
@@ -356,12 +355,11 @@ export function takeDamage(
 		});
 		const sacrificeCap = opts?.sacrificeCap;
 		const vpCharged = setCorruptionDiscardObligation(player, undefined, {
-			wasFallen: oldStatus === STATUS_LADDER.length - 1,
+			statusBefore: oldStatus,
 			vpBelowZero: true,
-			...(sacrificeCap != null ? { maxOwed: sacrificeCap } : {}),
-			maxCount: SACRIFICE_MAX
+			...(sacrificeCap != null ? { maxOwed: sacrificeCap } : {})
 		});
-		if (sacrificeCap != null && (player.corruptionCount ?? 0) > sacrificeCap) {
+		if (sacrificeCap != null && corruptionSacrifice(player, oldStatus) > sacrificeCap) {
 			log?.push(
 				`Evil attacker: this corruption costs at most ${sacrificeCap} sacrifice${sacrificeCap === 1 ? '' : 's'}.`
 			);
