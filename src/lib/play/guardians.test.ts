@@ -75,9 +75,9 @@ describe('the start of the game', () => {
 			);
 		expect(state.activeSeats.map((seat) => state.players[seat]!.selectedGuardian)).toContain('Nox');
 	});
-	test('Myrtle starts with 6 Barrier of 6, Nox with 2 of 2; the others with 4 of 4', () => {
+	test('Myrtle starts with 6 Barrier of 6; Nox and the others with 4 of 4 (Nox had 2 of 2 until 30 December 2026)', () => {
 		expect([state.players.Red!.barrier, state.players.Red!.maxBarrier]).toEqual([6, 6]);
-		expect([state.players.Blue!.barrier, state.players.Blue!.maxBarrier, state.players.Blue!.brokenBarrier]).toEqual([2, 2, 0]);
+		expect([state.players.Blue!.barrier, state.players.Blue!.maxBarrier, state.players.Blue!.brokenBarrier]).toEqual([4, 4, 0]);
 		expect([state.players.Orange!.barrier, state.players.Orange!.maxBarrier]).toEqual([4, 4]);
 	});
 	test('Nox starts Corrupt; the others Pure', () => {
@@ -127,12 +127,12 @@ describe('the start of the game', () => {
 		expect(nox.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toEqual([]);
 		expect(s.players.Blue!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
 		expect(s.players.Orange!.pendingDecisions.filter((d) => d.kind === 'runeOfChoice')).toHaveLength(1);
-		// The rest of Nox's start is as before: Corrupt, Barrier 2 of 2, no dice.
-		expect([nox.barrier, nox.maxBarrier, nox.attackDice.length, nox.statusToken]).toEqual([2, 2, 0, 'Corrupt']);
+		// The rest of Nox's start: Corrupt, Barrier 4 of 4 (Michael, 30 December 2026: "put Nox's max barrier back to 4"), no dice.
+		expect([nox.barrier, nox.maxBarrier, nox.attackDice.length, nox.statusToken]).toEqual([4, 4, 0, 'Corrupt']);
 		expect(startsWithRune('Nox')).toBe(false);
 		expect(startsWithRune('Eclipse')).toBe(false);
 		expect(['Embers', 'Myrtle', 'Petra', 'Taron', 'Illumina', 'Pip', 'Pixia'].filter((n) => !startsWithRune(n))).toEqual([]);
-		expect(guardianAbilityText('Nox')).toBe('Start Corrupt with 2 Barrier, Max Barrier 2, no Basic attack dice and no rune. Gain 1 VP when you attack and steal 1 VP from each player you corrupt, in place of the usual VP for attacks.');
+		expect(guardianAbilityText('Nox')).toBe('Start Corrupt with no Basic attack dice and no rune. Gain 1 VP when you attack and steal 1 VP from each player you corrupt, in place of the usual VP for attacks.');
 	});
 });
 

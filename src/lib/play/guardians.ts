@@ -11,7 +11,8 @@
  *    replaced "petra should always deal 1 more damage" the same day (his answer: replace).
  *  - "nox should start the game as Corrupted, but ignore player status VP conditions. instead,
  *    they gain 4 VP when they corrupt players."
- *  - "Nox should start with 2 max barriers instead of 4"
+ *  - "Nox should start with 2 max barriers instead of 4" (until 30 December 2026: "put Nox's max
+ *    barrier back to 4", after the status token rule made Nox too weak in Tests 180 to 184)
  *  - "for illumina, if you have an even number of moon and sun spirits, gain 1 damage each."
  *  - "Taron's ability should be that If you are alone with a single Evil player, you may initiative
  *    combat on them. If you corrupt them, gain 3 points."
@@ -152,8 +153,10 @@ export function eclipseDuelTarget(state: PublicGameState, seat: SeatColor): Seat
 export const NOX = 'Nox';
 /** Nox's status at the start of the game: Corrupt. */
 export const NOX_START_STATUS = 2;
-/** Nox's Barrier and Max Barrier at the start of the game (4 for everyone else). */
-export const NOX_START_BARRIER = 2;
+/** Nox's Barrier and Max Barrier at the start of the game: 4, as for everyone else (Michael, 30 December 2026:
+ *  "put Nox's max barrier back to 4"; 2 until then). READING (mine): Nox also starts with
+ *  all 4 Barrier, as before the 2. The mat text no longer names the Barrier, since it is the usual one. */
+export const NOX_START_BARRIER = 4;
 /** VP Nox steals from each player corrupted in an attack Nox made (stolen since 20 December 2026, like the usual VP). */
 export const NOX_CORRUPT_VP = 1; // 2 until 11 December 2026 (Michael: "nox should gain 1 vp per corrupted player"); 4 until 8 December 2026 (Michael: "for nox, reduce their vp gained for corrupting others by 2")
 /** VP Nox gains for making an attack (Michael, 2026-12-07: "i would give nox 1 VP for initiating combat in addition for 4 for every corruption"). */
@@ -177,7 +180,7 @@ type Guarded = Pick<PrivatePlayerState, 'selectedGuardian'>;
 export const isGuardian = (player: Guarded | null | undefined, name: string): boolean =>
 	player?.selectedGuardian === name;
 
-/** The start of the game: the Basic attack dice of every player, the Barrier of Myrtle, Illumina and Nox, Nox's status. */
+/** The start of the game: the Basic attack dice of every player, the Barrier of Myrtle and Illumina, Nox's status. */
 export function applyGuardianStart(_state: PublicGameState, player: PrivatePlayerState): void {
 	// The id is fixed (not drawn from the game's random numbers), so the dice change nothing else in the game's order of draws.
 	for (let i = 0; i < startingBasicDice(player.selectedGuardian); i += 1)
@@ -554,7 +557,7 @@ export const GUARDIAN_ABILITY_TEXT: Record<string, string> = {
 	[ECLIPSE]: `Start with no rune. When you are alone with one player who is more corrupt than you, you may start a combat with them. If you corrupt them, gain ${ECLIPSE_CORRUPT_VP} VP.`,
 	[PIP]: `Start with ${PIP_START_BASIC_DICE} Basic attack dice. You do not need to be Good to use the abilities of your Heroes.`,
 	[PIXIA]: `Instead of using a Realm Navigator, choose a player to navigate with. In [Encounter], you may gain ${PIXIA_BASIC_DICE} Basic Attack Dice, ${barrierTokens(PIXIA_MAX_BARRIER)} or 1 dice upgrade.`,
-	[NOX]: `Start Corrupt with ${NOX_START_BARRIER} Barrier, Max Barrier ${NOX_START_BARRIER}, ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice and no rune. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
+	[NOX]: `Start Corrupt with ${NOX_START_BASIC_DICE === 0 ? 'no' : NOX_START_BASIC_DICE} Basic attack dice and no rune. Gain ${NOX_ATTACK_VP} VP when you attack and steal ${NOX_CORRUPT_VP} VP from each player you corrupt, in place of the usual VP for attacks.`
 };
 /** The guardian's ability text, or null when it has none yet. */
 export const guardianAbilityText = (name: string | null | undefined): string | null =>
