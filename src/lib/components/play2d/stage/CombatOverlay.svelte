@@ -36,7 +36,7 @@
 		mergeCombatLog(myCombat?.log ?? []).map((line) => ({ line, text: displayCombatLine(line, mySeat) }))
 	);
 	// "14 attack − 5 (Fallen)": the status in the report gets its bolt.
-	const detailStatus = $derived(/^(.*\((Pure|Tainted|Corrupt|Fallen))(\).*)$/.exec(report?.detail ?? ''));
+	const detailStatus = $derived(/^(.*\()(Pure|Tainted|Corrupt|Fallen)(\).*)$/.exec(report?.detail ?? ''));
 	// Was this player corrupted in the fight? The fight records it on the player's side. Never
 	// search the log for the word: "Corrupt" is also a status name, so the initiative line of a
 	// Corrupt player ("Corrupt needs 7 or less of 12") made every fight read as a corruption
@@ -232,7 +232,7 @@
 			<div class="outcome" data-testid="combat-damage" role="status">
 				<strong>{report.damage}</strong>
 				<span>Monster Barrier <b>{report.barrier}</b></span>
-				{#if report.detail}<span class="detail">{#if detailStatus}{detailStatus[1]} <InitiativeBolt kind={statusBolt(detailStatus[2])} />{detailStatus[3]}{:else}{report.detail}{/if}</span>{/if}
+				{#if report.detail}<span class="detail">{#if detailStatus}{detailStatus[1]}<span class="status-bolt">{detailStatus[2]}<InitiativeBolt kind={statusBolt(detailStatus[2])} /></span>{detailStatus[3]}{:else}{report.detail}{/if}</span>{/if}
 			</div>
 		{/if}
 		{#if dieRolls.length || report?.initiative}
@@ -458,6 +458,13 @@
 		font-size: 0.85rem;
 		letter-spacing: normal;
 		color: var(--color-fog, #c2b9ce);
+	}
+	/* The status and its bolt stay together; the gap is spacing, not a character (the text reads "(Fallen)"). */
+	.status-bolt {
+		white-space: nowrap;
+	}
+	.status-bolt :global(.initiative-bolt) {
+		margin-left: 0.25em;
 	}
 	.detail {
 		flex-basis: 100%;

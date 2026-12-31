@@ -33,7 +33,7 @@ test('printed monster decks show personal kills, remaining cards and the current
 		const back = deck.locator('.face.back img');
 		await expect(back).toHaveAttribute(
 			'src',
-			'/monster-cards/difficulty-' + (i + 1) + '-back.webp?v=2'
+			'/monster-cards/difficulty-' + (i + 1) + '-back.webp?v=3'
 		);
 		await expect
 			.poll(() => back.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]))
@@ -85,7 +85,7 @@ test('the viewed Guardian ability stays beside status, including on a short phon
 	for (const [seat, name, rule, status] of [
 		['Red', 'Petra', 'Great Plains', 'Pure'],
 		['Blue', 'Nox', 'steal 1 VP', 'Corrupt'],
-		['Orange', 'Pip', '1 more damage for every unique Hero', 'Pure']
+		['Orange', 'Pip', 'You do not need to be Good to use the abilities of your Heroes', 'Pure']
 	]) {
 		await page.getByTestId('lb-row-' + seat).click();
 		const ability = page.getByTestId('profile-ability');
