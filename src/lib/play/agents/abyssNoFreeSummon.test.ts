@@ -44,9 +44,10 @@ describe('Arcane Abyss without the free Abyss Summon', () => {
 		const paying = (now.monsters ?? []).filter((m) =>
 			buildMonsterRewards(m.rewardTrack).some((o) => o.effect.type === 'action' && o.effect.action === 'abyssSummon')
 		);
-		// Four Difficulty 1 cards, four Difficulty 2 cards, one Difficulty 3 card and the permanent
-		// monster since the monster set was cut to 31 cards (Michael, 2026-11-30).
-		expect(paying).toHaveLength(10);
+		// Four Difficulty 1 cards, four Difficulty 2 cards, two Difficulty 3 cards (Arcane Synthesizer
+		// and, since 30 December 2026, its pair Fan Assassin) and the permanent monster.
+		expect(paying).toHaveLength(11);
+		expect(paying.filter((m) => m.stage === 3).map((m) => m.name).sort()).toEqual(['Arcane Synthesizer', 'Fan Assassin']);
 	});
 
 	it('tables without their own reward_rows keep the old free summon', () => {

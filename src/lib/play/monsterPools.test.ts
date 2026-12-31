@@ -153,12 +153,27 @@ describe('the monster decks of the game data', () => {
 		for (const m of plain) expect(kinds(m.rewardTrack)).toEqual(['vp5']);
 	});
 
-	it('Difficulty 3: six cards of 8 or 9 VP, none always in the pool', () => {
-		expect(deckOf(3)).toHaveLength(6);
+	it('Difficulty 3: twelve different cards of 8 or 9 VP in six pairs with the same numbers, none always in the pool', () => {
+		// Michael, 30 December 2026: "The 12 is good". Six new bosses take the place of the second
+		// copies of the six, each with exactly the numbers and rewards of its pair.
+		expect(deckOf(3)).toHaveLength(12);
+		expect(new Set(deckOf(3).map((m) => m.name)).size).toBe(12);
 		for (const m of deckOf(3)) {
 			expect([8, 9]).toContain(vp(m.rewardTrack));
+			expect(m.barrier).toBe(30);
 			expect(m.alwaysInPool).toBeUndefined();
 		}
+		const line = (m: NonNullable<typeof live.monsters>[number]) => JSON.stringify([m.barrier, m.damage, m.rewardTrack, m.chooseAmount, m.initiative]);
+		const by = new Map(deckOf(3).map((m) => [m.name, m]));
+		for (const [added, first] of [
+			['Abyss Ferryman', 'Black Phoenix'],
+			['Eclipse Moth', 'Moon Reaper'],
+			['Spirit Stag', 'Abyss Raven'],
+			['Night Kraken', 'Star Demon'],
+			['Void Knight', 'Arcane Dragon'],
+			['Fan Assassin', 'Arcane Synthesizer']
+		])
+			expect(line(by.get(added)!), added).toBe(line(by.get(first)!));
 	});
 
 	it('deals 2 cards per player in each deck; the first four of Difficulty 1 and 2 are the marked cards', () => {
@@ -172,7 +187,7 @@ describe('the monster decks of the game data', () => {
 					expect(deck(difficulty)).toHaveLength(4 + 2 * (players - 2));
 					expect(deck(difficulty).map((c) => c.id ?? '').filter((id) => marked(difficulty).includes(id)).sort()).toEqual(marked(difficulty));
 				}
-				// Difficulty 3: 2 per player since 7 December 2026 (second copies above 6 cards).
+				// Difficulty 3: 2 per player since 7 December 2026, from the twelve different cards.
 				expect(deck(3)).toHaveLength(2 * players);
 				expect(new Set(state.bags.monsters.contents.map((c) => c.guid)).size).toBe(state.bags.monsters.contents.length);
 				expect(state.monsterDecks!.map((x) => x.total)).toEqual([deck(1).length, deck(2).length, 2 * players]);
@@ -188,13 +203,13 @@ describe('the Difficulty 3 deck: 2 cards for each player', () => {
 		for (const players of [2, 3, 4, 5, 6])
 			expect(design.monsterPools!.find((r) => r.players === players && r.difficulty === 3)!.size).toBe(2 * players);
 	});
-	it('deals 2 per player; second copies of the cards fill a deck larger than the different cards', () => {
-		expect(different).toBe(6);
-		for (const players of [2, 3, 4]) {
+	it('deals 2 per player from the twelve different cards: no card twice at any player count', () => {
+		expect(different).toBe(12);
+		for (const players of [2, 3, 4, 5, 6]) {
 			const cards = game(design, players).bags.monsters.contents.filter((c) => c.difficulty === 3);
 			expect(cards).toHaveLength(2 * players);
 			expect(new Set(cards.map((c) => c.guid)).size).toBe(cards.length);
-			// No card more than twice, and no second copy while the different cards are enough.
+			// No second copy while the different cards are enough (twelve: never).
 			const perCard = Object.values(Object.groupBy(cards, (c) => String(c.id))).map((g) => g!.length);
 			expect(Math.max(...perCard)).toBe(2 * players > different ? 2 : 1);
 		}

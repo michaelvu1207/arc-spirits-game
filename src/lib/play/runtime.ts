@@ -1781,8 +1781,11 @@ function reduceCommand(
 				difficulty: monsterDifficulty(monster, catalog)
 			}));
 			// The Difficulty 3 deck holds 2 cards for each player (Michael, 7 December 2026: "2 * number
-			// of players"). When that is more than the different Difficulty 3 cards, each one is in the
-			// game twice (the second copy is the same card).
+			// of players"). Since 30 December 2026 there are twelve different Difficulty 3 cards
+			// (Michael: "The 12 is good"): six pairs with the same numbers and rewards, so the deck is
+			// dealt from all twelve at every player count and nothing is doubled. (Until then there were
+			// six, each in the game twice with 4 or more players; with 2 or 3 players only one of each.)
+			// The doubling below still serves a catalog with fewer different cards than the deck needs.
 			const calamity = monsterCards.filter((card) => card.difficulty === 3);
 			if ((monsterPoolSize(catalog.monsterPools, occupiedSeats.length, 3) ?? 0) > calamity.length)
 				monsterCards.push(...calamity.map((card) => ({ ...card, guid: `${card.guid}-2` })));
