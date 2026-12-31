@@ -591,7 +591,7 @@
 					spirits of your choice: {sacrificeText}. Your spirit board stays at {MAX_SPIRITS} slots,
 					so you may refill it afterwards.
 						Your initiative die shows your status less often the further you fall ({dieHits.join(' / ')} of
-						{INITIATIVE_DIE_SIDES} sides show {#each statusLevels as s, i (s.name)}{i ? ' / ' : ''}{s.name}&nbsp;<InitiativeBolt kind={statusBolt(s.name)} />{/each}).
+						{INITIATIVE_DIE_SIDES} sides show {#each statusLevels as s, i (s.name)}{i ? ' / ' : ''}<span class="status-bolt">{s.name}<InitiativeBolt kind={statusBolt(s.name)} /></span>{/each}).
 				</p>
 				<div class="status-list">
 					{#each statusLevels as s (s.name)}
@@ -599,7 +599,7 @@
 							<span class="status-dot" aria-hidden="true"></span>
 							<div class="icon-text">
 								<span class="entry-label"
-									>{s.name} <InitiativeBolt kind={statusBolt(s.name)} /> <span class="status-slots">· {s.slots} spirit slots</span></span
+									><span class="status-bolt">{s.name}<InitiativeBolt kind={statusBolt(s.name)} /></span> <span class="status-slots">· {s.slots} spirit slots</span></span
 								>
 								<p class="entry-desc">{s.note}</p>
 							</div>
@@ -829,6 +829,13 @@
 		border-radius: 50%;
 		background: var(--c);
 		box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent);
+	}
+	/* A status name and its bolt never part at a line end; the gap is spacing, not a character. */
+	.status-bolt {
+		white-space: nowrap;
+	}
+	.status-bolt :global(.initiative-bolt) {
+		margin-left: 0.25em;
 	}
 	.status-slots {
 		font-size: 0.78em;
