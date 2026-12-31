@@ -1,0 +1,30 @@
+{
+	"version": "0.3.37",
+	"createdAt": "2026-12-31T02:28:35.105Z",
+	"parent": "0.3.36",
+	"notes": "Four monsters have new names: Kelp Goblin (was Kelp Wisp), Arcane Synthesizer (was Moon Eater), Arcane Dragon (was Eclipse Dragon), Moon Reaper (was Dark Moon). The 31 monster cards and the three card backs have their final pictures. Numbers, rewards and rules are unchanged.",
+	"sha256": "cc68226ca20e7beade8cd038f7bd6eb16f3bd64d4ba73723f0a47d431002d801",
+	"rulesHash": "f858fb93f889c40f62f49edb15f20a43481f38c7653745ded5d62776dbee3c32",
+	"art": {
+		"id": "d6116b79e263fcae",
+		"files": 495
+	},
+	"counts": {
+		"hex_spirits": 65,
+		"classes": 55,
+		"origins": 8,
+		"monsters_v2": 31,
+		"icon_pool": 142,
+		"game_locations": 5,
+		"guardians": 9,
+		"editions": 2,
+		"custom_dice": 5,
+		"dice_sides": 30,
+		"game_location_rows": 7,
+		"monster_pools": 15,
+		"rules": 0,
+		"mat_items": 8,
+		"reward_row_assignments": 1
+	},
+	"source": "~/arcspirits-harness/lab-heroes/data"
+}

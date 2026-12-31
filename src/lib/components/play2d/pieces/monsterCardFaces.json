@@ -6,7 +6,7 @@
 	"storageFolder": "card_images/monsters_v2/niji-2026-11-11",
 	"cards": {
 		"8cde1195-4834-59f9-83df-4ae2dedce108": {
-			"v": "39bf9f9fea",
+			"v": "b82c50b6fb",
 			"name": "Ash Sprite",
 			"dbName": "Ash Sprite",
 			"barrier": 3,
@@ -18,7 +18,7 @@
 			]
 		},
 		"48d957cd-97a7-5caa-b8e2-485181f63a23": {
-			"v": "f2d43e7086",
+			"v": "bd249c20fd",
 			"name": "Lantern Ghost",
 			"dbName": "Lantern Ghost",
 			"barrier": 3,
@@ -29,7 +29,7 @@
 			]
 		},
 		"3da4f41c-8239-5bf8-b09d-8c138ddbc272": {
-			"v": "1291e155b6",
+			"v": "8bd29e0f3c",
 			"name": "Baby Yeti",
 			"dbName": "Baby Yeti",
 			"barrier": 3,
@@ -40,7 +40,7 @@
 			]
 		},
 		"7d8f53ad-6d28-5b4c-b7e6-d31b8d22753a": {
-			"v": "21626b1a86",
+			"v": "f704c73324",
 			"name": "Swamp Imp",
 			"dbName": "Swamp Imp",
 			"barrier": 3,
@@ -52,7 +52,7 @@
 			]
 		},
 		"1a01bab1-5cf8-53a3-bdeb-d04b792f4652": {
-			"v": "368f2b394a",
+			"v": "6ac42fae34",
 			"name": "Thorn Bud",
 			"dbName": "Thorn Bud",
 			"barrier": 3,
@@ -63,7 +63,7 @@
 			]
 		},
 		"b56af765-d6d1-5edf-a534-6c984baa9f01": {
-			"v": "21e703b409",
+			"v": "975eef315a",
 			"name": "Mud Slime",
 			"dbName": "Mud Slime",
 			"barrier": 3,
@@ -74,7 +74,7 @@
 			]
 		},
 		"cba5261d-692e-5cc2-b0c1-15dc83e3ba23": {
-			"v": "4da67ba788",
+			"v": "f4002375fd",
 			"name": "Wood Imp",
 			"dbName": "Wood Imp",
 			"barrier": 2,
@@ -86,7 +86,7 @@
 			]
 		},
 		"b2d1216e-93fd-50a2-918e-8f46acd0d9cd": {
-			"v": "461bd107d2",
+			"v": "12394b816c",
 			"name": "Snow Ghost",
 			"dbName": "Snow Ghost",
 			"barrier": 2,
@@ -97,9 +97,9 @@
 			]
 		},
 		"bec2f461-4b42-5f49-b1b7-22bb9853cab5": {
-			"v": "baf5e34b6a",
-			"name": "Kelp Wisp",
-			"dbName": "Kelp Wisp",
+			"v": "0476a4ebdd",
+			"name": "Kelp Goblin",
+			"dbName": "Kelp Goblin",
 			"barrier": 2,
 			"damage": 4,
 			"stage": 1,
@@ -108,7 +108,7 @@
 			]
 		},
 		"98be3d78-6765-5556-b4dc-1d32216339d2": {
-			"v": "8f48afee07",
+			"v": "b228df276a",
 			"name": "Moss Mite",
 			"dbName": "Moss Mite",
 			"barrier": 2,
@@ -119,7 +119,7 @@
 			]
 		},
 		"f2b20a8d-cfa5-59d3-a822-7a8446ab2795": {
-			"v": "18d3dbf91b",
+			"v": "cd65806a7e",
 			"name": "Cave Bat",
 			"dbName": "Cave Bat",
 			"barrier": 2,
@@ -131,7 +131,7 @@
 			]
 		},
 		"cba43974-7092-53f5-9ecd-dabfd5c3e106": {
-			"v": "f6be7c7f80",
+			"v": "01a586252f",
 			"name": "Lava Snail",
 			"dbName": "Lava Snail",
 			"barrier": 2,
@@ -142,7 +142,7 @@
 			]
 		},
 		"8e51a0ab-5694-5ae9-b49c-18df94ba0e07": {
-			"v": "026601ec81",
+			"v": "4a531507d1",
 			"name": "Abyss Lurker",
 			"dbName": "Abyss Lurker",
 			"barrier": 1,
@@ -154,7 +154,7 @@
 			]
 		},
 		"264a3f63-32dd-5c13-bd9b-bf7f41b354f0": {
-			"v": "b7513330a8",
+			"v": "805a027594",
 			"name": "Iron Hound",
 			"dbName": "Iron Hound",
 			"barrier": 7,
@@ -165,7 +165,7 @@
 			]
 		},
 		"1167f217-40ad-5032-9ac6-f37c4319e039": {
-			"v": "8085cc132a",
+			"v": "5f07e0a058",
 			"name": "Thorn Wyrm",
 			"dbName": "Thorn Wyrm",
 			"barrier": 7,
@@ -176,7 +176,7 @@
 			]
 		},
 		"005418cd-9cda-54a1-a7e9-13a493dbb03d": {
-			"v": "2e7538eaa6",
+			"v": "c1839e819b",
 			"name": "Vulture King",
 			"dbName": "Vulture King",
 			"barrier": 7,
@@ -187,7 +187,7 @@
 			]
 		},
 		"e03ddf1a-7f2f-5fff-8d95-a657eae884c5": {
-			"v": "7e14450b91",
+			"v": "36a2d29793",
 			"name": "Eel Queen",
 			"dbName": "Eel Queen",
 			"barrier": 6,
@@ -200,7 +200,7 @@
 			]
 		},
 		"3d285c0a-684c-597b-bde7-eaeb4bb98c75": {
-			"v": "115cfa13b4",
+			"v": "c8829ecf2e",
 			"name": "Banshee",
 			"dbName": "Banshee",
 			"barrier": 6,
@@ -211,7 +211,7 @@
 			]
 		},
 		"c90c8861-59ae-57af-88fb-258743308b9a": {
-			"v": "007cab9c3f",
+			"v": "aec9ee9c57",
 			"name": "Lava Ogre",
 			"dbName": "Lava Ogre",
 			"barrier": 6,
@@ -224,7 +224,7 @@
 			]
 		},
 		"74b736da-ed46-5651-911e-52ac62a443b9": {
-			"v": "2bcfda1a93",
+			"v": "705571261f",
 			"name": "Swamp Hydra",
 			"dbName": "Swamp Hydra",
 			"barrier": 6,
@@ -235,7 +235,7 @@
 			]
 		},
 		"33a1fded-4197-594c-9ca2-d50fb610ad1b": {
-			"v": "c825a0ec3d",
+			"v": "ec55d75144",
 			"name": "Stone Ram",
 			"dbName": "Stone Ram",
 			"barrier": 7,
@@ -248,7 +248,7 @@
 			]
 		},
 		"af728cee-f437-5896-b286-23d6f635f669": {
-			"v": "189f243e24",
+			"v": "87fa1c8483",
 			"name": "Reef Shark",
 			"dbName": "Reef Shark",
 			"barrier": 7,
@@ -259,7 +259,7 @@
 			]
 		},
 		"6bde0d70-b698-5f1a-a943-83191fef8912": {
-			"v": "f29ae34a9b",
+			"v": "5a8ec7bf0b",
 			"name": "Moss Bear",
 			"dbName": "Moss Bear",
 			"barrier": 7,
@@ -272,7 +272,7 @@
 			]
 		},
 		"2deb0fae-a4db-526e-94ad-4007003e7649": {
-			"v": "158596392e",
+			"v": "6528da655b",
 			"name": "Ember Serpent",
 			"dbName": "Ember Serpent",
 			"barrier": 6,
@@ -283,7 +283,7 @@
 			]
 		},
 		"4f9682b4-a6a0-58cb-9c54-80fb0ca671f0": {
-			"v": "4a256a3480",
+			"v": "8cafac860d",
 			"name": "Wasp Queen",
 			"dbName": "Wasp Queen",
 			"barrier": 6,
@@ -294,7 +294,7 @@
 			]
 		},
 		"5edc8362-223c-5947-9c87-0d4f347e1580": {
-			"v": "c8e94ee439",
+			"v": "3a0d6f8e09",
 			"name": "Black Phoenix",
 			"dbName": "Black Phoenix",
 			"barrier": 30,
@@ -306,9 +306,9 @@
 			]
 		},
 		"c6b63cec-879e-5653-87b1-8dd472940c96": {
-			"v": "1b1ecaf08c",
-			"name": "Dark Moon",
-			"dbName": "Dark Moon",
+			"v": "59c6b050e6",
+			"name": "Moon Reaper",
+			"dbName": "Moon Reaper",
 			"barrier": 30,
 			"damage": 7,
 			"stage": 3,
@@ -319,7 +319,7 @@
 			]
 		},
 		"d403f942-c55b-5ea1-9ae8-540955596813": {
-			"v": "9ca54c7a39",
+			"v": "ab288c95b0",
 			"name": "Abyss Raven",
 			"dbName": "Abyss Raven",
 			"barrier": 30,
@@ -331,7 +331,7 @@
 			]
 		},
 		"486af189-731a-5e3d-bbc6-a1b5803f3b36": {
-			"v": "12f8b758c5",
+			"v": "ebadbd9fa2",
 			"name": "Star Demon",
 			"dbName": "Star Demon",
 			"barrier": 30,
@@ -343,9 +343,9 @@
 			]
 		},
 		"ba8901d2-a0fa-5beb-8637-9cf51ff35225": {
-			"v": "74080dd95e",
-			"name": "Eclipse Dragon",
-			"dbName": "Eclipse Dragon",
+			"v": "a82254ffdc",
+			"name": "Arcane Dragon",
+			"dbName": "Arcane Dragon",
 			"barrier": 30,
 			"damage": 8,
 			"stage": 3,
@@ -355,9 +355,9 @@
 			]
 		},
 		"9582adb2-56ae-5be3-9868-5e471ebb1088": {
-			"v": "1091c2fb8a",
-			"name": "Moon Eater",
-			"dbName": "Moon Eater",
+			"v": "e3e81b9935",
+			"name": "Arcane Synthesizer",
+			"dbName": "Arcane Synthesizer",
 			"barrier": 30,
 			"damage": 8,
 			"stage": 3,
