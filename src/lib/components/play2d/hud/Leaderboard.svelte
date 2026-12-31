@@ -65,8 +65,8 @@
 
 	// My monster hand rides the top of the standings: how many monster cards I hold, and
 	// the one I am fighting (the card from my latest Abyss fight while it is still in my
-	// hand, else the first damaged card). Monster cards are private, so spectators and
-	// other seats see nothing here.
+	// hand, else the first damaged card). This row is local to my seat. Other players
+	// can see kept cards on the profile, but not a pending draw.
 	const HAND_LIMIT = MONSTER_HAND_LIMIT;
 	const myHand = $derived(mySeat ? (room.players[mySeat]?.monsterHand ?? []) : []);
 	const underAttack = $derived.by(() => {
@@ -244,14 +244,22 @@
 		gap: 8px;
 		padding: 2px 0;
 	}
+	/* The standings scroll vertically, so nothing can hang over the left edge.
+	   Let the text column shrink beside the fixed avatar, not the icons in it. */
+	.boss,
+	.lb-row,
+	.meta,
+	.meta-row {
+		min-width: 0;
+		max-width: 100%;
+	}
 	.boss-name {
-		max-width: var(--lb-name-w, 8rem);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		max-width: 100%;
+		text-align: right;
+		overflow-wrap: anywhere;
 		font-family: var(--font-display);
-		font-size: 0.95rem;
-		letter-spacing: 0.05em;
+		font-size: var(--lb-name-size, 0.88rem);
+		letter-spacing: 0.04em;
 		text-transform: uppercase;
 		color: color-mix(in srgb, var(--mon) 22%, #fff);
 		line-height: 1.05;
@@ -263,7 +271,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 3px;
-		padding: 1px 7px;
+		padding: 1px 5px;
 		border-radius: 999px;
 		font-family: var(--font-display);
 		font-size: var(--lb-chip-size, 0.82rem);
@@ -292,19 +300,19 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		align-items: center;
-		gap: 2px 6px;
+		gap: 2px 4px;
 		max-width: 100%;
 	}
 	.bounty-label {
 		font-size: 0.54rem;
-		letter-spacing: 0.16em;
+		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		color: color-mix(in srgb, var(--mon) 38%, #fff 50%);
 	}
 	.bounty-icons {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: 2px;
 	}
 	.bounty-or {
 		font-family: var(--font-display);
@@ -314,8 +322,8 @@
 		color: #ffd27a;
 	}
 	.bounty-ic {
-		width: var(--lb-bounty-size, 21px);
-		height: var(--lb-bounty-size, 21px);
+		width: var(--lb-bounty-size, 18px);
+		height: var(--lb-bounty-size, 18px);
 		display: grid;
 		place-items: center;
 	}
@@ -513,7 +521,9 @@
 	.meta-row {
 		display: inline-flex;
 		align-items: center;
-		gap: 9px;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 3px 5px;
 	}
 	.potential {
 		display: inline-flex;
@@ -521,7 +531,7 @@
 		justify-content: flex-end;
 		flex-wrap: wrap;
 		gap: 3px;
-		max-width: var(--lb-potential-w, 9rem);
+		max-width: min(100%, var(--lb-potential-w, 9rem));
 	}
 	.pot {
 		width: var(--lb-pip-size, 14px);
@@ -556,7 +566,7 @@
 		font-size: var(--lb-name-size, 0.82rem);
 		letter-spacing: 0.04em;
 		color: var(--color-parchment, #e7e0cf);
-		max-width: var(--lb-name-w, 8rem);
+		max-width: min(100%, var(--lb-name-w, 8rem));
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -665,7 +675,7 @@
 		height: var(--lb-me-pip-size, 18px);
 	}
 	.lb-row.me .potential {
-		max-width: calc(var(--lb-potential-w, 9rem) * 1.3);
+		max-width: min(100%, var(--lb-potential-w, 9rem) * 1.3);
 	}
 	.lb-row.me .meta {
 		gap: 5px;
@@ -754,16 +764,26 @@
 	}
 
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-		.lb-row,
-		.meta,
-		.meta-row {
-			max-width: 100%;
-			min-width: 0;
+		/* A long boss name needs the whole narrow column above the sigil. */
+		.boss {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			justify-items: end;
+			gap: 3px 4px;
 		}
-		.meta-row {
-			gap: 3px 5px;
-			flex-wrap: wrap;
-			justify-content: flex-end;
+		.boss .meta {
+			display: contents;
+		}
+		.boss-name {
+			grid-column: 1 / -1;
+		}
+		.boss-av {
+			grid-column: 2;
+			grid-row: 2 / span 2;
+		}
+		.chip {
+			padding-inline: 2px;
+			gap: 1px;
 		}
 	}
 	@media (max-width: 600px) and (orientation: portrait) {

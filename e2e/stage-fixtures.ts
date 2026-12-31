@@ -7,7 +7,7 @@ import { spiritImageMap } from '../src/lib/components/play2d/helpers';
 import { getAssetState, loadAssets } from '../src/lib/stores/assetStore.svelte';
 import { makePlayer } from '../src/lib/play/effects/classes/testHelpers';
 import { BASE_RUNES } from '../src/lib/play/baseRunes';
-import type { CombatState, SeatColor } from '../src/lib/play/types';
+import type { CombatState, MonsterState, SeatColor } from '../src/lib/play/types';
 
 let dispose = () => {};
 
@@ -60,7 +60,8 @@ export async function showAbyssTable(
 		draws?: number;
 		fights?: number;
 		spent?: boolean;
-	}
+	},
+	damagedBoss?: MonsterState
 ) {
 	const { createLobbyState, buildSessionProjection } = await import('../src/lib/play/runtime');
 	const { testMonsterCard } = await import('../src/lib/play/testing/monsterCards');
@@ -82,6 +83,9 @@ export async function showAbyssTable(
 		difficulty2Kills: 1,
 		difficulty3Kills: 0,
 		navigationDestination: plains ? 'Forest Region' : 'Arcane Abyss',
+		...(damagedBoss
+			? { monsterHand: [damagedBoss], barrier: 10, maxBarrier: 10, victoryPoints: 28 }
+			: {}),
 		...(plains
 			? {
 					mats: Object.entries(BASE_RUNES)

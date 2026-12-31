@@ -784,7 +784,10 @@
 						disabled={busy || action.disabled}
 						onclick={() => onAction?.(action.key)}
 					>
-						{#if action.icon}<img src={action.icon} alt="" />{/if}{action.label}{#if action.note}<span class="ghost-note">{action.note}</span>{/if}
+						<span class="action-label">
+							{#if action.icon}<img src={action.icon} alt="" />{/if}{action.label}
+						</span>
+						{#if action.note}<span class="ghost-note">{action.note}</span>{/if}
 					</button>
 				{/each}
 			{/if}
@@ -1030,6 +1033,20 @@
 	.row.decks.four {
 		--columns: 4;
 	}
+	/* The card height can shrink much faster than the available width.
+	   Give its action and warning room without growing the card itself. */
+	@container (height < 245px) {
+		.home .stack,
+		.home .hand {
+			min-width: min(40cqw, 7.5rem);
+		}
+		.home .hand .floater {
+			width: var(--w);
+		}
+		.stack .name {
+			display: none;
+		}
+	}
 	.abyss:has(.sub) .row.decks {
 		--deck-reserve: 106px;
 	}
@@ -1148,6 +1165,20 @@
 	}
 	.cta.wait {
 		color: var(--brand-amber-soft, #ffd56a);
+	}
+	/* Keep the icon with the summon label. In a narrow stage its battle cost
+	   goes on the next line instead of being clipped by the side columns. */
+	.ghosts .ghost {
+		max-width: 100%;
+		white-space: normal;
+		flex-wrap: wrap;
+		align-content: center;
+		row-gap: 0.12rem;
+	}
+	.action-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
 	}
 	.ghost-note {
 		font-size: 0.62rem;

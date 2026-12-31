@@ -78,6 +78,98 @@ test('printed monster decks show personal kills, remaining cards and the current
 	await expect(page.getByTestId('pass-turn')).toBeEnabled();
 });
 
+for (const touch of [false, true]) {
+	test.describe(`standings on ${touch ? 'touch' : 'desktop'}`, () => {
+		test.use({ hasTouch: touch });
+		test('the full boss name, rewards, ten Barrier pips and summon action fit', async ({
+			page
+		}) => {
+			const [id, face] = Object.entries(faces.cards).find(
+				([, card]) => card.name === 'Arcane Synthesizer'
+			)!;
+			const card = testMonsterCard(null, {
+				id,
+				name: face.name,
+				difficulty: 3,
+				hp: 13,
+				maxHp: face.barrier,
+				damage: face.damage,
+				rewardTrack: face.rewards
+			});
+			await page.evaluate(
+				async ({ fixtures, card }) =>
+					(await import(fixtures)).showAbyssTable(false, undefined, card),
+				{ fixtures, card }
+			);
+			const board = page.getByTestId('leaderboard');
+			const summon = page.getByTestId('interaction-0');
+			await expect(summon).toContainText('uses your battle action');
+			await expect(board.locator('.boss-name')).toHaveText(face.name);
+			await expect(board.locator('.bounty-ic')).toHaveCount(face.rewards.length);
+			await expect(page.getByTestId('lb-row-Red').locator('.pot')).toHaveCount(10);
+			await page.evaluate(() => document.fonts.ready.then(() => true));
+			for (const [width, height] of touch
+				? [
+						[844, 390],
+						[568, 320]
+					]
+				: [
+						[1440, 900],
+						[1024, 768]
+					]) {
+				await page.setViewportSize({ width, height });
+				await expect(board).toBeVisible();
+				for (const id of ['abyss-draw-stack', 'monster-hand-0']) {
+					await expect(page.getByTestId(id).locator('.labels')).toBeInViewport({
+						ratio: 0.98,
+						timeout: 3000
+					});
+				}
+				await expect(summon).toBeInViewport({ ratio: 0.99, timeout: 3000 });
+				await expect
+					.poll(
+						() =>
+							summon.evaluate((button) => {
+								const stage = button.closest('.stage-cell')!.getBoundingClientRect();
+								const box = button.getBoundingClientRect();
+								return (
+									box.width > 0 &&
+									box.height >= 44 &&
+									box.left >= stage.left - 1 &&
+									box.right <= stage.right + 1 &&
+									button.scrollWidth <= button.clientWidth + 1
+								);
+							}),
+						{ timeout: 3000 }
+					)
+					.toBe(true);
+				await expect
+					.poll(
+						() =>
+							board.evaluate((el) => {
+								const col = el.closest('.players-col')!.getBoundingClientRect();
+								const parts = el.querySelectorAll<HTMLElement>(
+									'.boss-name, .chip, .bounty-label, .bounty-ic, .pot, .pts, .atk, .av, .lives'
+								);
+								return Array.from(parts)
+									.filter((part) => {
+										const box = part.getBoundingClientRect();
+										return (
+											box.left < col.left - 1 ||
+											box.right > col.right + 1 ||
+											part.scrollWidth > part.clientWidth + 1
+										);
+									})
+									.map((part) => part.classList[0]);
+							}),
+						{ timeout: 3000 }
+					)
+					.toEqual([]);
+			}
+		});
+	});
+}
+
 test('the viewed Guardian ability stays beside status, including on a short phone', async ({
 	page
 }) => {
