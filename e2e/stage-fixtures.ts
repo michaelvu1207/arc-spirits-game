@@ -150,7 +150,13 @@ export async function showAbyssTable(
 }
 
 /** Rebuild the real board with the same resolved encounter a reconnect would deliver. */
-export async function showEncounter(gameId: string, seatColor: SeatColor, id: string) {
+export async function showEncounter(
+	gameId: string,
+	seatColor: SeatColor,
+	id: string,
+	log: string[] = ['Both sides attack.']
+) {
+	const { installScrollLock } = await import('../src/lib/play/touchSurface');
 	const { createLobbyState, buildSessionProjection } = await import('../src/lib/play/runtime');
 	const { default: GameBoard2D } =
 		await import('../src/lib/components/play2d/board/GameBoard2D.svelte');
@@ -182,13 +188,15 @@ export async function showEncounter(gameId: string, seatColor: SeatColor, id: st
 				rolled: true,
 				damageDealt: 1
 			})),
-			log: ['Both sides attack.']
+			log
 		}
 	];
 	const member = { id: seatColor, role: 'player' as const, seatColor, displayName: seatColor };
 	const room = buildSessionProjection(state, member);
 	const view = mount(GameBoard2D, { target, props: { room, member, assets: getAssetState() } });
+	const unlock = installScrollLock();
 	dispose = () => {
+		unlock();
 		void unmount(view);
 		target.remove();
 	};

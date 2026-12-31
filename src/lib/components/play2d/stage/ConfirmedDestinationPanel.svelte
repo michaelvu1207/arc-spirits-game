@@ -35,7 +35,7 @@
 	}
 </script>
 
-<div class="confirmed" style="--accent: {accent}" data-testid="confirmed-destination">
+<div class="confirmed" style="--accent: {accent}" data-testid="confirmed-destination" data-scrolls>
 	<span class="game-eyebrow eyebrow">You have chosen this location</span>
 	<h2 class="name">{locationLabel(destination)}</h2>
 

@@ -216,6 +216,7 @@
 		class="tray"
 		class:compact={!!fit && fit.height < 460}
 		data-testid="draw-tray"
+		data-scrolls
 		aria-busy={summoningGuid !== null}
 		bind:this={trayEl}
 	>

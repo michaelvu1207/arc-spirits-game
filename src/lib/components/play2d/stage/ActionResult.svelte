@@ -11,7 +11,7 @@
 	const lines = $derived(result?.log ?? []);
 </script>
 
-<section class="result" data-testid="action-result">
+<section class="result" data-testid="action-result" data-scrolls>
 	<span class="game-eyebrow amber eyebrow">{result?.label ?? 'Action'} complete</span>
 	<ul class="log">
 		{#if lines.length > 0}

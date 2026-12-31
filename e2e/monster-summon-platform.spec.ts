@@ -435,3 +435,59 @@ test.describe('Great Plains touch targets', () => {
 		await expect(t('plains-rune-1')).toHaveAttribute('aria-pressed', 'true');
 	});
 });
+
+test.describe('combat on a short phone', () => {
+	test.use({ hasTouch: true, viewport: { width: 568, height: 320 } });
+
+	test('a swipe or wheel over the fight scrolls the log, not the world', async ({
+		page,
+		browserName
+	}) => {
+		await page.evaluate(async (path) => {
+			await (await import(path)).showEncounter('scroll', 'Red', 'long', [
+				'Red rolls the initiative die: 1 (Pure is on sides 1 to 8 of 12) — shows Pure, 1 initiative.',
+				'Blue rolls the initiative die: 3 (Pure is on sides 1 to 8 of 12) — shows Pure, 1 initiative.',
+				...Array(12).fill('Both sides attack.')
+			]);
+		}, fixtures);
+		const panel = page.getByTestId('combat-overlay');
+		const next = page.getByTestId('combat-continue');
+		await page.getByTestId('combat-show-all').tap();
+		await expect(panel.locator('.die-face')).toHaveCount(2);
+		const bolts = panel.locator('.initiative-bolt');
+		await expect(bolts).toHaveCount(4);
+		for (const bolt of await bolts.all()) await expect(bolt).toBeInViewport({ ratio: 0.99 });
+		await expect(panel).toContainText('shows your bolt: 1 initiative');
+		await expect(panel).toHaveCSS('opacity', '1');
+		const { x, y, distance } = await panel.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height * 0.8, distance: r.height / 2 };
+		});
+		// Programmatic scrolling would pass even if the board swallowed every input.
+		if (browserName === 'chromium') {
+			const session = await page.context().newCDPSession(page);
+			try {
+				for (let i = 0; i <= 8; i++) {
+					await session.send('Input.dispatchTouchEvent', {
+						type: i === 0 ? 'touchStart' : 'touchMove',
+						touchPoints: [{ x, y: y - (i * distance) / 8 }]
+					});
+				}
+				await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			} finally {
+				await session.detach();
+			}
+		} else {
+			await page.mouse.move(x, y);
+			await page.mouse.wheel(0, distance);
+		}
+		await expect
+			.poll(() => panel.evaluate((el) => el.scrollTop), { timeout: 3000 })
+			.toBeGreaterThan(0);
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+		await expect(next).toBeInViewport({ ratio: 0.99 });
+		await next.tap();
+		await expect(panel).toHaveCount(0);
+		await expect(page.getByTestId('lb-row-Red')).toBeVisible();
+	});
+});

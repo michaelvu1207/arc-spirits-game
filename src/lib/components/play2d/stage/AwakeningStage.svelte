@@ -314,7 +314,7 @@
 </script>
 
 {#if awakeningChoices.length > 0 || pickingOffer || awakenOffers.length > 0 || awakenLocked.length > 0 || manualPrompts.length > 0}
-	<div class="scene-flow" class:takeover-host={!!pickingOffer} data-testid="awakening-actions">
+	<div class="scene-flow" class:takeover-host={!!pickingOffer} data-testid="awakening-actions" data-scrolls>
 		{#if pickingOffer}
 			<!-- W1a payment takeover: the stage becomes the picker. Selections stage
 			     into the cost meter; nothing is spent until Confirm sends the exact

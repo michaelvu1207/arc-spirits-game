@@ -721,11 +721,25 @@
 	   the log fit under the stage title; the panel scrolls if a long log still overflows. */
 	@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
 		.combat {
-			gap: 0.4rem;
-			padding: 0.65rem 0.9rem 0.75rem;
+			gap: clamp(0.25rem, 2vh - 0.15rem, 0.4rem);
+			padding: 0.5rem 0.9rem 0.75rem;
 			border-radius: 8px;
 			overflow-y: auto;
 			overscroll-behavior: contain;
+		}
+		/* Keep the two dice side by side. A long name wraps inside its
+		   half rather than pushing the monster's roll below the fold. */
+		.dice-row {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0.25rem 0.6rem;
+		}
+		.order {
+			grid-column: 1 / -1;
+		}
+		.die-text {
+			line-height: 1.2;
+			overflow-wrap: anywhere;
 		}
 		.eyebrow {
 			font-size: 0.66rem;

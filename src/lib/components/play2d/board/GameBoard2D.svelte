@@ -1258,9 +1258,11 @@
 				? 'profile'
 				: replacingDice || playerNavigation || needsPixiaGain || stageTakeover === 'monster'
 					? 'choice'
-					: room.phase === 'location' && myPlayer?.navigationDestination === 'Arcane Abyss'
-						? 'abyss'
-						: null}
+					: activeAction === 'combat'
+						? 'combat'
+						: room.phase === 'location' && myPlayer?.navigationDestination === 'Arcane Abyss'
+							? 'abyss'
+							: null}
 		>
 			{#snippet left()}
 				{#if !e2eMode && room.status === 'active' && mySeat}

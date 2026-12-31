@@ -25,7 +25,7 @@
 		foot: Snippet;
 		right: Snippet;
 		/** On small screens, give card and dice choices room for full-sized targets. */
-		focus?: 'choice' | 'abyss' | 'profile' | null;
+		focus?: 'choice' | 'abyss' | 'profile' | 'combat' | null;
 		/** The stage cell's element (the board measures the realm dive from it). */
 		stageCell?: HTMLDivElement | null;
 		/** On a paged phone: the side page shown instead of the stage, if any. */
@@ -205,6 +205,13 @@
 		width: 100%;
 		pointer-events: auto;
 	}
+	/* The stage lets gestures pass through its gaps to the world. A scroll
+	   region is a control too, including the text and gaps between its buttons. */
+	.stage-main :global([data-scrolls]) {
+		pointer-events: auto;
+		touch-action: pan-y;
+		overscroll-behavior-y: contain;
+	}
 	.stage-main :global(button),
 	.stage-main :global(a),
 	.stage-main :global(input),
@@ -352,6 +359,16 @@
 			display: none;
 		}
 	}
+	/* On short, narrow devices the two dice and the log need the centre.
+	   Restore the columns as soon as Continue dismisses the report. */
+	@media (orientation: landscape) and (max-width: 820px) {
+		.pager[data-focus='combat'] {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.pager[data-focus='combat'] :is(.trait-col, .players-col) {
+			display: none;
+		}
+	}
 	/* Keep the player list: it is how you switch or close a profile. */
 	@media (orientation: landscape) and (max-width: 760px) {
 		.pager[data-focus='profile'] {
@@ -368,14 +385,14 @@
 			grid-area: 2 / 1;
 			padding-top: 0;
 		}
-		.pager:is([data-focus='choice'], [data-focus='abyss']) {
+		.pager:is([data-focus='choice'], [data-focus='abyss'], [data-focus='combat']) {
 			--stage-instruction-top: 0.1rem;
 			--stage-instruction-height: 1.6rem;
 			--stage-title-size: 1.15rem;
 			--stage-view-gap: 0.25rem;
 			padding-bottom: 0.25rem;
 		}
-		.pager:is([data-focus='choice'], [data-focus='abyss']) .stage-cell {
+		.pager:is([data-focus='choice'], [data-focus='abyss'], [data-focus='combat']) .stage-cell {
 			padding-block: 0;
 		}
 	}
