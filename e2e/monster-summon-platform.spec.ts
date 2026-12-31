@@ -401,7 +401,18 @@ test('Spirit World Heroes show front art on the card, aura and flight; Abyss sta
 		const card = cards.nth(i);
 		await expect(card.locator('img')).toHaveAttribute('src', new RegExp(path + '$'));
 		await expect(card).toHaveAttribute('style', new RegExp(path));
-		await card.locator('img').evaluate((el: HTMLImageElement) => el.decode());
+		// WebKit can abort decode() if the lazy image has a src attribute but
+		// hasn't selected that resource yet. Wait for the expected file, not a
+		// timer; a broken image or a fallback to different artwork must fail.
+		const image = card.locator('img');
+		await expect
+			.poll(() =>
+				image.evaluate((el: HTMLImageElement) =>
+					el.complete && el.naturalWidth > 0 && el.naturalHeight > 0 ? el.currentSrc : ''
+				)
+			)
+			.toMatch(new RegExp(path + '$'));
+		await image.evaluate((el: HTMLImageElement) => el.decode());
 	}
 	await page
 		.getByTestId('draw-tray')
