@@ -69,7 +69,9 @@ const DRAW_CATALOG: PlayCatalog = {
 		classes: { Fighter: 1 },
 		origins: { Forest: 1 }
 	})),
-	locations: [{ name: 'Water Region', originId: null, rewardRows: MIXED_REWARD_ROWS }]
+	// The three region actions come from regionRules, not catalog overrides.
+	// Use the catalog-driven Abyss row to actually exercise a mixed gain.
+	locations: [{ name: 'Arcane Abyss', originId: null, rewardRows: MIXED_REWARD_ROWS }]
 };
 
 const RED: GameActor = { memberId: 'm-red', displayName: 'Red', role: 'host', seatColor: 'Red' };
@@ -155,13 +157,13 @@ function drawState(seed: number): PublicGameState {
 	state = applyWithCatalog(
 		state,
 		RED,
-		{ type: 'lockNavigation', destination: 'Water Region' },
+		{ type: 'lockNavigation', destination: 'Arcane Abyss' },
 		DRAW_CATALOG
 	);
 	state = applyWithCatalog(
 		state,
 		BLUE,
-		{ type: 'lockNavigation', destination: 'Water Region' },
+		{ type: 'lockNavigation', destination: 'Arcane Abyss' },
 		DRAW_CATALOG
 	);
 	return applyWithCatalog(state, RED, { type: 'forceAdvancePhase' }, DRAW_CATALOG);

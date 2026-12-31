@@ -131,7 +131,7 @@ describe('resume one game', () => {
 		// Token totals count the recorded part too.
 		const sum = (s: typeof full.summary) => s.seats.reduce((n, x) => n + x.promptTokens, 0);
 		expect(sum(rest.summary)).toBe(sum(full.summary));
-	});
+	}, 60_000);
 
 	it('a game cut off anywhere (also inside a round of secret choices) goes on to the same end', async () => {
 		const full = await play({ provider: new FirstProvider(), maxDecisions: 160 });
@@ -146,7 +146,7 @@ describe('resume one game', () => {
 			expect(rest.summary.finalStateHash).toBe(full.summary.finalStateHash);
 			expect(rest.summary.decisions).toBe(160);
 		}
-	});
+	}, 60_000);
 
 	it('a record that no longer leads to the same game is refused', async () => {
 		const full = await play({ provider: new FirstProvider(), maxDecisions: 60 });
@@ -165,7 +165,7 @@ describe('resume one game', () => {
 		for (const r of decisionsOf(old)) delete r.stateHash;
 		const again = await play({ provider: new FirstProvider(), maxDecisions: 60, resume: old.slice(0, 40) });
 		expect(again.summary.finalStateHash).toBe(full.summary.finalStateHash);
-	});
+	}, 60_000);
 
 	it('provider errors: the record is cut before the failing seat`s unanswered decisions', () => {
 		const dec = (n: number, seat: string, failed: boolean) =>

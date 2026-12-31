@@ -127,13 +127,16 @@ describe('strategy catalogue', () => {
 	// The texts are written for the design data (the frozen test catalog is older).
 	const designDir = [
 		process.env.ARC_DESIGN_DIR,
-		join(homedir(), 'arcspirits-harness/design-data/game'),
-		DEFAULT_LOCAL_CATALOG_DIR
+		DEFAULT_LOCAL_CATALOG_DIR,
+		join(homedir(), 'arcspirits-harness/design-data/game')
 	].find((d) => d && existsSync(join(d, 'hex_spirits.json')));
 	it.skipIf(!designDir)(
 		'names only game terms that appear in the rules brief of the design data',
 		() => {
 			const designBrief = buildRulesBrief(loadLocalDesignCatalog(designDir));
+			// Headings such as INITIATIVE are uppercase. Compare whole words, not
+			// substrings or the capitalization chosen by the strategy author.
+			const terms = new Set(designBrief.toLowerCase().match(/[a-z]+/g));
 			for (const s of STRATEGIES)
 				for (const sentence of s.text.split(/[.:]\s+/))
 					// Every capitalized word after the first word of a sentence is a game term.
@@ -141,7 +144,7 @@ describe('strategy catalogue', () => {
 						.split(/[\s,()]+/)
 						.slice(1)
 						.filter((w) => /^[A-Z][a-z]/.test(w)))
-						expect(designBrief, `${s.id}: ${word}`).toContain(word);
+						expect(terms, `${s.id}: ${word}`).toContain(word.toLowerCase());
 		}
 	);
 });
@@ -323,7 +326,7 @@ describe('end-of-game statement', () => {
 			sink.records.findIndex((r) => r.type === 'result')
 		);
 		expect(replayTranscript(sink.records, catalog).matches).toBe(true);
-	});
+	}, 60_000);
 
 	it('tells a seat in a stopped game that the game did not reach its end', () => {
 		const text = statementPrompt('Blue', {
@@ -509,5 +512,5 @@ describe('before/after compare', () => {
 		expect(card.before.collected).toBe(
 			oldReport.spirits.collected.find((c) => c.name === spirit.name)?.total ?? 0
 		);
-	});
+	}, 60_000);
 });

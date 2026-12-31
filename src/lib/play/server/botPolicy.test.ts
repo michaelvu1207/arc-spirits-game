@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { applyGameCommand, applyDeadlineAdvance, createLobbyState } from '../runtime';
 import { createRng, nextInt, type RngState } from '../rng';
+import { AWAKEN_SPIRIT_IDS } from '../effects/awakenHandlers';
 import {
 	botActorFor,
 	botSeatNeedsToAct,
@@ -283,14 +284,16 @@ describe('bot policy — full simultaneous round loop', () => {
 // framework + awakening gate switched ON: every starting spirit carries a real
 // class (so onTrain/onCultivate/onMonsterKill/awakeningPhase effects fire) and the
 // players hold face-down spirits with a mix of awaken conditions (free /
-// rune_cost / scripted text) plus enough runes/dice to pay them. The bots issue
+// rune_cost / scripted text) plus enough resources to pay them. The bots issue
 // `awakenSpirit` against the auto-eligible slots each cleanup, exercising the gate
 // + the `awakening` trigger. Deterministic (seeded) end-to-end.
 
 // Spirit ids whose scripted text-awaken + rune_cost behavior we exercise.
 const FIELD_NURSE_ID = 'd7987d17-40af-431e-b765-9cd9dc072245'; // rune_cost: Any Rune ×1
 const ANY_RUNE_ID = '7ca279f0-1ca8-484a-a86e-0a87aaa7b312';
-const SPACE_INVADER_ID = 'b3068fcf-d197-4030-ba55-29ac1621f9a9'; // text: discard 4 attack dice
+// The old Space Invader id is now Shadow Fighter. Use a current, payable
+// scripted cost, not a retired condition keyed to a different card.
+const CULTIST_ID = AWAKEN_SPIRIT_IDS.moonCultist;
 
 /**
  * Effects-and-awakening-enabled catalog. Each Spirit-World spirit carries a class
@@ -332,16 +335,16 @@ function heldRune(slotIndex: number, runeId: string) {
 }
 
 /**
- * Seed each active player with face-down spirits + the runes/dice to awaken them:
+ * Seed each active player with face-down spirits + the resources to awaken them:
  *   - a FREE face-down spirit (Huntress class → fires the `awakening`
  *     trigger when flipped),
  *   - a rune_cost spirit (Field Nurse, payable with one held Any-Rune),
- *   - a scripted-text spirit (Space Invader, payable by discarding 4 attack dice).
+ *   - a scripted-text spirit (Moon Cultist, payable with a second Moon spirit).
  * The catalog must carry these spirits' awaken conditions so the gate resolves.
  */
 function seedAwakenables(state: PublicGameState, catalog: PlayCatalog): void {
 	// Register the awaken-bearing spirits in the catalog (Field Nurse rune_cost,
-	// Space Invader scripted text), plus a free Dragon-Warrior spirit.
+	// Moon Cultist scripted text), plus a free Tide Huntress spirit.
 	catalog.spirits.push(
 		{
 			id: FIELD_NURSE_ID,
@@ -352,12 +355,12 @@ function seedAwakenables(state: PublicGameState, catalog: PlayCatalog): void {
 			awaken: { kind: 'rune_cost', mats: [{ runeId: ANY_RUNE_ID, name: 'Any Rune', kind: 'rune', count: 1, wildcard: true }] }
 		},
 		{
-			id: SPACE_INVADER_ID,
-			name: 'Space Invader',
-			cost: 2,
-			classes: { Fighter: 1 },
-			origins: { Forest: 1 },
-			awaken: { kind: 'text', text: 'Discard 4 of any attack dice.' }
+			id: CULTIST_ID,
+			name: 'Moon Cultist',
+			cost: 7,
+			classes: { 'Moon Cultist': 1 },
+			origins: { Moon: 1 },
+			awaken: { kind: 'text', text: 'Discard another Moon spirit.' }
 		},
 		{ id: 'fx-free', name: 'FX Free', cost: 2, classes: { 'Tide Huntress': 1 }, origins: { Forest: 1 } }
 	);
@@ -369,9 +372,14 @@ function seedAwakenables(state: PublicGameState, catalog: PlayCatalog): void {
 		player.spirits.push(
 			faceDownSlot(base + 1, 'fx-free', 'FX Free', { 'Tide Huntress': 1 }),
 			faceDownSlot(base + 2, FIELD_NURSE_ID, 'Field Nurse', { 'Hero Mintyheart': 1 }),
-			faceDownSlot(base + 3, SPACE_INVADER_ID, 'Space Invader', { Fighter: 1 })
+			{
+				...faceDownSlot(base + 3, CULTIST_ID, 'Moon Cultist', { 'Moon Cultist': 1 }),
+				cost: 7,
+				origins: { Moon: 1 }
+			}
 		);
-		// Runes to pay Field Nurse + attack dice for Space Invader, every round.
+		// Seed one valid sacrifice and one rune, plus dice for the combat sweep.
+		player.spirits[0].origins = { Moon: 1 };
 		player.mats.push(heldRune(player.mats.length + 1, ANY_RUNE_ID));
 		for (let d = 0; d < 6; d += 1) {
 			player.attackDice.push({ instanceId: `${seat}-die-${d}`, tier: 'basic' });
@@ -397,7 +405,7 @@ describe('bot policy — Phase 7 integration sweep (effects + awakening ON)', ()
 				s.origins = { Forest: 1 };
 			});
 		}
-		// Seed face-down spirits (free / rune_cost / scripted text) + the runes/dice
+		// Seed face-down spirits (free / rune_cost / scripted text) + the resources
 		// to pay them, so the awakening gate is genuinely exercised at cleanup.
 		seedAwakenables(state, catalog);
 
@@ -551,15 +559,17 @@ describe('bot policy — Phase 7 integration sweep (effects + awakening ON)', ()
 		expect(state.phase).toBe('awakening');
 
 		// At the awakening step the free + payable rune_cost + satisfiable scripted-text
-		// slots are all auto-eligible (they were seeded with the runes/dice to pay).
+		// slots are all auto-eligible (they were seeded with the resources to pay).
 		for (const seat of state.activeSeats) {
 			const player = state.players[seat];
 			if (!player) continue;
 			const faceDownIds = player.spirits.filter((s) => s.isFaceDown).map((s) => s.id);
+			expect(faceDownIds).toContain(CULTIST_ID);
+			const sacrifice = player.spirits.find((s) => s.id !== CULTIST_ID && s.origins.Moon)!;
 			for (const id of faceDownIds) {
 				const slot = player.spirits.find((s) => s.id === id && s.isFaceDown);
 				if (!slot) continue;
-				// Each seeded face-down spirit (free / Field Nurse / Space Invader) is
+				// Each seeded face-down spirit (free / Field Nurse / Moon Cultist) is
 				// auto-awakenable, so it appears in awakenEligible.
 				expect(player.awakenEligible).toContain(slot.slotIndex);
 			}
@@ -574,6 +584,9 @@ describe('bot policy — Phase 7 integration sweep (effects + awakening ON)', ()
 				expect(res.ok, `awakenSpirit slot ${slotIndex} for ${seat} should be legal`).toBe(true);
 				if (res.ok) state = res.state;
 			}
+			const after = state.players[seat]!.spirits;
+			expect(after.find((s) => s.id === CULTIST_ID)?.isFaceDown).toBe(false);
+			expect(after.some((s) => s.slotIndex === sacrifice.slotIndex)).toBe(false);
 		}
 	});
 });

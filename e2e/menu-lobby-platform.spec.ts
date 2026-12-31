@@ -18,19 +18,31 @@ async function openLobby(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Custom Lobby' })).toBeVisible();
 }
 
-test('the nine-Guardian picker shows Eclipse’s art, starting choice and ability separately from Illumina', async ({ page }) => {
+test('the nine-Guardian picker distinguishes starting runes and the Eclipse and Taron abilities', async ({ page }) => {
 	await page.goto('/play');
 	await expect(page.getByTestId('play-home')).toHaveAttribute('data-hydrated', 'true');
 	await page.evaluate(async (file) => (await import(file)).showCurrentGuardians(), '/e2e/stage-fixtures.ts');
 	const picker = page.getByTestId('guardian-picker');
 	await expect(picker.getByRole('option')).toHaveCount(9);
 	await expect(picker.getByRole('option', { name: 'Illumina B' })).toHaveCount(0);
+	const rune = picker.locator('.stat .rune');
+	const ability = picker.getByTestId('guardian-ability');
 	await picker.getByRole('option', { name: 'Illumina', exact: true }).click();
-	await expect(picker.getByTestId('guardian-ability')).toContainText('Sun Rune');
+	await expect(rune).toHaveText('Sun');
+	await expect(ability).toContainText('Spirit World Summon, gain 1 Sun Rune');
+	await picker.getByRole('option', { name: 'Pip', exact: true }).click();
+	await expect(rune).toHaveText('Your choice');
+	await picker.getByRole('option', { name: 'Taron', exact: true }).click();
+	await expect(rune).toHaveText('Water');
+	await expect(ability).toContainText('as many Sun spirits as Moon spirits');
+	await picker.getByRole('option', { name: 'Nox', exact: true }).click();
+	await expect(rune).toHaveText('None');
+	await expect(ability).toContainText('Start Corrupt');
 	await picker.getByRole('option', { name: 'Eclipse' }).click();
 	await expect(picker.getByText('Guardian of the Eclipse', { exact: true })).toBeVisible();
-	await expect(picker.getByText('Your choice', { exact: true })).toBeVisible();
-	await expect(picker.getByTestId('guardian-ability')).toContainText('as many Sun spirits as Moon spirits');
+	await expect(rune).toHaveText('None');
+	await expect(ability).toContainText('alone with one player who is more corrupt than you');
+	await expect(ability).toContainText('If you corrupt them, gain 1 VP');
 	const portrait = picker.getByRole('img', { name: 'Eclipse', exact: true });
 	await expect.poll(() => portrait.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
 	await page.setViewportSize({ width: 844, height: 390 });

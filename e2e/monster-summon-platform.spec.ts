@@ -557,6 +557,14 @@ test.describe('combat on a short phone', () => {
 		});
 		// Programmatic scrolling would pass even if the board swallowed every input.
 		if (browserName === 'chromium') {
+			// A tap during a native fling can stop scrolling instead of clicking.
+			// Observe the actual end of this gesture before testing the one-tap
+			// dismissal below. Do not synthesize a click or retry the tap.
+			const gesture = await panel.evaluateHandle((el) => {
+				const state = { settled: false };
+				el.addEventListener('scrollend', () => (state.settled = true), { once: true });
+				return state;
+			});
 			const session = await page.context().newCDPSession(page);
 			try {
 				for (let i = 0; i <= 8; i++) {
@@ -566,8 +574,12 @@ test.describe('combat on a short phone', () => {
 					});
 				}
 				await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+				await expect
+					.poll(() => gesture.evaluate((g) => g.settled), { timeout: 3000 })
+					.toBe(true);
 			} finally {
 				await session.detach();
+				await gesture.dispose();
 			}
 		} else {
 			await page.mouse.move(x, y);

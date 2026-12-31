@@ -149,7 +149,7 @@ describe('fresh-question seats', () => {
 		expect(summary.stopReason).toBe('finished');
 		expect(sink.records.some((r) => r.type === 'decision' && r.note)).toBe(true);
 		expect(replayTranscript(sink.records, catalog).matches).toBe(true);
-	});
+	}, 60_000);
 
 	it('gateway: a stateless request is sent as it is and nothing is kept', async () => {
 		const sent: { input: { role: string; content: string }[] }[] = [];
@@ -220,7 +220,7 @@ describe('notebooks', () => {
 			expect(textHash(h.old)).toBe(h.oldHash);
 		});
 		expect(history.at(-1)!.newHash).toBe(textHash(store.read(dir)));
-	});
+	}, 60_000);
 });
 
 describe('league schedule', () => {

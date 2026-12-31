@@ -128,12 +128,17 @@ describe('driver PPO behavior distribution', () => {
 
 		expect(defaultResult.replayTraceSha256).toBeUndefined();
 		expect('replayTrace' in defaultResult).toBe(false);
+		// The v35 reference at 07dc5e2a navigated to the retired Tidal Cove.
+		// Replayed all events against 4a84dc1b and 7d169e2a: the current
+		// catalog uses Water Region (16 events) and Arcane Abyss (69).
+		expect(heuristic.finalState?.revision).toBe(16);
+		expect(neural.finalState?.revision).toBe(69);
 		expect(heuristic.replayTraceSha256).toBe(
-			'0b56fa0848738ebb1df1269cd07734ab177f454c89ac3ac3e0bc941c9823ccf9'
+			'723f611bb9a4e2870473aecd471ef8d4e183e6d28b9c5ed830708f8bd1cf75e2'
 		);
 		expect(repeated.replayTraceSha256).toBe(heuristic.replayTraceSha256);
 		expect(neural.replayTraceSha256).toBe(
-			'e1b245032386295e15794c9b8e9d145654acdadbc1c50d2cb716c4e65f3bcfa0'
+			'8fd79f57fd2f34d4c9f0d7e658af319c2202e542d063a8098c41dca27ed449bb'
 		);
 		expect('replayTrace' in heuristic).toBe(false);
 	});

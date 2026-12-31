@@ -1,5 +1,7 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { loadLocalDesignCatalog } from '$lib/play/agents/catalog';
 import { gameImageUrl } from '$lib/storageImages';
 import faces from './monsterCardFaces.json';
 import {
@@ -98,15 +100,22 @@ describe('monsterCardFace', () => {
 
 describe('the bundled manifest', () => {
 	const manifest = faces as MonsterCardFaceManifest;
-	it('has a web copy and printed values for every card', () => {
-		const ids = Object.keys(manifest.cards);
-		expect(ids.length).toBeGreaterThan(0);
-		for (const id of ids) {
+	it('matches every playable monster, its rewards and the actual web image cache key', () => {
+		const monsters = loadLocalDesignCatalog('data').monsters ?? [];
+		expect(monsters.length).toBeGreaterThan(0);
+		expect(Object.keys(manifest.cards).sort()).toEqual(monsters.map((m) => m.id).sort());
+		for (const monster of monsters) {
+			const { id } = monster;
 			const card = manifest.cards[id];
-			expect(card.v).toMatch(/^[0-9a-f]{10}$/);
+			const file = new URL(`../../../../../static/monster-cards/cards/${id}.webp`, import.meta.url);
+			const version = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10);
+			expect(card.v, monster.name).toBe(version);
+			expect(card.stage, monster.name).toBe(monster.stage);
 			expect(card.name.length).toBeGreaterThan(0);
 			expect(Number.isInteger(card.barrier) && Number.isInteger(card.damage)).toBe(true);
-			expect(existsSync(new URL(`../../../../../static/monster-cards/cards/${id}.webp`, import.meta.url))).toBe(true);
+			expect(monsterCardFace(monster, null)?.url, monster.name).toBe(
+				`/monster-cards/cards/${id}.webp?v=${version}`
+			);
 		}
 	});
 });

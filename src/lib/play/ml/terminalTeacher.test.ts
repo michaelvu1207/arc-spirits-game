@@ -105,6 +105,11 @@ function navigationState(): PublicGameState {
 
 function locationState(): PublicGameState {
 	let state = navigationState();
+	// This fixture's Guardian has no matching rune origin. Resolve the real
+	// opening choice before testing an optional fight: the teacher must never
+	// offer yield while a mandatory player decision is still outstanding.
+	const rune = state.players.Red!.pendingDecisions.find((d) => d.kind === 'runeOfChoice')!;
+	state = apply(state, { type: 'resolveDecision', decisionId: rune.id, optionId: rune.options[0].id });
 	state = apply(state, { type: 'lockNavigation', destination: 'Arcane Abyss' });
 	state = apply(state, { type: 'forceAdvancePhase' });
 	// Red draws the m-1 card into its own hand so combat is legal.

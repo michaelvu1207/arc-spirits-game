@@ -1,7 +1,8 @@
 /**
  * The "Any Spirit Augment" reward token (Michael, 2026-11-19): the augment hexagon with a question
  * mark. A kill that pays it gives a Spirit Augment whose type the owner picks when placing it (the
- * engine's generic Spirit Augment), and every augment reward on the monster cards is this token.
+ * engine's generic Spirit Augment). This legacy claim is still supported, but it isn't a
+ * reward on the current printed decks.
  *
  *   npx vitest run src/lib/play/anyAugmentReward.test.ts
  */
@@ -67,10 +68,11 @@ describe('Any Spirit Augment reward', () => {
 		expect(placed.players.Red!.spiritAugmentAttachments.at(-1)?.className).toBe('Beast');
 		expect(placed.players.Red!.unplacedAugments ?? []).toHaveLength(0);
 	});
-	it('data: every augment reward on a monster card is the Any Spirit Augment token', () => {
+	it('the current decks pay neither generic nor class-specific Spirit Augments', () => {
 		const live = loadLocalDesignCatalog('data');
 		const tokens = (live.monsters ?? []).flatMap((m) => m.rewardTrack ?? []);
-		expect(tokens.filter((t) => t === ANY_AUGMENT_ICON).length).toBe(32);
+		expect(tokens.length).toBeGreaterThan(0);
+		expect(tokens).not.toContain(ANY_AUGMENT_ICON);
 		const specific = tokens.filter((t) => { const m = meaningFor(t); return m?.kind === 'specialRune' && m.classId; });
 		expect(specific).toEqual([]);
 	});
