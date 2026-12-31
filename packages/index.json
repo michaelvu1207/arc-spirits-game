@@ -1,5 +1,5 @@
 {
-	"live": "0.3.38",
+	"live": "0.3.39",
 	"versions": [
 		{
 			"version": "0.1.0",
@@ -1453,6 +1453,35 @@
 			"rulesHash": "f858fb93f889c40f62f49edb15f20a43481f38c7653745ded5d62776dbee3c32",
 			"art": {
 				"id": "a41135f18b869155",
+				"files": 495
+			},
+			"counts": {
+				"hex_spirits": 65,
+				"classes": 55,
+				"origins": 8,
+				"monsters_v2": 31,
+				"icon_pool": 142,
+				"game_locations": 5,
+				"guardians": 9,
+				"editions": 2,
+				"custom_dice": 5,
+				"dice_sides": 30,
+				"game_location_rows": 7,
+				"monster_pools": 15,
+				"rules": 0,
+				"mat_items": 8,
+				"reward_row_assignments": 1
+			}
+		},
+		{
+			"version": "0.3.39",
+			"createdAt": "2026-12-31T06:32:12.750Z",
+			"parent": "0.3.38",
+			"notes": "New paintings on the six Hero cards (Captain, Ironmane, Ivern, Mintyheart, Nyra, Zarek); names and rules texts unchanged. No data changes.",
+			"sha256": "cc68226ca20e7beade8cd038f7bd6eb16f3bd64d4ba73723f0a47d431002d801",
+			"rulesHash": "f858fb93f889c40f62f49edb15f20a43481f38c7653745ded5d62776dbee3c32",
+			"art": {
+				"id": "c6f3a1874df6bc80",
 				"files": 495
 			},
 			"counts": {
